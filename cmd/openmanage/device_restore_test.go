@@ -134,9 +134,9 @@ func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
 	good := archiveInfo{AuthorizedKeys: keys, HostKeyFingerprint: "SHA256:pinned"}
 	backup := deviceBackup{BoardName: "tplink,c7", Release: "24.10.4"}
 	cases := []struct {
-		name string
-		backup deviceBackup
-		live backupBoard
+		name     string
+		backup   deviceBackup
+		live     backupBoard
 		wantCode string
 	}{
 		{name: "missing backup board", backup: deviceBackup{Release: "24.10.4"}, live: backupBoard{Name: "tplink,c7", Release: "24.10.4"}, wantCode: "board_unknown"},
