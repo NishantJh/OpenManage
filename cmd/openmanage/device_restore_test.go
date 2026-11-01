@@ -124,3 +124,32 @@ func TestRestoreEndpointRequiresAdminAndConfirmation(t *testing.T) {
 		t.Fatalf("missing password: %d", got)
 	}
 }
+
+// Missing identity metadata must fail closed. Empty values must not compare equal and
+// accidentally bypass the board/release confirmation gates.
+func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
+	signer := testSigner(t)
+	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
+	keys := ssh.MarshalAuthorizedKey(signer.PublicKey())
+	good := archiveInfo{AuthorizedKeys: keys, HostKeyFingerprint: "SHA256:pinned"}
+	backup := deviceBackup{BoardName: "tplink,c7", Release: "24.10.4"}
+	cases := []struct {
+		name string
+		backup deviceBackup
+		live backupBoard
+		wantCode string
+	}{
+		{name: "missing backup board", backup: deviceBackup{Release: "24.10.4"}, live: backupBoard{Name: "tplink,c7", Release: "24.10.4"}, wantCode: "board_unknown"},
+		{name: "missing live board", backup: backup, live: backupBoard{Release: "24.10.4"}, wantCode: "board_unknown"},
+		{name: "missing backup release", backup: deviceBackup{BoardName: "tplink,c7"}, live: backupBoard{Name: "tplink,c7", Release: "24.10.4"}, wantCode: "release_mismatch"},
+		{name: "missing live release", backup: backup, live: backupBoard{Name: "tplink,c7"}, wantCode: "release_mismatch"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := restorePreflight(tc.backup, good, target, tc.live, "", false)
+			if err == nil || err.code != tc.wantCode {
+				t.Fatalf("got %v, want code %s", err, tc.wantCode)
+			}
+		})
+	}
+}
