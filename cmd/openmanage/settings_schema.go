@@ -3,6 +3,8 @@ package main
 import (
 	"net"
 	"net/http"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -47,11 +49,16 @@ type settingField struct {
 	Max            *int        `json:"max,omitempty"`
 	Secret         bool        `json:"secret"`
 	UnlockRequired bool        `json:"unlock_required"`
-	Risk           riskClass   `json:"risk"`
-	Help           string      `json:"help"`
-	Config         string      `json:"config"`
-	Section        string      `json:"section"`
-	Option         string      `json:"option"`
+	// Group names the UCI section a per-device field belongs to (wireless interfaces).
+	Group string `json:"group,omitempty"`
+	// SectionType, when set, must match the live section type before the field is
+	// readable or writable. It stops a field from silently landing on another section type.
+	SectionType string    `json:"-"`
+	Risk        riskClass `json:"risk"`
+	Help        string    `json:"help"`
+	Config      string    `json:"config"`
+	Section     string    `json:"section"`
+	Option      string    `json:"option"`
 	// validate returns a problem, or "" when the value is acceptable. It is not
 	// serialized; the browser only sees the metadata above.
 	validate func(string) string
@@ -176,17 +183,6 @@ func listField(key, label, config, section, option string, risk riskClass, help 
 	})
 }
 
-func secretField(key, label, config, section, option string, risk riskClass, help string) settingField {
-	f := field(key, label, config, section, option, kindSecret, risk, help, func(v string) string {
-		if len(v) < 8 || len(v) > 63 {
-			return label + " must be 8-63 characters"
-		}
-		return ""
-	})
-	f.Secret = true
-	return f
-}
-
 // validNTPServer accepts a dotted hostname (each label a valid hostname) or an IP address.
 func validNTPServer(v string) string {
 	if net.ParseIP(v) != nil {
@@ -243,15 +239,7 @@ var settingsPages = []settingsPage{
 	},
 	{
 		Key: "wireless", Label: "Wireless", Group: "Network", Packages: []string{"wireless"},
-		Fields: []settingField{
-			channelField("wireless.radio0.channel", "Channel", "wireless", "radio0", "channel", riskDisruptive, "Radio channel, or 'auto'."),
-			enumField("wireless.radio0.htmode", "HT mode", "wireless", "radio0", "htmode", riskDisruptive, "802.11 mode of the radio.", "HT20", "HT40", "VHT20", "VHT40", "VHT80", "HE20", "HE40", "HE80"),
-			enumField("wireless.radio0.band", "Band", "wireless", "radio0", "band", riskDisruptive, "Frequency band of the radio.", "2g", "5g", "6g"),
-			ssidField("wireless.@wifi-iface[0].ssid", "SSID", "wireless", "@wifi-iface[0]", "ssid", riskDisruptive, "Network name broadcast by this interface."),
-			requireUnlock(enumField("wireless.@wifi-iface[0].encryption", "Encryption", "wireless", "@wifi-iface[0]", "encryption", riskDisruptive, "Wireless security mode. Changing it makes every client rejoin.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed")),
-			secretField("wireless.@wifi-iface[0].key", "Passphrase", "wireless", "@wifi-iface[0]", "key", riskDisruptive, "8-63 characters. Shown once and never logged."),
-			boolField("wireless.@wifi-iface[0].disabled", "Interface enabled", "wireless", "@wifi-iface[0]", "disabled", riskDisruptive, "0 enables the interface, 1 disables it."),
-		},
+		Fields: []settingField{},
 	},
 	{
 		Key: "dhcp", Label: "DHCP and DNS", Group: "Network", Packages: []string{"dhcp"},
@@ -325,5 +313,91 @@ func settingsField(key string) (settingField, bool) {
 			}
 		}
 	}
-	return settingField{}, false
+	return wirelessFieldByKey(key)
+}
+
+// Wi-Fi settings belong to named or anonymous sections that differ per device, so the
+// fields are built from the section name instead of a fixed list. The section's
+// existence and type are checked against the live configuration before any write.
+var wirelessKeyPattern = regexp.MustCompile(`^wireless\.(@?[A-Za-z0-9_-]{1,48}(?:\[[0-9]{1,3}\])?)\.([a-z_]{1,24})$`)
+
+func wirelessFieldByKey(key string) (settingField, bool) {
+	m := wirelessKeyPattern.FindStringSubmatch(key)
+	if m == nil {
+		return settingField{}, false
+	}
+	return wirelessField(m[1], m[2])
+}
+
+func wirelessField(section, option string) (settingField, bool) {
+	key := "wireless." + section + "." + option
+	var f settingField
+	switch option {
+	case "ssid":
+		f = ssidField(key, "SSID", "wireless", section, option, riskDisruptive, "Network name broadcast by this interface.")
+		f.SectionType = "wifi-iface"
+	case "encryption":
+		f = requireUnlock(enumField(key, "Encryption", "wireless", section, option, riskDisruptive, "Wireless security mode. Changing it makes every client rejoin.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed"))
+		f.SectionType = "wifi-iface"
+	case "disabled":
+		f = boolField(key, "Interface disabled", "wireless", section, option, riskDisruptive, "1 turns this network off, 0 turns it on.")
+		f.SectionType = "wifi-iface"
+	case "channel":
+		f = channelField(key, "Channel", "wireless", section, option, riskDisruptive, "Radio channel, or 'auto'.")
+		f.SectionType = "wifi-device"
+	case "htmode":
+		f = enumField(key, "HT mode", "wireless", section, option, riskDisruptive, "802.11 mode of the radio.", "HT20", "HT40", "VHT20", "VHT40", "VHT80", "HE20", "HE40", "HE80")
+		f.SectionType = "wifi-device"
+	default:
+		return settingField{}, false
+	}
+	f.Group = section
+	return f, true
+}
+
+// wirelessFields lists the Wi-Fi fields present on one device: radio settings for every
+// wifi-device and network settings for every access-point wifi-iface.
+func wirelessFields(cfg uciConfig) []settingField {
+	var sections []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "wireless" && (typ == "wifi-device" || typ == "wifi-iface") {
+			sections = append(sections, parts[1])
+		}
+	}
+	sort.Slice(sections, func(i, j int) bool { return naturalLess(sections[i], sections[j]) })
+	var out []settingField
+	for _, section := range sections {
+		path := "wireless." + section
+		if cfg[path] == "wifi-device" {
+			for _, option := range []string{"channel", "htmode"} {
+				if f, ok := wirelessField(section, option); ok {
+					out = append(out, f)
+				}
+			}
+			continue
+		}
+		if mode := cfg[path+".mode"]; mode != "" && mode != "ap" {
+			continue
+		}
+		for _, option := range []string{"ssid", "encryption", "disabled"} {
+			if f, ok := wirelessField(section, option); ok {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// naturalLess orders "@wifi-iface[2]" before "@wifi-iface[10]".
+func naturalLess(a, b string) bool {
+	ia, ib := strings.LastIndex(a, "["), strings.LastIndex(b, "[")
+	if ia > 0 && ib > 0 && a[:ia] == b[:ib] {
+		na, ea := strconv.Atoi(strings.TrimSuffix(a[ia+1:], "]"))
+		nb, eb := strconv.Atoi(strings.TrimSuffix(b[ib+1:], "]"))
+		if ea == nil && eb == nil {
+			return na < nb
+		}
+	}
+	return a < b
 }

@@ -42,6 +42,8 @@ type deviceSettings struct {
 	DeviceID   string                     `json:"device_id"`
 	CapturedAt time.Time                  `json:"captured_at"`
 	Packages   map[string]settingsPackage `json:"packages"`
+	// Fields are the per-device fields (Wi-Fi interfaces) that the fixed schema cannot list.
+	Fields []settingField `json:"fields"`
 }
 
 // getDeviceSettings exports the device's live UCI configuration, groups it by
@@ -85,8 +87,13 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "SSH operations are disabled: server encryption key is not configured")
 		return
 	}
+	user := r.Context().Value(userContextKey).(authUser)
+	fields := wirelessFields(cfg)
+	for i := range fields {
+		fields[i].Editable = user.Role == "admin" && batchEditableField(fields[i])
+	}
 	writeJSON(w, http.StatusOK, deviceSettings{
-		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key),
+		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields,
 	})
 }
 

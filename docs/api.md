@@ -46,7 +46,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 ## Per-device settings
 
 - `GET /api/config-schema` — returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
-- `GET /api/devices/{id}/settings` — reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. Admin. The request contacts the selected device but makes no configuration changes.
+- `GET /api/devices/{id}/settings` — reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
 
 ## Controlled changes
 

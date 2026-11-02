@@ -83,14 +83,13 @@ try {
   const settingsDevice = { id: settingsDeviceId, name: "Editor AP", address: "192.0.2.10", model: "test-model", firmware: "test-release", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true };
   const settingsPages = { pages: [
     { key: "overview", label: "Overview", group: "Status", packages: ["system"], fields: [] },
-    { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"], fields: [
-      { key: "wireless.@wifi-iface[0].ssid", label: "SSID", kind: "string", editable: true, unlock_required: true, secret: false, risk: "disruptive", help: "Network name", config: "wireless", section: "@wifi-iface[0]", option: "ssid" },
-      { key: "wireless.@wifi-iface[0].key", label: "Passphrase", kind: "secret", editable: false, secret: true, risk: "disruptive", help: "Shown once", config: "wireless", section: "@wifi-iface[0]", option: "key" },
-    ] },
+    { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"], fields: [] },
   ] };
   const settingsJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   let ssidValue = "old-network", settingsVersion = "version-one", previewRequest;
-  const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), packages: { wireless: { version: settingsVersion, sections: [
+  const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), fields: [
+    { key: "wireless.@wifi-iface[0].ssid", label: "SSID", kind: "string", editable: true, unlock_required: true, secret: false, risk: "disruptive", help: "Network name", config: "wireless", section: "@wifi-iface[0]", option: "ssid", group: "@wifi-iface[0]" },
+  ], packages: { wireless: { version: settingsVersion, sections: [
     { name: "radio0", type: "wifi-device", options: [] },
     { name: "@wifi-iface[0]", type: "wifi-iface", options: [
       { name: "ssid", value: ssidValue, secret: false }, { name: "key", secret: true },

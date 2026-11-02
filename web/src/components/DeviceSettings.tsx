@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Eye, RefreshCw, Router, ShieldCheck } from "lucide-react";
 import { apiJSON } from "../api";
@@ -90,7 +90,8 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const current=pages.find(p=>p.key===pageKey)??pages[0];
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
- const pageEditableFields=(current?.fields??[]).filter(f=>f.editable);
+ const pageFields=current?.key==="wireless"?(settings?.fields??[]):(current?.fields??[]);
+ const pageEditableFields=pageFields.filter(f=>f.editable);
  const changedFields=pageEditableFields.filter(f=>{
   if(!settings)return false;
   const currentValue=rawFieldValue(settings,f);
@@ -159,10 +160,10 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
     {!deviceId?<div className="settings-empty"><Router size={24}/><b>Select an enrolled device</b><p>Choose a device above to read its current UCI settings.</p></div>:null}
     {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Open Firmware to inspect inventory and manage packages.</p><button className="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</button></div>}
     {deviceId&&settings&&current?.key!=="software"&&<>
-     {current?.fields.length>0&&<div className="settings-fields">{current.fields.map(f=>{
+     {pageFields.length>0&&<div className="settings-fields">{pageFields.map((f,i)=>{
       const currentValue=rawFieldValue(settings,f),editable=role==="admin"&&f.editable&&currentValue!==null;
       const locked=f.unlock_required&&currentValue!==""&&!unlockedFields[f.key];
-      return <div className="settings-field" key={f.key}><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div>;
+      return <Fragment key={f.key}>{f.group&&f.group!==pageFields[i-1]?.group&&<div className="settings-field-group"><b>{f.group}</b></div>}<div className="settings-field"><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div></Fragment>;
      })}</div>}
      {role==="admin"&&pageEditableFields.length>0&&<form className="settings-batch-editor" onSubmit={doPreview}>
       <div><b>Edit curated settings</b><p>Only changed fields are sent. OpenManage checks this full-page settings version again before preview and apply. Secrets and management-access settings remain locked.</p></div>
