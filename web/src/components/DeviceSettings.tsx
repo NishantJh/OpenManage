@@ -45,7 +45,7 @@ const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewe
 
 export default function DeviceSettings({devices,role}:{devices:Device[];role:string}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
- const [pageKey,setPageKey]=useState("overview"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
+ const [pageKey,setPageKey]=useState("system"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
@@ -162,11 +162,11 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
      {current?.fields.length>0&&<div className="settings-fields">{current.fields.map(f=>{
       const currentValue=rawFieldValue(settings,f),editable=role==="admin"&&f.editable&&currentValue!==null;
       const locked=f.unlock_required&&currentValue!==""&&!unlockedFields[f.key];
-      return <div className="settings-field" key={f.key}><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing SSID to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div>;
+      return <div className="settings-field" key={f.key}><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div>;
      })}</div>}
      {role==="admin"&&pageEditableFields.length>0&&<form className="settings-batch-editor" onSubmit={doPreview}>
       <div><b>Edit curated settings</b><p>Only changed fields are sent. OpenManage checks this full-page settings version again before preview and apply. Secrets and management-access settings remain locked.</p></div>
-      {hasDisruptiveChange&&<label className="settings-risk-ack"><input type="checkbox" checked={ackDisruption} onChange={e=>setAckDisruption(e.target.checked)}/> I understand these changes can disconnect wireless clients or interrupt network access while the router applies them.</label>}
+      {hasDisruptiveChange&&<label className="settings-risk-ack"><input type="checkbox" checked={ackDisruption} onChange={e=>setAckDisruption(e.target.checked)}/> I understand these changes can disconnect wireless clients or interrupt network access while the device applies them.</label>}
       <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)}><Eye size={15}/> Preview {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
@@ -179,7 +179,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
        </div>)}
       </div>;
      })}
-     {packageNames.length===0&&current?.key!=="advanced"&&current?.key!=="overview"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
+     {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
      {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span>Settings change history</span><span>Newest first · latest 50</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.detail&&<small>{change.detail}</small>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>

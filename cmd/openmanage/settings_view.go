@@ -10,11 +10,11 @@ import (
 )
 
 // settingsExportOperation reads the full UCI configuration for the settings view.
-// Unlike the snapshot export it is available to every signed-in role, because the
-// response redacts secret-looking values before they leave the server.
+// Like the snapshot export it opens a live SSH session, so it is admin-only; the
+// response also redacts secret-looking values before they leave the server.
 var settingsExportOperation = operation{
 	Name: "uci_export", Label: "Configuration export", Class: operationRead,
-	Roles: readOnlyRoles, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
+	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
 	Audit: auditBestEffort, command: "uci export",
 }
 

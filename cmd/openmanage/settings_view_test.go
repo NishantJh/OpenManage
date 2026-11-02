@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -48,5 +51,19 @@ func TestGroupSettingsRedactsSecretsAndVersionsPackage(t *testing.T) {
 	changed["wireless.ap.key"] = "different-fixture-value"
 	if groupSettings(changed, key)["wireless"].Version == got["wireless"].Version {
 		t.Fatal("package version did not change after a secret option changed")
+	}
+}
+
+func TestSettingsEndpointIsAdminOnly(t *testing.T) {
+	dev := "550e8400-e29b-41d4-a716-446655440000"
+	for _, role := range []string{"operator", "readonly"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/devices/"+dev+"/settings", nil)
+		req.SetPathValue("id", dev)
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
+		rec := httptest.NewRecorder()
+		(&app{}).getDeviceSettings(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: got %d, want 403", role, rec.Code)
+		}
 	}
 }

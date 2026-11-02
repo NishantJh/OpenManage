@@ -25,7 +25,7 @@ func TestSettingsSchemaWellFormed(t *testing.T) {
 			if f.Secret && f.Kind != kindSecret {
 				t.Fatalf("page %q field %q is marked secret but is not a secret kind", page.Key, f.Key)
 			}
-			if f.UnlockRequired && f.Key != "wireless.@wifi-iface[0].ssid" {
+			if f.UnlockRequired && f.Key != "wireless.@wifi-iface[0].ssid" && f.Key != "wireless.@wifi-iface[0].encryption" {
 				t.Fatalf("page %q field %q unexpectedly requires unlock", page.Key, f.Key)
 			}
 		}
@@ -65,6 +65,14 @@ func TestSettingsFieldValidators(t *testing.T) {
 		{"wireless.@wifi-iface[0].ssid", "guest\nnetwork", false},
 		{"wireless.@wifi-iface[0].disabled", "0", true},
 		{"wireless.@wifi-iface[0].disabled", "yes", false},
+		{"system.ntp.server", "0.pool.ntp.org", true},
+		{"system.ntp.server", "203.0.113.5\n2001:db8::1", true},
+		{"system.ntp.server", "bad host", false},
+		{"system.ntp.server", "a..b", false},
+		{"system.ntp.server", "ok.example\n-bad-", false},
+		{"wireless.@wifi-iface[0].encryption", "wpa2", false},
+		{"wireless.@wifi-iface[0].encryption", "none", false},
+		{"wireless.@wifi-iface[0].encryption", "psk2", true},
 		{"dhcp.lan.start", "100", true},
 		{"dhcp.lan.start", "300", false},
 	}

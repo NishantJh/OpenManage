@@ -293,3 +293,26 @@ func TestConfigChangeBatchMigrationKeepsLegacyRowsCompatible(t *testing.T) {
 		t.Fatalf("stored batch JSON = %s", stored)
 	}
 }
+
+func TestEncryptionChangeRequiresUnlockAndRefusesEnterpriseModes(t *testing.T) {
+	enc, ok := settingsField("wireless.@wifi-iface[0].encryption")
+	if !ok || !enc.UnlockRequired || !requiresExistingValueUnlock(enc, "psk2") {
+		t.Fatal("existing encryption must require an explicit unlock")
+	}
+	if settingUnlockMatches(enc, "psk2", false) {
+		t.Fatal("encryption change without unlock_existing was accepted")
+	}
+	if !settingUnlockMatches(enc, "psk2", true) {
+		t.Fatal("encryption change with unlock_existing was refused")
+	}
+	for _, mode := range []string{"wpa2", "wpa3", "none"} {
+		if enc.validate(mode) == "" {
+			t.Errorf("encryption %q must be refused", mode)
+		}
+	}
+	for _, mode := range []string{"psk2", "sae"} {
+		if enc.validate(mode) != "" {
+			t.Errorf("encryption %q must be accepted", mode)
+		}
+	}
+}
