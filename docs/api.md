@@ -48,6 +48,10 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `GET /api/config-schema` — returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
 - `GET /api/devices/{id}/settings` — reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
 
+## Wi-Fi roaming check
+
+- `GET /api/wifi/roaming-check` — compares the Wi-Fi setup across all enrolled devices from their latest stored configuration snapshots (no SSH, nothing changes). Networks are grouped by SSID; each group lists its radios and any issues: security mode or passphrase differing, 802.11r on for some radios only or with different mobility domains, 802.11k/v mixed, the network missing from a device or band, or turned off. Passphrases are compared by keyed digest and never returned. Client and mesh networks are skipped. Admin.
+
 ## Controlled changes
 
 - `GET /api/config-settings` — lists the settings OpenManage can change (currently `system.hostname`). Admin.
