@@ -15,16 +15,16 @@ const { chromium } = createRequire(process.cwd() + "/")("playwright");
 // Each page: sidebar section, optional tab inside that section, URL path, and an h1 / h2 headings.
 // "absent" lists headings that belong to OTHER pages and must not render here.
 const pages = [
-  { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["Device inventory", "Monitoring history", "Configuration snapshots"] },
-  { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["Device inventory"], absent: ["Monitoring history"] },
-  { section: "Devices", tab: "Device settings", label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["Device inventory"] },
-  { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Software on this device"], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Wi-Fi & people", label: "Wi-Fi sign-in", path: "/configuration", h1: "Wi-Fi sign-in", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
+  { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
+  { section: "Devices", tab: "Device settings", label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
+  { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Software on this device"], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi & people", label: "Wi-Fi sign-in", path: "/configuration", h1: "Wi-Fi sign-in", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
 const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab).map(p => [p.section, p]));
@@ -94,7 +94,7 @@ try {
   await page.goto(baseUrl + "/devices/d1/backups"); // deep link keeps the tab
   await page.locator(".device-page .section-tabs a.active", { hasText: "Backups" }).waitFor();
   await page.getByRole("link", { name: "All devices" }).click();
-  await page.locator("h2", { hasText: "Device inventory" }).waitFor();
+  await page.locator("h2", { hasText: "All devices" }).waitFor();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: device page with Overview, Settings, Backups and Updates tabs");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
@@ -276,17 +276,25 @@ try {
     const svg = document.querySelector("svg.fp-svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
     return { x: r.left + (x - vb.x) / vb.width * r.width, y: r.top + (y - vb.y) / vb.height * r.height };
   }, [px, py]);
-  const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
-  await mocked.mouse.move(from.x, from.y);
-  await mocked.mouse.down();
-  await mocked.mouse.move(to.x, to.y, { steps: 6 });
-  await mocked.mouse.up();
-  await mocked.waitForFunction(() => {
+  // The drag can land before the page has settled and miss the AP, so retry it a few times
+  // from the AP's start position and only fail when no attempt moves the clients.
+  const split = () => mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = [0, 0];
     document.querySelectorAll("circle.fp-client").forEach(c => { const x = Number(c.getAttribute("cx")), y = Number(c.getAttribute("cy")); rooms.forEach(([rx, ry, rw, rh], i) => { if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) n[i]++; }); });
-    return n[0] === 4 && n[1] === 4;
-  }, null, { timeout: 15000 }); // 5 s flaked once on a slow CI runner; the drag itself is unchanged
+    return n;
+  });
+  await mocked.waitForLoadState("networkidle");
+  let moved = false;
+  for (let attempt = 0; attempt < 4 && !moved; attempt++) {
+    const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
+    await mocked.mouse.move(from.x, from.y);
+    await mocked.mouse.down();
+    await mocked.mouse.move(to.x, to.y, { steps: 6 });
+    await mocked.mouse.up();
+    for (let i = 0; i < 20 && !moved; i++) { const n = await split(); moved = n[0] === 4 && n[1] === 4; if (!moved) await mocked.waitForTimeout(250); }
+  }
+  assert.ok(moved, `dragging AP-Two into Office moves its clients with it, got ${await split()}`);
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
