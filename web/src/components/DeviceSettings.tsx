@@ -37,6 +37,7 @@ function SettingInput({field,value,disabled,onChange}:{field:SettingField;value:
   </select>;
  }
  if(field.kind==="bool")return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}><option value="0">Disabled</option><option value="1">Enabled</option></select>;
+ if(field.kind==="list")return <textarea aria-label={field.label} rows={3} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
  return <input aria-label={field.label} type={field.kind==="int"?"number":"text"} inputMode={field.kind==="ipv4"?"decimal":undefined} min={field.min} max={field.max} step={field.kind==="int"?1:undefined} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
 }
 

@@ -61,6 +61,7 @@ func TestSettingsFieldValidators(t *testing.T) {
 		{"system.ntp.server", "203.0.113.5\n2001:db8::1", true},
 		{"system.ntp.server", "bad host", false},
 		{"system.ntp.server", "a..b", false},
+		{"system.ntp.server", "", false},
 		{"system.ntp.server", "ok.example\n-bad-", false},
 		{"wireless.@wifi-iface[0].encryption", "wpa2", false},
 		{"wireless.@wifi-iface[0].encryption", "none", false},
