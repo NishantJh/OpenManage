@@ -340,3 +340,21 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .update-step.done .update-step-icon{background:rgba(52,211,153,.16)}
 @media(max-width:700px){.update-steps{grid-template-columns:1fr}}
 .update-step.warn{border-color:#f59e0b}.update-step.warn .update-step-icon{background:rgba(245,158,11,.18)}
+
+/* Phone and accessibility pass */
+.skip-link{position:absolute;left:8px;top:-48px;z-index:50;padding:10px 14px;border-radius:8px;background:#8d78f5;color:#fff;font-size:13px;text-decoration:none}
+.skip-link:focus{top:8px}
+#main-content:focus{outline:none}
+.table-footer>div{margin-right:auto}
+.mobile-nav a svg{flex:none}
+@media(max-width:760px){
+ .mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;overflow:visible;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:#10131b;border-top:1px solid #292e3a;border-bottom:0}
+ .mobile-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;text-align:center;font-size:10px;line-height:1.15;border-radius:8px}
+ .mobile-nav a.active{background:#28243f;color:#c9bdff}
+ .main{padding-bottom:76px}
+ .logout-label{display:none}
+ .logout{padding:9px 11px}
+ .table-footer{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}
+ .table-footer>div{width:100%;margin-right:0}
+}
+@media(max-width:430px){.top-right{gap:8px}}
