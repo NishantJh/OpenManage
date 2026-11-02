@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Rocket } from "lucide-react";
+import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
 import type { FirmwarePlan, FirmwareUpgrade, Role } from "../types";
 
@@ -7,6 +7,15 @@ const open=(s:string)=>s==="preparing"||s==="ready"||s==="flashing"||s==="verify
 const mib=(b:number)=>(b/1024/1024).toFixed(1)+" MiB";
 const label:Record<string,string>={preparing:"GETTING READY",ready:"READY TO INSTALL",stopped:"STOPPED",flashing:"INSTALLING",verifying:"CHECKING THE DEVICE",done:"DONE",done_with_warnings:"DONE, NEEDS A LOOK",needs_attention:"NEEDS ATTENTION"};
 const checkTag:Record<string,string>={ok:"OK",warning:"CHECK",failed:"FAILED"};
+
+// Where this device is in the three plain steps: choose, get ready, update.
+function Steps({status,sameVersion}:{status:string|null;sameVersion:boolean}){
+ // Only a clean "done" counts as finished. Anything unclear stays on the current step.
+ const live=status==="ready"||status==="flashing"||status==="verifying",fresh=status===null||status==="stopped"||status==="preparing"||!sameVersion;
+ const at=fresh&&!live?2:live?3:status==="done"?4:3,warn=!fresh&&(status==="needs_attention"||status==="done_with_warnings");
+ const items=[{n:1,t:"Choose",d:"Pick the release above",i:<ListChecks size={16}/>},{n:2,t:"Get ready",d:"Build, back up, copy to the device",i:<Download size={16}/>},{n:3,t:"Update",d:warn?"Needs a look: see the result below":"Install and restart the device",i:warn?<AlertTriangle size={16}/>:<Rocket size={16}/>}];
+ return <ol className="update-steps" aria-label="Update steps">{items.map(x=>{const state=x.n<at?"done":x.n===at?"current":"todo";return <li key={x.n} className={"update-step "+state+(warn&&x.n===3?" warn":"")} aria-current={state==="current"?"step":undefined}><span className="update-step-icon">{state==="done"?<Check size={16}/>:x.i}</span><span><b>{x.n}. {x.t}</b><small>{x.d}</small></span></li>})}</ol>;
+}
 
 // Prepares, flashes and verifies one firmware upgrade. Preparing changes nothing on the
 // device beyond one staged file; the flash only starts when an administrator types the
@@ -24,6 +33,7 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,campai
  const unacked=job!==null&&(job.status==="done"||job.status==="done_with_warnings"||job.status==="needs_attention")&&!job.acknowledged_at;
  const checks=job?.result??[];
  return <div className="upgrade-job"><div className="section-head"><div><h2>{campaignMode?"Update one device":"Update this device"}</h2><p>Getting ready builds the new software, takes a backup and copies it to the device. Nothing is installed until you confirm.</p></div></div>
+ {!campaignMode&&<Steps status={job?job.status:null} sameVersion={!job||job.version===version}/>}
  {error&&<div className="error backup-message">{error}</div>}
  {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; OpenWrt {job.version} &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{new Date(job.finished_at).toLocaleString()}</span>}</div>
   <div className="upgrade-body">
