@@ -38,7 +38,7 @@ const headings:Record<PageKey,[string,string]>={
  access:["Access & security","Users, roles and the audit trail."],
  backups:["Backups","Device backups, restore, and configuration drift detection."],
  firmware:["Firmware","Releases and packages on each device, ahead of upgrades."],
- settings:["Device settings","View enrolled-device settings in a LuCI-like, read-only interface."],
+ settings:["Device settings","View and edit enrolled-device settings in a LuCI-like interface."],
 };
 
 export default function Dashboard({username,role,onLogout}:{username:string;role:string;onLogout:()=>void}){
@@ -72,7 +72,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="monitoring"&&monitorMessage&&<div className="notice">{monitorMessage}<button onClick={()=>setMonitorMessage("")}>Dismiss</button></div>}
  {page==="monitoring"&&<MonitoringHistory monitorHistory={monitorHistory} onRefresh={()=>void loadMonitoring()}/>}
   {page==="devices"&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
-  {page==="settings"&&(role==="admin"?<DeviceSettings devices={devices}/>:<div className="notice">Device settings are available to administrators.</div>)}
+  {page==="settings"&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
  {page==="access"&&role==="admin"&&<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>}
  {page==="configuration"&&role==="admin"&&<WifiSection devices={devices} onChanged={()=>void loadAudit()}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
