@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, RefreshCw, Search, Wifi, Activity, ShieldCheck, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
+import { Plus, RefreshCw, Search, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { AuditEvent, Device, HealthResponse, MonitoringCheck, MonitoringSettings, Role } from "../types";
 import { navigate, pages, usePage } from "../nav";
 import type { PageKey } from "../nav";
 import Sidebar from "./Sidebar";
-import Stat from "./Stat";
 import MonitoringHistory from "./MonitoringHistory";
 import DeviceTable from "./DeviceTable";
 import AuditLog from "./AuditLog";
@@ -25,13 +24,13 @@ import FirmwareRollouts from "./FirmwareRollouts";
 import SoftwareSources from "./SoftwareSources";
 import UsersSection from "./UsersSection";
 import WifiSection from "./WifiSection";
-import Attention from "./Attention";
+import Home from "./Home";
 import FloorPlan from "./FloorPlan";
 import PasswordModal from "./PasswordModal";
 import DeviceSettings from "./DeviceSettings";
 
 const headings:Record<PageKey,[string,string]>={
- overview:["Your network, at a glance.","Manage your OpenWrt infrastructure from one lightweight control plane."],
+ overview:["Your network, at a glance.","What is running, and what needs you."],
  devices:["Devices","Your managed routers and access points."],
  floorplan:["Floor plan","Where your access points and devices sit, room by room."],
  configuration:["Configuration","Network-wide settings applied to your devices."],
@@ -68,7 +67,6 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  return <div className="shell"><Sidebar deviceCount={devices.length} username={username} role={role}/>
  <main className="main"><header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{pageInfo.label}</b></div><div className="top-right"><CircleHelp size={18}/><span className="signed-in">{username}</span><button className="logout" onClick={()=>setChangingPassword(true)} title="Change your password"><KeyRound size={15}/> Password</button><button className="logout" onClick={()=>void onLogout()} title="Sign out"><LogOut size={15}/> Sign out</button></div></header><nav className="mobile-nav" aria-label="Pages">{pages.map(x=><a key={x.key} href={x.path} className={x.key===page?"active":""} aria-current={x.key===page?"page":undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(x.path)}}>{x.label}</a>)}</nav><section className="content"><div className="heading"><div><h1>{headings[page][0]}</h1><p>{headings[page][1]}</p></div>{(page==="overview"||page==="devices")&&<button className="primary" onClick={()=>{setWizardDevice(null);setShowWizard(true)}}><Plus size={16}/> Add device</button>}</div>
  {notice&&<div className="notice">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}{error&&<div className="error"><AlertTriangle size={17}/>{error}<button onClick={()=>void load()}><RefreshCw size={15}/> Retry</button></div>}
- {page==="overview"&&<div className="stats"><Stat title="Total devices" value={loading?"—":String(devices.length).padStart(2,"0")} note="Registered in inventory" tone="violet" icon={<Router size={18}/>}/><Stat title="Online" value={loading?"—":String(online).padStart(2,"0")} note="Reporting status" tone="green" icon={<Wifi size={18}/>}/><Stat title="Offline" value={loading?"—":String(offline).padStart(2,"0")} note="Need attention" tone="orange" icon={<Activity size={18}/>}/><Stat title="Configuration drift" value={loading?"—":String(drifted).padStart(2,"0")} note={drifted?"Unreviewed configuration changes":"No unreviewed changes"} tone="blue" icon={<ShieldCheck size={18}/>}/></div>}
  {page==="devices"&&<div className="section-head"><div><h2>Device inventory</h2><p>Your managed routers and access points.</p></div><div className="tools"><div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div></div>}
  {page==="monitoring"&&<div className="section-head"><div><h2>Persistent monitoring</h2><p>Server-side checks that continue when the dashboard is closed.</p></div><div className="tools">{role==="admin"?<><select aria-label="Monitoring interval" className="secondary" value={monitorInterval} onChange={e=>{monitorIntervalDirty.current=true;setMonitorInterval(Number(e.target.value))}} disabled={monitorBusy}><option value={60}>Every 1 minute</option><option value={300}>Every 5 minutes</option><option value={600}>Every 10 minutes</option><option value={900}>Every 15 minutes</option><option value={1800}>Every 30 minutes</option><option value={3600}>Every 60 minutes</option></select><button className="secondary" onClick={()=>void saveMonitoringInterval()} disabled={monitorBusy}>Save interval</button><button className={monitoring?"primary":"secondary"} onClick={()=>void toggleMonitoring()} disabled={monitorBusy}>{monitorBusy?"Saving…":monitoring?"Disable monitoring":"Enable monitoring"}</button></>:<span className="muted">Only administrators can change monitoring settings.</span>}</div></div>}
  {page==="monitoring"&&monitorMessage&&<div className="notice">{monitorMessage}<button onClick={()=>setMonitorMessage("")}>Dismiss</button></div>}
@@ -79,8 +77,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="configuration"&&role==="admin"&&<WifiSection devices={devices} onChanged={()=>void loadAudit()}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="access"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
- {page==="overview"&&<Attention devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading}/>}
- {page==="overview"&&<div className="bottom-cards"><div className="info-card"><ShieldCheck size={20}/><div><b>Security first</b><p>SSH enrollment pins the router host key and encrypts stored credentials. Configuration changes are previewed, applied with automatic rollback, and audited.</p><span>SECURITY ROADMAP</span></div></div><div className="info-card blue"><Activity size={20}/><div><b>Persistent monitoring</b><p>{monitoring?"Server-side checks are enabled and continue independently of this browser.":"Monitoring is disabled. Enable it to begin scheduled, read-only SSH health checks."} Each cycle is bounded to five enrolled devices; check history is stored in PostgreSQL.</p><span>{monitoring?"SERVER MONITORING ON":"OPT-IN · READ-ONLY"}</span></div></div></div>}
+ {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
  {page==="firmware"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
