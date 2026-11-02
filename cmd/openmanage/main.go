@@ -213,6 +213,8 @@ func main() {
 	mux.HandleFunc("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
 	mux.HandleFunc("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
+	mux.HandleFunc("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
+	mux.HandleFunc("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
 	mux.HandleFunc("GET /api/firmware/settings", a.getFirmwareSettings)
 	mux.HandleFunc("PUT /api/firmware/settings", a.updateFirmwareSettings)
 	mux.HandleFunc("GET /api/firmware/releases", a.listFirmwareReleases)
@@ -292,6 +294,7 @@ func main() {
 	go a.recoverFirmwareUpgradesAtStartup(ctx)
 	go a.recoverPackageInstallsAtStartup(ctx)
 	go a.recoverPackageRemovalsAtStartup(ctx)
+	go a.recoverPackageReinstallBatchesAtStartup(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
 	srv := &http.Server{

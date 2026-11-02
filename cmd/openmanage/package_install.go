@@ -90,7 +90,8 @@ var packageInstallOperations = []operation{
 
 // packageInstallRunningSQL is true while any package operation is running on the device.
 const packageInstallRunningSQL = `EXISTS(SELECT 1 FROM package_installs WHERE device_id=$1 AND status='running')
-	OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')`
+	OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
+	OR EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`
 
 const packageInstallBusyMessage = "a package operation is running on this device; wait for it to finish"
 
@@ -192,13 +193,7 @@ func (a *app) installPackageSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, busy)
 		return
 	}
-	var job packageInstall
-	err = scanPackageInstall(tx.QueryRow(r.Context(), `INSERT INTO package_installs (device_id, source_id, name, version, sha256, step, created_by)
-		VALUES ($1,$2,$3,$4,$5,'checking the device',$6) RETURNING `+packageInstallColumns, deviceID, in.SourceID, name, version, hash, user.ID), &job)
-	if err == nil {
-		err = insertAuditEvent(r.Context(), tx, user.ID, "device.package_install", "device", deviceID,
-			map[string]any{"install_id": job.ID, "source_id": in.SourceID, "name": name, "version": version, "sha256": hash})
-	}
+	job, err := insertPackageInstall(r.Context(), tx, deviceID, in.SourceID, name, version, hash, user.ID, nil)
 	if err == nil {
 		err = tx.Commit(r.Context())
 	}
@@ -208,6 +203,22 @@ func (a *app) installPackageSource(w http.ResponseWriter, r *http.Request) {
 	}
 	go a.runPackageInstall(job.ID)
 	writeJSON(w, http.StatusAccepted, job)
+}
+
+// insertPackageInstall records one install and its audit event inside the caller's
+// transaction. batchID is set when the install is a step of a reinstall batch.
+func insertPackageInstall(ctx context.Context, tx pgx.Tx, deviceID string, sourceID int64, name, version, hash, userID string, batchID *int64) (packageInstall, error) {
+	var job packageInstall
+	err := scanPackageInstall(tx.QueryRow(ctx, `INSERT INTO package_installs (device_id, source_id, name, version, sha256, step, created_by, batch_id)
+		VALUES ($1,$2,$3,$4,$5,'checking the device',$6,$7) RETURNING `+packageInstallColumns, deviceID, sourceID, name, version, hash, userID, batchID), &job)
+	if err != nil {
+		return job, err
+	}
+	details := map[string]any{"install_id": job.ID, "source_id": sourceID, "name": name, "version": version, "sha256": hash}
+	if batchID != nil {
+		details["batch_id"] = *batchID
+	}
+	return job, insertAuditEvent(ctx, tx, userID, "device.package_install", "device", deviceID, details)
 }
 
 func (a *app) listPackageInstalls(w http.ResponseWriter, r *http.Request) {
