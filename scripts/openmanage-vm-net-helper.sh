@@ -8,7 +8,11 @@ export PATH
 
 RUNNER_USER=runner
 TAP=om-vmtap
-HOST_CIDR=192.168.1.2/24
+# Dedicated /30 for the disposable test: host TAP 10.254.77.1, QEMU guest 10.254.77.2
+# (the guest address is set from the console in scripts/openwrt-vm-flash-test.sh).
+# Deliberately not a common home/office LAN range, and setup refuses if it is already routed.
+TEST_NET=10.254.77.0/30
+HOST_CIDR=10.254.77.1/30
 STATE_FILE=/run/openmanage-vm-net.ip_forward
 
 fail() {
@@ -21,7 +25,7 @@ fail() {
 [ "$#" -eq 1 ] || fail "usage: openmanage-vm-net {setup|cleanup}"
 
 cleanup() {
-  iptables -D FORWARD -i "$TAP" -j ACCEPT 2>/dev/null || true
+  iptables -D FORWARD -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
   iptables -D FORWARD -o "$TAP" -j ACCEPT 2>/dev/null || true
   iptables -t nat -D POSTROUTING -o "$TAP" -j MASQUERADE 2>/dev/null || true
   ip link del "$TAP" 2>/dev/null || true
@@ -43,6 +47,10 @@ case "$1" in
       fail "reserved interface $TAP already exists; refusing to modify it"
     fi
 
+    # Refuse if the test subnet overlaps any existing non-default route.
+    overlap="$({ ip -4 route show match "$TEST_NET"; ip -4 route show root "$TEST_NET"; } | grep -v '^default' || true)"
+    [ -z "$overlap" ] || fail "existing route overlaps $TEST_NET; refusing to continue: $overlap"
+
     previous="$(sysctl -n net.ipv4.ip_forward)"
     case "$previous" in 0|1) ;; *) fail "unexpected IPv4 forwarding value: $previous" ;; esac
     printf '%s\n' "$previous" > "$STATE_FILE"
@@ -52,7 +60,8 @@ case "$1" in
     ip addr add "$HOST_CIDR" dev "$TAP"
     ip link set "$TAP" up
     sysctl -q -w net.ipv4.ip_forward=1 >/dev/null
-    iptables -I FORWARD -i "$TAP" -j ACCEPT
+    # The guest may only answer connections started from the host/containers; it cannot initiate to the LAN.
+    iptables -I FORWARD -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     iptables -I FORWARD -o "$TAP" -j ACCEPT
     iptables -t nat -I POSTROUTING -o "$TAP" -j MASQUERADE
 
