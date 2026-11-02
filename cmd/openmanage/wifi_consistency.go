@@ -182,7 +182,7 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 
 	enc := map[string][]string{}
 	pass := map[string][]string{}
-	var off, noPass []string
+	var off []string
 	r := map[bool][]string{}
 	k := map[bool][]string{}
 	v := map[bool][]string{}
@@ -198,9 +198,7 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 		if m.Disabled {
 			off = append(off, label(m))
 		}
-		if m.passDigest == "" {
-			noPass = append(noPass, label(m))
-		} else {
+		if m.passDigest != "" {
 			pass[m.passDigest] = append(pass[m.passDigest], label(m))
 		}
 		r[m.FastRoam] = append(r[m.FastRoam], label(m))
