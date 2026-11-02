@@ -11,6 +11,7 @@ export const pages=[
  {path:"/configuration",key:"configuration",label:"Wi-Fi sign-in"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
+ {path:"/devices/:id",key:"device",label:"Device"},
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
@@ -18,7 +19,7 @@ export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"activity";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
  {key:"home",label:"Home",pages:["overview"]},
- {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring"]},
+ {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","device"]},
  {key:"map",label:"Map",pages:["floorplan"]},
  {key:"updates",label:"Updates",pages:["firmware"]},
  {key:"wifi",label:"Wi-Fi & people",pages:["configuration","people"]},
@@ -30,6 +31,7 @@ export function pathOf(page:PageKey){return pages.find(p=>p.key===page)!.path}
 function currentPage():PageKey{
  if(window.location.pathname.replace(/\/+$/,"")==="/access")return "activity"; // old address of the audit log
  if(window.location.pathname.startsWith("/settings/"))return "settings";
+ if(window.location.pathname.startsWith("/devices/"))return "device";
  const p=window.location.pathname.replace(/\/+$/,"")||"/";
  return pages.find(x=>x.path===p)?.key??"overview";
 }
@@ -44,4 +46,15 @@ export function usePage():PageKey{
  const [page,setPage]=useState<PageKey>(currentPage);
  useEffect(()=>{const on=()=>setPage(currentPage());window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
  return page;
+}
+
+export type DeviceTab="overview"|"settings"|"backups"|"updates";
+export function deviceTabPath(id:string,tab:DeviceTab){return tab==="settings"?"/settings/"+id:"/devices/"+id+(tab==="overview"?"":"/"+tab)}
+// The device page lives at /devices/<id>[/backups|/updates]; its settings tab keeps the existing /settings/<id> address.
+export function useDeviceRoute():{id:string;tab:DeviceTab}|null{
+ usePage();
+ const parts=window.location.pathname.replace(/\/+$/,"").split("/").filter(Boolean).map(decodeURIComponent);
+ if(parts[0]==="settings"&&parts.length===2)return {id:parts[1],tab:"settings"};
+ if(parts[0]==="devices"&&parts.length>=2){const tab=parts[2]==="backups"||parts[2]==="updates"?parts[2]:"overview";return {id:parts[1],tab}}
+ return null;
 }

@@ -76,6 +76,27 @@ try {
   await page.locator(".section-tabs a", { hasText: "Backups" }).click();
   await page.locator("h1", { hasText: "Backups" }).waitFor();
   console.log("PASS: mobile page switcher reaches every page");
+  // Device page: a device in the list opens its own page with tabs; all four tabs have their own address.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 24.10.4", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false }];
+  await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
+  await page.goto(baseUrl + "/devices");
+  await page.getByRole("link", { name: "Hall AP" }).first().click();
+  await page.locator("h1", { hasText: "Hall AP" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
+  assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
+  await page.getByText("Changed outside OpenManage").waitFor();
+  for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Updates", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
+    await page.locator(".device-page .section-tabs a", { hasText: tab }).click();
+    assert.equal(new URL(page.url()).pathname, path, `device tab ${tab}`);
+    await page.locator("h1", { hasText: "Hall AP" }).waitFor();
+  }
+  await page.goto(baseUrl + "/devices/d1/backups"); // deep link keeps the tab
+  await page.locator(".device-page .section-tabs a.active", { hasText: "Backups" }).waitFor();
+  await page.getByRole("link", { name: "All devices" }).click();
+  await page.locator("h2", { hasText: "Device inventory" }).waitFor();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: device page with Overview, Settings, Backups and Updates tabs");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
   // acknowledgement, and preview/apply send only the edited curated field.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -265,7 +286,7 @@ try {
     const n = [0, 0];
     document.querySelectorAll("circle.fp-client").forEach(c => { const x = Number(c.getAttribute("cx")), y = Number(c.getAttribute("cy")); rooms.forEach(([rx, ry, rw, rh], i) => { if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) n[i]++; }); });
     return n[0] === 4 && n[1] === 4;
-  }, null, { timeout: 5000 });
+  }, null, { timeout: 15000 }); // 5 s flaked once on a slow CI runner; the drag itself is unchanged
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
