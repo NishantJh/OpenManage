@@ -89,7 +89,7 @@ func TestDiffUCIReportsAndRedacts(t *testing.T) {
 }
 
 func TestSecretOptionNamesAreRedacted(t *testing.T) {
-	for _, name := range []string{"key", "key1", "password", "passwd", "auth_secret", "acct_secret", "sae_password", "psk", "private_key", "token", "RootPasswordAuth"} {
+	for _, name := range []string{"key", "key1", "password", "passwd", "auth_secret", "acct_secret", "sae_password", "psk", "private_key", "token", "credentials", "RootPasswordAuth"} {
 		if !secretOption.MatchString(name) {
 			t.Errorf("%q must be treated as secret", name)
 		}

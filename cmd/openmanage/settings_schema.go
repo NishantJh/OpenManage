@@ -156,20 +156,30 @@ func secretField(key, label, config, section, option string, risk riskClass, hel
 	return f
 }
 
+// validNTPServer accepts a dotted hostname (each label a valid hostname) or an IP address.
+func validNTPServer(v string) string {
+	if net.ParseIP(v) != nil {
+		return ""
+	}
+	if len(v) <= 253 {
+		ok := true
+		for _, label := range strings.Split(v, ".") {
+			if !hostnamePattern.MatchString(label) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return ""
+		}
+	}
+	return "NTP servers must be hostnames or IP addresses"
+}
+
 // settingsPages is the LuCI-like menu. Each page lists the UCI packages it shows and
 // the curated fields OpenManage understands; the read-only view also shows every
 // other option in those packages, redacted.
 var settingsPages = []settingsPage{
-	{
-		Key: "overview", Label: "Overview", Group: "Status", Packages: []string{"system"},
-		Fields: []settingField{
-			hostnameField("system.hostname", "Hostname", "system", "@system[0]", "hostname", riskSafe, "1-63 letters, digits and hyphens; no leading or trailing hyphen."),
-			stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, e.g. UTC or EST5EDT."),
-			stringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", riskSafe, "IANA zone name, e.g. Asia/Kolkata."),
-			boolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", riskSafe, "Synchronise the clock over the network."),
-			listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", func(v string) string { return "" }),
-		},
-	},
 	{
 		Key: "system", Label: "System", Group: "System", Packages: []string{"system", "dropbear"},
 		Fields: []settingField{
@@ -177,7 +187,7 @@ var settingsPages = []settingsPage{
 			stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, e.g. UTC or EST5EDT."),
 			stringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", riskSafe, "IANA zone name, e.g. Asia/Kolkata."),
 			boolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", riskSafe, "Synchronise the clock over the network."),
-			listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", func(v string) string { return "" }),
+			listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", validNTPServer),
 			enumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", riskManagement, "Allow password login over SSH. Disabling it can lock out management access.", "on", "off"),
 			enumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", riskManagement, "Allow root to log in with a password over SSH.", "on", "off"),
 			intField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, riskManagement, "Port dropbear listens on."),
@@ -207,7 +217,7 @@ var settingsPages = []settingsPage{
 			enumField("wireless.radio0.htmode", "HT mode", "wireless", "radio0", "htmode", riskDisruptive, "802.11 mode of the radio.", "HT20", "HT40", "VHT20", "VHT40", "VHT80", "HE20", "HE40", "HE80"),
 			enumField("wireless.radio0.band", "Band", "wireless", "radio0", "band", riskDisruptive, "Frequency band of the radio.", "2g", "5g", "6g"),
 			stringField("wireless.@wifi-iface[0].ssid", "SSID", "wireless", "@wifi-iface[0]", "ssid", riskDisruptive, "Network name broadcast by this interface."),
-			enumField("wireless.@wifi-iface[0].encryption", "Encryption", "wireless", "@wifi-iface[0]", "encryption", riskDisruptive, "Wireless security mode.", "none", "psk2", "psk2+ccmp", "sae", "sae-mixed", "wpa2", "wpa3"),
+			enumField("wireless.@wifi-iface[0].encryption", "Encryption", "wireless", "@wifi-iface[0]", "encryption", riskDisruptive, "Wireless security mode.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed"),
 			secretField("wireless.@wifi-iface[0].key", "Passphrase", "wireless", "@wifi-iface[0]", "key", riskDisruptive, "8-63 characters. Shown once and never logged."),
 			boolField("wireless.@wifi-iface[0].disabled", "Interface enabled", "wireless", "@wifi-iface[0]", "disabled", riskDisruptive, "0 enables the interface, 1 disables it."),
 		},
