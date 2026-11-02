@@ -62,3 +62,7 @@ export type FirmwareRollout={id:number;version:string;status:string;canary_devic
 export type FirmwareHardwareQualification={id:number;board_name:string;model:string;source_release:string;target_release:string;tested_on:string;physical_hardware:boolean;upgrade_checks:string[];upgrade_outcome:string;recovery_method:string;recovery_outcome:string;evidence_reference:string;notes?:string;created_by:string;created_at:string;qualifies:boolean};
 export type FirmwareRolloutQualificationGap={device_ids:string[];board_name:string;model:string;source_release:string;target_release:string};
 export type FirmwareRolloutQualificationStatus={rollout_id:number;qualified:boolean;required_hardware:number;matched:FirmwareHardwareQualification[];missing:FirmwareRolloutQualificationGap[]};
+export type RoamingIssue={level:"problem"|"note";code:string;text:string};
+export type RoamingMember={device_id:string;device_name:string;section:string;band:string;channel:string;encryption:string;disabled:boolean;fast_roaming:boolean;neighbor_reports:boolean;bss_transition:boolean;mobility_domain:string};
+export type RoamingNetwork={ssid:string;members:RoamingMember[];issues:RoamingIssue[];uniform:boolean};
+export type RoamingReport={networks:RoamingNetwork[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;device_count:number};

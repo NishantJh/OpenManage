@@ -203,6 +203,7 @@ Agreed in principle by Nishant 2026-10-29. Goal: view and change each device's s
 - [x] Read-only view of UCI settings per device, grouped in the LuCI-like menu, secret-looking values redacted; package versions are keyed HMACs.
 - [x] Widen the Section 3 controlled-change workflow from one setting to a batch (curated non-secret fields only): pre-change backup, diff, `uci apply` with 60 s rollback, read-back over a fresh connection, confirm. Refuse if the device config changed since the page loaded.
 - [x] Wireless fields follow the live sections (named or anonymous `wifi-device` and AP `wifi-iface`), with the section type checked before any write; passphrase editing still waits for the encrypted-change path.
+- [x] Roaming check: read-only comparison of the Wi-Fi setup across APs and radios (security, passphrase, 802.11r/k/v, missing bands) from stored snapshots. Applying one uniform profile to many APs is a later, opt-in step.
 - [ ] Hand-built pages for common sections, Wireless first (built on the Section 9 Wi-Fi write, which stays scheduled as next and is not deferred), then System, Network interfaces, DHCP/DNS, Firewall.
 - [ ] Admin-only raw UCI editor for everything else, including third-party apps, through the same workflow.
 
