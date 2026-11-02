@@ -94,6 +94,10 @@ qemu_pid=$!
 ssh-keygen -q -t ed25519 -N '' -C openmanage-vm -f "$work/mgmt_key"
 root_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 cat > "$work/setup.sh" <<EOF
+# The console answers before the guest has finished booting: wait for the init scripts and the
+# default LAN config, or the uci and init.d commands below fail with "Not found".
+for i in \$(seq 1 120); do [ -x /etc/init.d/network ] && [ -x /etc/init.d/dropbear ] && uci -q get network.lan >/dev/null && break; sleep 1; done
+uci -q get network.lan >/dev/null || echo OMBOOTFAIL
 uci set network.lan.ipaddr=$vm_ip
 uci set network.lan.netmask=255.255.255.252
 uci commit network
@@ -105,6 +109,7 @@ for i in \$(seq 1 30); do [ -s /etc/dropbear/dropbear_ed25519_host_key ] && brea
 echo OMHOSTKEY \$(dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | grep ^ssh-ed25519)
 EOF
 python3 scripts/openwrt-vm/console.py "$serial_port" "$work/setup.sh" > "$work/serial.log" || { tail -n 40 "$work/serial.log"; fail "could not set up the VM through its console"; }
+! grep -q '^OMBOOTFAIL' <(tr -d '\r' < "$work/serial.log") || fail "the VM did not finish booting before the console setup ran"
 # The guest printed its own ed25519 host key on the console; the SSH endpoint must present the same key.
 hostkey="$(tr -d '\r' < "$work/serial.log" | grep -E '^OMHOSTKEY ssh-ed25519 [A-Za-z0-9+/=]+' | tail -n 1 | cut -d' ' -f2-3)"
 [[ -n "$hostkey" ]] || fail "the VM console did not report an ed25519 host key (missing /etc/dropbear/dropbear_ed25519_host_key on this release?)"
