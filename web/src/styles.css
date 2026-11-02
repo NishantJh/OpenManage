@@ -358,3 +358,14 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
  .table-footer>div{width:100%;margin-right:0}
 }
 @media(max-width:430px){.top-right{gap:8px}}
+
+/* Support links (sidebar footer) */
+.support{border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px;margin-bottom:12px;display:grid;gap:8px}
+.support small{color:#7d8393;font-size:var(--fs-label)}
+.support-links{display:flex;gap:6px}
+.support-btn{--brand:#a99aff;flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;border-radius:999px;font-size:var(--fs-label);font-weight:600;color:#d8dae4;background:color-mix(in srgb,var(--brand) 10%,#12151d);border:1px solid color-mix(in srgb,var(--brand) 35%,var(--line));transition:background-color var(--ease),border-color var(--ease)}
+.support-btn svg{color:var(--brand)}
+.support-btn:hover{background:color-mix(in srgb,var(--brand) 18%,#12151d);border-color:color-mix(in srgb,var(--brand) 60%,var(--line))}
+.support-btn.kofi{--brand:#ff5e5b}.support-btn.paypal{--brand:#4ba3e3}
+.support-mobile{display:none}
+@media(max-width:760px){.support-mobile{display:grid;margin:20px 0 0}}
