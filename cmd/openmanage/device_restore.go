@@ -127,11 +127,17 @@ func archiveAuthorizesKey(authorizedKeys []byte, pub ssh.PublicKey) bool {
 // restorePreflight compares the live device with what the backup recorded and checks
 // that restoring cannot lock OpenManage out. It only reads from the device.
 func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liveBoard backupBoard, liveHardware string, acceptRelease bool) *restorePreflightError {
+	if b.BoardName == "" || liveBoard.Name == "" {
+		return refuse(http.StatusConflict, "board_unknown", "could not verify the board recorded in the backup against the live device; restoring is blocked")
+	}
 	if liveBoard.Name != b.BoardName {
 		return refuse(http.StatusConflict, "board_mismatch", "this backup was taken on a different board; a backup can only be restored to the device and board it came from")
 	}
 	if liveHardware != "" && b.HardwareID != "" && liveHardware != b.HardwareID {
 		return refuse(http.StatusConflict, "hardware_mismatch", "this backup was taken on different hardware; a backup can only be restored to the device it came from")
+	}
+	if (b.Release == "" || liveBoard.Release == "") && !acceptRelease {
+		return refuse(http.StatusConflict, "release_mismatch", "the backup or device has no recorded OpenWrt release; confirm again to continue")
 	}
 	if liveBoard.Release != b.Release && !acceptRelease {
 		return refuse(http.StatusConflict, "release_mismatch", "the device runs OpenWrt "+liveBoard.Release+" but the backup was taken on "+b.Release+

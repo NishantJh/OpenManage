@@ -133,7 +133,7 @@ type configChange struct {
 
 // secretOption matches option names whose values must never leave the server in a
 // diff: Wi-Fi keys, passwords, RADIUS secrets, private keys, tokens.
-var secretOption = regexp.MustCompile(`(?i)(key|pass|secret|psk|token|private|auth)`)
+var secretOption = regexp.MustCompile(`(?i)(key|pass|secret|psk|token|private|auth|cred)`)
 
 // diffUCI lists every path that differs, sorted, with secret-looking values redacted.
 func diffUCI(before, after uciConfig) []configChange {
