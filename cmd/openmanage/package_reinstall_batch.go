@@ -80,7 +80,7 @@ func (a *app) newestReinstallCandidates(ctx context.Context, deviceID string) ([
 	if err != nil {
 		return nil, http.StatusConflict, "read the device's firmware inventory first"
 	}
-	candidates, err := a.reinstallCandidates(ctx, rec.Plan.Unavailable, inv.Manifest)
+	candidates, err := a.reinstallCandidatesWithDesired(ctx, rec.Plan.Unavailable, rec.Plan.DesiredSources, inv.Manifest)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not look up package sources"
 	}
@@ -195,13 +195,21 @@ func packageStepBusySQL(withBatch bool) string {
 		ELSE '' END`
 }
 
+// finishPackageReinstallBatch ends the batch. A running batch blocks the device's other jobs,
+// so a failed update is retried for a while rather than left for the next restart.
 func (a *app) finishPackageReinstallBatch(id int64, status, detail string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if _, err := a.db.Exec(ctx, `UPDATE package_reinstall_batches SET status=$2, detail=$3, finished_at=NOW()
-		WHERE id=$1 AND status='running'`, id, status, cleanPackageText(detail, reinstallBatchDetailKB)); err != nil {
-		log.Printf("package reinstall batch %d: could not record the result", id)
+	for attempt := 0; attempt < 5; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		_, err := a.db.Exec(ctx, `UPDATE package_reinstall_batches SET status=$2, detail=$3, finished_at=NOW()
+			WHERE id=$1 AND status='running'`, id, status, cleanPackageText(detail, reinstallBatchDetailKB))
+		cancel()
+		if err == nil {
+			return
+		}
+		log.Printf("package reinstall batch %d: could not record the result; retrying", id)
+		time.Sleep(time.Duration(attempt+1) * 3 * time.Second)
 	}
+	log.Printf("package reinstall batch %d: gave up recording the result; a restart ends it", id)
 }
 
 // startBatchStep records the next install of a batch, re-checking the device and the

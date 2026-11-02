@@ -253,3 +253,19 @@ func TestPackageReinstallBatchStopsWhenASourceIsNoLongerConfirmed(t *testing.T) 
 		t.Fatalf("batch = %+v", b)
 	}
 }
+
+func TestNewestReinstallCandidatesIncludeDesiredSources(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	deviceID, userID, ids := seedReinstallBatchDevice(t, a, 1)
+	// The plan reports a custom package only through the desired package set.
+	plan := firmwarePlan{DesiredSources: []packageSetSource{{Name: "luci-theme-a", Mode: "latest", SourceID: &ids[0], Version: "1"}}}
+	if _, err := db.Exec(context.Background(), `UPDATE firmware_upgrades SET plan=$2 WHERE device_id=$1`, deviceID, mustJSON(t, plan)); err != nil {
+		t.Fatal(err)
+	}
+	_ = userID
+	got, status, msg := a.newestReinstallCandidates(context.Background(), deviceID)
+	if msg != "" || status != http.StatusOK || len(got) != 1 || got[0].SourceID == nil || *got[0].SourceID != ids[0] {
+		t.Fatalf("candidates = %+v status=%d msg=%q", got, status, msg)
+	}
+}
