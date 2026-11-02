@@ -36,6 +36,8 @@ var webFS embed.FS
 type app struct {
 	db           *pgxpool.Pool
 	secureCookie bool
+	// installStep runs one recorded package install; tests replace it. Nil means the real one.
+	installStep func(id int64)
 	// snapshotRetry holds back scheduled snapshots of devices that just failed.
 	snapshotRetry retryTracker
 	// backupRetry does the same for scheduled configuration backups.

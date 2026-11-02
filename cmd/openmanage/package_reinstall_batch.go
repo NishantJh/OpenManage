@@ -255,7 +255,11 @@ func (a *app) runPackageReinstallBatch(id int64, userID string) {
 			a.finishPackageReinstallBatch(id, "stopped", fmt.Sprintf("stopped after %d of %d: %s", i, len(batch.SourceIDs), why))
 			return
 		}
-		a.runPackageInstall(installID)
+		if a.installStep != nil {
+			a.installStep(installID)
+		} else {
+			a.runPackageInstall(installID)
+		}
 		var status, name, detail string
 		if err := a.db.QueryRow(ctx, `SELECT status, name, detail FROM package_installs WHERE id=$1`, installID).Scan(&status, &name, &detail); err != nil || status != "done" {
 			if name == "" {

@@ -190,7 +190,7 @@ Still never automatic: a flash does not start it. After a flash, an administrato
 - While a batch runs, other package jobs, restores, configuration changes and firmware flashes are blocked, also in the gaps between steps.
 - A server restart ends a running batch as stopped; it does not carry on. The interrupted install is ended as failed, and its result says to check the device.
 - `GET /api/devices/{id}/package-reinstall-batches` lists the last five (administrators and operators). Migration 031 adds `package_reinstall_batches` and `package_installs.batch_id`; it is additive, and old app versions ignore both.
-- Not tested on a real device or an OpenWrt 25.x VM; the database-backed tests cover the request rules, the stop-at-failure path with an unenrolled device, the audit trail and restart recovery.
+- Not tested on a real device or an OpenWrt 25.x VM; the database-backed tests cover the request rules, a three-package run in order, stop at the first failed install, stop when a source is no longer confirmed, the audit trail and restart recovery. The per-package install itself is replaced by a stub in those tests; it is covered by the single-install tests.
 
 ### Software sources screen and update check (as built)
 

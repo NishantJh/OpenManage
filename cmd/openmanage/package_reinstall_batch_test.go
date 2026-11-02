@@ -121,3 +121,135 @@ func TestPackageReinstallBatchRequest(t *testing.T) {
 		t.Fatalf("running batches=%d err=%v", running, err)
 	}
 }
+
+// seedReinstallBatchDevice adds n confirmed apk sources, a newest inventory and a finished
+// upgrade that left all of them missing.
+func seedReinstallBatchDevice(t *testing.T, a *app, n int) (deviceID, userID string, sourceIDs []int64) {
+	t.Helper()
+	ctx := context.Background()
+	deviceID, userID = seedDeviceAndUser(t, a.db)
+	names := []string{}
+	for i := 0; i < n; i++ {
+		name := "luci-theme-" + string(rune('a'+i))
+		var id int64
+		if err := a.db.QueryRow(ctx, `INSERT INTO package_sources (name, version, arch, format, sha256, size, file, info, status, confirmed_at)
+			VALUES ($1,'1','noarch','apk',$2,1,'x','{}','confirmed',NOW()) RETURNING id`, name, strings.Repeat(string(rune('a'+i)), 64)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		sourceIDs = append(sourceIDs, id)
+		names = append(names, name)
+	}
+	m := firmwareManifest{PackageManager: "apk", Arch: "x86_64"}
+	if _, err := a.db.Exec(ctx, `INSERT INTO firmware_inventories (device_id, manifest, digest) VALUES ($1,$2,'d')`, deviceID, mustJSON(t, m)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO firmware_upgrades (device_id, version, status, plan, created_by) VALUES ($1,'25.12.2','done_with_warnings',$2,$3)`,
+		deviceID, mustJSON(t, firmwarePlan{Unavailable: names}), userID); err != nil {
+		t.Fatal(err)
+	}
+	return deviceID, userID, sourceIDs
+}
+
+func waitBatch(t *testing.T, a *app, id int64) packageReinstallBatch {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var b packageReinstallBatch
+		if err := scanPackageReinstallBatch(a.db.QueryRow(context.Background(), `SELECT `+packageReinstallBatchColumns+` FROM package_reinstall_batches WHERE id=$1`, id), &b); err != nil {
+			t.Fatal(err)
+		}
+		if b.Status != "running" {
+			return b
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("batch %d still running", id)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestPackageReinstallBatchRunsAllInOrder(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	var ran []string
+	a := &app{db: db}
+	a.installStep = func(id int64) {
+		var name string
+		if err := db.QueryRow(context.Background(), `UPDATE package_installs SET status='done', step='', finished_at=NOW() WHERE id=$1 RETURNING name`, id).Scan(&name); err != nil {
+			t.Error(err)
+		}
+		ran = append(ran, name)
+	}
+	deviceID, userID, ids := seedReinstallBatchDevice(t, a, 3)
+	var batchID int64
+	if err := db.QueryRow(context.Background(), `INSERT INTO package_reinstall_batches (device_id, source_ids, created_by) VALUES ($1,$2,$3) RETURNING id`,
+		deviceID, mustJSON(t, ids), userID).Scan(&batchID); err != nil {
+		t.Fatal(err)
+	}
+	a.runPackageReinstallBatch(batchID, userID)
+	b := waitBatch(t, a, batchID)
+	if b.Status != "done" || b.Completed != 3 {
+		t.Fatalf("batch = %+v", b)
+	}
+	if strings.Join(ran, ",") != "luci-theme-a,luci-theme-b,luci-theme-c" {
+		t.Errorf("installs ran in order %v", ran)
+	}
+	var linked int
+	_ = db.QueryRow(context.Background(), "SELECT count(*) FROM package_installs WHERE batch_id=$1 AND status='done'", batchID).Scan(&linked)
+	if linked != 3 {
+		t.Errorf("linked done installs = %d, want 3", linked)
+	}
+}
+
+func TestPackageReinstallBatchStopsAtFirstFailure(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	var ran []string
+	a := &app{db: db}
+	a.installStep = func(id int64) {
+		var name string
+		_ = db.QueryRow(context.Background(), `SELECT name FROM package_installs WHERE id=$1`, id).Scan(&name)
+		ran = append(ran, name)
+		status := "done"
+		if name == "luci-theme-b" {
+			status = "failed"
+		}
+		if _, err := db.Exec(context.Background(), `UPDATE package_installs SET status=$2, step='', detail='boom', finished_at=NOW() WHERE id=$1`, id, status); err != nil {
+			t.Error(err)
+		}
+	}
+	deviceID, userID, ids := seedReinstallBatchDevice(t, a, 3)
+	var batchID int64
+	if err := db.QueryRow(context.Background(), `INSERT INTO package_reinstall_batches (device_id, source_ids, created_by) VALUES ($1,$2,$3) RETURNING id`,
+		deviceID, mustJSON(t, ids), userID).Scan(&batchID); err != nil {
+		t.Fatal(err)
+	}
+	a.runPackageReinstallBatch(batchID, userID)
+	b := waitBatch(t, a, batchID)
+	if b.Status != "stopped" || b.Completed != 1 || !strings.Contains(b.Detail, "stopped after 1 of 3") || !strings.Contains(b.Detail, "luci-theme-b") {
+		t.Fatalf("batch = %+v", b)
+	}
+	if len(ran) != 2 {
+		t.Errorf("the third install must not run after a failure: %v", ran)
+	}
+}
+
+func TestPackageReinstallBatchStopsWhenASourceIsNoLongerConfirmed(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	a.installStep = func(id int64) {
+		_, _ = db.Exec(context.Background(), `UPDATE package_installs SET status='done', step='', finished_at=NOW() WHERE id=$1`, id)
+	}
+	deviceID, userID, ids := seedReinstallBatchDevice(t, a, 2)
+	if _, err := db.Exec(context.Background(), `UPDATE package_sources SET status='pending' WHERE id=$1`, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	var batchID int64
+	if err := db.QueryRow(context.Background(), `INSERT INTO package_reinstall_batches (device_id, source_ids, created_by) VALUES ($1,$2,$3) RETURNING id`,
+		deviceID, mustJSON(t, ids), userID).Scan(&batchID); err != nil {
+		t.Fatal(err)
+	}
+	a.runPackageReinstallBatch(batchID, userID)
+	b := waitBatch(t, a, batchID)
+	if b.Status != "stopped" || b.Completed != 1 || !strings.Contains(b.Detail, "no longer confirmed") {
+		t.Fatalf("batch = %+v", b)
+	}
+}
