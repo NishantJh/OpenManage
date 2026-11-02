@@ -1,3 +1,4 @@
+import SupportLinks from "./SupportLinks";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Plus, RefreshCw, Search, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
@@ -89,7 +90,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
  {page==="configuration"&&role!=="admin"&&<div className="notice">Only administrators can change network configuration.</div>}
-<footer>OpenManage · Early development <span>Lightweight by design · <a href="https://github.com/NishantJh/OpenManage">GitHub repository ↗</a></span></footer></section></main>
+<div className="support support-mobile"><small>Free and open source</small><SupportLinks/></div><footer>OpenManage · Early development <span>Lightweight by design · <a href="https://github.com/NishantJh/OpenManage">GitHub repository ↗</a></span></footer></section></main>
  {healthDevice&&<HealthModal healthDevice={healthDevice} healthResult={healthResult} healthBusy={healthBusy} onClose={()=>{setHealthDevice(null);setHealthResult(null)}} onRunAgain={()=>void runHealthCheck(healthDevice)}/>}
  {enrollingDevice&&<EnrollModal enrollingDevice={enrollingDevice} enrollForm={enrollForm} setEnrollForm={setEnrollForm} enrollError={enrollError} enrollSaving={enrollSaving} enroll={enroll} closeEnrollment={closeEnrollment}/>}
  {configDevice&&<ConfigModal device={configDevice} onClose={()=>setConfigDevice(null)} onChanged={()=>{void load(true);void loadAudit()}}/>}

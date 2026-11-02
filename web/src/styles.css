@@ -367,3 +367,5 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .support-btn svg{color:var(--brand)}
 .support-btn:hover{background:color-mix(in srgb,var(--brand) 18%,#12151d);border-color:color-mix(in srgb,var(--brand) 60%,var(--line))}
 .support-btn.kofi{--brand:#ff5e5b}.support-btn.paypal{--brand:#4ba3e3}
+.support-mobile{display:none}
+@media(max-width:760px){.support-mobile{display:grid;margin:20px 0 0}}
