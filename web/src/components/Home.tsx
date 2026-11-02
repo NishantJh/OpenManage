@@ -52,7 +52,7 @@ export default function Home({devices,monitoring,history,audit,loading,onAdd}:{d
    <section className="home-card" aria-label="Recent activity">
     <h3><History size={18}/> Recent activity</h3>
     {audit.length===0?<p className="home-muted">Nothing to show yet.</p>:<ul>{audit.slice(0,4).map(e=><li key={e.id}><code>{e.action}</code> by {e.username} · {ago(e.created_at)}</li>)}</ul>}
-    <Action to="/access" icon={<History size={16}/>}>Full history</Action>
+    <Action to="/activity" icon={<History size={16}/>}>Full history</Action>
    </section>
   </div>
  </div>;

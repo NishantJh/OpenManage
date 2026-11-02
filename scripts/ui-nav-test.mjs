@@ -12,19 +12,22 @@ if (!baseUrl || !username || !password) {
 }
 const { chromium } = createRequire(process.cwd() + "/")("playwright");
 
-// Each page: sidebar label, URL path, and an h2/h1 heading unique to that page.
+// Each page: sidebar section, optional tab inside that section, URL path, and an h1 / h2 headings.
 // "absent" lists headings that belong to OTHER pages and must not render here.
 const pages = [
-  { label: "Overview", path: "/", h1: "Your network, at a glance.", has: [], absent: ["Device inventory", "Monitoring history", "Configuration snapshots"] },
-  { label: "Devices", path: "/devices", h1: "Devices", has: ["Device inventory"], absent: ["Monitoring history"] },
-  { label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Floor plan", path: "/floor-plan", h1: "Floor plan", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Configuration", path: "/configuration", h1: "Configuration", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Monitoring", path: "/monitoring", h1: "Monitoring", has: ["Monitoring history"], absent: ["Device inventory"] },
-  { label: "Access & security", path: "/access", h1: "Access & security", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Firmware", path: "/firmware", h1: "Firmware", has: ["Firmware and packages"], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["Device inventory", "Monitoring history", "Configuration snapshots"] },
+  { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["Device inventory"], absent: ["Monitoring history"] },
+  { section: "Devices", tab: "Device settings", label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["Device inventory"] },
+  { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Firmware and packages"], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Wi-Fi & people", label: "Wi-Fi sign-in", path: "/configuration", h1: "Wi-Fi sign-in", has: [], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["Device inventory", "Monitoring history"] },
 ];
+// Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
+const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab).map(p => [p.section, p]));
 
 const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
 const errors = [];
@@ -35,14 +38,15 @@ try {
   await page.getByLabel(/username/i).fill(username);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
-  await page.locator("aside nav a", { hasText: "Overview" }).waitFor();
+  await page.locator("aside nav a", { hasText: "Home" }).waitFor();
 
   const headings = async () => page.locator("h2").allInnerTexts();
   const check = async p => {
     assert.equal(new URL(page.url()).pathname, p.path, `${p.label}: URL`);
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
-    assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.label), `${p.label}: active item`);
+    assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
+    if (p.tab || p.section === "Devices" || p.section === "Wi-Fi & people") assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
@@ -51,22 +55,26 @@ try {
   };
 
   for (const p of pages) {
-    await page.locator("aside nav a", { hasText: p.label }).click();
+    await page.locator("aside nav a", { hasText: p.section }).click();
+    if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
     await check(p);
   }
   await page.goBack();
-  await check(pages[pages.length - 2]);
+  await check(pages.find(p => p.path === "/people"));
   await page.goto(baseUrl + "/monitoring"); // deep link / reload must hit the SPA fallback
-  await page.locator("aside nav a.active", { hasText: "Monitoring" }).waitFor();
+  await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
   await check(pages.find(p => p.path === "/monitoring"));
   // Phone width hides the sidebar; the page switcher must still reach every page.
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(!(await page.locator("aside.sidebar").isVisible()), "sidebar hidden on mobile");
-  for (const p of pages) {
-    await page.locator(".mobile-nav a", { hasText: p.label }).click();
+  for (const p of pages.filter(p => !p.tab && sectionFirst[p.section] === p)) {
+    await page.locator(".mobile-nav a", { hasText: p.section }).click();
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal(new URL(page.url()).pathname, p.path, `mobile ${p.label}: URL`);
   }
+  await page.locator(".mobile-nav a", { hasText: "Devices" }).click();
+  await page.locator(".section-tabs a", { hasText: "Backups" }).click();
+  await page.locator("h1", { hasText: "Backups" }).waitFor();
   console.log("PASS: mobile page switcher reaches every page");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
   // acknowledgement, and preview/apply send only the edited curated field.
@@ -127,7 +135,7 @@ try {
   console.log("PASS: settings batch preview, disruption acknowledgement, secret redaction and apply flow");
   // Floor plan rooms: sizes in feet, rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
-  await page.locator("h1", { hasText: "Floor plan" }).waitFor();
+  await page.locator("h1", { hasText: "Map" }).waitFor();
   const box = async () => (await page.locator("svg.fp-svg").getAttribute("viewBox")).split(" ").map(Number);
   await page.getByRole("button", { name: /add room/i }).click();
   await page.locator(".fp-room-size", { hasText: "12 × 10 ft" }).waitFor();

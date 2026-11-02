@@ -1,19 +1,34 @@
 import { useEffect, useState } from "react";
 
 export const pages=[
- {path:"/",key:"overview",label:"Overview"},
+ {path:"/",key:"overview",label:"Home"},
  {path:"/devices",key:"devices",label:"Devices"},
  {path:"/settings",key:"settings",label:"Device settings"},
- {path:"/floor-plan",key:"floorplan",label:"Floor plan"},
- {path:"/configuration",key:"configuration",label:"Configuration"},
- {path:"/monitoring",key:"monitoring",label:"Monitoring"},
- {path:"/access",key:"access",label:"Access & security"},
  {path:"/backups",key:"backups",label:"Backups"},
- {path:"/firmware",key:"firmware",label:"Firmware"},
+ {path:"/monitoring",key:"monitoring",label:"Checks"},
+ {path:"/floor-plan",key:"floorplan",label:"Map"},
+ {path:"/firmware",key:"firmware",label:"Updates"},
+ {path:"/configuration",key:"configuration",label:"Wi-Fi sign-in"},
+ {path:"/people",key:"people",label:"People"},
+ {path:"/activity",key:"activity",label:"Activity"},
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
+export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"activity";
+// The sidebar shows sections; a section with several pages shows them as tabs above the page.
+export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
+ {key:"home",label:"Home",pages:["overview"]},
+ {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring"]},
+ {key:"map",label:"Map",pages:["floorplan"]},
+ {key:"updates",label:"Updates",pages:["firmware"]},
+ {key:"wifi",label:"Wi-Fi & people",pages:["configuration","people"]},
+ {key:"activity",label:"Activity",pages:["activity"]},
+];
+export function sectionOf(page:PageKey){return sections.find(s=>s.pages.includes(page))!}
+export function pathOf(page:PageKey){return pages.find(p=>p.key===page)!.path}
+
 function currentPage():PageKey{
+ if(window.location.pathname.replace(/\/+$/,"")==="/access")return "activity"; // old address of the audit log
  if(window.location.pathname.startsWith("/settings/"))return "settings";
  const p=window.location.pathname.replace(/\/+$/,"")||"/";
  return pages.find(x=>x.path===p)?.key??"overview";
