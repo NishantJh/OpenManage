@@ -20,7 +20,7 @@ function fieldValue(settings:DeviceSettings|null,field:SettingsPageSchema["field
 
 export default function DeviceSettings({devices}:{devices:Device[]}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
- const [pageKey,setPageKey]=useState("overview"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
+ const [pageKey,setPageKey]=useState("system"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const enrolled=useMemo(()=>devices.filter(d=>d.has_key),[devices]);
 
  useEffect(()=>{
@@ -84,7 +84,7 @@ export default function DeviceSettings({devices}:{devices:Device[]}){
        </div>)}
       </div>;
      })}
-     {packageNames.length===0&&current?.key!=="advanced"&&current?.key!=="overview"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
+     {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
     </>}
    </section>
   </div>}
