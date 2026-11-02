@@ -178,7 +178,19 @@ Registering a package source installs nothing on any device yet; installing and 
 
 The packages the official feeds do not offer (the plan's "unavailable" list, typically third-party themes) are left out of the image on purpose. After the device restarts, the upgrade's checks add **Third-party packages**: for each of those packages the device does not have, the newest confirmed package source that fits the device (same name; `.ipk` for opkg or `.apk` for apk; architecture `all`/`noarch` or equal to the device's) is named, or the reason none fits (no source, wrong format after an opkg to apk switch, wrong architecture). Any missing package makes the upgrade end "done with warnings".
 
-**Nothing is reinstalled by the flash.** `GET /api/devices/{id}/package-reinstalls` lists the same candidates from the newest finished upgrade and the newest inventory; an administrator then installs each one with the install request above, typing the device name. Tested in the OpenWrt VM workflow: a package is installed from the app, the VM is flashed, the upgrade reports it missing with its source, the flash did not bring it back, and an administrator installs it again.
+**Nothing is reinstalled by the flash.** (See "Reinstall all" below for the one-click version, which an administrator starts.) `GET /api/devices/{id}/package-reinstalls` lists the same candidates from the newest finished upgrade and the newest inventory; an administrator then installs each one with the install request above, typing the device name. Tested in the OpenWrt VM workflow: a package is installed from the app, the VM is flashed, the upgrade reports it missing with its source, the flash did not bring it back, and an administrator installs it again.
+
+### Reinstall all (as built)
+
+Still never automatic: a flash does not start it. After a flash, an administrator can press **Reinstall all** on the Software sources screen instead of installing each package.
+
+- `POST /api/devices/{id}/package-reinstall-batches` (administrators) with `source_ids` (the list the administrator was shown), `confirm_name` (the exact device name) and `acknowledge_scripts`. The server works out its own list and answers 409 if it differs from `source_ids`, so the client never chooses what is installed. It looks up the same candidates as `GET .../package-reinstalls` and takes those that have a confirmed source that fits the device (at most 20). If none fit, it answers 409.
+- It is refused while a restore, configuration change, firmware upgrade, package install or removal, or another reinstall is open on the device.
+- It runs the installs one at a time through the ordinary install job, so every step has the same checks, hash verification, no-stored-output rule and audit event (`device.package_install`, with the batch id). The batch records `device.package_reinstall_batch` with the source ids. It stops at the first failure and says which package and how many were installed. Nothing is retried.
+- While a batch runs, other package jobs, restores, configuration changes and firmware flashes are blocked, also in the gaps between steps.
+- A server restart ends a running batch as stopped; it does not carry on. The interrupted install is ended as failed, and its result says to check the device.
+- `GET /api/devices/{id}/package-reinstall-batches` lists the last five (administrators and operators). Migration 031 adds `package_reinstall_batches` and `package_installs.batch_id`; it is additive, and old app versions ignore both.
+- Not tested on a real device or an OpenWrt 25.x VM; the database-backed tests cover the request rules, a three-package run in order, stop at the first failed install, stop when a source is no longer confirmed, the audit trail and restart recovery. The per-package install itself is replaced by a stub in those tests; it is covered by the single-install tests.
 
 ### Software sources screen and update check (as built)
 

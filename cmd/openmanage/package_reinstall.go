@@ -159,32 +159,9 @@ func (a *app) getPackageReinstalls(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator") {
 		return
 	}
-	var id int64
-	err := a.db.QueryRow(r.Context(), `SELECT id FROM firmware_upgrades WHERE device_id=$1
-		AND status IN ('done','done_with_warnings','needs_attention') ORDER BY created_at DESC, id DESC LIMIT 1`, deviceID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeJSON(w, http.StatusOK, []reinstallCandidate{})
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the upgrade")
-		return
-	}
-	rec, err := a.loadUpgradeRecord(r.Context(), id)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the upgrade")
-		return
-	}
-	var inv firmwareInventory
-	err = scanFirmwareInventory(a.db.QueryRow(r.Context(), `SELECT `+firmwareInventoryColumns+`
-		FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID), &inv)
-	if err != nil {
-		writeError(w, http.StatusConflict, "read the device's firmware inventory first")
-		return
-	}
-	candidates, err := a.reinstallCandidates(r.Context(), rec.Plan.Unavailable, inv.Manifest)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not look up package sources")
+	candidates, status, msg := a.newestReinstallCandidates(r.Context(), deviceID)
+	if msg != "" {
+		writeError(w, status, msg)
 		return
 	}
 	writeJSON(w, http.StatusOK, candidates)

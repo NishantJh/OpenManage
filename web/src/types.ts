@@ -48,6 +48,7 @@ export type PackageInfo={format:"ipk"|"apk";name:string;version:string;arch:stri
 export type PackageSource={id:number;name:string;version:string;arch:string;format:"ipk"|"apk";sha256:string;size:number;origin:string;status:"pending"|"confirmed";info:PackageInfo;created_at:string;confirmed_at:string|null};
 export type PackageUpdateCheck={status:"up_to_date"|"newer";tag:string;url?:string};
 export type PackageInstall={id:number;device_id:string;source_id:number|null;name:string;version:string;sha256:string;status:"running"|"done"|"failed";step:string;detail:string;checks:FirmwareUpgradeCheck[];created_at:string;finished_at:string|null};
+export type PackageReinstallBatch={id:number;device_id:string;source_ids:number[];completed:number;status:"running"|"done"|"stopped";detail:string;created_at:string;finished_at:string|null};
 export type PackageReinstall={name:string;source_id:number|null;version?:string;format?:string;reason?:string};
 
 export type DevicePackageSetSource={name:string;mode:"pinned"|"latest";source_id?:number;version?:string};
