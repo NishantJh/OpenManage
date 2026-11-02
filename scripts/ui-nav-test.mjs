@@ -21,7 +21,7 @@ const pages = [
   { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["Device inventory", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["Device inventory"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Firmware and packages"], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Software on this device"], absent: ["Device inventory", "Monitoring history"] },
   { section: "Wi-Fi & people", label: "Wi-Fi sign-in", path: "/configuration", h1: "Wi-Fi sign-in", has: [], absent: ["Device inventory", "Monitoring history"] },
   { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["Device inventory", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["Device inventory", "Monitoring history"] },

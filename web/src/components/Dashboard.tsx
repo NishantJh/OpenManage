@@ -40,7 +40,7 @@ const headings:Record<PageKey,[string,string]>={
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Device backups, restore, and configuration drift detection."],
- firmware:["Updates","Releases and packages on each device, ahead of upgrades."],
+ firmware:["Updates","Choose an update, get the device ready, then install it. Nothing is installed until you confirm."],
  settings:["Device settings","View and edit enrolled-device settings in a LuCI-like interface."],
  device:["Device",""],
 };

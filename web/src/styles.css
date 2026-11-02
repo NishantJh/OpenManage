@@ -328,3 +328,15 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .device-link{color:inherit}.device-link:hover{color:#c9bdff}
 .device-page select[aria-label="Device"],.device-page select[aria-label="Settings device"],.device-page .settings-toolbar label{display:none}
 @media(max-width:700px){.device-head{flex-wrap:wrap}.device-actions{width:100%}}
+
+/* Update steps: choose, get ready, update */
+.update-steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 16px;padding:0}
+.update-step{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-card);opacity:.6}
+.update-step.current{opacity:1;border-color:var(--accent,#818cf8)}
+.update-step.done{opacity:.85}
+.update-step b{display:block;font-size:var(--fs-body)}
+.update-step small{display:block;color:var(--muted,#9aa3b2);font-size:var(--fs-small)}
+.update-step-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:rgba(129,140,248,.14);flex:none}
+.update-step.done .update-step-icon{background:rgba(52,211,153,.16)}
+@media(max-width:700px){.update-steps{grid-template-columns:1fr}}
+.update-step.warn{border-color:#f59e0b}.update-step.warn .update-step-icon{background:rgba(245,158,11,.18)}
