@@ -171,10 +171,19 @@ func ipv4Field(key, label, config, section, option string, risk riskClass, help 
 
 func listField(key, label, config, section, option string, risk riskClass, help string, item func(string) string) settingField {
 	return field(key, label, config, section, option, kindList, risk, help, func(v string) string {
-		for _, line := range strings.Split(v, "\n") {
+		lines := strings.Split(v, "\n")
+		if len(lines) > maxListEntries {
+			return label + " can have at most " + strconv.Itoa(maxListEntries) + " entries"
+		}
+		seen := map[string]bool{}
+		for _, line := range lines {
 			if line == "" {
-				continue
+				return label + " needs at least one entry and cannot contain blank lines"
 			}
+			if seen[line] {
+				return label + " lists " + line + " more than once"
+			}
+			seen[line] = true
 			if msg := item(line); msg != "" {
 				return msg
 			}
@@ -182,6 +191,9 @@ func listField(key, label, config, section, option string, risk riskClass, help 
 		return ""
 	})
 }
+
+// maxListEntries bounds an edited list option, such as NTP servers.
+const maxListEntries = 8
 
 // validNTPServer accepts a dotted hostname (each label a valid hostname) or an IP address.
 func validNTPServer(v string) string {
@@ -300,6 +312,9 @@ func batchEditableField(f settingField) bool {
 	switch f.Kind {
 	case kindString, kindEnum, kindBool, kindInt, kindHostname, kindIPv4:
 		return true
+	case kindList:
+		// Only lists that cannot affect clients or management paths (NTP servers).
+		return f.Risk == riskSafe
 	default:
 		return false
 	}

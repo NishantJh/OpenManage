@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -575,7 +576,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 type batchUCISet struct {
 	Config  string
 	Section string
-	Values  map[string]string
+	Values  map[string]any
 }
 
 func batchGrantObjects(fields []settingField) [][]string {
@@ -601,10 +602,14 @@ func batchSetGroups(fields []settingField, changes []configBatchItem) []batchUCI
 		groupKey := f.Config + "\x00" + f.Section
 		group := groups[groupKey]
 		if group == nil {
-			group = &batchUCISet{Config: f.Config, Section: f.Section, Values: map[string]string{}}
+			group = &batchUCISet{Config: f.Config, Section: f.Section, Values: map[string]any{}}
 			groups[groupKey] = group
 		}
-		group.Values[f.Option] = changes[i].NewValue
+		if f.Kind == kindList {
+			group.Values[f.Option] = strings.Split(changes[i].NewValue, "\n")
+		} else {
+			group.Values[f.Option] = changes[i].NewValue
+		}
 	}
 	keys := make([]string, 0, len(groups))
 	for key := range groups {

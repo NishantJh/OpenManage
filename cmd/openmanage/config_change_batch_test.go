@@ -21,7 +21,8 @@ func TestBatchEditableFieldSafetyPolicy(t *testing.T) {
 		{"dropbear.port", false},
 		{"network.lan.ipaddr", false},
 		{"firewall.@zone[0].input", false},
-		{"system.ntp.server", false},
+		{"system.ntp.server", true},
+		{"network.lan.dns", false},
 	}
 	for _, tc := range cases {
 		f, ok := settingsField(tc.key)
@@ -50,7 +51,10 @@ func TestValidateConfigBatchRequiresDisruptionAckAndRejectsUnsafeInputs(t *testi
 		{"unlock flag on unsupported field", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "router-2", UnlockExisting: true}}}, "only accepted for fields"},
 		{"secret rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "wireless.@wifi-iface[0].key", Value: "fixture-only-secret"}}, AcknowledgeDisruption: true}, "cannot be changed"},
 		{"management field rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "dropbear.port", Value: "22"}}}, "cannot be changed"},
-		{"list field rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "pool.example"}}}, "cannot be changed"},
+		{"ntp list accepted", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "pool.example\n203.0.113.5"}}}, ""},
+		{"ntp list with blank line", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "pool.example\n"}}}, "blank lines"},
+		{"ntp list duplicate", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "a.example\na.example"}}}, "more than once"},
+		{"disruptive list rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "network.lan.dns", Value: "192.0.2.1"}}, AcknowledgeDisruption: true}, "cannot be changed"},
 		{"invalid hostname", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "not a hostname"}}}, "hostname"},
 		{"duplicate settings", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "one"}, {Setting: "system.hostname", Value: "two"}}}, "only once"},
 		{"no changes", configBatchRequest{BaseVersions: versions}, "between 1 and 12"},
@@ -309,6 +313,25 @@ func TestEncryptionChangeRequiresUnlockAndRefusesEnterpriseModes(t *testing.T) {
 	for _, mode := range []string{"psk2", "sae"} {
 		if enc.validate(mode) != "" {
 			t.Errorf("encryption %q must be accepted", mode)
+		}
+	}
+}
+
+func TestBatchSetGroupsSendsListsAsArrays(t *testing.T) {
+	ntp, _ := settingsField("system.ntp.server")
+	host, _ := settingsField("system.hostname")
+	groups := batchSetGroups([]settingField{ntp, host}, []configBatchItem{{NewValue: "a.example\nb.example"}, {NewValue: "ap-1"}})
+	for _, g := range groups {
+		switch g.Section {
+		case "ntp":
+			got, ok := g.Values["server"].([]string)
+			if !ok || len(got) != 2 || got[1] != "b.example" {
+				t.Fatalf("ntp values = %#v", g.Values)
+			}
+		default:
+			if g.Values["hostname"] != "ap-1" {
+				t.Fatalf("system values = %#v", g.Values)
+			}
 		}
 	}
 }
