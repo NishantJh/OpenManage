@@ -60,6 +60,19 @@ func TestPackageReinstallBatchRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var wantIDs []int64
+	var sid int64
+	if err := db.QueryRow(ctx, "SELECT id FROM package_sources WHERE name='luci-theme-fluent'").Scan(&sid); err != nil {
+		t.Fatal(err)
+	}
+	wantIDs = []int64{sid}
+	stale := valid
+	stale.SourceIDs = []int64{sid + 1000}
+	if got := post("admin", stale).Code; got != http.StatusConflict {
+		t.Fatalf("stale list status=%d, want conflict", got)
+	}
+	valid.SourceIDs = wantIDs
+
 	bad := valid
 	bad.ConfirmName = "wrong"
 	if got := post("admin", bad).Code; got != http.StatusBadRequest {

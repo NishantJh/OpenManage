@@ -24,11 +24,11 @@ import (
 // the device exactly as a single install does.
 
 const (
-	reinstallBatchMax      = 20
-	reinstallBatchListMax  = 5
-	reinstallBatchBodyMax  = 512
-	reinstallBatchTimeout  = 3 * time.Hour
-	reinstallBatchDetailKB = 600
+	reinstallBatchMax     = 20
+	reinstallBatchListMax = 5
+	reinstallBatchBodyMax = 512
+	// Every step may take the full install timeout, plus time to record each result.
+	reinstallBatchTimeout = reinstallBatchMax * (packageJobTimeout + time.Minute)
 )
 
 type packageReinstallBatch struct {
@@ -54,8 +54,11 @@ func scanPackageReinstallBatch(row pgx.Row, b *packageReinstallBatch) error {
 }
 
 type packageReinstallBatchRequest struct {
-	ConfirmName        string `json:"confirm_name"`
-	AcknowledgeScripts bool   `json:"acknowledge_scripts"`
+	// SourceIDs is the list the administrator was shown. The server works out its own list
+	// and refuses the request if they differ; the client never chooses what is installed.
+	SourceIDs          []int64 `json:"source_ids"`
+	ConfirmName        string  `json:"confirm_name"`
+	AcknowledgeScripts bool    `json:"acknowledge_scripts"`
 }
 
 // newestReinstallCandidates is the candidate lookup behind GET package-reinstalls: what the
@@ -85,6 +88,18 @@ func (a *app) newestReinstallCandidates(ctx context.Context, deviceID string) ([
 		return nil, http.StatusInternalServerError, "could not look up package sources"
 	}
 	return candidates, http.StatusOK, ""
+}
+
+func sameSourceIDs(a, b []int64) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // startPackageReinstallBatch claims the device and starts the batch. It returns at once.
@@ -117,6 +132,10 @@ func (a *app) startPackageReinstallBatch(w http.ResponseWriter, r *http.Request)
 	}
 	if len(sourceIDs) == 0 {
 		writeError(w, http.StatusConflict, "no missing package has a confirmed source that fits this device")
+		return
+	}
+	if !sameSourceIDs(in.SourceIDs, sourceIDs) {
+		writeError(w, http.StatusConflict, "the list of packages changed since you opened this; reload it and confirm again")
 		return
 	}
 	if len(sourceIDs) > reinstallBatchMax {
@@ -201,7 +220,7 @@ func (a *app) finishPackageReinstallBatch(id int64, status, detail string) {
 	for attempt := 0; attempt < 5; attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		_, err := a.db.Exec(ctx, `UPDATE package_reinstall_batches SET status=$2, detail=$3, finished_at=NOW()
-			WHERE id=$1 AND status='running'`, id, status, cleanPackageText(detail, reinstallBatchDetailKB))
+			WHERE id=$1 AND status='running'`, id, status, cleanPackageText(detail, packageDetailLimit))
 		cancel()
 		if err == nil {
 			return
@@ -221,8 +240,12 @@ func (a *app) startBatchStep(ctx context.Context, batchID int64, deviceID string
 	}
 	defer tx.Rollback(ctx)
 	var lockedID string
-	if err = tx.QueryRow(ctx, `SELECT id::text FROM devices WHERE id=$1 FOR NO KEY UPDATE`, deviceID).Scan(&lockedID); err != nil {
+	err = tx.QueryRow(ctx, `SELECT id::text FROM devices WHERE id=$1 FOR NO KEY UPDATE`, deviceID).Scan(&lockedID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, "the device was removed"
+	}
+	if err != nil {
+		return 0, "could not lock the device"
 	}
 	var name, version, hash string
 	err = tx.QueryRow(ctx, `SELECT name, version, sha256 FROM package_sources WHERE id=$1 AND status='confirmed'`, sourceID).Scan(&name, &version, &hash)
