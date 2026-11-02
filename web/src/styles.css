@@ -313,3 +313,18 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .section-tabs a{padding:10px 16px;color:#8b90a0;font-size:var(--fs-body);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--ease)}
 .section-tabs a:hover{color:#e8eaf0}.section-tabs a.active{color:#e8eaf0;border-bottom-color:#927bff}
 .sidebar nav{margin-top:6px}.sidebar nav a svg{flex:none}
+
+/* Device page */
+.device-back{display:inline-flex;align-items:center;gap:6px;color:#8b90a0;font-size:var(--fs-small);margin-bottom:14px}.device-back:hover{color:#e8eaf0}
+.device-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.device-head h1{font:600 clamp(22px,2.2vw,28px) 'Space Grotesk',sans-serif;margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.device-head p{margin:0;color:#8b90a0;font-size:var(--fs-body)}
+.device-actions{display:flex;gap:10px;flex-wrap:wrap}
+.device-page .section-tabs a{display:inline-flex;align-items:center;gap:8px}
+.device-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 24px;margin:10px 0 0}
+.device-facts dt{color:#8b90a0;font-size:var(--fs-label);margin-bottom:2px}.device-facts dd{margin:0;font-size:var(--fs-body);overflow-wrap:anywhere}
+.device-links{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.device-link-card{display:flex!important;flex-direction:row!important;align-items:center!important;gap:14px;color:inherit;transition:background var(--ease),border-color var(--ease)}.device-link-card:hover{background:#171b26;border-color:#303543}.device-link-card>svg{color:#6f7586}
+.device-link{color:inherit}.device-link:hover{color:#c9bdff}
+.device-page select[aria-label="Device"],.device-page select[aria-label="Settings device"],.device-page .settings-toolbar label{display:none}
+@media(max-width:700px){.device-head{flex-wrap:wrap}.device-actions{width:100%}}
