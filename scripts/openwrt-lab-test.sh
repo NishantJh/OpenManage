@@ -622,6 +622,28 @@ json 'assert d["status"]=="failed" and "changed after preview" in d["detail"], d
 [[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "stale batch apply changed the router"
 echo "PASS: settings batches reject stale page tokens and refuse to apply if UCI changes after preview"
 
+# List settings: NTP servers travel to rpcd as an array, read back as the same list.
+make_ntp_body() { # complete version map, newline-separated servers
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+print(json.dumps({"base_versions": json.loads(sys.argv[1]), "changes": [{"setting": "system.ntp.server", "value": sys.argv[2]}], "acknowledge_disruption": False}))
+PY
+}
+docker exec "$router" sh -c "uci -q get system.ntp >/dev/null || { uci set system.ntp=timeserver && uci commit system; }"
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n')"
+[[ "$status" == 400 ]] || fail "an NTP list with a blank line returned HTTP $status"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n192.0.2.123')"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "NTP list preview returned HTTP $status"; }
+ntp_batch_id="$(json 'assert d["status"]=="previewed" and not d["disruption_acknowledged"], d; print(d["id"])' < "$body")"
+api POST "/api/devices/$device_id/config-change-batches/$ntp_batch_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "NTP list apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get system.ntp.server)" == "0.lab.example 192.0.2.123" ]] || fail "the NTP list was not applied as a list"
+[[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "the NTP batch changed other settings"
+echo "PASS: an NTP server list is validated, applied as a UCI list, and read back"
+
 # A lab-only `uci export` shim corrupts read-back after UCI apply. The real rpcd
 # rollback must restore both old values when any member of a batch fails verification.
 api GET "/api/devices/$device_id/settings"
