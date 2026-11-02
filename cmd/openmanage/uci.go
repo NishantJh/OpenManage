@@ -42,11 +42,15 @@ func parseUCIExport(text string) (uciConfig, error) {
 				return nil, errNotUCIExport
 			}
 			typ := fields[1]
+			// UCI's @type[n] counts every section of the type, named ones included,
+			// so the index must advance for named sections too. Otherwise a write to
+			// @wifi-iface[0] could land on a different section than the one read.
+			idx := anon[typ]
+			anon[typ]++
 			if len(fields) == 3 {
 				section = fields[2]
 			} else {
-				section = "@" + typ + "[" + strconv.Itoa(anon[typ]) + "]"
-				anon[typ]++
+				section = "@" + typ + "[" + strconv.Itoa(idx) + "]"
 			}
 			cfg[pkg+"."+section] = typ
 		case "option", "list":

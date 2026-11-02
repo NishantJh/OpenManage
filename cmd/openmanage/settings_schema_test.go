@@ -150,3 +150,16 @@ func TestWirelessFieldKeysAreStrict(t *testing.T) {
 		t.Error("an ssid field must not resolve against a wifi-device section")
 	}
 }
+
+func TestWirelessWritesRefuseNonAccessPointNetworks(t *testing.T) {
+	cfg := uciConfig{"wireless.sta": "wifi-iface", "wireless.sta.mode": "sta", "wireless.sta.disabled": "0",
+		"wireless.ap": "wifi-iface", "wireless.ap.mode": "ap", "wireless.ap.disabled": "0"}
+	sta, _ := settingsField("wireless.sta.disabled")
+	ap, _ := settingsField("wireless.ap.disabled")
+	if _, exists := readSettingFromConfig(cfg, sta); exists {
+		t.Error("a client-mode network must not be writable")
+	}
+	if _, exists := readSettingFromConfig(cfg, ap); !exists {
+		t.Error("an access-point network must be writable")
+	}
+}
