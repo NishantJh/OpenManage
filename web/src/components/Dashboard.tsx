@@ -3,9 +3,10 @@ import type { FormEvent } from "react";
 import { Plus, RefreshCw, Search, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { AuditEvent, Device, HealthResponse, MonitoringCheck, MonitoringSettings, Role } from "../types";
-import { navigate, pages, usePage } from "../nav";
+import { navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
 import type { PageKey } from "../nav";
 import Sidebar from "./Sidebar";
+import SectionTabs from "./SectionTabs";
 import MonitoringHistory from "./MonitoringHistory";
 import DeviceTable from "./DeviceTable";
 import AuditLog from "./AuditLog";
@@ -30,14 +31,15 @@ import PasswordModal from "./PasswordModal";
 import DeviceSettings from "./DeviceSettings";
 
 const headings:Record<PageKey,[string,string]>={
- overview:["Your network, at a glance.","What is running, and what needs you."],
+ overview:["Home","What is running, and what needs you."],
  devices:["Devices","Your managed routers and access points."],
- floorplan:["Floor plan","Where your access points and devices sit, room by room."],
- configuration:["Configuration","Network-wide settings applied to your devices."],
- monitoring:["Monitoring","Scheduled health checks and their history."],
- access:["Access & security","Users, roles and the audit trail."],
+ floorplan:["Map","Where your access points and devices sit, room by room."],
+ configuration:["Wi-Fi sign-in","Wi-Fi users and the access points that check them."],
+ monitoring:["Checks","Scheduled health checks and their history."],
+ people:["People","Who can sign in to OpenManage, and what they can do."],
+ activity:["Activity","Who did what, and when."],
  backups:["Backups","Device backups, restore, and configuration drift detection."],
- firmware:["Firmware","Releases and packages on each device, ahead of upgrades."],
+ firmware:["Updates","Releases and packages on each device, ahead of upgrades."],
  settings:["Device settings","View enrolled-device settings in a LuCI-like, read-only interface."],
 };
 
@@ -65,7 +67,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  async function remove(d:Device){if(!window.confirm("Remove "+d.name+" from inventory? Its stored configuration backups and snapshots are deleted with it."))return;const r=await apiFetch("/api/devices/"+d.id,"DELETE");if(r.ok){setDevices(prev=>prev.filter(x=>x.id!==d.id));setNotice("Device removed.");void loadAudit()}else setNotice("Could not remove device.")}
  const online=devices.filter(d=>d.status==="online").length,offline=devices.filter(d=>d.status==="offline").length,drifted=devices.filter(d=>d.config_drift).length;
  return <div className="shell"><Sidebar deviceCount={devices.length} username={username} role={role}/>
- <main className="main"><header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{pageInfo.label}</b></div><div className="top-right"><CircleHelp size={18}/><span className="signed-in">{username}</span><button className="logout" onClick={()=>setChangingPassword(true)} title="Change your password"><KeyRound size={15}/> Password</button><button className="logout" onClick={()=>void onLogout()} title="Sign out"><LogOut size={15}/> Sign out</button></div></header><nav className="mobile-nav" aria-label="Pages">{pages.map(x=><a key={x.key} href={x.path} className={x.key===page?"active":""} aria-current={x.key===page?"page":undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(x.path)}}>{x.label}</a>)}</nav><section className="content"><div className="heading"><div><h1>{headings[page][0]}</h1><p>{headings[page][1]}</p></div>{(page==="overview"||page==="devices")&&<button className="primary" onClick={()=>{setWizardDevice(null);setShowWizard(true)}}><Plus size={16}/> Add device</button>}</div>
+ <main className="main"><header className="topbar"><div className="breadcrumb">{sectionOf(page).label}{sectionOf(page).pages[0]!==page&&<><span>/</span> <b>{pageInfo.label}</b></>}</div><div className="top-right"><CircleHelp size={18}/><span className="signed-in">{username}</span><button className="logout" onClick={()=>setChangingPassword(true)} title="Change your password"><KeyRound size={15}/> Password</button><button className="logout" onClick={()=>void onLogout()} title="Sign out"><LogOut size={15}/> Sign out</button></div></header><nav className="mobile-nav" aria-label="Sections">{sections.map(x=><a key={x.key} href={pathOf(x.pages[0])} className={x.key===sectionOf(page).key?"active":""} aria-current={x.key===sectionOf(page).key?"page":undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(pathOf(x.pages[0]))}}>{x.label}</a>)}</nav><section className="content"><SectionTabs role={role}/><div className="heading"><div><h1>{headings[page][0]}</h1><p>{headings[page][1]}</p></div>{(page==="devices"||(page==="overview"&&devices.length>0))&&<button className="primary" onClick={()=>{setWizardDevice(null);setShowWizard(true)}}><Plus size={16}/> Add device</button>}</div>
  {notice&&<div className="notice">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}{error&&<div className="error"><AlertTriangle size={17}/>{error}<button onClick={()=>void load()}><RefreshCw size={15}/> Retry</button></div>}
  {page==="devices"&&<div className="section-head"><div><h2>Device inventory</h2><p>Your managed routers and access points.</p></div><div className="tools"><div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div></div>}
  {page==="monitoring"&&<div className="section-head"><div><h2>Persistent monitoring</h2><p>Server-side checks that continue when the dashboard is closed.</p></div><div className="tools">{role==="admin"?<><select aria-label="Monitoring interval" className="secondary" value={monitorInterval} onChange={e=>{monitorIntervalDirty.current=true;setMonitorInterval(Number(e.target.value))}} disabled={monitorBusy}><option value={60}>Every 1 minute</option><option value={300}>Every 5 minutes</option><option value={600}>Every 10 minutes</option><option value={900}>Every 15 minutes</option><option value={1800}>Every 30 minutes</option><option value={3600}>Every 60 minutes</option></select><button className="secondary" onClick={()=>void saveMonitoringInterval()} disabled={monitorBusy}>Save interval</button><button className={monitoring?"primary":"secondary"} onClick={()=>void toggleMonitoring()} disabled={monitorBusy}>{monitorBusy?"Saving…":monitoring?"Disable monitoring":"Enable monitoring"}</button></>:<span className="muted">Only administrators can change monitoring settings.</span>}</div></div>}
@@ -73,10 +75,10 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="monitoring"&&<MonitoringHistory monitorHistory={monitorHistory} onRefresh={()=>void loadMonitoring()}/>}
   {page==="devices"&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
   {page==="settings"&&(role==="admin"?<DeviceSettings devices={devices}/>:<div className="notice">Device settings are available to administrators.</div>)}
- {page==="access"&&role==="admin"&&<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>}
+ {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
  {page==="configuration"&&role==="admin"&&<WifiSection devices={devices} onChanged={()=>void loadAudit()}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
- {page==="access"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
+ {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
  {page==="firmware"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}

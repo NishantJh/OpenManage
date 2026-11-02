@@ -307,3 +307,9 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .home-empty h2{margin:0;font:600 20px 'Space Grotesk',sans-serif}.home-empty p{margin:0;max-width:460px;color:#8b90a0}
 @media(max-width:900px){.home-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.home-pair{grid-template-columns:1fr}}
 @media(max-width:560px){.home-row{flex-wrap:wrap}.home-row>a.primary,.home-row>a.secondary{width:100%}}
+
+/* Section tabs (pages inside one sidebar section) */
+.section-tabs{display:flex;gap:4px;margin:0 0 22px;border-bottom:1px solid var(--line);overflow-x:auto}
+.section-tabs a{padding:10px 16px;color:#8b90a0;font-size:var(--fs-body);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color var(--ease)}
+.section-tabs a:hover{color:#e8eaf0}.section-tabs a.active{color:#e8eaf0;border-bottom-color:#927bff}
+.sidebar nav{margin-top:6px}.sidebar nav a svg{flex:none}
