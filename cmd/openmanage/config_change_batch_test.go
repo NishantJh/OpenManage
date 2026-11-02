@@ -26,7 +26,10 @@ func TestBatchEditableFieldSafetyPolicy(t *testing.T) {
 	for _, tc := range cases {
 		f, ok := settingsField(tc.key)
 		if !ok {
-			t.Fatalf("field %q missing from schema", tc.key)
+			if tc.want {
+				t.Fatalf("field %q missing from schema", tc.key)
+			}
+			continue // a field the schema does not know can never be written
 		}
 		if got := batchEditableField(f); got != tc.want {
 			t.Errorf("batchEditableField(%q) = %v, want %v", tc.key, got, tc.want)
@@ -244,14 +247,10 @@ func TestConfigSchemaEditableMetadataAdminOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		var hostnameEditable bool
-		var ssidEditable, ssidUnlockRequired bool
 		for _, page := range response.Pages {
 			for _, f := range page.Fields {
 				if f.Key == "system.hostname" {
 					hostnameEditable = f.Editable
-				}
-				if f.Key == "wireless.@wifi-iface[0].ssid" {
-					ssidEditable, ssidUnlockRequired = f.Editable, f.UnlockRequired
 				}
 				if f.Secret && f.Editable {
 					t.Fatalf("%s received editable secret field %q", role, f.Key)
@@ -260,9 +259,6 @@ func TestConfigSchemaEditableMetadataAdminOnly(t *testing.T) {
 		}
 		if hostnameEditable != (role == "admin") {
 			t.Fatalf("%s editable metadata = %v", role, hostnameEditable)
-		}
-		if ssidEditable != (role == "admin") || !ssidUnlockRequired {
-			t.Fatalf("%s SSID metadata editable=%v unlock_required=%v", role, ssidEditable, ssidUnlockRequired)
 		}
 	}
 }

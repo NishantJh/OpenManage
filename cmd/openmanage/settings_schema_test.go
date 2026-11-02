@@ -33,12 +33,6 @@ func TestSettingsSchemaWellFormed(t *testing.T) {
 }
 
 func TestSettingsFieldValidators(t *testing.T) {
-	byKey := map[string]settingField{}
-	for _, page := range settingsPages {
-		for _, f := range page.Fields {
-			byKey[f.Key] = f
-		}
-	}
 	cases := []struct {
 		key, value string
 		wantOK     bool
@@ -54,8 +48,6 @@ func TestSettingsFieldValidators(t *testing.T) {
 		{"dropbear.port", "22", true},
 		{"dropbear.port", "70000", false},
 		{"dropbear.port", "ssh", false},
-		{"wireless.@wifi-iface[0].key", "correct-horse-battery", true},
-		{"wireless.@wifi-iface[0].key", "short", false},
 		{"wireless.radio0.channel", "auto", true},
 		{"wireless.radio0.channel", "233", true},
 		{"wireless.radio0.channel", "+2", false},
@@ -77,7 +69,7 @@ func TestSettingsFieldValidators(t *testing.T) {
 		{"dhcp.lan.start", "300", false},
 	}
 	for _, c := range cases {
-		f, ok := byKey[c.key]
+		f, ok := settingsField(c.key)
 		if !ok {
 			t.Fatalf("no field with key %q", c.key)
 		}
@@ -88,5 +80,73 @@ func TestSettingsFieldValidators(t *testing.T) {
 		if got != c.wantOK {
 			t.Errorf("validate(%q, %q) ok=%v, want %v", c.key, c.value, got, c.wantOK)
 		}
+	}
+}
+
+func TestWirelessFieldsFollowTheLiveSections(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0":                  "wifi-device",
+		"wireless.radio1":                  "wifi-device",
+		"wireless.default_radio0":          "wifi-iface",
+		"wireless.default_radio0.mode":     "ap",
+		"wireless.iot":                     "wifi-iface",
+		"wireless.sta":                     "wifi-iface",
+		"wireless.sta.mode":                "sta",
+		"wireless.@wifi-iface[10]":         "wifi-iface",
+		"wireless.@wifi-iface[2]":          "wifi-iface",
+		"wireless.@wifi-iface[2].mode":     "mesh",
+		"wireless.default_radio0.key":      "never-listed",
+		"network.lan":                      "interface",
+		"wireless.radio0.channel":          "36",
+		"wireless.default_radio0.ssid":     "Home",
+		"wireless.default_radio0.disabled": "0",
+	}
+	var keys []string
+	for _, f := range wirelessFields(cfg) {
+		keys = append(keys, f.Key)
+		if f.Option == "key" || f.Secret {
+			t.Fatalf("passphrase must never be listed as a field: %q", f.Key)
+		}
+		if f.Group == "" || f.SectionType == "" {
+			t.Fatalf("%q is missing its group or section type", f.Key)
+		}
+	}
+	want := []string{
+		"wireless.radio0.channel", "wireless.radio0.htmode", "wireless.radio1.channel", "wireless.radio1.htmode",
+		"wireless.default_radio0.ssid", "wireless.default_radio0.encryption", "wireless.default_radio0.disabled",
+		"wireless.@wifi-iface[10].ssid", "wireless.@wifi-iface[10].encryption", "wireless.@wifi-iface[10].disabled",
+		"wireless.iot.ssid", "wireless.iot.encryption", "wireless.iot.disabled",
+	}
+	if len(keys) != len(want) {
+		t.Fatalf("fields = %v", keys)
+	}
+	seen := map[string]bool{}
+	for _, k := range keys {
+		seen[k] = true
+	}
+	for _, k := range want {
+		if !seen[k] {
+			t.Errorf("missing %q in %v", k, keys)
+		}
+	}
+	if !naturalLess("@wifi-iface[2]", "@wifi-iface[10]") {
+		t.Error("anonymous sections must sort numerically")
+	}
+}
+
+func TestWirelessFieldKeysAreStrict(t *testing.T) {
+	for _, key := range []string{"wireless.default_radio0.key", "wireless.x.auth_secret", "wireless.a b.ssid", "wireless..ssid", "wireless.x.y.ssid", "wireless.x;rm.ssid", "network.lan.ssid"} {
+		if _, ok := settingsField(key); ok {
+			t.Errorf("%q must not resolve to a field", key)
+		}
+	}
+	f, ok := settingsField("wireless.default_radio0.ssid")
+	if !ok || !f.UnlockRequired || f.SectionType != "wifi-iface" || f.Group != "default_radio0" {
+		t.Fatalf("named SSID field = %+v ok=%v", f, ok)
+	}
+	// A radio option on a network section (or the reverse) is a different section type.
+	cfg := uciConfig{"wireless.radio0": "wifi-device", "wireless.radio0.ssid": "x"}
+	if _, exists := readSettingFromConfig(cfg, f); exists {
+		t.Error("an ssid field must not resolve against a wifi-device section")
 	}
 }

@@ -51,3 +51,5 @@
 .settings-empty p{margin:0;max-width:420px;line-height:1.6}
 @media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-menu{display:flex;overflow:auto}.settings-menu button{white-space:nowrap}.settings-toolbar{align-items:stretch;flex-direction:column}.settings-toolbar .tools{align-items:stretch}.settings-toolbar select{min-width:0;width:100%}}
 @media(max-width:560px){.settings-fields,.settings-section dl{grid-template-columns:1fr}.settings-device-banner{align-items:flex-start;flex-wrap:wrap}.read-only-tag{margin-left:0}.settings-content-head{flex-direction:column}}
+
+.settings-field-group{padding:10px 0 2px;font-size:12px;letter-spacing:.04em;opacity:.75}

@@ -106,7 +106,8 @@ func settingsVersionsMatch(cfg uciConfig, key []byte, expected map[string]string
 
 func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
 	sectionPath := f.Config + "." + f.Section
-	if _, ok := cfg[sectionPath]; !ok {
+	typ, ok := cfg[sectionPath]
+	if !ok || (f.SectionType != "" && typ != f.SectionType) {
 		return "", false
 	}
 	value, ok := cfg[sectionPath+"."+f.Option]
