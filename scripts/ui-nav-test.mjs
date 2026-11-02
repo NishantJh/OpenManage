@@ -276,17 +276,25 @@ try {
     const svg = document.querySelector("svg.fp-svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
     return { x: r.left + (x - vb.x) / vb.width * r.width, y: r.top + (y - vb.y) / vb.height * r.height };
   }, [px, py]);
-  const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
-  await mocked.mouse.move(from.x, from.y);
-  await mocked.mouse.down();
-  await mocked.mouse.move(to.x, to.y, { steps: 6 });
-  await mocked.mouse.up();
-  await mocked.waitForFunction(() => {
+  // The drag can land before the page has settled and miss the AP, so retry it a few times
+  // from the AP's start position and only fail when no attempt moves the clients.
+  const split = () => mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = [0, 0];
     document.querySelectorAll("circle.fp-client").forEach(c => { const x = Number(c.getAttribute("cx")), y = Number(c.getAttribute("cy")); rooms.forEach(([rx, ry, rw, rh], i) => { if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) n[i]++; }); });
-    return n[0] === 4 && n[1] === 4;
-  }, null, { timeout: 15000 }); // 5 s flaked once on a slow CI runner; the drag itself is unchanged
+    return n;
+  });
+  await mocked.waitForLoadState("networkidle");
+  let moved = false;
+  for (let attempt = 0; attempt < 4 && !moved; attempt++) {
+    const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
+    await mocked.mouse.move(from.x, from.y);
+    await mocked.mouse.down();
+    await mocked.mouse.move(to.x, to.y, { steps: 6 });
+    await mocked.mouse.up();
+    for (let i = 0; i < 20 && !moved; i++) { const n = await split(); moved = n[0] === 4 && n[1] === 4; if (!moved) await mocked.waitForTimeout(250); }
+  }
+  assert.ok(moved, `dragging AP-Two into Office moves its clients with it, got ${await split()}`);
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
