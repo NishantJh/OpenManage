@@ -183,17 +183,6 @@ func listField(key, label, config, section, option string, risk riskClass, help 
 	})
 }
 
-func secretField(key, label, config, section, option string, risk riskClass, help string) settingField {
-	f := field(key, label, config, section, option, kindSecret, risk, help, func(v string) string {
-		if len(v) < 8 || len(v) > 63 {
-			return label + " must be 8-63 characters"
-		}
-		return ""
-	})
-	f.Secret = true
-	return f
-}
-
 // validNTPServer accepts a dotted hostname (each label a valid hostname) or an IP address.
 func validNTPServer(v string) string {
 	if net.ParseIP(v) != nil {
