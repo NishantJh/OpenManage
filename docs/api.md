@@ -62,6 +62,17 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `GET /api/ipam/free?subnet=<cidr>&from=&to=` gives the first free address outside the DHCP pool. It is a hint only and nothing is reserved. Admin, operator or read-only.
 - `GET /api/wifi/roaming-check` — compares the Wi-Fi setup across all enrolled devices from their latest stored configuration snapshots (no SSH, nothing changes). Networks are grouped by SSID; each group lists its radios and any issues: security mode or passphrase differing, 802.11r on for some radios only or with different mobility domains, 802.11k/v mixed, the network missing from a device or band, or turned off. Passphrases are compared by keyed digest and never returned. Client and mesh networks are skipped. Admin.
 
+## Wi-Fi roaming profile
+
+All admin only. See [roaming-profile.md](roaming-profile.md).
+
+- `POST /api/wifi/roaming-profile/preview` — body `{"ssid"}`. Reads every access point that carries the SSID over verified SSH and returns a run (`201`) with one entry per access point: `status` (`ready`, `unchanged`, `skipped` with `reason`), `variant` and exact `package` from the stored firmware inventory, optional `package_upgrade` `{from,to,unlocks}`, free flash and `/tmp`, and per-section option changes `{option,before,after}` (`before` null means absent), plus the chosen `mobility_domain` and warnings. Stores one settings-batch preview per access point and the run in one transaction. When nothing would change, nothing is stored (`id` 0, status `nothing_to_do`).
+- `POST /api/wifi/roaming-profile/{run}/apply` — body `{"acknowledge_reconnect": true}` (required). Returns `202` and applies the access points one at a time in the background; `409` if the preview was used or expired, or another run is in progress.
+- `POST /api/wifi/roaming-profile/{run}/undo` — same body. Restores the backed-up option values (deleting options that were absent) in a new `undo` run; `409` if already undone or a newer run for the SSID is active; `502` if an access point cannot be reached.
+- `GET /api/wifi/roaming-profile/runs` — the latest 50 runs, newest first, with `undone`, `can_undo` and `undo_blocked_reason`. Poll it for progress.
+
+Audit actions: `wifi.roaming_profile.preview`, `.apply`, `.undo` (start and finish events with run id, SSID, device ids and results; never passphrases).
+
 ## Controlled changes
 
 - `GET /api/config-settings` — lists the settings OpenManage can change (currently `system.hostname`). Admin.
