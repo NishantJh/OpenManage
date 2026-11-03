@@ -8,7 +8,8 @@ export const pages=[
  {path:"/monitoring",key:"monitoring",label:"Checks"},
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Updates"},
- {path:"/configuration",key:"configuration",label:"Wi-Fi sign-in"},
+ {path:"/firmware/advanced",key:"firmwareAdvanced",label:"Advanced"},
+ {path:"/configuration",key:"configuration",label:"Wi-Fi"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
  {path:"/devices/:id",key:"device",label:"Device"},
@@ -21,7 +22,7 @@ export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
  {key:"home",label:"Home",pages:["overview"]},
  {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","device"]},
  {key:"map",label:"Map",pages:["floorplan"]},
- {key:"updates",label:"Updates",pages:["firmware"]},
+ {key:"updates",label:"Updates",pages:["firmware","firmwareAdvanced"]},
  {key:"wifi",label:"Wi-Fi & people",pages:["configuration","people"]},
  {key:"activity",label:"Activity",pages:["activity"]},
 ];

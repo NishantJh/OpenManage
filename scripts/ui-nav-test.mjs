@@ -21,8 +21,9 @@ const pages = [
   { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Software on this device"], absent: ["All devices", "Monitoring history"] },
-  { section: "Wi-Fi & people", label: "Wi-Fi sign-in", path: "/configuration", h1: "Wi-Fi sign-in", has: ["Wi-Fi roaming"], absent: ["All devices", "Monitoring history"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Update a device", "Extra packages"], absent: ["All devices", "Monitoring history", "Software on this device"] },
+  { section: "Updates", tab: "Advanced", label: "Advanced", path: "/firmware/advanced", h1: "Updates", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Extra packages"] },
+  { section: "Wi-Fi & people", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Wi-Fi roaming"], absent: ["All devices", "Monitoring history"] },
   { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];

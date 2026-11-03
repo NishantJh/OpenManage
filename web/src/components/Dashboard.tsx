@@ -37,12 +37,13 @@ const headings:Record<PageKey,[string,string]>={
  overview:["Home","What is running, and what needs you."],
  devices:["Devices","Every device OpenManage looks after."],
  floorplan:["Map","Where your access points and devices sit, room by room."],
- configuration:["Wi-Fi sign-in","Wi-Fi users and the access points that check them."],
+ configuration:["Wi-Fi","Check that phones can move between your access points. Optional sign-in with RADIUS is under Advanced."],
  monitoring:["Checks","Scheduled health checks and their history."],
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
- firmware:["Updates","Choose an update, get the device ready, then install it. Nothing is installed until you confirm."],
+ firmware:["Updates","Update a device's software, or add extra packages. Nothing is installed until you confirm."],
+ firmwareAdvanced:["Updates","Advanced: update several devices in stages, and see exactly what a device has installed."],
  settings:["Device settings","See and change a device's settings."],
  device:["Device",""],
 };
@@ -82,11 +83,12 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="devices"&&!deviceRoute&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
   {page==="settings"&&!deviceRoute&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
- {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do your access points offer the same Wi-Fi, so phones can move between them? Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
+ {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
- {page==="firmware"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
+ {page==="firmware"&&<><DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
+ {page==="firmwareAdvanced"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/></>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
  {page==="configuration"&&role!=="admin"&&<div className="notice">Only administrators can change network configuration.</div>}

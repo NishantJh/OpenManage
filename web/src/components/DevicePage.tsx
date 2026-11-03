@@ -45,6 +45,6 @@ export default function DevicePage({device,loading,tab,role,savedSettings,health
   </div>}
   {tab==="settings"&&(role==="admin"?<DeviceSettings devices={single} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
   {tab==="backups"&&<DeviceBackups devices={single} role={role} settings={savedSettings} onChanged={onChanged}/>}
-  {tab==="updates"&&<DeviceFirmware devices={single} role={role} onChanged={onChanged}/>}
+  {tab==="updates"&&<><DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged}/><details className="table-card plan-details"><summary className="table-meta"><span>● &nbsp; Advanced: installed software</span><span>packages, feeds and the desired package set</span></summary><DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged}/></details></>}
  </div>;
 }

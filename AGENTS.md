@@ -25,6 +25,7 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 - Never put secrets in Git, fixtures, test output, PR text, or audit details. Use generated test keys and fake credentials.
 - Treat inventory addresses as untrusted input. Bound network operations with timeouts and cancellation, and document the network targets a feature can reach.
 - Keep browser-side secrets out of local storage. Avoid persisting private-key material beyond the enrollment interaction.
+- IPAM (plan.md Section 11) reservations are typed Section 3 writes to the main router's UCI `dhcp` host sections, user-initiated only. Any change that can move a connected client to a new address needs the explicit per-change opt-in, and nothing reserves or releases addresses automatically.
 
 ## CI and security
 
