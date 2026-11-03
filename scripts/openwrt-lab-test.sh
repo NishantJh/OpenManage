@@ -839,6 +839,52 @@ json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < 
 [[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "the NTP batch changed other settings"
 echo "PASS: an NTP server list is validated, applied as a UCI list, and read back"
 
+# Wi-Fi roaming profile (plan.md Section 12, R1): one combined preview, one acknowledged apply,
+# one-click undo. The lab router has a single access-point wifi-iface; a stored firmware
+# inventory row naming a full wpad package stands in for the package inventory capture.
+roam_key="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=LabRoam && uci set wireless.@wifi-iface[0].encryption=psk2 && uci set wireless.@wifi-iface[0].key='$roam_key' && uci set wireless.@wifi-iface[0].ieee80211r=0 && uci commit wireless"
+api POST "/api/devices/$device_id/config-snapshots" '{}'
+[[ "$status" == 201 || "$status" == 200 ]] || { cat "$body" >&2; fail "roaming snapshot returned HTTP $status"; }
+compose exec -T db psql -U openmanage -d openmanage -c "INSERT INTO firmware_inventories(device_id,digest,manifest) VALUES('$device_id','lab-roaming','{\"packages\":[{\"name\":\"wpad-mbedtls\",\"version\":\"1\",\"user_installed\":false}],\"overlay_total_kb\":100000,\"overlay_free_kb\":50000,\"mem_total_kb\":200000,\"mem_available_kb\":100000}'::jsonb)" >/dev/null
+roam_wait() { # run-id -> waits for the background run to leave "applying"
+  local i
+  for i in $(seq 1 90); do
+    api GET /api/wifi/roaming-profile/runs
+    case "$(json 'print([r["status"] for r in d if r["id"]==int(sys.argv[1])][0])' "$1" < "$body")" in
+      applying|previewing|preparing) ;;
+      *) return 0 ;;
+    esac
+    sleep 2
+  done
+  fail "roaming profile run $1 did not finish"
+}
+api POST /api/wifi/roaming-profile/preview '{"ssid":"LabRoam"}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming preview returned HTTP $status"; }
+roam_run="$(json 'assert d["status"]=="previewing", d; print(d["id"])' < "$body")"
+roam_wait "$roam_run"
+! grep -q "$roam_key" "$body" || fail "roaming preview exposed the Wi-Fi passphrase"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; e=r["entries"][0]; assert r["status"]=="previewed" and e["status"]=="ready" and e["variant"]=="full", r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "roaming preview changed the router"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":false}'
+[[ "$status" == 400 ]] || fail "roaming apply without the reconnect tickbox returned HTTP $status"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming apply returned HTTP $status"; }
+roam_wait "$roam_run"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; assert r["status"]=="applied" and r["can_undo"], r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 1 && "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k)" == 1 && -n "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain)" ]] || fail "the roaming profile was not applied to the router"
+api POST "/api/wifi/roaming-profile/$roam_run/undo" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming undo returned HTTP $status"; }
+roam_undo="$(json 'print(d["id"])' < "$body")"
+roam_wait "$roam_undo"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "undo did not restore ieee80211r"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k >/dev/null || fail "undo did not remove an option that was absent"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain >/dev/null || fail "undo did not remove the mobility domain"
+roam_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT (SELECT count(*) FROM roaming_profile_runs WHERE entries::text LIKE '%$roam_key%')+(SELECT count(*) FROM audit_events WHERE details::text LIKE '%$roam_key%')+(SELECT count(*) FROM config_changes WHERE batch_changes::text LIKE '%$roam_key%')")"
+[[ "$roam_leaks" == 0 ]] || fail "a Wi-Fi passphrase reached a roaming profile table or the audit log"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=lab-luci-apply && uci delete wireless.@wifi-iface[0].ieee80211r && uci commit wireless"
+echo "PASS: the roaming profile previews without changes, applies after the tickbox, undoes to the exact original options, and stores no passphrase"
+
 # A lab-only `uci export` shim corrupts read-back after UCI apply. The real rpcd
 # rollback must restore both old values when any member of a batch fails verification.
 api GET "/api/devices/$device_id/settings"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
@@ -280,14 +281,24 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, s.captured_at, s.ciphertext
+	devices, status, msg := a.loadRoamingDevices(r.Context(), key)
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	writeJSON(w, http.StatusOK, analyzeRoaming(devices, key))
+}
+
+// loadRoamingDevices reads every enrolled device with its latest stored snapshot. A
+// non-zero status is the HTTP status for the returned message.
+func (a *app) loadRoamingDevices(ctx context.Context, key []byte) ([]roamingDevice, int, string) {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, s.captured_at, s.ciphertext
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
 			WHERE device_id=d.id ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
 		ORDER BY d.name`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
-		return
+		return nil, http.StatusInternalServerError, "could not load devices"
 	}
 	defer rows.Close()
 	var devices []roamingDevice
@@ -296,14 +307,12 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		var captured *time.Time
 		var ciphertext []byte
 		if err := rows.Scan(&d.ID, &d.Name, &captured, &ciphertext); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
+			return nil, http.StatusInternalServerError, "could not read devices"
 		}
 		if captured != nil && len(ciphertext) > 0 {
 			text, err := openSecret(key, ciphertext, configSnapshotAAD(d.ID))
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
-				return
+				return nil, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
 			}
 			if cfg, err := parseUCIExport(string(text)); err == nil {
 				d.Cfg, d.CapturedAt = cfg, *captured
@@ -312,8 +321,7 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		devices = append(devices, d)
 	}
 	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not read devices")
-		return
+		return nil, http.StatusInternalServerError, "could not read devices"
 	}
-	writeJSON(w, http.StatusOK, analyzeRoaming(devices, key))
+	return devices, 0, ""
 }
