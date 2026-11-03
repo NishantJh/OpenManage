@@ -759,11 +759,15 @@ config wifi-iface 'uplink'
 	option encryption 'psk2'
 WIFI
 }
+# Playwright's --with-deps needs passwordless sudo. The self-hosted runner has none (its
+# browser libraries are installed ahead of time), so only ask for the dependencies when sudo works.
+playwright_deps=""
+if [[ "$(id -u)" == 0 ]] || sudo -n true 2>/dev/null; then playwright_deps="--with-deps"; fi
 # Browser check of the add-AP wizard against this stack and the real OpenWrt router.
 if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-add-ap-test.mjs"
-  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null)
+  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
   (cd "$ui_dir" && OPENMANAGE_TEST_ROOT_PASSWORD="$root_password" node "$ui_script" "$base_url" admin lab-admin-password-123 "$router_ip") || fail "add-AP wizard browser check"
   remove_ui_devices() {
     api GET /api/devices
@@ -1045,7 +1049,7 @@ echo "PASS: a stored backup is restored onto the same device, the device reboots
 if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-backups-test.mjs"
-  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null)
+  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
   docker exec "$router" sh -c "uci set system.@system[0].hostname=lab-ui-A && uci commit system"
   api POST "/api/devices/$device_id/backups"
   ui_backup="$(json 'print(d["backup"]["id"])' < "$body")"
