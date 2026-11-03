@@ -98,4 +98,33 @@ config host
 	if strings.Contains(body, "printer") || strings.Contains(body, "laptop") {
 		t.Fatal("hostname leaked to readonly")
 	}
+
+	// The correct reservation (outside the pool, no live disagreement) yields no conflict.
+	if len(v.Conflicts) != 0 {
+		t.Fatalf("unexpected conflicts: %+v", v.Conflicts)
+	}
+
+	// The free-address hint never returns the router or an address already in the list.
+	free := func(role, query string) (int, map[string]any) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.ipamFreeAddressHandler(rec, userRequest(http.MethodGet, "/api/ipam/free?"+query, "", role))
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	if code, out := free("readonly", "subnet=192.168.1.0/24"); code != http.StatusOK || out["ip"] == nil || byIP[out["ip"].(string)].IP != "" || out["ip"] == "192.168.1.1" {
+		t.Fatalf("free hint: %d %v", code, out)
+	}
+	if code, out := free("operator", "subnet=192.168.1.0/24&from=192.168.1.20"); code != http.StatusOK || out["ip"] == nil || out["ip"].(string) < "192.168.1.21" || byIP[out["ip"].(string)].IP != "" {
+		t.Fatalf("free hint with from: %d %v", code, out)
+	}
+	if code, out := free("admin", "subnet=192.168.1.0/24&from=192.168.1.100&to=192.168.1.149"); code != http.StatusOK || out["ip"] != nil || out["reason"] == "" {
+		t.Fatalf("pool-only range: %d %v", code, out)
+	}
+	for _, q := range []string{"subnet=10.0.0.0/24", "", "subnet=192.168.1.0/24&from=10.0.0.1", "subnet=192.168.1.0/24&from=192.168.1.9&to=192.168.1.5"} {
+		if code, _ := free("admin", q); code != http.StatusBadRequest {
+			t.Fatalf("query %q: status %d, want 400", q, code)
+		}
+	}
 }
