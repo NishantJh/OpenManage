@@ -109,6 +109,6 @@ Contributors follow [AGENTS.md](AGENTS.md) for workflow and safety rules, and [C
 
 Keep OpenManage on a trusted LAN, prefer HTTPS, set `OPENMANAGE_COOKIE_SECURE=true` behind a TLS-terminating proxy, and never forward its port from the internet. Read the [safety audit](docs/security-audit.md) before you rely on it for routine administration.
 
-## Support
+## Support and contributions
 
-OpenManage is free and open source. If it saves you time, you can support it on [Ko-fi](https://ko-fi.com/nishant19836) or [PayPal](https://paypal.me/nishantjha1659).
+OpenManage is free and open source, and stays free to use. It has taken a lot of my time, plus real costs for AI tools and the CI machine (a few hundred USD so far). If it is useful to you, contributions toward further development are welcome but never expected: [Ko-fi](https://ko-fi.com/nishant19836) · [PayPal](https://paypal.me/nishantjha1659). Bug reports, testing on other hardware and pull requests help just as much.
