@@ -249,8 +249,6 @@ Open questions for Nishant:
 1. Telegram or Discord first? Telegram is simpler to set up with a bot token and outbound polling.
 2. Should a chat command only share an existing guest network, or may it also create one?
 
-Deferred and optional items
-
 ## Deferred and optional items
 
 - SSH key ciphertext is bound to a fixed domain label (`sshKeyAAD`), not to the device. Binding it to the device is deferred to the encryption-key rotation work in Section 4, because existing ciphertext must be re-encrypted in the same change.
