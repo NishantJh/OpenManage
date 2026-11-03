@@ -594,6 +594,99 @@ sleep 1
 [[ "$(router_hostname)" == lab-outside ]] || fail "a failed verification did not roll the device back"
 echo "PASS: a change that fails verification is rolled back"
 
+# DHCP reservations (IPAM phase I3): add, edit and remove a host section through the same
+# controlled workflow, a change that would move the fixture lease client is refused without
+# the client-impact opt-in, and a forced read-back failure rolls back. The router's observation
+# cache still holds the fixture lease and neighbour entry from the client poll above.
+reservation_mac="aa:bb:cc:44:55:66"
+reserve_preview() { api POST "/api/devices/$device_id/dhcp-reservations/preview" "$1"; }
+reserve_apply() { api POST "/api/dhcp-reservation-changes/$1/apply"; }
+router_host_value() { docker exec "$router" uci -q get "dhcp.$1.$2"; }
+dnsmasq_has_host() { # pattern -> succeeds when a generated dnsmasq config carries it, or none is generated on this image
+  if docker exec "$router" sh -c 'ls /var/etc/dnsmasq.conf* >/dev/null 2>&1'; then
+    docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* | grep -q -- '$1'"
+  fi
+}
+# Moving the live fixture client (192.168.1.50) to a new reserved address needs the opt-in.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.62\",\"from_ip\":\"192.168.1.50\",\"name\":\"lab-moved\"}"
+[[ "$status" == 409 ]] || { cat "$body" >&2; fail "a reservation that moves a live client was previewed without the opt-in (HTTP $status)"; }
+json 'assert d["code"]=="client_impact_ack_required" and d["client_impact"] and "192.168.1.50" in d["client_impact"][0], d' < "$body"
+! grep -qi "11:22:33" "$body" || fail "client impact response leaked the full MAC address"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "a refused preview touched the router"
+# Add.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.60\",\"macs\":[\"$reservation_mac\"],\"name\":\"lab-reserved\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["status"]=="previewed" and d["op"]=="add" and d["new"]["mac_hints"]==["aa:bb:cc:••:••:••"] and not d["client_impact"], d; print(d["id"])' < "$body")"
+reservation_section="$(json 'print(d["section"])' < "$body")"
+[[ "$reservation_section" =~ ^om_[0-9a-f]{10}$ ]] || fail "unexpected reservation section name"
+! grep -q "44:55:66" "$body" || fail "reservation preview leaked the full MAC address"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "a reservation preview changed the router"
+reserve_apply "$reservation_id"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "reservation apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "new connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get "dhcp.$reservation_section")" == host ]] || fail "the reservation is not a named host section"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.60 && "$(router_host_value "$reservation_section" name)" == lab-reserved ]] || fail "reservation values differ from the preview"
+[[ "$(router_host_value "$reservation_section" mac)" == "$reservation_mac" ]] || fail "reservation MAC differs from the preview"
+dnsmasq_has_host "192.168.1.60" || fail "dnsmasq did not pick up the new reservation"
+reserve_apply "$reservation_id"
+[[ "$status" == 409 ]] || fail "a reservation preview was applied twice (HTTP $status)"
+# Duplicates are refused (one MAC, one reservation; one address, one reservation).
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.60\",\"macs\":[\"aa:bb:cc:44:55:77\"]}"
+[[ "$status" == 409 ]] || fail "a duplicate address was previewed (HTTP $status)"
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.63\",\"macs\":[\"$reservation_mac\"]}"
+[[ "$status" == 409 ]] || fail "a duplicate MAC was previewed (HTTP $status)"
+echo "PASS: a DHCP reservation is added as a named host section, read back, picked up, and duplicates are refused"
+# Edit.
+reserve_preview "{\"op\":\"edit\",\"section\":\"$reservation_section\",\"ip\":\"192.168.1.61\",\"name\":\"lab-reserved-2\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation edit preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["op"]=="edit" and d["old"]["ip"]=="192.168.1.60" and d["new"]["ip"]=="192.168.1.61", d; print(d["id"])' < "$body")"
+reserve_apply "$reservation_id"
+json 'assert d["status"]=="applied", d' < "$body"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.61 && "$(router_host_value "$reservation_section" name)" == lab-reserved-2 && "$(router_host_value "$reservation_section" mac)" == "$reservation_mac" ]] || fail "reservation edit values differ from the preview"
+dnsmasq_has_host "192.168.1.61" || fail "dnsmasq did not pick up the edited reservation"
+echo "PASS: a DHCP reservation is edited in place by its section id"
+# A preview that went stale (changed through LuCI after the preview) is refused with nothing staged.
+reserve_preview "{\"op\":\"remove\",\"section\":\"$reservation_section\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation remove preview returned HTTP $status"; }
+stale_reservation_id="$(json 'print(d["id"])' < "$body")"
+docker exec "$router" sh -c "uci set dhcp.$reservation_section.ip=192.168.1.64 && uci commit dhcp"
+reserve_apply "$stale_reservation_id"
+json 'assert d["status"]=="failed" and "changed since the preview" in d["detail"], d' < "$body"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.64 ]] || fail "a stale reservation apply changed the router"
+docker exec "$router" sh -c "uci set dhcp.$reservation_section.ip=192.168.1.61 && uci commit dhcp"
+# Forced read-back failure: the lab-only ubus wrapper hides every uci get once an apply
+# happened, so the new reservation cannot be verified and must be rolled back.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.65\",\"macs\":[\"aa:bb:cc:44:55:88\"],\"name\":\"lab-rolled-back\"}"
+rollback_reservation_id="$(json 'print(d["id"])' < "$body")"
+rollback_reservation_section="$(json 'print(d["section"])' < "$body")"
+docker exec "$router" sh -c 'mv /bin/ubus /bin/ubus.real && cat > /bin/ubus <<"W"
+#!/bin/sh
+[ "$1 $2 $3" = "call uci apply" ] && touch /tmp/om-lab-applied
+if [ "$1 $2 $3" = "call uci get" ] && [ -f /tmp/om-lab-applied ]; then echo "{\"value\":\"tampered\"}"; exit 0; fi
+exec /bin/ubus.real "$@"
+W
+chmod +x /bin/ubus'
+reserve_apply "$rollback_reservation_id"
+docker exec "$router" sh -c 'mv /bin/ubus.real /bin/ubus && rm -f /tmp/om-lab-applied'
+json 'assert d["status"]=="rolled_back" and "previous configuration was restored" in d["detail"], d' < "$body"
+sleep 1
+! docker exec "$router" uci -q get "dhcp.$rollback_reservation_section" >/dev/null || fail "a reservation that failed verification was not rolled back"
+echo "PASS: a stale reservation preview is refused and a reservation that fails read-back is rolled back, leaving no section"
+# Remove.
+reserve_preview "{\"op\":\"remove\",\"target_ip\":\"192.168.1.61\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation remove preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["op"]=="remove" and d["section"]==sys.argv[1], d; print(d["id"])' "$reservation_section" < "$body")"
+reserve_apply "$reservation_id"
+json 'assert d["status"]=="applied", d' < "$body"
+! docker exec "$router" uci -q get "dhcp.$reservation_section" >/dev/null || fail "the removed reservation is still on the router"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "reservation sections were left behind"
+api GET "/api/devices/$device_id/dhcp-reservation-changes"
+json 'assert [c["status"] for c in d].count("applied")==3 and any(c["status"]=="rolled_back" for c in d), d' < "$body"
+! grep -qi "44:55:66" "$body" || fail "reservation history leaked the full MAC address"
+reservation_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT (SELECT count(*) FROM config_changes WHERE reservation_change::text ILIKE '%44:55:66%' OR reservation_change::text LIKE '%lab-reserved%') + (SELECT count(*) FROM audit_events WHERE action LIKE 'device.dhcp_reservation.%' AND (details::text ILIKE '%44:55:66%' OR details::text LIKE '%lab-reserved%'))")"
+[[ "$reservation_leaks" == 0 ]] || fail "a reservation MAC or name reached the database or audit log in plain text"
+echo "PASS: a DHCP reservation is removed, and no full MAC or name is stored in plain text"
+
 # Batch settings: one preview snapshots every package token, explicitly unlocks
 # the existing SSID, and applies hostname + wireless SSID in one rpcd apply.
 api GET "/api/devices/$device_id/settings"
