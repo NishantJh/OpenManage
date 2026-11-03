@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -230,11 +231,16 @@ func TestSendTelegramPhotoBuildsRequest(t *testing.T) {
 
 func TestSendDiscordWebhookBuildsRequest(t *testing.T) {
 	var got captured
+	var query string
 	srv, client := tlsChatServer(t, func(w http.ResponseWriter, r *http.Request) {
 		got = parseMultipart(t, r)
-		w.WriteHeader(http.StatusNoContent)
+		query = r.URL.RawQuery
+		w.WriteHeader(http.StatusOK)
 	})
 	err := sendDiscordWebhook(context.Background(), client, srv.URL+"/api/webhooks/1/tok", "@everyone hi", []byte("png"))
+	if query != "wait=true" {
+		t.Fatalf("query %q, want wait=true so Discord confirms the message was saved", query)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,5 +656,68 @@ func TestChatDestinationMigrationAppliesTwice(t *testing.T) {
 	var n int
 	if err := db.QueryRow(context.Background(), `SELECT count(*) FROM chat_destinations`).Scan(&n); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDiscordLegacyHostIsNormalised(t *testing.T) {
+	const path = "/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz_-0123"
+	for in, want := range map[string]string{
+		"https://discordapp.com" + path:        "https://discord.com" + path,
+		"https://ptb.discordapp.com" + path:    "https://ptb.discord.com" + path,
+		"https://canary.discordapp.com" + path: "https://canary.discord.com" + path,
+		"https://discord.com" + path:           "https://discord.com" + path,
+	} {
+		s, msg := validateChatSecret(chatKindDiscord, "", "", in)
+		if msg != "" || s.WebhookURL != want {
+			t.Errorf("%s: got %q (%s), want %q", in, s.WebhookURL, msg, want)
+		}
+		if !validDiscordWebhook(s.WebhookURL) {
+			t.Errorf("normalised URL %q no longer validates", s.WebhookURL)
+		}
+	}
+}
+
+// TestChatDestinationCapUnderConcurrency fires parallel creates at the edge of the cap: the
+// table lock must let exactly one through.
+func TestChatDestinationCapUnderConcurrency(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	_, adminID := seedDeviceAndUser(t, db)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString([]byte("01234567890123456789012345678901")))
+	ctx := context.Background()
+	for i := 0; i < maxChatDestinations-1; i++ {
+		if _, err := db.Exec(ctx, `INSERT INTO chat_destinations(kind,label,secret_ciphertext) VALUES('telegram','x','\x00')`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := &app{db: db}
+	const racers = 6
+	codes := make(chan int, racers)
+	var wg sync.WaitGroup
+	for i := 0; i < racers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			a.createChatDestination(rec, chatReq("POST", "/", "", "admin", adminID,
+				`{"kind":"telegram","label":"Race","bot_token":"`+testBotToken+`","chat_id":"`+testChatID+`"}`))
+			codes <- rec.Code
+		}()
+	}
+	wg.Wait()
+	close(codes)
+	created := 0
+	for c := range codes {
+		if c == http.StatusCreated {
+			created++
+		} else if c != http.StatusConflict {
+			t.Fatalf("unexpected status %d", c)
+		}
+	}
+	var n int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM chat_destinations`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if created != 1 || n != maxChatDestinations {
+		t.Fatalf("created %d, rows %d; want 1 and %d", created, n, maxChatDestinations)
 	}
 }

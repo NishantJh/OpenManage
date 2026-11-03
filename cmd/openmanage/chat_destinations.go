@@ -86,6 +86,18 @@ func validDiscordWebhook(raw string) bool {
 	return u.EscapedPath() == u.Path && discordWebhookPathRegex.MatchString(u.Path)
 }
 
+// normalizeDiscordWebhook rewrites the legacy discordapp.com hosts to discord.com. Discord
+// answers the old host with a redirect, and the chat client refuses every redirect, so a
+// legacy URL would otherwise never send. Call it only on a URL validDiscordWebhook accepted.
+func normalizeDiscordWebhook(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	u.Host = strings.Replace(u.Host, "discordapp.com", "discord.com", 1)
+	return u.String()
+}
+
 // validateChatSecret checks the credential fields for a kind and returns the blob to seal.
 // Error messages never include the submitted values.
 func validateChatSecret(kind, botToken, chatID, webhookURL string) (chatSecret, string) {
@@ -108,7 +120,7 @@ func validateChatSecret(kind, botToken, chatID, webhookURL string) (chatSecret, 
 		if !validDiscordWebhook(webhookURL) {
 			return chatSecret{}, "the Discord webhook URL is not a valid https://discord.com/api/webhooks/... address"
 		}
-		return chatSecret{WebhookURL: webhookURL}, ""
+		return chatSecret{WebhookURL: normalizeDiscordWebhook(webhookURL)}, ""
 	}
 	return chatSecret{}, "kind must be telegram or discord"
 }
@@ -212,8 +224,20 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	// The table lock serialises concurrent creates, so the count and the insert cannot
+	// interleave and exceed the cap. It is held only until this short transaction ends.
 	var count int
-	if err := a.db.QueryRow(r.Context(), `SELECT count(*) FROM chat_destinations`).Scan(&count); err != nil {
+	if _, err := tx.Exec(r.Context(), `LOCK TABLE chat_destinations IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
+		return
+	}
+	if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM chat_destinations`).Scan(&count); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
 		return
 	}
@@ -221,12 +245,6 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "too many chat destinations; delete one first")
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
-		return
-	}
-	defer tx.Rollback(r.Context())
 	var id string
 	var created time.Time
 	if err := tx.QueryRow(r.Context(), `SELECT gen_random_uuid()`).Scan(&id); err != nil {

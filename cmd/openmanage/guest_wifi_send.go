@@ -182,7 +182,10 @@ func sendDiscordWebhook(ctx context.Context, client *http.Client, hookURL, capti
 	if err := mw.Close(); err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hookURL, &body)
+	// wait=true makes Discord answer only after the message is saved, so a 2xx really means
+	// sent (without it an unsaved message can still return success). The stored URL has no
+	// query (validDiscordWebhook), so appending is safe.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, normalizeDiscordWebhook(hookURL)+"?wait=true", &body)
 	if err != nil {
 		return errChatSendUnreachable
 	}

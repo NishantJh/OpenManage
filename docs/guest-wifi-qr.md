@@ -41,7 +41,7 @@ An administrator or operator can send the QR for an existing guest network to a 
 
 Administrators manage destinations on the Wi-Fi page ("Chat destinations"). A destination is a Telegram bot token plus chat ID, or a Discord webhook URL, with a label of 1 to 60 characters. The credentials are stored as one AES-256-GCM sealed JSON blob in `chat_destinations.secret_ciphertext` (key: `OPENMANAGE_ENCRYPTION_KEY`; additional data bound to the destination id). They are write-only: no API returns them, and the UI clears the fields after saving. At most 20 destinations exist.
 
-Validation: Telegram token `^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$`; chat ID `^-?[0-9]{1,20}$` or `^@[A-Za-z0-9_]{5,32}$`; Discord webhook `https`, host exactly `discord.com` or `discordapp.com` (or the `ptb.` / `canary.` subdomain), path `/api/webhooks/<id>/<token>`, no port, userinfo, query, or fragment. Credentials are validated again after decryption, immediately before every send.
+Validation: Telegram token `^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$`; chat ID `^-?[0-9]{1,20}$` or `^@[A-Za-z0-9_]{5,32}$`; Discord webhook `https`, host exactly `discord.com` or `discordapp.com` (or the `ptb.` / `canary.` subdomain), path `/api/webhooks/<id>/<token>`, no port, userinfo, query, or fragment. Credentials are validated again after decryption, immediately before every send. Legacy `discordapp.com` URLs are stored as `discord.com`, because Discord redirects the old host and the client refuses redirects. Discord sends use `?wait=true`, so success means Discord saved the message. Webhooks for Discord forum or media channels are not supported (Discord requires a thread for those and rejects the send); use a webhook on a normal text channel.
 
 ## Sending
 
