@@ -259,11 +259,15 @@ Phases:
   - Coverage: rooms whose best AP is always weak (suggest AP placement or power), and APs that hear each other's clients about equally well (too much overlap).
   - Roaming quality: roam counts and ping-pong between two APs, grouped by device type, to spot devices that struggle with 802.11r.
   - Channels: APs on the same or overlapping channels.
-  - Each suggestion shows its evidence (time range, clients affected, signal figures) and opens the usual workflow: preview, one confirmation, backup and undo, and the 60 s rollback and read-back.
+  - Each suggestion shows its evidence (time range, clients affected, signal figures).
+  - Suggestions that change device settings (802.11v, usteer, transmit power, channel) open the usual workflow: preview, one confirmation, backup and undo, and the 60 s rollback and read-back.
+  - Suggestions that need a physical change, such as moving or adding an AP, are informational only and offer no device controls.
+  - Evidence needs history, not just the latest reading. Each poll adds to hourly summaries per client and AP: median, minimum and maximum signal, and sample count. They are keyed by client ID (no MAC) and kept 30 days, like the roaming history. Only clients already tracked are counted.
 - R1b, Wi-Fi package upgrade (typed and per AP):
   - Installs the full hostapd/wpad build where the profile needs it (802.11v), when the device has space.
-  - Downloads and verifies the new package and its dependencies to `/tmp` first, and checks flash and `/tmp` free space.
-  - Swaps in one step and reinstalls the old package automatically on failure.
+  - Downloads and verifies, to `/tmp`, both the new package with its dependencies and the exact installed package versions needed to go back. If either set cannot be obtained, nothing is changed.
+  - Checks that flash and `/tmp` have room for both sets.
+  - Swaps in one step, from the staged files only (no network during the swap). If the swap or the Wi-Fi read-back fails, the staged old packages are reinstalled automatically.
   - Refused on APs whose only link to the router is Wi-Fi.
   - Audited, with an explicit confirmation per AP.
 
