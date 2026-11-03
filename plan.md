@@ -253,7 +253,7 @@ Phases:
   - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted.
   - CSI-based sensing is out of scope (it needs special hardware).
 
-- R5, roaming advisor (read-only suggestions; each fix is a previewed change you approve):
+- R5, roaming advisor (read-only suggestions; each fix is a previewed change you approve). **Implemented, awaiting review** (additive migration 036, `GET /api/wifi/advisor`, advisor panel on the Wi-Fi page; hourly summaries use a fixed histogram for the median; see [docs/device-location-map.md](docs/device-location-map.md)). Not yet built: grouping roam quality by device type (no device type is stored), and links into the roaming profile workflow (R1, PR #196) - setting suggestions show the setting as text and point at the settings preview for now:
   - Builds on the R2/R3 signal data and the roaming history. It never changes a device by itself; every device change stays user-started.
   - Sticky clients: a client that stays on an AP with a weak signal while another AP hears it much stronger (for example 10 dB or more), repeatedly. Suggests 802.11v (needs the full Wi-Fi package, R1b), usteer steering, or slightly lower transmit power on the AP it clings to.
   - Coverage: rooms whose best AP is always weak (suggest AP placement or power), and APs that hear each other's clients about equally well (too much overlap).
