@@ -77,9 +77,15 @@ try {
   await page.locator(".health-modal").getByRole("button", { name: "Close" }).click();
   await page.locator("aside nav a", { hasText: "Wi-Fi & people" }).click();
   // RADIUS sits in a collapsible "Advanced" block that opens by itself only while RADIUS is on.
-  const radiusBlock = page.locator("details.advanced-block").first();
-  await radiusBlock.waitFor();
-  if (!(await radiusBlock.evaluate(d => d.open))) await radiusBlock.locator("summary").click();
+  // The block re-renders as RADIUS status loads, so retry opening it until the content shows.
+  const radiusSummary = page.locator("details.advanced-block > summary").first();
+  const radiusContent = page.getByText(/Access points with a secret/).first();
+  for (let i = 0; i < 20 && !(await radiusContent.isVisible()); i++) {
+    if (await radiusSummary.count() && !(await page.locator("details.advanced-block").first().evaluate(d => d.open))) {
+      await radiusSummary.click({ timeout: 2000 }).catch(() => {});
+    }
+    await page.waitForTimeout(500);
+  }
   await page.getByRole("heading", { name: /Access points with a secret|Wi-Fi sign-in/ }).first().waitFor();
   await page.locator("table td", { hasText: deviceIp }).first().waitFor();
   console.log("PASS: device added with RADIUS in one step appears with a secret on the Wi-Fi sign-in page");
