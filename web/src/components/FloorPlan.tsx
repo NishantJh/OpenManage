@@ -20,6 +20,10 @@ const EPS=0.01;
 const overlaps=(a:FloorRoom,b:FloorRoom)=>a.x<b.x+b.w-EPS&&a.x+a.w>b.x+EPS&&a.y<b.y+b.h-EPS&&a.y+a.h>b.y+EPS;
 const isFree=(r:FloorRoom,rooms:FloorRoom[])=>!rooms.some(o=>o.id!==r.id&&overlaps(r,o));
 const inRoom=(r:FloorRoom,x:number,y:number,e=0)=>x>=r.x-e&&x<=r.x+r.w+e&&y>=r.y-e&&y<=r.y+r.h+e;
+// The AP whose room holds the dot: the strongest-signal estimate, else the AP the device is on.
+const placedAt=(c:WifiClient)=>c.estimated_device_id||c.device_id;
+const confidenceOpacity:Record<string,number>={high:1,medium:.8,low:.55,"associated-only":.9};
+const confidenceText:Record<string,string>={high:"High confidence",medium:"Medium confidence",low:"Low confidence","associated-only":"Room of the connected access point"};
 const bars=(dbm:number|null)=>dbm===null?0:dbm>-55?4:dbm>-65?3:dbm>-75?2:1;
 
 // A feet field (the plan itself is in metres) that can be typed into freely (empty or
@@ -70,6 +74,14 @@ export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:numb
   used.push(best);taken.set(room.id,used);out.set(it.id,{...best,room:room.name});
  }
  return out;
+}
+
+// Per-AP signals behind a dot (device names only, no MAC) and how the room was chosen.
+function PlacementDetail({c}:{c:WifiClient}){
+ const signals=c.signals??[],multi=c.placement_confidence!==undefined&&c.placement_confidence!=="associated-only"&&signals.length>1,lo=-90,hi=-35,pct=(d:number)=>Math.max(4,Math.min(100,Math.round((d-lo)/(hi-lo)*100)));
+ if(!multi&&signals.length===0)return null;
+ return <details className="fp-place"><summary>{multi?"Placed by strongest signal across "+signals.length+" access points":"Room of the connected access point (install usteer on your access points for better placement)"}</summary>
+  <ul aria-label="Signal at each access point">{signals.map(s=><li key={s.device_name}><span>{s.device_name}</span><span className={"bar"+(s.connected?"":" off")} title={s.smoothed_dbm+" dBm"}><i style={{width:pct(s.smoothed_dbm)+"%"}}/></span><span>{s.smoothed_dbm} dBm</span></li>)}</ul></details>
 }
 
 // Rooms and AP positions (kept in metres, shown in feet). Markers are drawn at a fixed pixel size so they stay small at any zoom, with the devices connected to each AP drawn on top.
@@ -140,8 +152,9 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
  async function save(){setSaving(true);setMessage(null);try{const saved=await apiJSON<Plan>("/api/floor-plan","PUT",{rooms:plan.rooms,placements:plan.placements,image:plan.image?{x:plan.image.x,y:plan.image.y,width_m:plan.image.width_m,crop:plan.image.crop}:undefined},"Could not save the floor plan");setPlan(saved);setDirty(false);setMessage({tone:"notice",text:"Floor plan saved."});onChanged()}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save the floor plan"})}finally{setSaving(false)}}
 
  const apOf=(id:string)=>plan.placements.find(a=>a.device_id===id);
- const onMap=clients.filter(c=>!c.hidden&&apOf(c.device_id));
- const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:apOf(c.device_id)!})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
+ const apFor=(c:WifiClient)=>apOf(placedAt(c))??apOf(c.device_id);
+ const onMap=clients.filter(c=>!c.hidden&&apFor(c));
+ const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:apFor(c)!})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
  const unplaced=devices.filter(d=>!plan.placements.some(a=>a.device_id===d.id));
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
@@ -188,16 +201,16 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       {showRange&&<><circle cx={a.x} cy={a.y} r={RANGE_M} fill="url(#fp-coverage)" pointerEvents="none"/><circle cx={a.x} cy={a.y} r={RANGE_M} className="fp-range-ring" pointerEvents="none"/></>}
       <circle cx={a.x} cy={a.y} r={P(8)} className="fp-ap"/><circle cx={a.x} cy={a.y} r={P(3)} fill="#8d78f5" pointerEvents="none"/>
       <text x={a.x+P(14)} y={a.y+P(4)} className="fp-ap-name" style={{fontSize:P(12),strokeWidth:P(3)}} pointerEvents="none">{nameOf(a.device_id)}</text></g>)}
-     {dots.map(({c,x,y})=><g key={c.id} onPointerEnter={()=>setHover(c.id)} onPointerLeave={()=>setHover("")}>
+     {dots.map(({c,x,y})=><g key={c.id} opacity={confidenceOpacity[c.placement_confidence]??1} onPointerEnter={()=>setHover(c.id)} onPointerLeave={()=>setHover("")}>
       <circle cx={x} cy={y} r={P(c.connected?9:6)} fill={c.connected?"url(#fp-glow-on)":"url(#fp-glow-off)"} pointerEvents="none"/>
       <circle cx={x} cy={y} r={P(c.connected?2.6:2.2)} className={c.connected?"fp-client on":"fp-client off"} pointerEvents="none"/>
       <circle cx={x} cy={y} r={P(9)} fill="transparent" className="fp-hit"/></g>)}
      <g className="fp-scale" pointerEvents="none" aria-label={"Scale: "+scaleFt+" ft"}><path d={`M${-PAD+P(12)} ${extentY-P(16)}v${P(6)}h${scaleFt*FT}v${-P(6)}`}/><text x={-PAD+P(12)} y={extentY-P(20)} style={{fontSize:P(10)}}>{scaleFt} ft</text></g>
     </svg>
-    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(c.device_id)}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+ago(c.last_seen)}</small></div>})()}
+    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+ago(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?"Add a room to start drawing your floor plan.":"No floor plan has been drawn yet."}</div>}
-    <p className="fp-note">A device is shown in the room of the access point it is connected to. This is not a measured position.</p>
+    <p className="fp-note">A device is shown in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
    </div>
    <aside className="fp-card fp-side">
     <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<button className="secondary fp-icon" aria-label="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={15}/></button>}</div>
@@ -208,6 +221,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
      <div className="fp-device-main">{canEdit?<input aria-label={"Name for "+c.mac_hint} maxLength={60} defaultValue={c.label} placeholder={c.name||"Unknown device"} onBlur={e=>{const v=e.target.value.trim();if(v!==c.label)void patchClient(c,{label:v})}}/>:<b>{c.label||c.name||"Unknown device"}</b>}
       <small>{c.connected?nameOf(c.device_id):"Last on "+nameOf(c.device_id)} · {c.mac_hint}</small></div>
      <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":ago(c.last_seen)}</small></div>
+     <PlacementDetail c={c}/>
      {canEdit&&<button className="secondary fp-icon" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} title={c.hidden?"Show on map":"Hide from map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}</button>}
     </li>)}</ul>
     {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{ago(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}

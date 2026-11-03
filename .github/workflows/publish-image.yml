@@ -5,10 +5,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# One group per commit: a newer merge never replaces a queued run, so every commit that
-# reaches main gets its sha tag for rollback. Runs are independent; see the latest check below.
+# One group for all commits: a running publish always finishes, but a newer run replaces
+# a publish that is still waiting, so a burst of merges builds once on the single
+# persistent runner. Each run builds the main tip it finds when it starts (not the commit
+# that triggered it), so whichever run survives publishes the newest commit and moves
+# latest, even if push runs arrive out of order. Commits skipped in a burst get no sha-
+# tag. Decided by Nishant, 2026-11-03.
 concurrency:
-  group: openmanage-publish-image-${{ github.sha }}
+  group: openmanage-publish-image
   cancel-in-progress: false
 jobs:
   publish:
@@ -21,15 +25,23 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+      # Build the current main tip, whichever push started this run.
+      - name: Check out the main tip
+        id: tip
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          git checkout --quiet --detach FETCH_HEAD
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Choose tags
         id: tags
+        env:
+          TIP_SHA: ${{ steps.tip.outputs.sha }}
         run: |
           image=ghcr.io/nishantjh/openmanage
           {
             echo 'list<<EOF'
-            echo "$image:sha-$GITHUB_SHA"
-            # Only the newest main commit moves latest, so a slow older run cannot overwrite it.
-            if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then echo "$image:latest"; fi
+            echo "$image:sha-$TIP_SHA"
+            echo "$image:latest"
             echo EOF
           } >> "$GITHUB_OUTPUT"
       # Third-party actions are pinned to full commit SHAs (AGENTS.md).

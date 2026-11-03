@@ -157,8 +157,8 @@ Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS]
 
 - `GET /api/floor-plan`, `PUT /api/floor-plan` — read or save the floor-plan layout (rooms and AP placement). `PUT` is admin or operator.
 - `GET /api/floor-plan/image`, `PUT /api/floor-plan/image`, `DELETE /api/floor-plan/image` — the background picture. `PUT` is admin or operator.
-- `GET /api/wifi-clients` — connected and recently seen clients, by room of the AP they are on. Tracking is opt-in.
-- `GET /api/wifi-clients/status` — each AP's latest poll outcome, plus any AP that is never polled because it has no SSH key. Held in memory, so it is empty until the first poll.
+- `GET /api/wifi-clients` — connected and recently seen clients. Tracking is opt-in. Each client has `device_id` (the AP it is or was associated with), `estimated_device_id` (the AP whose room it is placed in: the AP that hears it best when usteer data exists, otherwise `device_id`), `placement_confidence` (`high`, `medium`, `low` or `associated-only`) and `signals` (`[{device_name, smoothed_dbm, connected}]`, strongest first; AP names only, no MAC). All roles see the same masked MAC hint. See [device-location-map.md](device-location-map.md).
+- `GET /api/wifi-clients/status` — each AP's latest poll outcome, plus any AP that is never polled because it has no SSH key. Each entry also has `usteer` (the AP returned usteer data) and `usteer_clients`. Held in memory, so it is empty until the first poll.
 - `PATCH /api/wifi-clients/{id}` — sets a label or hides a client. Admin or operator.
 - `DELETE /api/wifi-clients` — deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events` — association history (connect, roam, disconnect with RSSI), newest first.

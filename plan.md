@@ -240,11 +240,11 @@ Phases:
   - Flow: one combined preview for all APs and one tickbox for the brief Wi-Fi reconnect. A backup of every option the profile changes is taken first, and one "Undo roaming profile" button restores it.
   - Each AP still applies with the 60 s rollback and read-back, as AGENTS.md requires.
   - Refused on APs without full wpad (FT needs it). The UI warns that some older or IoT devices fail with 802.11r.
-- R2, multi-AP signal collection (read-only):
+- R2, multi-AP signal collection (read-only). **Implemented, awaiting review** (additive migration 035; see [docs/device-location-map.md](docs/device-location-map.md)). hostapd probe and beacon-report notifications were not built; usteer is the only source, and its install is documented, not automated:
   - Read per-client signal from every AP: `ubus call usteer get_clients` where usteer is installed (it shares probe-based signal between APs on UDP 16720), otherwise hostapd probe and beacon-report notifications.
   - Signal is stored per client per AP. MACs are keyed and masked as in Section 8; nothing new is logged.
   - Installing usteer is an explicit, per-device package operation, never automatic.
-- R3, placement:
+- R3, placement. **Implemented, awaiting review:** EMA alpha 0.3 per client and AP, 6 dB margin held for 2 polls, confidence high/medium/low/associated-only, fallback to the connected AP's room without usteer data, dots fainter at low confidence, per-AP signal list per client:
   - Each AP's signal is smoothed (running average) before use.
   - Placement uses the strongest smoothed signal, with a hysteresis margin and a hold time, so dots stop flickering between rooms.
   - Each dot shows a confidence level. Per-room fingerprint calibration is a later option.
@@ -253,7 +253,27 @@ Phases:
   - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted.
   - CSI-based sensing is out of scope (it needs special hardware).
 
+- R5, roaming advisor (read-only suggestions; each fix is a previewed change you approve):
+  - Builds on the R2/R3 signal data and the roaming history. It never changes a device by itself; every device change stays user-started.
+  - Sticky clients: a client that stays on an AP with a weak signal while another AP hears it much stronger (for example 10 dB or more), repeatedly. Suggests 802.11v (needs the full Wi-Fi package, R1b), usteer steering, or slightly lower transmit power on the AP it clings to.
+  - Coverage: rooms whose best AP is always weak (suggest AP placement or power), and APs that hear each other's clients about equally well (too much overlap).
+  - Roaming quality: roam counts and ping-pong between two APs, grouped by device type, to spot devices that struggle with 802.11r.
+  - Channels: APs on the same or overlapping channels.
+  - Each suggestion shows its evidence (time range, clients affected, signal figures).
+  - Suggestions that change device settings (802.11v, usteer, transmit power, channel) open the usual workflow: preview, one confirmation, backup and undo, and the 60 s rollback and read-back.
+  - Suggestions that need a physical change, such as moving or adding an AP, are informational only and offer no device controls.
+  - Evidence needs history, not just the latest reading. Each poll adds to hourly summaries per client and AP: median, minimum and maximum signal, and sample count. They are keyed by client ID (no MAC) and kept 30 days, like the roaming history. Only clients already tracked are counted.
+- R1b, Wi-Fi package upgrade (typed and per AP):
+  - Installs the full hostapd/wpad build where the profile needs it (802.11v), when the device has space.
+  - Downloads and verifies, to `/tmp`, both the new package with its dependencies and the exact installed package versions needed to go back. If either set cannot be obtained, nothing is changed.
+  - Checks that flash and `/tmp` have room for both sets.
+  - Swaps in one step, from the staged files only (no network during the swap). If the swap or the Wi-Fi read-back fails, the staged old packages are reinstalled automatically.
+  - Refused on APs whose only link to the router is Wi-Fi.
+  - Audited, with an explicit confirmation per AP.
+
 Decisions (Nishant, 2026-11-03):
+- Add the roaming advisor (R5). It suggests changes only and never applies them by itself.
+- OpenManage may install the required hostapd/wpad package when there is space on the device (R1b).
 - The roaming profile gets a backup and a one-click undo of every changed option, and one combined confirmation.
 - The 60 s rollback and the read-back stay, as AGENTS.md requires.
 - Multi-AP signal is the core of the placement work.
