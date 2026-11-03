@@ -1,4 +1,6 @@
-# Device location map: design (draft for approval)
+# Device location map: design
+
+Status: approved 2026-10-23. The floor plan, client tracking, device names, poll status and roaming history are built (plan.md Section 8). The lab test with a real hostapd, the privacy items and the optional room pin are still open. Sections below are the design record; the update at the end and the "as built" notes show what changed.
 
 ## Goal
 On the Wi-Fi floor plan, show each client device as a dot in the room it is in: green = connected now, red = seen in the last 24 h but not connected now, gone after 24 h.
@@ -54,10 +56,10 @@ One additive migration, `wifi_client_sightings`:
 4. Optional: manual room pin, weighted-centroid refinement if you want sub-room placement.
 Avoids RADIUS files (radius*.go, eap.go, network_users.go, WifiSection.tsx). New code in `wifi_layout.go`, `wifi_clients.go`, `FloorPlan.tsx`; touches `monitoring.go` lightly.
 
-## Questions for Nishant
-1. Is "room of the connected AP" accurate enough, or do you want RSSI refinement later?
-2. Poll interval OK at 5 min default (60 s min)?
-3. OK to supersede #25/#26 by a rebased PR 1 and close them afterwards?
+## Questions for Nishant (answered)
+1. "Room of the connected AP" is accurate enough for now (answered in the update below).
+2. Poll interval: 5 min default, adjustable from 60 s to 10 min (answered in the update below).
+3. Supersede #25/#26 by a rebased PR 1: agreed.
 
 ## Addendum: does it need distance from the AP?
 Not for room-level dots. Option A (room of the associated AP) needs no distance at all. Distance only matters if you want position inside or between rooms.

@@ -37,7 +37,7 @@ SSH enrollment, device create/delete, and login/logout now place the state mutat
 
 ### OM-SAF-04 — No login rate limiting or lockout control
 
-**Severity: Medium — remediation implemented in PR (post-merge verification pending)**
+**Severity: Medium — remediated (merged; post-merge verification tracked in plan.md)**
 
 Login now applies a bounded per-peer-IP failed-attempt limiter with a 10-failure window and a five-minute block, returns HTTP 429 with `Retry-After` when blocked, and clears that peer's failure state after successful authentication. Client identity is derived from the socket peer address; arbitrary forwarded headers are not trusted. Unit tests and the disposable runtime smoke test cover throttling behavior. Recheck these controls after merge; deployments behind a reverse proxy should also configure rate limiting at the proxy.
 
