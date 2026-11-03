@@ -17,6 +17,7 @@ The Go app serves the React/TypeScript build and JSON API. PostgreSQL stores dev
 - cmd/openmanage/device_backups.go, device_restore.go, backup_archive.go: encrypted `sysupgrade -b` archives, download and restore.
 - cmd/openmanage/firmware_*.go, package_*.go: firmware inventory, upgrade plan, preparation, flashing and verification; package sources, desired package sets, installs, removals and reinstalls; staged rollout campaigns and hardware qualification.
 - cmd/openmanage/floor_plan*.go, wifi_clients.go, wifi_consistency.go: floor plan, Wi-Fi client tracking and roaming check.
+- cmd/openmanage/roaming_profile.go, roaming_profile_runs.go: roaming profile planning (pure) and the preview, sequential apply and undo runs on top of the settings batch engine.
 - cmd/openmanage/*_test.go: Go tests. Tests that need PostgreSQL run only when `OPENMANAGE_TEST_DATABASE_URL` is set.
 - cmd/openmanage/migrations/: embedded SQL migrations, applied in order at startup. The directory is the source of truth for what each one changes.
 - web/: React/TypeScript UI and frontend package manifest.

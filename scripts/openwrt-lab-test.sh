@@ -5,10 +5,35 @@ set -Eeuo pipefail
 # container (procd, ubus, dropbear), then exercises SSH enrollment, health checks,
 # and persistent monitoring against it, including failure scenarios. Everything,
 # including generated keys, is removed on exit. Nothing here touches real devices.
+#
+# Two suites, chosen with OPENMANAGE_LAB_SUITE:
+#   essential (default): the fast path. Stack and router start, enrollment and its quick
+#     failure cases, read-only health, config snapshot/drift/redaction, controlled changes
+#     (stale preview, pending-apply refusal, forced rollback), DHCP reservations, settings
+#     batches (apply and forced rollback), Wi-Fi client tracking and naming, read-only IPAM,
+#     password bootstrap, user management and the monitoring outcomes.
+#   full: everything above plus the slow or heavy checks: firmware inventory, upgrade plan,
+#     prepare and flash scenarios (including the three-minute wait), scheduled snapshots,
+#     Wi-Fi client disconnect and history, device backups and restore, built-in RADIUS and
+#     EAP-TTLS, and the browser checks (OPENMANAGE_LAB_BROWSER=1; Playwright).
+# Sections guarded by lab_full are self-contained; anything the essential path needs from
+# them (for example the hostname that the controlled change previews against) is set in an
+# else branch next to the guarded block.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-for tool in docker curl python3 ssh-keygen go openssl eapol_test; do
+lab_suite="${OPENMANAGE_LAB_SUITE:-essential}"
+case "$lab_suite" in
+  essential|full) ;;
+  *) echo "ERROR: OPENMANAGE_LAB_SUITE must be 'essential' or 'full' (got '$lab_suite')" >&2; exit 2 ;;
+esac
+lab_full() { [[ "$lab_suite" == full ]]; }
+echo "OpenWrt lab suite: $lab_suite"
+
+required_tools=(docker curl python3 ssh-keygen)
+# go builds the RADIUS probe; openssl and eapol_test are used by the RADIUS checks.
+if lab_full; then required_tools+=(go openssl eapol_test); fi
+for tool in "${required_tools[@]}"; do
   command -v "$tool" >/dev/null || { echo "ERROR: $tool is required" >&2; exit 2; }
 done
 docker compose version >/dev/null
@@ -180,6 +205,7 @@ json 'assert d["acknowledged"]==1, d' < "$body"
 api GET "/api/devices/$device_id"; json 'assert not d["config_drift"], d' < "$body"
 echo "PASS: drift counts for the device until an administrator acknowledges it"
 
+if lab_full; then
 # Firmware inventory (read-only). The container has no /rom, so fake an image package
 # list with one default the owner "removed", mark one package as installed by hand, and
 # add a custom feed carrying credentials. Everything is put back afterwards.
@@ -402,7 +428,9 @@ docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mkdir -p /tmp/lab-aside &&
 lab_pkgdb_restore
 api PUT /api/firmware/settings '{"build_server_enabled":false}'
 api POST "/api/devices/$device_id/firmware-inventory"
-json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["user_installed"]==[] and m["custom_feeds"]==[] and m["board_name"]=="", m' < "$body"
+# Without /rom, opkg still marks hand-installed packages itself (none here), while apk cannot
+# tell image packages from added ones and keeps every world entry, so an upgrade never drops one.
+json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["custom_feeds"]==[] and m["board_name"]=="", m; assert (m["user_installed"]==[]) if m["package_manager"]=="opkg" else (len(m["user_installed"])>0), m["user_installed"]' < "$body"
 api GET "/api/devices/$device_id/firmware-inventory"
 json 'assert d["inventory"]["id"]!=int(sys.argv[1]), d' "$inventory_id" < "$body"
 echo "PASS: firmware test changes are undone on the router"
@@ -423,6 +451,11 @@ api GET "/api/devices/$device_id"; json 'assert d["config_drift"], d' < "$body"
 scheduled_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM audit_events WHERE action='device.config_snapshot' AND user_id IS NULL AND details->>'scheduled'='true' AND details->>'changed'='true'")"
 [[ "$scheduled_audit" == 1 ]] || fail "scheduled drift was not audited as a system action"
 echo "PASS: scheduled snapshots notice drift without a manual capture"
+else
+  # The scheduled-snapshot step (full suite) leaves this hostname on the router and the
+  # controlled-change step below previews against it, so set it here without a snapshot.
+  docker exec "$router" sh -c "uci set system.@system[0].hostname=lab-scheduled && uci commit system"
+fi
 
 # Wi-Fi client tracking. The OpenWrt rootfs container has no radio, so a ubus shim
 # answers only the hostapd calls with a fixture file; every other call reaches the real
@@ -520,6 +553,7 @@ api GET "/api/ipam/free?subnet=$ipam_subnet"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "free address hint returned HTTP $status"; }
 json 'assert d["ip"] is None or d["ip"].count(".")==3, d' < "$body"
 echo "PASS: the address list shows the router's subnet and the live lease with the MAC masked, and the free-address hint answers"
+if lab_full; then
 api PATCH "/api/wifi-clients/$client_id" '{"label":"lab phone"}'
 [[ "$status" == 204 ]] || fail "labelling a client returned HTTP $status"
 # The client leaves: the next poll (one interval later) records a disconnect.
@@ -550,9 +584,10 @@ api GET /api/wifi-clients
 json 'assert d==[], d' < "$body"
 api GET /api/wifi-client-events
 json 'assert d==[], d' < "$body"
+echo "PASS: clearing client data removes clients and history"
+fi
 api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":3600,"client_tracking_enabled":false}'
 [[ "$status" == 200 ]] || fail "disabling client tracking returned HTTP $status"
-echo "PASS: clearing client data removes clients and history"
 # Remove the shim so later sections (the forced-rollback wrapper) see the real ubus.
 docker exec "$router" sh -c 'ubus_bin="$(command -v ubus)" && mv "$ubus_bin.real" "$ubus_bin" && rm -f /tmp/fake-clients.json'
 docker exec "$router" sh -c 'p="$(cat /tmp/ip-shim-path)"; if [ -e "$p.real" ]; then mv "$p.real" "$p"; else rm -f "$p"; fi; rm -f /tmp/ip-shim-path /tmp/fake-neigh /tmp/dhcp.leases'
@@ -804,6 +839,52 @@ json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < 
 [[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "the NTP batch changed other settings"
 echo "PASS: an NTP server list is validated, applied as a UCI list, and read back"
 
+# Wi-Fi roaming profile (plan.md Section 12, R1): one combined preview, one acknowledged apply,
+# one-click undo. The lab router has a single access-point wifi-iface; a stored firmware
+# inventory row naming a full wpad package stands in for the package inventory capture.
+roam_key="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=LabRoam && uci set wireless.@wifi-iface[0].encryption=psk2 && uci set wireless.@wifi-iface[0].key='$roam_key' && uci set wireless.@wifi-iface[0].ieee80211r=0 && uci commit wireless"
+api POST "/api/devices/$device_id/config-snapshots" '{}'
+[[ "$status" == 201 || "$status" == 200 ]] || { cat "$body" >&2; fail "roaming snapshot returned HTTP $status"; }
+compose exec -T db psql -U openmanage -d openmanage -c "INSERT INTO firmware_inventories(device_id,digest,manifest) VALUES('$device_id','lab-roaming','{\"packages\":[{\"name\":\"wpad-mbedtls\",\"version\":\"1\",\"user_installed\":false}],\"overlay_total_kb\":100000,\"overlay_free_kb\":50000,\"mem_total_kb\":200000,\"mem_available_kb\":100000}'::jsonb)" >/dev/null
+roam_wait() { # run-id -> waits for the background run to leave "applying"
+  local i
+  for i in $(seq 1 90); do
+    api GET /api/wifi/roaming-profile/runs
+    case "$(json 'print([r["status"] for r in d if r["id"]==int(sys.argv[1])][0])' "$1" < "$body")" in
+      applying|previewing|preparing) ;;
+      *) return 0 ;;
+    esac
+    sleep 2
+  done
+  fail "roaming profile run $1 did not finish"
+}
+api POST /api/wifi/roaming-profile/preview '{"ssid":"LabRoam"}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming preview returned HTTP $status"; }
+roam_run="$(json 'assert d["status"]=="previewing", d; print(d["id"])' < "$body")"
+roam_wait "$roam_run"
+! grep -q "$roam_key" "$body" || fail "roaming preview exposed the Wi-Fi passphrase"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; e=r["entries"][0]; assert r["status"]=="previewed" and e["status"]=="ready" and e["variant"]=="full", r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "roaming preview changed the router"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":false}'
+[[ "$status" == 400 ]] || fail "roaming apply without the reconnect tickbox returned HTTP $status"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming apply returned HTTP $status"; }
+roam_wait "$roam_run"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; assert r["status"]=="applied" and r["can_undo"], r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 1 && "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k)" == 1 && -n "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain)" ]] || fail "the roaming profile was not applied to the router"
+api POST "/api/wifi/roaming-profile/$roam_run/undo" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming undo returned HTTP $status"; }
+roam_undo="$(json 'print(d["id"])' < "$body")"
+roam_wait "$roam_undo"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "undo did not restore ieee80211r"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k >/dev/null || fail "undo did not remove an option that was absent"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain >/dev/null || fail "undo did not remove the mobility domain"
+roam_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT (SELECT count(*) FROM roaming_profile_runs WHERE entries::text LIKE '%$roam_key%')+(SELECT count(*) FROM audit_events WHERE details::text LIKE '%$roam_key%')+(SELECT count(*) FROM config_changes WHERE batch_changes::text LIKE '%$roam_key%')")"
+[[ "$roam_leaks" == 0 ]] || fail "a Wi-Fi passphrase reached a roaming profile table or the audit log"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=lab-luci-apply && uci delete wireless.@wifi-iface[0].ieee80211r && uci commit wireless"
+echo "PASS: the roaming profile previews without changes, applies after the tickbox, undoes to the exact original options, and stores no passphrase"
+
 # A lab-only `uci export` shim corrupts read-back after UCI apply. The real rpcd
 # rollback must restore both old values when any member of a batch fails verification.
 api GET "/api/devices/$device_id/settings"
@@ -924,7 +1005,7 @@ WIFI
 playwright_deps=""
 if [[ "$(id -u)" == 0 ]] || sudo -n true 2>/dev/null; then playwright_deps="--with-deps"; fi
 # Browser check of the add-AP wizard against this stack and the real OpenWrt router.
-if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
+if lab_full && [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-add-ap-test.mjs"
   (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
@@ -1010,6 +1091,7 @@ users_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT 
   || fail "a password reached the audit log"
 echo "PASS: user management creates, demotes and disables users, revokes their sessions, and keeps one administrator"
 
+if lab_full; then
 # Device configuration backups (sysupgrade -b archives): capture, unchanged detection,
 # encryption at rest, role limits, password-gated download, retention, pinning, binding
 # of ciphertext to its row, and the daily schedule.
@@ -1206,7 +1288,7 @@ echo "PASS: a stored backup is restored onto the same device, the device reboots
 
 # Browser check of the Backups page: back up, download with the password, retention, and a restore
 # (with the release-mismatch confirmation) that the page follows while the lab reboots the device.
-if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
+if lab_full && [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-backups-test.mjs"
   (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
@@ -1228,7 +1310,9 @@ if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   rm -rf "$ui_dir"
   echo "PASS: the Backups page restored the device through the browser"
 fi
+fi
 
+if lab_full; then
 # Built-in RADIUS (PAP lab listener). The probe runs inside the router container so
 # requests come from the enrolled device's address.
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$work/radius-probe" ./scripts/radius-probe
@@ -1417,6 +1501,7 @@ echo "PASS: EAP-TTLS checklist rejects were audited as disabled or bad_credentia
 api DELETE "/api/devices/$device_id/radius-secret"
 [[ "$status" == 200 ]] || fail "removing the RADIUS secret returned HTTP $status"
 expect_probe timeout "ignores a device whose secret was removed" "$new_secret" lab-wifi lab-wifi-password-1
+fi
 
 # Monitoring scenarios. Clearing this device's history makes it due on the next
 # 15-second scheduler poll instead of waiting a full interval.
@@ -1436,12 +1521,14 @@ api PUT /api/monitoring/settings '{"enabled":true,"interval_seconds":3600}'
 [[ "$status" == 200 ]] || fail "enabling monitoring returned HTTP $status"
 make_due; wait_check online "a healthy device as online"
 
+if lab_full; then
 docker compose --project-name "$project" --env-file "$env_file" restart app >/dev/null
 for attempt in $(seq 1 30); do curl --silent --fail "$base_url/api/healthz" >/dev/null 2>&1 && break; sleep 1; done
 make_due; wait_check online "checks again after an app restart"
 api GET /api/radius
 json 'assert d["certificate"]["ca_fingerprint_sha256"]==sys.argv[1], d' "$ca_fp" < "$body"
 echo "PASS: RADIUS keeps its certificate across an app restart"
+fi
 
 docker exec "$router" rm /etc/dropbear/authorized_keys
 make_due; wait_check error "a revoked credential as an error, not offline"
@@ -1456,4 +1543,4 @@ make_due; wait_check error "a changed host key as an error" "host-key"
 docker stop "$router" >/dev/null
 make_due; wait_check offline "an outage as offline"
 
-echo "All OpenWrt lab tests passed."
+echo "All OpenWrt lab tests passed ($lab_suite suite)."
