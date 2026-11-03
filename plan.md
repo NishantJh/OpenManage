@@ -10,7 +10,7 @@ Production target: Docker Compose inside a Proxmox LXC. WSL2 is the test environ
 
 ## Priority (agreed 2026-10-22, updated 2026-10-23)
 
-Hardening (Sections 0 and 1) and the operations engine, read-only configuration, and first controlled write (Sections 2 and 3) are largely done. Built-in RADIUS (Section 7) is an optional advanced feature that is already built; no further RADIUS work is planned for now (decided 2026-10-24). The next product work is pushing normal Wi-Fi password settings (Section 9), on top of the hostname write and user management already in place. The device location map (Section 8) continues in parallel. Remaining safety-audit items, alerts, and the deferred items below come after these. PRs that do not map to a roadmap item get a plan entry first, or are parked as drafts or closed.
+Hardening (Sections 0 and 1) and the operations engine, read-only configuration, and first controlled write (Sections 2 and 3) are largely done. Built-in RADIUS (Section 7) is an optional advanced feature that is already built; no further RADIUS work is planned for now (decided 2026-10-24). The next product work is pushing normal Wi-Fi password settings (Section 9), on top of the hostname write and user management already in place. After Section 9, the simple homelab IPAM module (Section 11) is next. The device location map (Section 8) continues in parallel. Remaining safety-audit items, alerts, and the deferred items below come after these. PRs that do not map to a roadmap item get a plan entry first, or are parked as drafts or closed.
 
 ## Current baseline
 
@@ -185,6 +185,45 @@ Put chosen devices on their own VLAN with its own firewall zone, selected by SSI
 Trusted hosts such as Home Assistant still need to reach IoT devices. Policy: main to IoT is allowed. IoT to main is allowed only for established traffic, plus narrow pinholes: IoT devices may open connections to the HA address only (for example MQTT 1883, ESPHome API, and webhooks). mDNS does not cross VLANs by default, so it needs a reflector (avahi or umdns), or HA with an interface on the IoT VLAN.
 
 Safety defaults: the IoT VLAN is opt-in and off by default. Cast and print devices stay on the main network unless the user moves them. A scoped reflector (avahi or umdns, limited to the chosen service types and the IoT and main interfaces) is offered only to users who move such devices, with a pre-flight warning listing what may break, such as phone casting and printer discovery. A second HA interface on the IoT VLAN helps HA only; it does not let phones on the main network see IoT devices.
+
+### 11. Simple homelab IPAM — planned (next after Section 9)
+
+Requested by Nishant 2026-11-03. A small address-management view for a homelab: which subnets exist, which address each device has, which addresses are reserved, and where two things collide. It reuses data OpenManage already reads (client names from router DHCP leases, static hosts, and DNS, #120, #122, #124) and does not become a full IPAM product.
+
+Network facts this builds on:
+- DHCP is served by the OpenWrt main router (dnsmasq). Static reservations live in its UCI `dhcp` `host` sections.
+- Router dnsmasq answers `.internal.lan`. AdGuard Home is the external DNS resolver and is not the source of truth for addresses; OpenManage reads it only if a later phase needs it.
+- Wi-Fi APs are managed devices, not DHCP servers. Their addresses are shown but not allocated by OpenManage.
+
+Scope (v1):
+- Subnets: the LAN subnets read from enrolled routers (interface address and netmask), with the DHCP pool range where dnsmasq reports one.
+- Address list: one row per known address, with IP, hostname, source (live DHCP lease, static reservation, or manual note), device it was seen on, and last seen time. MAC identity uses the same keyed-hash and masked-display rules as the client map (Section 8).
+- Reservations: view existing reservations; add, edit, and remove them as typed controlled changes (Section 3 workflow: preview and diff, `uci apply` with 60 s rollback, read-back over a fresh connection, then confirm).
+- Conflicts, reported read-only: the same IP claimed by two MACs, one MAC with two reservations, a reservation inside the DHCP pool, a live client on an address with no record, duplicate hostnames, and addresses outside every known subnet.
+- Free-address hint: suggest the first free address in a chosen range. A suggestion is never applied on its own.
+- Fixed-IP devices: devices with a static address set on the device itself (servers, printers, some IoT) do not appear in DHCP leases. They are found from the router's ARP/neighbour table. A fixed address inside the DHCP pool is a clash risk: the router can lease the same address to another device, causing intermittent loss on both. Flagged as a clash risk, read-only.
+
+Safety rules:
+- Writes are user-initiated only. Nothing reserves, renames, or releases an address automatically, and discovered clients are not turned into reservations without a person choosing it.
+- Changing a reservation can move a connected client to a new address when it renews, which drops its current connections. Such a change needs the explicit per-change opt-in tickbox; existing SSIDs and passphrases are not touched.
+- Automatic conflict resolution: an opt-in rule the user sets, off by default. It may only take safe actions: (a) add a DHCP reservation for the fixed-IP device's MAC and IP, so the router never leases that address; or (b) exclude that address from the DHCP pool. Each automatic change notifies the user and is logged with an undo. It never re-addresses a device and never disconnects a client. If a lease is already live on the clashing address, it notifies and waits for the user.
+- Reservation writes go to the main router only, through the same operation engine as other writes. No generic UCI or shell field.
+- Lease and reservation data counts as device data: no MAC or hostname is logged, and API responses mask MACs unless a reveal is audited.
+
+Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage running a DHCP server, writes to AdGuard Home, VLAN and firewall planning (Section 10), and automatic address assignment.
+
+Phases (none started):
+- I0: this design (docs only), reviewed by Nishant before code.
+- I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes.
+- I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases.
+- I2b: fixed-IP detection from the ARP/neighbour table and clash flags (read-only).
+- I3: add, edit, and remove reservations through the Section 3 workflow, with the client-impact opt-in and rollback test.
+- I3b: automatic conflict-resolution rule (off by default), limited to the safe actions above, with notification, audit, and undo.
+- I4: manual notes and labels per address, audited, no device writes.
+
+Open questions for Nishant:
+1. Is a manual note (I4) enough for addresses that have no device, such as a printer or a VM, or does he want those rows to come from a separate entry form?
+2. Should the free-address hint search only the DHCP-unused part of each subnet, or every address not seen recently?
 
 ### Later: per-device firmware build and upgrade — in progress
 
