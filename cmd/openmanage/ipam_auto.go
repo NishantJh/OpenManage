@@ -148,4 +148,19 @@ func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamMa
 	return cands, true
 }
 
+// otherDHCPHostsFresh reports whether every other DHCP host has a recent poll. Their leases
+// decide whether an address or a MAC is in use, so without them the client impact of a
+// change is unknown and the rule must do nothing.
+func otherDHCPHostsFresh(routers []ipamRouterInput, deviceID string, now time.Time) bool {
+	for _, r := range routers {
+		if r.DeviceID == deviceID {
+			continue
+		}
+		if r.Obs == nil || now.Sub(r.Obs.ObservedAt) > autoObsMaxAge {
+			return false
+		}
+	}
+	return true
+}
+
 func autoActionValid(a string) bool { return a == autoRuleReservation || a == autoRulePoolExclusion }

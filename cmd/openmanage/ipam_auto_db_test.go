@@ -783,3 +783,59 @@ func TestAutoRuleSettingsAndRoles(t *testing.T) {
 		}
 	}
 }
+
+// Another DHCP host whose leases are unknown makes the client impact unknown: nothing happens.
+func TestAutoWaitsForEveryDHCPHostsLeases(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	other := ""
+	if err := e.a.db.QueryRow(context.Background(), `UPDATE devices SET dhcp_host=TRUE WHERE name='AP2' RETURNING id::text`).Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		e.poll(nil, nil, fixedNeigh())
+		e.eval()
+	}
+	if len(e.items()) != 0 || e.callCount() != 0 {
+		t.Fatalf("acted without the other host's leases: %+v %v", e.items(), e.f.calls)
+	}
+	e.a.ipamObs.set(other, ipamObservation{ObservedAt: time.Now()})
+	e.poll(nil, nil, fixedNeigh())
+	e.eval()
+	e.poll(nil, nil, fixedNeigh())
+	e.eval()
+	if it := e.item(autoFixedIP); it.Status != autoStatusApplied {
+		t.Fatalf("item = %+v", it)
+	}
+}
+
+// A change that ran but whose config_changes row could not be finished still settles the item,
+// so a rolled back change is never tried again.
+func TestAutoUnrecordedRollbackIsNotRetried(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	e.f.lieAfterApply = true
+	// The database refuses to record the outcome, as after a lost connection.
+	if _, err := e.a.db.Exec(context.Background(), `CREATE FUNCTION om_test_refuse() RETURNS trigger LANGUAGE plpgsql AS
+		$$BEGIN RAISE EXCEPTION 'refused'; END$$;
+		CREATE TRIGGER om_test_refuse BEFORE UPDATE ON config_changes FOR EACH ROW
+		WHEN (NEW.status = 'rolled_back') EXECUTE FUNCTION om_test_refuse()`); err != nil {
+		t.Fatal(err)
+	}
+	e.poll(nil, nil, fixedNeigh())
+	e.eval()
+	e.poll(nil, nil, fixedNeigh())
+	e.eval()
+	if it := e.item(autoFixedIP); it.Status != autoStatusRolledBack || !e.f.rolledBack {
+		t.Fatalf("item = %+v", it)
+	}
+	e.f.lieAfterApply = false
+	calls := e.callCount()
+	for i := 0; i < 3; i++ {
+		e.poll(nil, nil, fixedNeigh())
+		e.eval()
+	}
+	if e.callCount() != calls || e.hostFor(autoFixedMAC) != nil {
+		t.Fatalf("retried: %v", e.f.calls[calls:])
+	}
+}

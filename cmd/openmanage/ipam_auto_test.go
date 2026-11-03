@@ -257,3 +257,49 @@ func TestPoolChangeOverSSH(t *testing.T) {
 		t.Fatalf("%s %s", outcome, detail)
 	}
 }
+
+// A pool OpenManage cannot compute exactly is never edited: a netmask option moves the
+// dnsmasq range off the interface subnet, an unreadable start or limit has no known effect,
+// and two dhcp sections for one interface leave it unclear which one dnsmasq uses.
+func TestPlanPoolExclusionRefusesUnusualPools(t *testing.T) {
+	out := `{"values":{"lan":{".type":"dhcp","interface":"lan","start":"100","limit":"50","netmask":"255.255.255.128"},` +
+		`"guest":{".type":"dhcp","interface":"guest","start":"x1","limit":"50"},"iot":{".type":"dhcp","interface":"iot","start":"100","limit":"50"}}}`
+	pools, err := parseDHCPPools(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	odd := map[string]bool{}
+	for _, p := range pools {
+		odd[p.Section] = p.Odd
+	}
+	if !odd["lan"] || !odd["guest"] || odd["iot"] {
+		t.Fatalf("odd = %v", odd)
+	}
+	cfg, base := autoPoolConfig(t, "100", "50", false)
+	withMask := []dhcpPoolSection{base[0]}
+	withMask[0].Odd = true
+	if _, reason := planPoolExclusion(cfg, withMask, net.ParseIP("192.168.1.100")); !strings.Contains(reason, "usual form") {
+		t.Fatalf("netmask pool: %q", reason)
+	}
+	dup := []dhcpPoolSection{base[0], {Section: "lan2", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 100, Limit: 50}}}
+	if _, reason := planPoolExclusion(cfg, dup, net.ParseIP("192.168.1.100")); !strings.Contains(reason, "usual form") {
+		t.Fatalf("duplicate sections: %q", reason)
+	}
+}
+
+func TestOtherDHCPHostsFresh(t *testing.T) {
+	now := time.Now()
+	self := ipamRouterInput{DeviceID: "r1"} // its own freshness is checked by findAutoCandidates
+	other := ipamRouterInput{DeviceID: "r2", Obs: autoObs(now, nil)}
+	if !otherDHCPHostsFresh([]ipamRouterInput{self, other}, "r1", now) {
+		t.Fatal("fresh second host refused")
+	}
+	other.Obs = autoObs(now.Add(-time.Hour), nil)
+	if otherDHCPHostsFresh([]ipamRouterInput{self, other}, "r1", now) {
+		t.Fatal("stale second host accepted")
+	}
+	other.Obs = nil
+	if otherDHCPHostsFresh([]ipamRouterInput{self, other}, "r1", now) {
+		t.Fatal("unpolled second host accepted")
+	}
+}

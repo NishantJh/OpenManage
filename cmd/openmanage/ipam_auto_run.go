@@ -207,7 +207,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 			rt = &in.Routers[i]
 		}
 	}
-	if rt == nil {
+	if rt == nil || !otherDHCPHostsFresh(in.Routers, deviceID, now) {
 		return
 	}
 	a.recoverStaleAuto(ctx, deviceID)
@@ -366,11 +366,14 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 	}
 
 	extra := map[string]any{"automatic": true, "auto_item": claimed.ID, "rule": rule.Action}
-	rec, outcome, detail, status, _ := a.execReservationPlan(ctx, key, deviceID, "", plan, digest, false, extra)
-	if status != 0 {
+	rec, outcome, detail, _, _ := a.execReservationPlan(ctx, key, deviceID, "", plan, digest, false, extra)
+	if outcome == "" {
+		// Never started: nothing was staged on the router, so it may be tried again.
 		a.autoRetryLater(ctx, claimed)
 		return false
 	}
+	// From here the router was contacted. Even when the config_changes row could not be
+	// finished, the item records the outcome so a failed or rolled back change is never retried.
 	newStatus, auditAction := autoStatusFailed, "ipam.auto.failed"
 	switch outcome {
 	case "applied":
@@ -399,8 +402,9 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 }
 
 // execReservationPlan stores a preview, claims it, runs it on the device and records the
-// outcome, all through the I3 workflow. userID is empty for an automatic change. A non-zero
-// status means the change never started (nothing was staged on the device).
+// outcome, all through the I3 workflow. userID is empty for an automatic change. An empty
+// outcome means the change never started (nothing was staged on the device); a non-empty
+// outcome with a non-zero status means it ran but its record could not be finished.
 func (a *app) execReservationPlan(ctx context.Context, key []byte, deviceID, userID string, plan reservationPlan, listDigest string, acknowledged bool, extra map[string]any) (dhcpReservationRecord, string, string, int, string) {
 	rec, err := a.storeReservationPreview(ctx, key, deviceID, userID, plan, listDigest, acknowledged)
 	if err != nil {

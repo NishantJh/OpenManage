@@ -46,6 +46,9 @@ type dhcpPoolSection struct {
 	Section   string
 	Interface string
 	Ignore    bool
+	// Odd marks a section whose pool OpenManage cannot compute exactly: an unreadable start
+	// or limit, or a netmask option that moves the pool off the interface's own subnet.
+	Odd bool
 	dhcpPoolValues
 }
 
@@ -71,9 +74,16 @@ func parseDHCPPools(output string) ([]dhcpPoolSection, error) {
 		p.Interface, p.Ignore = str("interface"), str("ignore") == "1"
 		if n, ok := parseUCIInt(str("start"), defaultPoolStart); ok {
 			p.Start = n
+		} else {
+			p.Odd = true
 		}
 		if n, ok := parseUCIInt(str("limit"), defaultPoolLimit); ok {
 			p.Limit = n
+		} else {
+			p.Odd = true
+		}
+		if len(opts["netmask"]) > 0 {
+			p.Odd = true
 		}
 		out = append(out, p)
 	}
@@ -128,7 +138,13 @@ func planPoolExclusion(cfg uciConfig, pools []dhcpPoolSection, ip net.IP) (reser
 		return plan, "the address is not inside a DHCP pool of this router"
 	}
 	sec := poolSectionFor(pools, sub.Interface)
-	if sec == nil || sec.Ignore || sec.Start == 0 {
+	sections := 0
+	for _, p := range pools {
+		if p.Interface == sub.Interface {
+			sections++
+		}
+	}
+	if sec == nil || sec.Ignore || sec.Odd || sec.Start == 0 || sections != 1 {
 		return plan, "the router's DHCP pool settings are not in the usual form"
 	}
 	lo, hi := sub.poolLo, sub.poolHi

@@ -334,7 +334,8 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 	}
 	extra := map[string]any{"automatic": false, "undo_of_auto_item": id}
 	rec, outcome, detail, status, msg := a.execReservationPlan(ctx, key, it.DeviceID, user.ID, plan, "", in.AcknowledgeClientImpact, extra)
-	if status != 0 {
+	if outcome == "" {
+		// Never started: nothing was staged, so the item stays applied.
 		_, _ = a.autoUpdate(ctx, id, []string{autoStatusUndoing}, autoStatusApplied, it.Detail, "", "", "")
 		writeError(w, status, msg)
 		return
@@ -349,6 +350,10 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		writeError(w, http.StatusInternalServerError, "the undo finished as "+outcome+" but could not be recorded")
+		return
+	}
+	if status != 0 {
+		writeError(w, status, msg) // the item is settled; only the change record is incomplete
 		return
 	}
 	writeJSON(w, http.StatusOK, autoChangeView(out, name))
