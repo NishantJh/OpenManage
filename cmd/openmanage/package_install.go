@@ -91,6 +91,7 @@ var packageInstallOperations = []operation{
 // packageInstallRunningSQL is true while any package operation is running on the device.
 const packageInstallRunningSQL = `EXISTS(SELECT 1 FROM package_installs WHERE device_id=$1 AND status='running')
 	OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
+	OR EXISTS(SELECT 1 FROM wifi_package_upgrades WHERE device_id=$1 AND status='running')
 	OR EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`
 
 const packageInstallBusyMessage = "a package operation is running on this device; wait for it to finish"
