@@ -89,7 +89,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
  {page==="configuration"&&(role==="admin"||role==="operator")&&<div className="audit-section"><div className="section-head"><div><h2>Guest Wi-Fi QR</h2><p>Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration. Nothing is changed.</p></div></div><GuestWifiQR devices={devices} role={role}/></div>}
  {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Chat destinations</h2><p>Telegram or Discord chats a guest Wi-Fi QR can be sent to. Tokens are stored encrypted and never shown again.</p></div></div><ChatDestinations onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
- {page==="ipam"&&<Ipam/>}
+ {page==="ipam"&&<Ipam role={role as Role}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
