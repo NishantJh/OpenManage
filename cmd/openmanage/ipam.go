@@ -260,6 +260,25 @@ func (c *ipamObservations) set(deviceID string, obs ipamObservation) {
 	c.byID[deviceID] = obs // slices are never modified after this point
 }
 
+// others returns every cached observation except one device's.
+func (c *ipamObservations) others(deviceID string) []*ipamObservation {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ids := make([]string, 0, len(c.byID))
+	for id := range c.byID {
+		if id != deviceID {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	out := make([]*ipamObservation, 0, len(ids))
+	for _, id := range ids {
+		o := c.byID[id]
+		out = append(out, &o)
+	}
+	return out
+}
+
 func (c *ipamObservations) get(deviceID string) (ipamObservation, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -301,6 +320,9 @@ type ipamAddress struct {
 	Subnet   string     `json:"subnet"`
 	InPool   bool       `json:"in_pool"`
 	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
+	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
+	// sent to administrators only, who may change reservations (phase I3).
+	ReservationDeviceID string `json:"reservation_device_id,omitempty"`
 }
 
 type ipamRouterStatus struct {
@@ -333,6 +355,7 @@ type ipamRow struct {
 	liveMACs map[string]bool // MACs seen in a lease or neighbour table for this address
 	resMACs  [][]string      // the MAC list of each reservation for this address
 	leased   bool
+	resDev   string // DHCP host holding the first reservation for this address
 }
 
 // buildIPAMView merges snapshots, live observations and inventory into one address list.
@@ -391,6 +414,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 			}
 			allRes = append(allRes, res)
 			r.resMACs = append(r.resMACs, res.MACs)
+			if r.resDev == "" {
+				r.resDev = rt.DeviceID
+			}
 			r.sources[ipamSourceReservation] = true
 			r.seenOn[rt.Name] = true
 			if r.resName == "" {
@@ -496,6 +522,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 				a.InPool = true
 			}
 		}
+		a.ReservationDeviceID = r.resDev
 		r.ipamAddress = a
 		v.Addresses = append(v.Addresses, a)
 	}
@@ -520,13 +547,15 @@ func buildIPAMView(in ipamInputs) ipamView {
 // from clients and are hidden from read-only users. Anything but admin and operator is
 // treated as read-only.
 func ipamForRole(v ipamView, role string) ipamView {
-	if role == "admin" || role == "operator" {
-		return v
-	}
 	out := v
 	out.Addresses = make([]ipamAddress, len(v.Addresses))
 	for i, a := range v.Addresses {
-		a.Hostname = ""
+		if role != "admin" {
+			a.ReservationDeviceID = ""
+		}
+		if role != "admin" && role != "operator" {
+			a.Hostname = ""
+		}
 		out.Addresses[i] = a
 	}
 	return out
