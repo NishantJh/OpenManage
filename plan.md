@@ -191,8 +191,8 @@ Safety defaults: the IoT VLAN is opt-in and off by default. Cast and print devic
 Requested by Nishant 2026-11-03. A small address-management view for a homelab: which subnets exist, which address each device has, which addresses are reserved, and where two things collide. It reuses data OpenManage already reads (client names from router DHCP leases, static hosts, and DNS, #120, #122, #124) and does not become a full IPAM product.
 
 Network facts this builds on:
-- DHCP is served by the OpenWrt main router (dnsmasq). Static reservations live in its UCI `dhcp` `host` sections.
-- Router dnsmasq answers `.internal.lan`. AdGuard Home is the external DNS resolver and is not the source of truth for addresses; OpenManage reads it only if a later phase needs it.
+- DHCP is served by an enrolled OpenWrt router (dnsmasq) or by another DHCP server on the network. Static reservations live in the OpenWrt router's UCI `dhcp` `host` sections. Other DHCP servers are shown read-only.
+- Local names come from the network's own DNS. The local domain is a per-network setting, not a fixed name. An external DNS resolver (for example AdGuard Home) is optional and is never the source of truth for addresses; OpenManage reads it only if a later phase needs it.
 - Wi-Fi APs are managed devices, not DHCP servers. Their addresses are shown but not allocated by OpenManage.
 
 Scope (v1):
@@ -210,7 +210,7 @@ Safety rules:
 - Reservation writes go to the main router only, through the same operation engine as other writes. No generic UCI or shell field.
 - Lease and reservation data counts as device data: no MAC or hostname is logged, and API responses mask MACs unless a reveal is audited.
 
-Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage running a DHCP server, writes to AdGuard Home, VLAN and firewall planning (Section 10), and automatic address assignment.
+Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage running a DHCP server, writes to any external DNS resolver, VLAN and firewall planning (Section 10), and automatic address assignment.
 
 Phases (none started):
 - I0: this design (docs only), reviewed by Nishant before code.
