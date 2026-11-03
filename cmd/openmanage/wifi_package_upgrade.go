@@ -532,10 +532,12 @@ setst() { echo "$1" > "$D/status.tmp" && mv "$D/status.tmp" "$D/status"; }
 pkg_remove() { @REMOVE@; }
 pkg_add() { @ADD@; }
 wifi_restart() { /etc/init.d/wpad restart >/dev/null 2>&1; sleep 2; wifi reload >/dev/null 2>&1; }
-# settle waits up to 60 s for Wi-Fi to come back as it was; $1=1 also needs BSS transition.
+# settle waits up to 152 s for Wi-Fi to come back as it was; $1=1 also needs BSS transition.
+# A 5 GHz radio on a DFS channel listens for at least 60 s (longer on weather-radar
+# channels) before it transmits, so 60 s would roll back swaps that worked.
 settle() {
 i=0
-while [ "$i" -lt 15 ]; do
+while [ "$i" -lt 38 ]; do
 rb
 if [ "$H" -ge 1 ] && [ "$H" -ge "$BASE_H" ] && [ "$UP" -ge "$BASE_UP" ]; then
 if [ "$1" != 1 ] || [ "$B" -ge "$H" ]; then return 0; fi
