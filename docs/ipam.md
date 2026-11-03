@@ -38,7 +38,7 @@ This is a heuristic. A client whose lease has expired but is still in the neighb
 
 ## Free-address hint (I2)
 
-`GET /api/ipam/free?subnet=<cidr>&from=<ip>&to=<ip>` (admin, operator, read-only) returns `{"ip":"<first free>"}` or `{"ip":null,"reason":"..."}`. `subnet` must be a subnet in the current view; `from` and `to` are optional IPv4 addresses inside it (default: the whole usable range) and `from` must not be after `to`; otherwise 400. An address counts as used when it is the network or broadcast address, a router address, any row in the address list, or inside a DHCP pool. By default the search skips DHCP pools entirely: an address inside the pool may be leased to any client at any time, so it is not a safe fixed address. (Open product decision; this is the documented default.) At most 65536 addresses are scanned. The hint is never applied anywhere and nothing is reserved.
+`GET /api/ipam/free?subnet=<cidr>&from=<ip>&to=<ip>` (admin, operator, read-only) returns `{"ip":"<first free>"}` or `{"ip":null,"reason":"..."}`. `subnet` must be a subnet in the current view; `from` and `to` are optional IPv4 addresses inside it (default: the whole usable range) and `from` must not be after `to`; otherwise 400. An address counts as used when it is the network or broadcast address, a router address, any row in the address list, or inside a DHCP pool. By default the search skips DHCP pools entirely: an address inside the pool may be leased to any client at any time, so it is not a safe fixed address. (Decided by Nishant, 2026-11-03: the hint stays outside the pool for now.) At most 65536 addresses are scanned. The hint is never applied anywhere and nothing is reserved.
 
 ## Access and privacy
 

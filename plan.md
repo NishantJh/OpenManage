@@ -215,7 +215,7 @@ Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage runnin
 Phases (I1, I2 and I2b implemented, awaiting review; the rest not started):
 - I0: this design (docs only), reviewed by Nishant before code.
 - I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes. **Implemented (in PR, awaiting review):** `GET /api/ipam` and the Addresses page, no migration; see [docs/ipam.md](docs/ipam.md).
-- I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases. **Implemented (awaiting review):** `conflicts` in `GET /api/ipam`, `GET /api/ipam/free` (skips DHCP pools by default; open product decision), Conflicts and suggestion controls on the Addresses page, and an IPAM check in `scripts/openwrt-lab-test.sh` (not yet run against a real lab).
+- I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases. **Implemented (awaiting review):** `conflicts` in `GET /api/ipam`, `GET /api/ipam/free` (skips DHCP pools; decided by Nishant 2026-11-03), Conflicts and suggestion controls on the Addresses page, and an IPAM check in `scripts/openwrt-lab-test.sh` (not yet run against a real lab).
 - I2b: fixed-IP detection from the ARP/neighbour table and clash flags (read-only). **Implemented (awaiting review):** `fixed_ip` on address rows and the `fixed_ip_in_pool` conflict; heuristic, see [docs/ipam.md](docs/ipam.md).
 - I3: add, edit, and remove reservations through the Section 3 workflow, with the client-impact opt-in and rollback test.
 - I3b: automatic conflict-resolution rule (off by default), limited to the safe actions above, with notification, audit, and undo.
@@ -223,7 +223,7 @@ Phases (I1, I2 and I2b implemented, awaiting review; the rest not started):
 
 Open questions for Nishant:
 1. Is a manual note (I4) enough for addresses that have no device, such as a printer or a VM, or does he want those rows to come from a separate entry form?
-2. Should the free-address hint search only the DHCP-unused part of each subnet, or every address not seen recently?
+2. Decided (Nishant, 2026-11-03): the free-address hint searches only outside the DHCP pool for now.
 
 ### Later: per-device firmware build and upgrade — in progress
 
