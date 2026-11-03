@@ -131,6 +131,8 @@ Package files are registered as sources, reviewed and confirmed before use. Inst
 - `POST /api/devices/{id}/package-set/revisions/{revision}/restore` — creates a new revision copied from an older one. Admin.
 - `GET /api/devices/{id}/package-installs`, `POST /api/devices/{id}/package-installs` — recent installs, or install one confirmed source on the device. The request repeats the device name and acknowledges that install scripts run as root. Admin to start. Returns at once.
 - `GET /api/devices/{id}/package-removals`, `POST /api/devices/{id}/package-removals` — recent removals, or remove one user-installed package. The request repeats the exact package name and device name and sets `apply_now`. Admin to start.
+- `GET /api/devices/{id}/wifi-package` — read-only live preview for the full Wi-Fi package upgrade (R1b): installed wpad build, target, free flash and `/tmp`, and every check. Admin. See [wifi-package-upgrade.md](wifi-package-upgrade.md).
+- `GET /api/devices/{id}/wifi-package-upgrades`, `POST /api/devices/{id}/wifi-package-upgrades` — recent upgrades, or start one. The request repeats the device name and sets `apply_now` and `acknowledge_wifi_restart`. Admin to start. `POST .../{upgrade_id}/cancel` works only before the swap starts.
 - `GET /api/devices/{id}/package-reinstalls` — packages the device lacks that have a confirmed source fitting the device. Admin or operator.
 - `GET /api/devices/{id}/package-reinstall-batches`, `POST /api/devices/{id}/package-reinstall-batches` — the last five batches, or start one for the listed sources (`source_ids`, `confirm_name`, `acknowledge_scripts`). The server recomputes the list and refuses (409) if it differs. Admin to start.
 
@@ -166,3 +168,5 @@ Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS]
 - `PATCH /api/wifi-clients/{id}` — sets a label or hides a client. Admin or operator.
 - `DELETE /api/wifi-clients` — deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events` — association history (connect, roam, disconnect with RSSI), newest first.
+- `GET /api/wifi/room-stays?from=&to=&client=` — time spent per room and per device, entries, and (with `client`) one device's stay timeline, from the stored placement. Any signed-in role. Masked hints only. 30 days of history.
+- `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test` — opt-in Home Assistant MQTT room counts. Admin only. Credentials are write-only; the response only says whether they are set. See [home-assistant.md](home-assistant.md).

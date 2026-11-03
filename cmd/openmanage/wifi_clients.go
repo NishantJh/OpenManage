@@ -394,6 +394,8 @@ func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 	if len(due) > 0 {
 		a.updatePlacements(ctx, every, time.Now())
 	}
+	a.recordRoomStays(ctx, every, time.Now())
+	a.publishRoomPresence(ctx, every, time.Now())
 	a.pruneWifiClients(ctx)
 }
 
@@ -608,6 +610,7 @@ func (a *app) pruneWifiClients(parent context.Context) {
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_signals WHERE observed_at < NOW() - INTERVAL '24 hours'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_events WHERE at < NOW() - INTERVAL '30 days'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_signal_hourly WHERE hour < NOW() - INTERVAL '30 days'`)
+	_, _ = a.db.Exec(ctx, pruneRoomStaysSQL())
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_clients c WHERE c.label='' AND c.last_seen < NOW() - INTERVAL '30 days'
 		AND NOT EXISTS (SELECT 1 FROM wifi_client_state s WHERE s.client_key=c.client_key)`)
 }

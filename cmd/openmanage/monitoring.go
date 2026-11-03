@@ -260,6 +260,8 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	}
 	if settings.ClientTrackingEnabled {
 		a.runClientBatch(ctx, lockConn, settings)
+	} else {
+		a.closeOpenStays(ctx)
 	}
 }
 

@@ -1,0 +1,631 @@
+package main
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// R1b: replace the basic wpad build with the full one on one access point (needed for
+// 802.11v BSS transition). This file holds the fixed vocabulary of that job: the
+// allowlist of package pairs, the fixed commands, the device-side swap script template,
+// the space maths, the uplink heuristic and the rollback decision. Nothing here touches
+// a device; wifi_package_upgrade_run.go drives it over SSH. See
+// docs/wifi-package-upgrade.md.
+
+const (
+	wifiPkgDir         = "/tmp/.om-wifi-pkg"
+	wifiPkgScriptName  = "swap.sh"
+	wifiPkgStageTimout = 4 * time.Minute
+	// wifiPkgJobTimeout bounds the whole job: staging, the detached swap and a possible
+	// automatic rollback.
+	wifiPkgJobTimeout = 20 * time.Minute
+
+	// Space rules (KiB). An installed package takes more than its file: the expansion
+	// factor is a deliberately conservative guess for ipk/apk to unpacked size.
+	wifiPkgInstallExpansion = 3
+	wifiPkgFlashMarginKB    = 2048
+	wifiPkgTmpMarginKB      = 4096
+	// Before anything is downloaded the sizes are unknown, so these floors apply.
+	wifiPkgMinFlashKB = 4096
+	wifiPkgMinTmpKB   = 8192
+)
+
+// wifiPackageVariants is the only source of package names for this job: installed basic
+// or mini build -> full build with the same TLS library. Mini builds have no TLS
+// library, so they map to the default mbedtls full build. Names never come from a
+// request.
+var wifiPackageVariants = map[string]string{
+	"wpad-basic-mbedtls": "wpad-mbedtls",
+	"wpad-basic-wolfssl": "wpad-wolfssl",
+	"wpad-basic-openssl": "wpad-openssl",
+	"wpad-mini":          "wpad-mbedtls",
+}
+
+// wifiPackageFull lists builds that already support 802.11v; nothing to upgrade.
+var wifiPackageFull = map[string]bool{
+	"wpad-mbedtls": true, "wpad-wolfssl": true, "wpad-openssl": true, "wpad": true,
+	"wpad-mesh-mbedtls": true, "wpad-mesh-wolfssl": true, "wpad-mesh-openssl": true,
+}
+
+type wifiVariant struct {
+	Current        string
+	CurrentVersion string
+	Target         string
+	Full           bool
+}
+
+// wifiVariantFor finds the installed wpad build in the inventory.
+func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
+	checks := []upgradeCheck{}
+	switch m.PackageManager {
+	case "opkg":
+	case "apk":
+		// apk (OpenWrt 25.12 and later) is refused until the swap is redesigned for it:
+		// OpenWrt packages are not signed one by one, so apk add refuses a staged file
+		// without --allow-untrusted; a staged file is pinned in /etc/apk/world by
+		// checksum; and apk del also removes dependencies only the old build needed
+		// (hostapd-common), which the offline rollback could not put back.
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "devices that use apk (OpenWrt 25.12 and later) are not supported yet: replacing the Wi-Fi package from staged files with an automatic way back is not yet safe with apk"})
+	default:
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "the device package manager is not supported"})
+	}
+	var found []firmwarePackage
+	for _, p := range m.Packages {
+		if _, ok := wifiPackageVariants[p.Name]; ok || wifiPackageFull[p.Name] {
+			found = append(found, p)
+		}
+	}
+	switch {
+	case len(found) == 0:
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "no supported wpad build is installed (basic or mini variants of mbedtls, wolfssl or openssl are supported)"})
+	case len(found) > 1:
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "more than one wpad build is installed; this is not a state to change automatically"})
+	}
+	p := found[0]
+	if wifiPackageFull[p.Name] {
+		return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Full: true},
+			append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " is already a full build; nothing to upgrade"})
+	}
+	if p.Version == "" || !packageVersionPattern.MatchString(p.Version) {
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "the installed version of " + p.Name + " could not be read, so it cannot be restored exactly"})
+	}
+	return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Target: wifiPackageVariants[p.Name]},
+		append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " " + p.Version + " can be replaced by " + wifiPackageVariants[p.Name]})
+}
+
+// ---- space ----
+
+func ceilKB(bytes int64) int64 { return (bytes + 1023) / 1024 }
+
+// wifiPackagePreSpace is the check made before anything is downloaded.
+func wifiPackagePreSpace(overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
+	checks := []upgradeCheck{}
+	add := func(name string, free, need int64) {
+		switch {
+		case free <= 0:
+			checks = append(checks, upgradeCheck{Name: name, Status: "failed", Detail: "free space could not be read"})
+		case free < need:
+			checks = append(checks, upgradeCheck{Name: name, Status: "failed", Detail: fmt.Sprintf("%s KiB free, at least %s KiB needed", strconv.FormatInt(free, 10), strconv.FormatInt(need, 10))})
+		default:
+			checks = append(checks, upgradeCheck{Name: name, Status: "ok", Detail: fmt.Sprintf("%d KiB free (at least %d needed before download)", free, need)})
+		}
+	}
+	add("flash space", overlayFreeKB, wifiPkgMinFlashKB)
+	add("temporary space (/tmp)", tmpFreeKB, wifiPkgMinTmpKB)
+	return checks
+}
+
+// wifiPackageFlashNeedKB is the flash room both sets need: the new packages once
+// installed, plus the old ones in case they have to be put back, plus a margin.
+func wifiPackageFlashNeedKB(newKB, oldKB int64) int64 {
+	return wifiPkgInstallExpansion*(newKB+oldKB) + wifiPkgFlashMarginKB
+}
+
+// wifiPackageStagedSpace is the exact check made once both sets are staged. tmpFreeKB
+// is measured after staging, so the staged files are already paid for; only the margin
+// must remain.
+func wifiPackageStagedSpace(newKB, oldKB, overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
+	checks := []upgradeCheck{}
+	need := wifiPackageFlashNeedKB(newKB, oldKB)
+	if overlayFreeKB < need {
+		checks = append(checks, upgradeCheck{Name: "flash space for both sets", Status: "failed",
+			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed (new %d KiB + old %d KiB staged, installed size estimated at %dx, %d KiB margin)", overlayFreeKB, need, newKB, oldKB, wifiPkgInstallExpansion, wifiPkgFlashMarginKB)})
+	} else {
+		checks = append(checks, upgradeCheck{Name: "flash space for both sets", Status: "ok",
+			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed", overlayFreeKB, need)})
+	}
+	if tmpFreeKB < wifiPkgTmpMarginKB {
+		checks = append(checks, upgradeCheck{Name: "temporary space (/tmp)", Status: "failed",
+			Detail: fmt.Sprintf("only %d KiB left in /tmp after staging, %d KiB margin needed", tmpFreeKB, wifiPkgTmpMarginKB)})
+	} else {
+		checks = append(checks, upgradeCheck{Name: "temporary space (/tmp)", Status: "ok",
+			Detail: fmt.Sprintf("%d KiB left in /tmp after staging both sets (%d KiB + %d KiB)", tmpFreeKB, newKB, oldKB)})
+	}
+	return checks
+}
+
+// ---- Wi-Fi read-back ----
+
+type wifiReadback struct {
+	Up       int // radios reported up by netifd
+	Hostapd  int // hostapd ubus objects, one per AP interface
+	BSSTrans int // of those, objects that offer BSS transition requests
+	OK       bool
+}
+
+var wifiReadbackPattern = regexp.MustCompile(`^up=(\d{1,3}) hostapd=(\d{1,3}) bss=(\d{1,3})$`)
+
+func parseWifiReadback(line string) wifiReadback {
+	m := wifiReadbackPattern.FindStringSubmatch(strings.TrimSpace(line))
+	if m == nil {
+		return wifiReadback{}
+	}
+	up, _ := strconv.Atoi(m[1])
+	h, _ := strconv.Atoi(m[2])
+	b, _ := strconv.Atoi(m[3])
+	return wifiReadback{Up: up, Hostapd: h, BSSTrans: b, OK: true}
+}
+
+// wifiReadbackGood: Wi-Fi is at least as up as before, every AP interface has a
+// hostapd object, and (for the new build) each of them offers BSS transition.
+func wifiReadbackGood(now, baseline wifiReadback, needTransition bool) bool {
+	if !now.OK || !baseline.OK || now.Hostapd < 1 || now.Hostapd < baseline.Hostapd || now.Up < baseline.Up {
+		return false
+	}
+	return !needTransition || now.BSSTrans >= now.Hostapd
+}
+
+// ---- uplink heuristic ----
+
+type wifiUplink struct {
+	DefaultDev  string
+	DefaultKind string // wired, wireless, bridge
+	Members     map[string]string
+	WifiClient  []string // enabled wifi-iface sections in sta, mesh or adhoc mode, or ap with wds
+	Known       bool
+}
+
+var uplinkNamePattern = regexp.MustCompile(`^[A-Za-z0-9._@:-]{1,32}$`)
+
+// parseWifiUplink reads the "@@uplink" and "@@wireless" sections of the probe.
+func parseWifiUplink(uplinkLines, wirelessLines []string) wifiUplink {
+	u := wifiUplink{Members: map[string]string{}}
+	validKind := func(k string) bool { return k == "wired" || k == "wireless" || k == "bridge" }
+	for _, line := range uplinkLines {
+		f := strings.Fields(line)
+		if len(f) != 3 || !uplinkNamePattern.MatchString(f[1]) || !validKind(f[2]) {
+			continue
+		}
+		switch f[0] {
+		case "default":
+			u.DefaultDev, u.DefaultKind, u.Known = f[1], f[2], true
+		case "member":
+			if len(u.Members) < 64 {
+				u.Members[f[1]] = f[2]
+			}
+		}
+	}
+	type section struct {
+		typ, mode, disabled, wds string
+	}
+	secs := map[string]*section{}
+	order := []string{}
+	for _, line := range wirelessLines {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok {
+			continue
+		}
+		value = strings.Trim(value, "'\"")
+		rest, found := strings.CutPrefix(key, "wireless.")
+		if !found || rest == "" {
+			continue
+		}
+		name, opt, _ := strings.Cut(rest, ".")
+		s := secs[name]
+		if s == nil {
+			if len(secs) >= 64 {
+				continue
+			}
+			s = &section{}
+			secs[name] = s
+			order = append(order, name)
+		}
+		switch opt {
+		case "":
+			s.typ = value
+		case "mode":
+			s.mode = value
+		case "disabled":
+			s.disabled = value
+		case "wds":
+			s.wds = value
+		}
+	}
+	for _, name := range order {
+		s := secs[name]
+		if s.typ != "wifi-iface" || s.disabled == "1" {
+			continue
+		}
+		if s.mode == "sta" || s.mode == "mesh" || s.mode == "adhoc" || (s.mode == "ap" && s.wds == "1") {
+			u.WifiClient = append(u.WifiClient, name)
+		}
+	}
+	return u
+}
+
+// wifiUplinkCheck refuses unless the AP demonstrably has a wired path to the router.
+// It is a heuristic over live state (see docs/wifi-package-upgrade.md): when in doubt it
+// refuses, because replacing the Wi-Fi package restarts Wi-Fi and a Wi-Fi-only uplink
+// would cut the AP off from OpenManage, and from the router, mid-swap.
+func wifiUplinkCheck(u wifiUplink) upgradeCheck {
+	const name = "wired uplink"
+	if len(u.WifiClient) > 0 {
+		return upgradeCheck{Name: name, Status: "failed", Detail: "this AP has a Wi-Fi client, mesh, ad-hoc or WDS interface (" + strings.Join(u.WifiClient, ", ") + "), so its link to the router may be wireless. Restarting Wi-Fi could cut it off."}
+	}
+	if !u.Known {
+		return upgradeCheck{Name: name, Status: "failed", Detail: "no default route was found, so the way this AP reaches the router could not be confirmed as wired"}
+	}
+	switch u.DefaultKind {
+	case "wireless":
+		return upgradeCheck{Name: name, Status: "failed", Detail: "the default route leaves through a wireless interface (" + u.DefaultDev + ")"}
+	case "bridge":
+		wired := []string{}
+		for m, kind := range u.Members {
+			if kind == "wired" {
+				wired = append(wired, m)
+			}
+		}
+		if len(wired) == 0 {
+			return upgradeCheck{Name: name, Status: "failed", Detail: "the bridge " + u.DefaultDev + " has no wired port, so its only way to the router would be Wi-Fi"}
+		}
+		return upgradeCheck{Name: name, Status: "ok", Detail: "default route via " + u.DefaultDev + " with a wired port and no Wi-Fi client or mesh interface"}
+	default:
+		return upgradeCheck{Name: name, Status: "ok", Detail: "default route via wired interface " + u.DefaultDev + " and no Wi-Fi client or mesh interface"}
+	}
+}
+
+// ---- fixed device commands ----
+
+// wifiReadbackShell defines rb, which sets UP, H and B: radios up, hostapd objects
+// and hostapd objects that offer BSS transition requests. OpenWrt's hostapd registers
+// the bss_transition_request ubus method only when built with CONFIG_WNM, which the
+// full builds set and the basic and mini builds do not.
+const wifiReadbackShell = `rb() {
+UP=$(ubus call network.wireless status 2>/dev/null | grep -c '"up": true')
+H=0; B=0
+for o in $(ubus list 'hostapd.*' 2>/dev/null); do
+H=$((H+1))
+if ubus -v list "$o" 2>/dev/null | grep -q '"bss_transition_request"'; then B=$((B+1)); fi
+done
+}
+`
+
+// wifiProbeCommand is read-only: uplink facts, Wi-Fi state, free /tmp and whether a
+// staging directory is left over.
+const wifiProbeCommand = `exec 2>/dev/null
+` + wifiReadbackShell + `cls() { if [ -d /sys/class/net/$1/wireless ] || [ -e /sys/class/net/$1/phy80211 ]; then echo wireless; elif [ -d /sys/class/net/$1/bridge ]; then echo bridge; else echo wired; fi; }
+echo @@uplink
+d=$(ip -4 route show default | awk '{for(i=1;i<NF;i++)if($i=="dev"){print $(i+1);exit}}')
+if [ -n "$d" ]; then
+echo "default $d $(cls $d)"
+if [ -d /sys/class/net/$d/brif ]; then for m in $(ls /sys/class/net/$d/brif); do echo "member $m $(cls $m)"; done; fi
+fi
+echo @@wireless; uci -q show wireless
+echo @@tmp; df -k /tmp
+echo @@wifi; rb; echo "up=$UP hostapd=$H bss=$B"
+echo @@stage; if [ -e ` + wifiPkgDir + ` ]; then echo present; else echo absent; fi
+echo @@swapstatus; cat ` + wifiPkgDir + `/status
+true`
+
+var wifiProbeOperation = operation{
+	Name: "wifi_package_probe", Label: "Wi-Fi package probe", Class: operationRead,
+	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
+	Audit: auditBestEffort, command: wifiProbeCommand,
+}
+
+var wifiReadbackOperation = operation{
+	Name: "wifi_package_readback", Label: "Wi-Fi read-back", Class: operationRead,
+	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 256,
+	Audit: auditBestEffort, command: "exec 2>/dev/null\n" + wifiReadbackShell + `rb; echo "up=$UP hostapd=$H bss=$B"`,
+}
+
+var wifiStatusOperation = operation{
+	Name: "wifi_package_status", Label: "Wi-Fi package swap status", Class: operationRead,
+	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 64,
+	Audit: auditBestEffort, command: "cat " + wifiPkgDir + "/status 2>/dev/null",
+}
+
+// wifiStagedListOperation lists what was downloaded and the free /tmp left.
+var wifiStagedListOperation = operation{
+	Name: "wifi_package_staged", Label: "List staged Wi-Fi packages", Class: operationRead,
+	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 16 * 1024,
+	Audit: auditBestEffort,
+	command: "exec 2>/dev/null; echo @@new; ls -1 " + wifiPkgDir + "/new; echo @@old; ls -1 " + wifiPkgDir + "/old" +
+		"; echo @@size; du -sk " + wifiPkgDir + "/new " + wifiPkgDir + "/old; echo @@tmp; df -k /tmp; true",
+}
+
+var (
+	opWifiPkgCleanup = packageOperation("wifi_package_cleanup", "Remove staged Wi-Fi packages", "rm -rf "+wifiPkgDir, healthCheckTimeout)
+	// mkdir fails if the directory exists, so a local process cannot pre-create it.
+	opWifiPkgMkdir = packageOperation("wifi_package_mkdir", "Create staging directory",
+		"umask 077; mkdir -m 700 "+wifiPkgDir+" && mkdir "+wifiPkgDir+"/new "+wifiPkgDir+"/old", healthCheckTimeout)
+	opWifiPkgHash = packageOperation("wifi_package_hash", "Record staged package hashes",
+		"cd "+wifiPkgDir+" && sha256sum new/* old/* > staged.sha256", healthCheckTimeout)
+	opWifiPkgWriteScript = packageOperation("wifi_package_script", "Write the swap script",
+		"umask 077; cat > "+wifiPkgDir+"/"+wifiPkgScriptName, healthCheckTimeout)
+	// The script runs in its own session with its output discarded, so a dropped SSH
+	// connection cannot interrupt it.
+	opWifiPkgStart = packageOperation("wifi_package_swap", "Start the Wi-Fi package swap",
+		"( setsid sh "+wifiPkgDir+"/"+wifiPkgScriptName+" </dev/null >/dev/null 2>&1 & )", healthCheckTimeout)
+	// The status file still says "ok" from the swap; it is removed first so the poll
+	// that follows cannot mistake that for the rollback's result.
+	opWifiPkgRollback = packageOperation("wifi_package_rollback", "Start the Wi-Fi package rollback",
+		"rm -f "+wifiPkgDir+"/status && ( setsid sh "+wifiPkgDir+"/"+wifiPkgScriptName+" rollback </dev/null >/dev/null 2>&1 & )", healthCheckTimeout)
+)
+
+type wifiStageOps struct {
+	Feeds, StageNew, StageOld operation
+}
+
+// wifiOpkgListsHashCheck fails unless every staged .ipk in the current directory has
+// its SHA-256 listed in a package list that opkg update fetched (and checked against
+// the feed signature). opkg download itself checks no hash. Lists may be gzipped.
+const wifiOpkgListsHashCheck = `for f in *.ipk; do [ -f "$f" ] || exit 1; h=$(sha256sum "$f" | cut -d' ' -f1); ok=0; ` +
+	`for l in /var/opkg-lists/*; do case "$l" in *.sig) continue;; esac; ` +
+	`if { gunzip -c "$l" 2>/dev/null || cat "$l"; } | grep -qx "SHA256sum: $h"; then ok=1; break; fi; done; ` +
+	`[ "$ok" = 1 ] || exit 1; done`
+
+// wifiStageOperations builds the fixed download commands. The old and new names must be
+// an allowlist pair, and the old version is the validated version the device reports.
+//
+// opkg-lede writes --download-only and download results to the current directory (not
+// --tmp-dir), so each command changes into its staging directory first. The old build
+// is fetched with "opkg download": "install --force-reinstall" would remove the
+// installed package before downloading, even with --download-only.
+func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageOps, bool) {
+	if wifiPackageVariants[oldPkg] != newPkg || newPkg == "" || !packageVersionPattern.MatchString(oldVersion) || manager != "opkg" {
+		return wifiStageOps{}, false
+	}
+	newDir, oldDir := wifiPkgDir+"/new", wifiPkgDir+"/old"
+	return wifiStageOps{
+		Feeds:    packageOperation("wifi_package_feeds_opkg", "Refresh package lists", "opkg update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+		StageNew: packageOperation("wifi_package_stage_new_opkg", "Download the full Wi-Fi package", "cd "+newDir+" && opkg --download-only install "+newPkg+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+		StageOld: packageOperation("wifi_package_stage_old_opkg", "Download the installed Wi-Fi package", "cd "+oldDir+" && opkg download "+oldPkg+" </dev/null >/dev/null 2>&1 && "+wifiOpkgListsHashCheck, wifiPkgStageTimout),
+	}, true
+}
+
+var stagedFilePattern = regexp.MustCompile(`^[A-Za-z0-9+._~:-]{1,200}\.ipk$`)
+
+// parseStagedList reads the "@@new/@@old/@@size/@@tmp" listing.
+type stagedListing struct {
+	New, Old       []string
+	NewKB, OldKB   int64
+	TmpFreeKB      int64
+	SizesRead, Bad bool
+}
+
+func parseStagedListing(output string) stagedListing {
+	sec := splitInventorySections(output)
+	l := stagedListing{}
+	clean := func(lines []string) []string {
+		out := []string{}
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			if !stagedFilePattern.MatchString(line) || len(out) >= 64 {
+				l.Bad = true
+				continue
+			}
+			out = append(out, line)
+		}
+		return out
+	}
+	l.New, l.Old = clean(sec["new"]), clean(sec["old"])
+	for _, line := range sec["size"] {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		kb, err := strconv.ParseInt(f[0], 10, 64)
+		if err != nil || kb < 0 {
+			continue
+		}
+		switch f[1] {
+		case wifiPkgDir + "/new":
+			l.NewKB, l.SizesRead = kb, true
+		case wifiPkgDir + "/old":
+			l.OldKB = kb
+		}
+	}
+	_, l.TmpFreeKB = parseDF(sec["tmp"])
+	return l
+}
+
+// stagedFileMatches reports whether a downloaded opkg file is package name at version.
+func stagedFileMatches(file, name, version string) bool {
+	return strings.HasPrefix(file, name+"_"+version+"_") && strings.HasSuffix(file, ".ipk")
+}
+
+// verifyStaged checks that the old set is exactly the installed versions needed to go
+// back (every file is an installed package at its installed version and the wpad build
+// is among them), and that the new set contains the full package.
+func verifyStaged(l stagedListing, v wifiVariant, installed []firmwarePackage) []upgradeCheck {
+	checks := []upgradeCheck{}
+	if l.Bad {
+		return append(checks, upgradeCheck{Name: "staged files", Status: "failed", Detail: "the staging directory holds files with unexpected names"})
+	}
+	hasNew := false
+	for _, f := range l.New {
+		if strings.HasPrefix(f, v.Target+"_") {
+			hasNew = true
+		}
+	}
+	if !hasNew {
+		checks = append(checks, upgradeCheck{Name: "full package download", Status: "failed", Detail: v.Target + " could not be downloaded from the package feeds"})
+	} else {
+		checks = append(checks, upgradeCheck{Name: "full package download", Status: "ok", Detail: fmt.Sprintf("%s and its dependencies staged (%d files)", v.Target, len(l.New))})
+	}
+	hasOld := false
+	for _, f := range l.Old {
+		match := false
+		for _, p := range installed {
+			if p.Version != "" && stagedFileMatches(f, p.Name, p.Version) {
+				match = true
+				if p.Name == v.Current {
+					hasOld = true
+				}
+				break
+			}
+		}
+		if !match {
+			return append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "a downloaded file does not match an installed package at its installed version; the feed no longer offers the exact installed version, so it could not be restored"})
+		}
+	}
+	if !hasOld {
+		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the installed " + v.Current + " " + v.CurrentVersion + " could not be downloaded, so it could not be restored"})
+	} else {
+		checks = append(checks, upgradeCheck{Name: "old package download", Status: "ok", Detail: fmt.Sprintf("%s %s staged for rollback (%d files)", v.Current, v.CurrentVersion, len(l.Old))})
+	}
+	if !l.SizesRead {
+		checks = append(checks, upgradeCheck{Name: "staged size", Status: "failed", Detail: "the size of the staged files could not be read"})
+	}
+	return checks
+}
+
+// ---- swap script ----
+
+// wifiSwapScript renders the detached swap script from a fixed template. Its only
+// inputs are the directory, the manager and an allowlist package pair; it uses staged
+// files only, and checks them against the recorded hashes first.
+//
+// Statuses written to <dir>/status: verifying, swapping, ok, rolling-back, rolled-back,
+// rollback-failed, stage-corrupt. Run with "rollback" it only restores the old set.
+func wifiSwapScript(dir, manager, oldPkg, newPkg string) (string, bool) {
+	if wifiPackageVariants[oldPkg] != newPkg || strings.ContainsAny(dir, "' \n\\$`\"") || dir == "" {
+		return "", false
+	}
+	if manager != "opkg" {
+		return "", false
+	}
+	// opkg remove drops only the named package (dependencies stay). install gets local
+	// paths only; opkg prefers files given by hand, and every dependency that was not
+	// already installed is staged next to the package. No --force-reinstall: with it
+	// opkg first force-removes every installed package of the same names.
+	remove := `opkg remove --force-depends "$1" >/dev/null 2>&1`
+	add := `opkg install "$1"/*.ipk >/dev/null 2>&1`
+	r := strings.NewReplacer("@DIR@", dir, "@OLD@", oldPkg, "@NEW@", newPkg, "@REMOVE@", remove, "@ADD@", add, "@READBACK@", wifiReadbackShell)
+	return r.Replace(wifiSwapTemplate), true
+}
+
+const wifiSwapTemplate = `#!/bin/sh
+# Generated by OpenManage from a fixed template. Uses staged files only.
+trap '' HUP
+D='@DIR@'
+OLD='@OLD@'
+NEW='@NEW@'
+setst() { echo "$1" > "$D/status.tmp" && mv "$D/status.tmp" "$D/status"; }
+@READBACK@
+pkg_remove() { @REMOVE@; }
+pkg_add() { @ADD@; }
+wifi_restart() { /etc/init.d/wpad restart >/dev/null 2>&1; sleep 2; wifi reload >/dev/null 2>&1; }
+# settle waits up to 152 s for Wi-Fi to come back as it was; $1=1 also needs BSS transition.
+# A 5 GHz radio on a DFS channel listens for at least 60 s (longer on weather-radar
+# channels) before it transmits, so 60 s would roll back swaps that worked.
+settle() {
+i=0
+while [ "$i" -lt 38 ]; do
+rb
+if [ "$H" -ge 1 ] && [ "$H" -ge "$BASE_H" ] && [ "$UP" -ge "$BASE_UP" ]; then
+if [ "$1" != 1 ] || [ "$B" -ge "$H" ]; then return 0; fi
+fi
+i=$((i+1)); sleep 4
+done
+return 1
+}
+rollback() {
+setst rolling-back
+pkg_remove "$NEW"
+if pkg_add "$D/old"; then
+wifi_restart
+if settle 0; then setst rolled-back; else setst rollback-failed; fi
+else
+setst rollback-failed
+fi
+}
+cd "$D" || exit 1
+if [ "$1" = rollback ]; then
+read BASE_UP BASE_H < "$D/baseline" || { setst rollback-failed; exit 1; }
+rollback
+exit 0
+fi
+setst verifying
+if ! sha256sum -c "$D/staged.sha256" >/dev/null 2>&1; then setst stage-corrupt; exit 1; fi
+rb; BASE_UP=$UP; BASE_H=$H
+echo "$BASE_UP $BASE_H" > "$D/baseline"
+setst swapping
+if pkg_remove "$OLD" && pkg_add "$D/new"; then
+wifi_restart
+if settle 1; then setst ok; exit 0; fi
+fi
+rollback
+exit 0
+`
+
+// ---- decision ----
+
+type wifiVerification struct {
+	Checked      bool // the independent check could be made
+	NewInstalled bool
+	OldRemoved   bool
+	Wifi         wifiReadback
+	Baseline     wifiReadback
+}
+
+const (
+	wifiDecisionAccept         = "accept"
+	wifiDecisionRollback       = "rollback"
+	wifiDecisionRolledBack     = "rolled_back"
+	wifiDecisionRollbackFailed = "rollback_failed"
+	wifiDecisionNoChange       = "no_change"
+	wifiDecisionUnknown        = "unknown"
+)
+
+// wifiUpgradeDecision turns the script's final status and OpenManage's independent
+// read-back into one action. The script's own "ok" is never trusted alone, and an
+// unreachable or unreadable device is reported as unknown rather than guessed at.
+func wifiUpgradeDecision(scriptStatus string, v wifiVerification) string {
+	switch scriptStatus {
+	case "ok":
+		if !v.Checked {
+			return wifiDecisionUnknown
+		}
+		if !v.NewInstalled || !v.OldRemoved || !wifiReadbackGood(v.Wifi, v.Baseline, true) {
+			return wifiDecisionRollback
+		}
+		return wifiDecisionAccept
+	case "rolled-back":
+		return wifiDecisionRolledBack
+	case "rollback-failed":
+		return wifiDecisionRollbackFailed
+	case "stage-corrupt":
+		return wifiDecisionNoChange
+	}
+	return wifiDecisionUnknown
+}
+
+func wifiStatusTerminal(s string) bool {
+	switch s {
+	case "ok", "rolled-back", "rollback-failed", "stage-corrupt":
+		return true
+	}
+	return false
+}
+
+func wifiStatusKnown(s string) bool {
+	return wifiStatusTerminal(s) || s == "verifying" || s == "swapping" || s == "rolling-back"
+}

@@ -59,6 +59,10 @@ type app struct {
 	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
 	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
 	autoRuns autoRunTracker
+	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
+	mqtt mqttPublisher
+	// ha remembers what was last published to Home Assistant, in memory only.
+	ha homeAssistantState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
 }
@@ -222,6 +226,10 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/package-installs", a.installPackageSource)
 	mux.HandleFunc("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
 	mux.HandleFunc("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package", a.getWifiPackagePreview)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package-upgrades", a.listWifiPackageUpgrades)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades", a.startWifiPackageUpgrade)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel", a.cancelWifiPackageUpgrade)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
 	mux.HandleFunc("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
@@ -297,6 +305,10 @@ func main() {
 	mux.HandleFunc("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	mux.HandleFunc("DELETE /api/wifi-clients", a.clearWifiClients)
 	mux.HandleFunc("GET /api/wifi-client-events", a.listWifiClientEvents)
+	mux.HandleFunc("GET /api/wifi/room-stays", a.wifiRoomStays)
+	mux.HandleFunc("GET /api/home-assistant", a.getHomeAssistant)
+	mux.HandleFunc("PUT /api/home-assistant", a.putHomeAssistant)
+	mux.HandleFunc("POST /api/home-assistant/test", a.testHomeAssistant)
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
@@ -332,6 +344,7 @@ func main() {
 	go a.recoverFirmwareUpgradesAtStartup(ctx)
 	go a.recoverPackageInstallsAtStartup(ctx)
 	go a.recoverPackageRemovalsAtStartup(ctx)
+	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
