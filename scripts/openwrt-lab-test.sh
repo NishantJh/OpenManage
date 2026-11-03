@@ -695,9 +695,15 @@ reserve_preview() { api POST "/api/devices/$device_id/dhcp-reservations/preview"
 reserve_apply() { api POST "/api/dhcp-reservation-changes/$1/apply"; }
 router_host_value() { docker exec "$router" uci -q get "dhcp.$1.$2"; }
 dnsmasq_has_host() { # pattern -> succeeds when a generated dnsmasq config carries it, or none is generated on this image
-  if docker exec "$router" sh -c 'ls /var/etc/dnsmasq.conf* >/dev/null 2>&1'; then
-    docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* | grep -q -- '$1'"
-  fi
+  # procd runs the dnsmasq reload trigger asynchronously after the apply, so allow it up to 20 s.
+  docker exec "$router" sh -c 'ls /var/etc/dnsmasq.conf* >/dev/null 2>&1' || return 0
+  local i
+  for i in $(seq 1 20); do
+    docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | grep -q -- '$1'" && return 0
+    sleep 1
+  done
+  echo "dnsmasq dhcp-host lines: $(docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | wc -l")" >&2
+  return 1
 }
 # Moving the live fixture client (192.168.1.50) to a new reserved address needs the opt-in.
 reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.62\",\"from_ip\":\"192.168.1.50\",\"name\":\"lab-moved\"}"
