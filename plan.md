@@ -222,32 +222,42 @@ Requested by Nishant 2026-11-03. Inspired by community LuCI extras for the Jio 6
 
 Goal: an optional catalogue of extras that an administrator installs per device or per AP, chosen by use. Each extra is listed on the device, removable, and never installed automatically.
 
+Decisions (Nishant, 2026-11-03):
+- Plan for both Telegram and Discord.
+- A chat command may also create a new guest network, without a UI confirmation for each one. The safety rules below apply.
+
 Priority feature: guest Wi-Fi QR code.
 
 - Generate a QR code for an existing guest network so phones can scan it to join. Generation runs in the OpenManage server from the stored SSID and passphrase, so no package is needed on the router.
-- Send the QR image to a chat, Telegram or Discord, on an explicit admin action for each send.
-- Bot commands in that chat (for example `/guestqr`) return a guest QR on request.
+- Send the QR image to Telegram or Discord, on an explicit admin action for each send.
+- Bot commands in that chat (for example `/guestqr`) return a guest QR on request, and can also create a new guest network.
 
-Constraints:
-- Existing SSIDs and passphrases never change, and no client is disconnected, without Nishant's explicit opt-in. The guest QR feature only reads them.
-- Creating a new guest SSID or passphrase is a network-affecting change. It goes through the Section 3 workflow (preview, diff, `uci apply` with 60 s rollback, read-back, confirm) and needs an opt-in tickbox.
-- A passphrase sent to Telegram or Discord leaves the network. Each send needs its own confirmation in OpenManage, with a warning that the chat service will hold the passphrase.
+Constraints that apply to everything here:
+- Existing SSIDs and passphrases never change, and no existing network is removed, without Nishant's explicit opt-in.
+- A passphrase sent to Telegram or Discord leaves the network. Sends from the UI need a per-send confirmation, with a warning that the chat service will hold the passphrase.
 - Bot tokens and chat IDs are secrets: encrypted at rest, never logged, and never returned by the API.
-- Bot commands run only typed, server-defined operations. Only allowlisted chat IDs may issue commands, and each command is rate limited.
-- A chat command may send an existing guest QR. Creating a new guest network from chat should still need confirmation in the OpenManage UI, not only a chat reply.
-- Telegram and Discord connect outbound only (polling or outbound gateway). No inbound port is opened, and the listener stays on 127.0.0.1 by default.
+- Bot commands run only typed, server-defined operations. Telegram and Discord connect outbound only (polling or outbound gateway). No inbound port is opened, and the listener stays on 127.0.0.1 by default.
+
+Safety rules for chat-created guest networks:
+- Standing opt-in: an administrator turns on "allow chat-created guest networks" for each device in the UI. It is off by default. Turning it on is the one-time approval, so chat commands need no UI confirmation after that.
+- Create only: a chat command can add a new guest SSID. It never edits or removes an existing SSID, passphrase, or network, and never touches the main network.
+- Guest isolation: client isolation on, and the guest network placed in its own firewall zone with no access to LAN. The router-side firewall work sits in Section 10, so until it is ready, chat-created guests are limited to a new guest SSID with client isolation only.
+- Limits: at most a fixed number of chat-created guest networks per device (default 2), and each one expires after a set time (default 24 h, maximum 7 days). Expired networks are removed through a typed, audited operation.
+- Apply through the Section 3 workflow: preview, `uci apply` with 60 s rollback, read-back over a fresh connection, then confirm. A pending apply on the same device blocks a new one.
+- Allowlisted chat IDs only. Each command is rate limited (default 5 per hour per chat ID). Each chat ID has a role: QR only, or QR and create.
+- Audit each creation with requester, chat ID, device, time, and result. The chat message carries the QR. The passphrase text is sent only when the sender asks for it.
+- Kill switch: one UI control disables all chat commands and removes chat-created guests at once.
 
 Proposed phases (none started):
 - E0: review the source project's feature list and agree the catalogue (docs only).
 - E1: guest QR for an existing guest network, shown in the UI. No chat, no router changes.
-- E2: send the QR to one chat app, on an explicit per-send action, with the passphrase warning.
+- E2: send the QR to Telegram or Discord, on an explicit per-send action, with the passphrase warning.
 - E3: bot command that sends an existing guest QR to allowlisted chat IDs, with rate limiting.
-- E4: create a new guest network from chat, through the Section 3 workflow with UI confirmation and an opt-in tickbox.
+- E4: bot command that creates a guest network, with the standing opt-in and the safety rules above.
 - E5: extras catalogue install and remove on the Software page, as user-initiated operations.
 
-Open questions for Nishant:
-1. Telegram or Discord first? Telegram is simpler to set up with a bot token and outbound polling.
-2. Should a chat command only share an existing guest network, or may it also create one?
+Open question for Nishant:
+1. Does turning on "allow chat-created guest networks" count as your opt-in for the reload that can briefly drop clients on that radio? The plan treats it as opt-in, as your standing rule requires explicit opt-in for client drops.
 
 ## Deferred and optional items
 
