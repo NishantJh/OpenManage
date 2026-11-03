@@ -240,11 +240,11 @@ Phases:
   - Flow: one combined preview for all APs and one tickbox for the brief Wi-Fi reconnect. A backup of every option the profile changes is taken first, and one "Undo roaming profile" button restores it.
   - Each AP still applies with the 60 s rollback and read-back, as AGENTS.md requires.
   - Refused on APs without full wpad (FT needs it). The UI warns that some older or IoT devices fail with 802.11r.
-- R2, multi-AP signal collection (read-only):
+- R2, multi-AP signal collection (read-only). **Implemented, awaiting review** (additive migration 035; see [docs/device-location-map.md](docs/device-location-map.md)). hostapd probe and beacon-report notifications were not built; usteer is the only source, and its install is documented, not automated:
   - Read per-client signal from every AP: `ubus call usteer get_clients` where usteer is installed (it shares probe-based signal between APs on UDP 16720), otherwise hostapd probe and beacon-report notifications.
   - Signal is stored per client per AP. MACs are keyed and masked as in Section 8; nothing new is logged.
   - Installing usteer is an explicit, per-device package operation, never automatic.
-- R3, placement:
+- R3, placement. **Implemented, awaiting review:** EMA alpha 0.3 per client and AP, 6 dB margin held for 2 polls, confidence high/medium/low/associated-only, fallback to the connected AP's room without usteer data, dots fainter at low confidence, per-AP signal list per client:
   - Each AP's signal is smoothed (running average) before use.
   - Placement uses the strongest smoothed signal, with a hysteresis margin and a hold time, so dots stop flickering between rooms.
   - Each dot shows a confidence level. Per-room fingerprint calibration is a later option.

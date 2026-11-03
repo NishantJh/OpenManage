@@ -77,3 +77,28 @@ Start with room-of-connected-AP; more precise location (fingerprinting) is a rea
 - Defaults: 5 min poll, adjustable from 60 s up to 10 min if 5 min is too noisy (Nishant, 2026-10-23), #25/#26 closed after the rebased floor plan lands. Note a 5 min poll can miss quick roams; roam tests may want a 60 s poll.
 
 - Poll status (built): the server remembers the outcome of each AP's latest Wi-Fi poll in memory (`GET /api/wifi-clients/status`: `ok`, a fixed `error` message, client count). The Devices panel names any AP that could not be read ("AP3 could not be read: ..."). The `wifi_clients` operation output limit is 1 MiB because hostapd prints a long block per client; a busy AP exceeded the old 64 KB and its poll was dropped silently. An access point with no SSH key stored is never polled, so the status also lists it ("no SSH key is stored"); otherwise a device that moved to it just turns red, "last on" the AP it left.
+
+## Multi-AP placement (plan.md Section 12, R2 and R3; implemented, awaiting review)
+Replaces "room of the connected AP" with "room of the AP that hears the client best" where the data exists. Read-only; no device is changed.
+
+**Why usteer.** hostapd `get_clients` lists only clients associated to that AP, so it gives one signal per client. usteer (`openwrt/usteer`) keeps a table of every client any AP hears (probe requests and associations) and shares it between its nodes over UDP 16720 (broadcast/multicast), so each AP can report what the others hear. It is not in the default image and OpenManage never installs it automatically.
+
+**Requirements.**
+- Install it on every access point, by hand: `apk add usteer` on OpenWrt 25.12, `opkg install usteer` on 24.10; then `service usteer enable && service usteer start`. Installing through OpenManage's package operations is a possible follow-up.
+- All APs must be on the same layer-2 network, so the UDP 16720 broadcast reaches them.
+- Each AP must be polled by OpenManage (SSH key stored). Each AP reports only its own radios' measurements; a client's reading from AP B comes from B's own poll.
+- Without usteer on an AP, its clients are placed as before (room of the connected AP, confidence `associated-only`). The Devices panel says which APs return usteer data.
+
+**Collection.** The fixed `wifi_clients` command also runs `ubus call usteer get_clients` (output capped at 256 KiB, ignored if usteer is absent). usteer names its nodes by the key of its node tree: a node of the AP itself is its hostapd ubus object name (`hostapd.phy0-ap0`); a node learned from another AP is `<that AP's address>#<its node name>`. OpenManage uses only the polled AP's own (`hostapd.*`) nodes, so no node-to-device guess is needed. Per client, the strongest signal over the AP's own radios is that AP's reading. For a client associated to the polled AP, the hostapd signal is used (source `hostapd`), otherwise usteer's (source `usteer`). Device output is untrusted: at most 512 clients and 16 nodes per client, signals clamped to -120..0 dBm, positive values (including usteer's 255 "no signal") dropped.
+
+**Smoothing.** Per (client, AP): exponential moving average, alpha 0.3, restarted when the previous reading is more than 10 minutes old.
+
+**Placement.** Once per poll round, for each client:
+- Readings older than max(3 poll intervals, 5 min) are ignored. If no fresh `usteer` reading exists, or the client is not connected, the estimate is the associated AP with confidence `associated-only`.
+- Otherwise the strongest smoothed AP wins, with hysteresis: the current estimate is kept unless another AP leads it by at least 6 dB on 2 consecutive rounds. A different challenger or a smaller lead restarts the count. If the estimate's AP has no fresh reading, it moves at once.
+- Confidence is the estimate's lead over the strongest other AP: `high` at 10 dB or more, `medium` from 5 dB, `low` below 5 dB or when only one AP has a reading.
+- The floor plan puts the dot in the room of the estimated AP (the associated AP if the estimated one is not placed on the plan), drawn fainter at low confidence. Each client lists its per-AP signals as a bar list.
+
+**Privacy and retention.** `wifi_client_signals` is keyed by the same keyed hash as `wifi_clients` and holds no MAC. Rows exist only for clients already tracked (associated to an enrolled AP at least once), so devices that merely probe near an AP, such as neighbours' phones, are never stored. Rows older than 24 hours are deleted with the map state, and "Clear client data" removes them with the clients. The API returns AP names, never MACs. Nothing new is logged.
+
+**Not measured.** This is room-level and still an estimate: walls, antenna orientation and phone power saving move signals by 5-10 dB. Per-room fingerprint calibration is a later option. Verified only against fixtures built from the usteer source (`ubus.c`, `remote.c`, `local_node.c`) and the lab shim; not yet against a real usteer deployment.

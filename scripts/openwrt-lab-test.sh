@@ -433,6 +433,7 @@ docker exec "$router" sh -c 'ubus_bin="$(command -v ubus)" && mv "$ubus_bin" "$u
 #!/bin/sh
 if [ "\$1" = list ] && [ "\$2" = "hostapd.*" ]; then echo hostapd.phy0-ap0; exit 0; fi
 if [ "\$1" = call ] && [ "\$2" = hostapd.phy0-ap0 ] && [ "\$3" = get_clients ]; then cat /tmp/fake-clients.json; exit 0; fi
+if [ "\$1" = call ] && [ "\$2" = usteer ] && [ "\$3" = get_clients ]; then cat /tmp/fake-usteer.json; exit 0; fi
 exec "$ubus_bin.real" "\$@"
 SHIM
 chmod +x "$ubus_bin"'
@@ -455,6 +456,8 @@ docker exec -i "$router" sh -c "cat > /tmp/fake-neigh" <<< "192.168.1.50 dev eth
 192.168.1.99 dev eth0  FAILED"
 # Reverse DNS for 192.168.1.50 comes from the app container's hosts entry (see the override).
 set_fake_clients() { docker exec -i "$router" sh -c "cat > /tmp/fake-clients.json" <<< "$1"; }
+# usteer answers with one local node (this AP) and one node learned from another AP.
+docker exec -i "$router" sh -c "cat > /tmp/fake-usteer.json" <<< "{\"$fake_mac\":{\"hostapd.phy0-ap0\":{\"connected\":true,\"signal\":-58},\"192.168.1.3#hostapd.phy0-ap0\":{\"connected\":false,\"signal\":-70}}}"
 set_fake_clients "{\"freq\":5180,\"clients\":{\"$fake_mac\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"signal\":-58}}}"
 # dnsmasq lease line: expiry mac ip hostname client-id. The second line has no hostname.
 # The router is not marked as the DHCP host yet, so this file must be ignored for now.
@@ -476,6 +479,12 @@ client_id="$(json 'print(d[0]["id"])' < "$body")"
 mac_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM wifi_clients WHERE position(convert_to('$fake_mac','UTF8') in mac_ciphertext)>0 OR mac_hint LIKE '%11:22:33%'")"
 [[ "$mac_leaks" == 0 ]] || fail "client MAC found in plaintext in PostgreSQL"
 echo "PASS: a client associated to the AP is tracked and named by reverse DNS, with its MAC masked and encrypted at rest"
+# Multi-AP placement: with a single AP there is no second opinion, so the estimate is the
+# connected AP, and usteer is reported as present on it. The signals carry no MAC.
+json 'c=d[0]; assert c["estimated_device_id"]==sys.argv[1] and c["placement_confidence"]=="associated-only", c; assert len(c["signals"])==1 and c["signals"][0]["connected"] and c["signals"][0]["smoothed_dbm"]==-58, c' "$device_id" < "$body"
+api GET /api/wifi-clients/status
+json 'assert [s for s in d if s["device_id"]==sys.argv[1] and s["usteer"] and s["usteer_clients"]==1], d' "$device_id" < "$body"
+echo "PASS: usteer data is read from the AP and a client's signals and placement are reported without its MAC"
 # Device roles: an AP by default; the lease file counts only once the device is the DHCP host.
 api GET "/api/devices/$device_id"
 json 'assert d["role"]=="access_point" and d["dhcp_host"] is False, d' < "$body"
