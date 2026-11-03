@@ -126,7 +126,7 @@ try {
   await page.getByRole("button", { name: "Cancel" }).click();
   console.log("PASS: a device that already has a key gets the replace-key form");
 
-  await page.locator("aside nav a", { hasText: "Configuration" }).click();
+  await page.locator("aside nav a", { hasText: "Wi-Fi & people" }).click();
   await page.locator("table td", { hasText: name }).first().waitFor();
   console.log("PASS: the device appears with a RADIUS secret on the Wi-Fi sign-in page");
   assert.deepEqual(errors, [], "page errors: " + errors.join("; "));
