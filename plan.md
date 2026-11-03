@@ -186,7 +186,7 @@ Trusted hosts such as Home Assistant still need to reach IoT devices. Policy: ma
 
 Safety defaults: the IoT VLAN is opt-in and off by default. Cast and print devices stay on the main network unless the user moves them. A scoped reflector (avahi or umdns, limited to the chosen service types and the IoT and main interfaces) is offered only to users who move such devices, with a pre-flight warning listing what may break, such as phone casting and printer discovery. A second HA interface on the IoT VLAN helps HA only; it does not let phones on the main network see IoT devices.
 
-### 11. Simple homelab IPAM — in progress (I1, I2, I2b merged; I3 in review)
+### 11. Simple homelab IPAM — in progress (I1, I2, I2b and I3 merged; I3b and I4 not started)
 
 Requested by Nishant 2026-11-03. A small address-management view for a homelab: which subnets exist, which address each device has, which addresses are reserved, and where two things collide. It reuses data OpenManage already reads (client names from router DHCP leases, static hosts, and DNS, #120, #122, #124) and does not become a full IPAM product.
 
@@ -212,12 +212,12 @@ Safety rules:
 
 Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage running a DHCP server, writes to any external DNS resolver, VLAN and firewall planning (Section 10), and automatic address assignment.
 
-Phases (I1, I2, I2b and I3 implemented, awaiting review; the rest not started):
+Phases (I1, I2, I2b and I3 merged; I3b and I4 not started):
 - I0: this design (docs only), reviewed by Nishant before code.
-- I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes. **Implemented (in PR, awaiting review):** `GET /api/ipam` and the Addresses page, no migration; see [docs/ipam.md](docs/ipam.md).
-- I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases. **Implemented (awaiting review):** `conflicts` in `GET /api/ipam`, `GET /api/ipam/free` (skips DHCP pools; decided by Nishant 2026-11-03), Conflicts and suggestion controls on the Addresses page, and an IPAM check in `scripts/openwrt-lab-test.sh` (not yet run against a real lab).
-- I2b: fixed-IP detection from the ARP/neighbour table and clash flags (read-only). **Implemented (awaiting review):** `fixed_ip` on address rows and the `fixed_ip_in_pool` conflict; heuristic, see [docs/ipam.md](docs/ipam.md).
-- I3: add, edit, and remove reservations through the Section 3 workflow, with the client-impact opt-in and rollback test. **Implemented (awaiting review):** typed `add`/`edit`/`remove` of named `dhcp` host sections (`om_<hex>`), preview and apply endpoints, stale-preview refusal, client-impact opt-in, sealed names and MACs, audit events, Addresses page controls, lab section in `scripts/openwrt-lab-test.sh` (not yet run against a real lab or device). Additive migration 032; see [docs/ipam.md](docs/ipam.md).
+- I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes. **Merged:** `GET /api/ipam` and the Addresses page, no migration; see [docs/ipam.md](docs/ipam.md).
+- I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases. **Merged:** `conflicts` in `GET /api/ipam`, `GET /api/ipam/free` (skips DHCP pools; decided by Nishant 2026-11-03), Conflicts and suggestion controls on the Addresses page, and an IPAM check in `scripts/openwrt-lab-test.sh` (not yet run against a real lab).
+- I2b: fixed-IP detection from the ARP/neighbour table and clash flags (read-only). **Merged:** `fixed_ip` on address rows and the `fixed_ip_in_pool` conflict; heuristic, see [docs/ipam.md](docs/ipam.md).
+- I3: add, edit, and remove reservations through the Section 3 workflow, with the client-impact opt-in and rollback test. **Merged:** typed `add`/`edit`/`remove` of named `dhcp` host sections (`om_<hex>`), preview and apply endpoints, stale-preview refusal, client-impact opt-in, sealed names and MACs, audit events, Addresses page controls, lab section in `scripts/openwrt-lab-test.sh` (not yet run against a real lab or device). Additive migration 032; see [docs/ipam.md](docs/ipam.md).
 - I3b: automatic conflict-resolution rule (off by default), limited to the safe actions above, with notification, audit, and undo.
 - I4: manual notes and labels per address, audited, no device writes.
 
@@ -249,7 +249,7 @@ Phases:
   - Placement uses the strongest smoothed signal, with a hysteresis margin and a hold time, so dots stop flickering between rooms.
   - Each dot shows a confidence level. Per-room fingerprint calibration is a later option.
 - R4, from the RuView review:
-  - Room entry and exit events with time spent in each room, from the stored moves, under the existing 24 h retention.
+  - Room entry and exit events with time spent in each room, derived from the stored roaming history, so they follow its existing 30-day retention (Section 8); the 24 h cap stays on map dots only.
   - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted.
   - CSI-based sensing is out of scope (it needs special hardware).
 
