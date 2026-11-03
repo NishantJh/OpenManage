@@ -1,0 +1,37 @@
+# OpenManage documentation
+
+This is the index for the documents in `docs/`. The [README](../README.md) is the short landing page. The roadmap is [plan.md](../plan.md).
+
+## Getting started
+
+For operators who install OpenManage and add devices.
+
+- [Home setup](home-setup.md): install on a Proxmox LXC with Docker, add OpenWrt routers and access points, and enable optional RADIUS.
+- [Backup and recovery](backup-recovery.md): back up the database and the encryption key, restore them, and run the restore drill. Read it before you enroll devices.
+
+## Using OpenManage
+
+For administrators who run the web interface, and for anyone who calls the API.
+
+- [HTTP API](api.md): every route, its role rules and its error codes.
+- [Wi-Fi sign-in setup](radius-client-setup.md): turn on built-in RADIUS, switch an access point to it, and test with a phone.
+- [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history and privacy notes.
+- [Monitoring](mvp-monitoring-preview.md): how opt-in health monitoring runs, its limits and how to roll it back.
+- [Firmware upgrades](firmware-upgrades.md): upgrade plans, pre-flash and device backups, package sources and staged rollout. It mixes design notes with the status of each phase.
+
+## Security
+
+For reviewers and administrators who decide whether OpenManage is safe to rely on.
+
+- [Security audit](security-audit.md): safety findings, with their status (open, partly addressed or remediated).
+- [Built-in RADIUS design](radius-design.md): the EAP method, identities, certificates and threat model for Wi-Fi sign-in.
+
+## Development and CI
+
+For contributors and maintainers.
+
+- [Architecture](architecture.md): runtime shape, code layout, device-operation model and security invariants.
+- [CI runners](ci-runners.md): the self-hosted runner, its restricted network helper for the QEMU test, and the rules for which workflows may use it.
+- [AGENTS.md](../AGENTS.md): workflow, project constraints and the rules for coding agents and contributors.
+- [CODEQUALITY.md](../CODEQUALITY.md): the code quality standard.
+- [plan.md](../plan.md): the roadmap, the current priority and the status of each section.

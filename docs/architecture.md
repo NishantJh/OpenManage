@@ -12,13 +12,16 @@ The Go app serves the React/TypeScript build and JSON API. PostgreSQL stores dev
 - cmd/openmanage/enrollment.go: SSH enrollment, host-key pinning, private-key encryption.
 - cmd/openmanage/operations.go: typed device-operation engine (timeouts, output limits, audit policy) used by health checks and monitoring.
 - cmd/openmanage/config_snapshots.go, config_changes.go, config_change_batch.go, uci.go: encrypted `uci export` snapshots, drift diff, and single-setting/batched curated UCI writes with timed rollback.
-- cmd/openmanage/users.go: user management and password/session handling. monitoring.go and scheduled_snapshots.go: background work.
+- cmd/openmanage/users.go: user management and password/session handling. monitoring.go, scheduled_snapshots.go and scheduled_backups.go: background work in the existing process.
 - cmd/openmanage/radius.go, eap.go, radius_cert.go, radius_profile.go, network_users.go: built-in RADIUS listener, EAP-TTLS, certificate, Apple profile, and Wi-Fi users.
-- cmd/openmanage/*_test.go: Go tests.
-- cmd/openmanage/migrations/: embedded SQL migrations 001 to 010, covering inventory, authentication and audit, device credentials, monitoring, configuration snapshots and their schedule, user management, configuration changes, and RADIUS.
+- cmd/openmanage/device_backups.go, device_restore.go, backup_archive.go: encrypted `sysupgrade -b` archives, download and restore.
+- cmd/openmanage/firmware_*.go, package_*.go: firmware inventory, upgrade plan, preparation, flashing and verification; package sources, desired package sets, installs, removals and reinstalls; staged rollout campaigns and hardware qualification.
+- cmd/openmanage/floor_plan*.go, wifi_clients.go, wifi_consistency.go: floor plan, Wi-Fi client tracking and roaming check.
+- cmd/openmanage/*_test.go: Go tests. Tests that need PostgreSQL run only when `OPENMANAGE_TEST_DATABASE_URL` is set.
+- cmd/openmanage/migrations/: embedded SQL migrations, applied in order at startup. The directory is the source of truth for what each one changes.
 - web/: React/TypeScript UI and frontend package manifest.
 - compose.yaml and Dockerfile: runtime/deployment.
-- .github/workflows/ci.yml: trusted branch-push validation on a self-hosted runner (WSL2 or the Ubuntu VM, see ci-runners.md).
+- .github/workflows/ci.yml: trusted main-branch validation on the persistent Ubuntu self-hosted runner (see ci-runners.md). Pull-request validation runs on GitHub-hosted runners.
 
 ## Device-operation model
 

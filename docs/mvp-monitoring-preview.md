@@ -37,7 +37,7 @@ The migration `004_monitoring.sql` creates the settings and history tables and i
 
 ## Validation
 
-The disposable-stack smoke test verifies the disabled-by-default setting, interval validation, enabling/disabling, history endpoint, and persistence across an application-container restart. CI must pass on the exact PR head. A disposable OpenWrt VM/device is still required to validate real SSH reachability, pinned host-key handling, and health command outcomes before enabling this against any production AP.
+The disposable-stack smoke test verifies the disabled-by-default setting, interval validation, enabling/disabling, history endpoint, and persistence across an application-container restart. The OpenWrt container lab (`scripts/openwrt-lab-test.sh`) exercises real SSH checks, pinned host-key mismatch, outage and restart recovery. Neither test replaces a check on the production APs before you rely on monitoring there.
 
 ## Rollback
 

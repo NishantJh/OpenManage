@@ -33,7 +33,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 - `POST /api/devices/{id}/health-check` — runs a fixed set of read-only diagnostics for an enrolled device.
 - `GET /api/monitoring/settings` — reads the persistent monitoring settings.
-- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring; omitted fields keep their current values. Admin.
+- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring. `backups_enabled`, `backup_interval_seconds` (one to 30 days) and `backup_retention` control scheduled device backups. `client_tracking_enabled` and `client_poll_interval_seconds` (60 to 600) control Wi-Fi client tracking. Omitted fields keep their current values. Admin.
 - `GET /api/monitoring/history?limit=50` — recent persisted monitoring outcomes (limit 1–100). Monitoring history is kept for 30 days.
 
 ## Configuration snapshots and drift
@@ -86,7 +86,39 @@ Backups are `sysupgrade -b` archives, encrypted at rest and bound to the device.
 - `POST /api/devices/{id}/firmware-upgrades` — starts preparing an upgrade: it builds the image, checks its hash, takes and pins a backup, stages the image in `/tmp` on the device and runs `sysupgrade -T`. It returns at once and the job runs on. Nothing is flashed yet.
 - `GET /api/devices/{id}/firmware-upgrades` — the newest upgrade jobs for a device. Admin or operator.
 - `POST /api/devices/{id}/firmware-upgrades/{job}/cancel` — stops a job that is preparing or ready. Nothing has been flashed at either point.
+- `POST /api/devices/{id}/firmware-upgrades/{job}/flash` — starts the flash of a ready job. It needs the exact device name as `confirm_name`, and `acknowledge_warnings` when the plan has warnings. It returns at once; the server never sends a second flash for the same job. Admin.
+- `POST /api/devices/{id}/firmware-upgrades/{job}/acknowledge` — records that a person reviewed the outcome, which releases the pinned pre-flash backup. Admin or operator.
+- `GET /api/devices/{id}/firmware-stock-diff` — compares the newest inventory with the official image for the device's release. Needs the build server turned on. Admin or operator.
 - `POST /api/package-sources/{id}/check-update` — asks GitHub whether a confirmed, GitHub-release package source has a newer release and returns `up_to_date` or `newer` with the link. Downloads and registers nothing. Admin.
+
+## Software sources and package operations
+
+Package files are registered as sources, reviewed and confirmed before use. Installs, removals and reinstalls never happen as a side effect of a flash or of editing a package set. Each one is started by an administrator with a typed confirmation.
+
+- `GET /api/package-sources` — registered sources. Operators see confirmed sources only. Admin or operator.
+- `POST /api/package-sources` — registers a pending source from a multipart `file` or from a GitHub release link. Admin.
+- `POST /api/package-sources/{id}/confirm` — confirms a pending source by repeating its SHA-256. Admin.
+- `DELETE /api/package-sources/{id}` — deletes a source that no revision or install depends on. Admin.
+- `GET /api/devices/{id}/package-set`, `PUT /api/devices/{id}/package-set` — read the device's desired package set and its latest revisions (any signed-in role), or save a new immutable revision (admin). Metadata only: no device is contacted.
+- `POST /api/devices/{id}/package-set/revisions/{revision}/restore` — creates a new revision copied from an older one. Admin.
+- `GET /api/devices/{id}/package-installs`, `POST /api/devices/{id}/package-installs` — recent installs, or install one confirmed source on the device. The request repeats the device name and acknowledges that install scripts run as root. Admin to start. Returns at once.
+- `GET /api/devices/{id}/package-removals`, `POST /api/devices/{id}/package-removals` — recent removals, or remove one user-installed package. The request repeats the exact package name and device name and sets `apply_now`. Admin to start.
+- `GET /api/devices/{id}/package-reinstalls` — packages the device lacks that have a confirmed source fitting the device. Admin or operator.
+- `GET /api/devices/{id}/package-reinstall-batches`, `POST /api/devices/{id}/package-reinstall-batches` — the last five batches, or start one for the listed sources (`source_ids`, `confirm_name`, `acknowledge_scripts`). The server recomputes the list and refuses (409) if it differs. Admin to start.
+
+## Staged firmware rollout
+
+Campaigns are metadata until an administrator starts them. Each device still needs its own flash confirmation. See [firmware-upgrades.md](firmware-upgrades.md#step-6--staged-firmware-rollout).
+
+- `GET /api/firmware/hardware-qualifications` — qualification records. Any signed-in role.
+- `POST /api/firmware/hardware-qualifications` — records physical-hardware evidence for one board, model and release pair. A record qualifies for 365 days. VM or container results are kept for reference and never qualify. Admin.
+- `GET /api/firmware/rollouts`, `GET /api/firmware/rollouts/{rollout}` — campaigns and their members. Admin or operator.
+- `GET /api/firmware/rollouts/{rollout}/qualification-status` — whether each hardware and release group has a current qualification. Any signed-in role.
+- `POST /api/firmware/rollouts` — creates a metadata-only draft with one canary and ordered batches. Admin.
+- `POST /api/firmware/rollouts/{rollout}/preview` — computes and stores each member's plan with a digest. Admin.
+- `POST /api/firmware/rollouts/{rollout}/start` — starts a previewed campaign once the qualification gate and plan checks pass. Admin.
+- `POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare` — prepares one member's stored plan. Admin.
+- `POST /api/firmware/rollouts/{rollout}/advance`, `.../pause`, `.../cancel` — move to the next batch once every device in the current one is done and acknowledged; pause; or cancel. Cancel is refused once a device job has started, and pausing does not cancel a flash already sent. Admin.
 
 ## Wi-Fi users and RADIUS
 
