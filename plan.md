@@ -257,7 +257,7 @@ Builds on the firmware package work (inventory, package source registry, desired
 - [ ] Software page with search, install, remove, refresh lists; installs and removes update the device's desired package set so they survive a firmware upgrade.
 - [ ] Guardrails: core packages (dropbear, wpad/hostapd, firewall, kernel modules, OpenManage dependencies) blocked or behind a typed confirmation; free-space check before install; kernel modules must match the running kernel; note that removing a package that shipped in the firmware image frees no space.
 
-### Later: optional per-device extras and guest Wi-Fi QR (idea stage; no implementation)
+### Later: optional per-device extras and guest Wi-Fi QR (E1 implemented, PR pending review; the rest is idea stage)
 
 Requested by Nishant 2026-11-03. Inspired by community LuCI extras for the Jio 6J11 router (devprateekagrawal/Jio-6J11-openwrt-luci-extras). Ideas only: no code is copied from that project. Its feature list still needs a review before Phase E1 starts, because that repository is outside this session's GitHub scope. Nishant wants the current feature set debugged first, so nothing here starts until he says so.
 
@@ -290,9 +290,9 @@ Safety rules for chat-created guest networks:
 - Audit each creation with requester, chat ID, device, time, and result. The chat message carries the QR. The passphrase text is sent only when the sender asks for it.
 - Kill switch: one UI control disables all chat commands and removes chat-created guests at once.
 
-Proposed phases (none started):
-- E0: review the source project's feature list and agree the catalogue (docs only).
-- E1: guest QR for an existing guest network, shown in the UI. No chat, no router changes.
+Proposed phases (E0 done, E1 implemented; the rest not started):
+- E0: done (review via handoff). Catalogue: only the v2 guest design is kept; LED, watchdog, battery, and adb extras are excluded; per-device speed limits are dropped; a bot's maximum lifetime is 6 h.
+- E1: implemented (PR pending review): guest QR for an existing guest network, shown in the UI to administrators and operators from the latest snapshot. No chat, no router changes. See docs/guest-wifi-qr.md.
 - E2: send the QR to Telegram or Discord, on an explicit per-send action, with the passphrase warning.
 - E3: bot command that sends an existing guest QR to allowlisted chat IDs, with rate limiting.
 - E4: bot command that creates a guest network, with the standing opt-in and the safety rules above.

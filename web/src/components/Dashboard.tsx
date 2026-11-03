@@ -27,6 +27,7 @@ import FirmwareRollouts from "./FirmwareRollouts";
 import SoftwareSources from "./SoftwareSources";
 import UsersSection from "./UsersSection";
 import WifiRoaming from "./WifiRoaming";
+import GuestWifiQR from "./GuestWifiQR";
 import Ipam from "./Ipam";
 import WifiSection from "./WifiSection";
 import Home from "./Home";
@@ -85,6 +86,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="devices"&&!deviceRoute&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
   {page==="settings"&&!deviceRoute&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
+ {page==="configuration"&&(role==="admin"||role==="operator")&&<div className="audit-section"><div className="section-head"><div><h2>Guest Wi-Fi QR</h2><p>Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration. Nothing is changed.</p></div></div><GuestWifiQR devices={devices}/></div>}
  {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
  {page==="ipam"&&<Ipam/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
