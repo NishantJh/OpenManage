@@ -17,6 +17,7 @@ import (
 
 const (
 	usteerMaxClients     = 512
+	usteerOutputCap      = 512 * 1024 // must match `head -c` in wifiClientsOperation
 	usteerMaxNodes       = 16
 	signalFloorDBM       = -120
 	emaAlpha             = 0.3
@@ -64,15 +65,20 @@ func usteerSection(preamble string) string {
 // node name>". Only this AP's own nodes are used: they are this AP's measurements, so they need
 // no guess about which enrolled device owns a remote node name, and every other AP reports its
 // own. The device is untrusted, so counts are bounded, signals are clamped and anything odd is
-// dropped. present says whether usteer answered at all (an empty object counts).
-func parseUsteerClients(preamble string) (obs []usteerObs, present bool) {
+// dropped. present says whether usteer answered at all (an empty object counts). truncated
+// says the table reached the device-side cap (usteerOutputCap) and was cut mid-JSON: usteer is
+// there, but this poll's table is unusable and is skipped rather than half-read.
+func parseUsteerClients(preamble string) (obs []usteerObs, present, truncated bool) {
 	blob := strings.TrimSpace(usteerSection(preamble))
 	if blob == "" {
-		return nil, false
+		return nil, false, false
 	}
 	var clients map[string]json.RawMessage
 	if json.Unmarshal([]byte(blob), &clients) != nil || clients == nil {
-		return nil, false
+		if len(blob) >= usteerOutputCap-16 {
+			return nil, true, true
+		}
+		return nil, false, false
 	}
 	macs := make([]string, 0, len(clients))
 	for m := range clients {
@@ -128,7 +134,7 @@ func parseUsteerClients(preamble string) (obs []usteerObs, present bool) {
 			obs = append(obs, usteerObs{MAC: mac, Signal: best, Connected: connected})
 		}
 	}
-	return obs, true
+	return obs, true, false
 }
 
 // usteerSignal turns usteer's number into dBm. A u32 holding a negative value can arrive

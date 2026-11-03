@@ -168,9 +168,9 @@ func TestWifiPlacementFallsBackToAssociatedAP(t *testing.T) {
 func TestWifiPollStatusReportsUsteer(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	a.clientPolls.setStatus(ids["AP1"], true, "", 1)
-	a.clientPolls.setUsteer(ids["AP1"], true, 4)
+	a.clientPolls.setUsteer(ids["AP1"], true, false, 4)
 	a.clientPolls.setStatus(ids["AP2"], true, "", 1)
-	a.clientPolls.setUsteer(ids["AP2"], false, 0)
+	a.clientPolls.setUsteer(ids["AP2"], false, false, 0)
 	rec := httptest.NewRecorder()
 	a.wifiPollStatus(rec, httptest.NewRequest(http.MethodGet, "/api/wifi-clients/status", nil))
 	var got []pollStatus

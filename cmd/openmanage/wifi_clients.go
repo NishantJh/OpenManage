@@ -45,7 +45,7 @@ const (
 // wifiClientsOperation reads the hostapd association tables, plus two small side tables
 // used only for naming devices: the DHCP lease file (MAC and hostname) and the IPv4
 // neighbour table (MAC and IP). Both are capped at 256 lines. When usteer is installed, its
-// client table (every AP's signal for each client it hears) is added, capped at 256 KiB; it
+// client table (every AP's signal for each client it hears) is added, capped at 512 KiB (usteerOutputCap); it
 // is read-only and absent otherwise. The command is fixed: it prints those, then lists the
 // hostapd ubus objects and asks each for its clients.
 var wifiClientsOperation = operation{
@@ -55,7 +55,7 @@ var wifiClientsOperation = operation{
 		`echo "##leaseips"; awk 'NF>=3 {print $2, $3}' /tmp/dhcp.leases 2>/dev/null | head -n 256; ` +
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
-		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 262144; ` +
+		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
 		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done`,
 }
 
@@ -319,13 +319,16 @@ type pollStatus struct {
 	// running) and UsteerClients how many clients it heard on its own radios.
 	Usteer        bool `json:"usteer"`
 	UsteerClients int  `json:"usteer_clients"`
+	// UsteerTruncated says usteer answered but its table hit the output cap and was cut off,
+	// so it was skipped for this poll (placement falls back to the connected AP).
+	UsteerTruncated bool `json:"usteer_truncated,omitempty"`
 }
 
-func (t *pollTracker) setUsteer(id string, present bool, clients int) {
+func (t *pollTracker) setUsteer(id string, present, truncated bool, clients int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if s, ok := t.status[id]; ok {
-		s.Usteer, s.UsteerClients = present, clients
+		s.Usteer, s.UsteerClients, s.UsteerTruncated = present, clients, truncated
 		t.status[id] = s
 	}
 }
@@ -430,7 +433,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	} else {
 		a.clientPolls.setStatus(deviceID, false, "no Wi-Fi (hostapd) interfaces reported by this device", 0)
 	}
-	heard, usteerPresent := parseUsteerClients(leaseSection(result.Output))
+	heard, usteerPresent, usteerTruncated := parseUsteerClients(leaseSection(result.Output))
 	a.clientIPs.set(deviceID, neigh)
 	pending := map[string]string{} // MAC -> IP for clients no DHCP host has named
 	for i := range clients {
@@ -447,7 +450,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	} else if err := a.applySignalPoll(ctx, deviceID, mergeSignalObs(clients, heard), time.Now()); err != nil {
 		log.Printf("client tracking could not store signals for device %s", deviceID)
 	}
-	a.clientPolls.setUsteer(deviceID, usteerPresent, len(heard))
+	a.clientPolls.setUsteer(deviceID, usteerPresent, usteerTruncated, len(heard))
 	a.applyLeaseNames(ctx, leases)
 	// Reverse DNS runs after the poll is stored, with its own budget, so a slow resolver
 	// can never cost a poll its results.

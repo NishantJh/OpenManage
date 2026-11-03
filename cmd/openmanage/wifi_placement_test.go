@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ const sampleUsteer = `##usteer
 `
 
 func TestParseUsteerClients(t *testing.T) {
-	obs, present := parseUsteerClients("##leases\na b\n" + sampleUsteer + "##neigh\n")
+	obs, present, _ := parseUsteerClients("##leases\na b\n" + sampleUsteer + "##neigh\n")
 	if !present || len(obs) != 2 {
 		t.Fatalf("present=%v obs=%+v", present, obs)
 	}
@@ -63,16 +64,16 @@ func TestParseUsteerClients(t *testing.T) {
 }
 
 func TestParseUsteerAbsentOrEmpty(t *testing.T) {
-	if _, present := parseUsteerClients("##leases\n##usteer\n##neigh\n"); present {
+	if _, present, _ := parseUsteerClients("##leases\n##usteer\n##neigh\n"); present {
 		t.Fatal("empty output means usteer is not running")
 	}
-	if _, present := parseUsteerClients("##usteer\nnot json\n"); present {
+	if _, present, _ := parseUsteerClients("##usteer\nnot json\n"); present {
 		t.Fatal("garbage is not usteer")
 	}
-	if obs, present := parseUsteerClients("##usteer\n{}\n"); !present || len(obs) != 0 {
+	if obs, present, _ := parseUsteerClients("##usteer\n{}\n"); !present || len(obs) != 0 {
 		t.Fatalf("an empty object is usteer with nothing heard: %v %v", obs, present)
 	}
-	if _, present := parseUsteerClients("##usteer\nnull\n"); present {
+	if _, present, _ := parseUsteerClients("##usteer\nnull\n"); present {
 		t.Fatal("null is not a client table")
 	}
 }
@@ -91,7 +92,7 @@ func TestParseUsteerHostileInput(t *testing.T) {
 	b.WriteString(`,"06:00:00:00:00:02":{"hostapd.a":"x","hostapd.b":{"signal":"-40"},"bad name":{"signal":-30}}`)
 	b.WriteString(`,"06:00:00:00:00:03":{"hostapd.a":{"signal":1e300}}`)
 	b.WriteString("}\n")
-	obs, present := parseUsteerClients(b.String())
+	obs, present, _ := parseUsteerClients(b.String())
 	if !present || len(obs) != usteerMaxClients {
 		t.Fatalf("clients must be capped at %d, got %d", usteerMaxClients, len(obs))
 	}
@@ -114,7 +115,7 @@ func TestParseUsteerHostileInput(t *testing.T) {
 		fmt.Fprintf(&nodes, `"hostapd.n%02d":{"signal":%d}`, i, sig)
 	}
 	nodes.WriteString("}}\n")
-	got, _ := parseUsteerClients(nodes.String())
+	got, _, _ := parseUsteerClients(nodes.String())
 	if len(got) != 1 || got[0].Signal != -90 {
 		t.Fatalf("nodes beyond %d must be ignored: %+v", usteerMaxNodes, got)
 	}
@@ -122,7 +123,8 @@ func TestParseUsteerHostileInput(t *testing.T) {
 
 // The command text is fixed: no interpolation, and usteer is read with a byte cap.
 func TestWifiClientsOperationUsteerIsCappedAndFixed(t *testing.T) {
-	if !strings.Contains(wifiClientsOperation.command, `echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 262144;`) {
+	want := `echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c ` + strconv.Itoa(usteerOutputCap) + `;`
+	if !strings.Contains(wifiClientsOperation.command, want) {
 		t.Fatal("usteer side table must be a fixed, capped read")
 	}
 	if wifiClientsOperation.Class != operationRead {
@@ -346,5 +348,20 @@ func TestWifiSignalViewHasNoMAC(t *testing.T) {
 		if !strings.Contains(string(raw), key) {
 			t.Fatalf("missing %s in %s", key, raw)
 		}
+	}
+}
+
+// A table cut off by the device-side cap is reported as truncated (usteer is present), not as
+// "usteer not installed", and nothing from it is used.
+func TestParseUsteerClientsTruncated(t *testing.T) {
+	big := `{"aa:bb:cc:00:00:01":{"hostapd.phy0-ap0":{"connected":true,"signal":-60}},` +
+		strings.Repeat(`"aa:bb:cc:00:00:02":{"hostapd.phy0-ap0":{"connected":false,"signal":-70}},`, usteerOutputCap/70)
+	cut := big[:usteerOutputCap]
+	obs, present, truncated := parseUsteerClients("##usteer\n" + cut + "\n##neigh\n")
+	if !present || !truncated || len(obs) != 0 {
+		t.Fatalf("present=%v truncated=%v obs=%d; want present, truncated, none used", present, truncated, len(obs))
+	}
+	if _, present, truncated := parseUsteerClients("##usteer\nnot json\n"); present || truncated {
+		t.Fatal("short garbage must read as absent, not truncated")
 	}
 }
