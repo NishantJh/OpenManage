@@ -321,6 +321,15 @@ func (a *app) updateRoomStays(ctx context.Context, pollInterval time.Duration, n
 	return tx.Commit(ctx)
 }
 
+// closeOpenStays ends every open stay at the last time its client was refreshed. It runs while
+// client tracking is off: the batch that normally closes stays does not run then, and the
+// time with tracking off must not count as time in a room.
+func (a *app) closeOpenStays(ctx context.Context) {
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_room_stays SET ended_at=GREATEST(started_at, LEAST(last_seen_at, NOW())) WHERE ended_at IS NULL`); err != nil {
+		log.Printf("client tracking could not close room stays")
+	}
+}
+
 // recordRoomStays is the monitoring-loop entry point. Failures are logged without detail.
 func (a *app) recordRoomStays(ctx context.Context, pollInterval time.Duration, now time.Time) {
 	if err := a.updateRoomStays(ctx, pollInterval, now); err != nil {
@@ -418,9 +427,14 @@ func (a *app) wifiRoomStays(w http.ResponseWriter, r *http.Request) {
 
 // stayOverlap is the SQL for the seconds a stay spends inside [$1, $2]; an open stay counts
 // until $3 (now).
-const stayOverlap = `GREATEST(0, EXTRACT(EPOCH FROM LEAST(COALESCE(st.ended_at,$3),$2) - GREATEST(st.started_at,$1)))`
+const stayOverlap = `GREATEST(0, EXTRACT(EPOCH FROM LEAST(` + stayEnd + `,$2) - GREATEST(st.started_at,$1)))`
 
-const stayFilter = `st.started_at < $2 AND COALESCE(st.ended_at,$3) > $1 AND NOT c.hidden`
+// stayEnd is where a stay ends for the API. An open stay counts up to now, but never more than
+// the unseen timeout past the last time it was refreshed, so a stopped app or batch cannot
+// inflate the time (the timeout matches stayUnseenTimeout: 15 min or three poll intervals).
+const stayEnd = `COALESCE(st.ended_at, LEAST($3::timestamptz, st.last_seen_at + (SELECT GREATEST(900, 3*client_poll_interval_seconds) FROM monitoring_settings LIMIT 1) * INTERVAL '1 second'))`
+
+const stayFilter = `st.started_at < $2 AND ` + stayEnd + ` > $1 AND NOT c.hidden`
 
 func (a *app) roomStays(ctx context.Context, from, to, now time.Time, client string) (roomStaysResponse, error) {
 	resp := roomStaysResponse{From: from.UTC(), To: to.UTC(), Rooms: []roomStayRoom{}, Clients: []roomStayClient{}, Timeline: []roomStayView{}}

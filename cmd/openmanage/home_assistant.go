@@ -549,6 +549,14 @@ func (a *app) putHomeAssistant(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	moved := old.Host != next.Host || old.Port != next.Port || old.TLS != next.TLS || old.CAPEM != next.CAPEM ||
+		old.TopicPrefix != next.TopicPrefix || old.DiscoveryPrefix != next.DiscoveryPrefix || credsChanged
+	if !next.Enabled && moved && len(old.PublishedRooms) > 0 {
+		// The retained topics still sit on the old broker under the old prefixes. Only the saved
+		// settings can find them again, so they must not be changed until they are cleared.
+		writeError(w, http.StatusConflict, "turn publishing off first and wait for the retained topics to be cleared before changing the broker, credentials or prefixes")
+		return
+	}
 	credsAudit := "unchanged"
 	if credsChanged {
 		// Merge onto what is stored so sending only a new password keeps the username.
@@ -609,8 +617,6 @@ func (a *app) putHomeAssistant(w http.ResponseWriter, r *http.Request) {
 	// Switching off, or pointing at another broker or topic prefix, leaves retained topics on the
 	// old target; clear them there while the old settings are still known. If the broker cannot
 	// be reached the room list is kept and the monitoring loop retries while the feature is off.
-	moved := old.Host != next.Host || old.Port != next.Port || old.TLS != next.TLS || old.CAPEM != next.CAPEM ||
-		old.TopicPrefix != next.TopicPrefix || old.DiscoveryPrefix != next.DiscoveryPrefix || credsChanged
 	if len(old.PublishedRooms) > 0 && old.Host != "" && (!next.Enabled || moved) {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), mqttPublishTimeout+5*time.Second)
 		if !a.clearRetained(ctx, old) && next.Enabled {
