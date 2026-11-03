@@ -221,9 +221,11 @@ Phases (I1, I2 and I2b implemented, awaiting review; the rest not started):
 - I3b: automatic conflict-resolution rule (off by default), limited to the safe actions above, with notification, audit, and undo.
 - I4: manual notes and labels per address, audited, no device writes.
 
-Open questions for Nishant:
-1. Is a manual note (I4) enough for addresses that have no device, such as a printer or a VM, or does he want those rows to come from a separate entry form?
-2. Decided (Nishant, 2026-11-03): the free-address hint searches only outside the DHCP pool for now.
+Decisions (Nishant, 2026-11-03):
+1. Automatic conflict rule (I3b): when both safe actions are possible, the default is (a) add a DHCP reservation for the fixed-IP device, which leaves the pool unchanged. Pool exclusion (b) stays available.
+2. Addresses with no device (printer, VM): manual notes per address (I4) are enough for v1; no separate entry form. Revisit if notes prove too thin.
+3. The free-address hint searches only outside the DHCP pool for now.
+4. Revealing an unmasked MAC is admin only, and each reveal is audited. Operators and read-only users see masked MACs.
 
 ### Later: per-device firmware build and upgrade — in progress
 
