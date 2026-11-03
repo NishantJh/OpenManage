@@ -25,7 +25,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # A cancelled run can be killed before the lab script's EXIT trap removes its stack,
+      # leaving the app port held; clear leftovers before and after every run.
+      - name: Remove stale lab stacks
+        run: bash scripts/lab-cleanup-stale.sh
       - name: Run OpenWrt lab test
         env:
           OPENMANAGE_LAB_BROWSER: "1"
         run: bash scripts/openwrt-lab-test.sh
+      - name: Remove lab stacks after the run
+        if: always()
+        run: bash scripts/lab-cleanup-stale.sh
