@@ -67,7 +67,7 @@ docker compose pull app
 docker compose up -d
 ```
 
-`git pull` brings in any `compose.yaml` or `.env.example` changes; the image itself comes from `pull`. Database changes apply on start. To go back to a known version, set `OPENMANAGE_IMAGE` to `ghcr.io/nishantjh/openmanage:sha-<commit>` and run `docker compose up -d`. If `pull` is denied, the package is private: open the repository's **Packages** on GitHub, choose `openmanage`, and set its visibility to public (the image holds no secrets; they come from `.env`). Only if you leave `OPENMANAGE_IMAGE` unset does Compose use a locally built image (`docker compose up -d --build`); that is not the recommended route.
+`git pull` brings in any `compose.yaml` or `.env.example` changes; the image itself comes from `pull`. Database changes apply on start. To go back to a known version, set `OPENMANAGE_IMAGE` to `ghcr.io/nishantjh/openmanage:sha-<commit>` and run `docker compose up -d`. Not every commit has a tag: when several changes are merged close together, only the last one is published, so pick a `sha-` tag that exists in the package list. If `pull` is denied, the package is private: open the repository's **Packages** on GitHub, choose `openmanage`, and set its visibility to public (the image holds no secrets; they come from `.env`). Only if you leave `OPENMANAGE_IMAGE` unset does Compose use a locally built image (`docker compose up -d --build`); that is not the recommended route.
 
 ## 3. Add each OpenWrt device
 
