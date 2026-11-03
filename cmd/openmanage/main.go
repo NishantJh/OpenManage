@@ -245,6 +245,7 @@ func main() {
 	mux.HandleFunc("POST /api/chat-destinations", a.createChatDestination)
 	mux.HandleFunc("PATCH /api/chat-destinations/{id}", a.updateChatDestination)
 	mux.HandleFunc("DELETE /api/chat-destinations/{id}", a.deleteChatDestination)
+	mux.HandleFunc("POST /api/chat-destinations/telegram/find-chats", a.findTelegramChats)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)

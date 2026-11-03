@@ -66,3 +66,26 @@ Administrators and operators can send and can list destinations (id, kind, label
 ## Migration and rollback
 
 `033_chat_destinations.sql` adds one table with `CREATE TABLE IF NOT EXISTS`. Older app versions never read it, so running an old and a new version against the same database is safe. Rollback is dropping the table (and the routes); stored destinations are lost and must be re-entered. The encryption key must stay the same, or stored destinations cannot be opened.
+
+## Setting up Telegram / Discord (step by step)
+
+The same steps appear in the app under "How do I set this up?" in the Add destination form. Last checked against the official docs: 2026-11-03. Menus change; if a step differs, follow the official link.
+
+**Telegram** (official: [bot tutorial](https://core.telegram.org/bots/tutorial), [BotFather](https://core.telegram.org/bots/features#botfather))
+
+1. In Telegram, search for `@BotFather` (blue check), send `/newbot`, choose a name and a username ending in `bot`.
+2. Copy the token BotFather sends. Treat it like a password.
+3. Private chat: open your bot and send it any message (for example `/start`). Family group: add the bot to the group, then send any message in the group. A channel needs the bot as an administrator.
+4. In the Add destination form, paste the token and press "Find chat ID", then pick the chat. This avoids opening `getUpdates` in a browser, which would put the token in browser history.
+
+**Discord** (official: [Intro to Webhooks](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks))
+
+1. You need the Manage Webhooks permission on the server.
+2. Server Settings (or the channel's Edit Channel), Integrations, Webhooks, New Webhook.
+3. Choose a normal text channel (not a forum channel), then Copy Webhook URL. Treat it like a password: anyone with it can post.
+
+Privacy: the chat service keeps the picture, which contains the Wi-Fi password. Prefer a private chat or a small family group.
+
+## Find chat ID (Telegram)
+
+`POST /api/chat-destinations/telegram/find-chats`, administrators only, body `{"bot_token"}` or `{"destination_id"}` (uses the stored token). The server calls Telegram `getUpdates` once (`limit=50`, `timeout=0`, `allowed_updates` message, channel_post, my_chat_member; no `offset`, so no update is consumed) through the same dedicated client (15 s timeout, no redirects, HTTPS to `api.telegram.org` only) with a 256 KiB response cap. Only `chat.id`, `chat.type` and the title (`chat.title`, or `first_name` for a private chat) are decoded; message text, usernames and phone numbers never are. The result is a deduplicated list of at most 20 `{chat_id, type, title}`. Fixed errors: "Telegram rejected the bot token (HTTP 401)", "no chats yet: send a message to the bot or in the group, then try again", a webhook-configured message for HTTP 409, "could not reach Telegram". Limit: 10 lookups per user per hour (429). Audited as `chat_destination.find_chats` with kind, count and destination id only.

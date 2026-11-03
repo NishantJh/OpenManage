@@ -390,3 +390,5 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .ipam-conflict{margin:0}
 .ipam-free{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .ipam-free input,.ipam-free select{min-width:150px}
+
+.chat-guide{border:1px solid #303543;border-radius:8px;padding:10px 13px;margin-bottom:15px;background:#0f1219;font-size:11px;color:#bfc3cf}.chat-guide summary{cursor:pointer;font-weight:600}.chat-guide ol{padding-left:18px;line-height:1.6}.chat-guide a{color:#a99aff}.chat-found{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 15px}
