@@ -8,7 +8,7 @@ export const pages=[
  {path:"/monitoring",key:"monitoring",label:"Checks"},
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Updates"},
- {path:"/configuration",key:"configuration",label:"Wi-Fi sign-in"},
+ {path:"/configuration",key:"configuration",label:"Wi-Fi"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
  {path:"/devices/:id",key:"device",label:"Device"},

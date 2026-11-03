@@ -369,3 +369,17 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .support-btn.kofi{--brand:#ff5e5b}.support-btn.paypal{--brand:#4ba3e3}
 .support-mobile{display:none}
 @media(max-width:760px){.support-mobile{display:grid;margin:20px 0 0}}
+
+/* Advanced blocks: collapsed by default so casual users can ignore them. */
+.advanced-block{border:1px solid var(--line);border-radius:var(--r-card);background:#12151d}
+.advanced-block>summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:14px 18px;cursor:pointer;list-style:none}
+.advanced-block>summary::-webkit-details-marker{display:none}
+.advanced-block>summary h2{margin:0;font-size:var(--fs-h2,16px)}
+.advanced-block[open]>summary{border-bottom:1px solid var(--line)}
+.advanced-block .adv-tag{padding:2px 8px;border-radius:99px;background:#2a2447;color:#b9a9ff;font-size:10px;letter-spacing:.06em}
+.advanced-block .adv-line{color:#858b9b;font-size:var(--fs-small,12px)}
+.advanced-body{display:grid;gap:16px;padding:18px}
+.roaming-details summary{cursor:pointer;color:#858b9b;font-size:12px;margin-top:6px}
+.wifi-roaming .roaming-network{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+.wifi-roaming .roaming-head{display:flex;align-items:center;gap:12px}
+.wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error{margin:0}
