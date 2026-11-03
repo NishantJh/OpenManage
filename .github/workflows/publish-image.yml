@@ -13,8 +13,9 @@ concurrency:
 jobs:
   publish:
     # workflow_dispatch can target arbitrary refs; only main is ever published.
+    # Trusted main-branch code only, so it runs on the persistent runner (docs/ci-runners.md).
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, openmanage-ci]
     permissions:
       contents: read
       packages: write
