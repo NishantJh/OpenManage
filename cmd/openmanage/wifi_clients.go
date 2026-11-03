@@ -423,6 +423,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	}
 	leases, neigh := parsePreamble(leaseSection(result.Output))
 	a.ipamObs.set(deviceID, buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now()))
+	if dhcpHost {
+		a.wakeAutoRule(deviceID) // phase I3b: a no-op unless an administrator turned the rule on
+	}
 	if !dhcpHost {
 		leases = nil // only the DHCP host's lease file is trusted for names
 	} else {

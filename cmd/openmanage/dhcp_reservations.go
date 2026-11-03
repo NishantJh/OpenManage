@@ -69,6 +69,7 @@ type reservationPlan struct {
 	Op           string
 	Section      string
 	Old, New     *dhcpHostValues
+	Pool         *dhcpPoolChange // set only for Op "pool" (phase I3b)
 	Warnings     []string
 	ClientImpact []string
 }

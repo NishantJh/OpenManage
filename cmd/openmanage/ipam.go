@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"net"
 	"net/http"
@@ -578,30 +579,38 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 // loadIPAMView gathers the inputs and builds the unfiltered view. On failure it has already
 // written the error response.
 func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bool) {
-	key, err := encryptionKey()
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
+	in, status, msg := a.loadIPAMInputs(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
 		return ipamView{}, false
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
+	return buildIPAMView(in), true
+}
+
+// loadIPAMInputs reads the devices, the latest snapshot of each DHCP host and the in-memory
+// observations. A non-zero status carries a message that is safe to show.
+func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
+	var in ipamInputs
+	key, err := encryptionKey()
+	if err != nil {
+		return in, http.StatusServiceUnavailable, "server encryption key is not configured"
+	}
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
 		FROM devices d
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
 			WHERE device_id=d.id AND d.dhcp_host ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
 		ORDER BY d.name, d.id`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
-		return ipamView{}, false
+		return in, http.StatusInternalServerError, "could not load devices"
 	}
 	defer rows.Close()
-	var in ipamInputs
 	for rows.Next() {
 		var id, name, address string
 		var dhcpHost bool
 		var captured *time.Time
 		var ciphertext []byte
 		if err := rows.Scan(&id, &name, &address, &dhcpHost, &captured, &ciphertext); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return ipamView{}, false
+			return in, http.StatusInternalServerError, "could not read devices"
 		}
 		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: id, Name: name, Address: address})
 		obs, hasObs := a.ipamObs.get(id)
@@ -618,8 +627,7 @@ func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bo
 		if captured != nil && len(ciphertext) > 0 {
 			text, err := openSecret(key, ciphertext, configSnapshotAAD(id))
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
-				return ipamView{}, false
+				return in, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
 			}
 			rt.CapturedAt = captured
 			if cfg, err := parseUCIExport(string(text)); err == nil {
@@ -629,8 +637,7 @@ func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bo
 		in.Routers = append(in.Routers, rt)
 	}
 	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not read devices")
-		return ipamView{}, false
+		return in, http.StatusInternalServerError, "could not read devices"
 	}
-	return buildIPAMView(in), true
+	return in, 0, ""
 }

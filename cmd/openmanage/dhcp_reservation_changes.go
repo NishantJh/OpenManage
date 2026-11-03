@@ -41,6 +41,8 @@ type reservationStored struct {
 	Warnings     []string `json:"warnings"`
 	ClientImpact []string `json:"client_impact"`
 	Acknowledged bool     `json:"acknowledged"`
+	// Pool is set for a pool edge change (phase I3b). It holds offsets and an address only.
+	Pool *dhcpPoolChange `json:"pool,omitempty"`
 }
 
 type reservationSecret struct {
@@ -55,20 +57,21 @@ type dhcpHostView struct {
 }
 
 type dhcpReservationRecord struct {
-	ID                       int64         `json:"id"`
-	DeviceID                 string        `json:"device_id"`
-	Op                       string        `json:"op"`
-	Section                  string        `json:"section"`
-	Status                   string        `json:"status"`
-	Detail                   string        `json:"detail"`
-	CreatedAt                time.Time     `json:"created_at"`
-	ExpiresAt                time.Time     `json:"expires_at"`
-	FinishedAt               *time.Time    `json:"finished_at"`
-	Old                      *dhcpHostView `json:"old"`
-	New                      *dhcpHostView `json:"new"`
-	Warnings                 []string      `json:"warnings"`
-	ClientImpact             []string      `json:"client_impact"`
-	ClientImpactAcknowledged bool          `json:"client_impact_acknowledged"`
+	ID                       int64           `json:"id"`
+	DeviceID                 string          `json:"device_id"`
+	Op                       string          `json:"op"`
+	Section                  string          `json:"section"`
+	Status                   string          `json:"status"`
+	Detail                   string          `json:"detail"`
+	CreatedAt                time.Time       `json:"created_at"`
+	ExpiresAt                time.Time       `json:"expires_at"`
+	FinishedAt               *time.Time      `json:"finished_at"`
+	Old                      *dhcpHostView   `json:"old"`
+	New                      *dhcpHostView   `json:"new"`
+	Warnings                 []string        `json:"warnings"`
+	ClientImpact             []string        `json:"client_impact"`
+	ClientImpactAcknowledged bool            `json:"client_impact_acknowledged"`
+	Pool                     *dhcpPoolChange `json:"pool,omitempty"`
 }
 
 func maskedHints(macs []string) []string {
@@ -112,7 +115,7 @@ func openReservation(key []byte, deviceID string, st reservationStored) (reserva
 }
 
 func (st reservationStored) plan(sec reservationSecret) reservationPlan {
-	return reservationPlan{Op: st.Op, Section: st.Section, Old: sec.Old, New: sec.New, Warnings: st.Warnings, ClientImpact: st.ClientImpact}
+	return reservationPlan{Op: st.Op, Section: st.Section, Old: sec.Old, New: sec.New, Pool: st.Pool, Warnings: st.Warnings, ClientImpact: st.ClientImpact}
 }
 
 const reservationColumns = configChangeColumns + `, reservation_change`
@@ -135,6 +138,7 @@ func scanReservationRecord(row pgx.Row, key []byte, out *dhcpReservationRecord) 
 	out.ExpiresAt = out.CreatedAt.Add(changePreviewTTL)
 	out.Old, out.New = hostView(sec.Old), hostView(sec.New)
 	out.Warnings, out.ClientImpact, out.ClientImpactAcknowledged = nonNil(st.Warnings), nonNil(st.ClientImpact), st.Acknowledged
+	out.Pool = st.Pool
 	return st, sec, nil
 }
 
@@ -150,6 +154,9 @@ func reservationAuditDetails(id int64, st reservationStored, extra map[string]an
 	ip, hints := st.NewIP, st.NewHints
 	if st.Op == reservationOpRemove {
 		ip, hints = st.OldIP, st.OldHints
+	}
+	if st.Pool != nil {
+		ip = st.Pool.IP
 	}
 	d := map[string]any{"change_id": id, "op": st.Op, "section": st.Section, "ip": ip, "mac_hints": nonNil(hints),
 		"client_impact": len(st.ClientImpact) > 0, "client_impact_acknowledged": st.Acknowledged}
@@ -280,6 +287,7 @@ func (a *app) storeReservationPreview(ctx context.Context, key []byte, deviceID,
 	if plan.Old != nil {
 		st.OldIP, st.OldHints = plan.Old.IP, maskedHints(plan.Old.MACs)
 	}
+	st.Pool = plan.Pool
 	if plan.New != nil {
 		st.NewIP, st.NewHints = plan.New.IP, maskedHints(plan.New.MACs)
 	}
@@ -369,7 +377,17 @@ func (a *app) applyDHCPReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	outcome, detail := a.runDHCPReservation(ctx, key, rec.DeviceID, st, sec, user.ID)
 
-	// Recorded with a fresh context: the request may be close to its deadline.
+	if err := a.finishReservation(&rec, st, outcome, detail, user.ID, map[string]any{"detail": detail}); err != nil {
+		writeError(w, http.StatusInternalServerError, "the change finished as "+outcome+" but could not be recorded")
+		return
+	}
+	writeJSON(w, http.StatusOK, rec)
+}
+
+// finishReservation records the final status of a claimed change and its audit event in one
+// transaction, with a fresh context: the caller may be close to its deadline. userID is empty
+// for an automatic change (phase I3b).
+func (a *app) finishReservation(rec *dhcpReservationRecord, st reservationStored, outcome, detail, userID string, extra map[string]any) error {
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(saveCtx)
@@ -379,17 +397,13 @@ func (a *app) applyDHCPReservation(w http.ResponseWriter, r *http.Request) {
 			RETURNING status, detail, finished_at`, rec.ID, outcome, detail).Scan(&rec.Status, &rec.Detail, &rec.FinishedAt)
 	}
 	if err == nil {
-		err = insertAuditEvent(saveCtx, tx, user.ID, "device.dhcp_reservation."+outcome, "device", rec.DeviceID,
-			reservationAuditDetails(rec.ID, st, map[string]any{"detail": detail}))
+		err = insertAuditEvent(saveCtx, tx, userID, "device.dhcp_reservation."+outcome, "device", rec.DeviceID,
+			reservationAuditDetails(rec.ID, st, extra))
 	}
 	if err == nil {
 		err = tx.Commit(saveCtx)
 	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "the change finished as "+outcome+" but could not be recorded")
-		return
-	}
-	writeJSON(w, http.StatusOK, rec)
+	return err
 }
 
 // claimDHCPReservation moves a fresh preview to "applying", serialised with every other
@@ -451,7 +465,7 @@ func (a *app) claimDHCPReservation(ctx context.Context, key []byte, changeID int
 		return fail(http.StatusUnprocessableEntity, "reservations can only be changed on the router marked as the DHCP host")
 	}
 	if err == nil {
-		st, sec, err = scanReservationRecord(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=$3
+		st, sec, err = scanReservationRecord(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=NULLIF($3,'')::uuid
 			WHERE id=$1 AND device_id=$2 AND status='previewed' AND reservation_change IS NOT NULL RETURNING `+reservationColumns,
 			changeID, deviceID, userID), key, &rec)
 	}
@@ -481,12 +495,25 @@ type reservationDeps struct {
 }
 
 func (a *app) runDHCPReservation(ctx context.Context, key []byte, deviceID string, st reservationStored, sec reservationSecret, userID string) (string, string) {
+	deps, msg := a.reservationDepsFor(ctx, deviceID, userID)
+	if msg != "" {
+		return "failed", msg
+	}
+	return runReservationOnDevice(deps, key, st.plan(sec), st.ListDigest)
+}
+
+// reservationDepsFor builds the device-side effects of a run. Tests replace them through
+// app.reservationDeps; the real ones open a verified SSH session and take snapshots.
+func (a *app) reservationDepsFor(ctx context.Context, deviceID, userID string) (reservationDeps, string) {
+	if a.reservationDeps != nil {
+		return a.reservationDeps(ctx, deviceID), ""
+	}
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		_, msg := targetError(err)
-		return "failed", msg
+		return reservationDeps{}, msg
 	}
-	deps := reservationDeps{
+	return reservationDeps{
 		open: func() (*deviceSession, error) { return openDeviceSession(ctx, target, changeStepTimeout) },
 		snapshot: func(final bool) string {
 			if _, fail := a.captureSnapshot(ctx, deviceID, userID, final); fail != nil {
@@ -494,8 +521,7 @@ func (a *app) runDHCPReservation(ctx context.Context, key []byte, deviceID strin
 			}
 			return ""
 		},
-	}
-	return runReservationOnDevice(deps, key, st.plan(sec), st.ListDigest)
+	}, ""
 }
 
 // runReservationOnDevice performs the device side and returns the final status and a short,
@@ -509,6 +535,9 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 		return "failed", "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
+	if plan.Op == reservationOpPool {
+		return runPoolOnDevice(deps, session, plan)
+	}
 	hosts, err := readDHCPHosts(session)
 	if err != nil {
 		return "failed", "could not read the current reservations"
@@ -533,6 +562,13 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 			return "failed", reservationLANChangedDetail
 		}
 	}
+	return applyStagedReservation(deps, session, plan)
+}
+
+// applyStagedReservation stages the plan in an rpcd session limited to the dhcp package,
+// applies it with the rollback armed, reads it back over a fresh session and confirms. The
+// caller has already checked staleness and validity and still holds the open session.
+func applyStagedReservation(deps reservationDeps, session *deviceSession, plan reservationPlan) (string, string) {
 	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
 	var rpc struct {
 		ID string `json:"ubus_rpc_session"`
@@ -546,6 +582,9 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 		return "failed", "could not grant access to the DHCP settings; nothing was applied"
 	}
 	op, params := reservationStage(rpc.ID, plan)
+	if plan.Op == reservationOpPool {
+		op, params = poolStage(rpc.ID, *plan.Pool)
+	}
 	if res = session.runWrite(op, params); res.Status != "ok" {
 		return "failed", op.Label + " failed; nothing was applied"
 	}
@@ -562,10 +601,9 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 	if err != nil {
 		return rollback("OpenManage could not reconnect after applying")
 	}
-	got, err := readDHCPHosts(verify)
-	if err != nil || !reservationVerified(got, plan) {
+	if !readBackMatches(verify, plan) {
 		verify.Close()
-		return rollback("the new reservation did not read back")
+		return rollback("the new " + planNoun(plan) + " did not read back")
 	}
 	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID})
 	verify.Close()
@@ -577,4 +615,22 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
 	}
 	return "applied", detail
+}
+
+func planNoun(plan reservationPlan) string {
+	if plan.Op == reservationOpPool {
+		return "DHCP pool setting"
+	}
+	return "reservation"
+}
+
+// readBackMatches reads the live state over the given (fresh) session and compares it with
+// the plan exactly.
+func readBackMatches(verify *deviceSession, plan reservationPlan) bool {
+	if plan.Op == reservationOpPool {
+		pools, err := readDHCPPools(verify)
+		return err == nil && plan.Pool != nil && poolVerified(pools, *plan.Pool)
+	}
+	got, err := readDHCPHosts(verify)
+	return err == nil && reservationVerified(got, plan)
 }
