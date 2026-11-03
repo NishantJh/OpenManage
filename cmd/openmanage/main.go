@@ -217,6 +217,10 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/package-installs", a.installPackageSource)
 	mux.HandleFunc("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
 	mux.HandleFunc("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package", a.getWifiPackagePreview)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package-upgrades", a.listWifiPackageUpgrades)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades", a.startWifiPackageUpgrade)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel", a.cancelWifiPackageUpgrade)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
 	mux.HandleFunc("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
@@ -323,6 +327,7 @@ func main() {
 	go a.recoverFirmwareUpgradesAtStartup(ctx)
 	go a.recoverPackageInstallsAtStartup(ctx)
 	go a.recoverPackageRemovalsAtStartup(ctx)
+	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))

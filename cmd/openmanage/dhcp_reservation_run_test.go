@@ -125,6 +125,12 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 // connection each time, like the workflow's fresh verification session.
 func startFakeRouterSSH(t *testing.T, f *fakeRouter) func() (*deviceSession, error) {
 	t.Helper()
+	return startFakeSSH(t, f.handle)
+}
+
+// startFakeSSH serves any exec handler over SSH with a pinned host key.
+func startFakeSSH(t *testing.T, handle func(cmd string, stdin []byte) (string, uint32)) func() (*deviceSession, error) {
+	t.Helper()
 	signer, _ := generatedSigner(t)
 	hostSigner, _ := generatedSigner(t)
 	config := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
@@ -167,7 +173,7 @@ func startFakeRouterSSH(t *testing.T, f *fakeRouter) func() (*deviceSession, err
 							}
 							_ = req.Reply(true, nil)
 							stdin, _ := io.ReadAll(ch)
-							out, code := f.handle(string(req.Payload[4:]), stdin)
+							out, code := handle(string(req.Payload[4:]), stdin)
 							_, _ = ch.Write([]byte(out))
 							status := make([]byte, 4)
 							binary.BigEndian.PutUint32(status, code)

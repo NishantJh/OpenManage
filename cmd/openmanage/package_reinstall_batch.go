@@ -201,7 +201,8 @@ func (a *app) startPackageReinstallBatch(w http.ResponseWriter, r *http.Request)
 // jobs, but must not block its own next step.
 func packageStepBusySQL(withBatch bool) string {
 	other := `EXISTS(SELECT 1 FROM package_installs WHERE device_id=$1 AND status='running')
-		OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')`
+		OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
+		OR EXISTS(SELECT 1 FROM wifi_package_upgrades WHERE device_id=$1 AND status='running')`
 	if withBatch {
 		other += `
 		OR EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`
