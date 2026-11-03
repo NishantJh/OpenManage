@@ -31,6 +31,12 @@ type fakeRouter struct {
 	calls         []string
 	params        map[string]string
 	ifaces        map[string]map[string]any
+	// pools are the dhcp sections of type dhcp (phase I3b); poolBackup is their pre-apply copy.
+	pools        map[string]map[string]any
+	poolBackup   map[string]map[string]any
+	pendingPools func(map[string]map[string]any)
+	// pollOut answers the fixed client-poll command (lease and neighbour tables).
+	pollOut string
 }
 
 func newFakeRouter() *fakeRouter {
@@ -56,6 +62,10 @@ func cloneHosts(in map[string]map[string]any) map[string]map[string]any {
 func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if cmd == wifiClientsOperation.command {
+		f.calls = append(f.calls, "poll")
+		return f.pollOut, 0
+	}
 	const pre, suf = "read -r p && ubus call ", ` "$p"`
 	if !strings.HasPrefix(cmd, pre) || !strings.HasSuffix(cmd, suf) {
 		return "", 127
@@ -80,9 +90,13 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 			out, _ := json.Marshal(map[string]any{"values": f.ifaces})
 			return string(out), 0
 		}
-		src := f.hosts
+		src, srcPools := f.hosts, f.pools
 		if f.applied && f.lieAfterApply {
-			src = f.backup
+			src, srcPools = f.backup, f.poolBackup
+		}
+		if p.Type == "dhcp" {
+			out, _ := json.Marshal(map[string]any{"values": srcPools})
+			return string(out), 0
 		}
 		out, _ := json.Marshal(map[string]any{"values": src})
 		return string(out), 0
@@ -95,6 +109,14 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 		}
 		return `{"section":"` + p.Name + `"}`, 0
 	case "uci set":
+		if _, isPool := f.pools[p.Section]; isPool {
+			f.pendingPools = func(h map[string]map[string]any) {
+				for k, v := range p.Values {
+					h[p.Section][k] = v
+				}
+			}
+			return "{}", 0
+		}
 		f.pending = func(h map[string]map[string]any) {
 			for k, v := range p.Values {
 				h[p.Section][k] = v
@@ -105,17 +127,21 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 		f.pending = func(h map[string]map[string]any) { delete(h, p.Section) }
 		return "{}", 0
 	case "uci apply":
-		f.backup = cloneHosts(f.hosts)
+		f.backup, f.poolBackup = cloneHosts(f.hosts), cloneHosts(f.pools)
 		if f.pending != nil {
 			f.pending(f.hosts)
 		}
+		if f.pendingPools != nil {
+			f.pendingPools(f.pools)
+		}
+		f.pending, f.pendingPools = nil, nil
 		f.applied = true
 		return "{}", 0
 	case "uci confirm":
 		f.confirmed = true
 		return "{}", 0
 	case "uci rollback":
-		f.hosts, f.rolledBack = cloneHosts(f.backup), true
+		f.hosts, f.pools, f.rolledBack = cloneHosts(f.backup), cloneHosts(f.poolBackup), true
 		return "{}", 0
 	}
 	return "", 127

@@ -54,6 +54,11 @@ type app struct {
 	ipamObs ipamObservations
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
+	// reservationDeps replaces the device-side effects of a reservation or pool change; tests
+	// set it. Nil means a real SSH session and real snapshots.
+	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
+	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
+	autoRuns autoRunTracker
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
 }
@@ -256,6 +261,10 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
 	mux.HandleFunc("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
 	mux.HandleFunc("POST /api/dhcp-reservation-changes/{change}/apply", a.applyDHCPReservation)
+	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
+	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
+	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
+	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
 	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)
 	mux.HandleFunc("GET /api/devices/{id}/config-changes", a.listConfigChanges)
 	mux.HandleFunc("POST /api/devices/{id}/config-changes", a.previewConfigChange)

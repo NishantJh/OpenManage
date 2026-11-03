@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamFree, IpamView, Role } from "../types";
+import IpamAutoRules from "./IpamAuto";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
 const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device"};
@@ -49,6 +50,7 @@ export default function Ipam({role}:{role:Role}){
    {view&&view.conflicts.length===0&&!loading&&<div className="muted">No conflicts found.</div>}
    {view?.conflicts.map((c,i)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>)}
   </div>
+  <IpamAutoRules role={role} onChanged={()=>void load()}/>
   <div className="section-head" style={{marginTop:24}}><div><h2>Suggest a free address</h2><p>Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p></div></div>
   <div className="ipam-free">
    <select aria-label="Subnet" value={freeSubnet||subnetCIDRs[0]||""} onChange={e=>setFreeSubnet(e.target.value)}>{subnetCIDRs.map(c=><option key={c} value={c}>{c}</option>)}</select>
