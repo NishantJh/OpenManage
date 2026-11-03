@@ -703,6 +703,12 @@ dnsmasq_has_host() { # pattern -> succeeds when a generated dnsmasq config carri
     sleep 1
   done
   echo "dnsmasq dhcp-host lines: $(docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | wc -l")" >&2
+  # Diagnostics only (no secrets in this fixture): is dnsmasq running, did its reload trigger
+  # fire, and does a manual reload pick the host up?
+  docker exec "$router" sh -c 'echo "--- dnsmasq pids: $(pidof dnsmasq)"; ls -l --full-time /var/etc/dnsmasq.conf* 2>&1; echo "--- uci host sections:"; uci -q show dhcp | grep -c "=host"; echo "--- service:"; ubus call service list "{\"name\":\"dnsmasq\"}" 2>&1 | head -40; echo "--- log:"; logread 2>/dev/null | grep -i -e dnsmasq -e procd | tail -15' >&2 || true
+  docker exec "$router" /etc/init.d/dnsmasq reload >/dev/null 2>&1 || true
+  sleep 3
+  echo "--- after a manual reload, dhcp-host lines: $(docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | wc -l")" >&2
   return 1
 }
 # Moving the live fixture client (192.168.1.50) to a new reserved address needs the opt-in.
