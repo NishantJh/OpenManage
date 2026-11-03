@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -211,9 +212,13 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		return
 	}
 	a.recoverStaleAuto(ctx, deviceID)
+	_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_attempts WHERE attempted_at < NOW() - INTERVAL '3 days'`)
 	cands, fresh := findAutoCandidates(*rt, in.Observations, in.Managed, now)
 	if !fresh {
 		return // no recent poll or snapshot: unknown, so do nothing
+	}
+	if len(rt.Obs.Leases) >= ipamObsMax {
+		return // the cached lease list hit its cap and may be incomplete: unknown, do nothing
 	}
 	keep := map[int64]bool{}
 	acted := false
@@ -258,9 +263,45 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	}
 }
 
+// leaseTablesTruncated reports whether either lease list of the client-poll output reached
+// the per-list line cap (wifiClientsOperation prints at most ipamObsMax lines of each), so
+// some leases may be missing.
+func leaseTablesTruncated(preamble string) bool {
+	section, n := "", 0
+	check := func() bool { return (section == "##leases" || section == "##leaseips") && n >= ipamObsMax }
+	for _, line := range strings.Split(preamble, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "##") {
+			if check() {
+				return true
+			}
+			section, n = line, 0
+			continue
+		}
+		if line != "" {
+			n++
+		}
+	}
+	return check()
+}
+
+// addressInLivePool reports whether ip lies in a usable DHCP pool of a config built from live data.
+func addressInLivePool(cfg uciConfig, ip net.IP) bool {
+	v, ok := ip4Uint(ip)
+	if !ok {
+		return false
+	}
+	for _, s := range ipamSubnets(cfg) {
+		if s.hasPool && s.network.Contains(ip) && v >= s.poolLo && v <= s.poolHi {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *app) autoCapReached(ctx context.Context, deviceID string) bool {
 	var n int
-	err := a.db.QueryRow(ctx, `SELECT count(*) FROM ipam_auto_changes WHERE device_id=$1 AND attempted_at > NOW() - INTERVAL '24 hours'`, deviceID).Scan(&n)
+	err := a.db.QueryRow(ctx, `SELECT count(*) FROM ipam_auto_attempts WHERE device_id=$1 AND attempted_at > NOW() - INTERVAL '24 hours'`, deviceID).Scan(&n)
 	return err != nil || n >= autoDailyCap
 }
 
@@ -312,15 +353,15 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 	poll := session.run(wifiClientsOperation)
 	hosts, herr := readDHCPHosts(session)
 	ires := session.runWrite(opUCIGetInterfaces, map[string]string{"config": "network", "type": "interface"})
-	var pools []dhcpPoolSection
-	var perr error
-	if rule.Action == autoRulePoolExclusion {
-		pools, perr = readDHCPPools(session)
-	}
+	pools, perr := readDHCPPools(session)
 	session.Close()
 	cfg, nerr := parseNetworkInterfaces(ires.Output)
 	if poll.Status != "ok" || herr != nil || ires.Status != "ok" || nerr != nil || perr != nil {
 		a.autoRetryLater(ctx, claimed)
+		return false
+	}
+	if leaseTablesTruncated(leaseSection(poll.Output)) {
+		a.autoWait(ctx, rule, claimed, autoWaitLeasesIncomplete)
 		return false
 	}
 	tables := parseSideTables(leaseSection(poll.Output))
@@ -347,6 +388,12 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 			return false
 		}
 	default:
+		// The address must still be inside a live DHCP pool; the snapshot may be stale.
+		addDHCPPoolsToConfig(cfg, pools)
+		if !addressInLivePool(cfg, net.ParseIP(c.IP)) {
+			a.autoWait(ctx, rule, claimed, autoWaitNotInPool)
+			return false
+		}
 		section, err := newReservationSection(hosts)
 		if err != nil {
 			a.autoRetryLater(ctx, claimed)
@@ -372,6 +419,7 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 		a.autoRetryLater(ctx, claimed)
 		return false
 	}
+	_, _ = a.db.Exec(context.WithoutCancel(ctx), `INSERT INTO ipam_auto_attempts(device_id) VALUES($1)`, deviceID)
 	// From here the router was contacted. Even when the config_changes row could not be
 	// finished, the item records the outcome so a failed or rolled back change is never retried.
 	newStatus, auditAction := autoStatusFailed, "ipam.auto.failed"

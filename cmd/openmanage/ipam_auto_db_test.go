@@ -484,8 +484,7 @@ func TestAutoAtMostOneChangePerPassAndDailyCap(t *testing.T) {
 	// A third device meets the daily cap.
 	ctx := context.Background()
 	for i := 0; i < autoDailyCap-2; i++ {
-		if _, err := e.a.db.Exec(ctx, `INSERT INTO ipam_auto_changes(device_id,ip,mac_key,mac_hint,rule,status,attempted_at)
-			VALUES($1,$2,$3,'aa:bb:cc:••:••:••','reservation','applied',NOW())`, e.routerID, fmt.Sprintf("192.168.1.%d", 130+i), fmt.Sprintf("k%d", i)); err != nil {
+		if _, err := e.a.db.Exec(ctx, `INSERT INTO ipam_auto_attempts(device_id) VALUES($1)`, e.routerID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -837,5 +836,75 @@ func TestAutoUnrecordedRollbackIsNotRetried(t *testing.T) {
 	}
 	if e.callCount() != calls || e.hostFor(autoFixedMAC) != nil {
 		t.Fatalf("retried: %v", e.f.calls[calls:])
+	}
+}
+
+func TestAutoRearmKeepsTheDailyCount(t *testing.T) {
+	e := newAutoEnv(t)
+	adminID := e.adminUser()
+	e.setRule(true, autoRuleReservation, "")
+	e.f.lieAfterApply = true // every attempt rolls back
+	rearm := func(id int64) {
+		req := adminReq(http.MethodPost, "/x", "", fmt.Sprint(id))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: adminID, Role: "admin"}))
+		rr := httptest.NewRecorder()
+		e.a.rearmAutoChange(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("rearm: %d %s", rr.Code, rr.Body.String())
+		}
+	}
+	for round := 0; round < autoDailyCap+2; round++ {
+		for i := 0; i < 2; i++ {
+			e.poll(nil, nil, fixedNeigh())
+			e.eval()
+		}
+		it := e.item(autoFixedIP)
+		if round < autoDailyCap && it.Status != autoStatusRolledBack {
+			t.Fatalf("round %d: %+v", round, it)
+		}
+		if round >= autoDailyCap {
+			if it.Status != autoStatusWaiting || it.Detail != autoWaitDailyLimit {
+				t.Fatalf("re-enabling beat the daily cap in round %d: %+v", round, it)
+			}
+			break
+		}
+		rearm(it.ID)
+	}
+}
+
+func TestAutoReservationNeedsTheAddressInTheLivePool(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	e.f.pools["lan"]["start"] = "200" // the pool moved since the saved snapshot
+	for i := 0; i < 3; i++ {
+		e.poll(nil, nil, fixedNeigh())
+		e.eval()
+	}
+	if it := e.item(autoFixedIP); it.Status != autoStatusWaiting || it.Detail != autoWaitNotInPool || e.staged() {
+		t.Fatalf("item %+v calls %v", it, e.f.calls)
+	}
+}
+
+func TestAutoTruncatedLeaseListWaits(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	for i := 0; i < 2; i++ {
+		e.poll(nil, nil, fixedNeigh())
+		e.f.mu.Lock()
+		var b strings.Builder
+		b.WriteString("##leases\n##leaseips\n")
+		for n := 0; n < ipamObsMax; n++ {
+			fmt.Fprintf(&b, "02:00:00:00:%02x:%02x 192.168.1.%d\n", n/256, n%256, 150+n%100)
+		}
+		b.WriteString("##neigh\n" + autoFixedMAC + " " + autoFixedIP + "\n")
+		e.f.pollOut = b.String()
+		e.f.mu.Unlock()
+		e.eval()
+	}
+	if it := e.item(autoFixedIP); it.Status != autoStatusWaiting || it.Detail != autoWaitLeasesIncomplete || e.staged() {
+		t.Fatalf("item %+v calls %v", it, e.f.calls)
+	}
+	if !leaseTablesTruncated("##leases\n##leaseips\n"+strings.Repeat("a b\n", ipamObsMax)) || leaseTablesTruncated("##leaseips\na b\n##neigh\nx y\n") {
+		t.Fatal("truncation detection")
 	}
 }

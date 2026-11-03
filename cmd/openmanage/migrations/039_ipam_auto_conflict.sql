@@ -47,3 +47,13 @@ CREATE INDEX IF NOT EXISTS ipam_auto_changes_device_idx ON ipam_auto_changes (de
 
 COMMENT ON TABLE ipam_auto_changes IS
     'Automatic IPAM conflict rule log (I3b): notification list, no-retry memory and undo handle; MAC kept only as keyed digest and masked hint';
+
+-- One row per automatic change actually attempted on a router. The daily cap counts these, so
+-- re-enabling an address (which keeps its item) can never reset the count.
+CREATE TABLE IF NOT EXISTS ipam_auto_attempts (
+    id BIGSERIAL PRIMARY KEY,
+    device_id UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    attempted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ipam_auto_attempts_device_idx ON ipam_auto_attempts (device_id, attempted_at DESC);

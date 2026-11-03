@@ -250,6 +250,18 @@ func TestPoolChangeOverSSH(t *testing.T) {
 		}
 	}
 
+	// A second dhcp section that now serves the same interface makes the pool ambiguous.
+	f = newPoolFakeRouter()
+	f.pools["other"] = map[string]any{".type": "dhcp", "interface": "lan", "start": "10", "limit": "20"}
+	if outcome, detail = runReservationOnDevice(deps(f), reservationRunKey, plan(), ""); outcome != "failed" || !strings.Contains(detail, "changed since the preview") {
+		t.Fatalf("%s %s", outcome, detail)
+	}
+	for _, c := range f.calls {
+		if c != "uci get" {
+			t.Fatalf("staged despite an ambiguous pool: %v", f.calls)
+		}
+	}
+
 	// A re-addressed LAN stops it too.
 	f = newPoolFakeRouter()
 	f.ifaces["lan"]["ipaddr"] = "10.0.0.1"

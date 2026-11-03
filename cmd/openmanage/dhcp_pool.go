@@ -106,6 +106,19 @@ func addDHCPPoolsToConfig(cfg uciConfig, pools []dhcpPoolSection) {
 	}
 }
 
+// poolServes reports whether section is the one usable dhcp section for the interface: it
+// serves that interface, is not ignored or odd, and no other dhcp section serves it.
+func poolServes(pools []dhcpPoolSection, iface, section string) bool {
+	n := 0
+	for _, p := range pools {
+		if p.Interface == iface {
+			n++
+		}
+	}
+	sec := poolSectionFor(pools, iface)
+	return n == 1 && sec != nil && sec.Section == section && !sec.Ignore && !sec.Odd
+}
+
 // poolSectionFor mirrors applyPool: the first dhcp section for the interface owns the pool.
 func poolSectionFor(pools []dhcpPoolSection, iface string) *dhcpPoolSection {
 	for i := range pools {
@@ -138,13 +151,7 @@ func planPoolExclusion(cfg uciConfig, pools []dhcpPoolSection, ip net.IP) (reser
 		return plan, "the address is not inside a DHCP pool of this router"
 	}
 	sec := poolSectionFor(pools, sub.Interface)
-	sections := 0
-	for _, p := range pools {
-		if p.Interface == sub.Interface {
-			sections++
-		}
-	}
-	if sec == nil || sec.Ignore || sec.Odd || sec.Start == 0 || sections != 1 {
+	if sec == nil || !poolServes(pools, sub.Interface, sec.Section) || sec.Start == 0 {
 		return plan, "the router's DHCP pool settings are not in the usual form"
 	}
 	lo, hi := sub.poolLo, sub.poolHi
@@ -191,7 +198,7 @@ func poolCurrent(pools []dhcpPoolSection, section string) (dhcpPoolValues, bool)
 // poolStale reports whether the live section no longer has the values the plan started from.
 func poolStale(pools []dhcpPoolSection, p dhcpPoolChange) bool {
 	cur, ok := poolCurrent(pools, p.Section)
-	return !ok || cur != p.Old
+	return !ok || cur != p.Old || !poolServes(pools, p.Interface, p.Section)
 }
 
 func poolVerified(pools []dhcpPoolSection, p dhcpPoolChange) bool {

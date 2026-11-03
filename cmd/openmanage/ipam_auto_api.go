@@ -378,7 +378,8 @@ func (a *app) rearmAutoChange(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	var it autoItem
-	err = scanAutoItem(tx.QueryRow(ctx, `DELETE FROM ipam_auto_changes WHERE id=$1 AND status IN ('undone','failed','rolled_back')
+	err = scanAutoItem(tx.QueryRow(ctx, `UPDATE ipam_auto_changes SET status='confirming', seen_count=0, last_seen_at=NULL, notified_for='', updated_at=NOW(),
+		detail='re-enabled by an administrator' WHERE id=$1 AND status IN ('undone','failed','rolled_back')
 		RETURNING `+autoItemColumns, id), &it)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusConflict, "only an undone, failed or rolled back change can be re-enabled")
