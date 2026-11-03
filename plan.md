@@ -186,7 +186,7 @@ Trusted hosts such as Home Assistant still need to reach IoT devices. Policy: ma
 
 Safety defaults: the IoT VLAN is opt-in and off by default. Cast and print devices stay on the main network unless the user moves them. A scoped reflector (avahi or umdns, limited to the chosen service types and the IoT and main interfaces) is offered only to users who move such devices, with a pre-flight warning listing what may break, such as phone casting and printer discovery. A second HA interface on the IoT VLAN helps HA only; it does not let phones on the main network see IoT devices.
 
-### 11. Simple homelab IPAM — planned (next after Section 9)
+### 11. Simple homelab IPAM — in progress (I1, I2, I2b merged; I3 in review)
 
 Requested by Nishant 2026-11-03. A small address-management view for a homelab: which subnets exist, which address each device has, which addresses are reserved, and where two things collide. It reuses data OpenManage already reads (client names from router DHCP leases, static hosts, and DNS, #120, #122, #124) and does not become a full IPAM product.
 
@@ -226,6 +226,37 @@ Decisions (Nishant, 2026-11-03):
 2. Addresses with no device (printer, VM): manual notes per address (I4) are enough for v1; no separate entry form. Revisit if notes prove too thin.
 3. The free-address hint searches only outside the DHCP pool for now.
 4. Revealing an unmasked MAC is admin only, and each reveal is audited. Operators and read-only users see masked MACs.
+
+### 12. Wi-Fi roaming profile and multi-AP client placement — planned (requested by Nishant 2026-11-03)
+
+Goal: better roaming between the APs, and a floor plan that places clients by how strongly every AP hears them, not only by which AP they are connected to. Design notes and sources: [docs/device-location-map.md](docs/device-location-map.md). Sources: the OpenWrt 24.10 `hostapd.sh` (UCI options and defaults), the openwrt/usteer and DAWN source, the hostapd ubus patch, and forum guidance. Ideas from NishantJh/RuView (MIT) are used without its code.
+
+Why placement is weak today: hostapd `get_clients` only lists clients connected to that AP, so each client has one signal reading, and its room is the room of its AP. The other APs' view of the client is never collected.
+
+Phases:
+- R1, roaming profile (UCI write, all APs):
+  - Typed profile options: `ieee80211r` with an explicit, identical `mobility_domain`, `ft_over_ds 0`, `ft_psk_generate_local 1` for PSK networks, `ieee80211k`, and `bss_transition` (802.11v; there is no `ieee80211v` option).
+  - Profile levels: the safe default is only these; the stronger level adds usteer steering thresholds. AP-side minimum-signal kicks (`rssi_reject_assoc_rssi`) are not offered, because sources report sticky clients and reconnect loops.
+  - Flow: one combined preview for all APs and one tickbox for the brief Wi-Fi reconnect. A backup of every option the profile changes is taken first, and one "Undo roaming profile" button restores it.
+  - Each AP still applies with the 60 s rollback and read-back, as AGENTS.md requires.
+  - Refused on APs without full wpad (FT needs it). The UI warns that some older or IoT devices fail with 802.11r.
+- R2, multi-AP signal collection (read-only):
+  - Read per-client signal from every AP: `ubus call usteer get_clients` where usteer is installed (it shares probe-based signal between APs on UDP 16720), otherwise hostapd probe and beacon-report notifications.
+  - Signal is stored per client per AP. MACs are keyed and masked as in Section 8; nothing new is logged.
+  - Installing usteer is an explicit, per-device package operation, never automatic.
+- R3, placement:
+  - Each AP's signal is smoothed (running average) before use.
+  - Placement uses the strongest smoothed signal, with a hysteresis margin and a hold time, so dots stop flickering between rooms.
+  - Each dot shows a confidence level. Per-room fingerprint calibration is a later option.
+- R4, from the RuView review:
+  - Room entry and exit events with time spent in each room, from the stored moves, under the existing 24 h retention.
+  - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted.
+  - CSI-based sensing is out of scope (it needs special hardware).
+
+Decisions (Nishant, 2026-11-03):
+- The roaming profile gets a backup and a one-click undo of every changed option, and one combined confirmation.
+- The 60 s rollback and the read-back stay, as AGENTS.md requires.
+- Multi-AP signal is the core of the placement work.
 
 ### Later: per-device firmware build and upgrade — in progress
 
