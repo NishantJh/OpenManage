@@ -51,4 +51,20 @@ jobs:
       - name: Resolve frontend dependencies
         run: npm install --no-fund
       - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
+        # Retries only when the registry's audit endpoint itself errors (a network fault on
+        # the runner); a reported vulnerability fails on the first attempt.
+        run: |
+          for attempt in 1 2 3; do
+            if npm audit --audit-level=high 2>"$RUNNER_TEMP/npm-audit-stderr.txt"; then
+              cat "$RUNNER_TEMP/npm-audit-stderr.txt" >&2
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/npm-audit-stderr.txt" >&2
+            if ! grep -qE 'audit endpoint returned an error|audit request to .* failed' "$RUNNER_TEMP/npm-audit-stderr.txt"; then
+              exit 1
+            fi
+            echo "npm audit endpoint unavailable (attempt $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 20))
+          done
+          echo "::error::npm audit endpoint was unavailable after 3 attempts"
+          exit 1
