@@ -5,10 +5,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# One group per commit: a newer merge never replaces a queued run, so every commit that
-# reaches main gets its sha tag for rollback. Runs are independent; see the latest check below.
+# One group for all commits: a running publish always finishes, but a newer main commit
+# replaces a publish that is still waiting, so a burst of merges builds only its last
+# commit on the single persistent runner. Skipped commits get no sha- tag; latest is
+# always the newest main commit (see the check below). Decided by Nishant, 2026-11-03.
 concurrency:
-  group: openmanage-publish-image-${{ github.sha }}
+  group: openmanage-publish-image
   cancel-in-progress: false
 jobs:
   publish:
