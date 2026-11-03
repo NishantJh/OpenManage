@@ -8,6 +8,7 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 - Before editing, inspect the relevant implementation, tests, migrations, Compose configuration, and current CI workflow. Prefer the smallest change that solves the task.
 - Batch related edits before pushing when practical: branch-push CI cancels superseded runs.
 - After a PR merge, verify the merge commit and its own CI run, then audit major changes. Do not claim a check passed unless its run for the relevant commit actually passed.
+- Agents keep user-facing updates minimal: report only when the owner must decide or act. No status chatter and no echoing of CI or review notifications.
 - Do not merge unrelated work together. Include summary, rationale, security considerations, test results, operational impact, and rollback/data-loss notes in PR descriptions.
 
 ## Project constraints
