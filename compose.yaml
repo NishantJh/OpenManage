@@ -35,7 +35,7 @@ services:
     # and restrict access with the host/router firewall. Use HTTPS for credentials/sessions.
 
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: openmanage
