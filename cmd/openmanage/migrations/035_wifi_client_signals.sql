@@ -23,4 +23,5 @@ ALTER TABLE wifi_client_state
     ADD COLUMN IF NOT EXISTS est_confidence TEXT CHECK (est_confidence IN ('high','medium','low','associated-only')),
     ADD COLUMN IF NOT EXISTS est_since TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS est_candidate_device_id UUID REFERENCES devices(id) ON DELETE SET NULL,
-    ADD COLUMN IF NOT EXISTS est_candidate_count INTEGER NOT NULL DEFAULT 0;
+    ADD COLUMN IF NOT EXISTS est_candidate_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS est_counted_at TIMESTAMPTZ;

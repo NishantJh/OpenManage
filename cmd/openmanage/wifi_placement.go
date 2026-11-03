@@ -31,6 +31,9 @@ const (
 	confidenceAssociated = "associated-only"
 )
 
+// placementPageSize is how many clients one estimation query reads; a variable so a test can use a tiny page.
+var placementPageSize = 500
+
 // usteerObs is one client as the polled AP's own usteer nodes hear it.
 type usteerObs struct {
 	MAC       string
@@ -98,9 +101,13 @@ func parseUsteerClients(preamble string) (obs []usteerObs, present, truncated bo
 		if json.Unmarshal(clients[rawMAC], &nodes) != nil {
 			continue
 		}
+		// Only this AP's own nodes count, and the cap applies to them: a client heard by many
+		// remote nodes must not push this AP's own readings out.
 		names := make([]string, 0, len(nodes))
 		for n := range nodes {
-			names = append(names, n)
+			if hostapdObjectPattern.MatchString(n) {
+				names = append(names, n)
+			}
 		}
 		sort.Strings(names)
 		if len(names) > usteerMaxNodes {
@@ -108,9 +115,6 @@ func parseUsteerClients(preamble string) (obs []usteerObs, present, truncated bo
 		}
 		best, have, connected := signalFloorDBM, false, false
 		for _, n := range names {
-			if !hostapdObjectPattern.MatchString(n) {
-				continue // a remote node ("addr#name") or something malformed
-			}
 			var node struct {
 				Connected json.RawMessage `json:"connected"`
 				Signal    *float64        `json:"signal"`
@@ -214,11 +218,15 @@ type placement struct {
 	Since          time.Time
 	Candidate      string // AP that has been clearly stronger, awaiting the hold
 	CandidateCount int
+	// CountedAt is the newest reading time that has been counted toward CandidateCount. A round
+	// only advances the count when the challenger's or the current AP's reading is newer, so one
+	// measurement seen by two rounds is not two polls.
+	CountedAt time.Time
 }
 
 func (p placement) same(o placement) bool {
 	return p.Device == o.Device && p.Confidence == o.Confidence && p.Since.Equal(o.Since) &&
-		p.Candidate == o.Candidate && p.CandidateCount == o.CandidateCount
+		p.Candidate == o.Candidate && p.CandidateCount == o.CandidateCount && p.CountedAt.Equal(o.CountedAt)
 }
 
 func placementWindow(pollInterval time.Duration) time.Duration {
@@ -272,13 +280,22 @@ func estimatePlacement(prev placement, assoc string, connected bool, readings []
 	case !haveCur:
 		out.Device, out.Since = best.DeviceID, now
 	case best.DeviceID != cur.DeviceID && best.Smoothed-cur.Smoothed >= placeSwitchMarginDB:
-		out.Candidate, out.CandidateCount = best.DeviceID, 1
+		newest := cur.ObservedAt
+		if best.ObservedAt.After(newest) {
+			newest = best.ObservedAt
+		}
+		out.Candidate, out.CandidateCount, out.CountedAt = best.DeviceID, 1, newest
 		if prev.Candidate == best.DeviceID {
-			out.CandidateCount = prev.CandidateCount + 1
+			out.CandidateCount = prev.CandidateCount
+			if newest.After(prev.CountedAt) {
+				out.CandidateCount++
+			} else {
+				out.CountedAt = prev.CountedAt // no new measurement since the last round
+			}
 		}
 		if out.CandidateCount >= placeHoldPolls {
 			out.Device, out.Since = best.DeviceID, now
-			out.Candidate, out.CandidateCount = "", 0
+			out.Candidate, out.CandidateCount, out.CountedAt = "", 0, time.Time{}
 		}
 	}
 	if out.Since.IsZero() {
@@ -404,52 +421,67 @@ func (a *app) estimateAll(ctx context.Context, window time.Duration, now time.Ti
 		connected bool
 		prev      placement
 	}
-	var states []stateRow
-	srows, err := a.db.Query(ctx, `SELECT client_key, device_id::text, connected, est_device_id::text, COALESCE(est_confidence,''), est_since,
-			est_candidate_device_id::text, est_candidate_count
-		FROM wifi_client_state WHERE last_seen > $1 LIMIT 2000`, now.Add(-clientVisibleFor))
-	if err != nil {
-		return err
-	}
-	for srows.Next() {
-		var s stateRow
-		var est, cand *string
-		var since *time.Time
-		if err := srows.Scan(&s.key, &s.assoc, &s.connected, &est, &s.prev.Confidence, &since, &cand, &s.prev.CandidateCount); err != nil {
-			srows.Close()
+	// Every recent client is re-estimated, in key order and bounded pages.
+	after := []byte{}
+	for {
+		var states []stateRow
+		srows, err := a.db.Query(ctx, `SELECT client_key, device_id::text, connected, est_device_id::text, COALESCE(est_confidence,''), est_since,
+				est_candidate_device_id::text, est_candidate_count, est_counted_at
+			FROM wifi_client_state WHERE last_seen > $1 AND client_key > $2 ORDER BY client_key LIMIT $3`,
+			now.Add(-clientVisibleFor), after, placementPageSize)
+		if err != nil {
 			return err
 		}
-		if est != nil {
-			s.prev.Device = *est
+		for srows.Next() {
+			var s stateRow
+			var est, cand *string
+			var since, counted *time.Time
+			if err := srows.Scan(&s.key, &s.assoc, &s.connected, &est, &s.prev.Confidence, &since, &cand, &s.prev.CandidateCount, &counted); err != nil {
+				srows.Close()
+				return err
+			}
+			if est != nil {
+				s.prev.Device = *est
+			}
+			if cand != nil {
+				s.prev.Candidate = *cand
+			}
+			if since != nil {
+				s.prev.Since = *since
+			}
+			if counted != nil {
+				s.prev.CountedAt = *counted
+			}
+			states = append(states, s)
 		}
-		if cand != nil {
-			s.prev.Candidate = *cand
-		}
-		if since != nil {
-			s.prev.Since = *since
-		}
-		states = append(states, s)
-	}
-	srows.Close()
-	if err := srows.Err(); err != nil {
-		return err
-	}
-	for _, s := range states {
-		next := estimatePlacement(s.prev, s.assoc, s.connected, readings[string(s.key)], now, window)
-		if next.same(s.prev) {
-			continue
-		}
-		var cand *string
-		if next.Candidate != "" {
-			cand = &next.Candidate
-		}
-		if _, err := a.db.Exec(ctx, `UPDATE wifi_client_state SET est_device_id=$2, est_confidence=$3, est_since=$4,
-				est_candidate_device_id=$5, est_candidate_count=$6 WHERE client_key=$1`,
-			s.key, next.Device, next.Confidence, next.Since, cand, next.CandidateCount); err != nil {
+		srows.Close()
+		if err := srows.Err(); err != nil {
 			return err
 		}
+		for _, s := range states {
+			next := estimatePlacement(s.prev, s.assoc, s.connected, readings[string(s.key)], now, window)
+			if next.same(s.prev) {
+				continue
+			}
+			var cand *string
+			var counted *time.Time
+			if next.Candidate != "" {
+				cand = &next.Candidate
+			}
+			if !next.CountedAt.IsZero() {
+				counted = &next.CountedAt
+			}
+			if _, err := a.db.Exec(ctx, `UPDATE wifi_client_state SET est_device_id=$2, est_confidence=$3, est_since=$4,
+					est_candidate_device_id=$5, est_candidate_count=$6, est_counted_at=$7 WHERE client_key=$1`,
+				s.key, next.Device, next.Confidence, next.Since, cand, next.CandidateCount, counted); err != nil {
+				return err
+			}
+		}
+		if len(states) < placementPageSize {
+			return nil
+		}
+		after = states[len(states)-1].key
 	}
-	return nil
 }
 
 // wifiSignalView is one AP's smoothed signal for a client. It names the AP and carries no MAC.

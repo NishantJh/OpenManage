@@ -37,7 +37,9 @@ const (
 	clientMaxPerInterface = 256
 	// hostapd prints a long block per client (capabilities, counters), so a busy AP needs far more
 	// than a few KB; the limit still bounds what a device can make us hold.
-	clientOutputLimit = 1 << 20
+	// The usteer table (usteerOutputCap) is printed first, so the limit adds it on top of the hostapd
+	// budget; otherwise a large table could make the whole poll, associated clients included, fail.
+	clientOutputLimit = 1<<20 + usteerOutputCap
 	pollErrorMax      = 120
 	noKeyPollError    = "no SSH key is stored. Set one up with the key icon on the Devices page"
 )

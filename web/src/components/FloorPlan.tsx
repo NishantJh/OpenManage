@@ -78,10 +78,10 @@ export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:numb
 
 // Per-AP signals behind a dot (device names only, no MAC) and how the room was chosen.
 function PlacementDetail({c}:{c:WifiClient}){
- const multi=c.placement_confidence!=="associated-only"&&c.signals.length>1,lo=-90,hi=-35,pct=(d:number)=>Math.max(4,Math.min(100,Math.round((d-lo)/(hi-lo)*100)));
- if(!multi&&c.signals.length===0)return null;
- return <details className="fp-place"><summary>{multi?"Placed by strongest signal across "+c.signals.length+" access points":"Room of the connected access point (install usteer on your access points for better placement)"}</summary>
-  <ul aria-label="Signal at each access point">{c.signals.map(s=><li key={s.device_name}><span>{s.device_name}</span><span className={"bar"+(s.connected?"":" off")} title={s.smoothed_dbm+" dBm"}><i style={{width:pct(s.smoothed_dbm)+"%"}}/></span><span>{s.smoothed_dbm} dBm</span></li>)}</ul></details>
+ const signals=c.signals??[],multi=c.placement_confidence!==undefined&&c.placement_confidence!=="associated-only"&&signals.length>1,lo=-90,hi=-35,pct=(d:number)=>Math.max(4,Math.min(100,Math.round((d-lo)/(hi-lo)*100)));
+ if(!multi&&signals.length===0)return null;
+ return <details className="fp-place"><summary>{multi?"Placed by strongest signal across "+signals.length+" access points":"Room of the connected access point (install usteer on your access points for better placement)"}</summary>
+  <ul aria-label="Signal at each access point">{signals.map(s=><li key={s.device_name}><span>{s.device_name}</span><span className={"bar"+(s.connected?"":" off")} title={s.smoothed_dbm+" dBm"}><i style={{width:pct(s.smoothed_dbm)+"%"}}/></span><span>{s.smoothed_dbm} dBm</span></li>)}</ul></details>
 }
 
 // Rooms and AP positions (kept in metres, shown in feet). Markers are drawn at a fixed pixel size so they stay small at any zoom, with the devices connected to each AP drawn on top.
