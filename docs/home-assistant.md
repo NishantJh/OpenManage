@@ -65,6 +65,10 @@ is off and tracking is on. A room removed from the floor plan is cleared on the 
 After pointing at a different broker while the old one was down, the old topics cannot be
 cleared and the list is dropped; clear them on that broker with any MQTT client.
 
+While retained topics are still waiting to be cleared, a save that turns publishing off and also
+changes the broker, TLS, CA, credentials or a prefix is refused (409). Disable first; once the
+clear succeeds, change the broker.
+
 ## Why the Paho client
 
 MQTT 3.1.1 over TLS with QoS 1 acknowledgements is easy to get subtly wrong by hand (packet
