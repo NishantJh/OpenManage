@@ -248,9 +248,9 @@ Phases:
   - Each AP's signal is smoothed (running average) before use.
   - Placement uses the strongest smoothed signal, with a hysteresis margin and a hold time, so dots stop flickering between rooms.
   - Each dot shows a confidence level. Per-room fingerprint calibration is a later option.
-- R4, from the RuView review:
-  - Room entry and exit events with time spent in each room, derived from the stored roaming history, so they follow its existing 30-day retention (Section 8); the 24 h cap stays on map dots only.
-  - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted.
+- R4, from the RuView review. **Implemented, awaiting review** (additive migration 038; `GET /api/wifi/room-stays`, "Time in rooms" panel under the floor plan, admin-only "Home Assistant" settings; see [docs/device-location-map.md](docs/device-location-map.md) and [docs/home-assistant.md](docs/home-assistant.md)). Not yet exercised against a real Home Assistant or Mosquitto broker:
+  - Room entry and exit events with time spent in each room, derived from the stored placement (the R3 estimate, so its hysteresis applies), kept 30 days with the roaming history (Section 8, pruned in `pruneWifiClients`); the 24 h cap stays on map dots only. A stay closes when the room changes or when the client has been unseen for max(15 min, 3 poll intervals), ending at the last time it was seen. Keyed by hashed client ID; any signed-in role can read, like the floor plan.
+  - Opt-in Home Assistant room presence over MQTT, sending counts only, never MACs or names. It is outbound only and its credentials are stored encrypted. The Eclipse Paho Go client does the MQTT; one connection per publish, QoS 1 retained, HA discovery config per room, publish on change plus a 5 min heartbeat, "Send test" button, status shown in the UI, disabling clears the retained topics.
   - CSI-based sensing is out of scope (it needs special hardware).
 
 - R5, roaming advisor (read-only suggestions; each fix is a previewed change you approve). **Implemented, awaiting review** (additive migration 036, `GET /api/wifi/advisor`, advisor panel on the Wi-Fi page; hourly summaries use a fixed histogram for the median; see [docs/device-location-map.md](docs/device-location-map.md)). Not yet built: grouping roam quality by device type (no device type is stored), and links into the roaming profile workflow (R1, PR #196) - setting suggestions show the setting as text and point at the settings preview for now:
