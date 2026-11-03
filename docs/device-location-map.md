@@ -102,3 +102,18 @@ Replaces "room of the connected AP" with "room of the AP that hears the client b
 **Privacy and retention.** `wifi_client_signals` is keyed by the same keyed hash as `wifi_clients` and holds no MAC. Rows exist only for clients already tracked (associated to an enrolled AP at least once), so devices that merely probe near an AP, such as neighbours' phones, are never stored. Rows older than 24 hours are deleted with the map state, and "Clear client data" removes them with the clients. The API returns AP names, never MACs. Nothing new is logged.
 
 **Not measured.** This is room-level and still an estimate: walls, antenna orientation and phone power saving move signals by 5-10 dB. Per-room fingerprint calibration is a later option. Verified only against fixtures built from the usteer source (`ubus.c`, `remote.c`, `local_node.c`) and the lab shim; not yet against a real usteer deployment.
+
+## Update: roaming advisor (plan.md Section 12, R5)
+
+Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any signed-in role) computes suggestions from three stored sources: the hourly signal summaries, the roaming history (`wifi_client_events`) and the latest config snapshots (channel numbers only, decrypted in memory).
+
+**Hourly summaries.** Migration 036 adds `wifi_signal_hourly`: one row per tracked client (keyed hash, no MAC), AP and UTC hour with sample count, associated-sample count, exact min and max, and a 61-bucket histogram (2 dB buckets, -120..0 dBm). Each poll that stores a signal (`applySignalPoll`) adds one sample in the same transaction, only for clients already in `wifi_clients`. The median is read from the histogram (middle of its bucket, at most 1 dB off, clamped to min and max), so a row has constant size at any poll rate and hours merge by adding counts. Rows older than 30 days are deleted with the roaming history in `pruneWifiClients`; clearing client data removes them by foreign key. Rolling back the app loses only this evidence.
+
+**Rules** (named constants in `wifi_advisor.go`, evidence window 7 days, an hour needs 2+ samples):
+- Sticky clients: connected AP median below -75 dBm while another AP is 10 dB or more stronger, in 3+ hours (setting: 802.11v / usteer steering, or slightly lower power).
+- Weak coverage: the strongest AP of a place (its floor plan room, else the AP) is below -75 dBm in 90% or more of at least 6 client-hours (physical, informational).
+- AP overlap: both APs above -67 dBm and within 6 dB in half or more of at least 10 shared client-hours (setting: lower power on one).
+- Ping-pong: A to B and back to A within 15 minutes, 3+ times for a pair; roam counts for the pair are in the evidence (setting: check 802.11k/v, usteer threshold). Grouping by device type is not done: the data has no device type.
+- Channels: two APs on the same band with the same channel (5/6 GHz) or channels fewer than 5 apart (2.4 GHz), from snapshots; automatic channels are skipped. A warning when the pair also hears common clients, otherwise a note, since distant APs may reuse a channel.
+
+Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Setting suggestions only describe the setting; the Wi-Fi page points to the settings preview (the roaming profile, PR #196, is not on main yet). Physical suggestions have no controls.
