@@ -216,6 +216,41 @@ Builds on the firmware package work (inventory, package source registry, desired
 - [ ] Software page with search, install, remove, refresh lists; installs and removes update the device's desired package set so they survive a firmware upgrade.
 - [ ] Guardrails: core packages (dropbear, wpad/hostapd, firewall, kernel modules, OpenManage dependencies) blocked or behind a typed confirmation; free-space check before install; kernel modules must match the running kernel; note that removing a package that shipped in the firmware image frees no space.
 
+### Later: optional per-device extras and guest Wi-Fi QR (idea stage; no implementation)
+
+Requested by Nishant 2026-11-03. Inspired by community LuCI extras for the Jio 6J11 router (devprateekagrawal/Jio-6J11-openwrt-luci-extras). Ideas only: no code is copied from that project. Its feature list still needs a review before Phase E1 starts, because that repository is outside this session's GitHub scope. Nishant wants the current feature set debugged first, so nothing here starts until he says so.
+
+Goal: an optional catalogue of extras that an administrator installs per device or per AP, chosen by use. Each extra is listed on the device, removable, and never installed automatically.
+
+Priority feature: guest Wi-Fi QR code.
+
+- Generate a QR code for an existing guest network so phones can scan it to join. Generation runs in the OpenManage server from the stored SSID and passphrase, so no package is needed on the router.
+- Send the QR image to a chat, Telegram or Discord, on an explicit admin action for each send.
+- Bot commands in that chat (for example `/guestqr`) return a guest QR on request.
+
+Constraints:
+- Existing SSIDs and passphrases never change, and no client is disconnected, without Nishant's explicit opt-in. The guest QR feature only reads them.
+- Creating a new guest SSID or passphrase is a network-affecting change. It goes through the Section 3 workflow (preview, diff, `uci apply` with 60 s rollback, read-back, confirm) and needs an opt-in tickbox.
+- A passphrase sent to Telegram or Discord leaves the network. Each send needs its own confirmation in OpenManage, with a warning that the chat service will hold the passphrase.
+- Bot tokens and chat IDs are secrets: encrypted at rest, never logged, and never returned by the API.
+- Bot commands run only typed, server-defined operations. Only allowlisted chat IDs may issue commands, and each command is rate limited.
+- A chat command may send an existing guest QR. Creating a new guest network from chat should still need confirmation in the OpenManage UI, not only a chat reply.
+- Telegram and Discord connect outbound only (polling or outbound gateway). No inbound port is opened, and the listener stays on 127.0.0.1 by default.
+
+Proposed phases (none started):
+- E0: review the source project's feature list and agree the catalogue (docs only).
+- E1: guest QR for an existing guest network, shown in the UI. No chat, no router changes.
+- E2: send the QR to one chat app, on an explicit per-send action, with the passphrase warning.
+- E3: bot command that sends an existing guest QR to allowlisted chat IDs, with rate limiting.
+- E4: create a new guest network from chat, through the Section 3 workflow with UI confirmation and an opt-in tickbox.
+- E5: extras catalogue install and remove on the Software page, as user-initiated operations.
+
+Open questions for Nishant:
+1. Telegram or Discord first? Telegram is simpler to set up with a bot token and outbound polling.
+2. Should a chat command only share an existing guest network, or may it also create one?
+
+Deferred and optional items
+
 ## Deferred and optional items
 
 - SSH key ciphertext is bound to a fixed domain label (`sshKeyAAD`), not to the device. Binding it to the device is deferred to the encryption-key rotation work in Section 4, because existing ciphertext must be re-encrypted in the same change.
