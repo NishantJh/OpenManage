@@ -122,7 +122,28 @@ func parseStaticHosts(preamble string) map[string]string {
 // themselves, so anything that is not a plain hostname is dropped; neighbour addresses
 // must be IPv4 literals.
 func parsePreamble(preamble string) (leases map[string]string, neigh map[string]string) {
-	leases, neigh = map[string]string{}, map[string]string{}
+	t := parseSideTables(preamble)
+	neigh = map[string]string{}
+	for mac, ip := range t.LeaseIPs {
+		neigh[mac] = ip
+	}
+	for mac, ip := range t.Neigh {
+		neigh[mac] = ip // the live neighbour table comes last and wins
+	}
+	return t.LeaseNames, neigh
+}
+
+// sideTables keeps the lease and neighbour tables apart, so the address list can say which
+// source reported an address. All maps are keyed by normalised MAC.
+type sideTables struct {
+	LeaseNames map[string]string // "##leases": MAC -> hostname
+	LeaseIPs   map[string]string // "##leaseips": MAC -> IPv4
+	Neigh      map[string]string // "##neigh": MAC -> IPv4
+}
+
+// parseSideTables is the single parser for the "##leases", "##leaseips" and "##neigh" tables.
+func parseSideTables(preamble string) sideTables {
+	t := sideTables{LeaseNames: map[string]string{}, LeaseIPs: map[string]string{}, Neigh: map[string]string{}}
 	section := ""
 	for _, line := range strings.Split(preamble, "\n") {
 		switch line = strings.TrimSpace(line); line {
@@ -141,15 +162,19 @@ func parsePreamble(preamble string) (leases map[string]string, neigh map[string]
 		switch section {
 		case "##leases":
 			if leaseNamePattern.MatchString(f[1]) {
-				leases[mac] = f[1]
+				t.LeaseNames[mac] = f[1]
 			}
 		case "##leaseips", "##neigh":
 			if ip := net.ParseIP(f[1]); ip != nil && ip.To4() != nil {
-				neigh[mac] = ip.String() // the live neighbour table comes last and wins
+				if section == "##neigh" {
+					t.Neigh[mac] = ip.String()
+				} else {
+					t.LeaseIPs[mac] = ip.String()
+				}
 			}
 		}
 	}
-	return leases, neigh
+	return t
 }
 
 // parseWifiClients turns the operation's output into associated clients. Malformed
@@ -371,6 +396,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		return // unknown, not "disconnected": leave the recorded state alone
 	}
 	leases, neigh := parsePreamble(leaseSection(result.Output))
+	a.ipamObs.set(deviceID, buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now()))
 	if !dhcpHost {
 		leases = nil // only the DHCP host's lease file is trusted for names
 	} else {
