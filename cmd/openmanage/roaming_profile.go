@@ -149,6 +149,9 @@ const (
 	entryFailed       = "failed"
 	entryRolledBack   = "rolled_back"
 	entryNotAttempted = "not_attempted"
+	// entryUnreadable means the live configuration could not be read, so it is unknown whether
+	// the access point carries the network. Apply is blocked until a new preview reads it.
+	entryUnreadable = "unreadable"
 )
 
 type roamingEntry struct {
@@ -285,13 +288,15 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		secs []apSection
 	}
 	var ok []eligible
+	unreadable := 0
 	var domains []string
 	for _, d := range devices {
 		e := roamingEntry{DeviceID: d.ID, DeviceName: d.Name, Variant: d.Pkg.Variant, Package: d.Pkg.Package,
 			PackageUpgrade: d.Pkg.Upgrade, InventoryAt: d.InventoryAt, Space: d.Space, Sections: []roamingSectionPlan{}}
 		if d.ReadErr != "" {
-			e.Status, e.Reason = entrySkipped, d.ReadErr
+			e.Status, e.Reason = entryUnreadable, d.ReadErr
 			plan.Entries = append(plan.Entries, e)
+			unreadable++
 			continue
 		}
 		all := apSectionsFor(d.Cfg, ssid)
@@ -375,6 +380,9 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 	}
 	if len(encs) > 1 {
 		plan.Warnings = append(plan.Warnings, "The access points use different security modes for this network. Roaming between them will not work until they match.")
+	}
+	if unreadable > 0 {
+		plan.Warnings = append(plan.Warnings, countAPs(unreadable)+" could not be read, so it is unknown whether they carry this network. Applying is blocked until a new preview can read them.")
 	}
 	skipped := 0
 	for _, e := range plan.Entries {

@@ -139,6 +139,12 @@ func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
 	}
 	for name, want := range map[string]string{"ap-mini": "minimal", "ap-unknown": "firmware inventory", "ap-eap": "security mode", "ap-off": "turned off", "ap-down": "could not be read"} {
 		e := by[name]
+		if name == "ap-down" {
+			if e.Status != entryUnreadable {
+				t.Errorf("ap-down = %s, want unreadable", e.Status)
+			}
+			continue
+		}
 		if e.Status != entrySkipped || !strings.Contains(e.Reason, want) {
 			t.Errorf("%s = %s %q, want skipped containing %q", name, e.Status, e.Reason, want)
 		}
@@ -389,5 +395,29 @@ func TestAnnotateRoamingRuns(t *testing.T) {
 	annotateRoamingRuns(runs)
 	if !runs[0].CanUndo || runs[1].CanUndo || runs[1].UndoBlocked == "" {
 		t.Errorf("older run must wait for the newer: %+v", runs)
+	}
+}
+
+func TestRunRoamingEntriesContextExpiryEndsPartial(t *testing.T) {
+	mk := func() []roamingEntry {
+		return []roamingEntry{{DeviceName: "a", Status: entryReady}, {DeviceName: "b", Status: entryReady}}
+	}
+	// Expires after the first access point.
+	ctx, cancel := context.WithCancel(context.Background())
+	entries := mk()
+	status, detail := runRoamingEntries(ctx, entries, func(context.Context, roamingEntry) (string, string) {
+		cancel()
+		return "applied", "ok"
+	}, func([]roamingEntry) {})
+	if status != "partial" || entries[1].Status != entryNotAttempted || !strings.Contains(detail, "time limit") {
+		t.Fatalf("expiry after one: %s %q %+v", status, detail, entries)
+	}
+	// Already expired before the first.
+	ctx, cancel = context.WithCancel(context.Background())
+	cancel()
+	entries = mk()
+	status, _ = runRoamingEntries(ctx, entries, func(context.Context, roamingEntry) (string, string) { return "applied", "" }, func([]roamingEntry) {})
+	if status != "failed" || entries[0].Status != entryNotAttempted {
+		t.Fatalf("expiry before any: %s %+v", status, entries)
 	}
 }

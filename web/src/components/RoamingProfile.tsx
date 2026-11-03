@@ -5,7 +5,7 @@ import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
 
 const optionName:Record<string,string>={ieee80211r:"Fast roaming (802.11r)",mobility_domain:"Mobility domain",ft_over_ds:"Fast roaming over DS",ft_psk_generate_local:"Local fast-roaming keys",ieee80211k:"Neighbour reports (802.11k)",bss_transition:"Network steering (802.11v)",reassociation_deadline:"Reassociation deadline"};
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
-const statusText:Record<string,string>={ready:"Will change",unchanged:"Already set",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
+const statusText:Record<string,string>={ready:"Will change",unchanged:"Already set",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading access points…",preparing:"Reading access points…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
 const kb=(n:number)=>n>=1024?(n/1024).toFixed(1)+" MB":n+" KB";
 const val=(v:string|null)=>v===null?"(not set)":v;
 
@@ -33,6 +33,7 @@ function EntryCard({e}:{e:RoamingEntry}){
 // one access point at a time, with a backup and a one-click undo.
 export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
  const [ssids,setSsids]=useState<string[]>([]),[ssid,setSsid]=useState(""),[preview,setPreview]=useState<RoamingRun|null>(null),[runs,setRuns]=useState<RoamingRun[]>([]);
+ const [previewId,setPreviewId]=useState<number|null>(null);
  const [ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[undoing,setUndoing]=useState<number|null>(null),[undoAck,setUndoAck]=useState(false);
  const loadRuns=useCallback(async()=>{
   try{setRuns(await apiJSON<RoamingRun[]>("/api/wifi/roaming-profile/runs","GET",undefined,"Could not load the roaming profile history"))}
@@ -42,18 +43,27 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
   void loadRuns();
   apiJSON<RoamingReport>("/api/wifi/roaming-check","GET",undefined,"Could not list networks").then(r=>{const names=r.networks.map(n=>n.ssid);setSsids(names);setSsid(s=>s||names[0]||"")}).catch(()=>{});
  },[loadRuns]);
- const running=runs.find(r=>r.status==="applying");
+ const running=runs.find(r=>r.status==="applying"||r.status==="preparing");
+ const reading=runs.some(r=>r.status==="previewing"||r.status==="preparing");
  useEffect(()=>{
-  if(!running)return;
+  if(!running&&!reading&&previewId===null)return;
   const t=setInterval(()=>void loadRuns(),3000);
   return()=>clearInterval(t);
- },[running?.id,loadRuns]);
+ },[running?.id,reading,previewId,loadRuns]);
+ useEffect(()=>{
+  if(previewId===null)return;
+  const r=runs.find(x=>x.id===previewId);
+  if(!r||r.status==="previewing")return;
+  setPreviewId(null);
+  if(r.status==="failed")setError(r.detail||"Could not preview the roaming profile");
+  else setPreview(r);
+ },[runs,previewId]);
  const wasRunning=running?.id;
  useEffect(()=>{if(wasRunning===undefined)onChanged?.()},[wasRunning]);// eslint-disable-line react-hooks/exhaustive-deps
 
  async function doPreview(){
   setBusy(true);setError("");setPreview(null);setAck(false);
-  try{setPreview(await apiJSON<RoamingRun>("/api/wifi/roaming-profile/preview","POST",{ssid},"Could not preview the roaming profile"));await loadRuns()}
+  try{const r=await apiJSON<RoamingRun>("/api/wifi/roaming-profile/preview","POST",{ssid},"Could not preview the roaming profile");setPreviewId(r.id);await loadRuns()}
   catch(e){setError(e instanceof Error?e.message:"Could not preview the roaming profile")}
   finally{setBusy(false)}
  }
@@ -70,14 +80,15 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
   catch(e){setError(e instanceof Error?e.message:"Could not undo the roaming profile")}
   finally{setBusy(false)}
  }
- const canApply=!!preview&&preview.id>0&&preview.status==="previewed"&&preview.entries.some(e=>e.status==="ready");
+ const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
+ const canApply=!!preview&&preview.id>0&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Turns on fast roaming (802.11r), neighbour reports (802.11k) and, where the access point supports it, network steering (802.11v) for one network on every access point that offers it.</span></div>
   {error&&<div className="error">{error}</div>}
   <div className="roaming-network">
    <div className="tools">
     <select aria-label="Network" className="secondary" value={ssid} onChange={e=>{setSsid(e.target.value);setPreview(null)}} disabled={busy||!!running}>{ssids.length===0&&<option value="">No networks found</option>}{ssids.map(s=><option key={s} value={s}>{s}</option>)}</select>
-    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running}>{busy&&!preview?"Checking…":"Preview roaming profile"}</button>
+    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running||previewId!==null}>{previewId!==null?"Reading access points…":"Preview roaming profile"}</button>
    </div>
    <small>Preview reads each access point and changes nothing. Access points are changed one at a time, each with an automatic 60 second rollback if it stops responding.</small>
   </div>
@@ -88,11 +99,11 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
    {canApply?<>
     <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
     <div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</button></div>
-   </>:<div className="notice"><Info size={14}/> Nothing to apply.</div>}
+   </>:<div className="notice"><Info size={14}/> {blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
   </div>}
   {runs.length>0&&<div className="roaming-network">
    <b>History</b>
-   {runs.filter(r=>r.status!=="previewed"&&r.status!=="expired").map(r=><div className="roaming-network" key={r.id}>
+   {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
     <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}

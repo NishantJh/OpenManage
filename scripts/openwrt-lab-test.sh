@@ -807,15 +807,20 @@ roam_wait() { # run-id -> waits for the background run to leave "applying"
   local i
   for i in $(seq 1 90); do
     api GET /api/wifi/roaming-profile/runs
-    [[ "$(json 'print([r["status"] for r in d if r["id"]==int(sys.argv[1])][0])' "$1" < "$body")" != applying ]] && return 0
+    case "$(json 'print([r["status"] for r in d if r["id"]==int(sys.argv[1])][0])' "$1" < "$body")" in
+      applying|previewing|preparing) ;;
+      *) return 0 ;;
+    esac
     sleep 2
   done
   fail "roaming profile run $1 did not finish"
 }
 api POST /api/wifi/roaming-profile/preview '{"ssid":"LabRoam"}'
-[[ "$status" == 201 ]] || { cat "$body" >&2; fail "roaming preview returned HTTP $status"; }
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming preview returned HTTP $status"; }
+roam_run="$(json 'assert d["status"]=="previewing", d; print(d["id"])' < "$body")"
+roam_wait "$roam_run"
 ! grep -q "$roam_key" "$body" || fail "roaming preview exposed the Wi-Fi passphrase"
-roam_run="$(json 'e=d["entries"][0]; assert d["status"]=="previewed" and e["status"]=="ready" and e["variant"]=="full", d; print(d["id"])' < "$body")"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; e=r["entries"][0]; assert r["status"]=="previewed" and e["status"]=="ready" and e["variant"]=="full", r' "$roam_run" < "$body"
 [[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "roaming preview changed the router"
 api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":false}'
 [[ "$status" == 400 ]] || fail "roaming apply without the reconnect tickbox returned HTTP $status"

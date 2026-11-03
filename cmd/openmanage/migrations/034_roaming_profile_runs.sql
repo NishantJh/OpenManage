@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS roaming_profile_runs (
     id BIGSERIAL PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('apply', 'undo')),
     ssid TEXT NOT NULL CHECK (char_length(ssid) BETWEEN 1 AND 64),
-    status TEXT NOT NULL CHECK (status IN ('previewed', 'applying', 'applied', 'partial', 'failed', 'expired')),
+    status TEXT NOT NULL CHECK (status IN ('previewing', 'preparing', 'previewed', 'applying', 'applied', 'partial', 'failed', 'expired', 'nothing_to_do')),
     mobility_domain TEXT NOT NULL DEFAULT '',
     source_run_id BIGINT REFERENCES roaming_profile_runs(id) ON DELETE SET NULL,
     entries JSONB NOT NULL DEFAULT '[]'::jsonb,

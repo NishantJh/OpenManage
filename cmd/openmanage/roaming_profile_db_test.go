@@ -22,7 +22,8 @@ func TestRoamingPreviewStoresBackupWithoutPassphrasesAndApplyAcknowledges(t *tes
 	key, _ := encryptionKey()
 	ctx := context.Background()
 
-	run, status, msg := a.createRoamingPreview(ctx, key, userID, "Home", roamingDBLive(deviceID), nil)
+	run := mustNewRun(t, a, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeRoamingPreview(ctx, key, userID, run.ID, "Home", roamingDBLive(deviceID))
 	if status != 0 || run.ID == 0 || run.Status != "previewed" || len(run.Entries) != 1 || run.Entries[0].ChangeID == 0 {
 		t.Fatalf("preview = %+v %d %s", run, status, msg)
 	}
@@ -78,11 +79,12 @@ func TestRoamingNothingToDoStoresNothing(t *testing.T) {
 	key, _ := encryptionKey()
 	live := roamingDBLive(deviceID)
 	live[0].Pkg = classifyHostapd([]string{"wpad-mini"})
-	run, status, _ := a.createRoamingPreview(context.Background(), key, userID, "Home", live, nil)
+	run := mustNewRun(t, a, "apply", "previewing", userID, nil)
+	run, status, _ := a.completeRoamingPreview(context.Background(), key, userID, run.ID, "Home", live)
 	var n int
-	_ = db.QueryRow(context.Background(), `SELECT count(*) FROM roaming_profile_runs`).Scan(&n)
-	if status != 0 || run.ID != 0 || run.Status != "nothing_to_do" || n != 0 || run.Entries[0].Status != entrySkipped {
-		t.Fatalf("run = %+v rows=%d", run, n)
+	_ = db.QueryRow(context.Background(), `SELECT count(*) FROM config_changes`).Scan(&n)
+	if status != 0 || run.Status != "nothing_to_do" || n != 0 || run.Entries[0].Status != entrySkipped {
+		t.Fatalf("run = %+v batches=%d", run, n)
 	}
 }
 
@@ -95,7 +97,8 @@ func TestRoamingUndoBuildsRestoreBatchesAndSingleRunAtATime(t *testing.T) {
 	ctx := context.Background()
 
 	live := roamingDBLive(deviceID)
-	run, status, msg := a.createRoamingPreview(ctx, key, userID, "Home", live, nil)
+	run := mustNewRun(t, a, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeRoamingPreview(ctx, key, userID, run.ID, "Home", live)
 	if status != 0 {
 		t.Fatal(status, msg)
 	}
@@ -119,7 +122,8 @@ func TestRoamingUndoBuildsRestoreBatchesAndSingleRunAtATime(t *testing.T) {
 	if err != nil || len(runs) != 1 || !runs[0].CanUndo || runs[0].Status != "applied" {
 		t.Fatalf("history = %+v %v", runs, err)
 	}
-	undo, status, msg := a.createRoamingUndo(ctx, key, userID, runs[0], []roamingLive{{ID: deviceID, Name: "test-router", Cfg: applied}})
+	pending := mustNewRun(t, a, "undo", "preparing", userID, &runs[0].ID)
+	undo, status, msg := a.completeRoamingUndo(ctx, key, userID, pending.ID, runs[0], []roamingLive{{ID: deviceID, Name: "test-router", Cfg: applied}})
 	if status != 0 || undo.Kind != "undo" || undo.Status != "applying" || undo.Entries[0].ChangeID == 0 {
 		t.Fatalf("undo = %+v %d %s", undo, status, msg)
 	}
@@ -132,7 +136,8 @@ func TestRoamingUndoBuildsRestoreBatchesAndSingleRunAtATime(t *testing.T) {
 		t.Errorf("undo batch = %s acked=%v", batch, acked)
 	}
 	// Only one roaming run may apply at a time.
-	if _, status, _ = a.createRoamingUndo(ctx, key, userID, runs[0], []roamingLive{{ID: deviceID, Name: "test-router", Cfg: applied}}); status != http.StatusConflict {
+	second := mustNewRun(t, a, "undo", "preparing", userID, &runs[0].ID)
+	if _, status, _ = a.completeRoamingUndo(ctx, key, userID, second.ID, runs[0], []roamingLive{{ID: deviceID, Name: "test-router", Cfg: applied}}); status != http.StatusConflict {
 		t.Errorf("second concurrent run = %d, want 409", status)
 	}
 	// Finishing the undo marks the source as undone.
@@ -148,5 +153,59 @@ func TestRoamingUndoBuildsRestoreBatchesAndSingleRunAtATime(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE action IN ('wifi.roaming_profile.apply','wifi.roaming_profile.undo')`).Scan(&audits)
 	if audits != 4 {
 		t.Errorf("audit events = %d, want start+finish for apply and undo", audits)
+	}
+}
+
+func mustNewRun(t *testing.T, a *app, kind, status, userID string, source *int64) roamingRun {
+	t.Helper()
+	run, err := a.newRoamingRun(context.Background(), kind, "Home", status, userID, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return run
+}
+
+func TestRoamingApplyIsBlockedByUnreadableAccessPoints(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	live := append(roamingDBLive(deviceID), roamingLive{ID: "other", Name: "ap-down", ReadErr: "It could not be read."})
+	run := mustNewRun(t, a, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeRoamingPreview(ctx, key, userID, run.ID, "Home", live)
+	if status != 0 || run.Status != "previewed" {
+		t.Fatal(status, msg)
+	}
+	if _, status, _ = a.claimRoamingRun(ctx, run.ID, userID); status != http.StatusConflict {
+		t.Fatalf("claim with an unreadable AP = %d, want 409", status)
+	}
+	var st string
+	_ = db.QueryRow(ctx, `SELECT status FROM roaming_profile_runs WHERE id=$1`, run.ID).Scan(&st)
+	if st != "previewed" {
+		t.Errorf("run status after a refused claim = %s", st)
+	}
+}
+
+func TestRoamingUndoCannotBeStartedTwice(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	run := mustNewRun(t, a, "apply", "previewing", userID, nil)
+	run, _, _ = a.completeRoamingPreview(ctx, key, userID, run.ID, "Home", roamingDBLive(deviceID))
+	if _, status, msg := a.claimRoamingRun(ctx, run.ID, userID); status != 0 {
+		t.Fatal(status, msg)
+	}
+	run.Entries[0].Status = entryApplied
+	a.finishRoamingRun(run.ID, userID, run, "applied", "done")
+	if _, status, msg := a.startRoamingUndo(ctx, run.ID, userID); status != 0 {
+		t.Fatal(status, msg)
+	}
+	if _, status, _ := a.startRoamingUndo(ctx, run.ID, userID); status != http.StatusConflict {
+		t.Errorf("second undo start = %d, want 409", status)
 	}
 }

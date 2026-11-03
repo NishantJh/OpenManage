@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -29,7 +30,11 @@ const (
 	roamingRunTimeout   = 45 * time.Minute
 	roamingRunStaleness = 50 * time.Minute
 	roamingReadTimeout  = 45 * time.Second
-	roamingRunListLimit = 50
+	// roamingPrepareTimeout is the aggregate budget for reading every access point in a
+	// preview or undo preparation; it is independent of the HTTP request.
+	roamingPrepareTimeout  = 5 * time.Minute
+	roamingReadConcurrency = 4
+	roamingRunListLimit    = 50
 )
 
 type roamingRun struct {
@@ -95,6 +100,11 @@ func reapRoamingRuns(ctx context.Context, q interface {
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
 		return err
 	}
+	if _, err := q.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',finished_at=NOW(),
+		detail='interrupted while preparing; preview again'
+		WHERE status IN ('previewing','preparing') AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int((2 * roamingPrepareTimeout).Seconds())); err != nil {
+		return err
+	}
 	_, err := q.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',finished_at=NOW(),
 		detail='interrupted while applying; check each access point'
 		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - ($1 * INTERVAL '1 second')`, int(roamingRunStaleness.Seconds()))
@@ -111,7 +121,7 @@ func annotateRoamingRuns(runs []roamingRun) {
 		if r.Kind == "undo" && r.Status == "applied" && r.SourceRunID != nil {
 			undone[*r.SourceRunID] = true
 		}
-		if r.Status == "applying" {
+		if r.Status == "applying" || r.Status == "preparing" {
 			running = true
 		}
 	}
@@ -221,7 +231,50 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string) roamingLive 
 	return l
 }
 
-// previewRoamingProfile serves POST /api/wifi/roaming-profile/preview.
+// newRoamingRun stores a run row in a transient state (previewing or preparing) so the
+// browser has something to poll while the access points are read in the background.
+func (a *app) newRoamingRun(ctx context.Context, kind, ssid, status, userID string, source *int64) (roamingRun, error) {
+	var run roamingRun
+	err := scanRoamingRun(a.db.QueryRow(ctx, `INSERT INTO roaming_profile_runs (kind,ssid,status,source_run_id,created_by)
+		VALUES($1,$2,$3,$4,$5) RETURNING `+roamingRunColumns, kind, ssid, status, source, userID), &run)
+	return run, err
+}
+
+// failRoamingRun ends a run that could not be prepared.
+func (a *app) failRoamingRun(runID int64, detail string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = a.db.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',detail=$2,finished_at=NOW()
+		WHERE id=$1 AND status IN ('previewing','preparing')`, runID, detail)
+}
+
+// readRoamingLiveAll reads the given devices over verified SSH with bounded concurrency. The
+// caller's context carries the aggregate budget; each read also has its own timeout.
+func (a *app) readRoamingLiveAll(ctx context.Context, devices []roamingDevice) []roamingLive {
+	out := make([]roamingLive, len(devices))
+	sem := make(chan struct{}, roamingReadConcurrency)
+	var wg sync.WaitGroup
+	for i, d := range devices {
+		wg.Add(1)
+		go func(i int, d roamingDevice) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+				out[i] = a.readRoamingLive(ctx, d.ID, d.Name)
+			case <-ctx.Done():
+				out[i] = roamingLive{ID: d.ID, Name: d.Name, ReadErr: "It could not be read: the time limit for reading access points ended."}
+			}
+		}(i, d)
+	}
+	wg.Wait()
+	return out
+}
+
+// previewRoamingProfile serves POST /api/wifi/roaming-profile/preview. It returns 202 with a
+// run in the "previewing" state; the live configuration of every enrolled device is read in
+// the background (membership is decided from the live configuration, never from snapshots)
+// and the run becomes "previewed" (or failed). The browser polls the run list.
 func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -238,35 +291,29 @@ func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "settings changes are disabled: server encryption key is not configured")
 		return
 	}
-	ctx := r.Context()
+	user := r.Context().Value(userContextKey).(authUser)
+	run, err := a.newRoamingRun(r.Context(), "apply", in.SSID, "previewing", user.ID, nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the roaming profile preview")
+		return
+	}
+	go a.buildRoamingPreview(run.ID, key, user.ID, in.SSID)
+	writeJSON(w, http.StatusAccepted, run)
+}
+
+// buildRoamingPreview reads every enrolled device, plans, and completes the run.
+func (a *app) buildRoamingPreview(runID int64, key []byte, userID, ssid string) {
+	ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
+	defer cancel()
 	devices, status, msg := a.loadRoamingDevices(ctx, key)
 	if status != 0 {
-		writeError(w, status, msg)
+		a.failRoamingRun(runID, msg)
 		return
 	}
-	var live []roamingLive
-	var extra []string
-	for _, d := range devices {
-		if d.Cfg == nil {
-			extra = append(extra, d.Name+" has no saved snapshot, so it could not be checked. Take a snapshot and preview again if it carries this network.")
-			continue
-		}
-		if len(apSectionsFor(d.Cfg, in.SSID)) == 0 {
-			continue
-		}
-		live = append(live, a.readRoamingLive(ctx, d.ID, d.Name))
+	live := a.readRoamingLiveAll(ctx, devices)
+	if _, status, msg := a.completeRoamingPreview(ctx, key, userID, runID, ssid, live); status != 0 {
+		a.failRoamingRun(runID, msg)
 	}
-	if len(live) == 0 {
-		writeError(w, http.StatusBadRequest, "no access point with a saved snapshot offers a network with that name")
-		return
-	}
-	user := ctx.Value(userContextKey).(authUser)
-	run, status, msg := a.createRoamingPreview(ctx, key, user.ID, in.SSID, live, extra)
-	if status != 0 {
-		writeError(w, status, msg)
-		return
-	}
-	writeJSON(w, http.StatusCreated, run)
 }
 
 func settingsVersionMap(cfg uciConfig, key []byte) map[string]string {
@@ -277,14 +324,17 @@ func settingsVersionMap(cfg uciConfig, key []byte) map[string]string {
 	return out
 }
 
-// createRoamingPreview plans the profile and, when something would change, stores every
-// per-access-point batch preview, the run row and the audit event in one transaction. When
-// nothing would change it stores nothing and returns an in-memory run with id 0.
-func (a *app) createRoamingPreview(ctx context.Context, key []byte, userID, ssid string, live []roamingLive, extra []string) (roamingRun, int, string) {
+// completeRoamingPreview plans the profile from the live configurations and, in one
+// transaction, stores every per-access-point batch preview, finishes the run row and writes
+// the audit event. When no access point carries the SSID the run fails with a message; when
+// nothing would change it ends as nothing_to_do and no batch is stored.
+func (a *app) completeRoamingPreview(ctx context.Context, key []byte, userID string, runID int64, ssid string, live []roamingLive) (roamingRun, int, string) {
 	plan := buildRoamingPlan(ssid, live)
-	plan.Warnings = append(plan.Warnings, extra...)
-	run := roamingRun{Kind: "apply", SSID: ssid, Status: "previewed", MobilityDomain: plan.MobilityDomain,
+	run := roamingRun{ID: runID, Kind: "apply", SSID: ssid, Status: "previewed", MobilityDomain: plan.MobilityDomain,
 		Entries: plan.Entries, Warnings: plan.Warnings, CreatedAt: time.Now().UTC()}
+	if len(run.Entries) == 0 {
+		return run, http.StatusBadRequest, "no access point offers a network with that name"
+	}
 	cfgs := map[string]uciConfig{}
 	for _, l := range live {
 		cfgs[l.ID] = l.Cfg
@@ -312,10 +362,6 @@ func (a *app) createRoamingPreview(ctx context.Context, key []byte, userID, ssid
 		}
 		batches = append(batches, staged{entry: i, items: items, versions: versions})
 	}
-	if len(batches) == 0 {
-		run.Status = "nothing_to_do"
-		return run, 0, ""
-	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return run, http.StatusInternalServerError, "could not record the roaming profile preview"
@@ -330,10 +376,14 @@ func (a *app) createRoamingPreview(ctx context.Context, key []byte, userID, ssid
 		}
 		run.Entries[b.entry].ChangeID = rec.ID
 	}
+	status := "previewed"
+	if len(batches) == 0 {
+		status = "nothing_to_do"
+	}
 	entries, _ := json.Marshal(run.Entries)
 	warnings, _ := json.Marshal(run.Warnings)
-	err = scanRoamingRun(tx.QueryRow(ctx, `INSERT INTO roaming_profile_runs (kind,ssid,status,mobility_domain,entries,warnings,created_by)
-		VALUES('apply',$1,'previewed',$2,$3,$4,$5) RETURNING `+roamingRunColumns, ssid, run.MobilityDomain, entries, warnings, userID), &run)
+	err = scanRoamingRun(tx.QueryRow(ctx, `UPDATE roaming_profile_runs SET status=$2,mobility_domain=$3,entries=$4,warnings=$5,created_at=NOW()
+		WHERE id=$1 AND status='previewing' RETURNING `+roamingRunColumns, runID, status, run.MobilityDomain, entries, warnings), &run)
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, userID, "wifi.roaming_profile.preview", "wifi_network", ssid,
 			map[string]any{"run_id": run.ID, "ssid": ssid, "mobility_domain": run.MobilityDomain, "devices": run.deviceIDs(), "changes": len(batches)})
@@ -400,6 +450,11 @@ func (a *app) claimRoamingRun(ctx context.Context, runID int64, userID string) (
 	case err != nil:
 		return run, http.StatusInternalServerError, "could not start the roaming profile"
 	}
+	for _, e := range run.Entries {
+		if e.Status == entryUnreadable {
+			return run, http.StatusConflict, e.DeviceName + " could not be read, so it is unknown whether it carries this network. Fix its connection and preview the roaming profile again."
+		}
+	}
 	ids := run.readyChangeIDs()
 	tag, err := tx.Exec(ctx, `UPDATE config_changes SET disruption_acknowledged=TRUE
 		WHERE id=ANY($1) AND status='previewed' AND batch_changes IS NOT NULL`, ids)
@@ -428,12 +483,16 @@ type roamingApplyFunc func(ctx context.Context, e roamingEntry) (string, string)
 func runRoamingEntries(ctx context.Context, entries []roamingEntry, apply roamingApplyFunc, persist func([]roamingEntry)) (string, string) {
 	applied := 0
 	var stoppedAt string
+	interrupted := false
 	for i := range entries {
 		e := &entries[i]
 		if e.Status != entryReady {
 			continue
 		}
 		if stoppedAt != "" || ctx.Err() != nil {
+			if stoppedAt == "" {
+				interrupted = true
+			}
 			e.Status = entryNotAttempted
 			e.Detail = "Not attempted because an earlier access point did not finish."
 			continue
@@ -454,6 +513,10 @@ func runRoamingEntries(ctx context.Context, entries []roamingEntry, apply roamin
 		persist(entries)
 	}
 	switch {
+	case interrupted && applied > 0:
+		return "partial", "The run's time limit ended after " + countAPs(applied) + ". The remaining access points were not changed."
+	case interrupted:
+		return "failed", "The run's time limit ended before any access point was changed."
 	case stoppedAt == "":
 		return "applied", "All access points finished."
 	case applied > 0:
@@ -518,9 +581,10 @@ func (a *app) finishRoamingRun(runID int64, userID string, run roamingRun, statu
 	_ = tx.Commit(ctx)
 }
 
-// undoRoamingProfile serves POST /api/wifi/roaming-profile/{run}/undo. It reads each changed
-// access point again, builds batches that put the backed-up values back (deleting options that
-// were absent), stores them as an undo run and starts applying them one at a time.
+// undoRoamingProfile serves POST /api/wifi/roaming-profile/{run}/undo. It returns 202 with an
+// undo run in the "preparing" state; in the background each changed access point is read
+// again, batches that put the backed-up values back are stored (options that were absent are
+// deleted), and the run starts applying them one at a time.
 func (a *app) undoRoamingProfile(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -541,11 +605,55 @@ func (a *app) undoRoamingProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	runs, err := a.loadRoamingRuns(ctx)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load roaming profile history")
+	user := ctx.Value(userContextKey).(authUser)
+	source, status, msg := a.startRoamingUndo(ctx, runID, user.ID)
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
+	go a.prepareRoamingUndo(source.undo.ID, key, user.ID, source.run)
+	writeJSON(w, http.StatusAccepted, source.undo)
+}
+
+type roamingUndoStart struct {
+	run  roamingRun
+	undo roamingRun
+}
+
+// startRoamingUndo checks that the source run can be undone and stores the preparing undo
+// run. An advisory lock makes the check and the insert atomic, so a double click cannot
+// start two undos of one run.
+func (a *app) startRoamingUndo(ctx context.Context, runID int64, userID string) (roamingUndoStart, int, string) {
+	var out roamingUndoStart
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('roaming_profile_runs'))`); err != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
+	}
+	if err = reapRoamingRuns(ctx, tx); err != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
+	}
+	rows, err := tx.Query(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
+	if err != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
+	}
+	var runs []roamingRun
+	for rows.Next() {
+		var r roamingRun
+		if err := scanRoamingRun(rows, &r); err != nil {
+			rows.Close()
+			return out, http.StatusInternalServerError, "could not start the undo"
+		}
+		runs = append(runs, r)
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
+	}
+	annotateRoamingRuns(runs)
 	var source *roamingRun
 	for i := range runs {
 		if runs[i].ID == runID {
@@ -553,50 +661,62 @@ func (a *app) undoRoamingProfile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if source == nil || source.Kind != "apply" {
-		writeError(w, http.StatusNotFound, "roaming profile run not found")
-		return
+		return out, http.StatusNotFound, "roaming profile run not found"
 	}
 	if !source.CanUndo {
 		msg := source.UndoBlocked
 		if msg == "" {
 			msg = "This run changed no access point, so there is nothing to undo."
 		}
-		writeError(w, http.StatusConflict, msg)
-		return
+		return out, http.StatusConflict, msg
 	}
-	user := ctx.Value(userContextKey).(authUser)
-	var live []roamingLive
-	for _, e := range source.Entries {
-		if e.Status != entryApplied {
-			continue
-		}
-		cctx, cancel := context.WithTimeout(ctx, roamingReadTimeout)
-		_, cfg, err := readDeviceUCIExport(cctx, a, e.DeviceID)
-		cancel()
-		if err != nil {
-			_, msg := settingsReadError(err)
-			writeError(w, http.StatusBadGateway, e.DeviceName+" could not be reached, so nothing was undone: "+msg)
-			return
-		}
-		live = append(live, roamingLive{ID: e.DeviceID, Name: e.DeviceName, Cfg: cfg})
+	err = scanRoamingRun(tx.QueryRow(ctx, `INSERT INTO roaming_profile_runs (kind,ssid,status,source_run_id,created_by,applied_by)
+		VALUES('undo',$1,'preparing',$2,$3,$3) RETURNING `+roamingRunColumns, source.SSID, source.ID, userID), &out.undo)
+	if err == nil {
+		err = tx.Commit(ctx)
 	}
-	run, status, msg := a.createRoamingUndo(ctx, key, user.ID, *source, live)
-	if status != 0 {
-		writeError(w, status, msg)
-		return
+	if err != nil {
+		return out, http.StatusInternalServerError, "could not start the undo"
 	}
-	go a.runRoamingRun(run.ID, user.ID)
-	writeJSON(w, http.StatusAccepted, run)
+	out.run = *source
+	return out, 0, ""
 }
 
-// createRoamingUndo builds the undo batches from the source run's backup and the live
-// configuration and stores them with a run that starts in the applying state.
-func (a *app) createRoamingUndo(ctx context.Context, key []byte, userID string, source roamingRun, live []roamingLive) (roamingRun, int, string) {
+// prepareRoamingUndo reads the changed access points, stores the undo batches and, on
+// success, runs them. An unreachable access point ends the run before anything changes.
+func (a *app) prepareRoamingUndo(undoID int64, key []byte, userID string, source roamingRun) {
+	ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
+	var devices []roamingDevice
+	for _, e := range source.Entries {
+		if e.Status == entryApplied {
+			devices = append(devices, roamingDevice{ID: e.DeviceID, Name: e.DeviceName})
+		}
+	}
+	live := a.readRoamingLiveAll(ctx, devices)
+	for _, l := range live {
+		if l.ReadErr != "" {
+			cancel()
+			a.failRoamingRun(undoID, l.Name+" could not be reached, so nothing was undone. "+l.ReadErr)
+			return
+		}
+	}
+	_, status, msg := a.completeRoamingUndo(ctx, key, userID, undoID, source, live)
+	cancel()
+	if status != 0 {
+		a.failRoamingRun(undoID, msg)
+		return
+	}
+	a.runRoamingRun(undoID, userID)
+}
+
+// completeRoamingUndo builds the undo batches from the source run's backup and the live
+// configuration, stores them, and moves the undo run from preparing to applying.
+func (a *app) completeRoamingUndo(ctx context.Context, key []byte, userID string, undoID int64, source roamingRun, live []roamingLive) (roamingRun, int, string) {
 	cfgs := map[string]uciConfig{}
 	for _, l := range live {
 		cfgs[l.ID] = l.Cfg
 	}
-	run := roamingRun{Kind: "undo", SSID: source.SSID, Status: "applying", MobilityDomain: source.MobilityDomain,
+	run := roamingRun{ID: undoID, Kind: "undo", SSID: source.SSID, Status: "applying", MobilityDomain: source.MobilityDomain,
 		SourceRunID: &source.ID, Entries: []roamingEntry{}, Warnings: []string{}}
 	type staged struct {
 		entry    int
@@ -652,10 +772,8 @@ func (a *app) createRoamingUndo(ctx context.Context, key []byte, userID string, 
 	}
 	entries, _ := json.Marshal(run.Entries)
 	warnings, _ := json.Marshal(run.Warnings)
-	err = scanRoamingRun(tx.QueryRow(ctx, `INSERT INTO roaming_profile_runs
-		(kind,ssid,status,mobility_domain,source_run_id,entries,warnings,created_by,applied_by,started_at)
-		VALUES('undo',$1,'applying',$2,$3,$4,$5,$6,$6,NOW()) RETURNING `+roamingRunColumns,
-		source.SSID, source.MobilityDomain, source.ID, entries, warnings, userID), &run)
+	err = scanRoamingRun(tx.QueryRow(ctx, `UPDATE roaming_profile_runs SET status='applying',mobility_domain=$2,entries=$3,warnings=$4,started_at=NOW()
+		WHERE id=$1 AND status='preparing' RETURNING `+roamingRunColumns, undoID, source.MobilityDomain, entries, warnings), &run)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return run, http.StatusConflict, "another roaming profile run is in progress"
