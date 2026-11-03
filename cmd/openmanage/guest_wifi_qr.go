@@ -91,7 +91,7 @@ func guestAccessPoints(cfg uciConfig) []guestAP {
 			continue
 		}
 		ap := guestAP{Section: parts[1], SSID: get("ssid"), Network: network, Radio: get("device"),
-			Hidden: get("hidden") == "1", Disabled: get("disabled") == "1"}
+			Hidden: uciTrue(get("hidden")), Disabled: uciTrue(get("disabled"))}
 		var reason string
 		ap.Security, ap.wifiType, reason = wifiSecurity(get("encryption"))
 		switch {
@@ -114,6 +114,15 @@ func guestAccessPoints(cfg uciConfig) []guestAP {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Section < out[j].Section })
 	return out
+}
+
+// uciTrue reads a UCI boolean the way OpenWrt does: 1, true, on, yes and enabled are true.
+func uciTrue(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "on", "yes", "enabled":
+		return true
+	}
+	return false
 }
 
 func wifiQREscape(s string) string {

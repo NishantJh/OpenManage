@@ -267,3 +267,11 @@ config wifi-iface 'gw0'
 		t.Fatalf("audit lacks ssid: %s", details)
 	}
 }
+
+func TestUCITrue(t *testing.T) {
+	for v, want := range map[string]bool{"1": true, "true": true, "on": true, "yes": true, "enabled": true, "0": false, "": false, "off": false, "no": false} {
+		if got := uciTrue(v); got != want {
+			t.Errorf("uciTrue(%q) = %v", v, got)
+		}
+	}
+}
