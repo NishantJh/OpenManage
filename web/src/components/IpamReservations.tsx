@@ -53,7 +53,7 @@ export default function IpamReservations({draft,routers,suggested,onChange,onClo
    <input aria-label="IP address" placeholder="IP address" value={draft.ip} onChange={e=>set({ip:e.target.value})}/>
    {suggested&&draft.ip!==suggested&&<button className="secondary" type="button" onClick={()=>set({ip:suggested})}>Use suggested {suggested}</button>}
    <input aria-label="Name (optional)" placeholder="Name (optional)" value={draft.name} onChange={e=>set({name:e.target.value})}/>
-   {draft.fromIP&&!draft.macs?<span className="muted">MAC taken from the device at {draft.fromIP}</span>:<input aria-label="MAC address" placeholder={draft.op==="edit"?"MAC (blank keeps current)":"MAC address"} value={draft.macs} onChange={e=>set({macs:e.target.value})}/>}
+   {draft.fromIP&&!draft.macs?<><span className="muted">MAC taken from the device at {draft.fromIP}</span>{error&&<button className="secondary" type="button" onClick={()=>set({fromIP:undefined})}>Type the MAC instead</button>}</>:<input aria-label="MAC address" placeholder={draft.op==="edit"?"MAC (blank keeps current)":"MAC address"} value={draft.macs} onChange={e=>set({macs:e.target.value})}/>}
   </div>}
   {draft.op==="remove"&&<p>Remove the reservation for <code>{draft.targetIP}</code>.</p>}
   <div className="tools"><button className="secondary" onClick={()=>void preview(false)} disabled={busy||(draft.op!=="remove"&&!draft.ip.trim())}>{busy&&!record?"Checking…":"Preview"}</button></div>

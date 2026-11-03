@@ -186,8 +186,18 @@ func TestReservationClientImpact(t *testing.T) {
 	if got := reservationClientImpact(reservationOpAdd, nil, same, obs); len(got) != 0 {
 		t.Fatalf("add same: %v", got)
 	}
-	if got := reservationClientImpact(reservationOpAdd, nil, cmove, nil); got != nil {
-		t.Fatalf("no observation: %v", got)
+	// Unknown live data fails safe, except for a pure rename.
+	for name, got := range map[string][]string{
+		"add":     reservationClientImpact(reservationOpAdd, nil, cmove, nil),
+		"remove":  reservationClientImpact(reservationOpRemove, printer, nil, nil),
+		"edit ip": reservationClientImpact(reservationOpEdit, printer, moved, nil),
+	} {
+		if len(got) != 1 || got[0] != reservationNoLiveDataReason {
+			t.Errorf("no observation, %s: %v", name, got)
+		}
+	}
+	if got := reservationClientImpact(reservationOpEdit, printer, renamed, nil); got != nil {
+		t.Fatalf("no observation, rename: %v", got)
 	}
 	for _, r := range reservationClientImpact(reservationOpRemove, printer, nil, obs) {
 		if strings.Contains(r, "aa:bb") {
@@ -358,5 +368,36 @@ func TestReservationAuditDetailsCarryNoNameOrFullMAC(t *testing.T) {
 	text := string(raw)
 	if strings.Contains(text, "aa:bb:cc:00:00:09") || strings.Contains(text, "name") || !strings.Contains(text, `"client_impact":true`) {
 		t.Fatalf("audit details = %s", text)
+	}
+}
+
+func TestResolveFromIPAcrossDevices(t *testing.T) {
+	subnets := reservationTestSubnets(t)
+	router := &ipamObservation{}
+	ap := &ipamObservation{Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:0c", IP: "192.168.1.70"}, {MAC: "aa:bb:cc:00:00:0d", IP: "192.168.1.71"}}}
+	other := &ipamObservation{Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:0e", IP: "192.168.1.71"}}}
+	req, _ := validateReservationRequest(dhcpReservationRequest{Op: "add", IP: "192.168.1.70", FromIP: "192.168.1.70"})
+	plan, perr := planReservation(req, nil, subnets, router, "om_aabbccddee", ap, other)
+	if perr != nil || !reflect.DeepEqual(plan.New.MACs, []string{"aa:bb:cc:00:00:0c"}) {
+		t.Fatalf("AP-only neighbour: %+v %v", plan, perr)
+	}
+	req, _ = validateReservationRequest(dhcpReservationRequest{Op: "add", IP: "192.168.1.71", FromIP: "192.168.1.71"})
+	if _, perr = planReservation(req, nil, subnets, router, "om_aabbccddee", ap, other); perr == nil || !strings.Contains(perr.Message, "more than one") {
+		t.Fatalf("conflicting MACs across devices: %v", perr)
+	}
+	// Without the router's own data the impact check cannot run, so the opt-in is required.
+	plan, perr = planReservation(req, nil, subnets, nil, "om_aabbccddee", ap)
+	if perr != nil || len(plan.ClientImpact) == 0 {
+		t.Fatalf("nil router observation: %+v %v", plan, perr)
+	}
+}
+
+func TestParseNetworkInterfaces(t *testing.T) {
+	cfg, err := parseNetworkInterfaces(`{"values":{"lan":{"proto":"static","ipaddr":["192.168.5.1/24","10.1.1.1/24"]},"wan":{"proto":"dhcp"},"loopback":{"proto":"static","ipaddr":"127.0.0.1","netmask":"255.0.0.0"}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subs := ipamSubnets(cfg); len(subs) != 2 || subs[0].CIDR != "192.168.5.0/24" {
+		t.Fatalf("subnets = %+v", subs)
 	}
 }

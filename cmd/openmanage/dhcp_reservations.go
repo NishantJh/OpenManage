@@ -24,6 +24,9 @@ const (
 	dhcpMaxMACs            = 4
 	dhcpHostsOutputLimit   = 64 * 1024
 	reservationSectionPref = "om_"
+
+	reservationNoLiveDataReason = "Live client data is not available (client tracking is off or has not polled since OpenManage started), so OpenManage cannot tell whether a connected device would be moved."
+	reservationLANChangedDetail = "the router's LAN settings changed since the preview; preview again"
 )
 
 var uciSectionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
@@ -156,21 +159,29 @@ func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationReque
 	return in, msg
 }
 
-// resolveMACsFromIP finds the MAC(s) live at an address in one router's observation.
-func resolveMACsFromIP(obs *ipamObservation, ip string) ([]string, *reservationPlanError) {
-	if obs == nil {
-		return nil, &reservationPlanError{Status: http.StatusConflict, Message: "no live lease data for this router yet; type the MAC address instead"}
-	}
+// resolveMACsFromIP finds the MAC live at an address in the router's observation and, since
+// an address may be seen only by an access point, in every other device's observation.
+func resolveMACsFromIP(ip string, observations ...*ipamObservation) ([]string, *reservationPlanError) {
 	set := map[string]bool{}
-	for _, l := range obs.Leases {
-		if l.IP == ip {
-			set[l.MAC] = true
+	seen := false
+	for _, obs := range observations {
+		if obs == nil {
+			continue
+		}
+		seen = true
+		for _, l := range obs.Leases {
+			if l.IP == ip {
+				set[l.MAC] = true
+			}
+		}
+		for _, n := range obs.Neigh {
+			if n.IP == ip {
+				set[n.MAC] = true
+			}
 		}
 	}
-	for _, n := range obs.Neigh {
-		if n.IP == ip {
-			set[n.MAC] = true
-		}
+	if !seen {
+		return nil, &reservationPlanError{Status: http.StatusConflict, Message: "no live lease data yet; type the MAC address instead"}
 	}
 	switch len(set) {
 	case 0:
@@ -228,11 +239,12 @@ func sameHostValues(a, b dhcpHostValues) bool {
 // reservationClientImpact lists, as fixed sentences naming addresses only, the ways a change
 // could move a connected client to another address when it renews.
 func reservationClientImpact(op string, old, nu *dhcpHostValues, obs *ipamObservation) []string {
-	if obs == nil {
-		return nil
-	}
 	if op == reservationOpEdit && old != nil && nu != nil && old.IP == nu.IP && sameStrings(old.MACs, nu.MACs) {
 		return nil // a rename moves nothing
+	}
+	if obs == nil {
+		// Unknown is not safe: without live data OpenManage cannot rule out moving a client.
+		return []string{reservationNoLiveDataReason}
 	}
 	liveIPs := map[string]map[string]bool{}  // mac -> ips
 	liveMACs := map[string]map[string]bool{} // ip -> macs
@@ -323,7 +335,7 @@ func findReservationTarget(hosts []dhcpHost, req dhcpReservationRequest) (*dhcpH
 
 // planReservation turns a validated request plus the live host list, the router's subnets and
 // its observation into a plan, or a refusal. newSection names the section an add creates.
-func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipamSubnet, obs *ipamObservation, newSection string) (reservationPlan, *reservationPlanError) {
+func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipamSubnet, obs *ipamObservation, newSection string, others ...*ipamObservation) (reservationPlan, *reservationPlanError) {
 	plan := reservationPlan{Op: req.Op}
 	if req.Op != reservationOpAdd {
 		target, perr := findReservationTarget(hosts, req)
@@ -343,7 +355,7 @@ func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipa
 		}
 		if req.FromIP != "" {
 			var perr *reservationPlanError
-			if macs, perr = resolveMACsFromIP(obs, req.FromIP); perr != nil {
+			if macs, perr = resolveMACsFromIP(req.FromIP, append([]*ipamObservation{obs}, others...)...); perr != nil {
 				return plan, perr
 			}
 		}
@@ -363,9 +375,6 @@ func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipa
 		if v, _ := ip4Uint(ip); subnet.hasPool && v >= subnet.poolLo && v <= subnet.poolHi {
 			plan.Warnings = append(plan.Warnings, "This address is inside the DHCP pool. dnsmasq honours the reservation, but it is a common source of confusion.")
 		}
-	}
-	if obs == nil {
-		plan.Warnings = append(plan.Warnings, "No live lease data for this router yet, so the effect on connected devices could not be checked.")
 	}
 	plan.ClientImpact = reservationClientImpact(req.Op, plan.Old, plan.New, obs)
 	return plan, nil
@@ -493,4 +502,36 @@ func reservationStale(hosts []dhcpHost, plan reservationPlan, listDigest string,
 		}
 	}
 	return true
+}
+
+// parseNetworkInterfaces adapts `ubus call uci get {"config":"network","type":"interface"}`
+// output to the uciConfig shape ipamSubnets reads (ipaddr as a string or a list).
+func parseNetworkInterfaces(output string) (uciConfig, error) {
+	var doc struct {
+		Values map[string]map[string]json.RawMessage `json:"values"`
+	}
+	if err := json.Unmarshal([]byte(output), &doc); err != nil {
+		return nil, fmt.Errorf("the device returned unreadable network settings")
+	}
+	cfg := uciConfig{}
+	for id, opts := range doc.Values {
+		if !uciSectionIDPattern.MatchString(id) {
+			continue
+		}
+		cfg["network."+id] = "interface"
+		for _, k := range []string{"proto", "netmask"} {
+			var v string
+			if json.Unmarshal(opts[k], &v) == nil {
+				cfg["network."+id+"."+k] = v
+			}
+		}
+		var one string
+		var many []string
+		if json.Unmarshal(opts["ipaddr"], &one) == nil {
+			cfg["network."+id+".ipaddr"] = one
+		} else if json.Unmarshal(opts["ipaddr"], &many) == nil {
+			cfg["network."+id+".ipaddr"] = strings.Join(many, "\n")
+		}
+	}
+	return cfg, nil
 }

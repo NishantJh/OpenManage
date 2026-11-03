@@ -30,10 +30,13 @@ type fakeRouter struct {
 	lieAfterApply bool
 	calls         []string
 	params        map[string]string
+	ifaces        map[string]map[string]any
 }
 
 func newFakeRouter() *fakeRouter {
-	return &fakeRouter{params: map[string]string{}, hosts: map[string]map[string]any{
+	return &fakeRouter{params: map[string]string{}, ifaces: map[string]map[string]any{
+		"lan": {".type": "interface", "proto": "static", "ipaddr": "192.168.1.1", "netmask": "255.255.255.0"},
+	}, hosts: map[string]map[string]any{
 		"cfg0a1b2c": {".type": "host", "name": "printer", "mac": "aa:bb:cc:00:00:01", "ip": "192.168.1.20"},
 	}}
 }
@@ -63,6 +66,7 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 	var p struct {
 		Section string         `json:"section"`
 		Name    string         `json:"name"`
+		Type    string         `json:"type"`
 		Values  map[string]any `json:"values"`
 	}
 	_ = json.Unmarshal(stdin, &p)
@@ -72,6 +76,10 @@ func (f *fakeRouter) handle(cmd string, stdin []byte) (string, uint32) {
 	case "session grant", "session destroy":
 		return "{}", 0
 	case "uci get":
+		if p.Type == "interface" {
+			out, _ := json.Marshal(map[string]any{"values": f.ifaces})
+			return string(out), 0
+		}
 		src := f.hosts
 		if f.applied && f.lieAfterApply {
 			src = f.backup
@@ -313,5 +321,38 @@ func TestReservationSnapshotFailureStopsEverything(t *testing.T) {
 	outcome, _ := runReservationOnDevice(reservationDeps{open: open, snapshot: func(bool) string { return "boom" }}, reservationRunKey, rm, "")
 	if outcome != "failed" || len(f.calls) != 0 {
 		t.Fatalf("%s %v", outcome, f.calls)
+	}
+}
+
+func TestReservationApplyRevalidatesLANSubnet(t *testing.T) {
+	plan := reservationPlan{Op: "add", Section: "om_0011223344", New: &dhcpHostValues{IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:09"}}}
+	run := func(f *fakeRouter) (string, string) {
+		digest := dhcpHostListDigest(reservationRunKey, readFake(t, f))
+		return runReservationOnDevice(reservationDeps{open: startFakeRouterSSH(t, f), snapshot: func(bool) string { return "" }}, reservationRunKey, plan, digest)
+	}
+	moved := newFakeRouter()
+	moved.ifaces["lan"]["ipaddr"] = "10.0.0.1"
+	outcome, detail := run(moved)
+	if outcome != "failed" || detail != reservationLANChangedDetail {
+		t.Fatalf("%s %s", outcome, detail)
+	}
+	for _, c := range moved.calls {
+		if c != "uci get" {
+			t.Fatalf("staged despite a changed LAN: %v", moved.calls)
+		}
+	}
+	listed := newFakeRouter() // ipaddr as a CIDR list, still containing the address
+	listed.ifaces["lan"]["ipaddr"] = []string{"192.168.1.1/24"}
+	delete(listed.ifaces["lan"], "netmask")
+	if outcome, detail = run(listed); outcome != "applied" {
+		t.Fatalf("list form: %s %s", outcome, detail)
+	}
+	routerAddr := newFakeRouter()
+	routerAddr.ifaces["lan"]["ipaddr"] = "192.168.1.30"
+	if outcome, _ = run(routerAddr); outcome != "failed" {
+		t.Fatalf("address became the router's: %s", outcome)
+	}
+	if outcome, detail = run(newFakeRouter()); outcome != "applied" {
+		t.Fatalf("unchanged: %s %s", outcome, detail)
 	}
 }

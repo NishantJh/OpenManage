@@ -260,6 +260,25 @@ func (c *ipamObservations) set(deviceID string, obs ipamObservation) {
 	c.byID[deviceID] = obs // slices are never modified after this point
 }
 
+// others returns every cached observation except one device's.
+func (c *ipamObservations) others(deviceID string) []*ipamObservation {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ids := make([]string, 0, len(c.byID))
+	for id := range c.byID {
+		if id != deviceID {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	out := make([]*ipamObservation, 0, len(ids))
+	for _, id := range ids {
+		o := c.byID[id]
+		out = append(out, &o)
+	}
+	return out
+}
+
 func (c *ipamObservations) get(deviceID string) (ipamObservation, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

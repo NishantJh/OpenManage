@@ -245,7 +245,7 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 	if o, ok := a.ipamObs.get(deviceID); ok {
 		obs = &o
 	}
-	plan, perr := planReservation(req, hosts, ipamSubnets(cfg), obs, newSection)
+	plan, perr := planReservation(req, hosts, ipamSubnets(cfg), obs, newSection, a.ipamObs.others(deviceID)...)
 	if perr != nil {
 		writeError(w, perr.Status, perr.Message)
 		return
@@ -519,6 +519,18 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 	if plan.New != nil {
 		if perr := checkReservationConflicts(hosts, plan.Section, *plan.New); perr != nil {
 			return "failed", perr.Message + "; nothing was applied"
+		}
+	}
+	if plan.New != nil {
+		// The LAN may have been re-addressed since the preview: revalidate the address.
+		ires := session.runWrite(opUCIGetInterfaces, map[string]string{"config": "network", "type": "interface"})
+		cfg, err := parseNetworkInterfaces(ires.Output)
+		ip, ok := strictIPv4(plan.New.IP)
+		if ires.Status != "ok" || err != nil || !ok {
+			return "failed", "could not read the router's LAN settings; nothing was applied"
+		}
+		if subnet, _ := reservationSubnet(ip, ipamSubnets(cfg)); subnet == nil {
+			return "failed", reservationLANChangedDetail
 		}
 	}
 	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})

@@ -96,8 +96,13 @@ var (
 	opUCIGet = ubusWriteOperation("uci_get", "Read value", `read -r p && ubus call uci get "$p"`)
 	// The DHCP reservation workflow (dhcp_reservations.go) adds a named section, deletes one,
 	// and reads the host list. They are write-class like the rest: parameters on stdin only.
-	opUCIAdd      = ubusWriteOperation("uci_add", "Stage new section", `read -r p && ubus call uci add "$p"`)
-	opUCIDelete   = ubusWriteOperation("uci_delete", "Stage section removal", `read -r p && ubus call uci delete "$p"`)
+	opUCIAdd           = ubusWriteOperation("uci_add", "Stage new section", `read -r p && ubus call uci add "$p"`)
+	opUCIDelete        = ubusWriteOperation("uci_delete", "Stage section removal", `read -r p && ubus call uci delete "$p"`)
+	opUCIGetInterfaces = func() operation {
+		op := ubusWriteOperation("uci_get_interfaces", "Read network interfaces", `read -r p && ubus call uci get "$p"`)
+		op.OutputLimit = dhcpHostsOutputLimit
+		return op
+	}()
 	opUCIGetHosts = func() operation {
 		op := ubusWriteOperation("uci_get_hosts", "Read DHCP reservations", `read -r p && ubus call uci get "$p"`)
 		op.OutputLimit = dhcpHostsOutputLimit
@@ -106,7 +111,7 @@ var (
 )
 
 // changeOperations lists every operation the workflow can run, for role checks.
-var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet, opUCIAdd, opUCIDelete, opUCIGetHosts}
+var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet, opUCIAdd, opUCIDelete, opUCIGetHosts, opUCIGetInterfaces}
 
 type configChangeRecord struct {
 	ID         int64      `json:"id"`
