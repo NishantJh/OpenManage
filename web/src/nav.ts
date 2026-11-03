@@ -9,7 +9,7 @@ export const pages=[
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Updates"},
  {path:"/firmware/advanced",key:"firmwareAdvanced",label:"Advanced"},
- {path:"/configuration",key:"configuration",label:"Wi-Fi sign-in"},
+ {path:"/configuration",key:"configuration",label:"Wi-Fi"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
  {path:"/devices/:id",key:"device",label:"Device"},

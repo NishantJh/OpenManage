@@ -17,15 +17,14 @@ export default function WifiRoaming(){
  }
  useEffect(()=>{void load()},[]);
  return <div className="table-card wifi-roaming">
-  <div className="table-meta"><span>Roaming check</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
-  <p className="field-help">For roaming, every access point and radio should offer the same network with the same security. This uses each device's latest saved snapshot and changes nothing.{report?.oldest_snapshot_at&&<> Oldest snapshot: {new Date(report.oldest_snapshot_at).toLocaleString()}.</>}</p>
+  <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
   {error&&<div className="error">{error}</div>}
   {report&&report.networks.length===0&&!loading&&<div className="notice">No Wi-Fi networks found yet. Take a snapshot of each access point first.</div>}
   {report?.devices_without_snapshot.length?<div className="notice">No snapshot yet for: {report.devices_without_snapshot.join(", ")}.</div>:null}
   {report?.networks.map(n=><div className="roaming-network" key={n.ssid}>
    <div className="roaming-head"><b>{n.ssid}</b>{n.uniform?<span className="status online"><CheckCircle2 size={14}/> Same everywhere</span>:<span className="status degraded"><AlertTriangle size={14}/> Differs</span>}</div>
    {n.issues.map(i=><div key={i.code} className={i.level==="problem"?"error":"notice"}>{i.level==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>} {i.text}</div>)}
-   <small>{n.members.map(m=>m.device_name+(m.band?" · "+(bandLabel[m.band]??m.band):"")+" · "+(m.encryption||"open")+(m.fast_roaming?" · 802.11r":"")).join("  |  ")}</small>
+   <details className="roaming-details"><summary>Per-access-point details (advanced)</summary><small>{n.members.map(m=>m.device_name+(m.band?" · "+(bandLabel[m.band]??m.band):"")+" · "+(m.encryption||"open")+(m.fast_roaming?" · 802.11r":"")).join("  |  ")}</small></details>
   </div>)}
  </div>;
 }

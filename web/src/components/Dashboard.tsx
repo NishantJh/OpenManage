@@ -37,7 +37,7 @@ const headings:Record<PageKey,[string,string]>={
  overview:["Home","What is running, and what needs you."],
  devices:["Devices","Every device OpenManage looks after."],
  floorplan:["Map","Where your access points and devices sit, room by room."],
- configuration:["Wi-Fi sign-in","Wi-Fi users and the access points that check them."],
+ configuration:["Wi-Fi","Check that phones can move between your access points. Optional sign-in with RADIUS is under Advanced."],
  monitoring:["Checks","Scheduled health checks and their history."],
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
@@ -83,7 +83,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="devices"&&!deviceRoute&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
   {page==="settings"&&!deviceRoute&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
- {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do your access points offer the same Wi-Fi, so phones can move between them? Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
+ {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
