@@ -428,7 +428,9 @@ docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mkdir -p /tmp/lab-aside &&
 lab_pkgdb_restore
 api PUT /api/firmware/settings '{"build_server_enabled":false}'
 api POST "/api/devices/$device_id/firmware-inventory"
-json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["user_installed"]==[] and m["custom_feeds"]==[] and m["board_name"]=="", m' < "$body"
+# Without /rom, opkg still marks hand-installed packages itself (none here), while apk cannot
+# tell image packages from added ones and keeps every world entry, so an upgrade never drops one.
+json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["custom_feeds"]==[] and m["board_name"]=="", m; assert (m["user_installed"]==[]) if m["package_manager"]=="opkg" else (len(m["user_installed"])>0), m["user_installed"]' < "$body"
 api GET "/api/devices/$device_id/firmware-inventory"
 json 'assert d["inventory"]["id"]!=int(sys.argv[1]), d' "$inventory_id" < "$body"
 echo "PASS: firmware test changes are undone on the router"
