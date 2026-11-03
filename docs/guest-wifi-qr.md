@@ -32,3 +32,37 @@ Anyone who scans the code gets the Wi-Fi password. The UI shows the code only af
 ## Dependency
 
 QR encoding uses `rsc.io/qr` v0.2.0 (BSD-3-Clause, no further dependencies). The SVG is rendered in `cmd/openmanage/guest_wifi_qr.go`: one path of unit squares, a four-module quiet zone, no text or external references. Rollback is removing the two routes; there is no migration and no data change.
+
+# Send to Telegram or Discord (Phase E2)
+
+An administrator or operator can send the QR for an existing guest network to a chat, one explicit action at a time. There are no bot commands, no listener, and no polling; OpenManage only makes one outbound HTTPS request per send.
+
+## Chat destinations
+
+Administrators manage destinations on the Wi-Fi page ("Chat destinations"). A destination is a Telegram bot token plus chat ID, or a Discord webhook URL, with a label of 1 to 60 characters. The credentials are stored as one AES-256-GCM sealed JSON blob in `chat_destinations.secret_ciphertext` (key: `OPENMANAGE_ENCRYPTION_KEY`; additional data bound to the destination id). They are write-only: no API returns them, and the UI clears the fields after saving. At most 20 destinations exist.
+
+Validation: Telegram token `^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$`; chat ID `^-?[0-9]{1,20}$` or `^@[A-Za-z0-9_]{5,32}$`; Discord webhook `https`, host exactly `discord.com` or `discordapp.com` (or the `ptb.` / `canary.` subdomain), path `/api/webhooks/<id>/<token>`, no port, userinfo, query, or fragment. Credentials are validated again after decryption, immediately before every send.
+
+## Sending
+
+`POST /api/devices/{id}/guest-wifi/{section}/send` with `destination_id`, `confirm_passphrase_leaves_network` (must be `true`, else 400) and `include_passphrase_text` (default false). The server renders a PNG (8 px per module, 4-module quiet zone) from the latest snapshot, as for the SVG, and posts it as a multipart upload. The caption is "Guest Wi-Fi: <SSID>. Scan to join."; the password is added as text only when `include_passphrase_text` is true. Discord messages disable mention parsing so an SSID cannot ping a channel.
+
+What leaves the network: the QR image (which contains the passphrase), the caption, and for Telegram the bot token (inside the request URL, as the Bot API requires). The chat service keeps the picture. Anyone in the chat can join the guest network.
+
+Network targets: `https://api.telegram.org` and the stored Discord webhook host (`discord.com` / `discordapp.com`), HTTPS port 443 only. The HTTP client has a 15 s timeout, uses the process proxy environment, verifies TLS, refuses every redirect, reads at most 64 KiB of the response and looks only at the status code.
+
+Errors returned to the browser are fixed strings ("the chat service rejected the message (HTTP 4xx)", "could not reach the chat service"). The response body, token, chat ID, and URL are never returned or logged.
+
+## Limits and audit
+
+At most 10 sends per user per hour (in memory; resets on restart), then 429 with `Retry-After`. Each attempt that passes validation counts.
+
+Every send writes a `guest_wifi.qr_sent` audit event: device, section, SSID, network, destination id, kind, label, whether the password text was included, and `result` (`sent` or `failed`). Never the passphrase, token, chat ID, or URL. If the message was sent but the audit insert fails, the API returns 500 saying so. Creating, changing, and deleting a destination audit `chat_destination.create|update|delete` with id, kind, and label only.
+
+## Roles
+
+Administrators and operators can send and can list destinations (id, kind, label, disabled; no credentials). Only administrators can add, change, disable, replace the credentials of, or delete a destination. Read-only users get 403 everywhere.
+
+## Migration and rollback
+
+`033_chat_destinations.sql` adds one table with `CREATE TABLE IF NOT EXISTS`. Older app versions never read it, so running an old and a new version against the same database is safe. Rollback is dropping the table (and the routes); stored destinations are lost and must be re-entered. The encryption key must stay the same, or stored destinations cannot be opened.

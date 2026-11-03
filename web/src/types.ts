@@ -75,3 +75,4 @@ export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"proble
 export type IpamFree={ip:string|null;reason?:string};
 export type IpamRouter={device_id:string;name:string;snapshot_captured_at:string|null;polled_at:string|null;has_leases:boolean};
 export type IpamView={subnets:IpamSubnet[];addresses:IpamAddress[];routers:IpamRouter[];conflicts:IpamConflict[];notes:string[]};
+export type ChatDestination={id:string;kind:"telegram"|"discord";label:string;disabled:boolean;created_at:string};
