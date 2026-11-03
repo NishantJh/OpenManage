@@ -212,9 +212,9 @@ Safety rules:
 
 Non-goals (v1): IPv6 planning, WAN or public address tracking, OpenManage running a DHCP server, writes to any external DNS resolver, VLAN and firewall planning (Section 10), and automatic address assignment.
 
-Phases (none started):
+Phases (I1 implemented, awaiting review; the rest not started):
 - I0: this design (docs only), reviewed by Nishant before code.
-- I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes.
+- I1: read-only subnets, address list, and source attribution from existing lease, host, and DNS data. Additive migration only if a table is needed for manual notes. **Implemented (in PR, awaiting review):** `GET /api/ipam` and the Addresses page, no migration; see [docs/ipam.md](docs/ipam.md).
 - I2: read-only conflict detection and free-address hint, with lab tests against a disposable OpenWrt container with real dnsmasq leases.
 - I2b: fixed-IP detection from the ARP/neighbour table and clash flags (read-only).
 - I3: add, edit, and remove reservations through the Section 3 workflow, with the client-impact opt-in and rollback test.

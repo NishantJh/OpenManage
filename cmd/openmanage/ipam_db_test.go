@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestListIPAMFromSnapshotAndPoll exercises the handler end to end against PostgreSQL: the
+// router's stored snapshot is decrypted for subnets and reservations, the in-memory poll adds
+// a lease, full MACs never appear, and read-only users get no hostnames.
+func TestListIPAMFromSnapshotAndPoll(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	router := ids["AP1"]
+	if _, err := a.db.Exec(ctx, `UPDATE devices SET dhcp_host=TRUE, role='router' WHERE id=$1`, router); err != nil {
+		t.Fatal(err)
+	}
+	export := `package network
+
+config interface 'lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+package dhcp
+
+config dhcp 'lan'
+	option interface 'lan'
+	option start '100'
+	option limit '50'
+
+config host
+	option name 'printer'
+	option mac 'aa:bb:cc:00:00:01'
+	option ip '192.168.1.20'
+`
+	key, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, err := sealSecret(key, []byte(export), configSnapshotAAD(router))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO config_snapshots(device_id,digest,size_bytes,option_count,ciphertext)
+		VALUES($1,'d',$2,1,$3)`, router, len(export), ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	a.ipamObs.set(router, ipamObservation{ObservedAt: time.Now(),
+		Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:02", IP: "192.168.1.120", Hostname: "laptop"}}})
+
+	get := func(role string) (ipamView, string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.listIPAM(rec, userRequest(http.MethodGet, "/api/ipam", "", role))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", role, rec.Code, rec.Body.String())
+		}
+		var v ipamView
+		if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v, rec.Body.String()
+	}
+
+	v, body := get("operator")
+	if len(v.Subnets) != 1 || v.Subnets[0].CIDR != "192.168.1.0/24" || v.Subnets[0].PoolStart != "192.168.1.100" || v.Subnets[0].PoolEnd != "192.168.1.149" {
+		t.Fatalf("subnets = %+v", v.Subnets)
+	}
+	byIP := map[string]ipamAddress{}
+	for _, addr := range v.Addresses {
+		byIP[addr.IP] = addr
+	}
+	if r := byIP["192.168.1.20"]; r.Hostname != "printer" || r.InPool || r.LastSeen != nil {
+		t.Fatalf("reservation row = %+v", r)
+	}
+	if r := byIP["192.168.1.120"]; r.Hostname != "laptop" || !r.InPool || r.LastSeen == nil {
+		t.Fatalf("lease row = %+v", r)
+	}
+	if _, ok := byIP["192.168.1.2"]; !ok {
+		t.Fatal("managed device address missing")
+	}
+	if strings.Contains(body, "00:00:01") || strings.Contains(body, "00:00:02") {
+		t.Fatal("full MAC in response")
+	}
+
+	ro, body := get("readonly")
+	for _, addr := range ro.Addresses {
+		if addr.Hostname != "" {
+			t.Fatalf("readonly sees hostname for %s", addr.IP)
+		}
+	}
+	if strings.Contains(body, "printer") || strings.Contains(body, "laptop") {
+		t.Fatal("hostname leaked to readonly")
+	}
+}
