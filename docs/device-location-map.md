@@ -117,3 +117,23 @@ Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any s
 - Channels: two APs on the same band with the same channel (5/6 GHz) or channels fewer than 5 apart (2.4 GHz), from snapshots; automatic channels are skipped. A warning when the pair also hears common clients, otherwise a note, since distant APs may reuse a channel.
 
 Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Setting suggestions only describe the setting; the Wi-Fi page points to the settings preview (the roaming profile, PR #196, is not on main yet). Physical suggestions have no controls.
+
+## Update: room stays (plan.md Section 12, R4)
+
+Read-only; it never contacts a device. Migration 038 adds `wifi_room_stays`: one row per period a tracked client was placed in one floor plan room (room ID, the room name when the stay opened, start, last seen, end; `ended_at` is null while open, and at most one stay per client is open). It is keyed by the hashed client ID like the other client tables, holds no MAC, and is removed with the client ("Clear client data") or after 30 days, in `pruneWifiClients` with the roaming history.
+
+**Derivation.** Once per monitoring tick, after the placements are updated, `updateRoomStays` reads each client's stored estimate (`est_device_id`, which already has the R3 hysteresis, falling back to the associated AP) and maps it to a room exactly as the map draws the dot: the room that holds the AP, one picked by the client ID when the AP is on a wall shared by two rooms, else the nearest room; an estimate whose AP is not on the plan falls back to the associated AP. Then, per client (`advanceStay`, pure):
+- No stay open: open one now.
+- Same room: refresh its last-seen time. Two APs in one room are one stay.
+- Different room: close the stay now and open the next at the same instant. Because the room comes from the held estimate, a flicker inside the 6 dB margin never splits a stay, and a real move shows up after the hold (two polls).
+- AP not on the plan, client hidden, or client cleared: close the stay.
+- Unseen for longer than `roomStayUnseenTimeout` (15 min, raised to three poll intervals when the poll interval is longer): close the stay at the last time the client was seen, not when the gap was noticed, so the gap is not counted. A client that disconnected for less than that (a phone asleep) keeps its stay. If the app itself was stopped for longer than the timeout, the old stay ends where it was last refreshed and a new one starts.
+A stay's start and end are therefore accurate to about one monitoring tick (15 s) plus the poll interval for the last-seen time.
+
+**API.** `GET /api/wifi/room-stays?from=&to=&client=` (RFC 3339 times; default last 24 h; at most 30 days). Any signed-in role can read it, like the floor plan and the client list. It returns `rooms` (per room: time, entries, distinct devices), `clients` (per device: label, masked MAC hint and hashed ID, total time and entries, and the per-room split; at most 200) and, with `client=<id>`, that device's `timeline` of stays, newest first, at most 500. Time is clipped to the range; an entry counts when the stay started inside it; an open stay counts up to now. Hidden clients are left out. No MAC is returned.
+
+**UI.** Under the floor plan, "Time in rooms": a range picker (24 h, 7 d, 30 d), a per-room summary, a per-device list and a per-device timeline.
+
+**Not measured.** A stay is the room of the best-hearing AP, so it inherits the placement caveats above: adjacent rooms and open plans are ambiguous.
+
+Home Assistant room counts built on the same placement are described in [home-assistant.md](home-assistant.md).

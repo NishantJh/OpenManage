@@ -162,3 +162,5 @@ Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS]
 - `PATCH /api/wifi-clients/{id}` — sets a label or hides a client. Admin or operator.
 - `DELETE /api/wifi-clients` — deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events` — association history (connect, roam, disconnect with RSSI), newest first.
+- `GET /api/wifi/room-stays?from=&to=&client=` — time spent per room and per device, entries, and (with `client`) one device's stay timeline, from the stored placement. Any signed-in role. Masked hints only. 30 days of history.
+- `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test` — opt-in Home Assistant MQTT room counts. Admin only. Credentials are write-only; the response only says whether they are set. See [home-assistant.md](home-assistant.md).

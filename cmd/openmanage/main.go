@@ -54,6 +54,10 @@ type app struct {
 	ipamObs ipamObservations
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
+	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
+	mqtt mqttPublisher
+	// ha remembers what was last published to Home Assistant, in memory only.
+	ha homeAssistantState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
 }
@@ -288,6 +292,10 @@ func main() {
 	mux.HandleFunc("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	mux.HandleFunc("DELETE /api/wifi-clients", a.clearWifiClients)
 	mux.HandleFunc("GET /api/wifi-client-events", a.listWifiClientEvents)
+	mux.HandleFunc("GET /api/wifi/room-stays", a.wifiRoomStays)
+	mux.HandleFunc("GET /api/home-assistant", a.getHomeAssistant)
+	mux.HandleFunc("PUT /api/home-assistant", a.putHomeAssistant)
+	mux.HandleFunc("POST /api/home-assistant/test", a.testHomeAssistant)
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
