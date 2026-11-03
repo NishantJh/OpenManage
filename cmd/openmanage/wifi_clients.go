@@ -37,15 +37,19 @@ const (
 	clientMaxPerInterface = 256
 	// hostapd prints a long block per client (capabilities, counters), so a busy AP needs far more
 	// than a few KB; the limit still bounds what a device can make us hold.
-	clientOutputLimit = 1 << 20
+	// The usteer table (usteerOutputCap) is printed first, so the limit adds it on top of the hostapd
+	// budget; otherwise a large table could make the whole poll, associated clients included, fail.
+	clientOutputLimit = 1<<20 + usteerOutputCap
 	pollErrorMax      = 120
 	noKeyPollError    = "no SSH key is stored. Set one up with the key icon on the Devices page"
 )
 
 // wifiClientsOperation reads the hostapd association tables, plus two small side tables
 // used only for naming devices: the DHCP lease file (MAC and hostname) and the IPv4
-// neighbour table (MAC and IP). Both are capped at 256 lines. The command is fixed: it
-// prints those, then lists the hostapd ubus objects and asks each for its clients.
+// neighbour table (MAC and IP). Both are capped at 256 lines. When usteer is installed, its
+// client table (every AP's signal for each client it hears) is added, capped at 512 KiB (usteerOutputCap); it
+// is read-only and absent otherwise. The command is fixed: it prints those, then lists the
+// hostapd ubus objects and asks each for its clients.
 var wifiClientsOperation = operation{
 	Name: "wifi_clients", Label: "Wi-Fi clients", Class: operationRead, Roles: readOnlyRoles,
 	Timeout: healthCheckTimeout, OutputLimit: clientOutputLimit, Audit: auditBestEffort,
@@ -53,6 +57,7 @@ var wifiClientsOperation = operation{
 		`echo "##leaseips"; awk 'NF>=3 {print $2, $3}' /tmp/dhcp.leases 2>/dev/null | head -n 256; ` +
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
+		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
 		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done`,
 }
 
@@ -147,7 +152,7 @@ func parseSideTables(preamble string) sideTables {
 	section := ""
 	for _, line := range strings.Split(preamble, "\n") {
 		switch line = strings.TrimSpace(line); line {
-		case "##leases", "##leaseips", "##hosts", "##neigh":
+		case "##leases", "##leaseips", "##hosts", "##neigh", "##usteer":
 			section = line
 			continue
 		}
@@ -312,6 +317,22 @@ type pollStatus struct {
 	OK       bool      `json:"ok"`
 	Error    string    `json:"error,omitempty"`
 	Clients  int       `json:"clients"`
+	// Usteer says whether the AP answered `ubus call usteer get_clients` (usteer is installed and
+	// running) and UsteerClients how many clients it heard on its own radios.
+	Usteer        bool `json:"usteer"`
+	UsteerClients int  `json:"usteer_clients"`
+	// UsteerTruncated says usteer answered but its table hit the output cap and was cut off,
+	// so it was skipped for this poll (placement falls back to the connected AP).
+	UsteerTruncated bool `json:"usteer_truncated,omitempty"`
+}
+
+func (t *pollTracker) setUsteer(id string, present, truncated bool, clients int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if s, ok := t.status[id]; ok {
+		s.Usteer, s.UsteerClients, s.UsteerTruncated = present, clients, truncated
+		t.status[id] = s
+	}
 }
 
 func (t *pollTracker) setStatus(id string, ok bool, errText string, clients int) {
@@ -370,6 +391,9 @@ func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 		}
 	}
 	runBounded(ctx, due, a.pollWifiClients)
+	if len(due) > 0 {
+		a.updatePlacements(ctx, every, time.Now())
+	}
 	a.pruneWifiClients(ctx)
 }
 
@@ -411,6 +435,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	} else {
 		a.clientPolls.setStatus(deviceID, false, "no Wi-Fi (hostapd) interfaces reported by this device", 0)
 	}
+	heard, usteerPresent, usteerTruncated := parseUsteerClients(leaseSection(result.Output))
 	a.clientIPs.set(deviceID, neigh)
 	pending := map[string]string{} // MAC -> IP for clients no DHCP host has named
 	for i := range clients {
@@ -424,7 +449,10 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	}
 	if err := a.applyClientPoll(ctx, deviceID, clients); err != nil {
 		log.Printf("client tracking could not store results for device %s", deviceID)
+	} else if err := a.applySignalPoll(ctx, deviceID, mergeSignalObs(clients, heard), time.Now()); err != nil {
+		log.Printf("client tracking could not store signals for device %s", deviceID)
 	}
+	a.clientPolls.setUsteer(deviceID, usteerPresent, usteerTruncated, len(heard))
 	a.applyLeaseNames(ctx, leases)
 	// Reverse DNS runs after the poll is stored, with its own budget, so a slow resolver
 	// can never cost a poll its results.
@@ -574,6 +602,7 @@ func (a *app) pruneWifiClients(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_state WHERE last_seen < NOW() - INTERVAL '24 hours'`)
+	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_signals WHERE observed_at < NOW() - INTERVAL '24 hours'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_events WHERE at < NOW() - INTERVAL '30 days'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_clients c WHERE c.label='' AND c.last_seen < NOW() - INTERVAL '30 days'
 		AND NOT EXISTS (SELECT 1 FROM wifi_client_state s WHERE s.client_key=c.client_key)`)
@@ -591,6 +620,11 @@ type wifiClientView struct {
 	Connected      bool       `json:"connected"`
 	ConnectedSince *time.Time `json:"connected_since,omitempty"`
 	LastSeen       time.Time  `json:"last_seen"`
+	// EstimatedDeviceID is the AP whose room the client is placed in: the strongest AP across
+	// all access points when usteer data exists, else DeviceID. Signals names devices only.
+	EstimatedDeviceID   string           `json:"estimated_device_id"`
+	PlacementConfidence string           `json:"placement_confidence"`
+	Signals             []wifiSignalView `json:"signals"`
 }
 
 // listWifiClients returns clients seen in the last 24 hours. A client counts as
@@ -616,7 +650,8 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.db.Query(r.Context(), `SELECT encode(c.client_key,'hex'), c.label, c.dhcp_name, c.mac_hint, c.hidden,
 			s.device_id::text, s.interface, s.signal_dbm,
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
-			s.connected_since, s.last_seen
+			s.connected_since, s.last_seen,
+			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only')
 		FROM wifi_client_state s
 		JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
@@ -631,7 +666,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var v wifiClientView
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
-			&v.Connected, &v.ConnectedSince, &v.LastSeen); err != nil {
+			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 			return
 		}
@@ -640,6 +675,17 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 		return
+	}
+	rows.Close()
+	signals, err := a.loadClientSignals(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
+		return
+	}
+	for i := range out {
+		if out[i].Signals = signals[out[i].ID]; out[i].Signals == nil {
+			out[i].Signals = []wifiSignalView{}
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
