@@ -20,12 +20,19 @@ const (
 	configBatchMaxItems    = 12
 	configBatchMaxGroups   = 4
 	configBatchMaxPackages = 128
+	// The roaming profile writes several options on every radio of an access point in one
+	// batch, so its batches may be larger than the ones the settings editor accepts.
+	roamingBatchMaxItems  = 48
+	roamingBatchMaxGroups = 8
 )
 
 type configBatchInput struct {
 	Setting        string `json:"setting"`
 	Value          string `json:"value"`
 	UnlockExisting bool   `json:"unlock_existing"`
+	// Remove deletes the option instead of setting it; Value must be empty. Only
+	// fields marked Removable accept it.
+	Remove bool `json:"remove,omitempty"`
 }
 
 type configBatchRequest struct {
@@ -40,6 +47,7 @@ type configBatchItem struct {
 	OldValue       string `json:"old_value"`
 	NewValue       string `json:"new_value"`
 	UnlockExisting bool   `json:"unlock_existing,omitempty"`
+	Remove         bool   `json:"remove,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -49,8 +57,12 @@ type configChangeBatch struct {
 }
 
 func validateConfigBatch(in configBatchRequest) (bool, string) {
-	if len(in.Changes) == 0 || len(in.Changes) > configBatchMaxItems {
-		return false, "a batch must contain between 1 and 12 settings"
+	return validateConfigBatchLimits(in, configBatchMaxItems, configBatchMaxGroups)
+}
+
+func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (bool, string) {
+	if len(in.Changes) == 0 || len(in.Changes) > maxItems {
+		return false, "a batch must contain between 1 and " + strconv.Itoa(maxItems) + " settings"
 	}
 	if len(in.BaseVersions) == 0 || len(in.BaseVersions) > configBatchMaxPackages {
 		return false, "refresh the settings page before previewing changes"
@@ -74,12 +86,19 @@ func validateConfigBatch(in configBatchRequest) (bool, string) {
 		if f.Risk == riskDisruptive {
 			needsDisruptionAck = true
 		}
-		if msg := f.validate(change.Value); msg != "" {
+		if change.Remove {
+			if !f.Removable || change.Value != "" {
+				return false, "this setting cannot be removed through this workflow"
+			}
+		} else if msg := f.validate(change.Value); msg != "" {
 			return false, msg
 		}
 	}
-	if len(groups) > configBatchMaxGroups {
-		return false, "a batch may update at most four UCI sections"
+	if len(groups) > maxGroups {
+		if maxGroups == configBatchMaxGroups {
+			return false, "a batch may update at most four UCI sections"
+		}
+		return false, "a batch may update at most " + strconv.Itoa(maxGroups) + " UCI sections"
 	}
 	if needsDisruptionAck && !in.AcknowledgeDisruption {
 		return false, "acknowledge that these changes may disrupt client or management connectivity"
@@ -207,32 +226,9 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "device settings changed since this page was loaded; refresh and review the current values")
 		return
 	}
-	items := make([]configBatchItem, 0, len(in.Changes))
-	for _, change := range in.Changes {
-		f, _ := settingsField(change.Setting)
-		oldValue, sectionExists := readSettingFromConfig(cfg, f)
-		if !sectionExists {
-			writeError(w, http.StatusConflict, "a selected setting is not available on this device")
-			return
-		}
-		if oldValue == change.Value {
-			writeError(w, http.StatusConflict, "one or more selected settings already have the requested value")
-			return
-		}
-		if !settingUnlockMatches(f, oldValue, change.UnlockExisting) {
-			writeError(w, http.StatusBadRequest, "unlock status does not match this setting's current value")
-			return
-		}
-		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: oldValue, NewValue: change.Value, UnlockExisting: change.UnlockExisting})
-	}
-	changesJSON, err := json.Marshal(items)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the settings preview")
-		return
-	}
-	versionsJSON, err := json.Marshal(in.BaseVersions)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid settings version tokens")
+	items, status, msg := buildConfigBatchItems(cfg, in.Changes)
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -242,26 +238,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	var record configChangeRecord
-	err = scanConfigChange(tx.QueryRow(ctx, `INSERT INTO config_changes
-		(device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,disruption_acknowledged)
-		VALUES($1,$2,'','', 'previewed',$3,$4,$5,$6) RETURNING `+configChangeColumns,
-		deviceID, configBatchSetting, user.ID, changesJSON, versionsJSON, needsDisruptionAck), &record)
-	if err == nil {
-		keys := make([]string, 0, len(items))
-		unlocked := make([]string, 0)
-		for _, item := range items {
-			keys = append(keys, item.Setting)
-			if item.UnlockExisting {
-				unlocked = append(unlocked, item.Setting)
-			}
-		}
-		sort.Strings(keys)
-		sort.Strings(unlocked)
-		err = insertAuditEvent(ctx, tx, user.ID, "device.config_batch.preview", "device", deviceID,
-			map[string]any{"change_id": record.ID, "settings": keys, "unlocked_settings": unlocked,
-				"count": len(keys), "disruption_acknowledged": needsDisruptionAck})
-	}
+	record, err := insertConfigBatchPreview(ctx, tx, user.ID, deviceID, items, in.BaseVersions, needsDisruptionAck)
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
@@ -270,6 +247,61 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsDisruptionAck})
+}
+
+// buildConfigBatchItems compares requested changes with the live configuration. A non-zero
+// status is the HTTP status for the returned message.
+func buildConfigBatchItems(cfg uciConfig, changes []configBatchInput) ([]configBatchItem, int, string) {
+	items := make([]configBatchItem, 0, len(changes))
+	for _, change := range changes {
+		f, _ := settingsField(change.Setting)
+		oldValue, sectionExists := readSettingFromConfig(cfg, f)
+		if !sectionExists {
+			return nil, http.StatusConflict, "a selected setting is not available on this device"
+		}
+		if oldValue == change.Value {
+			return nil, http.StatusConflict, "one or more selected settings already have the requested value"
+		}
+		if !settingUnlockMatches(f, oldValue, change.UnlockExisting) {
+			return nil, http.StatusBadRequest, "unlock status does not match this setting's current value"
+		}
+		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: oldValue, NewValue: change.Value, UnlockExisting: change.UnlockExisting, Remove: change.Remove})
+	}
+	return items, 0, ""
+}
+
+// insertConfigBatchPreview stores one previewed batch and its audit event in tx.
+func insertConfigBatchPreview(ctx context.Context, tx pgx.Tx, userID, deviceID string, items []configBatchItem, versions map[string]string, ack bool) (configChangeRecord, error) {
+	var record configChangeRecord
+	changesJSON, err := json.Marshal(items)
+	if err != nil {
+		return record, err
+	}
+	versionsJSON, err := json.Marshal(versions)
+	if err != nil {
+		return record, err
+	}
+	err = scanConfigChange(tx.QueryRow(ctx, `INSERT INTO config_changes
+		(device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,disruption_acknowledged)
+		VALUES($1,$2,'','', 'previewed',$3,$4,$5,$6) RETURNING `+configChangeColumns,
+		deviceID, configBatchSetting, userID, changesJSON, versionsJSON, ack), &record)
+	if err != nil {
+		return record, err
+	}
+	keys := make([]string, 0, len(items))
+	unlocked := make([]string, 0)
+	for _, item := range items {
+		keys = append(keys, item.Setting)
+		if item.UnlockExisting {
+			unlocked = append(unlocked, item.Setting)
+		}
+	}
+	sort.Strings(keys)
+	sort.Strings(unlocked)
+	err = insertAuditEvent(ctx, tx, userID, "device.config_batch.preview", "device", deviceID,
+		map[string]any{"change_id": record.ID, "settings": keys, "unlocked_settings": unlocked,
+			"count": len(keys), "disruption_acknowledged": ack})
+	return record, err
 }
 
 func scanConfigChangeBatch(row pgx.Row, out *configChangeBatch, versions *map[string]string) error {
@@ -347,13 +379,24 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	ctx := r.Context()
-	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, user.ID)
+	batch, status, msg := a.executeConfigChangeBatch(r.Context(), deviceID, changeID, user.ID)
 	if status != 0 {
 		writeError(w, status, msg)
 		return
 	}
-	outcome, detail := a.runConfigChangeBatch(ctx, batch, versions, user.ID)
+	writeJSON(w, http.StatusOK, batch)
+}
+
+// executeConfigChangeBatch claims a previewed batch, applies it with the rollback timer,
+// and records the outcome and its audit event. A non-zero status is an HTTP status with a
+// message; otherwise the returned batch holds the final record (which may be failed or
+// rolled back: those are outcomes, not errors).
+func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, int, string) {
+	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, userID)
+	if status != 0 {
+		return batch, status, msg
+	}
+	outcome, detail := a.runConfigChangeBatch(ctx, batch, versions, userID)
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(saveCtx)
@@ -373,7 +416,7 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			}
 			sort.Strings(keys)
 			sort.Strings(unlocked)
-			err = insertAuditEvent(saveCtx, tx, user.ID, "device.config_batch."+outcome, "device", deviceID,
+			err = insertAuditEvent(saveCtx, tx, userID, "device.config_batch."+outcome, "device", deviceID,
 				map[string]any{"change_id": batch.ID, "settings": keys, "unlocked_settings": unlocked, "detail": detail,
 					"disruption_acknowledged": batch.DisruptionAcknowledged})
 		}
@@ -385,10 +428,9 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "the settings batch finished as "+outcome+" but could not be recorded")
-		return
+		return batch, http.StatusInternalServerError, "the settings batch finished as " + outcome + " but could not be recorded"
 	}
-	writeJSON(w, http.StatusOK, batch)
+	return batch, 0, ""
 }
 
 func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, map[string]string, int, string) {
@@ -454,7 +496,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	if err = json.Unmarshal(rawChanges, &batch.Changes); err == nil {
 		err = json.Unmarshal(rawVersions, &versions)
 	}
-	if err != nil || len(batch.Changes) == 0 || len(batch.Changes) > configBatchMaxItems {
+	if err != nil || len(batch.Changes) == 0 || len(batch.Changes) > roamingBatchMaxItems {
 		return batch, nil, http.StatusInternalServerError, "could not read the settings batch"
 	}
 	batch.Label = "Settings batch"
@@ -492,7 +534,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 		if !settingUnlockMatches(f, item.OldValue, item.UnlockExisting) {
 			return "failed", "setting unlock state did not match its preview; nothing was applied"
 		}
-		if msg := f.validate(item.NewValue); msg != "" {
+		if item.Remove {
+			if !f.Removable || item.NewValue != "" || item.OldValue == "" {
+				return "failed", "a setting can no longer be removed; nothing was applied"
+			}
+		} else if msg := f.validate(item.NewValue); msg != "" {
 			return "failed", "a setting no longer passes validation; nothing was applied"
 		}
 		fields[i] = f
@@ -522,6 +568,12 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	for _, change := range batchSetGroups(fields, batch.Changes) {
 		if res = session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcSession.ID, "config": change.Config,
 			"section": change.Section, "values": change.Values}); res.Status != "ok" {
+			return "failed", "could not stage the selected settings"
+		}
+	}
+	for _, removal := range batchRemovals(fields, batch.Changes) {
+		if res = session.runWrite(opUCIDelete, map[string]any{"ubus_rpc_session": rpcSession.ID, "config": removal.Config,
+			"section": removal.Section, "option": removal.Option}); res.Status != "ok" {
 			return "failed", "could not stage the selected settings"
 		}
 	}
@@ -599,6 +651,9 @@ func batchGrantObjects(fields []settingField) [][]string {
 func batchSetGroups(fields []settingField, changes []configBatchItem) []batchUCISet {
 	groups := map[string]*batchUCISet{}
 	for i, f := range fields {
+		if changes[i].Remove {
+			continue
+		}
 		groupKey := f.Config + "\x00" + f.Section
 		group := groups[groupKey]
 		if group == nil {
@@ -620,5 +675,30 @@ func batchSetGroups(fields []settingField, changes []configBatchItem) []batchUCI
 	for _, key := range keys {
 		out = append(out, *groups[key])
 	}
+	return out
+}
+
+type batchUCIRemoval struct {
+	Config  string
+	Section string
+	Option  string
+}
+
+// batchRemovals lists the options a batch deletes. rpcd's uci delete takes one option name
+// and fails when the option is absent, which is why a removal is only accepted for an
+// option that was present at preview and is rechecked before applying.
+func batchRemovals(fields []settingField, changes []configBatchItem) []batchUCIRemoval {
+	var out []batchUCIRemoval
+	for i, f := range fields {
+		if changes[i].Remove {
+			out = append(out, batchUCIRemoval{Config: f.Config, Section: f.Section, Option: f.Option})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Section != out[j].Section {
+			return out[i].Section < out[j].Section
+		}
+		return out[i].Option < out[j].Option
+	})
 	return out
 }

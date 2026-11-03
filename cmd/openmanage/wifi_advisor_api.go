@@ -114,8 +114,10 @@ func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput
 
 	// Channels come from the stored snapshots. Without the encryption key, or with an
 	// undecryptable snapshot, that one rule is skipped rather than failing the advisor.
-	if devices, key, _, msg := a.loadRoamingDevices(ctx); msg == "" {
-		in.Radios = advisorRadios(devices, key)
+	if key, err := encryptionKey(); err == nil {
+		if devices, status, _ := a.loadRoamingDevices(ctx, key); status == 0 {
+			in.Radios = advisorRadios(devices, key)
+		}
 	}
 	return in, nil
 }

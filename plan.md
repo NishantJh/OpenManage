@@ -227,14 +227,14 @@ Decisions (Nishant, 2026-11-03):
 3. The free-address hint searches only outside the DHCP pool for now.
 4. Revealing an unmasked MAC is admin only, and each reveal is audited. Operators and read-only users see masked MACs.
 
-### 12. Wi-Fi roaming profile and multi-AP client placement — planned (requested by Nishant 2026-11-03)
+### 12. Wi-Fi roaming profile and multi-AP client placement — R1 implemented, awaiting review (requested by Nishant 2026-11-03)
 
 Goal: better roaming between the APs, and a floor plan that places clients by how strongly every AP hears them, not only by which AP they are connected to. Design notes and sources: [docs/device-location-map.md](docs/device-location-map.md). Sources: the OpenWrt 24.10 `hostapd.sh` (UCI options and defaults), the openwrt/usteer and DAWN source, the hostapd ubus patch, and forum guidance. Ideas from NishantJh/RuView (MIT) are used without its code.
 
 Why placement is weak today: hostapd `get_clients` only lists clients connected to that AP, so each client has one signal reading, and its room is the room of its AP. The other APs' view of the client is never collected.
 
 Phases:
-- R1, roaming profile (UCI write, all APs):
+- R1, roaming profile (UCI write, all APs) — implemented, awaiting review; see [docs/roaming-profile.md](docs/roaming-profile.md). The usteer steering level is not built. Installing a fuller wpad package is a separate staged phase, R1b (staged download, free-space check, atomic swap with automatic fallback to the old package):
   - Typed profile options: `ieee80211r` with an explicit, identical `mobility_domain`, `ft_over_ds 0`, `ft_psk_generate_local 1` for PSK networks, `ieee80211k`, and `bss_transition` (802.11v; there is no `ieee80211v` option).
   - Profile levels: the safe default is only these; the stronger level adds usteer steering thresholds. AP-side minimum-signal kicks (`rssi_reject_assoc_rssi`) are not offered, because sources report sticky clients and reconnect loops.
   - Flow: one combined preview for all APs and one tickbox for the brief Wi-Fi reconnect. A backup of every option the profile changes is taken first, and one "Undo roaming profile" button restores it.

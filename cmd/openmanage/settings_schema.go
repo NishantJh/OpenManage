@@ -55,10 +55,16 @@ type settingField struct {
 	// readable or writable. It stops a field from silently landing on another section type.
 	SectionType string    `json:"-"`
 	Risk        riskClass `json:"risk"`
-	Help        string    `json:"help"`
-	Config      string    `json:"config"`
-	Section     string    `json:"section"`
-	Option      string    `json:"option"`
+	// Removable means a batch may delete the option (restore "absent"), not only set it.
+	// Only the roaming-profile options are removable, so an undo can restore a missing value.
+	Removable bool `json:"-"`
+	// PlainOption exempts a field from the secret-name heuristic when its name merely
+	// contains a trigger word (ft_psk_generate_local is a flag, not a passphrase).
+	PlainOption bool   `json:"-"`
+	Help        string `json:"help"`
+	Config      string `json:"config"`
+	Section     string `json:"section"`
+	Option      string `json:"option"`
 	// validate returns a problem, or "" when the value is acceptable. It is not
 	// serialized; the browser only sees the metadata above.
 	validate func(string) string
@@ -306,7 +312,8 @@ func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
 // fields stay locked pending encrypted changeset storage, while management-path
 // fields need a separate typed-confirmation and reachability workflow.
 func batchEditableField(f settingField) bool {
-	if f.validate == nil || f.Secret || f.Risk == riskManagement || secretOption.MatchString(f.Option) || secretOption.MatchString(f.Key) {
+	looksSecret := !f.PlainOption && (secretOption.MatchString(f.Option) || secretOption.MatchString(f.Key))
+	if f.validate == nil || f.Secret || f.Risk == riskManagement || looksSecret {
 		return false
 	}
 	switch f.Kind {
@@ -334,7 +341,7 @@ func settingsField(key string) (settingField, bool) {
 // Wi-Fi settings belong to named or anonymous sections that differ per device, so the
 // fields are built from the section name instead of a fixed list. The section's
 // existence and type are checked against the live configuration before any write.
-var wirelessKeyPattern = regexp.MustCompile(`^wireless\.(@?[A-Za-z0-9_-]{1,48}(?:\[[0-9]{1,3}\])?)\.([a-z_]{1,24})$`)
+var wirelessKeyPattern = regexp.MustCompile(`^wireless\.(@?[A-Za-z0-9_-]{1,48}(?:\[[0-9]{1,3}\])?)\.([a-z0-9_]{1,24})$`)
 
 func wirelessFieldByKey(key string) (settingField, bool) {
 	m := wirelessKeyPattern.FindStringSubmatch(key)
@@ -363,11 +370,62 @@ func wirelessField(section, option string) (settingField, bool) {
 	case "htmode":
 		f = enumField(key, "HT mode", "wireless", section, option, riskDisruptive, "802.11 mode of the radio.", "HT20", "HT40", "VHT20", "VHT40", "VHT80", "HE20", "HE40", "HE80")
 		f.SectionType = "wifi-device"
+	case "ieee80211r", "ieee80211k", "bss_transition", "ft_over_ds", "ft_psk_generate_local":
+		f = roamingBoolField(key, option, section)
+	case "mobility_domain":
+		f = field(key, "Mobility domain", "wireless", section, option, kindString, riskDisruptive,
+			"Four hexadecimal characters; must be identical on every access point offering the network.", func(v string) string {
+				if !mobilityDomainPattern.MatchString(v) {
+					return "mobility domain must be exactly four hexadecimal characters"
+				}
+				return ""
+			})
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "reassociation_deadline":
+		f = intField(key, "Reassociation deadline", "wireless", section, option, 1000, 65535, riskDisruptive, "Fast-roaming reassociation window in time units (1000 is the default).")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
 	default:
 		return settingField{}, false
 	}
 	f.Group = section
 	return f, true
+}
+
+var mobilityDomainPattern = regexp.MustCompile(`^[0-9a-fA-F]{4}$`)
+
+var roamingBoolLabels = map[string]string{
+	"ieee80211r": "Fast roaming (802.11r)", "ieee80211k": "Neighbour reports (802.11k)",
+	"bss_transition": "Network steering (802.11v)", "ft_over_ds": "Fast roaming over the distribution system",
+	"ft_psk_generate_local": "Derive fast-roaming keys locally",
+}
+
+// roamingBoolField is a UCI boolean on a wifi-iface. It accepts UCI's own spellings so an
+// original value such as "true" can be restored exactly by an undo.
+func roamingBoolField(key, option, section string) settingField {
+	label := roamingBoolLabels[option]
+	f := field(key, label, "wireless", section, option, kindBool, riskDisruptive, label+".", func(v string) string {
+		if _, ok := uciBoolValue(v); !ok {
+			return label + " must be 0 or 1"
+		}
+		return ""
+	})
+	f.SectionType = "wifi-iface"
+	f.Removable = true
+	f.PlainOption = option == "ft_psk_generate_local"
+	return f
+}
+
+// uciBoolValue parses UCI boolean spellings.
+func uciBoolValue(v string) (bool, bool) {
+	switch strings.ToLower(v) {
+	case "1", "true", "on", "yes", "enabled":
+		return true, true
+	case "0", "false", "off", "no", "disabled":
+		return false, true
+	}
+	return false, false
 }
 
 // wirelessFields lists the Wi-Fi fields present on one device: radio settings for every
