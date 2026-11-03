@@ -1,6 +1,6 @@
-# Addresses (read-only IPAM, phases I1, I2, I2b)
+# Addresses (IPAM, phases I1, I2, I2b, I3)
 
-The Addresses page (Devices section, `GET /api/ipam`) lists subnets and IPv4 addresses, says which source knows each one, flags conflicts and can suggest a free address. It only reads. Nothing is written to a device or to the database, no device is contacted by the request, and no audit event is recorded for a view. Roadmap and later phases: plan.md Section 11.
+The Addresses page (Devices section, `GET /api/ipam`) lists subnets and IPv4 addresses, says which source knows each one, flags conflicts and can suggest a free address. Viewing only reads: nothing is written to a device or to the database, no device is contacted by the request, and no audit event is recorded for a view. Administrators can also add, edit and remove DHCP reservations (see Reservations, phase I3). Roadmap and later phases: plan.md Section 11.
 
 ## Data sources
 
@@ -44,6 +44,26 @@ This is a heuristic. A client whose lease has expired but is still in the neighb
 
 Admin, operator and read-only users can view. Full MACs never leave the server and there is no reveal action. Hostnames come from clients, so read-only users do not receive them. The endpoint needs `OPENMANAGE_ENCRYPTION_KEY` to decrypt snapshots. MACs, hostnames and snapshot text are not logged.
 
+## Reservations (I3)
+
+Administrators can add, edit and remove reservations from the Addresses page ("Reserve this address" on a lease or neighbour row, "Edit reservation" and "Remove reservation" on a reservation row, and an "Add reservation" form with the free-address hint). Nothing is automatic: every change is started by a person and goes through the Section 3 workflow. API: docs/api.md. Only the router marked as the DHCP host can be targeted.
+
+**Workflow.** Preview reads the router (`ubus call uci get {"config":"dhcp","type":"host"}` for the real section ids and values, and a configuration export for its LAN subnets), validates, and stores a preview (valid 10 minutes). Apply takes a baseline snapshot, re-reads the host list, stages the change, runs `uci apply` with a 60-second rollback, reads the list back over a fresh SSH session, and only then confirms; any mismatch, or a failure to reconnect, rolls back. A follow-up snapshot is taken after a successful apply. Reservation applies share the one-applying-change-per-device lock with other configuration changes and wait for restores, firmware and package jobs.
+
+**Section identity.** Sections are addressed by their real UCI id, never `@host[n]`. New reservations are named sections `om_` plus 10 random lower-case hex digits, created with `ubus call uci add` (`name` and `values` supplied). Edit uses `uci set` on that id with only `name`, `ip` and `mac` (MACs joined by spaces); remove uses `uci delete`. The rpcd session is granted the `dhcp` package only. Snapshots show anonymous sections positionally, so the UI names a reservation to edit or remove by its address (`target_ip`) and the server resolves the live id; if zero or several sections match it refuses. Anonymous ids (`cfg...`) can change if an earlier section is deleted elsewhere; the stale check then refuses.
+
+**Stale previews.** The preview stores the target section's exact old values (an add stores a keyed digest of the whole host list). Apply re-reads and refuses, with nothing staged, if the section differs (or, for an add, the list differs) or a duplicate address or MAC has appeared.
+
+**Validation (preview and apply).** Name optional, a plain hostname; 1-4 distinct valid MACs; the address must be an IPv4 literal inside one of the router's static LAN subnets and not the network, broadcast or router address; the address and every MAC must not belong to another host section (409). An address inside the DHCP pool is allowed with a warning. A rename that keeps the address and MACs is allowed. `from_ip` takes the MAC from the router's live lease and neighbour data and is refused when no device or several devices are seen there (or when there is no live data yet).
+
+**Client-impact opt-in.** From the router's live data the preview lists a reason (addresses only) when: the reserved MAC of an edited or removed reservation is live (it may get another address at renewal); the new address is currently used by a MAC outside the reservation; or a reserved MAC is live at a different address. A pure rename has no impact. If there is any, the preview is refused with `client_impact_ack_required` until it is requested with `acknowledge_client_impact`, the UI shows the reasons and an unticked box, and apply refuses a stored preview that was not acknowledged. Without live data a warning says the effect could not be checked. Nothing disconnects a client and no SSID or passphrase is touched.
+
+**Storage and privacy.** Rows reuse `config_changes` (setting `dhcp.reservation`) with the typed operation in the `reservation_change` column (migration 032). Names and full MACs live only in one AES-GCM sealed blob bound to the device; the JSON beside it has section id, IPs, masked MAC hints and reasons. Responses show masked MAC hints only (admin only endpoints). Audit events `device.dhcp_reservation.preview` and `.applied`, `.rolled_back`, `.failed` (the last three in the same transaction as the status update) carry change id, operation, section id, address, masked MAC hints and the impact flags: never a hostname or full MAC. Names and MACs are not logged. Reservations are not turned into other automatic changes (I3b is separate).
+
+**Migration 032 (compatibility and rollback).** It adds one nullable JSONB column, `config_changes.reservation_change`, with `IF NOT EXISTS`, so it is restart-safe and re-runnable. An older app version ignores the column: it lists these rows in the single-setting change history with blank values, refuses to apply them (the setting is unknown, and the row is not touched), and its settings-batch code never selects them because it filters on `batch_changes`. Rolling back the app needs no schema change; dropping the column would only lose reservation previews and history (names and MACs there are sealed), never anything on a device. A reservation already applied stays in the router's UCI, and `om_` sections appear in later snapshots like any other host entry.
+
+**Not covered.** The lab test and the fake-router unit tests prove the sequencing; `ubus call uci add` with `name` and `values` and the list-versus-string `mac` handling are checked against rpcd semantics but not yet on a real device or the lab image.
+
 ## Non-goals in this phase
 
-No reservation edits, notes or automatic changes (I3 onward), no IPv6, no WAN addresses, no database table.
+No notes or automatic changes (I3b, I4), no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.

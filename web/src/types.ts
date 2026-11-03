@@ -70,8 +70,10 @@ export type GuestWifiAP={section:string;ssid:string;network:string;radio:string;
 export type GuestWifiList={networks:GuestWifiAP[];snapshot_captured_at:string|null;note?:string};
 
 export type IpamSubnet={device_id:string;device_name:string;interface:string;router_address:string;cidr:string;pool_start?:string;pool_end?:string};
-export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;fixed_ip:boolean};
+export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;fixed_ip:boolean;reservation_device_id?:string};
 export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[]};
+export type DhcpHostView={name:string;ip:string;mac_hints:string[]};
+export type DhcpReservationRecord={id:number;device_id:string;op:"add"|"edit"|"remove";section:string;status:string;detail:string;created_at:string;expires_at:string;finished_at:string|null;old:DhcpHostView|null;new:DhcpHostView|null;warnings:string[];client_impact:string[];client_impact_acknowledged:boolean};
 export type IpamFree={ip:string|null;reason?:string};
 export type IpamRouter={device_id:string;name:string;snapshot_captured_at:string|null;polled_at:string|null;has_leases:boolean};
 export type IpamView={subnets:IpamSubnet[];addresses:IpamAddress[];routers:IpamRouter[];conflicts:IpamConflict[];notes:string[]};
