@@ -1,5 +1,7 @@
 # OpenManage
 
+> **Disclaimer:** OpenManage was built with AI assistance under human supervision. It has been tested on one real setup: an OpenWrt main router and three OpenWrt access points, each on different hardware. Other hardware and network layouts may behave differently, so test carefully before relying on it.
+
 **A lightweight, self-hosted control plane for OpenWrt devices.** Manage several routers and access points from one web interface: add devices, check their health, back up and edit their settings, see Wi-Fi clients on a floor plan, and plan firmware upgrades. It is a smaller, single-app alternative to heavier OpenWISP-style deployments: one Go binary, PostgreSQL, and a React interface.
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
