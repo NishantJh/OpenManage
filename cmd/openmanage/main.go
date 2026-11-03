@@ -49,6 +49,9 @@ type app struct {
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
 	// an AP can be looked up in DNS even though that AP never saw its address.
 	clientIPs leaseCache
+	// ipamObs holds each device's latest lease and neighbour observations for the address
+	// list. In memory only: empty after a restart until the next client poll.
+	ipamObs ipamObservations
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
@@ -235,6 +238,10 @@ func main() {
 	mux.HandleFunc("GET /api/config-settings", a.listWritableSettings)
 	mux.HandleFunc("GET /api/config-schema", a.getConfigSchema)
 	mux.HandleFunc("GET /api/wifi/roaming-check", a.roamingCheck)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
+	mux.HandleFunc("GET /api/ipam", a.listIPAM)
+	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)
 	mux.HandleFunc("GET /api/devices/{id}/config-changes", a.listConfigChanges)
 	mux.HandleFunc("POST /api/devices/{id}/config-changes", a.previewConfigChange)

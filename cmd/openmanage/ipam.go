@@ -1,0 +1,607 @@
+package main
+
+import (
+	"encoding/binary"
+	"net"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Read-only IPAM (plan.md Section 11, phase I1). Everything here is derived from data
+// OpenManage already holds: the latest configuration snapshot of each DHCP host (subnets,
+// DHCP pools, static reservations) and the lease and neighbour tables the client poll already
+// reads. Nothing contacts a device and nothing is written. See docs/ipam.md.
+
+const (
+	defaultPoolStart = 100
+	defaultPoolLimit = 150
+	ipamObsMax       = 256 // per table, matching the cap on the device-side command
+)
+
+// Address source labels, in the order they are listed on a row.
+const (
+	ipamSourceLease       = "lease"
+	ipamSourceReservation = "reservation"
+	ipamSourceNeighbour   = "neighbour"
+	ipamSourceManaged     = "managed_device"
+)
+
+var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged}
+
+// ipamSubnet is one static IPv4 network on a router, with its DHCP pool when it has one.
+type ipamSubnet struct {
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Interface  string `json:"interface"`
+	Router     string `json:"router_address"`
+	CIDR       string `json:"cidr"`
+	PoolStart  string `json:"pool_start,omitempty"`
+	PoolEnd    string `json:"pool_end,omitempty"`
+
+	network        *net.IPNet
+	poolLo, poolHi uint32
+	hasPool        bool
+}
+
+// ipamReservation is a static DHCP host entry (uci dhcp section of type "host").
+type ipamReservation struct {
+	Section string // UCI section id, kept for later phases
+	Name    string
+	MACs    []string // normalised
+	IP      string   // IPv4 literal, empty when the entry has none ("ignore" or unset)
+}
+
+func ip4Uint(ip net.IP) (uint32, bool) {
+	v4 := ip.To4()
+	if v4 == nil {
+		return 0, false
+	}
+	return binary.BigEndian.Uint32(v4), true
+}
+
+func uintIP(v uint32) net.IP {
+	ip := make(net.IP, 4)
+	binary.BigEndian.PutUint32(ip, v)
+	return ip
+}
+
+// uciSections returns the section ids of the given package whose type matches, sorted so the
+// output is deterministic.
+func uciSections(cfg uciConfig, pkg, typ string) []string {
+	var out []string
+	prefix := pkg + "."
+	for k, v := range cfg {
+		if v == typ && strings.HasPrefix(k, prefix) && !strings.Contains(k[len(prefix):], ".") {
+			out = append(out, k[len(prefix):])
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// parseUCIInt reads a small non-negative decimal; ok is false for anything else.
+func parseUCIInt(raw string, def int) (int, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return def, true
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 || n > 1<<24 {
+		return 0, false
+	}
+	return n, true
+}
+
+// ipamSubnets lists the static IPv4 networks in a router's network config, each with its
+// DHCP pool from the matching dhcp section. DHCP-client, loopback and malformed interfaces
+// are skipped. When an interface has several addresses the pool belongs to the first.
+func ipamSubnets(cfg uciConfig) []ipamSubnet {
+	var out []ipamSubnet
+	for _, iface := range uciSections(cfg, "network", "interface") {
+		base := "network." + iface + "."
+		if cfg[base+"proto"] != "static" {
+			continue
+		}
+		for i, raw := range strings.Split(cfg[base+"ipaddr"], "\n") {
+			s, ok := parseSubnet(strings.TrimSpace(raw), strings.TrimSpace(cfg[base+"netmask"]))
+			if !ok {
+				continue
+			}
+			s.Interface = iface
+			if i == 0 {
+				applyPool(&s, cfg)
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func parseSubnet(addr, mask string) (ipamSubnet, bool) {
+	var ip net.IP
+	var n *net.IPNet
+	if strings.Contains(addr, "/") {
+		var err error
+		if ip, n, err = net.ParseCIDR(addr); err != nil {
+			return ipamSubnet{}, false
+		}
+		n.IP = n.IP.To4()
+	} else {
+		ip = net.ParseIP(addr)
+		m := net.ParseIP(mask).To4()
+		if ip == nil || m == nil {
+			return ipamSubnet{}, false
+		}
+		im := net.IPMask(m)
+		if ones, bits := im.Size(); bits == 0 || ones == 0 {
+			return ipamSubnet{}, false // not a contiguous netmask
+		}
+		n = &net.IPNet{IP: ip.To4().Mask(im), Mask: im}
+	}
+	if ip.To4() == nil || n.IP == nil || ip.IsLoopback() {
+		return ipamSubnet{}, false
+	}
+	ones, _ := n.Mask.Size()
+	return ipamSubnet{Router: ip.To4().String(), CIDR: n.IP.String() + "/" + strconv.Itoa(ones), network: n}, true
+}
+
+// applyPool fills in the DHCP pool of the first usable dhcp section for the interface, when
+// that section is not ignored. dnsmasq counts start and limit from the network address.
+func applyPool(s *ipamSubnet, cfg uciConfig) {
+	for _, sec := range uciSections(cfg, "dhcp", "dhcp") {
+		base := "dhcp." + sec + "."
+		if cfg[base+"interface"] != s.Interface {
+			continue
+		}
+		if cfg[base+"ignore"] == "1" {
+			return
+		}
+		start, ok1 := parseUCIInt(cfg[base+"start"], defaultPoolStart)
+		limit, ok2 := parseUCIInt(cfg[base+"limit"], defaultPoolLimit)
+		ones, _ := s.network.Mask.Size()
+		netw, _ := ip4Uint(s.network.IP)
+		if !ok1 || !ok2 || limit == 0 || ones > 30 {
+			return
+		}
+		last := netw | ^uint32(0)>>uint(ones) // broadcast
+		last--                                // last usable host
+		lo := uint64(netw) + uint64(start)
+		if start == 0 {
+			lo++ // the network address itself is never leased
+		}
+		hi := lo + uint64(limit) - 1
+		if lo > uint64(last) {
+			return
+		}
+		if hi > uint64(last) {
+			hi = uint64(last)
+		}
+		s.poolLo, s.poolHi, s.hasPool = uint32(lo), uint32(hi), true
+		s.PoolStart, s.PoolEnd = uintIP(uint32(lo)).String(), uintIP(uint32(hi)).String()
+		return
+	}
+}
+
+// ipamReservations lists the static DHCP host entries of a router's dhcp config. Names must
+// be plain hostnames, MACs must parse, and an ip of "ignore" or anything that is not an IPv4
+// literal means the entry reserves no address.
+func ipamReservations(cfg uciConfig) []ipamReservation {
+	var out []ipamReservation
+	for _, sec := range uciSections(cfg, "dhcp", "host") {
+		base := "dhcp." + sec + "."
+		r := ipamReservation{Section: sec}
+		if name := strings.TrimSpace(cfg[base+"name"]); leaseNamePattern.MatchString(name) {
+			r.Name = name
+		}
+		for _, raw := range strings.Fields(cfg[base+"mac"]) {
+			if mac, ok := normalizeMAC(raw); ok {
+				r.MACs = append(r.MACs, mac)
+			}
+		}
+		if ip := net.ParseIP(strings.TrimSpace(cfg[base+"ip"])); ip != nil && ip.To4() != nil {
+			r.IP = ip.To4().String()
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// ---- live observations -------------------------------------------------------------------
+
+type ipamLease struct{ MAC, IP, Hostname string }
+type ipamNeighbour struct{ MAC, IP string }
+
+// ipamObservation is what one device's latest client poll saw.
+type ipamObservation struct {
+	ObservedAt time.Time
+	Leases     []ipamLease // only for DHCP hosts
+	Neigh      []ipamNeighbour
+}
+
+// buildObservation keeps the lease table only when the device is a DHCP host: an access
+// point has no authoritative lease file.
+func buildObservation(t sideTables, dhcpHost bool, now time.Time) ipamObservation {
+	obs := ipamObservation{ObservedAt: now}
+	if dhcpHost {
+		for mac, ip := range t.LeaseIPs {
+			obs.Leases = append(obs.Leases, ipamLease{MAC: mac, IP: ip, Hostname: t.LeaseNames[mac]})
+		}
+		sort.Slice(obs.Leases, func(i, j int) bool { return obs.Leases[i].MAC < obs.Leases[j].MAC })
+		if len(obs.Leases) > ipamObsMax {
+			obs.Leases = obs.Leases[:ipamObsMax]
+		}
+	}
+	for mac, ip := range t.Neigh {
+		obs.Neigh = append(obs.Neigh, ipamNeighbour{MAC: mac, IP: ip})
+	}
+	sort.Slice(obs.Neigh, func(i, j int) bool { return obs.Neigh[i].MAC < obs.Neigh[j].MAC })
+	if len(obs.Neigh) > ipamObsMax {
+		obs.Neigh = obs.Neigh[:ipamObsMax]
+	}
+	return obs
+}
+
+// ipamObservations is the in-memory cache, per device ID. It is lost on restart.
+type ipamObservations struct {
+	mu   sync.Mutex
+	byID map[string]ipamObservation
+}
+
+func (c *ipamObservations) set(deviceID string, obs ipamObservation) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byID == nil {
+		c.byID = map[string]ipamObservation{}
+	}
+	c.byID[deviceID] = obs // slices are never modified after this point
+}
+
+func (c *ipamObservations) get(deviceID string) (ipamObservation, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	obs, ok := c.byID[deviceID]
+	return obs, ok
+}
+
+// ---- the merged view ---------------------------------------------------------------------
+
+type ipamRouterInput struct {
+	DeviceID, Name string
+	CapturedAt     *time.Time
+	Cfg            uciConfig // nil when there is no usable snapshot
+	Obs            *ipamObservation
+}
+
+// ipamObsInput is a live observation from any device (routers and access points alike).
+type ipamObsInput struct {
+	DeviceID, Name string
+	Obs            ipamObservation
+}
+
+type ipamManagedInput struct{ DeviceID, Name, Address string }
+
+type ipamInputs struct {
+	Routers      []ipamRouterInput // devices marked as DHCP host
+	Observations []ipamObsInput
+	Managed      []ipamManagedInput
+}
+
+type ipamAddress struct {
+	IP       string     `json:"ip"`
+	Hostname string     `json:"hostname"`
+	MACHint  string     `json:"mac_hint"`
+	MACHints []string   `json:"mac_hints,omitempty"`
+	Sources  []string   `json:"sources"`
+	SeenOn   []string   `json:"seen_on"`
+	LastSeen *time.Time `json:"last_seen"`
+	Subnet   string     `json:"subnet"`
+	InPool   bool       `json:"in_pool"`
+	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
+}
+
+type ipamRouterStatus struct {
+	DeviceID           string     `json:"device_id"`
+	Name               string     `json:"name"`
+	SnapshotCapturedAt *time.Time `json:"snapshot_captured_at"`
+	PolledAt           *time.Time `json:"polled_at"`
+	HasLeases          bool       `json:"has_leases"`
+}
+
+type ipamView struct {
+	Subnets   []ipamSubnet       `json:"subnets"`
+	Addresses []ipamAddress      `json:"addresses"`
+	Routers   []ipamRouterStatus `json:"routers"`
+	Conflicts []ipamConflict     `json:"conflicts"`
+	Notes     []string           `json:"notes"`
+}
+
+type ipamRow struct {
+	ipamAddress
+	num         uint32
+	sources     map[string]bool
+	macs        map[string]bool
+	seenOn      map[string]bool
+	resName     string
+	leaseName   string
+	managedName string
+
+	// Inputs for conflict detection (ipam_conflicts.go); never serialised.
+	liveMACs map[string]bool // MACs seen in a lease or neighbour table for this address
+	resMACs  [][]string      // the MAC list of each reservation for this address
+	leased   bool
+}
+
+// buildIPAMView merges snapshots, live observations and inventory into one address list.
+// MACs are masked here and the full value never leaves this function.
+func buildIPAMView(in ipamInputs) ipamView {
+	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}}
+	rows := map[uint32]*ipamRow{}
+	row := func(ip string) *ipamRow {
+		n, ok := ip4Uint(net.ParseIP(ip))
+		if !ok {
+			return nil
+		}
+		r := rows[n]
+		if r == nil {
+			r = &ipamRow{num: n, sources: map[string]bool{}, macs: map[string]bool{}, liveMACs: map[string]bool{}, seenOn: map[string]bool{}}
+			r.IP = uintIP(n).String()
+			rows[n] = r
+		}
+		return r
+	}
+	touch := func(r *ipamRow, t time.Time) {
+		if r.LastSeen == nil || t.After(*r.LastSeen) {
+			tt := t
+			r.LastSeen = &tt
+		}
+	}
+
+	missingSnapshot, anyLive := false, false
+	var allRes []ipamReservation
+	polledRouters := map[string]bool{}
+	for _, rt := range in.Routers {
+		st := ipamRouterStatus{DeviceID: rt.DeviceID, Name: rt.Name, SnapshotCapturedAt: rt.CapturedAt}
+		if rt.Obs != nil {
+			t := rt.Obs.ObservedAt
+			st.PolledAt, st.HasLeases = &t, len(rt.Obs.Leases) > 0
+		}
+		v.Routers = append(v.Routers, st)
+		if rt.Obs != nil {
+			polledRouters[rt.DeviceID] = true
+		}
+		if rt.Cfg == nil {
+			missingSnapshot = true
+			continue
+		}
+		for _, s := range ipamSubnets(rt.Cfg) {
+			s.DeviceID, s.DeviceName = rt.DeviceID, rt.Name
+			v.Subnets = append(v.Subnets, s)
+		}
+		for _, res := range ipamReservations(rt.Cfg) {
+			if res.IP == "" {
+				continue
+			}
+			r := row(res.IP)
+			if r == nil {
+				continue
+			}
+			allRes = append(allRes, res)
+			r.resMACs = append(r.resMACs, res.MACs)
+			r.sources[ipamSourceReservation] = true
+			r.seenOn[rt.Name] = true
+			if r.resName == "" {
+				r.resName = res.Name
+			}
+			for _, mac := range res.MACs {
+				r.macs[mac] = true
+			}
+		}
+	}
+	leaseMACs := map[string]bool{}
+	for _, o := range in.Observations {
+		if !o.Obs.ObservedAt.IsZero() {
+			anyLive = true
+		}
+		for _, l := range o.Obs.Leases {
+			if r := row(l.IP); r != nil {
+				r.sources[ipamSourceLease] = true
+				r.seenOn[o.Name] = true
+				r.macs[l.MAC] = true
+				r.liveMACs[l.MAC] = true
+				r.leased = true
+				leaseMACs[l.MAC] = true
+				if r.leaseName == "" {
+					r.leaseName = l.Hostname
+				}
+				touch(r, o.Obs.ObservedAt)
+			}
+		}
+		for _, n := range o.Obs.Neigh {
+			if r := row(n.IP); r != nil {
+				r.sources[ipamSourceNeighbour] = true
+				r.seenOn[o.Name] = true
+				r.macs[n.MAC] = true
+				r.liveMACs[n.MAC] = true
+				touch(r, o.Obs.ObservedAt)
+			}
+		}
+	}
+	for _, m := range in.Managed {
+		if r := row(m.Address); r != nil {
+			r.sources[ipamSourceManaged] = true
+			if r.managedName == "" {
+				r.managedName = m.Name
+			}
+		}
+	}
+
+	sort.SliceStable(v.Subnets, func(i, j int) bool {
+		a, _ := ip4Uint(v.Subnets[i].network.IP)
+		b, _ := ip4Uint(v.Subnets[j].network.IP)
+		return a < b
+	})
+	order := make([]*ipamRow, 0, len(rows))
+	for _, r := range rows {
+		order = append(order, r)
+	}
+	sort.Slice(order, func(i, j int) bool { return order[i].num < order[j].num })
+	subnetOf := map[uint32]*ipamSubnet{}
+	for _, r := range order {
+		a := r.ipamAddress
+		switch {
+		case r.resName != "":
+			a.Hostname = r.resName
+		case r.leaseName != "":
+			a.Hostname = r.leaseName
+		default:
+			a.Hostname = r.managedName
+		}
+		macs := make([]string, 0, len(r.macs))
+		for m := range r.macs {
+			macs = append(macs, m)
+		}
+		sort.Strings(macs)
+		for _, m := range macs {
+			a.MACHints = append(a.MACHints, maskMAC(m))
+		}
+		if len(a.MACHints) > 0 {
+			a.MACHint = a.MACHints[0]
+		}
+		if len(a.MACHints) < 2 {
+			a.MACHints = nil
+		}
+		a.Sources = []string{}
+		for _, s := range ipamSourceOrder {
+			if r.sources[s] {
+				a.Sources = append(a.Sources, s)
+			}
+		}
+		a.SeenOn = []string{}
+		for n := range r.seenOn {
+			a.SeenOn = append(a.SeenOn, n)
+		}
+		sort.Strings(a.SeenOn)
+		bestOnes := -1
+		for i := range v.Subnets {
+			s := &v.Subnets[i]
+			if ones, _ := s.network.Mask.Size(); s.network.Contains(uintIP(r.num)) && ones > bestOnes {
+				bestOnes, a.Subnet = ones, s.CIDR
+				subnetOf[r.num] = s
+			}
+			if s.hasPool && r.num >= s.poolLo && r.num <= s.poolHi {
+				a.InPool = true
+			}
+		}
+		r.ipamAddress = a
+		v.Addresses = append(v.Addresses, a)
+	}
+	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
+	for i, r := range order {
+		v.Addresses[i].FixedIP = r.FixedIP
+	}
+
+	if len(in.Routers) == 0 {
+		v.Notes = append(v.Notes, "No device is marked as the DHCP host, so subnets, reservations and leases are not available. Mark the router that runs DHCP as the DHCP host.")
+	}
+	if missingSnapshot {
+		v.Notes = append(v.Notes, "A DHCP host has no saved configuration snapshot yet. Capture a configuration snapshot to see its subnets and reservations.")
+	}
+	if !anyLive {
+		v.Notes = append(v.Notes, "No live lease data yet. Turn on client tracking in the monitoring settings. Live data is kept in memory only and is empty after OpenManage restarts until the next poll.")
+	}
+	return v
+}
+
+// ipamForRole applies per-role visibility. MACs are masked for everyone; hostnames come
+// from clients and are hidden from read-only users. Anything but admin and operator is
+// treated as read-only.
+func ipamForRole(v ipamView, role string) ipamView {
+	if role == "admin" || role == "operator" {
+		return v
+	}
+	out := v
+	out.Addresses = make([]ipamAddress, len(v.Addresses))
+	for i, a := range v.Addresses {
+		a.Hostname = ""
+		out.Addresses[i] = a
+	}
+	return out
+}
+
+// listIPAM serves GET /api/ipam. It decrypts stored snapshots of DHCP hosts but contacts no
+// device, writes nothing and logs no addresses, names or snapshot text.
+func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+		return
+	}
+	user, _ := r.Context().Value(userContextKey).(authUser)
+	v, ok := a.loadIPAMView(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, ipamForRole(v, user.Role))
+}
+
+// loadIPAMView gathers the inputs and builds the unfiltered view. On failure it has already
+// written the error response.
+func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bool) {
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
+		return ipamView{}, false
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
+		FROM devices d
+		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
+			WHERE device_id=d.id AND d.dhcp_host ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
+		ORDER BY d.name, d.id`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return ipamView{}, false
+	}
+	defer rows.Close()
+	var in ipamInputs
+	for rows.Next() {
+		var id, name, address string
+		var dhcpHost bool
+		var captured *time.Time
+		var ciphertext []byte
+		if err := rows.Scan(&id, &name, &address, &dhcpHost, &captured, &ciphertext); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read devices")
+			return ipamView{}, false
+		}
+		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: id, Name: name, Address: address})
+		obs, hasObs := a.ipamObs.get(id)
+		if hasObs {
+			in.Observations = append(in.Observations, ipamObsInput{DeviceID: id, Name: name, Obs: obs})
+		}
+		if !dhcpHost {
+			continue
+		}
+		rt := ipamRouterInput{DeviceID: id, Name: name}
+		if hasObs {
+			rt.Obs = &obs
+		}
+		if captured != nil && len(ciphertext) > 0 {
+			text, err := openSecret(key, ciphertext, configSnapshotAAD(id))
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
+				return ipamView{}, false
+			}
+			rt.CapturedAt = captured
+			if cfg, err := parseUCIExport(string(text)); err == nil {
+				rt.Cfg = cfg
+			}
+		}
+		in.Routers = append(in.Routers, rt)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read devices")
+		return ipamView{}, false
+	}
+	return buildIPAMView(in), true
+}

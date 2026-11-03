@@ -453,6 +453,16 @@ for attempt in $(seq 1 100); do
 done
 docker exec "$router" sh -c "uci delete dhcp.@host[-1] && uci commit dhcp"
 echo "PASS: a static host configured on the DHCP host names a client ahead of the name in its lease file"
+# Read-only IPAM: the router's subnet comes from its saved snapshot and the fixture lease from the live poll.
+api GET /api/ipam
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "address list returned HTTP $status"; }
+json 'assert d["subnets"], d; r={a["ip"]:a for a in d["addresses"]}["192.168.1.50"]; assert "lease" in r["sources"] and r["mac_hint"]=="aa:bb:cc:••:••:••" and isinstance(d["conflicts"],list), r' < "$body"
+! grep -q "11:22:33" "$body" || fail "address list leaked the full MAC address"
+ipam_subnet="$(json 'print(d["subnets"][0]["cidr"])' < "$body")"
+api GET "/api/ipam/free?subnet=$ipam_subnet"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "free address hint returned HTTP $status"; }
+json 'assert d["ip"] is None or d["ip"].count(".")==3, d' < "$body"
+echo "PASS: the address list shows the router's subnet and the live lease with the MAC masked, and the free-address hint answers"
 api PATCH "/api/wifi-clients/$client_id" '{"label":"lab phone"}'
 [[ "$status" == 204 ]] || fail "labelling a client returned HTTP $status"
 # The client leaves: the next poll (one interval later) records a disconnect.

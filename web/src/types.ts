@@ -66,3 +66,12 @@ export type RoamingIssue={level:"problem"|"note";code:string;text:string};
 export type RoamingMember={device_id:string;device_name:string;section:string;band:string;channel:string;encryption:string;disabled:boolean;fast_roaming:boolean;neighbor_reports:boolean;bss_transition:boolean;mobility_domain:string};
 export type RoamingNetwork={ssid:string;members:RoamingMember[];issues:RoamingIssue[];uniform:boolean};
 export type RoamingReport={networks:RoamingNetwork[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;device_count:number};
+export type GuestWifiAP={section:string;ssid:string;network:string;radio:string;security:string;hidden:boolean;disabled:boolean;qr_supported:boolean;qr_unsupported_reason?:string};
+export type GuestWifiList={networks:GuestWifiAP[];snapshot_captured_at:string|null;note?:string};
+
+export type IpamSubnet={device_id:string;device_name:string;interface:string;router_address:string;cidr:string;pool_start?:string;pool_end?:string};
+export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;fixed_ip:boolean};
+export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[]};
+export type IpamFree={ip:string|null;reason?:string};
+export type IpamRouter={device_id:string;name:string;snapshot_captured_at:string|null;polled_at:string|null;has_leases:boolean};
+export type IpamView={subnets:IpamSubnet[];addresses:IpamAddress[];routers:IpamRouter[];conflicts:IpamConflict[];notes:string[]};
