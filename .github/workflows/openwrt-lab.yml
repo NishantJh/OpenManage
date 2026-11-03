@@ -3,6 +3,10 @@ name: OpenWrt lab
 # rootfs container. Runs only from main on the dedicated Ubuntu self-hosted runner.
 on:
   workflow_dispatch:
+    inputs:
+      openwrt_image:
+        description: OpenWrt rootfs image for the lab container (24.10 uses opkg, 25.12 uses apk)
+        default: "openwrt/rootfs:x86-64-25.12.6"
   schedule:
     - cron: "17 4 * * 1"
 permissions:
@@ -29,6 +33,19 @@ jobs:
       # leaving the app port held; clear leftovers before and after every run.
       - name: Remove stale lab stacks
         run: bash scripts/lab-cleanup-stale.sh
+      # The input is untrusted text: it reaches the shell only through an environment
+      # variable, and only after matching a strict image-name pattern. Scheduled runs have
+      # no input and use the default.
+      - name: Validate the OpenWrt image
+        env:
+          INPUT_IMAGE: ${{ inputs.openwrt_image }}
+        run: |
+          image="${INPUT_IMAGE:-openwrt/rootfs:x86-64-25.12.6}"
+          if [[ ! "$image" =~ ^openwrt/rootfs:x86-64-[0-9A-Za-z._-]{1,40}$ ]]; then
+            echo "::error::openwrt_image must look like openwrt/rootfs:x86-64-<tag>"
+            exit 1
+          fi
+          echo "OPENWRT_IMAGE=$image" >> "$GITHUB_ENV"
       - name: Run OpenWrt lab test
         env:
           OPENMANAGE_LAB_BROWSER: "1"

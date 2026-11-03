@@ -13,7 +13,9 @@ for tool in docker curl python3 ssh-keygen go openssl eapol_test; do
 done
 docker compose version >/dev/null
 
-openwrt_image="${OPENWRT_IMAGE:-openwrt/rootfs:x86-64-24.10.4}"
+# OpenWrt 25.12 (apk) is the default; 24.10 (opkg) still works: the package database
+# steps below detect the package manager inside the container.
+openwrt_image="${OPENWRT_IMAGE:-openwrt/rootfs:x86-64-25.12.6}"
 project="openmanage-openwrt-${GITHUB_RUN_ID:-local}-$$"
 port="${OPENMANAGE_LAB_PORT:-18081}"
 base_url="http://127.0.0.1:${port}"
@@ -79,7 +81,20 @@ router_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$network\")
 # Fingerprint taken from the router itself (the trusted-console path), not from the network.
 host_fp="$(docker exec "$router" dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | grep '^ssh-ed25519' | ssh-keygen -lf - | awk '{print $2}')"
 [[ "$host_fp" == SHA256:* ]] || fail "could not read OpenWrt host-key fingerprint"
-echo "PASS: OpenWrt $(docker exec "$router" sh -c '. /etc/openwrt_release; echo $DISTRIB_RELEASE') running at $router_ip"
+device_release="$(docker exec "$router" sh -c '. /etc/openwrt_release; echo $DISTRIB_RELEASE')"
+pkg_mgr="$(docker exec "$router" sh -c 'if command -v apk >/dev/null; then echo apk; elif command -v opkg >/dev/null; then echo opkg; fi')"
+case "$device_release:$pkg_mgr" in
+  24.10.*:opkg|25.12.*:apk) ;;
+  *) fail "unsupported lab image: OpenWrt '$device_release' with package manager '$pkg_mgr' (expected 24.10.x with opkg or 25.12.x with apk)" ;;
+esac
+# The upgrade tests need a target one patch release above what the container runs (a
+# 24.10 device moves to the next branch), so the plan has no downgrade warning.
+case "$device_release" in
+  24.10.*) upgrade_to=25.12.2 ;;
+  *) upgrade_to="25.12.$(( ${device_release##*.} + 1 ))" ;;
+esac
+upgrade_body="{\"version\":\"$upgrade_to\"}"
+echo "PASS: OpenWrt $device_release ($pkg_mgr) running at $router_ip"
 
 status="$(curl --silent -o "$body" -w '%{http_code}' -c "$cookie_jar" -H 'Content-Type: application/json' \
   --data '{"username":"admin","password":"lab-admin-password-123"}' "$base_url/api/auth/login")"
@@ -133,7 +148,7 @@ board=[r for r in d["results"] if r["name"]=="system_board"][0]
 assert "OpenWrt" in board["output"], board' < "$body"
 echo "PASS: read-only health checks succeed on real OpenWrt"
 api GET "/api/devices/$device_id"
-json 'assert d["firmware"].startswith("OpenWrt 24.10"), d' < "$body"
+json 'assert d["firmware"].startswith("OpenWrt "+sys.argv[1]), d' "$device_release" < "$body"
 echo "PASS: health check records the firmware the router reports"
 
 api POST "/api/devices/$device_id/config-snapshots"
@@ -170,20 +185,53 @@ echo "PASS: drift counts for the device until an administrator acknowledges it"
 # add a custom feed carrying credentials. Everything is put back afterwards.
 api GET "/api/devices/$device_id/firmware-inventory"
 json 'assert d["inventory"] is None, d' < "$body"
-docker exec "$router" sh -c 'cp /usr/lib/opkg/status /tmp/opkg-status.lab && cp /etc/opkg/customfeeds.conf /tmp/customfeeds.lab &&
-  mkdir -p /rom/etc /rom/usr/lib/opkg && cp /usr/lib/opkg/status /rom/usr/lib/opkg/status &&
-  printf "\nPackage: wpad-basic-mbedtls\nVersion: 2024.09.15-r1\nStatus: install ok installed\n\n" >> /rom/usr/lib/opkg/status &&
-  printf "\nPackage: luci-theme-lab\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status &&
-  echo "src/gz lab https://lab:labtoken@feeds.example.invalid/lab?key=labsecret" >> /etc/opkg/customfeeds.conf'
+# Package database helpers. opkg (24.10) keeps /usr/lib/opkg/status; apk (25.12) keeps
+# /lib/apk/db/installed plus the /etc/apk/world list of explicitly installed packages.
+lab_pkgdb_fake() { # fakes an image package list (/rom) with one removed default, one hand-installed package and a credentialed custom feed
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c 'cp /lib/apk/db/installed /tmp/apk-installed.lab && cp /etc/apk/world /tmp/apk-world.lab &&
+      mkdir -p /etc/apk/repositories.d /rom/etc/apk /rom/lib/apk/db &&
+      if [ -f /etc/apk/repositories.d/customfeeds.list ]; then cp /etc/apk/repositories.d/customfeeds.list /tmp/customfeeds.lab; else : > /tmp/customfeeds.lab.absent; fi &&
+      cp /lib/apk/db/installed /rom/lib/apk/db/installed && cp /etc/apk/world /rom/etc/apk/world &&
+      printf "\nP:wpad-basic-mbedtls\nV:2025.09.15-r1\n\n" >> /rom/lib/apk/db/installed &&
+      printf "\nwpad-basic-mbedtls\n" >> /rom/etc/apk/world &&
+      printf "\nP:luci-theme-lab\nV:1.0-r1\n\n" >> /lib/apk/db/installed && printf "\nluci-theme-lab\n" >> /etc/apk/world &&
+      echo "https://lab:labtoken@feeds.example.invalid/lab/packages.adb?key=labsecret" >> /etc/apk/repositories.d/customfeeds.list'
+    expected_feed="https://redacted@feeds.example.invalid/lab/packages.adb?redacted"
+  else
+    docker exec "$router" sh -c 'cp /usr/lib/opkg/status /tmp/opkg-status.lab && cp /etc/opkg/customfeeds.conf /tmp/customfeeds.lab &&
+      mkdir -p /rom/etc /rom/usr/lib/opkg && cp /usr/lib/opkg/status /rom/usr/lib/opkg/status &&
+      printf "\nPackage: wpad-basic-mbedtls\nVersion: 2024.09.15-r1\nStatus: install ok installed\n\n" >> /rom/usr/lib/opkg/status &&
+      printf "\nPackage: luci-theme-lab\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status &&
+      echo "src/gz lab https://lab:labtoken@feeds.example.invalid/lab?key=labsecret" >> /etc/opkg/customfeeds.conf'
+    expected_feed="src/gz lab https://redacted@feeds.example.invalid/lab?redacted"
+  fi
+}
+lab_pkgdb_add_user() { # name: records one more hand-installed package
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c "printf '\nP:$1\nV:1.0-r1\n\n' >> /lib/apk/db/installed && printf '\n$1\n' >> /etc/apk/world"
+  else
+    docker exec "$router" sh -c "printf '\nPackage: $1\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n' >> /usr/lib/opkg/status"
+  fi
+}
+lab_pkgdb_restore() { # puts the package databases and feed list back
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c 'mv /tmp/apk-installed.lab /lib/apk/db/installed && mv /tmp/apk-world.lab /etc/apk/world &&
+      if [ -f /tmp/customfeeds.lab.absent ]; then rm -f /etc/apk/repositories.d/customfeeds.list /tmp/customfeeds.lab.absent; else mv /tmp/customfeeds.lab /etc/apk/repositories.d/customfeeds.list; fi'
+  else
+    docker exec "$router" sh -c 'mv /tmp/opkg-status.lab /usr/lib/opkg/status && mv /tmp/customfeeds.lab /etc/opkg/customfeeds.conf'
+  fi
+}
+lab_pkgdb_fake
 api POST "/api/devices/$device_id/firmware-inventory"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "firmware inventory returned HTTP $status"; }
 inventory_id="$(json '
 m=d["inventory"]["manifest"]
-assert d["first"] and m["release"]=="24.10.4" and m["package_manager"]=="opkg" and m["arch"]=="x86_64", m
+assert d["first"] and m["release"]==sys.argv[1] and m["package_manager"]==sys.argv[2] and m["arch"]=="x86_64", m
 assert m["rom_known"] and m["user_installed"]==["luci-theme-lab"] and m["removed_defaults"]==["wpad-basic-mbedtls"], m
-assert m["custom_feeds"]==["src/gz lab https://redacted@feeds.example.invalid/lab?redacted"], m["custom_feeds"]
+assert m["custom_feeds"]==[sys.argv[3]], m["custom_feeds"]
 assert m["overlay_free_kb"]>0 and m["mem_available_kb"]>0 and not m["extroot"], m
-print(d["inventory"]["id"])' < "$body")"
+print(d["inventory"]["id"])' "$device_release" "$pkg_mgr" "$expected_feed" < "$body")"
 api POST "/api/devices/$device_id/firmware-inventory"
 json 'assert not d["first"] and not d["changed"] and d["inventory"]["id"]==int(sys.argv[1]), d' "$inventory_id" < "$body"
 leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM firmware_inventories WHERE manifest::text LIKE '%labtoken%' OR manifest::text LIKE '%labsecret%'")"
@@ -197,29 +245,29 @@ api GET /api/firmware/releases
 [[ "$status" == 409 ]] || { cat "$body" >&2; fail "releases must be refused while the build server is off (HTTP $status)"; }
 api PUT /api/firmware/settings '{"build_server_enabled":true,"build_server_url":"http://8.8.8.8"}'
 [[ "$status" == 400 ]] || fail "a public plain-http build server must be refused (HTTP $status)"
-docker exec -i "$router" sh -c 'mkdir -p /tmp/sysinfo /www/json/v1/releases/25.12.2/targets/x86/64 /www/json/v1/releases/25.12.2/packages /www/releases/25.12.2/targets/x86/64 &&
+docker exec -i "$router" sh -c 'mkdir -p /tmp/sysinfo "/www/json/v1/releases/$1/targets/x86/64" "/www/json/v1/releases/$1/packages" "/www/releases/$1/targets/x86/64" &&
   echo lab,router > /tmp/sysinfo/board_name && echo "Lab Router" > /tmp/sysinfo/model &&
-  cat > /www/json/v1/overview.json && /etc/init.d/uhttpd start' <<EOF
-{"latest":["25.12.2"],"upstream_url":"http://$router_ip","branches":{
- "25.12":{"enabled":true,"path":"releases/{version}","versions":["25.12.2","25.12.0-rc1"],"targets":{"x86/64":"x86_64"},"package_changes":[]},
+  cat > /www/json/v1/overview.json && /etc/init.d/uhttpd start' sh "$upgrade_to" <<EOF
+{"latest":["$upgrade_to"],"upstream_url":"http://$router_ip","branches":{
+ "25.12":{"enabled":true,"path":"releases/{version}","versions":["$upgrade_to","25.12.0-rc1"],"targets":{"x86/64":"x86_64"},"package_changes":[]},
  "24.10":{"enabled":true,"path":"releases/{version}","versions":["24.10.4"],"targets":{"x86/64":"x86_64"},"package_changes":[]}}}
 EOF
-docker exec "$router" sh -c 'echo "{\"version_code\":\"r32400-lab\",\"arch_packages\":\"x86_64\",\"default_packages\":[\"busybox\",\"wpad-basic-mbedtls\"],\"linux_kernel\":{\"version\":\"6.12.74\"},\"profiles\":{\"generic\":{\"device_packages\":[],\"supported_devices\":[],\"titles\":[{\"vendor\":\"\",\"model\":\"Generic x86/64\"}]}}}" > /www/releases/25.12.2/targets/x86/64/profiles.json &&
-  echo "{\"packages\":{\"kmod-e1000\":\"6.12\"}}" > /www/json/v1/releases/25.12.2/targets/x86/64/index.json &&
-  echo "{\"tcpdump\":\"4.99\"}" > /www/json/v1/releases/25.12.2/packages/x86_64-index.json'
+docker exec "$router" sh -c 'echo "{\"version_code\":\"r32400-lab\",\"arch_packages\":\"x86_64\",\"default_packages\":[\"busybox\",\"wpad-basic-mbedtls\"],\"linux_kernel\":{\"version\":\"6.12.74\"},\"profiles\":{\"generic\":{\"device_packages\":[],\"supported_devices\":[],\"titles\":[{\"vendor\":\"\",\"model\":\"Generic x86/64\"}]}}}" > /www/releases/'"$upgrade_to"'/targets/x86/64/profiles.json &&
+  echo "{\"packages\":{\"kmod-e1000\":\"6.12\"}}" > /www/json/v1/releases/'"$upgrade_to"'/targets/x86/64/index.json &&
+  echo "{\"tcpdump\":\"4.99\"}" > /www/json/v1/releases/'"$upgrade_to"'/packages/x86_64-index.json'
 api PUT /api/firmware/settings "{\"build_server_enabled\":true,\"build_server_url\":\"http://$router_ip\"}"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "firmware settings returned HTTP $status"; }
 api GET /api/firmware/releases
-json 'assert [r["version"] for r in d["releases"]]==["25.12.2","25.12.0-rc1","24.10.4"], d; assert d["releases"][1]["release_candidate"], d' < "$body"
+json 'assert [r["version"] for r in d["releases"]]==[sys.argv[1],"25.12.0-rc1","24.10.4"], d; assert d["releases"][1]["release_candidate"], d' "$upgrade_to" < "$body"
 api POST "/api/devices/$device_id/firmware-inventory"
 json 'assert d["changed"] and d["inventory"]["manifest"]["board_name"]=="lab,router", d' < "$body"
-api GET "/api/devices/$device_id/firmware-plan?version=25.12.2"
+api GET "/api/devices/$device_id/firmware-plan?version=$upgrade_to"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "upgrade plan returned HTTP $status"; }
 json '
 p=d["plan"]
 assert p["profile"]=="generic" and p["version_code"]=="r32400-lab" and p["package_manager"]=="apk" and not p["blockers"], p
 assert p["packages"]==["-wpad-basic-mbedtls"] and p["unavailable"]==["luci-theme-lab"], p
-assert any("opkg to apk" in w for w in p["warnings"]), p["warnings"]' < "$body"
+assert any("opkg to apk" in w for w in p["warnings"])==(sys.argv[1]=="opkg"), p["warnings"]' "$pkg_mgr" < "$body"
 api GET "/api/devices/$device_id/firmware-plan?version=..%2F..%2Fetc"
 [[ "$status" == 400 ]] || fail "a malformed release must be refused (HTTP $status)"
 echo "PASS: the upgrade plan lists releases from the build server, maps the image profile and flags packages the official feeds lack"
@@ -259,8 +307,8 @@ wait_upgrade() { # [rounds]: waits until the newest upgrade job is neither prepa
   done
   cat "$body" >&2; fail "the firmware upgrade did not settle"
 }
-prepare_upgrade() { # starts an upgrade to 25.12.2 and waits until it is ready; sets $upgrade_id
-  api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+prepare_upgrade() { # starts an upgrade to $upgrade_to and waits until it is ready; sets $upgrade_id
+  api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
   [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
   upgrade_id="$(json 'print(d["id"])' < "$body")"
   wait_upgrade
@@ -268,9 +316,9 @@ prepare_upgrade() { # starts an upgrade to 25.12.2 and waits until it is ready; 
 }
 pinned_backups() { compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM device_backups WHERE pinned"; }
 
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 409 ]] || fail "a second open upgrade on the same device must be refused (HTTP $status)"
 api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"../x"}'
 [[ "$status" == 400 || "$status" == 409 ]] || fail "a malformed release must be refused (HTTP $status)"
@@ -282,7 +330,7 @@ echo "PASS: preparing builds and verifies the image, takes a backup, stages it, 
 
 docker exec "$router" sh -c 'mkdir -p /tmp/lab-aside && mv /sbin/sysupgrade /tmp/lab-aside/sysupgrade.real &&
   printf "#!/bin/sh\ncase \" \$* \" in *\" -T \"*) exit 0;; esac\nexec /tmp/lab-aside/sysupgrade.real \"\$@\"\n" > /sbin/sysupgrade && chmod 755 /sbin/sysupgrade'
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
 upgrade_id="$(json 'print(d["id"])' < "$body")"
 wait_upgrade
@@ -292,7 +340,7 @@ assert u["status"]=="ready" and u["image_sha256"]==sys.argv[1] and u["image_size
 assert u["expires_at"] and u["image_name"]=="img-sysupgrade.bin", u' "$image_sum" < "$body"
 [[ "$(pinned_backups)" == 1 ]] || fail "a ready upgrade must hold exactly one pinned backup"
 [[ "$(docker exec "$router" sh -c 'sha256sum /tmp/.om-firmware/image.bin | cut -d" " -f1; ls -ld /tmp/.om-firmware | cut -c1-10')" == "$image_sum"$'\n'drwx------ ]] || fail "the staged image is missing, altered, or its directory is not mode 700"
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 409 ]] || fail "a ready upgrade must block another one (HTTP $status)"
 api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/cancel"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "cancel returned HTTP $status"; }
@@ -312,7 +360,7 @@ api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/flash" '{"confir
 api GET "/api/devices/$device_id/firmware-upgrades"
 json 'assert d[0]["status"]=="ready", d[0]' < "$body"
 # Scenario A: a package changes after the image was prepared, so the re-check stops the flash.
-docker exec "$router" sh -c 'printf "\nPackage: luci-theme-lab2\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status'
+lab_pkgdb_add_user luci-theme-lab2
 api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/flash" '{"confirm_name":"lab-router","acknowledge_warnings":true}'
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "flash claim returned HTTP $status"; }
 wait_upgrade
@@ -350,8 +398,8 @@ docker exec "$router" sh -c 'mv /tmp/lab-aside/sysupgrade.real /sbin/sysupgrade 
 echo "PASS: a prepared upgrade pins one backup, stages a mode-700 image with the expected hash, blocks a second upgrade, and cancelling removes the image and unpins the backup"
 
 # Put the router back as it was (moved aside, not deleted) and turn the build server off.
-docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mv /tmp/opkg-status.lab /usr/lib/opkg/status && mv /tmp/customfeeds.lab /etc/opkg/customfeeds.conf &&
-  mkdir -p /tmp/lab-aside && mv /rom /tmp/sysinfo /www/json /www/releases /tmp/lab-aside/'
+docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mkdir -p /tmp/lab-aside && mv /rom /tmp/sysinfo /www/json /www/releases /tmp/lab-aside/'
+lab_pkgdb_restore
 api PUT /api/firmware/settings '{"build_server_enabled":false}'
 api POST "/api/devices/$device_id/firmware-inventory"
 json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["user_installed"]==[] and m["custom_feeds"]==[] and m["board_name"]=="", m' < "$body"
@@ -965,8 +1013,8 @@ api POST "/api/devices/$device_id/backups"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "first backup returned HTTP $status"; }
 first_backup="$(json 'b=d["backup"]; assert not d["unchanged"] and b["size_bytes"]>1000 and b["file_count"]>10 and not b["scheduled"] and not b["pinned"], d
 assert b["host_key_fingerprint"]==sys.argv[1], b
-assert b["release"].startswith("24.10") and b["hardware_id"], b
-print(b["id"])' "$backup_host_fp" < "$body")"
+assert b["release"]==sys.argv[2] and b["hardware_id"], b
+print(b["id"])' "$backup_host_fp" "$device_release" < "$body")"
 ! grep -q "$shadow_hash" "$body" || fail "backup response leaked archive content"
 api POST "/api/devices/$device_id/backups"
 json 'assert d["unchanged"] and d["backup"]["id"]==sys.argv[1], d' "$first_backup" < "$body"
@@ -1111,7 +1159,7 @@ psql_om "UPDATE device_backups SET board_name='' WHERE id='$restore_backup'" >/d
 psql_om "UPDATE device_backups SET release='23.05.5' WHERE id='$restore_backup'" >/dev/null
 api POST "$restore_url" '{"confirm_name":"lab-router","password":"lab-admin-password-123"}'
 expect_code 409 release_mismatch "restore asks for a second confirmation when the OpenWrt release differs"
-psql_om "UPDATE device_backups SET release='24.10.4' WHERE id='$restore_backup'" >/dev/null
+psql_om "UPDATE device_backups SET release='$device_release' WHERE id='$restore_backup'" >/dev/null
 [[ "$(docker exec "$router" uci get system.@system[0].hostname)" == lab-restore-B ]] || fail "a refused restore changed the device"
 [[ "$(psql_om "SELECT count(*) FROM audit_events WHERE action='device.backup_restore'")" == 0 ]] || fail "a refused restore was audited as started"
 echo "PASS: restore needs the device name and an administrator, and refuses other boards and release mismatches without touching the device"
