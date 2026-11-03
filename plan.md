@@ -263,7 +263,7 @@ Phases:
   - Suggestions that change device settings (802.11v, usteer, transmit power, channel) open the usual workflow: preview, one confirmation, backup and undo, and the 60 s rollback and read-back.
   - Suggestions that need a physical change, such as moving or adding an AP, are informational only and offer no device controls.
   - Evidence needs history, not just the latest reading. Each poll adds to hourly summaries per client and AP: median, minimum and maximum signal, and sample count. They are keyed by client ID (no MAC) and kept 30 days, like the roaming history. Only clients already tracked are counted.
-- R1b, Wi-Fi package upgrade (typed and per AP):
+- R1b, Wi-Fi package upgrade (typed and per AP). **Implemented, awaiting review** (additive migration 037; see [docs/wifi-package-upgrade.md](docs/wifi-package-upgrade.md)). The opkg/apk command shapes and the read-back heuristic are not yet qualified on real hardware or in the container lab; that is the next step before relying on it:
   - Installs the full hostapd/wpad build where the profile needs it (802.11v), when the device has space.
   - Downloads and verifies, to `/tmp`, both the new package with its dependencies and the exact installed package versions needed to go back. If either set cannot be obtained, nothing is changed.
   - Checks that flash and `/tmp` have room for both sets.
