@@ -383,3 +383,10 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wifi-roaming .roaming-network{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
 .wifi-roaming .roaming-head{display:flex;align-items:center;gap:12px}
 .wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error{margin:0}
+
+.ipam-source{display:inline-block;margin:0 4px 2px 0;padding:3px 6px;border-radius:5px;background:#2a2540;color:#b4a8ff;font-size:10px;white-space:nowrap}
+.ipam .search{width:240px}.ipam td code{white-space:nowrap}
+.ipam-conflicts{display:grid;gap:8px;margin-bottom:8px}
+.ipam-conflict{margin:0}
+.ipam-free{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.ipam-free input,.ipam-free select{min-width:150px}
