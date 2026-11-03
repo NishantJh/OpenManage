@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
@@ -269,41 +270,34 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 	return issues
 }
 
-// roamingCheck serves GET /api/wifi/roaming-check. It decrypts stored snapshots, so it
-// is admin-only like the other configuration reads.
-func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
-	if !requireOperationRoles(w, r, []operation{configExportOperation}) {
-		return
-	}
+// loadRoamingDevices reads every enrolled device with its latest stored configuration snapshot
+// (decrypted in memory only). A device without a usable snapshot has a nil Cfg. The returned
+// message is a sanitized, user-facing error text and status code when it fails.
+func (a *app) loadRoamingDevices(ctx context.Context) (devices []roamingDevice, key []byte, status int, msg string) {
 	key, err := encryptionKey()
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
-		return
+		return nil, nil, http.StatusServiceUnavailable, "server encryption key is not configured"
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, s.captured_at, s.ciphertext
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, s.captured_at, s.ciphertext
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
 			WHERE device_id=d.id ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
 		ORDER BY d.name`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
-		return
+		return nil, nil, http.StatusInternalServerError, "could not load devices"
 	}
 	defer rows.Close()
-	var devices []roamingDevice
 	for rows.Next() {
 		var d roamingDevice
 		var captured *time.Time
 		var ciphertext []byte
 		if err := rows.Scan(&d.ID, &d.Name, &captured, &ciphertext); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
+			return nil, nil, http.StatusInternalServerError, "could not read devices"
 		}
 		if captured != nil && len(ciphertext) > 0 {
 			text, err := openSecret(key, ciphertext, configSnapshotAAD(d.ID))
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
-				return
+				return nil, nil, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
 			}
 			if cfg, err := parseUCIExport(string(text)); err == nil {
 				d.Cfg, d.CapturedAt = cfg, *captured
@@ -312,7 +306,20 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		devices = append(devices, d)
 	}
 	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not read devices")
+		return nil, nil, http.StatusInternalServerError, "could not read devices"
+	}
+	return devices, key, 0, ""
+}
+
+// roamingCheck serves GET /api/wifi/roaming-check. It decrypts stored snapshots, so it
+// is admin-only like the other configuration reads.
+func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
+	if !requireOperationRoles(w, r, []operation{configExportOperation}) {
+		return
+	}
+	devices, key, status, msg := a.loadRoamingDevices(r.Context())
+	if msg != "" {
+		writeError(w, status, msg)
 		return
 	}
 	writeJSON(w, http.StatusOK, analyzeRoaming(devices, key))

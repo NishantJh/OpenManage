@@ -394,3 +394,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .ipam-free input,.ipam-free select{min-width:150px}
 
 .chat-guide{border:1px solid #303543;border-radius:8px;padding:10px 13px;margin-bottom:15px;background:#0f1219;font-size:11px;color:#bfc3cf}.chat-guide summary{cursor:pointer;font-weight:600}.chat-guide ol{padding-left:18px;line-height:1.6}.chat-guide a{color:#a99aff}.chat-found{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 15px}
+.wifi-advisor .advisor-item{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+.wifi-advisor .advisor-item p{margin:0}
+.wifi-advisor .advisor-item .notice{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wifi-advisor .roaming-details small{display:block;margin-top:4px}

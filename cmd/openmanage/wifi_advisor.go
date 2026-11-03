@@ -1,0 +1,700 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Roaming advisor (plan.md Section 12, R5). Read-only: it turns the hourly signal summaries
+// (wifi_signal_hourly), the roaming history (wifi_client_events) and the stored configuration
+// snapshots into suggestions, each with its evidence. It never contacts a device and never
+// changes anything; a suggestion that needs a settings change only describes the setting, and
+// a physical suggestion is informational. Clients appear only as their keyed hash ID and
+// masked MAC hint, never as a MAC.
+//
+// Every rule is a pure function of advisorInput so it can be tested without a database.
+
+const (
+	// advisorWindow is how far back the rules look. Summaries and history are kept 30 days;
+	// a week covers weekday and weekend patterns without old layouts skewing the result.
+	advisorWindow = 7 * 24 * time.Hour
+	// advisorMinHourSamples is how many readings one client-AP-hour needs to be used.
+	advisorMinHourSamples = 2
+	// advisorWeakDBM: a median below this is a weak link (video calls and streaming suffer).
+	advisorWeakDBM = -75.0
+
+	// Sticky clients: the connected AP is weak while another AP is stronger by the margin, in at
+	// least advisorStickyHours separate hours.
+	advisorStickyMarginDB = 10.0
+	advisorStickyHours    = 3
+
+	// Coverage: the best AP for a place is weak in at least the share of at least this many
+	// client-hours.
+	advisorCoverageMinHours  = 6
+	advisorCoverageWeakShare = 0.9
+
+	// Overlap: two APs hear the same client well (both at or above the strong level) and about
+	// equally (within the spread), in at least the share of at least this many shared client-hours.
+	advisorOverlapStrongDBM = -67.0
+	advisorOverlapSpreadDB  = 6.0
+	advisorOverlapMinShared = 10
+	advisorOverlapShare     = 0.5
+
+	// Ping-pong: a client roams A to B and back to A within the window, at least this many times
+	// for the pair. Roams are seen at poll resolution (60 s to 10 min), so the window allows a
+	// couple of polls.
+	advisorPingPongWindow     = 15 * time.Minute
+	advisorPingPongMinBounces = 3
+
+	// Channels: 2.4 GHz channels are 5 MHz apart and about 20 MHz wide, so channel numbers
+	// closer than this overlap. 5 and 6 GHz count only the same channel number.
+	advisorBand24Spacing = 5
+
+	advisorMaxClientRefs = 10
+)
+
+type advisorHour struct {
+	ClientID string // hex client key
+	DeviceID string
+	Hour     time.Time
+	Stats    signalStats
+}
+
+type advisorRoam struct {
+	ClientID string
+	From, To string
+	At       time.Time
+}
+
+type advisorRadio struct {
+	DeviceID   string
+	Band       string
+	Channel    int
+	CapturedAt time.Time
+}
+
+type advisorInput struct {
+	Hours       []advisorHour
+	Roams       []advisorRoam
+	Radios      []advisorRadio
+	DeviceNames map[string]string
+	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
+}
+
+type advisorClientRef struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	MACHint string `json:"mac_hint"` // masked
+}
+
+type advisorFigure struct {
+	Label string  `json:"label"`
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit"`
+}
+
+type advisorEvidence struct {
+	From        time.Time          `json:"from"`
+	To          time.Time          `json:"to"`
+	ClientCount int                `json:"client_count"`
+	Clients     []advisorClientRef `json:"clients"` // at most advisorMaxClientRefs
+	Figures     []advisorFigure    `json:"figures"`
+}
+
+type advisorSuggestion struct {
+	Code     string          `json:"code"`
+	Kind     string          `json:"kind"`     // "setting": changes a device setting; "physical": informational only
+	Severity string          `json:"severity"` // "warning" or "note"
+	Title    string          `json:"title"`
+	Detail   string          `json:"detail"`
+	Setting  string          `json:"setting,omitempty"` // the suggested setting, as text; empty for physical suggestions
+	Devices  []string        `json:"devices"`           // AP names involved
+	Evidence advisorEvidence `json:"evidence"`
+
+	clientIDs []string
+}
+
+type advisorReport struct {
+	GeneratedAt time.Time           `json:"generated_at"`
+	From        time.Time           `json:"from"`
+	To          time.Time           `json:"to"`
+	HoursSeen   int                 `json:"hours_seen"`
+	Notes       []string            `json:"notes"`
+	Suggestions []advisorSuggestion `json:"suggestions"`
+}
+
+// indexed is the hourly data grouped client -> hour -> AP.
+type advisorIndex map[string]map[time.Time]map[string]signalStats
+
+func indexHours(hours []advisorHour) advisorIndex {
+	idx := advisorIndex{}
+	for _, h := range hours {
+		if h.Stats.Samples < advisorMinHourSamples {
+			continue
+		}
+		if idx[h.ClientID] == nil {
+			idx[h.ClientID] = map[time.Time]map[string]signalStats{}
+		}
+		if idx[h.ClientID][h.Hour] == nil {
+			idx[h.ClientID][h.Hour] = map[string]signalStats{}
+		}
+		idx[h.ClientID][h.Hour][h.DeviceID] = h.Stats
+	}
+	return idx
+}
+
+func advisorKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// timeSpan tracks the first and last hour of some evidence.
+type timeSpan struct{ from, to time.Time }
+
+func (t *timeSpan) add(at time.Time) {
+	if t.from.IsZero() || at.Before(t.from) {
+		t.from = at
+	}
+	if at.After(t.to) {
+		t.to = at
+	}
+}
+
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+func (in advisorInput) name(id string) string {
+	if n := in.DeviceNames[id]; n != "" {
+		return n
+	}
+	return "an access point"
+}
+
+func (in advisorInput) names(ids ...string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, in.name(id))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// place names where an AP is: its floor plan room, else the AP itself.
+func (in advisorInput) place(id string) string {
+	if r := in.Rooms[id]; r != "" {
+		return r
+	}
+	return "near " + in.name(id)
+}
+
+func setEvidence(s *advisorSuggestion, span timeSpan, clients map[string]bool, figures ...advisorFigure) {
+	s.clientIDs = advisorKeys(clients)
+	s.Evidence = advisorEvidence{From: span.from, To: span.to, ClientCount: len(clients), Clients: []advisorClientRef{}, Figures: figures}
+}
+
+// analyzeAdvisor runs every rule. now only stamps the report; the rules use the data given.
+func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
+	idx := indexHours(in.Hours)
+	seenHours := map[time.Time]bool{}
+	for _, byHour := range idx {
+		for h := range byHour {
+			seenHours[h] = true
+		}
+	}
+	rep := advisorReport{GeneratedAt: now, From: now.Add(-advisorWindow), To: now, HoursSeen: len(seenHours),
+		Notes: []string{}, Suggestions: []advisorSuggestion{}}
+	if len(idx) == 0 {
+		rep.Notes = append(rep.Notes, "There is no signal history yet. Turn on device tracking in the monitoring settings and give it a few hours; signal rules also need usteer on the access points.")
+	}
+	rep.Suggestions = append(rep.Suggestions, stickyClients(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, weakCoverage(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, apOverlap(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
+	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
+	sort.SliceStable(rep.Suggestions, func(i, j int) bool {
+		a, b := rep.Suggestions[i], rep.Suggestions[j]
+		if (a.Severity == "warning") != (b.Severity == "warning") {
+			return a.Severity == "warning"
+		}
+		if a.Code != b.Code {
+			return a.Code < b.Code
+		}
+		return a.Title < b.Title
+	})
+	return rep
+}
+
+// connectedAP is the AP the client was associated to for most of the hour, if any.
+func connectedAP(byDev map[string]signalStats) (string, bool) {
+	best, ok := "", false
+	for _, id := range advisorKeys(byDev) {
+		s := byDev[id]
+		if s.Connected == 0 {
+			continue
+		}
+		if !ok || s.Connected > byDev[best].Connected {
+			best, ok = id, true
+		}
+	}
+	return best, ok
+}
+
+// strongestAP is the AP with the highest median among those usable, excluding skip.
+func strongestAP(byDev map[string]signalStats, skip string) (string, float64, bool) {
+	best, bestMed, ok := "", 0.0, false
+	for _, id := range advisorKeys(byDev) {
+		if id == skip {
+			continue
+		}
+		if m := byDev[id].median(); !ok || m > bestMed {
+			best, bestMed, ok = id, m, true
+		}
+	}
+	return best, bestMed, ok
+}
+
+type stickyAcc struct {
+	hours      int
+	cur, other float64
+	span       timeSpan
+	otherAP    map[string]int
+}
+
+// stickyClients: the connected AP is weak while another AP hears the client at least
+// advisorStickyMarginDB stronger, in at least advisorStickyHours separate hours.
+func stickyClients(in advisorInput, idx advisorIndex) []advisorSuggestion {
+	type key struct{ client, dev string }
+	acc := map[key]*stickyAcc{}
+	for client, byHour := range idx {
+		for hour, byDev := range byHour {
+			cur, ok := connectedAP(byDev)
+			if !ok {
+				continue
+			}
+			curMed := byDev[cur].median()
+			other, otherMed, ok := strongestAP(byDev, cur)
+			if !ok || curMed >= advisorWeakDBM || otherMed-curMed < advisorStickyMarginDB {
+				continue
+			}
+			a := acc[key{client, cur}]
+			if a == nil {
+				a = &stickyAcc{otherAP: map[string]int{}}
+				acc[key{client, cur}] = a
+			}
+			a.hours++
+			a.cur += curMed
+			a.other += otherMed
+			a.otherAP[other]++
+			a.span.add(hour)
+		}
+	}
+	type group struct {
+		clients    map[string]bool
+		hours      int
+		cur, other float64
+		span       timeSpan
+		otherAP    map[string]int
+	}
+	groups := map[string]*group{}
+	keys := make([]key, 0, len(acc))
+	for k := range acc {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].dev != keys[j].dev {
+			return keys[i].dev < keys[j].dev
+		}
+		return keys[i].client < keys[j].client
+	})
+	for _, k := range keys {
+		a := acc[k]
+		if a.hours < advisorStickyHours {
+			continue
+		}
+		g := groups[k.dev]
+		if g == nil {
+			g = &group{clients: map[string]bool{}, otherAP: map[string]int{}}
+			groups[k.dev] = g
+		}
+		g.clients[k.client] = true
+		g.hours += a.hours
+		g.cur += a.cur
+		g.other += a.other
+		g.span.add(a.span.from)
+		g.span.add(a.span.to)
+		for id, n := range a.otherAP {
+			g.otherAP[id] += n
+		}
+	}
+	var out []advisorSuggestion
+	for _, dev := range advisorKeys(groups) {
+		g := groups[dev]
+		// The AP that most often hears these clients best is the one to compare with.
+		topOther := ""
+		for _, id := range advisorKeys(g.otherAP) {
+			if topOther == "" || g.otherAP[id] > g.otherAP[topOther] {
+				topOther = id
+			}
+		}
+		s := advisorSuggestion{
+			Code: "sticky_clients", Kind: "setting", Severity: "warning",
+			Title: fmt.Sprintf("Devices cling to %s", in.name(dev)),
+			Detail: fmt.Sprintf("These devices stayed connected to %s with a weak signal while another access point (most often %s) heard them at least %.0f dB stronger, in several separate hours.",
+				in.name(dev), in.name(topOther), advisorStickyMarginDB),
+			Setting: fmt.Sprintf("Turn on 802.11v (BSS transition) on all access points, and usteer steering where it is installed. Or lower the transmit power slightly on %s so it lets go of far-away devices sooner.", in.name(dev)),
+			Devices: in.names(dev, topOther),
+		}
+		n := float64(g.hours)
+		setEvidence(&s, timeSpan{g.span.from, g.span.to.Add(time.Hour)}, g.clients,
+			advisorFigure{"Connected AP, typical signal", round1(g.cur / n), "dBm"},
+			advisorFigure{"Stronger AP, typical signal", round1(g.other / n), "dBm"},
+			advisorFigure{"Hours affected (all devices)", float64(g.hours), "hours"})
+		out = append(out, s)
+	}
+	return out
+}
+
+// weakCoverage: the best AP for a place is weak nearly every time. A place is the floor plan
+// room of the strongest AP, else that AP. The strongest AP per client-hour stands in for the
+// room because the data does not locate a client more finely than that.
+func weakCoverage(in advisorInput, idx advisorIndex) []advisorSuggestion {
+	type acc struct {
+		total, weak int
+		weakSum     float64
+		clients     map[string]bool
+		aps         map[string]bool
+		span        timeSpan
+	}
+	places := map[string]*acc{}
+	for client, byHour := range idx {
+		for hour, byDev := range byHour {
+			best, med, ok := strongestAP(byDev, "")
+			if !ok {
+				continue
+			}
+			p := in.place(best)
+			a := places[p]
+			if a == nil {
+				a = &acc{clients: map[string]bool{}, aps: map[string]bool{}}
+				places[p] = a
+			}
+			a.total++
+			a.aps[best] = true
+			if med < advisorWeakDBM {
+				a.weak++
+				a.weakSum += med
+				a.clients[client] = true
+				a.span.add(hour)
+			}
+		}
+	}
+	var out []advisorSuggestion
+	for _, p := range advisorKeys(places) {
+		a := places[p]
+		if a.total < advisorCoverageMinHours || float64(a.weak)/float64(a.total) < advisorCoverageWeakShare {
+			continue
+		}
+		s := advisorSuggestion{
+			Code: "weak_coverage", Kind: "physical", Severity: "warning",
+			Title: "Weak Wi-Fi " + strings.TrimPrefix(p, "near ") + coverageSuffix(p),
+			Detail: fmt.Sprintf("Even the strongest access point here is weak (below %.0f dBm) in %d of %d checked hours. Moving this access point closer, or adding one, is the usual fix. OpenManage cannot do this for you.",
+				advisorWeakDBM, a.weak, a.total),
+			Devices: in.names(advisorKeys(a.aps)...),
+		}
+		setEvidence(&s, timeSpan{a.span.from, a.span.to.Add(time.Hour)}, a.clients,
+			advisorFigure{"Best AP, typical signal", round1(a.weakSum / float64(a.weak)), "dBm"},
+			advisorFigure{"Weak share of hours", math.Round(float64(a.weak) / float64(a.total) * 100), "%"})
+		out = append(out, s)
+	}
+	return out
+}
+
+func coverageSuffix(place string) string {
+	if strings.HasPrefix(place, "near ") {
+		return " " + place
+	}
+	return ""
+}
+
+// apOverlap: two APs hear the same clients well and about equally, so they cover mostly the
+// same space.
+func apOverlap(in advisorInput, idx advisorIndex) []advisorSuggestion {
+	type pair struct{ a, b string }
+	type acc struct {
+		shared, heavy int
+		clients       map[string]bool
+		aMed, bMed    float64
+		span          timeSpan
+	}
+	pairs := map[pair]*acc{}
+	for client, byHour := range idx {
+		for hour, byDev := range byHour {
+			ids := advisorKeys(byDev)
+			for i := 0; i < len(ids); i++ {
+				for j := i + 1; j < len(ids); j++ {
+					p := pair{ids[i], ids[j]}
+					a := pairs[p]
+					if a == nil {
+						a = &acc{clients: map[string]bool{}}
+						pairs[p] = a
+					}
+					a.shared++
+					am, bm := byDev[ids[i]].median(), byDev[ids[j]].median()
+					if am >= advisorOverlapStrongDBM && bm >= advisorOverlapStrongDBM && math.Abs(am-bm) <= advisorOverlapSpreadDB {
+						a.heavy++
+						a.aMed += am
+						a.bMed += bm
+						a.clients[client] = true
+						a.span.add(hour)
+					}
+				}
+			}
+		}
+	}
+	keys := make([]pair, 0, len(pairs))
+	for p := range pairs {
+		keys = append(keys, p)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].a != keys[j].a {
+			return keys[i].a < keys[j].a
+		}
+		return keys[i].b < keys[j].b
+	})
+	var out []advisorSuggestion
+	for _, p := range keys {
+		a := pairs[p]
+		if a.shared < advisorOverlapMinShared || float64(a.heavy)/float64(a.shared) < advisorOverlapShare {
+			continue
+		}
+		s := advisorSuggestion{
+			Code: "ap_overlap", Kind: "setting", Severity: "note",
+			Title: fmt.Sprintf("%s and %s cover the same space", in.name(p.a), in.name(p.b)),
+			Detail: fmt.Sprintf("Both hear the same devices strongly (above %.0f dBm, within %.0f dB of each other) in %d of %d shared hours. Some overlap is needed for roaming; this much usually means one access point is not needed here or is too loud.",
+				advisorOverlapStrongDBM, advisorOverlapSpreadDB, a.heavy, a.shared),
+			Setting: fmt.Sprintf("Lower the transmit power on %s or %s a little (for example by 3 dB), or move one of them.", in.name(p.a), in.name(p.b)),
+			Devices: in.names(p.a, p.b),
+		}
+		n := float64(a.heavy)
+		setEvidence(&s, timeSpan{a.span.from, a.span.to.Add(time.Hour)}, a.clients,
+			advisorFigure{in.name(p.a) + ", typical signal", round1(a.aMed / n), "dBm"},
+			advisorFigure{in.name(p.b) + ", typical signal", round1(a.bMed / n), "dBm"},
+			advisorFigure{"Overlapping share of hours", math.Round(n / float64(a.shared) * 100), "%"})
+		out = append(out, s)
+	}
+	return out
+}
+
+// pingPong: a client roams A to B and straight back to A. Roam counts between the pair are
+// reported with it.
+func pingPong(in advisorInput) []advisorSuggestion {
+	type pair struct{ a, b string }
+	norm := func(x, y string) pair {
+		if x > y {
+			x, y = y, x
+		}
+		return pair{x, y}
+	}
+	byClient := map[string][]advisorRoam{}
+	for _, r := range in.Roams {
+		if r.From != "" && r.To != "" && r.From != r.To {
+			byClient[r.ClientID] = append(byClient[r.ClientID], r)
+		}
+	}
+	type acc struct {
+		roams, bounces int
+		clients        map[string]bool
+		perClient      map[string]int
+		span           timeSpan
+	}
+	pairs := map[pair]*acc{}
+	get := func(p pair) *acc {
+		a := pairs[p]
+		if a == nil {
+			a = &acc{clients: map[string]bool{}, perClient: map[string]int{}}
+			pairs[p] = a
+		}
+		return a
+	}
+	for _, client := range advisorKeys(byClient) {
+		rs := byClient[client]
+		sort.SliceStable(rs, func(i, j int) bool { return rs[i].At.Before(rs[j].At) })
+		for i, r := range rs {
+			a := get(norm(r.From, r.To))
+			a.roams++
+			a.span.add(r.At)
+			if i > 0 {
+				prev := rs[i-1]
+				if prev.To == r.From && prev.From == r.To && r.At.Sub(prev.At) <= advisorPingPongWindow {
+					a.bounces++
+					a.clients[client] = true
+					a.perClient[client]++
+				}
+			}
+		}
+	}
+	keys := make([]pair, 0, len(pairs))
+	for p := range pairs {
+		keys = append(keys, p)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].a != keys[j].a {
+			return keys[i].a < keys[j].a
+		}
+		return keys[i].b < keys[j].b
+	})
+	var out []advisorSuggestion
+	for _, p := range keys {
+		a := pairs[p]
+		if a.bounces < advisorPingPongMinBounces {
+			continue
+		}
+		worst := 0
+		for _, n := range a.perClient {
+			if n > worst {
+				worst = n
+			}
+		}
+		s := advisorSuggestion{
+			Code: "ping_pong", Kind: "setting", Severity: "warning",
+			Title: fmt.Sprintf("Devices bounce between %s and %s", in.name(p.a), in.name(p.b)),
+			Detail: fmt.Sprintf("Devices moved from one of these access points to the other and back within %d minutes, %d times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
+				int(advisorPingPongWindow.Minutes()), a.bounces),
+			Setting: "Check that 802.11k and 802.11v are on for both access points (see the Wi-Fi roaming check). If usteer is installed, raise its signal difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.",
+			Devices: in.names(p.a, p.b),
+		}
+		setEvidence(&s, timeSpan{a.span.from, a.span.to}, a.clients,
+			advisorFigure{"Roams between the two", float64(a.roams), "roams"},
+			advisorFigure{"Back-and-forth roams", float64(a.bounces), "roams"},
+			advisorFigure{"Most for one device", float64(worst), "roams"})
+		out = append(out, s)
+	}
+	return out
+}
+
+// channelsOverlap says whether two channels on one band interfere.
+func channelsOverlap(band string, a, b int) bool {
+	if band == "2g" {
+		d := a - b
+		if d < 0 {
+			d = -d
+		}
+		return d < advisorBand24Spacing
+	}
+	return a == b
+}
+
+// channelClashes: two different APs on the same or overlapping channels of one band, from
+// their stored configuration snapshots. Far-apart APs may reuse a channel safely, so a pair
+// that also hears common clients is a warning and the rest are notes.
+func channelClashes(in advisorInput, idx advisorIndex) []advisorSuggestion {
+	radios := append([]advisorRadio(nil), in.Radios...)
+	sort.Slice(radios, func(i, j int) bool {
+		a, b := radios[i], radios[j]
+		if a.Band != b.Band {
+			return a.Band < b.Band
+		}
+		if a.DeviceID != b.DeviceID {
+			return a.DeviceID < b.DeviceID
+		}
+		return a.Channel < b.Channel
+	})
+	var out []advisorSuggestion
+	seen := map[string]bool{}
+	for i := 0; i < len(radios); i++ {
+		for j := i + 1; j < len(radios); j++ {
+			a, b := radios[i], radios[j]
+			if a.Band != b.Band || a.DeviceID == b.DeviceID || !channelsOverlap(a.Band, a.Channel, b.Channel) {
+				continue
+			}
+			k := a.Band + "|" + a.DeviceID + "|" + b.DeviceID
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			shared := map[string]bool{}
+			var span timeSpan
+			for client, byHour := range idx {
+				for hour, byDev := range byHour {
+					_, okA := byDev[a.DeviceID]
+					_, okB := byDev[b.DeviceID]
+					if okA && okB {
+						shared[client] = true
+						span.add(hour)
+					}
+				}
+			}
+			same := a.Channel == b.Channel
+			what := "overlapping channels"
+			if same {
+				what = "the same channel"
+			}
+			s := advisorSuggestion{
+				Code: "channel_clash", Kind: "setting", Severity: "note",
+				Title: fmt.Sprintf("%s and %s share %s on %s", in.name(a.DeviceID), in.name(b.DeviceID), what, bandName(a.Band)),
+				Detail: fmt.Sprintf("%s uses channel %d and %s uses channel %d. Access points that can hear each other on one channel share its airtime, which slows both.",
+					in.name(a.DeviceID), a.Channel, in.name(b.DeviceID), b.Channel),
+				Setting: channelAdvice(a.Band),
+				Devices: in.names(a.DeviceID, b.DeviceID),
+			}
+			from, to := a.CapturedAt, b.CapturedAt
+			if to.Before(from) {
+				from, to = to, from
+			}
+			if len(shared) > 0 {
+				s.Severity = "warning"
+				s.Detail += " Both hear the same devices, so they are within range of each other."
+				if span.from.Before(from) || from.IsZero() {
+					from = span.from
+				}
+				if span.to.Add(time.Hour).After(to) {
+					to = span.to.Add(time.Hour)
+				}
+			}
+			setEvidence(&s, timeSpan{from, to}, shared,
+				advisorFigure{in.name(a.DeviceID) + " channel", float64(a.Channel), ""},
+				advisorFigure{in.name(b.DeviceID) + " channel", float64(b.Channel), ""})
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func channelAdvice(band string) string {
+	if band == "2g" {
+		return "Put neighbouring access points on channels 1, 6 and 11 so they do not overlap."
+	}
+	return "Give neighbouring access points different channels."
+}
+
+// advisorRadios lists the channel of each radio that offers a network, from the stored
+// snapshots. Radios on automatic channels, or whose band is unknown, are skipped.
+func advisorRadios(devices []roamingDevice, key []byte) []advisorRadio {
+	var out []advisorRadio
+	seen := map[string]bool{}
+	for _, d := range devices {
+		if d.Cfg == nil {
+			continue
+		}
+		for _, m := range roamingMembers(d, key) {
+			ch, err := strconv.Atoi(m.Channel)
+			if m.Disabled || err != nil || ch <= 0 || m.Band == "" {
+				continue
+			}
+			k := fmt.Sprintf("%s|%s|%d", d.ID, m.Band, ch)
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, advisorRadio{DeviceID: d.ID, Band: m.Band, Channel: ch, CapturedAt: d.CapturedAt})
+		}
+	}
+	return out
+}

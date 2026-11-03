@@ -376,6 +376,9 @@ func (a *app) applySignalPoll(ctx context.Context, deviceID string, obs []signal
 			k, deviceID, o.Signal, float32(sm), o.Connected, o.Source, now); err != nil {
 			return err
 		}
+		if err := recordSignalHour(ctx, tx, k, deviceID, o.Signal, o.Connected, now); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE wifi_client_signals SET connected=FALSE
 		WHERE device_id=$1 AND connected AND NOT (client_key = ANY($2::bytea[]))`, deviceID, listed); err != nil {

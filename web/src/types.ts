@@ -78,3 +78,6 @@ export type IpamFree={ip:string|null;reason?:string};
 export type IpamRouter={device_id:string;name:string;snapshot_captured_at:string|null;polled_at:string|null;has_leases:boolean};
 export type IpamView={subnets:IpamSubnet[];addresses:IpamAddress[];routers:IpamRouter[];conflicts:IpamConflict[];notes:string[]};
 export type ChatDestination={id:string;kind:"telegram"|"discord";label:string;disabled:boolean;created_at:string};
+export type AdvisorFigure={label:string;value:number;unit:string};
+export type AdvisorSuggestion={code:string;kind:"setting"|"physical";severity:"warning"|"note";title:string;detail:string;setting?:string;devices:string[];evidence:{from:string;to:string;client_count:number;clients:{id:string;label:string;mac_hint:string}[];figures:AdvisorFigure[]}};
+export type AdvisorReport={generated_at:string;from:string;to:string;hours_seen:number;notes:string[];suggestions:AdvisorSuggestion[]};

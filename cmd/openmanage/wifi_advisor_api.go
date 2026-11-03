@@ -1,0 +1,169 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"time"
+)
+
+// GET /api/wifi/advisor. Open to every signed-in role: it returns masked client hints and AP
+// names only, never a MAC, a passphrase or a snapshot. It reads the database and decrypts
+// stored snapshots in memory for channel numbers; it contacts no device.
+
+const (
+	advisorMaxHourRows = 200000
+	advisorMaxRoams    = 50000
+)
+
+func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
+	now := time.Now()
+	in, err := a.loadAdvisorInput(r.Context(), now)
+	if err != nil {
+		log.Printf("roaming advisor could not load its data")
+		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
+		return
+	}
+	rep := analyzeAdvisor(in, now)
+	if err := a.attachAdvisorClients(r.Context(), &rep); err != nil {
+		log.Printf("roaming advisor could not load client names")
+		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput, error) {
+	in := advisorInput{DeviceNames: map[string]string{}, Rooms: map[string]string{}}
+	since := now.Add(-advisorWindow)
+
+	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices`)
+	if err != nil {
+		return in, err
+	}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			rows.Close()
+			return in, err
+		}
+		in.DeviceNames[id] = name
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return in, err
+	}
+
+	hrows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), device_id::text, hour, samples, connected_samples, min_dbm, max_dbm, histogram
+		FROM wifi_signal_hourly WHERE hour >= $1 ORDER BY hour LIMIT $2`, since, advisorMaxHourRows)
+	if err != nil {
+		return in, err
+	}
+	for hrows.Next() {
+		var h advisorHour
+		var hist []int32
+		if err := hrows.Scan(&h.ClientID, &h.DeviceID, &h.Hour, &h.Stats.Samples, &h.Stats.Connected, &h.Stats.Min, &h.Stats.Max, &hist); err != nil {
+			hrows.Close()
+			return in, err
+		}
+		for i := 0; i < len(hist) && i < signalBins; i++ {
+			h.Stats.Hist[i] = int(hist[i])
+		}
+		in.Hours = append(in.Hours, h)
+	}
+	hrows.Close()
+	if err := hrows.Err(); err != nil {
+		return in, err
+	}
+
+	rrows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), from_device_id::text, to_device_id::text, at
+		FROM wifi_client_events WHERE kind='roam' AND at >= $1 AND from_device_id IS NOT NULL AND to_device_id IS NOT NULL
+		ORDER BY at LIMIT $2`, since, advisorMaxRoams)
+	if err != nil {
+		return in, err
+	}
+	for rrows.Next() {
+		var e advisorRoam
+		if err := rrows.Scan(&e.ClientID, &e.From, &e.To, &e.At); err != nil {
+			rrows.Close()
+			return in, err
+		}
+		in.Roams = append(in.Roams, e)
+	}
+	rrows.Close()
+	if err := rrows.Err(); err != nil {
+		return in, err
+	}
+
+	// Floor plan rooms: an AP is in the room that contains its placement. Optional.
+	var raw []byte
+	if a.db.QueryRow(ctx, `SELECT layout FROM floor_plan WHERE id=TRUE`).Scan(&raw) == nil {
+		var layout floorLayout
+		if json.Unmarshal(raw, &layout) == nil {
+			for _, p := range layout.Placements {
+				for _, room := range layout.Rooms {
+					if p.X >= room.X && p.X <= room.X+room.W && p.Y >= room.Y && p.Y <= room.Y+room.H {
+						in.Rooms[p.DeviceID] = room.Name
+						break
+					}
+				}
+			}
+		}
+	}
+
+	// Channels come from the stored snapshots. Without the encryption key, or with an
+	// undecryptable snapshot, that one rule is skipped rather than failing the advisor.
+	if devices, key, _, msg := a.loadRoamingDevices(ctx); msg == "" {
+		in.Radios = advisorRadios(devices, key)
+	}
+	return in, nil
+}
+
+// attachAdvisorClients fills each suggestion's client list with the keyed ID and masked MAC
+// hint of up to advisorMaxClientRefs affected clients.
+func (a *app) attachAdvisorClients(ctx context.Context, rep *advisorReport) error {
+	want := map[string]bool{}
+	for i := range rep.Suggestions {
+		ids := rep.Suggestions[i].clientIDs
+		if len(ids) > advisorMaxClientRefs {
+			ids = ids[:advisorMaxClientRefs]
+		}
+		for _, id := range ids {
+			want[id] = true
+		}
+	}
+	refs := map[string]advisorClientRef{}
+	if len(want) > 0 {
+		list := advisorKeys(want)
+		rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name), mac_hint
+			FROM wifi_clients WHERE encode(client_key,'hex') = ANY($1::text[])`, list)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c advisorClientRef
+			if err := rows.Scan(&c.ID, &c.Label, &c.MACHint); err != nil {
+				return err
+			}
+			refs[c.ID] = c
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	for i := range rep.Suggestions {
+		s := &rep.Suggestions[i]
+		ids := s.clientIDs
+		if len(ids) > advisorMaxClientRefs {
+			ids = ids[:advisorMaxClientRefs]
+		}
+		for _, id := range ids {
+			if c, ok := refs[id]; ok {
+				s.Evidence.Clients = append(s.Evidence.Clients, c)
+			}
+		}
+	}
+	return nil
+}
