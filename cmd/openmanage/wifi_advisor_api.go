@@ -12,7 +12,9 @@ import (
 // names only, never a MAC, a passphrase or a snapshot. It reads the database and decrypts
 // stored snapshots in memory for channel numbers; it contacts no device.
 
-const (
+// Row caps bound memory and time per request. They are variables so a test can lower them. The
+// newest rows are kept; a truncated read is reported in the report notes.
+var (
 	advisorMaxHourRows = 200000
 	advisorMaxRoams    = 50000
 )
@@ -55,21 +57,28 @@ func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput
 		return in, err
 	}
 
+	hoursCut, roamsCut := false, false
 	hrows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), device_id::text, hour, samples, connected_samples, min_dbm, max_dbm, histogram
-		FROM wifi_signal_hourly WHERE hour >= $1 ORDER BY hour LIMIT $2`, since, advisorMaxHourRows)
+		FROM wifi_signal_hourly WHERE hour >= $1 ORDER BY hour DESC LIMIT $2`, since, advisorMaxHourRows+1)
 	if err != nil {
 		return in, err
 	}
 	for hrows.Next() {
+		if len(in.Hours) >= advisorMaxHourRows {
+			hoursCut = true
+			break
+		}
 		var h advisorHour
+		var st signalStats
 		var hist []int32
-		if err := hrows.Scan(&h.ClientID, &h.DeviceID, &h.Hour, &h.Stats.Samples, &h.Stats.Connected, &h.Stats.Min, &h.Stats.Max, &hist); err != nil {
+		if err := hrows.Scan(&h.ClientID, &h.DeviceID, &h.Hour, &st.Samples, &st.Connected, &st.Min, &st.Max, &hist); err != nil {
 			hrows.Close()
 			return in, err
 		}
 		for i := 0; i < len(hist) && i < signalBins; i++ {
-			h.Stats.Hist[i] = int(hist[i])
+			st.Hist[i] = int(hist[i])
 		}
+		h.Stats = st.summary() // the histogram is dropped here
 		in.Hours = append(in.Hours, h)
 	}
 	hrows.Close()
@@ -79,11 +88,15 @@ func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput
 
 	rrows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), from_device_id::text, to_device_id::text, at
 		FROM wifi_client_events WHERE kind='roam' AND at >= $1 AND from_device_id IS NOT NULL AND to_device_id IS NOT NULL
-		ORDER BY at LIMIT $2`, since, advisorMaxRoams)
+		ORDER BY at DESC LIMIT $2`, since, advisorMaxRoams+1)
 	if err != nil {
 		return in, err
 	}
 	for rrows.Next() {
+		if len(in.Roams) >= advisorMaxRoams {
+			roamsCut = true
+			break
+		}
 		var e advisorRoam
 		if err := rrows.Scan(&e.ClientID, &e.From, &e.To, &e.At); err != nil {
 			rrows.Close()
@@ -94,6 +107,13 @@ func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput
 	rrows.Close()
 	if err := rrows.Err(); err != nil {
 		return in, err
+	}
+
+	if hoursCut {
+		in.Notes = append(in.Notes, "There is more signal history than can be analysed at once, so only the newest part was used.")
+	}
+	if roamsCut {
+		in.Notes = append(in.Notes, "There is more roaming history than can be analysed at once, so only the newest roams were used.")
 	}
 
 	// Floor plan rooms: an AP is in the room that contains its placement. Optional.

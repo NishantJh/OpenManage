@@ -18,7 +18,7 @@ func statsOf(dbm, n int, connected bool) signalStats {
 }
 
 func hourRow(client, dev string, hoursAgo int, dbm int, connected bool) advisorHour {
-	return advisorHour{ClientID: client, DeviceID: dev, Hour: advBase.Add(-time.Duration(hoursAgo) * time.Hour), Stats: statsOf(dbm, 4, connected)}
+	return advisorHour{ClientID: client, DeviceID: dev, Hour: advBase.Add(-time.Duration(hoursAgo) * time.Hour), Stats: statsOf(dbm, 4, connected).summary()}
 }
 
 func advInput(hours []advisorHour) advisorInput {
@@ -121,7 +121,7 @@ func TestAdvisorStickyClients(t *testing.T) {
 func TestAdvisorStickyIgnoresThinHours(t *testing.T) {
 	var hours []advisorHour
 	for h := 1; h <= 5; h++ {
-		cur := advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: advBase.Add(-time.Duration(h) * time.Hour), Stats: statsOf(-85, 1, true)}
+		cur := advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: advBase.Add(-time.Duration(h) * time.Hour), Stats: statsOf(-85, 1, true).summary()}
 		hours = append(hours, cur, hourRow("c1", "ap2", h, -50, false))
 	}
 	if got := findCode(analyzeAdvisor(advInput(hours), advBase), "sticky_clients"); len(got) != 0 {
@@ -299,5 +299,32 @@ func TestAdvisorOrdersWarningsFirstAndHasNoMAC(t *testing.T) {
 	rep := analyzeAdvisor(in, advBase)
 	if len(rep.Suggestions) != 2 || rep.Suggestions[0].Code != "ping_pong" || rep.Suggestions[1].Code != "channel_clash" {
 		t.Fatalf("order: %+v", rep.Suggestions)
+	}
+}
+
+func TestAdvisorRadiosSkipDisabledRadio(t *testing.T) {
+	cfg, err := parseUCIExport(`package wireless
+config wifi-device 'radio0'
+	option band '2g'
+	option channel '6'
+	option disabled '1'
+config wifi-iface 'a'
+	option device 'radio0'
+	option mode 'ap'
+	option ssid 'Home'
+config wifi-device 'radio1'
+	option band '5g'
+	option channel '36'
+config wifi-iface 'b'
+	option device 'radio1'
+	option mode 'ap'
+	option ssid 'Home'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := advisorRadios([]roamingDevice{{ID: "ap1", Name: "Hall", Cfg: cfg, CapturedAt: advBase}}, []byte("k"))
+	if len(got) != 1 || got[0].Band != "5g" {
+		t.Fatalf("a disabled radio must not count: %+v", got)
 	}
 }

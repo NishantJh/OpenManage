@@ -57,11 +57,23 @@ const (
 	advisorMaxClientRefs = 10
 )
 
+// hourSummary is all the rules need from one client-AP-hour. The 61-bucket histogram is reduced
+// to its median while rows are read and never retained, so the in-memory index stays small.
+type hourSummary struct {
+	Samples   int
+	Connected int
+	Median    float64
+}
+
+func (s signalStats) summary() hourSummary {
+	return hourSummary{Samples: s.Samples, Connected: s.Connected, Median: s.median()}
+}
+
 type advisorHour struct {
 	ClientID string // hex client key
 	DeviceID string
 	Hour     time.Time
-	Stats    signalStats
+	Stats    hourSummary
 }
 
 type advisorRoam struct {
@@ -83,6 +95,7 @@ type advisorInput struct {
 	Radios      []advisorRadio
 	DeviceNames map[string]string
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
+	Notes       []string          // data-quality notes, such as truncated history
 }
 
 type advisorClientRef struct {
@@ -128,7 +141,7 @@ type advisorReport struct {
 }
 
 // indexed is the hourly data grouped client -> hour -> AP.
-type advisorIndex map[string]map[time.Time]map[string]signalStats
+type advisorIndex map[string]map[time.Time]map[string]hourSummary
 
 func indexHours(hours []advisorHour) advisorIndex {
 	idx := advisorIndex{}
@@ -137,10 +150,10 @@ func indexHours(hours []advisorHour) advisorIndex {
 			continue
 		}
 		if idx[h.ClientID] == nil {
-			idx[h.ClientID] = map[time.Time]map[string]signalStats{}
+			idx[h.ClientID] = map[time.Time]map[string]hourSummary{}
 		}
 		if idx[h.ClientID][h.Hour] == nil {
-			idx[h.ClientID][h.Hour] = map[string]signalStats{}
+			idx[h.ClientID][h.Hour] = map[string]hourSummary{}
 		}
 		idx[h.ClientID][h.Hour][h.DeviceID] = h.Stats
 	}
@@ -209,7 +222,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 		}
 	}
 	rep := advisorReport{GeneratedAt: now, From: now.Add(-advisorWindow), To: now, HoursSeen: len(seenHours),
-		Notes: []string{}, Suggestions: []advisorSuggestion{}}
+		Notes: append([]string{}, in.Notes...), Suggestions: []advisorSuggestion{}}
 	if len(idx) == 0 {
 		rep.Notes = append(rep.Notes, "There is no signal history yet. Turn on device tracking in the monitoring settings and give it a few hours; signal rules also need usteer on the access points.")
 	}
@@ -232,7 +245,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 }
 
 // connectedAP is the AP the client was associated to for most of the hour, if any.
-func connectedAP(byDev map[string]signalStats) (string, bool) {
+func connectedAP(byDev map[string]hourSummary) (string, bool) {
 	best, ok := "", false
 	for _, id := range advisorKeys(byDev) {
 		s := byDev[id]
@@ -247,13 +260,13 @@ func connectedAP(byDev map[string]signalStats) (string, bool) {
 }
 
 // strongestAP is the AP with the highest median among those usable, excluding skip.
-func strongestAP(byDev map[string]signalStats, skip string) (string, float64, bool) {
+func strongestAP(byDev map[string]hourSummary, skip string) (string, float64, bool) {
 	best, bestMed, ok := "", 0.0, false
 	for _, id := range advisorKeys(byDev) {
 		if id == skip {
 			continue
 		}
-		if m := byDev[id].median(); !ok || m > bestMed {
+		if m := byDev[id].Median; !ok || m > bestMed {
 			best, bestMed, ok = id, m, true
 		}
 	}
@@ -278,7 +291,7 @@ func stickyClients(in advisorInput, idx advisorIndex) []advisorSuggestion {
 			if !ok {
 				continue
 			}
-			curMed := byDev[cur].median()
+			curMed := byDev[cur].Median
 			other, otherMed, ok := strongestAP(byDev, cur)
 			if !ok || curMed >= advisorWeakDBM || otherMed-curMed < advisorStickyMarginDB {
 				continue
@@ -446,7 +459,7 @@ func apOverlap(in advisorInput, idx advisorIndex) []advisorSuggestion {
 						pairs[p] = a
 					}
 					a.shared++
-					am, bm := byDev[ids[i]].median(), byDev[ids[j]].median()
+					am, bm := byDev[ids[i]].Median, byDev[ids[j]].Median
 					if am >= advisorOverlapStrongDBM && bm >= advisorOverlapStrongDBM && math.Abs(am-bm) <= advisorOverlapSpreadDB {
 						a.heavy++
 						a.aMed += am
@@ -685,7 +698,9 @@ func advisorRadios(devices []roamingDevice, key []byte) []advisorRadio {
 		}
 		for _, m := range roamingMembers(d, key) {
 			ch, err := strconv.Atoi(m.Channel)
-			if m.Disabled || err != nil || ch <= 0 || m.Band == "" {
+			// A disabled radio transmits nothing even when its interfaces are enabled.
+			radioOff := d.Cfg["wireless."+d.Cfg["wireless."+m.Section+".device"]+".disabled"] == "1"
+			if m.Disabled || radioOff || err != nil || ch <= 0 || m.Band == "" {
 				continue
 			}
 			k := fmt.Sprintf("%s|%s|%d", d.ID, m.Band, ch)

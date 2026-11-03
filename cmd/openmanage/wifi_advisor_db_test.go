@@ -51,19 +51,17 @@ func TestSignalHourlyAggregation(t *testing.T) {
 		t.Fatalf("hour row missing: %+v", in.Hours)
 	}
 	s := first.Stats
-	if s.Samples != 4 || s.Connected != 3 || s.Min != -90 || s.Max != -60 {
+	if s.Samples != 4 || s.Connected != 3 {
 		t.Fatalf("summary: %+v", s)
 	}
 	// Sorted -90 -70 -64 -60: lower median -70 (bucket -70..-69).
-	if m := s.median(); m < -71 || m > -69 {
-		t.Fatalf("median %v", m)
+	if s.Median < -71 || s.Median > -69 {
+		t.Fatalf("median %v", s.Median)
 	}
-	var sum int
-	for _, n := range s.Hist {
-		sum += n
-	}
-	if sum != 4 {
-		t.Fatalf("histogram holds %d samples", sum)
+	var minDBM, maxDBM, sum int
+	if err := a.db.QueryRow(ctx, `SELECT min_dbm, max_dbm, (SELECT sum(x) FROM unnest(histogram) x) FROM wifi_signal_hourly WHERE device_id=$1 AND hour=$2`,
+		ids["AP1"], hour).Scan(&minDBM, &maxDBM, &sum); err != nil || minDBM != -90 || maxDBM != -60 || sum != 4 {
+		t.Fatalf("min %d max %d histogram %d err %v", minDBM, maxDBM, sum, err)
 	}
 	// Clearing the client removes its summaries (foreign key).
 	if _, err := a.db.Exec(ctx, `DELETE FROM wifi_clients`); err != nil {
@@ -151,5 +149,50 @@ func TestWifiAdvisorEndpoint(t *testing.T) {
 	}
 	if strings.Contains(strings.ToLower(rec.Body.String()), strings.ToLower(p.MAC)) {
 		t.Fatalf("response leaks the MAC: %s", rec.Body)
+	}
+}
+
+// With the row caps reached, the newest rows are analysed and the report says it was cut.
+func TestWifiAdvisorKeepsNewestWhenTruncated(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	p := phone(24)
+	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{p}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for h := 1; h <= 4; h++ {
+		at := now.Add(-time.Duration(h) * time.Hour)
+		if err := a.applySignalPoll(ctx, ids["AP1"], []signalObs{{MAC: p.MAC, Signal: -60 - h, Connected: true, Source: "hostapd"}}, at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,from_device_id,to_device_id,at)
+			SELECT client_key,'roam',$1,$2,$3 FROM wifi_clients`, ids["AP1"], ids["AP2"], at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldH, oldR := advisorMaxHourRows, advisorMaxRoams
+	advisorMaxHourRows, advisorMaxRoams = 2, 2
+	defer func() { advisorMaxHourRows, advisorMaxRoams = oldH, oldR }()
+	in, err := a.loadAdvisorInput(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Hours) != 2 || len(in.Roams) != 2 || len(in.Notes) != 2 {
+		t.Fatalf("hours %d roams %d notes %v", len(in.Hours), len(in.Roams), in.Notes)
+	}
+	cutoff := now.Add(-3 * time.Hour).Add(-time.Minute)
+	for _, h := range in.Hours {
+		if h.Hour.Before(cutoff.Truncate(time.Hour)) {
+			t.Fatalf("kept an old hour: %v", h.Hour)
+		}
+	}
+	for _, r := range in.Roams {
+		if r.At.Before(cutoff) {
+			t.Fatalf("kept an old roam: %v", r.At)
+		}
+	}
+	if rep := analyzeAdvisor(in, now); len(rep.Notes) < 2 || rep.Notes[0] != in.Notes[0] || rep.Notes[1] != in.Notes[1] {
+		t.Fatalf("notes must reach the report: %v", rep.Notes)
 	}
 }
