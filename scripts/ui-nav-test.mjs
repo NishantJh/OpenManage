@@ -80,7 +80,7 @@ try {
   console.log("PASS: mobile page switcher reaches every page");
   // Device page: a device in the list opens its own page with tabs; all four tabs have their own address.
   await page.setViewportSize({ width: 1280, height: 900 });
-  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 24.10.4", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false }];
+  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false }];
   await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
   await page.goto(baseUrl + "/devices");
   await page.getByRole("link", { name: "Hall AP" }).first().click();
