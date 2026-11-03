@@ -27,6 +27,7 @@ import FirmwareRollouts from "./FirmwareRollouts";
 import SoftwareSources from "./SoftwareSources";
 import UsersSection from "./UsersSection";
 import WifiRoaming from "./WifiRoaming";
+import RoamingProfile from "./RoamingProfile";
 import GuestWifiQR from "./GuestWifiQR";
 import ChatDestinations from "./ChatDestinations";
 import Ipam from "./Ipam";
@@ -88,7 +89,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="settings"&&!deviceRoute&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
  {page==="configuration"&&(role==="admin"||role==="operator")&&<div className="audit-section"><div className="section-head"><div><h2>Guest Wi-Fi QR</h2><p>Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration. Nothing is changed.</p></div></div><GuestWifiQR devices={devices} role={role}/></div>}
- {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Chat destinations</h2><p>Telegram or Discord chats a guest Wi-Fi QR can be sent to. Tokens are stored encrypted and never shown again.</p></div></div><ChatDestinations onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
+ {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Chat destinations</h2><p>Telegram or Discord chats a guest Wi-Fi QR can be sent to. Tokens are stored encrypted and never shown again.</p></div></div><ChatDestinations onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><div className="audit-section"><div className="section-head"><div><h2>Roaming profile</h2><p>Turn on the standard roaming helpers for one network on all your access points at once, with a backup and one-click undo.</p></div></div><RoamingProfile onChanged={()=>void loadAudit()}/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
  {page==="ipam"&&<Ipam role={role as Role}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
