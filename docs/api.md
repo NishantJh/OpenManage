@@ -50,6 +50,10 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 ## Wi-Fi roaming check
 
+- `GET /api/devices/{id}/guest-wifi` lists the guest access points in the device's latest snapshot: networks whose UCI network name starts with `guest`. It never returns a passphrase. Admin or operator.
+- `GET /api/devices/{id}/guest-wifi/{section}/qr.svg` returns a join-Wi-Fi QR code as SVG, with `Cache-Control: no-store`. Each fetch is audited without the passphrase, and nothing is served if the audit write fails. Admin or operator. See [guest-wifi-qr.md](guest-wifi-qr.md).
+- `GET /api/ipam` is the read-only address list: subnets and DHCP pools from the DHCP hosts' snapshots, reservations, live leases and neighbours, conflicts, and fixed-IP flags. MACs are masked for everyone, and read-only users get no hostnames. Admin, operator or read-only. See [ipam.md](ipam.md).
+- `GET /api/ipam/free?subnet=<cidr>&from=&to=` gives the first free address outside the DHCP pool. It is a hint only and nothing is reserved. Admin, operator or read-only.
 - `GET /api/wifi/roaming-check` — compares the Wi-Fi setup across all enrolled devices from their latest stored configuration snapshots (no SSH, nothing changes). Networks are grouped by SSID; each group lists its radios and any issues: security mode or passphrase differing, 802.11r on for some radios only or with different mobility domains, 802.11k/v mixed, the network missing from a device or band, or turned off. Passphrases are compared by keyed digest and never returned. Client and mesh networks are skipped. Admin.
 
 ## Controlled changes

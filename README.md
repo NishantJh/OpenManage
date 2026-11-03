@@ -15,7 +15,8 @@
 - **Health and monitoring.** A Home page shows what needs attention. Read-only health checks run on demand. Opt-in monitoring keeps 30 days of history.
 - **Backups and restore.** Encrypted device backups (`sysupgrade -b`) with administrator-only download and restore. Restore asks for the administrator's password again. Configuration snapshots (`uci export`) show drift with secrets hidden.
 - **Device settings.** A LuCI-like view of each device's settings, with secret-looking values hidden. Administrators can edit a curated set of fields as a batch, with a diff, a backup, a 60-second rollback and a read-back over a fresh connection.
-- **Wi-Fi.** A roaming check compares Wi-Fi settings across access points without changing anything. Built-in RADIUS (lab stage, off by default) supports EAP-TTLS with PAP for per-person Wi-Fi sign-in.
+- **Wi-Fi.** A roaming check compares Wi-Fi settings across access points without changing anything. Administrators and operators can show a QR code that joins an existing guest network (a network named `guest...`), built from the saved configuration. Each view is audited, and the password is never shown as text. Built-in RADIUS (lab stage, off by default) supports EAP-TTLS with PAP for per-person Wi-Fi sign-in.
+- **Addresses (read-only IPAM).** Subnets, DHCP pools, reservations, leases and neighbour-table entries in one list, with masked MACs. It flags conflicts (one IP claimed by two devices, reservations inside the pool, fixed addresses inside the pool, duplicate names) and can suggest a free address outside the pool. It never changes anything.
 - **Floor plan.** Place rooms and access points on a plan. With opt-in client tracking, connected and recently seen clients appear in the room of their access point, with roaming history.
 - **Firmware and packages.** Firmware inventory per device, an upgrade plan for any release the build server offers, a prepared image with a hash check, a pinned pre-flash backup, and a flash you confirm by typing the device name. Third-party packages are registered from a file or release link, checked by hand and confirmed by SHA-256. Installs and removals are started by an administrator, never by a flash.
 - **Users and audit.** Administrator, operator and read-only roles, and an audit trail of key actions.
@@ -35,7 +36,7 @@ Every device change is user-started. OpenManage does not flash, install or recon
 - RADIUS: MAC authentication, and confirmed client coverage (iPhone test pending; Android and Windows untested).
 - HTTPS as the documented default. Direct HTTP is still supported on a trusted LAN.
 
-Planned next: Wi-Fi password settings (Section 9), then a simple homelab address view (Section 11). The full roadmap is in [plan.md](plan.md). Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
+Planned next: Wi-Fi password settings (Section 9), and reservation edits on the Addresses page (Section 11, phase I3), which need review first. The full roadmap is in [plan.md](plan.md). Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
 
 ## OpenManage and OpenWISP
 
