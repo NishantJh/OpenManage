@@ -235,6 +235,8 @@ func main() {
 	mux.HandleFunc("GET /api/config-settings", a.listWritableSettings)
 	mux.HandleFunc("GET /api/config-schema", a.getConfigSchema)
 	mux.HandleFunc("GET /api/wifi/roaming-check", a.roamingCheck)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
 	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)
 	mux.HandleFunc("GET /api/devices/{id}/config-changes", a.listConfigChanges)
 	mux.HandleFunc("POST /api/devices/{id}/config-changes", a.previewConfigChange)

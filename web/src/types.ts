@@ -66,3 +66,5 @@ export type RoamingIssue={level:"problem"|"note";code:string;text:string};
 export type RoamingMember={device_id:string;device_name:string;section:string;band:string;channel:string;encryption:string;disabled:boolean;fast_roaming:boolean;neighbor_reports:boolean;bss_transition:boolean;mobility_domain:string};
 export type RoamingNetwork={ssid:string;members:RoamingMember[];issues:RoamingIssue[];uniform:boolean};
 export type RoamingReport={networks:RoamingNetwork[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;device_count:number};
+export type GuestWifiAP={section:string;ssid:string;network:string;radio:string;security:string;hidden:boolean;disabled:boolean;qr_supported:boolean;qr_unsupported_reason?:string};
+export type GuestWifiList={networks:GuestWifiAP[];snapshot_captured_at:string|null;note?:string};
