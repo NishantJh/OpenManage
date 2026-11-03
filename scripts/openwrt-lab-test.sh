@@ -694,15 +694,17 @@ reservation_mac="aa:bb:cc:44:55:66"
 reserve_preview() { api POST "/api/devices/$device_id/dhcp-reservations/preview" "$1"; }
 reserve_apply() { api POST "/api/dhcp-reservation-changes/$1/apply"; }
 router_host_value() { docker exec "$router" uci -q get "dhcp.$1.$2"; }
+dnsmasq_running() { docker exec "$router" sh -c 'ubus call service list "{\"name\":\"dnsmasq\"}" 2>/dev/null | grep -q "\"running\": true"'; }
+# Recorded before any reservation change: on some images (the 25.12 rootfs in Docker) procd cannot
+# set up dnsmasq's jail, so dnsmasq is already crash-looping and its config is never refreshed.
+dnsmasq_was_running=0; dnsmasq_running && dnsmasq_was_running=1
 dnsmasq_has_host() { # pattern -> succeeds when the running dnsmasq's generated config carries it
-  # Only a running dnsmasq says anything about the reservation. On some images (the 25.12 rootfs
-  # in Docker) procd cannot set up dnsmasq's jail, so the instance crash-loops and its generated
-  # config is not refreshed; report that and skip rather than test the container.
   docker exec "$router" sh -c 'ls /var/etc/dnsmasq.conf* >/dev/null 2>&1' || return 0
-  if ! docker exec "$router" sh -c 'ubus call service list "{\"name\":\"dnsmasq\"}" 2>/dev/null | grep -q "\"running\": true"'; then
-    echo "SKIP: dnsmasq is not running in this container (procd jail unavailable); the reservation was verified in UCI only" >&2
+  if [[ "$dnsmasq_was_running" == 0 ]]; then
+    echo "SKIP: dnsmasq was not running before the reservation tests (procd jail unavailable in this container); the reservation was verified in UCI only" >&2
     return 0
   fi
+  dnsmasq_running || { echo "dnsmasq stopped running after the reservation change" >&2; return 1; }
   # procd runs the dnsmasq reload trigger asynchronously after the apply, so allow it up to 20 s.
   local i
   for i in $(seq 1 20); do
