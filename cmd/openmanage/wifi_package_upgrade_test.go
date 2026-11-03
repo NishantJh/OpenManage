@@ -36,7 +36,7 @@ func TestWifiPackageAllowlist(t *testing.T) {
 	if checksFailed(checks) || v.Target != "wpad-mbedtls" || v.Full {
 		t.Fatalf("basic mbedtls: %+v %+v", v, checks)
 	}
-	if v, checks = wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-mbedtls", Version: "1"})); checksFailed(checks) || !v.Full {
+	if v, checks = wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-mbedtls", Version: "1"})); checksFailed(checks) || !v.Full {
 		t.Fatalf("full build should be reported as already full: %+v %+v", v, checks)
 	}
 	for name, mf := range map[string]firmwareManifest{
@@ -45,6 +45,7 @@ func TestWifiPackageAllowlist(t *testing.T) {
 		"unknown wpad":   m("opkg", firmwarePackage{Name: "wpad-custom", Version: "1"}),
 		"no version":     m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls"}),
 		"bad manager":    m("rpm", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}),
+		"apk (25.12)":    m("apk", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}),
 		"hostile string": m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1; reboot"}),
 	} {
 		if _, checks := wifiVariantFor(mf); !checksFailed(checks) {
@@ -59,21 +60,24 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 		t.Fatal("opkg pair refused")
 	}
 	for name, want := range map[string]string{
-		ops.Feeds.command:    "opkg update </dev/null >/dev/null 2>&1",
-		ops.StageNew.command: "opkg --tmp-dir " + wifiPkgDir + "/new --download-only install wpad-mbedtls </dev/null >/dev/null 2>&1",
-		ops.StageOld.command: "opkg --tmp-dir " + wifiPkgDir + "/old --download-only --force-reinstall install wpad-basic-mbedtls </dev/null >/dev/null 2>&1",
+		ops.Feeds.command: "opkg update </dev/null >/dev/null 2>&1",
+		// opkg-lede saves --download-only and download results in the current directory.
+		ops.StageNew.command: "cd " + wifiPkgDir + "/new && opkg --download-only install wpad-mbedtls </dev/null >/dev/null 2>&1",
+		ops.StageOld.command: "cd " + wifiPkgDir + "/old && opkg download wpad-basic-mbedtls </dev/null >/dev/null 2>&1 && " + wifiOpkgListsHashCheck,
 	} {
 		if name != want {
 			t.Errorf("opkg command = %q, want %q", name, want)
 		}
 	}
-	ops, ok = wifiStageOperations("apk", "wpad-basic-mbedtls", "2025.01.01~abc-r1", "wpad-mbedtls")
-	if !ok {
-		t.Fatal("apk pair refused")
+	// Regression: "install --force-reinstall" removes the installed package even with
+	// --download-only, so it must never be part of staging.
+	for _, op := range []operation{ops.Feeds, ops.StageNew, ops.StageOld} {
+		if strings.Contains(op.command, "force-reinstall") || strings.Contains(op.command, "remove") || strings.Contains(op.command, "--tmp-dir") {
+			t.Errorf("staging command can change the device or misplace files: %q", op.command)
+		}
 	}
-	if ops.StageNew.command != "apk fetch --recursive --output "+wifiPkgDir+"/new wpad-mbedtls </dev/null >/dev/null 2>&1" ||
-		ops.StageOld.command != "apk fetch --output "+wifiPkgDir+"/old 'wpad-basic-mbedtls=2025.01.01~abc-r1' </dev/null >/dev/null 2>&1" {
-		t.Errorf("apk commands: %q / %q", ops.StageNew.command, ops.StageOld.command)
+	if _, ok := wifiStageOperations("apk", "wpad-basic-mbedtls", "1", "wpad-mbedtls"); ok {
+		t.Error("apk staging must be refused")
 	}
 	for _, op := range []operation{ops.Feeds, ops.StageNew, ops.StageOld, opWifiPkgCleanup, opWifiPkgMkdir, opWifiPkgHash, opWifiPkgWriteScript, opWifiPkgStart, opWifiPkgRollback} {
 		if op.Class != operationWrite || len(op.Roles) != 1 || op.Roles[0] != "admin" {
@@ -177,27 +181,23 @@ func TestVerifyStagedPaths(t *testing.T) {
 		New: []string{"wpad-mbedtls_2024.03.12-r1_aarch64.ipk", "libmbedtls_3_aarch64.ipk"},
 		Old: []string{"wpad-basic-mbedtls_2024.03.12-r1_aarch64.ipk"}, NewKB: 800, OldKB: 300, SizesRead: true,
 	}
-	if c := verifyStaged("opkg", good, v, installed); checksFailed(c) {
+	if c := verifyStaged(good, v, installed); checksFailed(c) {
 		t.Fatalf("good opkg set refused: %+v", c)
-	}
-	goodApk := stagedListing{New: []string{"wpad-mbedtls-2025.1-r1.apk"}, Old: []string{"wpad-basic-mbedtls-2024.03.12-r1.apk"}, SizesRead: true}
-	if c := verifyStaged("apk", goodApk, v, installed); checksFailed(c) {
-		t.Fatalf("good apk set refused: %+v", c)
 	}
 	// The feed only offered a different version than the one installed.
 	wrongVersion := good
 	wrongVersion.Old = []string{"wpad-basic-mbedtls_2025.01.01-r1_aarch64.ipk"}
-	if c := verifyStaged("opkg", wrongVersion, v, installed); !checksFailed(c) {
+	if c := verifyStaged(wrongVersion, v, installed); !checksFailed(c) {
 		t.Errorf("a different old version must be refused: %+v", c)
 	}
 	noOld := good
 	noOld.Old = nil
-	if c := verifyStaged("opkg", noOld, v, installed); !checksFailed(c) {
+	if c := verifyStaged(noOld, v, installed); !checksFailed(c) {
 		t.Errorf("a missing old set must be refused: %+v", c)
 	}
 	noNew := good
 	noNew.New = []string{"libmbedtls_3_aarch64.ipk"}
-	if c := verifyStaged("opkg", noNew, v, installed); !checksFailed(c) {
+	if c := verifyStaged(noNew, v, installed); !checksFailed(c) {
 		t.Errorf("a missing new package must be refused: %+v", c)
 	}
 	bad := parseStagedListing("@@new\nwpad-mbedtls_1_x.ipk\n$(reboot).ipk\n@@old\n@@size\n10\t" + wifiPkgDir + "/new\n")
@@ -359,7 +359,10 @@ func (r wifiScriptRun) flag(t *testing.T, name string) {
 }
 
 func TestWifiSwapScript(t *testing.T) {
-	for _, manager := range []string{"opkg", "apk"} {
+	if _, ok := wifiSwapScript(wifiPkgDir, "apk", "wpad-basic-mbedtls", "wpad-mbedtls"); ok {
+		t.Error("apk swap script must be refused")
+	}
+	for _, manager := range []string{"opkg"} {
 		manager := manager
 		t.Run(manager, func(t *testing.T) {
 			if _, err := exec.LookPath("sh"); err != nil {
@@ -430,21 +433,83 @@ func TestWifiSwapScript(t *testing.T) {
 }
 
 func TestWifiSwapScriptHasNoNetworkCommandsOrUserText(t *testing.T) {
-	for _, manager := range []string{"opkg", "apk"} {
+	for _, manager := range []string{"opkg"} {
 		script, ok := wifiSwapScript(wifiPkgDir, manager, "wpad-basic-wolfssl", "wpad-wolfssl")
 		if !ok {
 			t.Fatal("script refused")
 		}
-		for _, banned := range []string{"update", "fetch", "wget", "curl", "uclient", "--download-only", "@DIR@", "@OLD@", "@NEW@", "@ADD@", "@REMOVE@", "@READBACK@"} {
+		for _, banned := range []string{"update", "fetch", "wget", "curl", "uclient", "--download-only", "--force-reinstall", "@DIR@", "@OLD@", "@NEW@", "@ADD@", "@REMOVE@", "@READBACK@"} {
 			if strings.Contains(script, banned) {
 				t.Errorf("%s script contains %q", manager, banned)
 			}
 		}
-		if manager == "apk" && !strings.Contains(script, "--no-network") {
-			t.Error("apk script must pass --no-network")
-		}
 		if out, err := exec.Command("sh", "-n", "-c", script).CombinedOutput(); err != nil {
 			t.Errorf("%s script does not parse: %v %s", manager, err, out)
 		}
+	}
+}
+
+// The old build is fetched with "opkg download", which checks no hash, so the staging
+// command accepts it only if its SHA-256 is in a fetched (signature-checked) list.
+func TestWifiOpkgListsHashCheck(t *testing.T) {
+	if _, err := exec.LookPath("sha256sum"); err != nil {
+		t.Skip("no sha256sum")
+	}
+	root := t.TempDir()
+	lists, stage := filepath.Join(root, "lists"), filepath.Join(root, "stage")
+	for _, d := range []string{lists, stage} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pkg := filepath.Join(stage, "wpad-basic-mbedtls_1_x.ipk")
+	if err := os.WriteFile(pkg, []byte("package"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := exec.Command("sha256sum", pkg).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.Fields(string(sum))[0]
+	check := strings.ReplaceAll(wifiOpkgListsHashCheck, "/var/opkg-lists", lists)
+	run := func() error {
+		cmd := exec.Command("sh", "-c", check)
+		cmd.Dir = stage
+		return cmd.Run()
+	}
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(lists, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("openwrt_base", "Package: other\nSHA256sum: "+strings.Repeat("0", 64)+"\n")
+	write("openwrt_base.sig", "SHA256sum: "+hash+"\n")
+	if run() == nil {
+		t.Error("a file whose hash is in no list (only in a .sig file) must be refused")
+	}
+	write("openwrt_packages", "Package: wpad-basic-mbedtls\nSHA256sum: "+hash+"\n")
+	if err := run(); err != nil {
+		t.Errorf("a listed hash must be accepted: %v", err)
+	}
+	if _, err := exec.LookPath("gzip"); err == nil {
+		if err := os.Remove(filepath.Join(lists, "openwrt_packages")); err != nil {
+			t.Fatal(err)
+		}
+		write("openwrt_packages", "Package: wpad-basic-mbedtls\nSHA256sum: "+hash+"\n")
+		if out, err := exec.Command("gzip", "-n", filepath.Join(lists, "openwrt_packages")).CombinedOutput(); err != nil {
+			t.Fatalf("gzip: %v %s", err, out)
+		}
+		if err := os.Rename(filepath.Join(lists, "openwrt_packages.gz"), filepath.Join(lists, "openwrt_packages")); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(); err != nil {
+			t.Errorf("a hash in a gzipped list must be accepted: %v", err)
+		}
+	}
+	if err := os.Remove(pkg); err != nil {
+		t.Fatal(err)
+	}
+	if run() == nil {
+		t.Error("an empty staging directory must be refused")
 	}
 }

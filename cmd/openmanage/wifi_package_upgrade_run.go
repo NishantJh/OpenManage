@@ -112,19 +112,6 @@ func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
 	}
 	pf.Preview.Checks = append(pf.Preview.Checks, wifiPackagePreSpace(manifest.OverlayFreeKB, pf.Preview.TmpFreeKB)...)
 
-	if manifest.PackageManager == "apk" {
-		// apk del also removes packages that need the one removed; refuse if any do.
-		if depOp, ok := packageDependentsOperation("apk", variant.Current); ok {
-			res := session.run(depOp)
-			if res.Status != "ok" {
-				pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "dependent packages", Status: "warning", Detail: "could not list the packages that need " + variant.Current})
-			} else if deps := installedDependents(res.Output, variant.Current, manifest.Packages); len(deps) > 0 {
-				pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "dependent packages", Status: "failed", Detail: variant.Current + " is needed by " + strings.Join(deps, ", ") + ", which would be removed with it"})
-			} else {
-				pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "dependent packages", Status: "ok", Detail: "no installed package depends on " + variant.Current})
-			}
-		}
-	}
 	if len(sec["stage"]) > 0 && strings.TrimSpace(sec["stage"][0]) == "present" {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "earlier staging", Status: "warning", Detail: "a staging directory from an earlier attempt exists and will be removed first"})
 	}
@@ -234,7 +221,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return stopped("not changed: the staged files could not be listed")
 	}
 	listing := parseStagedListing(list.Output)
-	vchecks := verifyStaged(pf.Manifest.PackageManager, listing, pf.Variant, pf.Manifest.Packages)
+	vchecks := verifyStaged(listing, pf.Variant, pf.Manifest.Packages)
 	checks = append(checks, vchecks...)
 	if checksFailed(vchecks) {
 		return stopped("not changed: the staged packages did not verify")

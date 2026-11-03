@@ -94,8 +94,6 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		return "@@board\n{\"board_name\":\"ap\",\"model\":\"AP\",\"release\":{\"version\":\"24.10.0\",\"revision\":\"r1\",\"target\":\"mediatek/filogic\"}}\n" +
 			"@@arch\naarch64_cortex-a53\n@@manager\n" + f.manager + "\n@@installed\n" + f.installed() + "\n@@world\n" +
 			"@@df\nFilesystem 1K-blocks Used Available Use% Mounted on\noverlayfs:/overlay 100000 1000 " + itoa64(f.overlayFreeKB) + " 2% /overlay\n", 0
-	case "apk info -r wpad-basic-mbedtls </dev/null 2>/dev/null":
-		return "wpad-basic-mbedtls-2024.03.12-r1 is required by:\n", 0
 	case wifiProbeCommand:
 		return "@@uplink\n" + f.uplink + "\n@@wireless\n" + f.wireless + "\n@@tmp\nFilesystem 1K-blocks Used Available Use% Mounted on\ntmpfs 60000 100 " + itoa64(f.tmpFreeKB) + " 1% /tmp\n@@wifi\n" + f.wifiBefore + "\n@@stage\nabsent\n", 0
 	case wifiReadbackOperation.command:
@@ -171,7 +169,7 @@ func runFakeWifi(t *testing.T, f *fakeWifiAP, hooks wifiUpgradeHooks) wifiUpgrad
 }
 
 func TestRunWifiPackageUpgrade(t *testing.T) {
-	for _, manager := range []string{"opkg", "apk"} {
+	for _, manager := range []string{"opkg"} {
 		manager := manager
 		t.Run(manager+" success", func(t *testing.T) {
 			f := newFakeWifiAP(manager)
@@ -286,6 +284,23 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 		})
 	}
 
+	t.Run("apk device", func(t *testing.T) {
+		f := newFakeWifiAP("apk")
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || f.called("mkdir") || f.called("cleanup") {
+			t.Fatalf("%+v calls=%v", res, f.calls)
+		}
+		found := false
+		for _, ch := range res.Checks {
+			if ch.Status == "failed" && ch.Name == "package manager" && strings.Contains(ch.Detail, "apk") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("want a failed package manager check naming apk: %+v", res.Checks)
+		}
+	})
+
 	t.Run("already full", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapped = true
@@ -314,6 +329,12 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 		}
 		if !strings.Contains(res.Detail, "read-back") {
 			t.Errorf("detail = %q", res.Detail)
+		}
+	})
+	t.Run("the explicit rollback clears the swap's status first", func(t *testing.T) {
+		// Otherwise the poll could read the swap's "ok" before the rollback writes.
+		if !strings.HasPrefix(opWifiPkgRollback.command, "rm -f "+wifiPkgDir+"/status && ") {
+			t.Errorf("rollback command = %q", opWifiPkgRollback.command)
 		}
 	})
 	t.Run("rollback fails and the staged files are kept", func(t *testing.T) {

@@ -60,7 +60,16 @@ type wifiVariant struct {
 // wifiVariantFor finds the installed wpad build in the inventory.
 func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
 	checks := []upgradeCheck{}
-	if m.PackageManager != "apk" && m.PackageManager != "opkg" {
+	switch m.PackageManager {
+	case "opkg":
+	case "apk":
+		// apk (OpenWrt 25.12 and later) is refused until the swap is redesigned for it:
+		// OpenWrt packages are not signed one by one, so apk add refuses a staged file
+		// without --allow-untrusted; a staged file is pinned in /etc/apk/world by
+		// checksum; and apk del also removes dependencies only the old build needed
+		// (hostapd-common), which the offline rollback could not put back.
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "devices that use apk (OpenWrt 25.12 and later) are not supported yet: replacing the Wi-Fi package from staged files with an automatic way back is not yet safe with apk"})
+	default:
 		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "the device package manager is not supported"})
 	}
 	var found []firmwarePackage
@@ -281,13 +290,15 @@ func wifiUplinkCheck(u wifiUplink) upgradeCheck {
 // ---- fixed device commands ----
 
 // wifiReadbackShell defines rb, which sets UP, H and B: radios up, hostapd objects
-// and hostapd objects that offer BSS transition requests (a full-build feature).
+// and hostapd objects that offer BSS transition requests. OpenWrt's hostapd registers
+// the bss_transition_request ubus method only when built with CONFIG_WNM, which the
+// full builds set and the basic and mini builds do not.
 const wifiReadbackShell = `rb() {
 UP=$(ubus call network.wireless status 2>/dev/null | grep -c '"up": true')
 H=0; B=0
 for o in $(ubus list 'hostapd.*' 2>/dev/null); do
 H=$((H+1))
-if ubus -v list "$o" 2>/dev/null | grep -Eq 'bss_transition_request|wnm_disassoc_imminent'; then B=$((B+1)); fi
+if ubus -v list "$o" 2>/dev/null | grep -q '"bss_transition_request"'; then B=$((B+1)); fi
 done
 }
 `
@@ -348,39 +359,44 @@ var (
 	// connection cannot interrupt it.
 	opWifiPkgStart = packageOperation("wifi_package_swap", "Start the Wi-Fi package swap",
 		"( setsid sh "+wifiPkgDir+"/"+wifiPkgScriptName+" </dev/null >/dev/null 2>&1 & )", healthCheckTimeout)
+	// The status file still says "ok" from the swap; it is removed first so the poll
+	// that follows cannot mistake that for the rollback's result.
 	opWifiPkgRollback = packageOperation("wifi_package_rollback", "Start the Wi-Fi package rollback",
-		"( setsid sh "+wifiPkgDir+"/"+wifiPkgScriptName+" rollback </dev/null >/dev/null 2>&1 & )", healthCheckTimeout)
+		"rm -f "+wifiPkgDir+"/status && ( setsid sh "+wifiPkgDir+"/"+wifiPkgScriptName+" rollback </dev/null >/dev/null 2>&1 & )", healthCheckTimeout)
 )
 
 type wifiStageOps struct {
 	Feeds, StageNew, StageOld operation
 }
 
+// wifiOpkgListsHashCheck fails unless every staged .ipk in the current directory has
+// its SHA-256 listed in a package list that opkg update fetched (and checked against
+// the feed signature). opkg download itself checks no hash. Lists may be gzipped.
+const wifiOpkgListsHashCheck = `for f in *.ipk; do [ -f "$f" ] || exit 1; h=$(sha256sum "$f" | cut -d' ' -f1); ok=0; ` +
+	`for l in /var/opkg-lists/*; do case "$l" in *.sig) continue;; esac; ` +
+	`if { gunzip -c "$l" 2>/dev/null || cat "$l"; } | grep -qx "SHA256sum: $h"; then ok=1; break; fi; done; ` +
+	`[ "$ok" = 1 ] || exit 1; done`
+
 // wifiStageOperations builds the fixed download commands. The old and new names must be
 // an allowlist pair, and the old version is the validated version the device reports.
+//
+// opkg-lede writes --download-only and download results to the current directory (not
+// --tmp-dir), so each command changes into its staging directory first. The old build
+// is fetched with "opkg download": "install --force-reinstall" would remove the
+// installed package before downloading, even with --download-only.
 func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageOps, bool) {
-	if wifiPackageVariants[oldPkg] != newPkg || newPkg == "" || !packageVersionPattern.MatchString(oldVersion) {
+	if wifiPackageVariants[oldPkg] != newPkg || newPkg == "" || !packageVersionPattern.MatchString(oldVersion) || manager != "opkg" {
 		return wifiStageOps{}, false
 	}
 	newDir, oldDir := wifiPkgDir+"/new", wifiPkgDir+"/old"
-	switch manager {
-	case "opkg":
-		return wifiStageOps{
-			Feeds:    packageOperation("wifi_package_feeds_opkg", "Refresh package lists", "opkg update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-			StageNew: packageOperation("wifi_package_stage_new_opkg", "Download the full Wi-Fi package", "opkg --tmp-dir "+newDir+" --download-only install "+newPkg+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-			StageOld: packageOperation("wifi_package_stage_old_opkg", "Download the installed Wi-Fi package", "opkg --tmp-dir "+oldDir+" --download-only --force-reinstall install "+oldPkg+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-		}, true
-	case "apk":
-		return wifiStageOps{
-			Feeds:    packageOperation("wifi_package_feeds_apk", "Refresh package lists", "apk update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-			StageNew: packageOperation("wifi_package_stage_new_apk", "Download the full Wi-Fi package", "apk fetch --recursive --output "+newDir+" "+newPkg+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-			StageOld: packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "apk fetch --output "+oldDir+" '"+oldPkg+"="+oldVersion+"' </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-		}, true
-	}
-	return wifiStageOps{}, false
+	return wifiStageOps{
+		Feeds:    packageOperation("wifi_package_feeds_opkg", "Refresh package lists", "opkg update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+		StageNew: packageOperation("wifi_package_stage_new_opkg", "Download the full Wi-Fi package", "cd "+newDir+" && opkg --download-only install "+newPkg+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+		StageOld: packageOperation("wifi_package_stage_old_opkg", "Download the installed Wi-Fi package", "cd "+oldDir+" && opkg download "+oldPkg+" </dev/null >/dev/null 2>&1 && "+wifiOpkgListsHashCheck, wifiPkgStageTimout),
+	}, true
 }
 
-var stagedFilePattern = regexp.MustCompile(`^[A-Za-z0-9+._~:-]{1,200}\.(ipk|apk)$`)
+var stagedFilePattern = regexp.MustCompile(`^[A-Za-z0-9+._~:-]{1,200}\.ipk$`)
 
 // parseStagedList reads the "@@new/@@old/@@size/@@tmp" listing.
 type stagedListing struct {
@@ -429,28 +445,22 @@ func parseStagedListing(output string) stagedListing {
 	return l
 }
 
-// stagedFileMatches reports whether a downloaded file is package name at version.
-func stagedFileMatches(manager, file, name, version string) bool {
-	switch manager {
-	case "opkg":
-		return strings.HasPrefix(file, name+"_"+version+"_") && strings.HasSuffix(file, ".ipk")
-	case "apk":
-		return file == name+"-"+version+".apk"
-	}
-	return false
+// stagedFileMatches reports whether a downloaded opkg file is package name at version.
+func stagedFileMatches(file, name, version string) bool {
+	return strings.HasPrefix(file, name+"_"+version+"_") && strings.HasSuffix(file, ".ipk")
 }
 
 // verifyStaged checks that the old set is exactly the installed versions needed to go
 // back (every file is an installed package at its installed version and the wpad build
 // is among them), and that the new set contains the full package.
-func verifyStaged(manager string, l stagedListing, v wifiVariant, installed []firmwarePackage) []upgradeCheck {
+func verifyStaged(l stagedListing, v wifiVariant, installed []firmwarePackage) []upgradeCheck {
 	checks := []upgradeCheck{}
 	if l.Bad {
 		return append(checks, upgradeCheck{Name: "staged files", Status: "failed", Detail: "the staging directory holds files with unexpected names"})
 	}
 	hasNew := false
 	for _, f := range l.New {
-		if manager == "opkg" && strings.HasPrefix(f, v.Target+"_") || manager == "apk" && strings.HasPrefix(f, v.Target+"-") && len(f) > len(v.Target)+1 && f[len(v.Target)+1] >= '0' && f[len(v.Target)+1] <= '9' {
+		if strings.HasPrefix(f, v.Target+"_") {
 			hasNew = true
 		}
 	}
@@ -463,7 +473,7 @@ func verifyStaged(manager string, l stagedListing, v wifiVariant, installed []fi
 	for _, f := range l.Old {
 		match := false
 		for _, p := range installed {
-			if p.Version != "" && stagedFileMatches(manager, f, p.Name, p.Version) {
+			if p.Version != "" && stagedFileMatches(f, p.Name, p.Version) {
 				match = true
 				if p.Name == v.Current {
 					hasOld = true
@@ -498,17 +508,15 @@ func wifiSwapScript(dir, manager, oldPkg, newPkg string) (string, bool) {
 	if wifiPackageVariants[oldPkg] != newPkg || strings.ContainsAny(dir, "' \n\\$`\"") || dir == "" {
 		return "", false
 	}
-	var remove, add string
-	switch manager {
-	case "opkg":
-		remove = `opkg remove --force-depends "$1" >/dev/null 2>&1`
-		add = `opkg install --force-reinstall "$1"/*.ipk >/dev/null 2>&1`
-	case "apk":
-		remove = `apk del --no-network "$1" >/dev/null 2>&1`
-		add = `apk add --no-network "$1"/*.apk >/dev/null 2>&1`
-	default:
+	if manager != "opkg" {
 		return "", false
 	}
+	// opkg remove drops only the named package (dependencies stay). install gets local
+	// paths only; opkg prefers files given by hand, and every dependency that was not
+	// already installed is staged next to the package. No --force-reinstall: with it
+	// opkg first force-removes every installed package of the same names.
+	remove := `opkg remove --force-depends "$1" >/dev/null 2>&1`
+	add := `opkg install "$1"/*.ipk >/dev/null 2>&1`
 	r := strings.NewReplacer("@DIR@", dir, "@OLD@", oldPkg, "@NEW@", newPkg, "@REMOVE@", remove, "@ADD@", add, "@READBACK@", wifiReadbackShell)
 	return r.Replace(wifiSwapTemplate), true
 }

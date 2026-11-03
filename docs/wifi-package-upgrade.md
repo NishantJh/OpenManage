@@ -17,14 +17,24 @@ Only these pairs exist (installed -> replacement). Anything else is refused.
 
 Already-full builds are reported as nothing to do. Zero or several wpad packages installed is refused.
 
+## opkg only (OpenWrt 24.10); apk is refused
+
+Devices that use apk (OpenWrt 25.12 and later) are refused at the first check. Checked against apk-tools 3.0.5 (the version OpenWrt 25.12 builds) and OpenWrt's package rules:
+
+- OpenWrt does not sign packages one by one (only the index), so `apk add` refuses a local `.apk` as untrusted unless `--allow-untrusted` is given.
+- `apk add` of a local file puts it in `/etc/apk/world` pinned by checksum, and `apk fetch --recursive` returns the whole dependency closure (libc included), so every one of those would be pinned.
+- `apk del` of the basic build also removes dependencies only it needed (for example `hostapd-common`), which the offline rollback set would not contain.
+
+Supporting apk needs a different swap design (for example one `apk add` transaction that replaces the world entry, served from a local cache that apk verifies against the signed index). That is an open decision.
+
 ## Flow
 
 1. **Preflight (read-only).** Inventory plus a fixed probe: installed wpad and version, uplink, Wi-Fi state, free flash and `/tmp`. Used by `GET /api/devices/{id}/wifi-package` and again by the job.
-2. **Stage, changing nothing.** Into `/tmp/.om-wifi-pkg/{new,old}`: the full package with its dependencies, and the exact installed version of the current package. opkg uses `--download-only`; apk uses `apk fetch` (`--recursive` for the new set, `name=version` for the old). The package manager's own signature and hash checks apply. Every downloaded file must be the full package, or an installed package at its installed version; if the feed no longer offers the installed version, the job stops. Hashes of the staged files are recorded.
+2. **Stage, changing nothing.** Into `/tmp/.om-wifi-pkg/{new,old}`: the full package with the dependencies that are not installed yet, and the exact installed version of the current package. opkg-lede saves `--download-only` and `download` results in the current directory (`--tmp-dir` is only its scratch directory, removed on exit), so each command first changes into its staging directory. The new set uses `opkg --download-only install`, which checks the signed list and each file's hash. The old set uses `opkg download`, which checks no hash, so its SHA-256 must appear in a list under `/var/opkg-lists`. `install --force-reinstall` is never used: opkg would remove the installed package first, even with `--download-only`. Every downloaded file must be the full package, or an installed package at its installed version; if the feed no longer offers the installed version, the job stops. Hashes of the staged files are recorded.
 3. **Space.** Before download, floors: 4 MiB flash, 8 MiB `/tmp`. After staging, exact: flash needs `3 x (new + old) + 2 MiB` (3 x is a conservative estimate of installed size from package file size; both sets are counted so a rollback also fits), and `/tmp` must still have 4 MiB free with both sets staged.
-4. **Swap, detached.** A script rendered from a fixed template (package names only from the allowlist) is written to the staging directory and started with `setsid`, so an SSH drop cannot interrupt it. It re-checks the staged hashes, removes the old package, installs from the staged files only (`apk add --no-network`; opkg has no such flag, but receives only local file paths and all dependencies are staged), restarts wpad and reloads Wi-Fi, then waits up to 60 s for the read-back. OpenManage polls the script's status file over fresh connections.
-5. **Read-back.** Wi-Fi radios up at least as many as before, one `hostapd.*` ubus object per AP interface, and each offering `bss_transition_request` or `wnm_disassoc_imminent`. OpenManage also repeats this, and checks the inventory (new package present, old gone), independently of the script's own verdict.
-6. **Rollback.** If the swap or the read-back fails, the script removes the new package and reinstalls the staged old files. If the script said `ok` but OpenManage's own read-back disagrees, OpenManage starts the same script in `rollback` mode. Outcomes: `done`, `rolled_back`, `failed` (including a failed rollback or an unconfirmed state, where the staged files are kept until reboot), `cancelled`.
+4. **Swap, detached.** A script rendered from a fixed template (package names only from the allowlist) is written to the staging directory and started with `setsid`, so an SSH drop cannot interrupt it. It re-checks the staged hashes, removes the old package (`opkg remove --force-depends`, which leaves its dependencies installed), installs from the staged files only (`opkg install` with local paths; opkg prefers files given by hand, and every missing dependency is staged), restarts wpad and reloads Wi-Fi, then waits up to 60 s for the read-back. OpenManage polls the script's status file over fresh connections.
+5. **Read-back.** Wi-Fi radios up at least as many as before, one `hostapd.*` ubus object per AP interface, and each offering the `bss_transition_request` ubus method (OpenWrt's hostapd registers it only when built with `CONFIG_WNM`, which the full builds set and the basic and mini builds do not). OpenManage also repeats this, and checks the inventory (new package present, old gone), independently of the script's own verdict.
+6. **Rollback.** If the swap or the read-back fails, the script removes the new package and reinstalls the staged old files. If the script said `ok` but OpenManage's own read-back disagrees, OpenManage removes the status file and starts the same script in `rollback` mode. Outcomes: `done`, `rolled_back`, `failed` (including a failed rollback or an unconfirmed state, where the staged files are kept until reboot), `cancelled`.
 
 Decision logic is the pure function `wifiUpgradeDecision`; the script is tested by executing it against stub package managers.
 
@@ -49,4 +59,4 @@ It errs on the side of refusing. An AP with a wired uplink that also has a Wi-Fi
 
 ## Not yet qualified
 
-The opkg `--download-only --tmp-dir` and apk `fetch`/`add` command shapes and the ubus method names used for the read-back follow the documented tools but have not been run on a real 24.10 or 25.12 device. Run it on a spare AP first. A wrong shape fails safe at staging (nothing changed).
+The opkg command shapes and the ubus method used for the read-back were checked against the opkg-lede and hostapd sources OpenWrt 24.10 builds, but have not been run on a real 24.10 device. The 60 s read-back window may be too short for a 5 GHz radio on a DFS channel, which must listen for at least 60 s before it transmits; such an AP may be rolled back, or reported as a failed rollback, although the swap worked. Run it on a spare AP first. A wrong shape fails safe at staging (nothing changed).
