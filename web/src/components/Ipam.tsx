@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
-import type { IpamView } from "../types";
+import type { IpamFree, IpamView } from "../types";
 
 const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device"};
+
+const severityLabel:Record<string,string>={problem:"Problem",warning:"Warning",note:"Note"};
 
 function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
 
@@ -11,6 +13,7 @@ function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())
 // neighbour tables seen by the last client poll. Nothing here changes a device.
 export default function Ipam(){
  const [view,setView]=useState<IpamView|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[query,setQuery]=useState("");
+ const [freeSubnet,setFreeSubnet]=useState(""),[freeFrom,setFreeFrom]=useState(""),[freeTo,setFreeTo]=useState(""),[free,setFree]=useState<IpamFree|null>(null),[freeError,setFreeError]=useState(""),[freeBusy,setFreeBusy]=useState(false);
  async function load(){
   setLoading(true);setError("");
   try{setView(await apiJSON<IpamView>("/api/ipam","GET",undefined,"Could not load addresses"))}
@@ -18,12 +21,38 @@ export default function Ipam(){
   finally{setLoading(false)}
  }
  useEffect(()=>{void load()},[]);
+ async function suggest(){
+  const cidr=freeSubnet||view?.subnets[0]?.cidr||"";
+  if(!cidr)return;
+  setFreeBusy(true);setFreeError("");setFree(null);
+  const p=new URLSearchParams({subnet:cidr});
+  if(freeFrom.trim())p.set("from",freeFrom.trim());
+  if(freeTo.trim())p.set("to",freeTo.trim());
+  try{setFree(await apiJSON<IpamFree>("/api/ipam/free?"+p.toString(),"GET",undefined,"Could not suggest an address"))}
+  catch(e){setFreeError(e instanceof Error?e.message:"Could not suggest an address")}
+  finally{setFreeBusy(false)}
+ }
+ const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
  const rows=useMemo(()=>(view?.addresses??[]).filter(a=>!q||[a.ip,a.hostname,a.subnet,...(a.mac_hints??[a.mac_hint]),...a.seen_on,...a.sources.map(s=>sourceLabel[s]??s)].join(" ").toLowerCase().includes(q)),[view,q]);
  return <div className="ipam">
   {error&&<div className="error">{error}</div>}
   {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
-  <div className="section-head"><div><h2>Subnets</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
+  <div className="section-head"><div><h2>Conflicts</h2><p>Checked from the saved snapshot and the last client poll. Nothing is changed automatically.</p></div></div>
+  <div className="ipam-conflicts">
+   {view&&view.conflicts.length===0&&!loading&&<div className="muted">No conflicts found.</div>}
+   {view?.conflicts.map((c,i)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>)}
+  </div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Suggest a free address</h2><p>Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p></div></div>
+  <div className="ipam-free">
+   <select aria-label="Subnet" value={freeSubnet||subnetCIDRs[0]||""} onChange={e=>setFreeSubnet(e.target.value)}>{subnetCIDRs.map(c=><option key={c} value={c}>{c}</option>)}</select>
+   <input aria-label="From address (optional)" placeholder="From (optional)" value={freeFrom} onChange={e=>setFreeFrom(e.target.value)}/>
+   <input aria-label="To address (optional)" placeholder="To (optional)" value={freeTo} onChange={e=>setFreeTo(e.target.value)}/>
+   <button className="secondary" onClick={()=>void suggest()} disabled={freeBusy||subnetCIDRs.length===0}>Suggest</button>
+  </div>
+  {freeError&&<div className="error">{freeError}</div>}
+  {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. Suggestion only, nothing is reserved.</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
+  <div className="section-head" style={{marginTop:24}}><div><h2>Subnets</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>INTERFACE</th><th>NETWORK</th><th>ROUTER ADDRESS</th><th>DHCP POOL</th></tr></thead><tbody>
    {view?.subnets.map(s=><tr key={s.device_id+s.interface+s.cidr}><td>{s.device_name}</td><td>{s.interface}</td><td><code>{s.cidr}</code></td><td><code>{s.router_address}</code></td><td>{s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>}</td></tr>)}
    {view&&view.subnets.length===0&&!loading&&<tr><td colSpan={5} className="muted">No subnets found yet.</td></tr>}
@@ -31,7 +60,7 @@ export default function Ipam(){
   <div className="section-head" style={{marginTop:24}}><div><h2>Addresses</h2><p>Each address and which sources know about it. MACs are partly hidden.</p></div>
    <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>HOSTNAME</th><th>MAC</th><th>SOURCES</th><th>SEEN ON</th><th>LAST SEEN</th><th>SUBNET</th><th>POOL</th></tr></thead><tbody>
-   {rows.map(a=><tr key={a.ip}><td><code>{a.ip}</code></td><td>{a.hostname||<span className="muted">–</span>}</td>
+   {rows.map(a=><tr key={a.ip}><td><code>{a.ip}</code>{a.fixed_ip&&<span className="ipam-source" title="Seen on the network without a lease or reservation. This is a guess.">Fixed address</span>}</td><td>{a.hostname||<span className="muted">–</span>}</td>
     <td>{(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><div key={i}><code>{h}</code></div>)}</td>
     <td>{a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</td>
     <td>{a.seen_on.join(", ")||<span className="muted">–</span>}</td>

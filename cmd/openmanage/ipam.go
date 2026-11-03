@@ -300,6 +300,7 @@ type ipamAddress struct {
 	LastSeen *time.Time `json:"last_seen"`
 	Subnet   string     `json:"subnet"`
 	InPool   bool       `json:"in_pool"`
+	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
 }
 
 type ipamRouterStatus struct {
@@ -314,6 +315,7 @@ type ipamView struct {
 	Subnets   []ipamSubnet       `json:"subnets"`
 	Addresses []ipamAddress      `json:"addresses"`
 	Routers   []ipamRouterStatus `json:"routers"`
+	Conflicts []ipamConflict     `json:"conflicts"`
 	Notes     []string           `json:"notes"`
 }
 
@@ -326,12 +328,17 @@ type ipamRow struct {
 	resName     string
 	leaseName   string
 	managedName string
+
+	// Inputs for conflict detection (ipam_conflicts.go); never serialised.
+	liveMACs map[string]bool // MACs seen in a lease or neighbour table for this address
+	resMACs  [][]string      // the MAC list of each reservation for this address
+	leased   bool
 }
 
 // buildIPAMView merges snapshots, live observations and inventory into one address list.
 // MACs are masked here and the full value never leaves this function.
 func buildIPAMView(in ipamInputs) ipamView {
-	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Notes: []string{}}
+	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}}
 	rows := map[uint32]*ipamRow{}
 	row := func(ip string) *ipamRow {
 		n, ok := ip4Uint(net.ParseIP(ip))
@@ -340,7 +347,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 		r := rows[n]
 		if r == nil {
-			r = &ipamRow{num: n, sources: map[string]bool{}, macs: map[string]bool{}, seenOn: map[string]bool{}}
+			r = &ipamRow{num: n, sources: map[string]bool{}, macs: map[string]bool{}, liveMACs: map[string]bool{}, seenOn: map[string]bool{}}
 			r.IP = uintIP(n).String()
 			rows[n] = r
 		}
@@ -354,6 +361,8 @@ func buildIPAMView(in ipamInputs) ipamView {
 	}
 
 	missingSnapshot, anyLive := false, false
+	var allRes []ipamReservation
+	polledRouters := map[string]bool{}
 	for _, rt := range in.Routers {
 		st := ipamRouterStatus{DeviceID: rt.DeviceID, Name: rt.Name, SnapshotCapturedAt: rt.CapturedAt}
 		if rt.Obs != nil {
@@ -361,6 +370,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 			st.PolledAt, st.HasLeases = &t, len(rt.Obs.Leases) > 0
 		}
 		v.Routers = append(v.Routers, st)
+		if rt.Obs != nil {
+			polledRouters[rt.DeviceID] = true
+		}
 		if rt.Cfg == nil {
 			missingSnapshot = true
 			continue
@@ -377,6 +389,8 @@ func buildIPAMView(in ipamInputs) ipamView {
 			if r == nil {
 				continue
 			}
+			allRes = append(allRes, res)
+			r.resMACs = append(r.resMACs, res.MACs)
 			r.sources[ipamSourceReservation] = true
 			r.seenOn[rt.Name] = true
 			if r.resName == "" {
@@ -387,6 +401,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 			}
 		}
 	}
+	leaseMACs := map[string]bool{}
 	for _, o := range in.Observations {
 		if !o.Obs.ObservedAt.IsZero() {
 			anyLive = true
@@ -396,6 +411,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 				r.sources[ipamSourceLease] = true
 				r.seenOn[o.Name] = true
 				r.macs[l.MAC] = true
+				r.liveMACs[l.MAC] = true
+				r.leased = true
+				leaseMACs[l.MAC] = true
 				if r.leaseName == "" {
 					r.leaseName = l.Hostname
 				}
@@ -407,6 +425,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 				r.sources[ipamSourceNeighbour] = true
 				r.seenOn[o.Name] = true
 				r.macs[n.MAC] = true
+				r.liveMACs[n.MAC] = true
 				touch(r, o.Obs.ObservedAt)
 			}
 		}
@@ -430,6 +449,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		order = append(order, r)
 	}
 	sort.Slice(order, func(i, j int) bool { return order[i].num < order[j].num })
+	subnetOf := map[uint32]*ipamSubnet{}
 	for _, r := range order {
 		a := r.ipamAddress
 		switch {
@@ -466,15 +486,22 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 		sort.Strings(a.SeenOn)
 		bestOnes := -1
-		for _, s := range v.Subnets {
+		for i := range v.Subnets {
+			s := &v.Subnets[i]
 			if ones, _ := s.network.Mask.Size(); s.network.Contains(uintIP(r.num)) && ones > bestOnes {
 				bestOnes, a.Subnet = ones, s.CIDR
+				subnetOf[r.num] = s
 			}
 			if s.hasPool && r.num >= s.poolLo && r.num <= s.poolHi {
 				a.InPool = true
 			}
 		}
+		r.ipamAddress = a
 		v.Addresses = append(v.Addresses, a)
+	}
+	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
+	for i, r := range order {
+		v.Addresses[i].FixedIP = r.FixedIP
 	}
 
 	if len(in.Routers) == 0 {
@@ -512,10 +539,20 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
+	v, ok := a.loadIPAMView(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, ipamForRole(v, user.Role))
+}
+
+// loadIPAMView gathers the inputs and builds the unfiltered view. On failure it has already
+// written the error response.
+func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bool) {
 	key, err := encryptionKey()
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
-		return
+		return ipamView{}, false
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
 		FROM devices d
@@ -524,7 +561,7 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 		ORDER BY d.name, d.id`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load devices")
-		return
+		return ipamView{}, false
 	}
 	defer rows.Close()
 	var in ipamInputs
@@ -535,7 +572,7 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 		var ciphertext []byte
 		if err := rows.Scan(&id, &name, &address, &dhcpHost, &captured, &ciphertext); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
+			return ipamView{}, false
 		}
 		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: id, Name: name, Address: address})
 		obs, hasObs := a.ipamObs.get(id)
@@ -553,7 +590,7 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 			text, err := openSecret(key, ciphertext, configSnapshotAAD(id))
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
-				return
+				return ipamView{}, false
 			}
 			rt.CapturedAt = captured
 			if cfg, err := parseUCIExport(string(text)); err == nil {
@@ -564,7 +601,7 @@ func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
 	}
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "could not read devices")
-		return
+		return ipamView{}, false
 	}
-	writeJSON(w, http.StatusOK, ipamForRole(buildIPAMView(in), user.Role))
+	return buildIPAMView(in), true
 }
