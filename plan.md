@@ -259,11 +259,12 @@ Builds on the firmware package work (inventory, package source registry, desired
 
 Requested by Nishant 2026-11-03. Inspired by community LuCI extras for the Jio 6J11 router (devprateekagrawal/Jio-6J11-openwrt-luci-extras). Ideas only: no code is copied from that project. Its feature list still needs a review before Phase E1 starts, because that repository is outside this session's GitHub scope. Nishant wants the current feature set debugged first, so nothing here starts until he says so.
 
-Goal: an optional catalogue of extras that an administrator installs per device or per AP, chosen by use. Each extra is listed on the device, removable, and never installed automatically.
+Goal: an optional catalogue of extras that an administrator installs per device, chosen by use. The extras must work on any OpenWrt device, the main router and APs as needed, not only Jio 6J11 hardware. Each device is opted in separately, each extra is listed on that device, removable, and never installed automatically. Hardware-specific behaviour is limited to detection (board and release checks), and an extra is hidden or refused on a device that lacks what it needs.
 
 Decisions (Nishant, 2026-11-03):
 - Plan for both Telegram and Discord.
 - A chat command may also create a new guest network, without a UI confirmation for each one. The safety rules below apply.
+- The extras are device-agnostic: any OpenWrt device, with per-device opt-in.
 
 Priority feature: guest Wi-Fi QR code.
 
@@ -278,7 +279,7 @@ Constraints that apply to everything here:
 - Bot commands run only typed, server-defined operations. Telegram and Discord connect outbound only (polling or outbound gateway). No inbound port is opened, and the listener stays on 127.0.0.1 by default.
 
 Safety rules for chat-created guest networks:
-- Standing opt-in: an administrator turns on "allow chat-created guest networks" for each device in the UI. It is off by default. Turning it on is the one-time approval, so chat commands need no UI confirmation after that.
+- Standing opt-in: an administrator turns on "allow chat-created guest networks" for each device in the UI. It is off by default. Turning it on is the one-time approval, so chat commands need no UI confirmation after that. This also covers the brief client drop when that radio reloads (confirmed by Nishant, 2026-11-03).
 - Create only: a chat command can add a new guest SSID. It never edits or removes an existing SSID, passphrase, or network, and never touches the main network.
 - Guest isolation: client isolation on, and the guest network placed in its own firewall zone with no access to LAN. The router-side firewall work sits in Section 10, so until it is ready, chat-created guests are limited to a new guest SSID with client isolation only.
 - Limits: at most a fixed number of chat-created guest networks per device (default 2), and each one expires after a set time (default 24 h, maximum 7 days). Expired networks are removed through a typed, audited operation.
@@ -294,9 +295,6 @@ Proposed phases (none started):
 - E3: bot command that sends an existing guest QR to allowlisted chat IDs, with rate limiting.
 - E4: bot command that creates a guest network, with the standing opt-in and the safety rules above.
 - E5: extras catalogue install and remove on the Software page, as user-initiated operations.
-
-Open question for Nishant:
-1. Does turning on "allow chat-created guest networks" count as your opt-in for the reload that can briefly drop clients on that radio? The plan treats it as opt-in, as your standing rule requires explicit opt-in for client drops.
 
 ## Deferred and optional items
 
