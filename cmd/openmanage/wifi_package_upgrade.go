@@ -317,6 +317,7 @@ echo @@wireless; uci -q show wireless
 echo @@tmp; df -k /tmp
 echo @@wifi; rb; echo "up=$UP hostapd=$H bss=$B"
 echo @@stage; if [ -e ` + wifiPkgDir + ` ]; then echo present; else echo absent; fi
+echo @@swapstatus; cat ` + wifiPkgDir + `/status
 true`
 
 var wifiProbeOperation = operation{

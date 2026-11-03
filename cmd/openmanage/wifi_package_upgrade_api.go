@@ -14,6 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+const wifiRouterRefusal = "the Wi-Fi package upgrade is only offered for access points, not the main router"
+
 const (
 	wifiUpgradeBodyLimit = 512
 	wifiUpgradeListLimit = 20
@@ -74,6 +76,17 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
+	var role string
+	if err := a.db.QueryRow(ctx, "SELECT role FROM devices WHERE id=$1", deviceID).Scan(&role); errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the device")
+		return
+	} else if role == "router" {
+		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
+		return
+	}
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		status, msg := targetError(err)
@@ -123,14 +136,18 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var deviceName string
-	err = tx.QueryRow(r.Context(), "SELECT name FROM devices WHERE id=$1 FOR NO KEY UPDATE", deviceID).Scan(&deviceName)
+	var deviceName, deviceRole string
+	err = tx.QueryRow(r.Context(), "SELECT name, role FROM devices WHERE id=$1 FOR NO KEY UPDATE", deviceID).Scan(&deviceName, &deviceRole)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade")
+		return
+	}
+	if deviceRole == "router" {
+		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
 		return
 	}
 	if in.ConfirmName != deviceName {
@@ -310,19 +327,98 @@ func (a *app) runWifiPackageUpgradeJob(id int64) {
 	a.finishWifiUpgrade(id, res)
 }
 
-func (a *app) recoverWifiPackageUpgrades(ctx context.Context, startedAt time.Time) error {
-	_, err := a.db.Exec(ctx, `UPDATE wifi_package_upgrades SET status='failed', step='',
-		detail=CASE WHEN swap_started_at IS NULL
-			THEN 'the server restarted before the swap started; nothing was changed on the device'
-			ELSE 'the server restarted during the swap; the script on the device finishes or rolls back by itself. Check the device Wi-Fi and its installed wpad package.' END,
-		finished_at=NOW() WHERE status='running' AND created_at < $1`, startedAt)
-	return err
+// wifiRecoveryMargin is added to the job limit before a recovering job is given up on.
+const wifiRecoveryMargin = 5 * time.Minute
+
+// recoverWifiPackageUpgrades handles jobs left running by a restart. A job that never
+// started its swap changed nothing and fails at once. A job whose swap started stays
+// 'running' (so the device stays locked and nothing can delete the staging directory)
+// until its detached script reports a final status or its maximum runtime has passed.
+// It returns the ids of the jobs to watch.
+func (a *app) recoverWifiPackageUpgrades(ctx context.Context, startedAt time.Time) ([]int64, error) {
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_package_upgrades SET status='failed', step='',
+		detail='the server restarted before the swap started; nothing was changed on the device',
+		finished_at=NOW() WHERE status='running' AND swap_started_at IS NULL AND created_at < $1`, startedAt); err != nil {
+		return nil, err
+	}
+	rows, err := a.db.Query(ctx, `UPDATE wifi_package_upgrades SET step='recovering: waiting for the swap script on the device to finish'
+		WHERE status='running' AND swap_started_at IS NOT NULL AND created_at < $1 RETURNING id`, startedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// watchRecoveredWifiUpgrade polls the device's status file until the script is done or
+// the deadline (swap start + job limit + margin) passes, then records the outcome.
+func (a *app) watchRecoveredWifiUpgrade(ctx context.Context, id int64, open wifiOpener) {
+	var started time.Time
+	if err := a.db.QueryRow(ctx, "SELECT swap_started_at FROM wifi_package_upgrades WHERE id=$1 AND status='running'", id).Scan(&started); err != nil {
+		return
+	}
+	pctx, cancel := context.WithDeadline(ctx, started.Add(wifiPkgJobTimeout+wifiRecoveryMargin))
+	defer cancel()
+	status := pollWifiSwap(pctx, open)
+	res := wifiUpgradeResult{Status: "failed", Checks: []upgradeCheck{}}
+	keep := true
+	switch status {
+	case "ok":
+		keep = false
+		res.Status = "done"
+		res.Detail = "the swap script on the device reported success after a server restart; OpenManage's own read-back was not made, so check that Wi-Fi works"
+	case "rolled-back":
+		keep = false
+		res.Status = "rolled_back"
+		res.Detail = "the swap did not succeed and the previous package was restored by the device script"
+	case "rollback-failed":
+		res.Detail = "the swap and the automatic rollback both failed; Wi-Fi on this device may be down. The staged files stay in " + wifiPkgDir + " until the device reboots."
+	case "stage-corrupt":
+		keep = false
+		res.Detail = "not changed: the staged files did not match their hashes"
+	default:
+		res.Detail = "the server restarted during the swap and its outcome could not be confirmed in time. Check the AP: its Wi-Fi and installed wpad package."
+	}
+	if !keep {
+		cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
+		if s, err := open(cctx); err == nil {
+			s.runWriteRaw(opWifiPkgCleanup, nil)
+			s.Close()
+		}
+		ccancel()
+	}
+	a.finishWifiUpgrade(id, res)
 }
 
 func (a *app) recoverWifiPackageUpgradesAtStartup(ctx context.Context) {
 	startedAt := time.Now()
 	for attempt := 0; attempt < 20; attempt++ {
-		if err := a.recoverWifiPackageUpgrades(ctx, startedAt); err == nil {
+		ids, err := a.recoverWifiPackageUpgrades(ctx, startedAt)
+		if err == nil {
+			for _, id := range ids {
+				go func(id int64) {
+					var deviceID string
+					if a.db.QueryRow(ctx, "SELECT device_id::text FROM wifi_package_upgrades WHERE id=$1", id).Scan(&deviceID) != nil {
+						return
+					}
+					target, terr := a.loadDeviceTarget(ctx, deviceID)
+					if terr != nil {
+						a.finishWifiUpgrade(id, wifiUpgradeResult{Status: "failed", Detail: "the server restarted during the swap and the device could not be reached to confirm it. Check the AP."})
+						return
+					}
+					a.watchRecoveredWifiUpgrade(ctx, id, func(c context.Context) (*deviceSession, error) {
+						return openDeviceSession(c, target, healthCheckTimeout)
+					})
+				}(id)
+			}
 			return
 		}
 		log.Printf("wifi package upgrades: could not look for interrupted upgrades; retrying")

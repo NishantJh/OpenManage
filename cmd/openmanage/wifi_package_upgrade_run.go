@@ -112,6 +112,12 @@ func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
 	}
 	pf.Preview.Checks = append(pf.Preview.Checks, wifiPackagePreSpace(manifest.OverlayFreeKB, pf.Preview.TmpFreeKB)...)
 
+	if len(sec["swapstatus"]) > 0 {
+		switch strings.TrimSpace(sec["swapstatus"][0]) {
+		case "verifying", "swapping", "rolling-back":
+			pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "earlier swap", Status: "failed", Detail: "a swap script from an earlier attempt is still running on the device; its staged files must not be touched"})
+		}
+	}
 	if len(sec["stage"]) > 0 && strings.TrimSpace(sec["stage"][0]) == "present" {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "earlier staging", Status: "warning", Detail: "a staging directory from an earlier attempt exists and will be removed first"})
 	}
