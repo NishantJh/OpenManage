@@ -27,16 +27,19 @@ Every device change is user-started. OpenManage does not flash, install or recon
 
 **Working today:** everything above. Single-device flashing has been tested on an OpenWrt x86-64 VM, not yet on physical hardware.
 
-**Not yet available:**
+**Not yet available** (see [plan.md](plan.md) for the full roadmap, in priority order):
 
-- **Staged firmware rollout** (plan.md Section 5, Step 6). Drafts, plan preview, hardware qualification records and the canary-and-batch controller are built. The rollout UI, audit and integration tests are not finished. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
-- **A full Software page** for searching, installing and removing packages (plan.md, "Later: Software page").
-- Editing Wi-Fi passphrases and other secret values, and settings outside the curated list (plan.md Sections 3 and 9).
-- Alert delivery, SSH key rotation, and encryption-key rotation.
+- **Firmware:** a first flash on physical hardware, a real OpenWrt 25.x test, and resume after pausing a staged rollout. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
+- **Addresses:** notes per address, and an address plan that proposes reservations by device role.
+- **Wi-Fi:** per-room calibration, Home Assistant placement hints, and roaming settings learned from collected data.
+- **Guest Wi-Fi:** chat bot commands for a temporary guest QR or a new guest network.
+- **Bandwidth and flow tracking** per access point and per device.
+- **Central settings:** passphrase editing, one set of settings for many devices, best-practice checks, and a Software page.
+- **VLANs** across the router, switches and access points.
 - RADIUS: MAC authentication, and confirmed client coverage (iPhone test pending; Android and Windows untested).
-- HTTPS as the documented default. Direct HTTP is still supported on a trusted LAN.
+- Alert delivery, SSH key rotation, encryption-key rotation, and HTTPS as the documented default. Direct HTTP is still supported on a trusted LAN.
 
-Planned next: Wi-Fi password settings (Section 9), and reservation edits on the Addresses page (Section 11, phase I3), which need review first. The full roadmap is in [plan.md](plan.md). Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
+Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
 
 ## OpenManage and OpenWISP
 
