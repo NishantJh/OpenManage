@@ -54,7 +54,7 @@ Dependencies that shape the order:
 
 - **Secret writes.** Changing a passphrase needs an encrypted change path (Section 9). Guest E4 (create a guest network) and fleet Wi-Fi profiles in pillar 7 depend on it, so Section 9 is built ahead of the rest of pillar 7, right before E4.
 - **Non-UCI files.** E3's temporary guest keys live in a `wpa_psk_file`, which `uci apply` rollback does not cover. It needs a typed file operation with its own backup, read-back and restore, built and lab-tested before E3.
-- **Guest isolation.** On an access point, a guest SSID is bridged to the LAN unless a VLAN carries it to its own firewall zone on the router. Client isolation only stops guests reaching each other, not the LAN. So E4 creates guest networks only where a separate guest zone exists: on the router itself, or on APs after pillar 8. Until then E4 is refused on APs.
+- **Guest isolation.** On an access point, a guest SSID is bridged to the LAN unless a VLAN carries it to its own firewall zone on the router. Client isolation only stops guests reaching each other, not the LAN. So E4 creates guest networks only where a separate guest zone exists: on the router itself, or on APs after pillar 8. Until then E4 is refused on APs (decided by Nishant, 2026-11-04). An AP-local guest zone (own subnet, NAT, LAN blocked) is a possible later option; it costs double NAT and smooth guest roaming.
 - **One Wi-Fi profile mechanism.** The roaming profile (R1) and fleet Wi-Fi profiles (pillar 7) must end up as one model, so Wi-Fi stays uniform across APs and radios. Pillar 7 absorbs R1 rather than adding a second path.
 - **Data needs opt-in polling.** Per-client bandwidth and roaming suggestions reuse the client-tracking poll; both say so when it is off.
 
