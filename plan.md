@@ -138,7 +138,7 @@ Safety invariants (rollout):
 
 ## 3. IP addresses (IPAM) (Section 11)
 
-A small address manager for a homelab. The router keeps serving DHCP and DNS; OpenManage reads leases, static hosts, DNS and the ARP table, and writes reservations as `dhcp` host sections on the main router. Details: [docs/ipam.md](docs/ipam.md).
+A small address manager for a homelab. DHCP and DNS stay where they are; OpenManage does not replace them. It reads leases, static hosts, DNS and the ARP table, and writes reservations as `dhcp` host sections on the OpenWrt device that serves DHCP. That is usually the main router, but a network can have several DHCP servers (one per subnet or VLAN, or a non-OpenWrt server) and DNS on another host such as AdGuard Home or Pi-hole. Each subnet is attributed to the server that serves it; servers OpenManage cannot write to are shown read-only. Details: [docs/ipam.md](docs/ipam.md).
 
 Done:
 
@@ -155,7 +155,7 @@ Open:
 
 Not yet validated: I3 and I3b against a real router or a full lab run.
 
-Rules: writes are user-started or come from an opt-in rule; reservation writes go to the main router only; MAC reveal is admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as a DHCP server, writes to external DNS.
+Rules: writes are user-started or come from an opt-in rule; reservation writes go only to an enrolled OpenWrt DHCP server, for the subnets it serves; MAC reveal is admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as a DHCP server, writes to external DNS.
 
 ## 4. Wi-Fi roaming and floor plan (Sections 8, 12)
 
@@ -219,12 +219,12 @@ Manage settings once for all devices, without LuCI on any device. The current pe
 
 Model:
 
-- **Shared settings with scopes:** a setting is defined once for all devices, a role (routers or APs), or one device. The narrower scope wins. Candidates: Wi-Fi networks, country, timezone, NTP, DNS, roaming profile, admin access.
+- **Shared settings with scopes:** a setting is defined once for all devices, a role (routers or APs), or one device. The narrower scope wins. Candidates: Wi-Fi networks, country, timezone, NTP, roaming profile, admin access. DHCP and DNS are not assumed to live on the router: OpenManage finds which devices run them (dnsmasq, odhcpd, or an external server such as AdGuard Home) and offers DHCP/DNS settings only on those, per service. Several DHCP/DNS services on one network are supported; each is shown with the subnets it serves.
 - **Rendered per device:** OpenManage maps the intent to each device's own radios and sections, diffs it against the latest snapshot, and shows one fleet preview (for example "3 devices change, 1 already matches"). It applies through the Section 3 workflow.
 - **Drift becomes a choice:** a change made outside OpenManage shows as "differs from profile", with Adopt (update the profile) or Revert (apply it again).
 - **Per-device pages** stay for device-only settings (interfaces, ports, router firewall rules), grouped like LuCI (System, Network, Wireless, DHCP/DNS, Firewall, Software).
 - **Raw UCI editor** (admin-only) for everything else, validated by option type.
-- **Best-practice checks per role**, read-only from snapshots, can ship before the rest. For an AP: DHCP off, gateway and DNS point to the router, WAN unused. For a router: SSH and LuCI on LAN only, WAN input rejected, UPnP off unless wanted. For any device: NTP set; for any Wi-Fi: country code, WPA2/WPA3 with 802.11w, sensible widths, uniform roaming. Each finding has a severity and a reason and can be dismissed per device. Fixes go through the normal workflow.
+- **Best-practice checks per role**, read-only from snapshots, can ship before the rest. For an AP: DHCP off unless it deliberately serves a subnet, gateway and DNS point to a working DNS server (the router or the network's own DNS host), WAN unused. For a router: SSH and LuCI on LAN only, WAN input rejected, UPnP off unless wanted. For any device: NTP set; for any Wi-Fi: country code, WPA2/WPA3 with 802.11w, sensible widths, uniform roaming. Each finding has a severity and a reason and can be dismissed per device. Fixes go through the normal workflow.
 
 Done:
 
