@@ -29,9 +29,10 @@ const (
 	ipamSourceReservation = "reservation"
 	ipamSourceNeighbour   = "neighbour"
 	ipamSourceManaged     = "managed_device"
+	ipamSourceNote        = "note"
 )
 
-var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged}
+var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged, ipamSourceNote}
 
 // ipamSubnet is one static IPv4 network on a router, with its DHCP pool when it has one.
 type ipamSubnet struct {
@@ -304,10 +305,22 @@ type ipamObsInput struct {
 
 type ipamManagedInput struct{ DeviceID, Name, Address string }
 
+// ipamNoteInput is a manual note or label (phase I4) kept for one address on one router.
+type ipamNoteInput struct{ DeviceID, DeviceName, IP, Label, Note string }
+
 type ipamInputs struct {
 	Routers      []ipamRouterInput // devices marked as DHCP host
 	Observations []ipamObsInput
 	Managed      []ipamManagedInput
+	Notes        []ipamNoteInput
+}
+
+// ipamAddrNote is a manual note as sent to the browser: plain text, rendered escaped.
+type ipamAddrNote struct {
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Label      string `json:"label"`
+	Note       string `json:"note"`
 }
 
 type ipamAddress struct {
@@ -324,6 +337,15 @@ type ipamAddress struct {
 	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
 	// sent to administrators only, who may change reservations (phase I3).
 	ReservationDeviceID string `json:"reservation_device_id,omitempty"`
+	// Notes are the manual notes for this address (phase I4); NoteDeviceID is the router whose
+	// subnet contains it, the one a new note is saved under. Sent to every role; the router ID
+	// only to users who may edit notes.
+	Notes        []ipamAddrNote `json:"notes"`
+	NoteDeviceID string         `json:"note_device_id,omitempty"`
+
+	// fullMACs is the sorted list behind MACHints, for the audited admin reveal only. It is
+	// unexported so it can never be serialised.
+	fullMACs []string
 }
 
 type ipamRouterStatus struct {
@@ -357,6 +379,7 @@ type ipamRow struct {
 	resMACs  [][]string      // the MAC list of each reservation for this address
 	leased   bool
 	resDev   string // DHCP host holding the first reservation for this address
+	notes    []ipamAddrNote
 }
 
 // buildIPAMView merges snapshots, live observations and inventory into one address list.
@@ -466,6 +489,13 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 	}
 
+	for _, n := range in.Notes {
+		if r := row(n.IP); r != nil {
+			r.sources[ipamSourceNote] = true
+			r.notes = append(r.notes, ipamAddrNote{DeviceID: n.DeviceID, DeviceName: n.DeviceName, Label: n.Label, Note: n.Note})
+		}
+	}
+
 	sort.SliceStable(v.Subnets, func(i, j int) bool {
 		a, _ := ip4Uint(v.Subnets[i].network.IP)
 		b, _ := ip4Uint(v.Subnets[j].network.IP)
@@ -492,6 +522,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 			macs = append(macs, m)
 		}
 		sort.Strings(macs)
+		a.fullMACs = macs
 		for _, m := range macs {
 			a.MACHints = append(a.MACHints, maskMAC(m))
 		}
@@ -518,12 +549,17 @@ func buildIPAMView(in ipamInputs) ipamView {
 			if ones, _ := s.network.Mask.Size(); s.network.Contains(uintIP(r.num)) && ones > bestOnes {
 				bestOnes, a.Subnet = ones, s.CIDR
 				subnetOf[r.num] = s
+				a.NoteDeviceID = s.DeviceID
 			}
 			if s.hasPool && r.num >= s.poolLo && r.num <= s.poolHi {
 				a.InPool = true
 			}
 		}
 		a.ReservationDeviceID = r.resDev
+		a.Notes = r.notes
+		if a.Notes == nil {
+			a.Notes = []ipamAddrNote{}
+		}
 		r.ipamAddress = a
 		v.Addresses = append(v.Addresses, a)
 	}
@@ -556,6 +592,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 		}
 		if role != "admin" && role != "operator" {
 			a.Hostname = ""
+			a.NoteDeviceID = ""
 		}
 		out.Addresses[i] = a
 	}
@@ -639,5 +676,11 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	if rows.Err() != nil {
 		return in, http.StatusInternalServerError, "could not read devices"
 	}
+	rows.Close()
+	notes, err := a.loadIPAMNotes(ctx)
+	if err != nil {
+		return in, http.StatusInternalServerError, "could not load notes"
+	}
+	in.Notes = notes
 	return in, 0, ""
 }
