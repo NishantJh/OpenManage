@@ -98,7 +98,7 @@ Rules: writes are user-started or opt-in rules; reservations only to an enrolled
 
 ## 4. Wi-Fi roaming and floor plan (Sections 8, 12)
 
-Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
+Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
 
 Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roaming profile (802.11r/k/v, one preview, reconnect opt-in, undo); R1b full wpad upgrade (opkg only); R2/R3 usteer signal and confidence; R4 room time and HA room counts over MQTT; R5 advisor.
 
@@ -107,6 +107,7 @@ Open:
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
 - [ ] R6: per-room calibration and manual room pin.
 - [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
+- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md); build not started. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
 - [ ] R5 gap: roam quality per device type. R1b for apk (25.x).
 

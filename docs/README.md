@@ -20,6 +20,7 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history and privacy notes.
 - [Bandwidth and flow tracking](bandwidth-design.md): design for the Usage page (pillar 6, draft).
 - [Wi-Fi roaming profile](roaming-profile.md): what the one-click roaming profile sets, which access points qualify, undo and risks.
+- [Auto channel by congestion](auto-channel-design.md): design for the optional hourly 5/6 GHz channel picker (draft).
 - [Monitoring](mvp-monitoring-preview.md): how opt-in health monitoring runs, its limits and how to roll it back.
 - [Firmware upgrades](firmware-upgrades.md): upgrade plans, pre-flash and device backups, package sources and staged rollout. It mixes design notes with the status of each phase.
 
