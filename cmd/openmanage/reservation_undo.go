@@ -11,7 +11,7 @@ import (
 
 // Undo for an applied DHCP reservation change (plan.md Section 11). The undo is a normal
 // reservation preview that restores what the change replaced: an add is removed, a remove is
-// added back, an edit gets its old values. It goes through the same preview, client-impact
+// an edit gets its old values; a removal is not undoable (unread host options would be lost). It goes through the same preview, client-impact
 // tickbox and apply as any reservation change (backup-free UCI stage, 60 second rollback,
 // read-back). It is refused when the reservation was changed again since. Pool changes are
 // not undoable here, and neither are automatic-rule changes (they have their own Undo).
@@ -51,11 +51,9 @@ func reservationUndoRequestFor(st reservationStored, sec reservationSecret) (dhc
 		}
 		return dhcpReservationRequest{Op: reservationOpEdit, Section: st.Section, IP: sec.Old.IP, Name: sec.Old.Name, MACs: sec.Old.MACs}, matchesNew, ""
 	case reservationOpRemove:
-		if sec.Old == nil {
-			return dhcpReservationRequest{}, nil, "nothing to undo"
-		}
-		return dhcpReservationRequest{Op: reservationOpAdd, IP: sec.Old.IP, Name: sec.Old.Name, MACs: sec.Old.MACs},
-			func([]dhcpHost) string { return "" }, ""
+		// The removed section may have had options OpenManage does not read; they cannot be
+		// restored, so a removal is re-added by hand (Add reservation) instead.
+		return dhcpReservationRequest{}, nil, "a removed reservation cannot be restored here; add it again"
 	}
 	return dhcpReservationRequest{}, nil, "this kind of change cannot be undone here"
 }

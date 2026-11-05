@@ -32,9 +32,8 @@ func TestReservationUndoRequestFor(t *testing.T) {
 		t.Fatal("edit verify wrong")
 	}
 
-	req, verify, why = reservationUndoRequestFor(reservationStored{Op: reservationOpRemove, Section: "om_1"}, reservationSecret{Old: &oldV})
-	if why != "" || req.Op != reservationOpAdd || req.IP != oldV.IP || verify(nil) != "" {
-		t.Fatalf("remove undo = %+v %q", req, why)
+	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpRemove, Section: "om_1"}, reservationSecret{Old: &oldV}); why == "" {
+		t.Fatal("a removal must not be undoable (unread host options)")
 	}
 
 	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpPool}, reservationSecret{}); why == "" {
@@ -123,6 +122,29 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 		t.Fatalf("run-owned batch offered undo: %s", listBatches())
 	}
 	if _, err := db.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, batchID); err != nil {
+		t.Fatal(err)
+	}
+
+	// A later standalone change to the same setting supersedes it too.
+	var standaloneID int64
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,finished_at)
+		VALUES($1,'system.ntp.enabled','1','0','applied',$2,NOW()) RETURNING id`, deviceID, userID).Scan(&standaloneID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("batch superseded by standalone change offered undo: %s", listBatches())
+	}
+	if _, err := db.Exec(ctx, `DELETE FROM config_changes WHERE id=$1`, standaloneID); err != nil {
+		t.Fatal(err)
+	}
+	// A batch that unlocked an existing locked value is not offered Undo (undoInputs would refuse).
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET batch_changes='[{"setting":"wireless.w0.ssid","label":"SSID","old_value":"a","new_value":"b","unlock_existing":true}]' WHERE id=$1`, batchID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("unlocked batch offered undo: %s", listBatches())
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET batch_changes=$2 WHERE id=$1`, batchID, items); err != nil {
 		t.Fatal(err)
 	}
 
