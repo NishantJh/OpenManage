@@ -404,3 +404,4 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .activity-row{font-size:11px;border-left:2px solid #303543;padding-left:8px}.activity-row.running{border-color:#e8b66e}.activity-row.ok{border-color:#61cf9c}.activity-row.error{border-color:#ef8f8f}
 .activity-meta{display:flex;flex-wrap:wrap;gap:6px;color:#aeb3c1}.activity-meta time{color:#6f7586}.activity-meta em{font-style:normal;font-size:9px;color:#e3a66b;background:#3a3022;border-radius:4px;padding:1px 5px}.activity-state{margin-left:auto;color:#818797}
 .activity-row code{display:block;margin-top:3px;color:#b5b9c8;font:10.5px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+@media(max-width:760px){.activity-pill{bottom:calc(76px + env(safe-area-inset-bottom));z-index:25}.activity-window{bottom:calc(76px + env(safe-area-inset-bottom));z-index:25;height:min(320px,45vh)}}

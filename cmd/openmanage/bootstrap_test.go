@@ -76,7 +76,7 @@ func TestInstallManagementKeyDeliversKeyOverStdin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status, code, msg := installManagementKey(context.Background(), addr, "root", []byte("hunter2"), fp, line); code != "" {
+	if status, code, msg := installManagementKey(context.Background(), addr, "root", []byte("hunter2"), fp, line, ""); code != "" {
 		t.Fatalf("install failed: %d %s %s", status, code, msg)
 	}
 	if got := strings.TrimSpace(<-received); got != line || !strings.HasPrefix(got, "ssh-ed25519 ") {
@@ -87,10 +87,10 @@ func TestInstallManagementKeyDeliversKeyOverStdin(t *testing.T) {
 func TestInstallManagementKeyFailures(t *testing.T) {
 	addr, fp, _ := startPasswordSSHServer(t, "right")
 	_, line, _ := generateManagementKey()
-	if _, code, _ := installManagementKey(context.Background(), addr, "root", []byte("wrong"), fp, line); code != bootstrapCodePasswordBad {
+	if _, code, _ := installManagementKey(context.Background(), addr, "root", []byte("wrong"), fp, line, ""); code != bootstrapCodePasswordBad {
 		t.Fatalf("wrong password code = %q", code)
 	}
-	if _, code, _ := installManagementKey(context.Background(), addr, "root", []byte("right"), "SHA256:other", line); code != enrollCodeHostKeyMismatch {
+	if _, code, _ := installManagementKey(context.Background(), addr, "root", []byte("right"), "SHA256:other", line, ""); code != enrollCodeHostKeyMismatch {
 		t.Fatalf("pin mismatch code = %q", code)
 	}
 }
