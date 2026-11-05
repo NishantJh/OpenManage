@@ -120,6 +120,8 @@ func buildACRadios(devs []acDevice) []acRadio {
 				r.CurrentWasAuto = true
 			} else if n, err := strconv.Atoi(cfgCh); err == nil && n > 0 {
 				r.Channel = n
+			} else {
+				r.Skip = "The configured channel value is not auto or a channel number, so it was left alone."
 			}
 			r.Allowed = d.Scan.Phy[phyName]
 			if r.Skip == "" && (r.Channel == 0 || len(r.Allowed) == 0) {

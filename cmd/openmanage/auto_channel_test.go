@@ -490,6 +490,15 @@ func TestBuildACRadiosScanGating(t *testing.T) {
 	if rs[0].Skip != "Not scanned." || !rs[0].NeedsScan {
 		t.Fatalf("quiet radio is waiting for its scan: %+v", rs[0])
 	}
+	odd := uciConfig{}
+	for k, v := range cfg {
+		odd[k] = v
+	}
+	odd["wireless.radio1.channel"] = "weird"
+	rs = buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: odd, Scan: parseACScan(info)}})
+	if rs[0].Skip == "" || rs[0].Skip == "Not scanned." || !strings.Contains(rs[0].Skip, "left alone") {
+		t.Fatalf("unrecognised configured channel must be left alone: %+v", rs[0])
+	}
 	if _, ok := acScanOperationFor("phy1-ap0"); !ok {
 		t.Fatal("valid name")
 	}
