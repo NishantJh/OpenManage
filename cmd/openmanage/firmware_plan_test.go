@@ -286,3 +286,19 @@ func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
 		t.Fatalf("wpad swap must be kept: %v", plan.Packages)
 	}
 }
+
+// A default that is new in the release (24.10 -> 25.12) must not be removed just
+// because the device lacks it; only swapped families are.
+func TestPlanPackagesDoesNotRemoveNewReleaseDefaults(t *testing.T) {
+	m := firmwareManifest{Packages: []firmwarePackage{{Name: "busybox"}, {Name: "wpad-openssl"}, {Name: "dnsmasq-full"}}}
+	defaults := map[string]bool{"busybox": true, "apk-mbedtls": true, "kmod-mt7915e": true, "wpad-basic-mbedtls": true, "dnsmasq": true}
+	avail := map[string]bool{"busybox": true, "wpad-openssl": true, "dnsmasq-full": true}
+	var plan firmwarePlan
+	planPackages(m, defaults, avail, nil, 0, 500, &plan)
+	if !slices.Equal(plan.RemovedDefaults, []string{"dnsmasq", "wpad-basic-mbedtls"}) {
+		t.Fatalf("removed = %v", plan.RemovedDefaults)
+	}
+	if slices.Contains(plan.Packages, "-apk-mbedtls") || slices.Contains(plan.Packages, "-kmod-mt7915e") {
+		t.Fatalf("new defaults removed: %v", plan.Packages)
+	}
+}

@@ -600,8 +600,10 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	// renamed it; a default the release dropped needs no removal.
 	left := map[string]bool{}
 	// An image built by ASU or owut carries its swaps in /rom (wpad-openssl instead of
-	// wpad-basic-mbedtls), so the ROM comparison cannot see them. Any profile default the
-	// device does not have installed is also a deliberate removal, so the build keeps it out.
+	// wpad-basic-mbedtls), so the ROM comparison cannot see them. A default is also a
+	// deliberate swap when the device has no copy of it but does have another package of
+	// a swappable family (wpad, hostapd, dnsmasq). A default that is merely new in this
+	// release (apk-mbedtls, new Wi-Fi drivers) has no such sibling and is left in.
 	removedDefaults := append([]string{}, m.RemovedDefaults...)
 	if len(m.Packages) > 0 {
 		have := map[string]bool{}
@@ -609,8 +611,18 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 			have[p.Name], have[abiFree(p.Name)] = true, true
 		}
 		for name := range defaults {
-			if !have[name] && !slices.Contains(removedDefaults, name) {
-				removedDefaults = append(removedDefaults, name)
+			if have[name] || slices.Contains(removedDefaults, name) {
+				continue
+			}
+			family := swapFamily(name)
+			if family == "" {
+				continue
+			}
+			for _, p := range m.Packages {
+				if p.Name != name && swapFamily(p.Name) == family && !defaults[p.Name] {
+					removedDefaults = append(removedDefaults, name)
+					break
+				}
 			}
 		}
 		sort.Strings(removedDefaults)
@@ -635,6 +647,17 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	for _, name := range plan.RemovedDefaults {
 		plan.Packages = append(plan.Packages, "-"+name)
 	}
+}
+
+// swapFamily names the package families whose variants replace each other, so an
+// installed sibling of a default shows the owner swapped it. Empty for any other package.
+func swapFamily(name string) string {
+	first, _, _ := strings.Cut(name, "-")
+	switch first {
+	case "wpad", "hostapd", "dnsmasq":
+		return first
+	}
+	return ""
 }
 
 func revisionNumber(versionCode string) int {
