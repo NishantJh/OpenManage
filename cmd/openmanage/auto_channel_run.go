@@ -134,9 +134,11 @@ func (a *app) acHistory(ctx context.Context) (map[string]acHistory, error) {
 	return out, rows.Err()
 }
 
-// readACDevices reads the live configuration and scan of every enrolled device.
+// readACDevices reads the live configuration and scan of every enrolled device. Access points
+// come first and the main router (which may also carry Wi-Fi) last, so a router change only
+// happens after the access points have been handled, and the cycle stops at the first failure.
 func (a *app) readACDevices(ctx context.Context) ([]acDevice, error) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id WHERE d.role='access_point' ORDER BY d.name, d.id`)
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id ORDER BY (d.role='router'), d.name, d.id`)
 	if err != nil {
 		return nil, err
 	}

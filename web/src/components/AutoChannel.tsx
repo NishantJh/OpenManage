@@ -50,7 +50,7 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
  if(!st)return <div className="table-card wifi-roaming">{error?<div className="error">{error}</div>:<div className="table-meta"><span>Loading…</span></div>}</div>;
  const on=st.settings.enabled;
  return <div className="table-card wifi-roaming">
-  <div className="table-meta"><span>Optional, off by default. Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when another channel is clearly better, moves the radio to it. Access points that can hear each other are given different channels.</span></div>
+  <div className="table-meta"><span>Optional, off by default. Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when another channel is clearly better, moves the radio to it. Access points that can hear each other are given different channels. The main router's own Wi-Fi radios are included, always after the access points; every change has the same 60 second automatic rollback.</span></div>
   {error&&<div className="error">{error}</div>}
   <div className="notice"><AlertTriangle size={14}/> {DROP_WARNING}</div>
   {st.paused&&on&&<div className="notice"><Info size={14}/> {st.paused}</div>}

@@ -119,18 +119,28 @@ func TestAutoChannelPreviewNeedsOptIn(t *testing.T) {
 	}
 }
 
-func TestAutoChannelReadsOnlyAccessPoints(t *testing.T) {
+func TestAutoChannelReadsRouterLast(t *testing.T) {
 	db := newEnrollmentTestDB(t)
-	deviceID, _ := seedDeviceAndUser(t, db)
-	if _, err := db.Exec(context.Background(), `UPDATE devices SET role='router' WHERE id=$1`, deviceID); err != nil {
+	routerID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `UPDATE devices SET role='router', name='aaa-router' WHERE id=$1`, routerID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(context.Background(), `INSERT INTO device_credentials(device_id,username,private_key_ciphertext,host_key_fingerprint) VALUES($1,'root','x','SHA256:x')`, deviceID); err != nil {
+	var apID string
+	if err := db.QueryRow(ctx, `INSERT INTO devices(name,address,role) VALUES('zzz-ap','192.168.1.2','access_point') RETURNING id`).Scan(&apID); err != nil {
 		t.Fatal(err)
 	}
-	devs, err := (&app{db: db}).readACDevices(context.Background())
-	if err != nil || len(devs) != 0 {
-		t.Fatalf("a router must not be read: %v %+v", err, devs)
+	for _, id := range []string{routerID, apID} {
+		if _, err := db.Exec(ctx, `INSERT INTO device_credentials(device_id,username,private_key_ciphertext,host_key_fingerprint) VALUES($1,'root','x','SHA256:x')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	devs, err := (&app{db: db}).readACDevices(ctx)
+	if err != nil || len(devs) != 2 {
+		t.Fatalf("both devices are read: %v %+v", err, devs)
+	}
+	if devs[0].ID != apID || devs[1].ID != routerID {
+		t.Fatalf("the router must come last even though its name sorts first: %+v", devs)
 	}
 }
 
