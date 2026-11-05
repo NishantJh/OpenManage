@@ -24,7 +24,7 @@ project="openmanage-vm-${GITHUB_RUN_ID:-local}-$$"
 port="${OPENMANAGE_LAB_PORT:-18082}"
 asu_port=18090
 serial_port=14555
-vm_ip="192.168.1.1"
+vm_ip="10.254.77.2" # private range off the home LAN; host TAP is 10.254.77.1 (not a home LAN address)
 base_url="http://127.0.0.1:${port}"
 work="$(mktemp -d)"
 env_file="$work/env"
@@ -88,6 +88,7 @@ root_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 cat > "$work/setup.sh" <<EOF
 printf '%s\n%s\n' '$root_password' '$root_password' | passwd root
 mkdir -p /etc/dropbear && echo '$(cat "$work/mgmt_key.pub")' > /etc/dropbear/authorized_keys && chmod 600 /etc/dropbear/authorized_keys
+uci set network.lan.ipaddr='$vm_ip' && uci set network.lan.netmask='255.255.255.0' && uci commit network && /etc/init.d/network restart
 EOF
 python3 scripts/openwrt-vm/console.py "$serial_port" "$work/setup.sh" > "$work/serial.log" || { tail -n 40 "$work/serial.log"; fail "could not set up the VM through its console"; }
 for attempt in $(seq 1 60); do

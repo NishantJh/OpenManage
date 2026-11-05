@@ -75,7 +75,7 @@ Open:
 - [ ] First physical flash on the spare Archer AX23, at Nishant's desk with his go-ahead; record as first hardware qualification.
 - [ ] Test on a real OpenWrt 25.x (apk) device.
 - [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
-- [ ] VM flash test workflow (draft #149): needs one supervised run.
+- [ ] VM flash test workflow (draft #149): needs one supervised run. VM now on 10.254.77.0/24, off the real LAN.
 
 Later: self-hosted ASU mode.
 

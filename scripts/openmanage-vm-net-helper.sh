@@ -8,7 +8,9 @@ export PATH
 
 RUNNER_USER=runner
 TAP=om-vmtap
-HOST_CIDR=192.168.1.2/24
+# Private range (enrollment only accepts private IPs), unused on the home LAN (192.168.1.0/24).
+HOST_CIDR=10.254.77.1/24
+NET_CIDR=10.254.77.0/24
 STATE_FILE=/run/openmanage-vm-net.ip_forward
 
 fail() {
@@ -41,6 +43,12 @@ case "$1" in
     [ ! -e "$STATE_FILE" ] || fail "stale state exists; run cleanup first"
     if ip link show "$TAP" >/dev/null 2>&1; then
       fail "reserved interface $TAP already exists; refusing to modify it"
+    fi
+
+    # Refuse if anything (Docker network, VPN, LAN) already routes this subnet.
+    # "table all" covers policy-routing tables; "match" finds equal or wider routes (e.g. a /16 VPN), "root" finds narrower ones; only the main table's default route (no "table" suffix) is expected.
+    if { ip -4 route show table all match "$NET_CIDR"; ip -4 route show table all root "$NET_CIDR"; } | awk '!/^default / || / table /{f=1} END{exit !f}'; then
+      fail "subnet $HOST_CIDR is already in use on this host; refusing to set up"
     fi
 
     previous="$(sysctl -n net.ipv4.ip_forward)"
