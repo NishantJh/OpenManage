@@ -140,6 +140,7 @@ Open:
 
 - [ ] Opus review of the current editor, then the rework.
 - [ ] Section 9, secret writes: SSID and passphrase changes via an encrypted change path (encrypted at rest, shown once, never logged), lab-tested with rollback.
+- [x] Checks page shows "offline since" (time + duration) for an offline AP/router, from `devices.last_seen_at` (only updated on a successful check, so no new tracking).
 - [x] C1 best-practice checks, read-only, from latest snapshots (`GET /api/settings/best-practice`, card on Configuration). Rules: NTP off; AP DHCP on; router WAN input open, SSH on all interfaces, UPnP; Wi-Fi open/outdated security, no 802.11w, no country, 40 MHz on 2.4 GHz. No device test needed.
 - [x] C1b per-device dismiss (`POST/DELETE /api/settings/best-practice/dismissals`, table `best_practice_dismissals`, admin-only, audited; dismissed findings stay listed and can be restored).
 - [x] C1c one-click fixes (`POST /api/settings/best-practice/fix` previews a normal settings batch from a fresh device read; apply uses the existing batch apply, so rollback-confirm, baseline snapshot and audit are unchanged). Fix button for: NTP off, AP DHCP on, no 802.11w, 40 MHz on 2.4 GHz. Wi-Fi fixes need the disruption tickbox. No fix (needs a human decision): open or outdated Wi-Fi, WAN input, SSH, UPnP, missing country code. Lab step added to `openwrt-lab-test.sh` (not run in cloud: no Docker). AX23 check on Saturday 2026-11-07: fix 40 MHz to 20 MHz on a real radio and confirm clients rejoin.

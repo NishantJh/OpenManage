@@ -101,7 +101,7 @@ export interface GuestPassChange{option:string;label:string;old_value:string;new
 export interface GuestPassNetwork{section:string;ssid:string;network:string;available:boolean;unavailable_reason?:string;enabled:boolean;psk_file?:string;changes:GuestPassChange[]}
 export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
 export type PracticeFinding={device_id:string;device_name:string;code:string;severity:"problem"|"warning"|"note";title:string;reason:string;fix?:{summary:string;disruptive:boolean}};
-export type PracticeReport={findings:PracticeFinding[];dismissed:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number};
+export type PracticeReport={findings:PracticeFinding[];dismissed:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number;offline:{device_id:string;device_name:string;role:string;since:string|null}[]};
 export type SharedKey={key:string;label:string;kind:string;help:string};
 export type SharedEntry={key:string;scope_kind:"all"|"role"|"device";scope_ref:string;value:string;updated_at:string};
 export type SharedItem={setting:string;label:string;before:string|null;after:string|null};

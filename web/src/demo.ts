@@ -50,7 +50,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/ipam")return [200,ipam];
  if(p==="/api/ipam/auto")return [200,{rules:[],changes:[],daily_cap:5}];
  if(p==="/api/wifi/roaming-check")return [200,roaming];
- if(p==="/api/settings/best-practice")return [200,{dismissed:[],findings:[{device_id:"d1",device_name:"Upstairs AP",code:"ap_dhcp_on",severity:"warning",title:"This access point hands out addresses (DHCP)",reason:"Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate."}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),devices_checked:3}];
+ if(p==="/api/settings/best-practice")return [200,{dismissed:[],findings:[{device_id:"d1",device_name:"Upstairs AP",code:"ap_dhcp_on",severity:"warning",title:"This access point hands out addresses (DHCP)",reason:"Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate."}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),devices_checked:3,offline:[{device_id:"d4",device_name:"Garage AP",role:"access_point",since:ago(190)}]}];
  if(p==="/api/firmware/releases")return [200,[{version:"24.10.4",branch:"24.10",snapshot:false,release_candidate:false},{version:"25.12.0",branch:"25.12",snapshot:false,release_candidate:true}]];
  if(p==="/api/firmware/settings")return [200,{build_server_enabled:true,build_server_url:"https://sysupgrade.openwrt.org",updated_at:null}];
  if(p==="/api/radius")return [200,{enabled:false,listen_addr:"",dropped_packets:0,clients:[],certificate:null,server_address:""}];
