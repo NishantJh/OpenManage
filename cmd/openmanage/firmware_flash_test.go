@@ -199,3 +199,34 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 		t.Fatalf("a second acknowledge: %d", c)
 	}
 }
+
+func TestWebUICheckAndPackageDiff(t *testing.T) {
+	pk := func(names ...string) []firmwarePackage {
+		var out []firmwarePackage
+		for _, n := range names {
+			out = append(out, firmwarePackage{Name: n})
+		}
+		return out
+	}
+	before := pk("luci", "luci-base", "uhttpd", "libfoo20240101", "luci-app-old", "busybox")
+	if c := webUICheck(before, pk("uhttpd", "busybox"), firmwarePlan{}); c.Status != "failed" {
+		t.Fatalf("lost luci = %+v", c)
+	}
+	if c := webUICheck(before, pk("luci", "luci-base", "uhttpd"), firmwarePlan{}); c.Status != "warning" {
+		t.Fatalf("lost app = %+v", c)
+	}
+	plan := firmwarePlan{Dropped: []string{"luci-app-old"}}
+	if c := webUICheck(before, pk("luci", "luci-base", "uhttpd"), plan); c.Status != "ok" {
+		t.Fatalf("dropped on purpose = %+v", c)
+	}
+	if c := webUICheck(pk("busybox"), pk("busybox"), plan); c.Status != "ok" {
+		t.Fatalf("no web ui before = %+v", c)
+	}
+	after := pk("luci", "luci-base", "uhttpd", "libfoo20250101", "luci-app-new", "busybox")
+	if c := packageDiffCheck(before, after, plan); c.Status != "ok" || !strings.Contains(c.Detail, "1 added") {
+		t.Fatalf("diff = %+v", c)
+	}
+	if c := packageDiffCheck(before, pk("busybox"), plan); c.Status != "warning" || !strings.Contains(c.Detail, "luci-base") {
+		t.Fatalf("diff = %+v", c)
+	}
+}

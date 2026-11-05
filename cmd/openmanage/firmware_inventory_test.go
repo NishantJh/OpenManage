@@ -221,3 +221,34 @@ func TestFirmwareInventoryListsOnlyInstalledOpkgPackages(t *testing.T) {
 		t.Fatalf("listing = %q", got)
 	}
 }
+
+func TestParseFirmwareInventoryKeepsStockImagePackages(t *testing.T) {
+	apk := strings.Join([]string{
+		"@@board", `{"board_name":"x","release":{"version":"25.12.5","target":"t/s"}}`,
+		"@@manager", "apk",
+		"@@installed", "busybox\t1\t-", "luci\t1\t-", "luci-theme-fluent\t2\t-",
+		"@@world", "busybox", "luci", "luci-theme-fluent",
+		"@@rom", "@@rom_installed", "busybox\t1\t-", "luci\t1\t-",
+		"@@rom_world", "busybox", "luci",
+	}, "\n")
+	m, err := parseFirmwareInventory(apk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.ImagePackages, []string{"busybox", "luci"}) || !slices.Equal(m.UserInstalled, []string{"luci-theme-fluent"}) {
+		t.Fatalf("apk image=%v user=%v", m.ImagePackages, m.UserInstalled)
+	}
+	opkg := strings.Join([]string{
+		"@@board", `{"board_name":"x","release":{"version":"24.10.4","target":"t/s"}}`,
+		"@@manager", "opkg",
+		"@@installed", "busybox\t1\tok", "luci\t1\tok", "mine\t1\tuser",
+		"@@rom", "@@rom_installed", "busybox\t1\tok", "luci\t1\tok",
+	}, "\n")
+	m, err = parseFirmwareInventory(opkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.ImagePackages, []string{"busybox", "luci"}) || !slices.Equal(m.UserInstalled, []string{"mine"}) {
+		t.Fatalf("opkg image=%v user=%v", m.ImagePackages, m.UserInstalled)
+	}
+}

@@ -241,3 +241,21 @@ func TestPlanPackagesKeepsRemovedDefaultsRemovedUnderNewName(t *testing.T) {
 		t.Fatalf("packages = %v (a removed default stays removed under its new name; a dropped one needs no removal)", plan.Packages)
 	}
 }
+
+func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
+	m := firmwareManifest{
+		UserInstalled: []string{"luci-theme-fluent"},
+		ImagePackages: []string{"busybox", "luci", "luci-base", "uhttpd", "libfoo20240329", "image-only", "old-dropped"},
+	}
+	defaults := map[string]bool{"busybox": true, "uhttpd": true}
+	available := map[string]bool{"luci": true, "luci-base": true, "uhttpd": true, "libfoo": true, "busybox": true}
+	changes := []asuPackageChange{{Source: "old-dropped", Revision: 100}}
+	var plan firmwarePlan
+	planPackages(m, defaults, available, changes, 0, 500, &plan)
+	if !slices.Equal(plan.Packages, []string{"libfoo", "luci", "luci-base"}) {
+		t.Fatalf("packages = %v", plan.Packages)
+	}
+	if !slices.Equal(plan.NotIncluded, []string{"image-only", "old-dropped"}) {
+		t.Fatalf("not included = %v", plan.NotIncluded)
+	}
+}

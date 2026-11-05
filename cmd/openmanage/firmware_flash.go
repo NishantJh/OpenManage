@@ -111,6 +111,85 @@ func missingPackages(expected []string, installed []firmwarePackage) []string {
 	return out
 }
 
+// webUICheck compares the LuCI and uhttpd packages present before the flash with those
+// after it. Losing the web UI itself (luci, luci-base, uhttpd) fails the check; other
+// missing luci packages warn, except those the plan renamed or dropped on purpose.
+func webUICheck(before, after []firmwarePackage, plan firmwarePlan) upgradeCheck {
+	skip := map[string]bool{}
+	for _, n := range plan.Dropped {
+		skip[n] = true
+	}
+	for _, r := range plan.Renamed {
+		skip[r.From] = true
+	}
+	var wanted, lost, core []string
+	for _, p := range before {
+		if p.Name == "luci" || strings.HasPrefix(p.Name, "luci-") || p.Name == "uhttpd" || strings.HasPrefix(p.Name, "uhttpd-") {
+			if !skip[p.Name] {
+				wanted = append(wanted, p.Name)
+			}
+		}
+	}
+	if len(wanted) == 0 {
+		return upgradeCheck{"Web interface", "ok", "no LuCI or uhttpd packages were installed before"}
+	}
+	for _, name := range missingPackages(wanted, after) {
+		lost = append(lost, name)
+		if name == "luci" || name == "luci-base" || name == "uhttpd" {
+			core = append(core, name)
+		}
+	}
+	switch {
+	case len(core) > 0:
+		return upgradeCheck{"Web interface", "failed", "LuCI is gone after the upgrade (missing: " + strings.Join(lost, ", ") + "). Reinstall luci on the device"}
+	case len(lost) > 0:
+		return upgradeCheck{"Web interface", "warning", "LuCI packages missing after the upgrade: " + strings.Join(lost, ", ")}
+	}
+	return upgradeCheck{"Web interface", "ok", "every LuCI and uhttpd package from before is installed"}
+}
+
+// packageDiffCheck compares the full installed package lists before and after the flash.
+// Removed packages the plan did not drop or rename on purpose are a warning.
+func packageDiffCheck(before, after []firmwarePackage, plan firmwarePlan) upgradeCheck {
+	skip := map[string]bool{}
+	for _, n := range plan.Dropped {
+		skip[n] = true
+	}
+	for _, r := range plan.Renamed {
+		skip[r.From] = true
+	}
+	have := map[string]bool{}
+	for _, p := range after {
+		have[p.Name], have[abiFree(p.Name)] = true, true
+	}
+	known := map[string]bool{}
+	for _, p := range before {
+		known[p.Name], known[abiFree(p.Name)] = true, true
+	}
+	var removed, added []string
+	for _, p := range before {
+		if !have[p.Name] && !have[abiFree(p.Name)] && !skip[p.Name] {
+			removed = append(removed, p.Name)
+		}
+	}
+	for _, p := range after {
+		if !known[p.Name] && !known[abiFree(p.Name)] {
+			added = append(added, p.Name)
+		}
+	}
+	list := func(names []string) string {
+		if len(names) > 40 {
+			return strings.Join(names[:40], ", ") + fmt.Sprintf(" and %d more", len(names)-40)
+		}
+		return strings.Join(names, ", ")
+	}
+	msg := fmt.Sprintf("%d packages before, %d after; %d added, %d removed", len(before), len(after), len(added), len(removed))
+	if len(removed) > 0 {
+		return upgradeCheck{"Package diff", "warning", msg + ". Removed: " + list(removed)}
+	}
+	return upgradeCheck{"Package diff", "ok", msg + ". Nothing the plan did not intend was removed"}
+}
+
 // restartVerdict decides whether the device restarted after the flash command. It
 // restarted when it answers with another boot id, or, when a boot id is unknown, when it
 // was seen unreachable first. It never restarted when it still answers with the same
@@ -594,6 +673,9 @@ func (a *app) postFlashChecks(ctx context.Context, rec upgradeRecord) []upgradeC
 		checks = append(checks, upgradeCheck{"Packages", "warning", "missing after the upgrade: " + strings.Join(missing, ", ")})
 	} else {
 		checks = append(checks, upgradeCheck{"Packages", "ok", "every package the plan asked for is installed"})
+	}
+	if before.Release != "" {
+		checks = append(checks, webUICheck(before.Packages, m.Packages, rec.Plan), packageDiffCheck(before.Packages, m.Packages, rec.Plan))
 	}
 	// Packages the official feeds lack were left out of the image on purpose. Report which
 	// are missing and which confirmed sources could restore them; never install on its own.
