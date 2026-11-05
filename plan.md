@@ -85,7 +85,7 @@ Rollout safety invariants: see [docs/agent-details.md](docs/agent-details.md). C
 
 Small address manager. DHCP and DNS stay where they are. Reads leases, static hosts, DNS and ARP; writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP (each subnet attributed to its server; others read-only). Details: [docs/ipam.md](docs/ipam.md).
 
-Done: I1 subnets, pools, address list; I2 and I2b conflicts and fixed-IP detection; I3 reservation add/edit/remove via Section 3 workflow; I3b opt-in automatic conflict rule per router (off by default, rate-limited, notified, audited, undoable).
+Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (reservation_in_pool dropped, fixed_ip_in_pool now a note); I2 and I2b conflicts and fixed-IP detection; I3 reservation add/edit/remove via Section 3 workflow; I3b opt-in automatic conflict rule per router (off by default, rate-limited, notified, audited, undoable).
 
 Open:
 

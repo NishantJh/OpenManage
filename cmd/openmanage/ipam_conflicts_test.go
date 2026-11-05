@@ -117,9 +117,11 @@ func TestIPAMConflictKinds(t *testing.T) {
 	if c := one(conflictMACMultipleRes, "192.168.1.30", "problem"); len(c.MACHints) != 1 || !strings.Contains(c.Message, "192.168.1.31") {
 		t.Errorf("mac_multiple_reservations: %+v", c)
 	}
-	one(conflictReservationInPool, "192.168.1.120", "warning")
+	if len(by["reservation_in_pool"]) != 0 {
+		t.Errorf("in-pool reservations must not be flagged: %+v", by["reservation_in_pool"])
+	}
 	one(conflictUnrecordedClient, "192.168.1.60", "note")
-	one(conflictFixedIPInPool, "192.168.1.130", "problem")
+	one(conflictFixedIPInPool, "192.168.1.130", "note")
 	one(conflictOutsideSubnets, "10.5.5.5", "note")
 	if c := one(conflictDuplicateHostname, "192.168.1.110", "warning"); !strings.Contains(c.Message, "192.168.1.112") {
 		t.Errorf("duplicate_hostname: %+v", c)
