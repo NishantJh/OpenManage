@@ -100,6 +100,17 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 		t.Fatalf("undone batch still undoable: %s", listBatches())
 	}
 
+	// A best-practice fix batch is undone from the checks page, not from history.
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET fix_code='ntp_off' WHERE id=$1`, batchID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET status='failed' WHERE id=$1`, undoID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("fix batch offered generic undo: %s", listBatches())
+	}
+
 	// Reservation history: applied add is undoable; pool change is not.
 	rec, err := a.storeReservationPreview(ctx, key, deviceID, userID, reservationDBPlan(false), "d", false)
 	if err != nil {

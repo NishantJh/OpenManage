@@ -359,7 +359,7 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged, undo_of,
-			(status='applied' AND undo_of IS NULL AND finished_at > NOW() - make_interval(secs => $2)
+			(status='applied' AND undo_of IS NULL AND fix_code IS NULL AND finished_at > NOW() - make_interval(secs => $2)
 			 AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=config_changes.id AND u.status IN ('applying','applied')))
 		FROM config_changes WHERE device_id=$1 AND batch_changes IS NOT NULL
 		ORDER BY created_at DESC,id DESC LIMIT 50`, deviceID, practiceUndoWindow.Seconds())
