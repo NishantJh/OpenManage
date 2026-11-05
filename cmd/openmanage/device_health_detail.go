@@ -1,23 +1,38 @@
 package main
 
 import (
+	"context"
 	"strconv"
 	"strings"
+	"time"
 )
+
+const (
+	healthDetailTimeout = 5 * time.Second
+	// healthDetailMinLeft is the time that must remain on the request before the
+	// optional detail runs, so persisting the check result is never starved.
+	healthDetailMinLeft = 10 * time.Second
+)
+
+func withTimeout(d time.Duration, op operation) operation {
+	op.Timeout = d
+	return op
+}
 
 // healthDetailOperation is one fixed, read-only command that reports RAM, CPU load,
 // temperature, flash and /tmp use, and the state of a short list of services. It
 // tolerates missing files (no sensor, no such service) by printing nothing for them.
-// Services are checked only if their init script exists and is enabled.
-var healthDetailOperation = readOperation("health_detail", "Resource detail",
+// Services are checked only if their init script exists and is enabled. The firewall
+// is left out: firewall4 applies nftables rules once and has no process to find.
+var healthDetailOperation = withTimeout(healthDetailTimeout, readOperation("health_detail", "Resource detail",
 	`awk '/^MemTotal:/{t=$2}/^MemAvailable:/{a=$2}END{print "mem",t,a}' /proc/meminfo; `+
 		`echo "load $(cut -d' ' -f1-3 /proc/loadavg)"; `+
 		`echo "cpus $(grep -c '^processor' /proc/cpuinfo)"; `+
 		`for f in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_input; do [ -r "$f" ] && echo "temp $(cat "$f")"; done; `+
 		`df -k /overlay | awk 'NR==2{print "overlay",$2,$3}'; `+
 		`df -k /tmp | awk 'NR==2{print "tmp",$2,$3}'; `+
-		`for s in dropbear network firewall dnsmasq odhcpd uhttpd usteer watchcat; do `+
-		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`)
+		`for s in dropbear network dnsmasq odhcpd uhttpd usteer watchcat; do `+
+		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`))
 
 type healthStorage struct {
 	SizeKB      int64 `json:"size_kb"`
@@ -150,7 +165,10 @@ func parseHealthDetail(out string) healthDetail {
 
 // collectHealthDetail runs the detail operation. A failure (unsupported firmware,
 // timeout) returns nil and never marks the device degraded.
-func collectHealthDetail(session *deviceSession) *healthDetail {
+func collectHealthDetail(ctx context.Context, session *deviceSession) *healthDetail {
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < healthDetailMinLeft {
+		return nil
+	}
 	res := session.run(healthDetailOperation)
 	if res.Status != "ok" {
 		return nil

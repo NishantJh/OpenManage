@@ -106,7 +106,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 
 	var detail *healthDetail
 	if ctx.Err() == nil {
-		detail = collectHealthDetail(session)
+		detail = collectHealthDetail(ctx, session)
 	}
 
 	deviceStatus := "online"

@@ -1,14 +1,19 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHealthDetailOperationIsReadOnlyAndBounded(t *testing.T) {
 	op := healthDetailOperation
 	if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 || len(op.Roles) == 0 {
 		t.Fatalf("bad operation: %#v", op)
+	}
+	if op.Timeout != healthDetailTimeout || strings.Contains(op.command, "firewall") {
+		t.Fatalf("timeout %v, firewall must not be probed", op.Timeout)
 	}
 	for _, bad := range []string{"rm ", "reboot", "restart", "start", "stop", "reload", ">", "uci set", "uci commit"} {
 		if strings.Contains(op.command, bad) {
@@ -52,5 +57,13 @@ func TestParseHealthDetailCapsServices(t *testing.T) {
 	}
 	if n := len(parseHealthDetail(b.String()).Services); n != maxHealthServices {
 		t.Fatalf("services = %d", n)
+	}
+}
+
+func TestCollectHealthDetailSkipsWhenLittleTimeLeft(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if collectHealthDetail(ctx, nil) != nil {
+		t.Fatal("must skip, without touching the session, when under the minimum time left")
 	}
 }
