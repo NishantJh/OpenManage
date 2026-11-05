@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
@@ -206,28 +207,13 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT s.device_id::text, s.smoothed_dbm
-		FROM wifi_client_signals s CROSS JOIN monitoring_settings m
-		WHERE s.client_key=decode($1,'hex')
-		  AND s.observed_at > NOW() - GREATEST(3 * m.client_poll_interval_seconds, $2::int) * INTERVAL '1 second'
-		ORDER BY s.smoothed_dbm DESC LIMIT $3`, in.Client, int(placeMinFreshness.Seconds()), calMaxSignalsPerRow)
+	key, err := hex.DecodeString(in.Client)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		writeError(w, http.StatusBadRequest, "request must name a device and a room")
 		return
 	}
-	signals := map[string]float64{}
-	for rows.Next() {
-		var id string
-		var sm float32
-		if err := rows.Scan(&id, &sm); err != nil {
-			rows.Close()
-			writeError(w, http.StatusInternalServerError, "could not calibrate the room")
-			return
-		}
-		signals[id] = math.Round(float64(sm)*10) / 10
-	}
-	rows.Close()
-	if rows.Err() != nil {
+	signals, err := a.freshClientSignals(r.Context(), key)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
 		return
 	}
@@ -245,8 +231,8 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	_, err = tx.Exec(r.Context(), `INSERT INTO wifi_room_samples(room_id,room_name,signals) VALUES($1,$2,$3)`, in.RoomID, roomName, raw)
 	if err == nil {
-		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND id NOT IN
-			(SELECT id FROM wifi_room_samples WHERE room_id=$1 ORDER BY id DESC LIMIT $2)`, in.RoomID, calMaxPerRoom)
+		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL AND id NOT IN
+			(SELECT id FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL ORDER BY id DESC LIMIT $2)`, in.RoomID, calMaxPerRoom)
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.add", "wifi_room", in.RoomID, map[string]any{"access_points": len(signals)})
@@ -261,7 +247,32 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// resetCalibration serves DELETE /api/wifi/calibration?room_id=: removes a room's fingerprints.
+// freshClientSignals returns the smoothed dBm each access point currently hears from a client
+// (device ID -> dBm), strongest first, at most calMaxSignalsPerRow of them.
+func (a *app) freshClientSignals(ctx context.Context, clientKey []byte) (map[string]float64, error) {
+	rows, err := a.db.Query(ctx, `SELECT s.device_id::text, s.smoothed_dbm
+		FROM wifi_client_signals s CROSS JOIN monitoring_settings m
+		WHERE s.client_key=$1
+		  AND s.observed_at > NOW() - GREATEST(3 * m.client_poll_interval_seconds, $2::int) * INTERVAL '1 second'
+		ORDER BY s.smoothed_dbm DESC LIMIT $3`, clientKey, int(placeMinFreshness.Seconds()), calMaxSignalsPerRow)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	signals := map[string]float64{}
+	for rows.Next() {
+		var id string
+		var sm float32
+		if err := rows.Scan(&id, &sm); err != nil {
+			return nil, err
+		}
+		signals[id] = math.Round(float64(sm)*10) / 10
+	}
+	return signals, rows.Err()
+}
+
+// resetCalibration serves DELETE /api/wifi/calibration?room_id=: removes a room's hand-made
+// fingerprints. Anchor fingerprints (R7) are managed from the Home Assistant settings.
 func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator") {
 		return
@@ -278,7 +289,7 @@ func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1`, room)
+	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL`, room)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.reset", "wifi_room", room, map[string]any{"samples": tag.RowsAffected()})
 	}

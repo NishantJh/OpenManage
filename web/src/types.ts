@@ -121,3 +121,5 @@ export type AutoChannelStatus={settings:AutoChannelSettings;radios:AutoChannelRa
 export type AutoChannelPreview={radios:AutoChannelRadio[];applied:number;note?:string};
 
 export type DeviceActivity={seq:number;time:string;label:string;class:"read"|"write";command:string;status:"running"|"ok"|"error";error?:string;duration_ms:number};
+
+export type HAPlacement={enabled:boolean;url:string;ca_pem:string;token_set:boolean;status:""|"ok"|"error";message:string;last_sync_at:string|null;areas:{area_id:string;name:string;room_id:string|null;devices:number}[];anchors:{id:string;name:string;area_id:string;excluded:boolean;matched:boolean}[];rooms:{id:string;name:string}[]};

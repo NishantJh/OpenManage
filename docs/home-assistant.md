@@ -84,3 +84,17 @@ than the dependency.
 Migration 038 is additive. An older app version ignores `home_assistant_settings`. Rolling back
 loses the settings only; retained topics already on the broker stay until cleared (turn the
 feature off in a version that has it first, or clear them with an MQTT client).
+
+## Update: placement hints from Home Assistant devices (plan.md Section 12, R7)
+
+Separate from the MQTT room counts above, and opt-in. Configuration page, "Home Assistant room hints". Read-only: nothing is ever written to Home Assistant.
+
+**Link.** Address (`http://host:8123` or `https://…`, no path or login) and a long-lived access token of a Home Assistant administrator (only administrators can list the registries). The token is sealed with the instance key (AAD `openmanage:home-assistant-api:v1`), never returned, never in the audit log. An optional private CA is supported; certificates are always checked. With plain `http` the token crosses the LAN in clear text (the form warns).
+
+**Sync.** About hourly, and on "Read areas now" (works before turning it on), the app opens one WebSocket to `/api/websocket`, authenticates, runs `config/area_registry/list` and `config/device_registry/list`, and closes. A device is an anchor when it is enabled, sits in a known area and has a `mac` connection. Only the keyed hash of the address (the Wi-Fi client key) is stored, in `ha_anchors`, with the device name. Areas that vanish, and anchors that vanish, are dropped with their fingerprints. Entity-level area overrides and integrations without a MAC (Zigbee) are not used; Zigbee presence hints are not built.
+
+**Anchors.** Each HA area is mapped once to a floor plan room (`PUT /api/home-assistant/api/areas/{id}`; changing it drops that area's anchor fingerprints). While a non-excluded anchor with a mapped room is connected and two or more access points hear it, its signals are stored as one fingerprint in `wifi_room_samples` (`anchor_key`, migration 050), refreshed at most every 10 minutes. These count toward the 3 fingerprints per room and use the R6 matching unchanged. Exclude a device that moves (`PUT …/anchors/{id}`); that removes its fingerprint. Calibration Reset removes hand-made fingerprints only. Turning the feature off removes all anchor fingerprints.
+
+**Limits.** Endpoints are administrator only. A wrong area in Home Assistant gives a wrong fingerprint: check the list. Not tested against a real Home Assistant or real APs.
+
+**Rollback.** Migration 050 is additive. Rolling back loses the settings, the mapping, the anchor list and anchor fingerprints; hand-made calibration stays.

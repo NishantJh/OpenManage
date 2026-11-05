@@ -106,7 +106,7 @@ Open:
 
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention built (`roam_history_days`, 1-365, default 30; migration 051; Floor plan tracking panel).
 - [x] R6: per-room calibration (fingerprints, k-nearest rooms) and manual room pin for the not-connected dot; built, not yet checked on real APs (2026-11-05).
-- [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
+- [x] R7: Home Assistant placement hints: opt-in, read-only HA WebSocket API, sealed token; HA devices with an area and a matching Wi-Fi MAC become anchor fingerprints (2026-11-05, [docs](docs/home-assistant.md)). Built, not checked against real HA or APs. Zigbee presence hints not built.
 - [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). Not yet run on a real device. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
 - [ ] R1b for apk (25.x).
