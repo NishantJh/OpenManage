@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { PracticeFinding, PracticeReport } from "../types";
+import type { ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
 
 // Read-only best-practice checks from each device's latest saved snapshot. Changes nothing;
-// fixing a finding goes through the normal settings flow.
-export default function BestPractice(){
- const [report,setReport]=useState<PracticeReport|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
+// a finding with a Fix button is corrected through the normal preview, rollback and confirm flow.
+export default function BestPractice({onChanged}:{onChanged?:()=>void}){
+ const [report,setReport]=useState<PracticeReport|null>(null),[fixing,setFixing]=useState<PracticeFinding|null>(null),[ack,setAck]=useState(false),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[busy,setBusy]=useState(false),[result,setResult]=useState(""),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  async function load(){
   setLoading(true);setError("");
   try{setReport(await apiJSON<PracticeReport>("/api/settings/best-practice","GET",undefined,"Could not run the checks"))}
@@ -19,16 +19,49 @@ export default function BestPractice(){
   try{await apiJSON(`/api/settings/best-practice/dismissals`,dismiss?"POST":"DELETE",{device_id:x.device_id,code:x.code},"Could not save the change");await load()}
   catch(e){setError(e instanceof Error?e.message:"Could not save the change")}
  }
+ function startFix(x:PracticeFinding){setFixing(x);setAck(false);setPreview(null);setError("");setResult("")}
+ async function doPreview(){
+  if(!fixing)return;
+  setBusy(true);setError("");
+  try{setPreview(await apiJSON<ConfigChangeBatchRecord>("/api/settings/best-practice/fix","POST",{device_id:fixing.device_id,code:fixing.code,acknowledge_disruption:ack},"Could not preview the fix"))}
+  catch(e){setError(e instanceof Error?e.message:"Could not preview the fix")}
+  finally{setBusy(false)}
+ }
+ async function doApply(){
+  if(!fixing||!preview)return;
+  setBusy(true);setError("");
+  try{
+   const r=await apiJSON<ConfigChangeBatchRecord>(`/api/devices/${encodeURIComponent(fixing.device_id)}/config-change-batches/${preview.id}/apply`,"POST",undefined,"Could not apply the fix");
+   setResult(r.status==="applied"?"Fixed, checked over a fresh connection and confirmed.":(r.status==="rolled_back"?"Rolled back: ":"Not applied: ")+r.detail+".");
+   setFixing(null);setPreview(null);onChanged?.();
+   if(r.status==="applied")setReport(null);
+  }catch(e){setError(e instanceof Error?e.message:"Could not apply the fix")}
+  finally{setBusy(false);await load()}
+ }
  const f=report?.findings??[],d=report?.dismissed??[];
  return <div className="table-card best-practice">
   <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
   {error&&<div className="error">{error}</div>}
+  {result&&<div className="notice">{result}</div>}
   {report?.devices_without_snapshot.length?<div className="notice">No snapshot yet for: {report.devices_without_snapshot.join(", ")}.</div>:null}
   {report&&!loading&&report.devices_checked>0&&f.length===0&&<div className="notice"><CheckCircle2 size={14}/> Nothing to fix on {report.devices_checked} device{report.devices_checked===1?"":"s"}.</div>}
   {report&&report.devices_checked===0&&!loading&&<div className="notice">Take a snapshot of a device first.</div>}
   {f.map(x=><div key={x.device_id+x.code} className={x.severity==="problem"?"error":"notice"}>
    {x.severity==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>} <b>{x.device_name}</b>: {x.title}
    <details><summary>Why it matters</summary><small>{x.reason}</small></details>
+   {x.fix&&<button onClick={()=>startFix(x)} disabled={busy||fixing!==null} title="Preview first. Nothing changes until you apply.">Fix…</button>}
+   {fixing&&fixing.device_id===x.device_id&&fixing.code===x.code&&x.fix&&<div className="notice">
+    <b>{x.fix.summary}</b>
+    {!preview&&<>
+     {x.fix.disruptive&&<label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand Wi-Fi clients may briefly reconnect.</label>}
+     <button onClick={()=>void doPreview()} disabled={busy||(x.fix.disruptive&&!ack)}>Preview</button> <button className="secondary" onClick={()=>setFixing(null)} disabled={busy}>Cancel</button>
+    </>}
+    {preview&&<>
+     <ul>{preview.changes.map(c=><li key={c.setting}>{c.label}: <span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value}</span></li>)}</ul>
+     <small>Applied with a 60 second automatic rollback, checked over a fresh connection, then confirmed. A backup snapshot is taken first.</small>
+     <div><button onClick={()=>void doApply()} disabled={busy}>Apply</button> <button className="secondary" onClick={()=>{setFixing(null);setPreview(null)}} disabled={busy}>Cancel</button></div>
+    </>}
+   </div>}
    <button className="secondary" onClick={()=>void setDismissed(x,true)} title="Hide this on this device only. Nothing is changed on the device.">Dismiss</button>
   </div>)}
   {d.length>0&&<details><summary>Dismissed ({d.length})</summary>

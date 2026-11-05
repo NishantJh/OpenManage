@@ -855,6 +855,23 @@ json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < 
 [[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "the NTP batch changed other settings"
 echo "PASS: an NTP server list is validated, applied as a UCI list, and read back"
 
+# Best-practice one-click fix (plan pillar 7, C1c): the fix re-reads the device, previews a normal
+# settings batch, and the existing apply path confirms it. A finding with no fix is refused.
+docker exec "$router" sh -c "uci set system.ntp.enabled=0 && uci commit system"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"upnp_on\"}"
+[[ "$status" == 409 ]] || fail "a fix for a finding the device does not have returned HTTP $status"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"ntp_off\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "best-practice fix preview returned HTTP $status"; }
+fix_id="$(json 'assert d["status"]=="previewed" and d["changes"][0]["setting"]=="system.ntp.enabled" and d["changes"][0]["new_value"]=="1", d; print(d["id"])' < "$body")"
+[[ "$(docker exec "$router" uci -q get system.ntp.enabled)" == 0 ]] || fail "best-practice fix preview changed the device"
+api POST "/api/devices/$device_id/config-change-batches/$fix_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "best-practice fix apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get system.ntp.enabled)" == 1 ]] || fail "best-practice fix was not applied"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"ntp_off\"}"
+[[ "$status" == 409 ]] || fail "fixing an already-fixed finding returned HTTP $status"
+echo "PASS: a best-practice finding is fixed through the preview, rollback and confirm workflow"
+
 # Wi-Fi roaming profile (plan.md Section 12, R1): one combined preview, one acknowledged apply,
 # one-click undo. The lab router has a single access-point wifi-iface; a stored firmware
 # inventory row naming a full wpad package stands in for the package inventory capture.
