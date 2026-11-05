@@ -28,6 +28,19 @@ type reservationUndoRequest struct {
 // reservationUndoRequestFor builds the restoring request and the live-state check for an
 // applied change. The string is a refusal reason.
 func reservationUndoRequestFor(st reservationStored, sec reservationSecret) (dhcpReservationRequest, func([]dhcpHost) string, string) {
+	req, verify, why := reservationUndoRequestRaw(st, sec)
+	if why != "" {
+		return req, verify, why
+	}
+	// Same validation the preview applies, so the history flag and the endpoint agree.
+	req, msg := validateReservationRequest(req)
+	if msg != "" {
+		return req, nil, "the original values can no longer be restored: " + msg
+	}
+	return req, verify, ""
+}
+
+func reservationUndoRequestRaw(st reservationStored, sec reservationSecret) (dhcpReservationRequest, func([]dhcpHost) string, string) {
 	matchesNew := func(hosts []dhcpHost) string {
 		if sec.New == nil {
 			return "nothing to undo"
@@ -107,10 +120,5 @@ func (a *app) undoDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.AcknowledgeClientImpact = in.AcknowledgeClientImpact
-	req, msg := validateReservationRequest(req)
-	if msg != "" {
-		writeError(w, http.StatusConflict, "the original values can no longer be restored: "+msg)
-		return
-	}
 	a.previewReservation(w, r, deviceID, req, &reservationUndo{OfID: changeID, verify: verify})
 }

@@ -33,7 +33,7 @@ const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS
 func batchItemsRestorable(items []configBatchItem) bool {
 	for _, item := range items {
 		f, ok := settingsField(item.Setting)
-		if !ok || !batchEditableField(f) || (item.OldValue == "" && !f.Removable) {
+		if !ok || !batchEditableField(f) || (item.OldValue == "" && !f.Removable) || (item.OldValue != "" && f.validate(item.OldValue) != "") {
 			return false
 		}
 	}
