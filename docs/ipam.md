@@ -89,11 +89,11 @@ Off by default and set per router (a device marked as DHCP host), by administrat
 
 ## Labels and notes (I4)
 
-Administrators can attach a label (up to 60 characters) and a note (up to 500, newlines allowed) to any IPv4 address from the Addresses page ("Add note" / "Edit note" on a row, or "Add note to an address" for an address not in the list). `PUT /api/ipam/notes/{ip}` saves them; clearing both removes the entry. Text is stored in `ipam_notes` (migration 044) and shown to every role that can view addresses, so keep secrets out of notes. Note-only rows are ignored by conflict checks and the free-address hint. An address with only a note, and no lease, reservation, neighbour or managed device, appears as a row with source "Note only", which lets the user mark deviceless or spare addresses. Notes are keyed by address, not by device: if the device at an address changes, the note stays. The filter box also searches labels and notes. Nothing is read from or written to a device, and notes do not feed conflict detection or the free-address hint.
+Administrators can attach a label (up to 60 characters) and a note (up to 500, newlines allowed) to any IPv4 address from the Addresses page ("Add note" / "Edit note" on a row, or "Add note to an address" for an address not in the list). `PUT /api/ipam/notes/{ip}` saves them; clearing both removes the entry. Text is stored in `ipam_notes` (migration 047) and shown to every role that can view addresses, so keep secrets out of notes. Note-only rows are ignored by conflict checks and the free-address hint. An address with only a note, and no lease, reservation, neighbour or managed device, appears as a row with source "Note only", which lets the user mark deviceless or spare addresses. Notes are keyed by address, not by device: if the device at an address changes, the note stays. The filter box also searches labels and notes. Nothing is read from or written to a device, and notes do not feed conflict detection or the free-address hint.
 
 Audit events `ipam.note.update` and `ipam.note.delete` carry the address and whether a label and a note are set, never the text.
 
-**Migration 044 (compatibility and rollback).** One additive, re-runnable table (`CREATE TABLE IF NOT EXISTS ipam_notes`). An older app ignores it and shows no notes. Rolling back needs no schema change; dropping the table loses only the notes.
+**Migration 047 (compatibility and rollback).** One additive, re-runnable table (`CREATE TABLE IF NOT EXISTS ipam_notes`). An older app ignores it and shows no notes. Rolling back needs no schema change; dropping the table loses only the notes.
 
 ## Non-goals in this phase
 
