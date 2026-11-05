@@ -74,6 +74,12 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - **Drift is a choice:** "differs from profile" with Adopt (update profile) or Revert (apply again).
 - **Per-device pages** for device-only settings (interfaces, ports, router firewall), grouped like LuCI (System, Network, Wireless, DHCP/DNS, Firewall, Software).
 - **Raw UCI editor** (admin-only), validated by option type.
+- **Adopted UI patterns** (ideas only; written fresh, no code taken from untangled, which is GPL):
+  - **Rollback-confirm:** the Section 3 apply arms a rollback timer on the device (`uci apply` with rollback, 60 s). The browser shows only the countdown and a Keep button. If the browser, server or SSH link drops, the device reverts by itself. Keep sends `uci confirm` before the timer ends. The UI never runs the timer.
+  - **Install-package cards:** an advanced screen for an optional feature (QoS, VPN) whose package is missing shows an "install package X" card, not an error. The install is a typed, user-started operation that updates the desired set.
+  - **Plain layout:** plain-language labels, "Advanced" disclosures collapsed by default, and a `?` help beside each setting with a short explanation.
+  - **Lightweight:** no CDN, external fonts or scripts, and no telemetry. Known gap: `web/src/styles.css` still imports Google Fonts; fix in a separate change.
+  - **Screen per feature:** each settings page lives in its own module, with its logic kept apart from the UI. Current `web/src` keeps components in `components/`; the split is a later refactor, not part of this change.
 - **Best-practice checks per role**, read-only from snapshots, can ship early. AP: DHCP off unless deliberate, gateway and DNS point to a working DNS server, WAN unused. Router: SSH and LuCI on LAN only, WAN input rejected, UPnP off unless wanted. Any device: NTP set. Any Wi-Fi: country code, WPA2/WPA3 with 802.11w, sensible widths, uniform roaming. Each finding has severity and reason and can be dismissed per device; fixes use the normal workflow.
 
 ## 8. VLANs

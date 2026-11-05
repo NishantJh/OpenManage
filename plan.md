@@ -143,6 +143,7 @@ Open:
 - [ ] Shared settings and fleet preview; R1 moves into this model.
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; installs update the desired set; core packages protected.
+- [ ] Adopted UI patterns (details in docs/plan-details.md, section 7): device-side rollback timer with a UI countdown only, install-package cards instead of errors, plain labels with Advanced disclosures and `?` help, no CDN or telemetry, screen-per-feature layout.
 
 ## 8. VLANs (Section 10)
 
