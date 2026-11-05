@@ -84,7 +84,8 @@ Preparing never flashes and never touches clients; its only device write is one 
 
 - A rollout pauses by hand or when a device job stops or needs attention. `POST /api/firmware/rollouts/{id}/resume` (admins only, audited as `firmware.rollout_resume`) returns it to where it was: `awaiting_canary`, `canary_running`, `batch_running`, or `awaiting_batch` when the current group is already done and acknowledged. The next group is still released only by `advance`.
 - A device whose job stopped before any flash command was sent (`flash_sent_at` empty) goes back to `queued` with its job link cleared; it must be prepared again. The old job stays in the device history.
-- Resume is refused (409, plan stays paused) while any device is preparing, flashing or verifying, is `needs_attention`, or was stopped after the flash command may have been sent. Recover that device by hand (failsafe, factory reset, serial console, TFTP), acknowledge its job, and make a new plan for the devices not yet updated. The plan never sends a flash a second time.
+- Resume is refused (409, plan stays paused) while any device is preparing, flashing or verifying, is `needs_attention` or `done_with_warnings`, or was stopped after the flash command may have been sent. Recover that device by hand (failsafe, factory reset, serial console, TFTP), acknowledge its job, and make a new plan for the devices not yet updated. The plan never sends a flash a second time.
+- A plan that was never started cannot be resumed. A requeue is counted (`requeued_count`, migration 044), so cancel stays blocked once any device job has started.
 - The plan view shows a "What to do" note on every stopped or needs-attention device (`guidance` in the API).
 - Tests: `firmware_rollout_resume_test.go` (resume targets, requeue, each refusal, role check, audit, untouched state on refusal).
 

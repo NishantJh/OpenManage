@@ -22,6 +22,7 @@ func TestPlanFirmwareRolloutResume(t *testing.T) {
 	}
 	for _, m := range []firmwareRolloutMember{
 		{DeviceName: "x", Status: "needs_attention"},
+		{DeviceName: "x", Status: "done_with_warnings"},
 		{DeviceName: "x", Status: "stopped", FlashSent: true},
 		{DeviceName: "x", Status: "flashing"},
 		{DeviceName: "x", Status: "verifying"},
@@ -82,8 +83,8 @@ func newResumeFixture(t *testing.T, currentBatch int, rolloutStatus, canaryStatu
 		t.Fatal(err)
 	}
 	var rid int64
-	if err := db.QueryRow(ctx, `INSERT INTO firmware_rollouts(version,status,canary_device_id,created_by,current_batch,pause_reason)
-		VALUES('25.12.2',$3,$1,$2,$4,'a flash failed') RETURNING id`, deviceID, userID, rolloutStatus, currentBatch).Scan(&rid); err != nil {
+	if err := db.QueryRow(ctx, `INSERT INTO firmware_rollouts(version,status,canary_device_id,created_by,current_batch,pause_reason,started_at)
+		VALUES('25.12.2',$3,$1,$2,$4,'a flash failed',NOW()) RETURNING id`, deviceID, userID, rolloutStatus, currentBatch).Scan(&rid); err != nil {
 		t.Fatal(err)
 	}
 	var upID int64
@@ -198,5 +199,33 @@ func TestResumeKeepsStartedCanaryAndGatesNextBatch(t *testing.T) {
 	}
 	if status, _, _, _ := g.state(t); status != "awaiting_batch" {
 		t.Fatalf("status=%s", status)
+	}
+}
+
+func TestResumeRefusedForNeverStartedPlan(t *testing.T) {
+	f := newResumeFixture(t, 0, "paused", "queued", "stopped", false, false)
+	if _, err := f.db.Exec(context.Background(), `UPDATE firmware_rollouts SET started_at=NULL WHERE id=$1`, f.rolloutID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := f.resume("admin"); rec.Code != http.StatusConflict {
+		t.Fatalf("never-started plan must not resume: %d %s", rec.Code, rec.Body)
+	}
+	if status, _, _, _ := f.state(t); status != "paused" {
+		t.Fatalf("status=%s", status)
+	}
+}
+
+func TestCancelStaysBlockedAfterRequeue(t *testing.T) {
+	f := newResumeFixture(t, 0, "paused", "stopped", "stopped", false, false)
+	if rec := f.resume("admin"); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/", nil)
+	req.SetPathValue("rollout", strconv.FormatInt(f.rolloutID, 10))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: f.userID, Role: "admin"}))
+	rec := httptest.NewRecorder()
+	f.app.cancelFirmwareRollout(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("cancel must stay blocked once a device job started: %d %s", rec.Code, rec.Body)
 	}
 }

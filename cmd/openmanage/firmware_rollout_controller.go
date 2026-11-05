@@ -602,7 +602,7 @@ func (a *app) cancelFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 	}
 	var startedJobs int
 	if err = tx.QueryRow(ctx, `SELECT count(*) FROM firmware_rollout_devices
-		WHERE rollout_id=$1 AND upgrade_id IS NOT NULL`, id).Scan(&startedJobs); err != nil {
+		WHERE rollout_id=$1 AND (upgrade_id IS NOT NULL OR requeued_count > 0)`, id).Scan(&startedJobs); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not inspect rollout jobs")
 		return
 	}

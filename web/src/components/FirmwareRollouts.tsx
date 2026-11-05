@@ -143,7 +143,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
   const canAdvance=Boolean(canAdmin&&selected?.status==="awaiting_batch");
   const canPause=Boolean(canAdmin&&selected&&activeStatuses.includes(selected.status));
   const canResume=Boolean(canAdmin&&selected?.status==="paused");
-  const canCancel=Boolean(canAdmin&&selected&&!selected.devices.some(d=>d.upgrade_id)&&selected.status!=="complete"&&selected.status!=="cancelled");
+  const canCancel=Boolean(canAdmin&&selected&&!selected.devices.some(d=>d.upgrade_id||(d.requeued_count??0)>0)&&selected.status!=="complete"&&selected.status!=="cancelled");
   const canPreview=Boolean(canAdmin&&selected?.status==="draft");
   const currentBatchLabel=selected?.current_batch===0?"First device":"Group "+(selected?.current_batch??0);
 

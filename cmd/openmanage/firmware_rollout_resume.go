@@ -20,8 +20,8 @@ func firmwareRolloutRecoveryGuidance(m firmwareRolloutMember) string {
 			return "The flash command may have been sent, so the device may be restarting or changed. Check it by hand before doing anything else. This plan cannot go on: make a new plan for the devices not yet updated."
 		}
 		return "The device was not flashed. Fix the cause shown in its update job, then resume the plan. This device goes back to the queue and must be made ready again."
-	case "preparing", "ready", "flashing", "verifying":
-		return ""
+	case "done_with_warnings":
+		return "This device finished with warnings. A staged plan stops on warnings and cannot go on. Review the warnings in its update job and acknowledge them, then make a new plan for the devices not yet updated."
 	}
 	return ""
 }
@@ -34,6 +34,8 @@ func planFirmwareRolloutResume(devices []firmwareRolloutMember) (requeue []strin
 		switch m.Status {
 		case "preparing", "flashing", "verifying":
 			blockers = append(blockers, m.DeviceName+": its update job is still running. Wait for it to finish.")
+		case "done_with_warnings":
+			blockers = append(blockers, m.DeviceName+": finished with warnings. "+firmwareRolloutRecoveryGuidance(m))
 		case "needs_attention":
 			blockers = append(blockers, m.DeviceName+": needs attention. "+firmwareRolloutRecoveryGuidance(m))
 		case "stopped":
@@ -80,7 +82,8 @@ func (a *app) resumeFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	var status string
 	var currentBatch int
-	err = tx.QueryRow(ctx, `SELECT status,current_batch FROM firmware_rollouts WHERE id=$1 FOR UPDATE`, id).Scan(&status, &currentBatch)
+	var started bool
+	err = tx.QueryRow(ctx, `SELECT status,current_batch,started_at IS NOT NULL FROM firmware_rollouts WHERE id=$1 FOR UPDATE`, id).Scan(&status, &currentBatch, &started)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "rollout not found")
 		return
@@ -91,6 +94,10 @@ func (a *app) resumeFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 	}
 	if status != "paused" {
 		writeError(w, http.StatusConflict, "only a paused rollout can be resumed")
+		return
+	}
+	if !started {
+		writeError(w, http.StatusConflict, "this plan was never started; check and start it instead")
 		return
 	}
 	// Read the members inside the transaction so job outcomes cannot change under us.
@@ -146,7 +153,7 @@ func (a *app) resumeFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 	}
 	next := firmwareRolloutResumeStatus(currentBatch, batchStarted, batchTotal > 0 && batchAcked == batchTotal)
 	for _, d := range requeue {
-		if _, err = tx.Exec(ctx, `UPDATE firmware_rollout_devices SET status='queued',upgrade_id=NULL,updated_at=NOW()
+		if _, err = tx.Exec(ctx, `UPDATE firmware_rollout_devices SET status='queued',upgrade_id=NULL,requeued_count=requeued_count+1,updated_at=NOW()
 			WHERE rollout_id=$1 AND device_id_snapshot=$2::uuid`, id, d); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not requeue a stopped device")
 			return
