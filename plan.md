@@ -32,7 +32,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
-| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes built | Opus review, secret writes, fleet profiles |
+| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -98,7 +98,7 @@ Rules: writes are user-started or opt-in rules; reservations only to an enrolled
 
 ## 4. Wi-Fi roaming and floor plan (Sections 8, 12)
 
-Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
+Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
 
 Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roaming profile (802.11r/k/v, one preview, reconnect opt-in, undo); R1b full wpad upgrade (opkg only); R2/R3 usteer signal and confidence; R4 room time and HA room counts over MQTT; R5 advisor.
 
@@ -107,6 +107,7 @@ Open:
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
 - [ ] R6: per-room calibration and manual room pin.
 - [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
+- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). Not yet run on a real device. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
 - [ ] R5 gap: roam quality per device type. R1b for apk (25.x).
 
@@ -142,7 +143,8 @@ Open:
 - [x] C1 best-practice checks, read-only, from latest snapshots (`GET /api/settings/best-practice`, card on Configuration). Rules: NTP off; AP DHCP on; router WAN input open, SSH on all interfaces, UPnP; Wi-Fi open/outdated security, no 802.11w, no country, 40 MHz on 2.4 GHz. No device test needed.
 - [x] C1b per-device dismiss (`POST/DELETE /api/settings/best-practice/dismissals`, table `best_practice_dismissals`, admin-only, audited; dismissed findings stay listed and can be restored).
 - [x] C1c one-click fixes (`POST /api/settings/best-practice/fix` previews a normal settings batch from a fresh device read; apply uses the existing batch apply, so rollback-confirm, baseline snapshot and audit are unchanged). Fix button for: NTP off, AP DHCP on, no 802.11w, 40 MHz on 2.4 GHz. Wi-Fi fixes need the disruption tickbox. No fix (needs a human decision): open or outdated Wi-Fi, WAN input, SSH, UPnP, missing country code. Lab step added to `openwrt-lab-test.sh` (not run in cloud: no Docker). AX23 check on Saturday 2026-11-07: fix 40 MHz to 20 MHz on a real radio and confirm clients rejoin.
-- [ ] Shared settings and fleet preview; R1 moves into this model. Design: [docs/shared-settings-design.md](docs/shared-settings-design.md) (slices S1 safe keys, S2 drift, S3 Wi-Fi + R1, S4 secrets). S1 built 2026-11-05: `shared_settings.go`, `shared_settings_runs.go`, migration 041, "Fleet settings" panel on Configuration. Keys: timezone, zone name, NTP enabled/servers (domain waits for DNS-service detection). Reuses the roaming run engine; APs first, router last; no tickbox (no Wi-Fi touched). Lab step not run (no Docker in cloud). AX23 check Saturday 2026-11-07: fleet timezone apply, rollback arms, Keep works, clients stay connected, undo restores. Next: S2 drift Adopt/Revert.
+- [x] C1d mesh on wired AP: note `mesh_on_ap:<section>` for APs with an enabled 802.11s mesh or WDS interface. Fix (mesh `disabled=1`, WDS `wds=0`; SSIDs/keys untouched, disruption tickbox) refuses unless a live read-only probe shows the default route is wired, the gateway MAC sits on a wired bridge port, and no mesh/WDS peer is connected. Unclear = left on (peer count must be readable; port lookup tries `bridge fdb` then `brctl`). The same proof is rechecked at apply and also guards the generic batch preview. Only `disabled` is writable on a mesh link. AX23 check Saturday 2026-11-07: wired AP with mesh on (fix works); AP on a wireless link or with a mesh peer (fix refused).
+- [ ] Shared settings and fleet preview; R1 moves into this model. Design: [docs/shared-settings-design.md](docs/shared-settings-design.md) (slices S1 safe keys, S2 drift, S3 Wi-Fi + R1, S4 secrets). S1 built 2026-11-05: `shared_settings.go`, `shared_settings_runs.go`, migration 042, "Fleet settings" panel on Configuration. Keys: timezone, zone name, NTP enabled/servers (domain waits for DNS-service detection). Reuses the roaming run engine; APs first, router last; no tickbox (no Wi-Fi touched). Lab step not run (no Docker in cloud). AX23 check Saturday 2026-11-07: fleet timezone apply, rollback arms, Keep works, clients stay connected, undo restores. Next: S2 drift Adopt/Revert.
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; installs update the desired set; core packages protected.
 - [ ] Adopted UI patterns (details in docs/plan-details.md, section 7): device-side rollback timer with a UI countdown only, install-package cards instead of errors, plain labels with Advanced disclosures and `?` help, no CDN or telemetry, screen-per-feature layout.

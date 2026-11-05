@@ -20,7 +20,7 @@ jobs:
   go-vulnerability-scan:
     # PRs stay on GitHub-hosted runners; trusted main/scheduled scans use Ubuntu self-hosted.
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || (vars.CI_RUNNER || 'ubuntu-latest') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +38,7 @@ jobs:
 
   frontend-dependency-audit:
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || (vars.CI_RUNNER || 'ubuntu-latest') }}
     timeout-minutes: 15
     defaults:
       run:
@@ -73,7 +73,7 @@ jobs:
     # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
     # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || (vars.CI_RUNNER || 'ubuntu-latest') }}
     timeout-minutes: 20
     env:
       GOSEC_VERSION: v2.30.0

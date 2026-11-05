@@ -263,6 +263,10 @@ func main() {
 	mux.HandleFunc("GET /api/shared-settings/runs", a.listSharedRuns)
 	mux.HandleFunc("POST /api/shared-settings/runs/{run}/apply", a.applySharedSettings)
 	mux.HandleFunc("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
+	mux.HandleFunc("GET /api/wifi/auto-channel", a.autoChannelStatus)
+	mux.HandleFunc("PUT /api/wifi/auto-channel", a.updateAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
 	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
@@ -904,6 +908,9 @@ func apiDeadline(next http.Handler) http.Handler {
 		}
 		if isPackageSourceCreate(r) {
 			timeout = packageRequestTimeout
+		}
+		if isAutoChannelLong(r) {
+			timeout = acRequestTimeout
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()

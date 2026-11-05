@@ -132,7 +132,13 @@ func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
 	}
 	// Only access-point networks are editable; a client or mesh link may carry management.
 	if f.SectionType == "wifi-iface" {
-		if mode := cfg[sectionPath+".mode"]; mode != "" && mode != "ap" {
+		// Exception: a mesh link may be switched off (best-practice mesh fix, which proves
+		// a wired uplink first). Nothing else on a mesh link is editable.
+		mode := cfg[sectionPath+".mode"]
+		if mode == "mesh" && f.Option == "disabled" {
+			mode = "ap"
+		}
+		if mode != "" && mode != "ap" {
 			return "", false
 		}
 	}
@@ -228,6 +234,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	items, status, msg := buildConfigBatchItems(cfg, in.Changes)
 	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	if status, msg := a.meshGateLive(ctx, deviceID, cfg, items); status != 0 {
 		writeError(w, status, msg)
 		return
 	}
@@ -545,6 +555,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	}
 	if needsDisruptionAck && !batch.DisruptionAcknowledged {
 		return "failed", "disruptive changes were not acknowledged; nothing was applied"
+	}
+	// Meshing may only be switched off while the cable to the router is proven, and the
+	// preview-time proof can be stale by now, so check again on the live device.
+	if status, msg := a.meshGateLive(ctx, batch.DeviceID, cfg, batch.Changes); status != 0 {
+		return "failed", msg + "; nothing was applied"
 	}
 	if _, fail := a.captureSnapshot(ctx, batch.DeviceID, userID, false); fail != nil {
 		return "failed", "could not take a baseline configuration snapshot"

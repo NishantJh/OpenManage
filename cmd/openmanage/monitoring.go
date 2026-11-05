@@ -258,6 +258,7 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	if settings.BackupsEnabled {
 		a.runBackupBatch(ctx, lockConn, settings)
 	}
+	a.maybeRunAutoChannel(ctx)
 	if settings.ClientTrackingEnabled {
 		a.runClientBatch(ctx, lockConn, settings)
 	} else {

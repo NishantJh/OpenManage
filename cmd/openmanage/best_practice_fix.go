@@ -45,6 +45,12 @@ func practiceFix(cfg uciConfig, code string) ([]configBatchInput, practiceFixInf
 			return nil, practiceFixInfo{}, false
 		}
 		summary = "Use a 20 MHz channel on the 2.4 GHz radio"
+	case "mesh_on_ap":
+		var ok bool
+		if key, value, ok = meshOffChange(cfg, arg); !ok {
+			return nil, practiceFixInfo{}, false
+		}
+		summary = "Turn off wireless meshing (the cable to the router is checked first)"
 	default:
 		return nil, practiceFixInfo{}, false
 	}
@@ -128,6 +134,10 @@ func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	items, status, msg := buildConfigBatchItems(cfg, changes)
 	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	if status, msg := a.meshGateLive(ctx, req.DeviceID, cfg, items); status != 0 {
 		writeError(w, status, msg)
 		return
 	}
