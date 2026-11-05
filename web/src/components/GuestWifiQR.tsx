@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { QrCode, EyeOff, AlertTriangle, Send } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
+import GuestPassPreview from "./GuestPassPreview";
 import type { ChatDestination, Device, GuestWifiAP, GuestWifiList } from "../types";
 
 // Shows a join-Wi-Fi QR for an existing guest network, from the device's latest stored
@@ -71,6 +72,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
      :<div className="notice">{ap.qr_unsupported_reason||"A QR code is not available for this network."}</div>}
    </div>)}
   </>}
+  {deviceID&&<GuestPassPreview deviceID={deviceID}/>}
   {sendAP&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)closeSend()}}><form className="modal" onSubmit={doSend}>
    <div className="modal-head"><div><div className="eyebrow">GUEST WI-FI</div><h2>Send to chat</h2><p>Sends the join QR code for <b>{sendAP.ssid}</b> as a picture.</p></div><button type="button" className="close" onClick={closeSend}>×</button></div>
    {dests===null?<small>Loading...</small>:dests.length===0

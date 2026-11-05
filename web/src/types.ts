@@ -96,3 +96,7 @@ export type RoomStayClient={id:string;label:string;mac_hint:string;entries:numbe
 export type RoomStay={room_id:string;room_name:string;started_at:string;ended_at:string|null;seconds:number};
 export type RoomStays={from:string;to:string;rooms:RoomStayRoom[];clients:RoomStayClient[];timeline:RoomStay[]};
 export type HomeAssistantSettings={enabled:boolean;host:string;port:number;tls:boolean;ca_pem:string;username_set:boolean;password_set:boolean;topic_prefix:string;discovery_prefix:string;published_rooms:number;status:""|"ok"|"error";message:string;last_attempt_at:string|null;last_success_at:string|null;updated_at:string};
+
+export interface GuestPassChange{option:string;label:string;old_value:string;new_value:string}
+export interface GuestPassNetwork{section:string;ssid:string;network:string;available:boolean;unavailable_reason?:string;enabled:boolean;psk_file?:string;changes:GuestPassChange[]}
+export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
