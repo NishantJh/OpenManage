@@ -55,6 +55,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/radius")return [200,{enabled:false,listen_addr:"",dropped_packets:0,clients:[],certificate:null,server_address:""}];
  if(p==="/api/home-assistant")return [200,{enabled:false}];
  if(p==="/api/firmware/rollouts"||p==="/api/firmware/hardware-qualifications"||p==="/api/package-sources"||p==="/api/chat-destinations"||p==="/api/network-users"||p==="/api/wifi/roaming-profile/runs")return [200,[]];
+ if(p==="/api/wifi/auto-channel")return [200,{settings:{enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"},radios:[],changes:[],paused:""}];
  if(p==="/api/wifi/room-stays")return [200,{from:ago(1440),to:now(),rooms:[{room_id:"r1",room_name:"Living room",entries:4,clients:3,seconds:18000},{room_id:"r3",room_name:"Bedroom",entries:2,clients:1,seconds:9000}],clients:[],timeline:[]}];
  if(method==="GET")return [200,{}];
  return [200,{ok:true,demo:true,error:undefined}];

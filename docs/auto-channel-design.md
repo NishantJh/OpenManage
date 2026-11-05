@@ -1,6 +1,6 @@
 # Auto channel by congestion (design)
 
-Status: backend built (plan.md pillar 4, item R9); UI next. Real-device check pending (AX23, Saturday 2026-11-07).
+Status: built (plan.md pillar 4, item R9): backend and the Auto channel panel on Configuration. Real-device check pending (AX23, Saturday 2026-11-07).
 
 An optional, off-by-default switch in the Wi-Fi section. When on, OpenManage re-picks the 5 GHz and 6 GHz channel of each access point radio every hour, based on how busy each channel is, and coordinates the fleet so neighbouring access points avoid each other. 2.4 GHz is not touched (only 3 usable channels; changes there rarely help and break more clients).
 
