@@ -165,6 +165,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade")
 		return
 	}
+	// nosemgrep
 	if busy != "" {
 		writeError(w, http.StatusConflict, busy)
 		return

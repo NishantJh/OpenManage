@@ -6,7 +6,7 @@ package main
 import (
 	"bytes"
 	"crypto/hmac"
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- RFC 2865 mandates MD5 for RADIUS authenticators
 	"flag"
 	"fmt"
 	"net"

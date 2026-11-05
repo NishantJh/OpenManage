@@ -68,3 +68,41 @@ jobs:
           done
           echo "::error::npm audit endpoint was unavailable after 3 attempts"
           exit 1
+
+  static-analysis:
+    # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
+    # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    timeout-minutes: 20
+    env:
+      GOSEC_VERSION: v2.30.0
+      SEMGREP_VERSION: "1.183.0"
+      SEMGREP_RULES_SHA: 16b9e6d45f10649f6a531ec4838ed9924372c3bc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.3"
+          cache: false
+      - name: Prepare embedded assets
+        run: mkdir -p cmd/openmanage/web/dist && touch cmd/openmanage/web/dist/index.html
+      - name: Run gosec
+        # Excluded classes (reviewed 2026-11-05, see docs/static-analysis.md):
+        # G104 best-effort Close/cleanup, G115 bounded protocol integers, G118 deliberate
+        # detached job goroutines, G705/G706 non-HTML responses and operator-visible logs.
+        # Individual sites use `#nosec Gxxx -- reason`.
+        run: |
+          go install "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}"
+          "$(go env GOPATH)/bin/gosec" -quiet -exclude=G104,G115,G118,G705,G706 ./...
+      - name: Run Semgrep CE
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
+          rules="$RUNNER_TEMP/semgrep-rules"
+          git init --quiet "$rules"
+          git -C "$rules" fetch --quiet --depth 1 https://github.com/semgrep/semgrep-rules "$SEMGREP_RULES_SHA"
+          git -C "$rules" checkout --quiet FETCH_HEAD
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan --config "$rules/go" \
+            --metrics=off --disable-version-check --error --quiet \
+            --exclude node_modules --exclude web .

@@ -372,6 +372,8 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Length", strconv.Itoa(len(archive)))
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
+	// Content-Type is an archive download, not HTML.
+	// nosemgrep
 	_, _ = w.Write(archive)
 }
 

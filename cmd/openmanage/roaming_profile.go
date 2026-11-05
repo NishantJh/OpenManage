@@ -1,7 +1,7 @@
 package main
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- non-security: derives the default mobility-domain id
 	"encoding/hex"
 	"sort"
 	"strings"
@@ -188,7 +188,8 @@ func roamingEncryptionOK(enc string) (ok bool, psk bool) {
 // defaultMobilityDomain is what OpenWrt's hostapd.sh derives when the option is unset:
 // the first four hex characters of md5 of `echo "$ssid"`, which includes the newline.
 func defaultMobilityDomain(ssid string) string {
-	sum := md5.Sum([]byte(ssid + "\n"))
+	// nosemgrep
+	sum := md5.Sum([]byte(ssid + "\n")) // #nosec G401 -- non-security id, matches the LuCI shell derivation
 	return hex.EncodeToString(sum[:])[:4]
 }
 

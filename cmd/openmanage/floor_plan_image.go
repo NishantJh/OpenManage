@@ -152,6 +152,8 @@ func (a *app) getFloorPlanImage(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	h.Set("Cache-Control", "private, max-age=3600")
 	h.Set("Content-Length", strconv.Itoa(len(data)))
+	// Serves validated image bytes with an explicit image Content-Type.
+	// nosemgrep
 	_, _ = w.Write(data)
 }
 
