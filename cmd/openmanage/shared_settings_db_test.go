@@ -74,3 +74,26 @@ func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
 		t.Errorf("claim with an unreadable device = %d, want 409", status)
 	}
 }
+
+func TestSharedApplyBlockedWhileUndoPreparing(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	run, _ := a.newSharedRun(ctx, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeSharedPreview(ctx, key, userID, run.ID, []sharedDevice{{ID: deviceID, Name: "r", Role: "router"}},
+		[]sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "EST5EDT"}},
+		[]roamingLive{{ID: deviceID, Name: "r", Cfg: sharedCfg("UTC", "", true, "")}})
+	if status != 0 {
+		t.Fatal(status, msg)
+	}
+	src := int64(run.ID)
+	if _, err := a.newSharedRun(ctx, "undo", "preparing", userID, &src); err != nil {
+		t.Fatal(err)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+		t.Errorf("claim while an undo is preparing = %d, want 409", status)
+	}
+}

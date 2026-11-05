@@ -376,8 +376,20 @@ func (a *app) claimSharedRun(ctx context.Context, runID int64, userID string) (s
 		return run, http.StatusInternalServerError, "could not start the shared settings run"
 	}
 	defer tx.Rollback(ctx)
+	// Same lock as startSharedUndo, so an apply cannot be claimed while an undo is preparing
+	// (the undo would restore older backups over the newer values).
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('shared_settings_runs'))`); err != nil {
+		return run, http.StatusInternalServerError, "could not start the shared settings run"
+	}
 	if err = reapSharedRuns(ctx, tx); err != nil {
 		return run, http.StatusInternalServerError, "could not start the shared settings run"
+	}
+	var preparing int
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM shared_settings_runs WHERE status='preparing'`).Scan(&preparing); err != nil {
+		return run, http.StatusInternalServerError, "could not start the shared settings run"
+	}
+	if preparing > 0 {
+		return run, http.StatusConflict, "an undo is being prepared; wait for it to finish"
 	}
 	err = scanSharedRun(tx.QueryRow(ctx, `UPDATE shared_settings_runs SET status='applying',started_at=NOW(),applied_by=$2
 		WHERE id=$1 AND kind='apply' AND status='previewed' RETURNING `+sharedRunColumns, runID, userID), &run)
