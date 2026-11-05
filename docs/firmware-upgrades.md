@@ -80,6 +80,14 @@ Preparing never flashes and never touches clients; its only device write is one 
 - **Outcomes:** `done`, `done_with_warnings`, `needs_attention`. The pinned backup stays pinned until a person acknowledges the result (`POST .../acknowledge`, admins and operators). A server restart while flashing or verifying resumes watching if the command may have been sent, and stops the job otherwise.
 - **Tested** in the container lab (OpenWrt 25.12 by default, 24.10 selectable) for the claim, the re-checks and the "never restarted" outcome; the post-reboot checks need a real restart and are tested in the VM step before the first real device.
 
+### Resuming a paused rollout (as built)
+
+- A rollout pauses by hand or when a device job stops or needs attention. `POST /api/firmware/rollouts/{id}/resume` (admins only, audited as `firmware.rollout_resume`) returns it to where it was: `awaiting_canary`, `canary_running`, `batch_running`, or `awaiting_batch` when the current group is already done and acknowledged. The next group is still released only by `advance`.
+- A device whose job stopped before any flash command was sent (`flash_sent_at` empty) goes back to `queued` with its job link cleared; it must be prepared again. The old job stays in the device history.
+- Resume is refused (409, plan stays paused) while any device is preparing, flashing or verifying, is `needs_attention`, or was stopped after the flash command may have been sent. Recover that device by hand (failsafe, factory reset, serial console, TFTP), acknowledge its job, and make a new plan for the devices not yet updated. The plan never sends a flash a second time.
+- The plan view shows a "What to do" note on every stopped or needs-attention device (`guidance` in the API).
+- Tests: `firmware_rollout_resume_test.go` (resume targets, requeue, each refusal, role check, audit, untouched state on refusal).
+
 ### Real restart test (OpenWrt VM)
 
 `scripts/openwrt-vm-flash-test.sh` (GitHub workflow "OpenWrt VM flash", run it by hand) boots an official OpenWrt x86-64 image in QEMU, enrolls it, prepares an upgrade to the next release and flashes it. A small stand-in for the ASU build server (`scripts/openwrt-vm/asu.py`) hands out the official image of the next release, whose checksum is first checked against the published `sha256sums`. After the VM restarts, the script requires the job to end as `done` with every check `ok`, a new boot id, the new release, the staged file gone, and the pinned backup released only on acknowledge. It starts on 24.10.3 and flashes 24.10.4 by default; both are inputs. It does not test a real ASU build or package changes, and it is not a hardware test: the first flash on real hardware is still done by hand on a spare device.

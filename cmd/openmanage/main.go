@@ -246,6 +246,7 @@ func main() {
 	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare", a.prepareFirmwareRolloutDevice)
 	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/advance", a.advanceFirmwareRollout)
 	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/pause", a.pauseFirmwareRollout)
+	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/resume", a.resumeFirmwareRollout)
 	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/cancel", a.cancelFirmwareRollout)
 	mux.HandleFunc("GET /api/firmware/hardware-qualifications", a.listFirmwareHardwareQualifications)
 	mux.HandleFunc("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
