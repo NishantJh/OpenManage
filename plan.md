@@ -120,7 +120,7 @@ Done: E0 review; E1 QR for an existing guest network (admin/operator, audited, p
 
 Open:
 
-- [ ] E3: `/guestqr <lifetime>` for allowlisted chat IDs; temporary key in guest `wpa_psk_file`, max 6 h. Design drafted: [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md) (steps E3a file op, E3b opt-in, E3c create/expire, E3d bot). Next: E3a code, lab test needed.
+- [ ] E3: `/guestqr <lifetime>` for allowlisted chat IDs; temporary key in guest `wpa_psk_file`, max 6 h. Design drafted: [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md) (steps E3a file op, E3b opt-in, E3c create/expire, E3d bot). E3a built (`psk_file.go`, fake-device tests; no UI/API yet); lab test of hostapd reload still due before E3c. Next: E3b.
 - [ ] E4: bot command that creates a guest network. Needs Section 9 secret writes and a real guest zone (router only until VLANs). Per-device opt-in, create-only, cap 2 per device, expiry, Section 3 workflow, rate limits, audit, kill switch. Full spec in docs/plan-details.md.
 
 Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
