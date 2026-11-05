@@ -27,7 +27,7 @@ Section numbers are stable references used by code comments; they do not set the
 | # | Pillar | Sections | Status | Next |
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
-| 2 | Firmware updates | 5 | Single-device path and rollout built | First flash (Archer AX23), then 25.x test |
+| 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: failure paths, rollout |
 | 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
@@ -72,10 +72,10 @@ Done: inventory; upgrade plan and package diff; single-device prepare and flash 
 
 Open:
 
-- [ ] First physical flash on the spare Archer AX23, at Nishant's desk with his go-ahead; record as first hardware qualification.
-- [ ] Test on a real OpenWrt 25.x (apk) device.
+- [x] First physical flash on the Archer AX23 (2026-11-05, Nishant at desk): 25.12.5 → 25.12.6, all checks OK (went down, came back on pinned key, new release, health, packages, settings). Record as first hardware qualification.
+- [x] Test on a real OpenWrt 25.x (apk) device: done by the AX23 flash above.
 - [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
-- [ ] VM flash test workflow (draft #149): needs one supervised run. VM now on 10.254.77.0/24, off the real LAN.
+- [x] VM flash test workflow (#149 merged 2026-11-05): supervised run passed (24.10.3 → 24.10.4). VM on 10.254.77.0/24, off the real LAN; helper reinstalled on the runner VM.
 
 Later: self-hosted ASU mode.
 
