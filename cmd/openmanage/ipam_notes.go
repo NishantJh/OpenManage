@@ -113,3 +113,9 @@ func (a *app) putIPAMNote(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ip": ip, "label": label, "note": note})
 }
+
+// noteOnly reports whether a row exists only because of a label or note (phase I4). Such a
+// row says nothing about whether the address is in use, so occupancy and conflict checks skip it.
+func noteOnly(sources []string) bool {
+	return len(sources) == 1 && sources[0] == ipamSourceNote
+}

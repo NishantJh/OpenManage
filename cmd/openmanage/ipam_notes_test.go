@@ -110,3 +110,24 @@ func TestPutIPAMNote(t *testing.T) {
 		t.Fatalf("delete audit = %d %v", n, err)
 	}
 }
+
+func TestNoteOnlyRowsDoNotAffectChecks(t *testing.T) {
+	cfg, err := parseUCIExport("package network\n\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := ipamInputs{
+		Routers: []ipamRouterInput{{DeviceID: "r", Name: "R", Cfg: cfg}},
+		Notes:   map[string]ipamNoteRequest{"192.168.1.50": {Note: "spare"}, "10.9.9.9": {Note: "elsewhere"}},
+	}
+	v := buildIPAMView(in)
+	for _, c := range v.Conflicts {
+		if c.IP == "10.9.9.9" || c.IP == "192.168.1.50" {
+			t.Fatalf("conflict for note-only row: %+v", c)
+		}
+	}
+	ip, _, _ := ipamFreeAddress(v, "192.168.1.0/24", "192.168.1.50", "192.168.1.50")
+	if ip != "192.168.1.50" {
+		t.Fatalf("free = %q", ip)
+	}
+}
