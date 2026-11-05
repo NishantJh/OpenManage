@@ -22,6 +22,8 @@ type practiceFinding struct {
 	Severity   string `json:"severity"` // problem, warning, note
 	Title      string `json:"title"`
 	Reason     string `json:"reason"`
+	// Fix is set when OpenManage can correct this through the Section 3 workflow.
+	Fix *practiceFixInfo `json:"fix,omitempty"`
 }
 
 type practiceReport struct {
@@ -186,6 +188,11 @@ func practiceChecks(d practiceDevice) []practiceFinding {
 		if cfg[p+".band"] == "2g" && strings.Contains(strings.ToUpper(cfg[p+".htmode"]), "40") {
 			add("wifi_wide_2g:"+name, "note", "Wide channel on the 2.4 GHz radio "+name,
 				"40 MHz channels on 2.4 GHz overlap with neighbours and often slow everyone down. 20 MHz is usually better.")
+		}
+	}
+	for i := range out {
+		if _, info, ok := practiceFix(cfg, out[i].Code); ok {
+			out[i].Fix = &info
 		}
 	}
 	return out

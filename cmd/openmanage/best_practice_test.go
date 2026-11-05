@@ -86,3 +86,51 @@ func TestPracticeCodePattern(t *testing.T) {
 		}
 	}
 }
+
+func TestPracticeFixes(t *testing.T) {
+	cfg := uciConfig{
+		"system.ntp": "timeserver", "system.ntp.enabled": "0",
+		"dhcp.lan": "dhcp", "dhcp.lan.interface": "lan",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g", "wireless.radio0.htmode": "HT40",
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "2g", "wireless.radio1.htmode": "HT40+",
+		"wireless.w0": "wifi-iface", "wireless.w0.device": "radio0", "wireless.w0.mode": "ap", "wireless.w0.encryption": "psk2", "wireless.w0.key": "super-secret-pass",
+	}
+	cases := []struct {
+		code, key, value string
+		disruptive       bool
+	}{
+		{"ntp_off", "system.ntp.enabled", "1", false},
+		{"ap_dhcp_on", "dhcp.lan.ignore", "1", true},
+		{"wifi_no_pmf:w0", "wireless.w0.ieee80211w", "1", true},
+		{"wifi_wide_2g:radio0", "wireless.radio0.htmode", "HT20", true},
+	}
+	for _, c := range cases {
+		in, info, ok := practiceFix(cfg, c.code)
+		if !ok || len(in) != 1 || in[0].Setting != c.key || in[0].Value != c.value || info.Disruptive != c.disruptive {
+			t.Errorf("%s: got %v %v %v", c.code, in, info, ok)
+		}
+		if ok {
+			if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: map[string]string{"x": "y"}, Changes: in, AcknowledgeDisruption: true}); msg != "" {
+				t.Errorf("%s: batch invalid: %s", c.code, msg)
+			}
+		}
+	}
+	// No fix: unknown value, secret-needing or human-decision findings, missing section.
+	for _, code := range []string{"wifi_wide_2g:radio1", "wifi_open:w0", "wifi_weak:w0", "wan_input_open", "ssh_all_interfaces", "upnp_on", "wifi_country:radio0", "wifi_no_pmf:nope"} {
+		if _, _, ok := practiceFix(cfg, code); ok {
+			t.Errorf("%s should have no fix", code)
+		}
+	}
+	// Already right: no fix.
+	cfg["system.ntp.enabled"] = "1"
+	if _, _, ok := practiceFix(cfg, "ntp_off"); ok {
+		t.Error("ntp_off fix offered when already on")
+	}
+	// Findings carry the fix hint, and it never includes values from the config.
+	cfg["system.ntp.enabled"] = "0"
+	for _, f := range practiceChecks(practiceDevice{ID: "1", Name: "a", Role: "access_point", Cfg: cfg}) {
+		if f.Code == "ntp_off" && (f.Fix == nil || strings.Contains(f.Fix.Summary, "secret")) {
+			t.Errorf("ntp_off fix hint: %+v", f.Fix)
+		}
+	}
+}
