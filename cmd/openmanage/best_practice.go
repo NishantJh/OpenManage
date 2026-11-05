@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Best-practice checks (plan pillar 7, section 14): read-only findings computed from
@@ -23,6 +26,7 @@ type practiceFinding struct {
 
 type practiceReport struct {
 	Findings   []practiceFinding `json:"findings"`
+	Dismissed  []practiceFinding `json:"dismissed"`
 	NoSnapshot []string          `json:"devices_without_snapshot"`
 	OldestSnap *time.Time        `json:"oldest_snapshot_at"`
 	Checked    int               `json:"devices_checked"`
@@ -39,7 +43,7 @@ type practiceDevice struct {
 var severityRank = map[string]int{"problem": 0, "warning": 1, "note": 2}
 
 func analyzePractice(devices []practiceDevice) practiceReport {
-	report := practiceReport{Findings: []practiceFinding{}, NoSnapshot: []string{}}
+	report := practiceReport{Findings: []practiceFinding{}, Dismissed: []practiceFinding{}, NoSnapshot: []string{}}
 	for _, d := range devices {
 		if d.Cfg == nil {
 			report.NoSnapshot = append(report.NoSnapshot, d.Name)
@@ -61,6 +65,22 @@ func analyzePractice(devices []practiceDevice) practiceReport {
 	})
 	return report
 }
+
+// applyDismissals moves findings an administrator dismissed (keyed device ID + code) from
+// Findings to Dismissed, so they stay visible and can be restored.
+func applyDismissals(report *practiceReport, dismissed map[[2]string]bool) {
+	kept := []practiceFinding{}
+	for _, f := range report.Findings {
+		if dismissed[[2]string{f.DeviceID, f.Code}] {
+			report.Dismissed = append(report.Dismissed, f)
+		} else {
+			kept = append(kept, f)
+		}
+	}
+	report.Findings = kept
+}
+
+var practiceCodeRe = regexp.MustCompile(`^[A-Za-z0-9_:.-]{1,80}$`)
 
 // sectionsOfType lists section names of one type in a package, sorted.
 func sectionsOfType(cfg uciConfig, pkg, typ string) []string {
@@ -187,7 +207,86 @@ func (a *app) practiceCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	writeJSON(w, http.StatusOK, analyzePractice(devices))
+	report := analyzePractice(devices)
+	rows, err := a.db.Query(r.Context(), `SELECT device_id::text, code FROM best_practice_dismissals`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load dismissed checks")
+		return
+	}
+	defer rows.Close()
+	dismissed := map[[2]string]bool{}
+	for rows.Next() {
+		var id, code string
+		if err := rows.Scan(&id, &code); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load dismissed checks")
+			return
+		}
+		dismissed[[2]string{id, code}] = true
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not load dismissed checks")
+		return
+	}
+	applyDismissals(&report, dismissed)
+	writeJSON(w, http.StatusOK, report)
+}
+
+type dismissRequest struct {
+	DeviceID string `json:"device_id"`
+	Code     string `json:"code"`
+}
+
+// practiceDismiss serves POST (dismiss) and DELETE (restore) on
+// /api/settings/best-practice/dismissals. Admin-only, audited, changes no device.
+func (a *app) practiceDismiss(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	var req dismissRequest
+	if err := decodeJSONBody(w, r, 4096, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if !validUUID(req.DeviceID) || !practiceCodeRe.MatchString(req.Code) {
+		writeError(w, http.StatusBadRequest, "invalid device or check")
+		return
+	}
+	restore := r.Method == http.MethodDelete
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the change")
+		return
+	}
+	defer tx.Rollback(ctx)
+	action := "best_practice.dismissed"
+	if restore {
+		action = "best_practice.restored"
+		_, err = tx.Exec(ctx, `DELETE FROM best_practice_dismissals WHERE device_id=$1 AND code=$2`, req.DeviceID, req.Code)
+	} else {
+		var tag pgconn.CommandTag
+		tag, err = tx.Exec(ctx, `INSERT INTO best_practice_dismissals (device_id, code, dismissed_by)
+			SELECT id, $2, $3 FROM devices WHERE id=$1 ON CONFLICT DO NOTHING`, req.DeviceID, req.Code, user.ID)
+		if err == nil && tag.RowsAffected() == 0 {
+			var exists bool
+			if qerr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM devices WHERE id=$1)`, req.DeviceID).Scan(&exists); qerr == nil && !exists {
+				writeError(w, http.StatusNotFound, "device not found")
+				return
+			}
+		}
+	}
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, user.ID, action, "device", req.DeviceID, map[string]string{"code": req.Code})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the change")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"dismissed": !restore})
 }
 
 func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDevice, int, string) {

@@ -252,6 +252,8 @@ func main() {
 	mux.HandleFunc("GET /api/config-schema", a.getConfigSchema)
 	mux.HandleFunc("GET /api/wifi/roaming-check", a.roamingCheck)
 	mux.HandleFunc("GET /api/settings/best-practice", a.practiceCheck)
+	mux.HandleFunc("POST /api/settings/best-practice/dismissals", a.practiceDismiss)
+	mux.HandleFunc("DELETE /api/settings/best-practice/dismissals", a.practiceDismiss)
 	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
 	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)

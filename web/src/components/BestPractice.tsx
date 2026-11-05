@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { PracticeReport } from "../types";
+import type { PracticeFinding, PracticeReport } from "../types";
 
 // Read-only best-practice checks from each device's latest saved snapshot. Changes nothing;
 // fixing a finding goes through the normal settings flow.
@@ -14,7 +14,12 @@ export default function BestPractice(){
   finally{setLoading(false)}
  }
  useEffect(()=>{void load()},[]);
- const f=report?.findings??[];
+ async function setDismissed(x:PracticeFinding,dismiss:boolean){
+  setError("");
+  try{await apiJSON(`/api/settings/best-practice/dismissals`,dismiss?"POST":"DELETE",{device_id:x.device_id,code:x.code},"Could not save the change");await load()}
+  catch(e){setError(e instanceof Error?e.message:"Could not save the change")}
+ }
+ const f=report?.findings??[],d=report?.dismissed??[];
  return <div className="table-card best-practice">
   <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
   {error&&<div className="error">{error}</div>}
@@ -24,6 +29,10 @@ export default function BestPractice(){
   {f.map(x=><div key={x.device_id+x.code} className={x.severity==="problem"?"error":"notice"}>
    {x.severity==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>} <b>{x.device_name}</b>: {x.title}
    <details><summary>Why it matters</summary><small>{x.reason}</small></details>
+   <button className="secondary" onClick={()=>void setDismissed(x,true)} title="Hide this on this device only. Nothing is changed on the device.">Dismiss</button>
   </div>)}
+  {d.length>0&&<details><summary>Dismissed ({d.length})</summary>
+   {d.map(x=><div key={x.device_id+x.code} className="notice"><b>{x.device_name}</b>: {x.title} <button className="secondary" onClick={()=>void setDismissed(x,false)}>Show again</button></div>)}
+  </details>}
  </div>;
 }

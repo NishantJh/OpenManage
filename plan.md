@@ -32,7 +32,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
-| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 best-practice checks (PR open) | C1b dismiss, then Opus review and fleet profiles |
+| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks and C1b dismiss built | C1c fixes, then Opus review and fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -140,7 +140,8 @@ Open:
 - [ ] Opus review of the current editor, then the rework.
 - [ ] Section 9, secret writes: SSID and passphrase changes via an encrypted change path (encrypted at rest, shown once, never logged), lab-tested with rollback.
 - [x] C1 best-practice checks, read-only, from latest snapshots (`GET /api/settings/best-practice`, card on Configuration). Rules: NTP off; AP DHCP on; router WAN input open, SSH on all interfaces, UPnP; Wi-Fi open/outdated security, no 802.11w, no country, 40 MHz on 2.4 GHz. No device test needed.
-- [ ] C1b per-device dismiss, then fixes through the Section 3 workflow.
+- [x] C1b per-device dismiss (`POST/DELETE /api/settings/best-practice/dismissals`, table `best_practice_dismissals`, admin-only, audited; dismissed findings stay listed and can be restored).
+- [ ] C1c fixes for findings through the Section 3 workflow.
 - [ ] Shared settings and fleet preview; R1 moves into this model.
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; installs update the desired set; core packages protected.
