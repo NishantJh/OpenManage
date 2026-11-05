@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -75,8 +76,8 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	// Batch history: an applied batch is undoable until an applied undo exists.
 	items := `[{"setting":"system.ntp.enabled","label":"NTP enabled","old_value":"0","new_value":"1"}]`
 	var batchID, undoID int64
-	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,finished_at)
-		VALUES($1,'batch','','','applied',$2,$3,'{}',NOW()) RETURNING id`, deviceID, userID, items).Scan(&batchID); err != nil {
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,finished_at,editor_batch)
+		VALUES($1,'batch','','','applied',$2,$3,'{}',NOW(),TRUE) RETURNING id`, deviceID, userID, items).Scan(&batchID); err != nil {
 		t.Fatal(err)
 	}
 	listBatches := func() string {
@@ -98,6 +99,32 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	}
 	if strings.Contains(listBatches(), `"can_undo":true`) || !strings.Contains(listBatches(), `"undo_of"`) {
 		t.Fatalf("undone batch still undoable: %s", listBatches())
+	}
+
+	// A later applied batch touching the same setting supersedes it, even if it sets the same value.
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET status='failed' WHERE id=$1`, undoID); err != nil {
+		t.Fatal(err)
+	}
+	var laterID int64
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,finished_at)
+		VALUES($1,'batch','','','applied',$2,$3,'{}',NOW()) RETURNING id`, deviceID, userID, items).Scan(&laterID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("superseded batch offered undo: %s", listBatches())
+	}
+	if _, err := db.Exec(ctx, `DELETE FROM config_changes WHERE id=$1`, laterID); err != nil {
+		t.Fatal(err)
+	}
+	// A batch not made in the editor (fix, run, auto channel) gets no history Undo.
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET editor_batch=FALSE WHERE id=$1`, batchID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("run-owned batch offered undo: %s", listBatches())
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, batchID); err != nil {
+		t.Fatal(err)
 	}
 
 	// A best-practice fix batch is undone from the checks page, not from history.
@@ -134,5 +161,19 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	}
 	if strings.Contains(listRes(), `"can_undo":true`) {
 		t.Fatal("pool change must not be undoable")
+	}
+	// A later applied change on the same section supersedes the older one.
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET reservation_change=jsonb_set(reservation_change,'{op}','"add"') WHERE id=$1`, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	later, err := a.storeReservationPreview(ctx, key, deviceID, userID, reservationDBPlan(false), "d", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET status='applied', finished_at=NOW() WHERE id=$1`, later.ID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(listRes(), `"can_undo":true`) != 1 {
+		t.Fatalf("expected only the newest change undoable: %s", listRes())
 	}
 }

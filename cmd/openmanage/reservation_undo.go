@@ -16,6 +16,11 @@ import (
 // read-back). It is refused when the reservation was changed again since. Pool changes are
 // not undoable here, and neither are automatic-rule changes (they have their own Undo).
 
+// reservationSupersededSQL is true when a later applied reservation change on the same
+// router touched the same section, so the older change must not be undone (c = the change).
+const reservationSupersededSQL = `EXISTS (SELECT 1 FROM config_changes n WHERE n.device_id=c.device_id AND n.id>c.id AND n.status='applied'
+	AND n.reservation_change IS NOT NULL AND n.reservation_change->>'section' = c.reservation_change->>'section')`
+
 type reservationUndoRequest struct {
 	AcknowledgeClientImpact bool `json:"acknowledge_client_impact"`
 }
@@ -81,12 +86,13 @@ func (a *app) undoDHCPReservation(w http.ResponseWriter, r *http.Request) {
 	var rec dhcpReservationRecord
 	st, sec, err := scanReservationRecord(a.db.QueryRow(ctx, `SELECT `+reservationColumns+` FROM config_changes c
 		WHERE c.id=$1 AND c.device_id=$2 AND c.reservation_change IS NOT NULL AND c.status='applied' AND c.undo_of IS NULL
+		  AND NOT `+reservationSupersededSQL+`
 		  AND NOT EXISTS (SELECT 1 FROM ipam_auto_changes x WHERE x.change_id=c.id OR x.undo_change_id=c.id)
 		  AND c.finished_at > NOW() - make_interval(secs => $3)
 		  AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied'))`,
 		changeID, deviceID, practiceUndoWindow.Seconds()), key, &rec)
 	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusConflict, "this change cannot be undone (not applied, already undone, itself an undo, or too old)")
+		writeError(w, http.StatusConflict, "this change cannot be undone (not applied, already undone, itself an undo, replaced by a later change, or too old)")
 		return
 	}
 	if err != nil {

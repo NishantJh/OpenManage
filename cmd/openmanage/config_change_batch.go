@@ -254,6 +254,9 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	record, err := insertConfigBatchPreview(ctx, tx, user.ID, deviceID, items, in.BaseVersions, needsDisruptionAck)
 	if err == nil {
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, record.ID)
+	}
+	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
@@ -359,9 +362,8 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged, undo_of,
-			(status='applied' AND undo_of IS NULL AND fix_code IS NULL AND finished_at > NOW() - make_interval(secs => $2)
-			 AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=config_changes.id AND u.status IN ('applying','applied')))
-		FROM config_changes WHERE device_id=$1 AND batch_changes IS NOT NULL
+			(`+batchUndoableSQL+`)
+		FROM config_changes c WHERE device_id=$1 AND batch_changes IS NOT NULL
 		ORDER BY created_at DESC,id DESC LIMIT 50`, deviceID, practiceUndoWindow.Seconds())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load settings history")
