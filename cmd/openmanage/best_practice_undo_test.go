@@ -31,6 +31,20 @@ func TestUndoInputsRemovesUnsetOption(t *testing.T) {
 	}
 }
 
+func TestUndoInputsRemovesFixOptionsThatWereUnset(t *testing.T) {
+	cases := map[string]uciConfig{
+		"dhcp.lan.ignore":        {"dhcp.lan": "dhcp", "dhcp.lan.ignore": "1"},
+		"wireless.w0.ieee80211w": {"wireless.w0": "wifi-iface", "wireless.w0.mode": "ap", "wireless.w0.ieee80211w": "1"},
+		"wireless.w0.disabled":   {"wireless.w0": "wifi-iface", "wireless.w0.mode": "mesh", "wireless.w0.disabled": "1"},
+	}
+	for key, cfg := range cases {
+		in, _, why := undoInputs(cfg, []configBatchItem{{Setting: key, OldValue: "", NewValue: "1"}})
+		if why != "" || len(in) != 1 || !in[0].Remove {
+			t.Errorf("%s: got %+v %q", key, in, why)
+		}
+	}
+}
+
 func TestUndoInputsMissingSettingAndUnknownField(t *testing.T) {
 	if _, _, why := undoInputs(uciConfig{}, []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}); why == "" {
 		t.Fatal("expected refusal when the section is gone")

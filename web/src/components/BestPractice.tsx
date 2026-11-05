@@ -25,7 +25,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   try{await apiJSON(`/api/settings/best-practice/dismissals`,dismiss?"POST":"DELETE",{device_id:x.device_id,code:x.code},"Could not save the change");await load()}
   catch(e){setError(e instanceof Error?e.message:"Could not save the change")}
  }
- function startFix(x:PracticeFinding){setFixing(x);setAck(false);setPreview(null);setError("");setResult("")}
+ function startFix(x:PracticeFinding){setUndoing(null);setFixing(x);setAck(false);setPreview(null);setError("");setResult("")}
  async function doPreview(){
   if(!fixing)return;
   setBusy(true);setError("");
@@ -72,7 +72,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   {f.map(x=><div key={x.device_id+x.code} className={x.severity==="problem"?"error":"notice"}>
    {x.severity==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>} <b>{x.device_name}</b>: {x.title}
    <details><summary>Why it matters</summary><small>{x.reason}</small></details>
-   {x.fix&&<button onClick={()=>startFix(x)} disabled={busy||fixing!==null} title="Preview first. Nothing changes until you apply.">Fix…</button>}
+   {x.fix&&<button onClick={()=>startFix(x)} disabled={busy||fixing!==null||undoing!==null} title="Preview first. Nothing changes until you apply.">Fix…</button>}
    {fixing&&fixing.device_id===x.device_id&&fixing.code===x.code&&x.fix&&<div className="notice">
     <b>{x.fix.summary}</b>
     {!preview&&<>
@@ -90,7 +90,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   {(report?.applied_fixes?.length??0)>0&&<details open><summary>Fixes you applied ({report!.applied_fixes!.length})</summary>
    {report!.applied_fixes!.map(x=><div key={x.change_id} className="notice">
     <b>{x.device_name}</b>: {x.changes.map(c=>c.label+" "+(c.old_value||"(not set)")+" → "+c.new_value).join(", ")} <small>({new Date(x.applied_at).toLocaleString()})</small>
-    {undoing?.change_id!==x.change_id&&<button className="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}
+    {undoing?.change_id!==x.change_id&&<button className="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}
     {undoing?.change_id===x.change_id&&<div className="notice">
      {!preview&&<>
       <label><input type="checkbox" checked={undoAck} onChange={e=>setUndoAck(e.target.checked)}/> I understand Wi-Fi clients may briefly reconnect, if this fix touched Wi-Fi.</label>

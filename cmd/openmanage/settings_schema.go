@@ -270,7 +270,7 @@ var settingsPages = []settingsPage{
 			stringField("dhcp.lan.interface", "DHCP interface", "dhcp", "lan", "interface", riskDisruptive, "Interface the LAN DHCP pool serves."),
 			intField("dhcp.lan.start", "Start", "dhcp", "lan", "start", 0, 254, riskDisruptive, "First address of the DHCP pool."),
 			intField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, riskDisruptive, "Number of addresses in the DHCP pool."),
-			boolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", riskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on."),
+			removable(boolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", riskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on.")),
 			stringField("dhcp.lan.leasetime", "Lease time", "dhcp", "lan", "leasetime", riskDisruptive, "Lease duration, e.g. 12h."),
 		},
 	},
@@ -369,12 +369,14 @@ func wirelessField(section, option string) (settingField, bool) {
 	case "disabled":
 		f = boolField(key, "Interface disabled", "wireless", section, option, riskDisruptive, "1 turns this network off, 0 turns it on.")
 		f.SectionType = "wifi-iface"
+		f.Removable = true // a mesh-off fix undo restores "unset"
 	case "wds":
 		f = boolField(key, "WDS (wireless bridging)", "wireless", section, option, riskDisruptive, "1 lets other access points link to this one over Wi-Fi.")
 		f.SectionType = "wifi-iface"
 	case "ieee80211w":
 		f = enumField(key, "Management frame protection (802.11w)", "wireless", section, option, riskDisruptive, "0 off, 1 optional (older phones still join), 2 required.", "0", "1", "2")
 		f.SectionType = "wifi-iface"
+		f.Removable = true // a best-practice fix undo restores "unset"
 	case "channel":
 		f = channelField(key, "Channel", "wireless", section, option, riskDisruptive, "Radio channel, or 'auto'.")
 		f.SectionType = "wifi-device"
