@@ -373,7 +373,11 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 	out := []configChangeBatch{}
 	for rows.Next() {
 		var batch configChangeBatch
-		if err := scanConfigChangeBatch(rows, &batch, nil, &batch.UndoOf, &batch.CanUndo); err != nil {
+		err := scanConfigChangeBatch(rows, &batch, nil, &batch.UndoOf, &batch.CanUndo)
+		if err == nil && batch.CanUndo {
+			batch.CanUndo = batchItemsRestorable(batch.Changes)
+		}
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read settings history")
 			return
 		}

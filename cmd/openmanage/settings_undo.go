@@ -28,6 +28,18 @@ const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS
 		AND ((n.batch_changes IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(n.batch_changes) ne, jsonb_array_elements(c.batch_changes) ce WHERE ne->>'setting'=ce->>'setting'))
 		  OR (n.batch_changes IS NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) ce WHERE ce->>'setting'=n.setting))))`
 
+// batchItemsRestorable reports whether every item could be put back: the setting is still
+// editable and an originally unset option is one that may be removed.
+func batchItemsRestorable(items []configBatchItem) bool {
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || !batchEditableField(f) || (item.OldValue == "" && !f.Removable) {
+			return false
+		}
+	}
+	return len(items) > 0
+}
+
 type batchUndoRequest struct {
 	AcknowledgeDisruption bool `json:"acknowledge_disruption"`
 }

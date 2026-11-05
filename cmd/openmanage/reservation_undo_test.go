@@ -32,6 +32,16 @@ func TestReservationUndoRequestFor(t *testing.T) {
 		t.Fatal("edit verify wrong")
 	}
 
+	noMAC := dhcpHostValues{Name: "cam", IP: "192.168.1.30"}
+	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpEdit, Section: "om_1"}, reservationSecret{Old: &noMAC, New: &newV}); why == "" {
+		t.Fatal("an edit that added a MAC to a MAC-less reservation must not be undoable")
+	}
+	if batchItemsRestorable([]configBatchItem{{Setting: "wireless.w0.ssid", OldValue: "", NewValue: "x"}}) {
+		t.Fatal("an unset SSID cannot be restored")
+	}
+	if !batchItemsRestorable([]configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}) {
+		t.Fatal("a plain value should be restorable")
+	}
 	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpRemove, Section: "om_1"}, reservationSecret{Old: &oldV}); why == "" {
 		t.Fatal("a removal must not be undoable (unread host options)")
 	}

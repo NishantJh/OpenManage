@@ -378,7 +378,12 @@ func (a *app) listDHCPReservationChanges(w http.ResponseWriter, r *http.Request)
 	out := []dhcpReservationRecord{}
 	for rows.Next() {
 		var rec dhcpReservationRecord
-		if _, _, err := scanReservationRecord(rows, key, &rec, &rec.UndoOf, &rec.CanUndo); err != nil {
+		st, sec, err := scanReservationRecord(rows, key, &rec, &rec.UndoOf, &rec.CanUndo)
+		if err == nil && rec.CanUndo {
+			_, _, why := reservationUndoRequestFor(st, sec)
+			rec.CanUndo = why == ""
+		}
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read reservation changes")
 			return
 		}

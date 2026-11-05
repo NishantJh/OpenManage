@@ -49,6 +49,10 @@ func reservationUndoRequestFor(st reservationStored, sec reservationSecret) (dhc
 		if sec.Old == nil {
 			return dhcpReservationRequest{}, nil, "nothing to undo"
 		}
+		if len(sec.Old.MACs) == 0 {
+			// An empty list means "keep current" to the edit workflow, so it cannot clear a MAC.
+			return dhcpReservationRequest{}, nil, "the original reservation had no MAC address; it cannot be restored here"
+		}
 		return dhcpReservationRequest{Op: reservationOpEdit, Section: st.Section, IP: sec.Old.IP, Name: sec.Old.Name, MACs: sec.Old.MACs}, matchesNew, ""
 	case reservationOpRemove:
 		// The removed section may have had options OpenManage does not read; they cannot be
