@@ -397,3 +397,11 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wifi-advisor .advisor-item p{margin:0}
 .wifi-advisor .advisor-item .notice{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .wifi-advisor .roaming-details small{display:block;margin-top:4px}
+.activity-pill{position:fixed;right:18px;bottom:18px;z-index:5;display:inline-flex;align-items:center;gap:7px;border:1px solid #303543;background:#171b25;color:#b9bdca;border-radius:20px;padding:8px 13px;font-size:12px}.activity-pill:hover{background:#222735;color:#fff}.activity-pill i{width:7px;height:7px;border-radius:50%;background:#e8b66e}
+.activity-window{position:fixed;right:18px;bottom:18px;z-index:5;width:min(420px,calc(100vw - 36px));height:min(320px,50vh);display:flex;flex-direction:column;border:1px solid #383d4b;border-radius:12px;background:#10131b;box-shadow:0 12px 40px #0009}
+.activity-window header{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #292e3a;font-size:12px}.activity-window header b{display:flex;align-items:center;gap:7px;color:#d8dae4}.activity-window header button{border:0;background:transparent;color:#8f96a7;padding:3px}
+.activity-list{flex:1;overflow:auto;padding:8px 10px;display:grid;align-content:start;gap:8px}.activity-empty{margin:8px 0;color:#858b9b;font-size:12px}
+.activity-row{font-size:11px;border-left:2px solid #303543;padding-left:8px}.activity-row.running{border-color:#e8b66e}.activity-row.ok{border-color:#61cf9c}.activity-row.error{border-color:#ef8f8f}
+.activity-meta{display:flex;flex-wrap:wrap;gap:6px;color:#aeb3c1}.activity-meta time{color:#6f7586}.activity-meta em{font-style:normal;font-size:9px;color:#e3a66b;background:#3a3022;border-radius:4px;padding:1px 5px}.activity-state{margin-left:auto;color:#818797}
+.activity-row code{display:block;margin-top:3px;color:#b5b9c8;font:10.5px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+@media(max-width:760px){.activity-pill{bottom:calc(76px + env(safe-area-inset-bottom));z-index:25}.activity-window{bottom:calc(76px + env(safe-area-inset-bottom));z-index:25;height:min(320px,45vh)}}

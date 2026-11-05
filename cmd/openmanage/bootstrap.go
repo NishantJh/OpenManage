@@ -37,6 +37,9 @@ const (
 // is kept private to root.
 const installKeyCommand = `umask 077; f=/etc/dropbear/authorized_keys; mkdir -p /etc/dropbear && touch "$f" && chmod 600 "$f" && IFS= read -r k && [ -n "$k" ] && { grep -qxF "$k" "$f" || { [ -z "$(tail -c1 "$f")" ] || echo >> "$f"; printf '%s\n' "$k" >> "$f"; }; }`
 
+// installKeyActivity names the key install in the device activity log.
+var installKeyActivity = operation{Label: "Install management key", Class: operationWrite, command: installKeyCommand}
+
 type bootstrapProbeRequest struct {
 	Address string `json:"address"`
 }
@@ -241,7 +244,7 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	defer zeroBytes(privatePEM)
 
-	if status, code, message := installManagementKey(ctx, hostPort, req.Username, password, req.ExpectedFingerprint, authorizedLine); code != "" {
+	if status, code, message := installManagementKey(ctx, hostPort, req.Username, password, req.ExpectedFingerprint, authorizedLine, strings.ToLower(req.DeviceID)); code != "" {
 		if code == bootstrapCodePasswordBad {
 			bootstrapLimiter.recordFailure(req.Address, time.Now())
 		}
@@ -282,7 +285,7 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 // installManagementKey logs in with the password against the pinned host key and
 // appends authorizedLine to the device's authorized_keys. It returns a non-empty
 // code on failure. The password is only handed to the SSH library.
-func installManagementKey(ctx context.Context, hostPort, username string, password []byte, fingerprint, authorizedLine string) (int, string, string) {
+func installManagementKey(ctx context.Context, hostPort, username string, password []byte, fingerprint, authorizedLine, deviceID string) (int, string, string) {
 	deadline := time.Now().Add(bootstrapTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
@@ -337,7 +340,17 @@ func installManagementKey(ctx context.Context, hostPort, username string, passwo
 		session.Stdin = strings.NewReader(authorizedLine + "\n")
 		session.Stderr = &boundedBuffer{limit: operationErrLimit}
 		session.Stdout = &boundedBuffer{limit: operationErrLimit}
-		if err := session.Run(installKeyCommand); err != nil {
+		// The key line travels on stdin and is never recorded; deviceID is empty for a
+		// device that is not yet in the inventory, which records nothing.
+		started := time.Now()
+		seq := deviceActivity.start(deviceID, installKeyActivity)
+		err = session.Run(installKeyCommand)
+		result := operationResult{Status: "ok", Duration: time.Since(started).Milliseconds()}
+		if err != nil {
+			result.Status, result.Error = "error", "the device refused to store the key"
+		}
+		deviceActivity.finish(deviceID, seq, result)
+		if err != nil {
 			return http.StatusBadGateway, bootstrapCodeInstallError, "The device refused to store the key"
 		}
 		return 0, "", ""
