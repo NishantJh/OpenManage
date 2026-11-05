@@ -5,6 +5,8 @@ import (
 	"net"
 	"regexp"
 	"sort"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // IPAM address plan, Ask mode (plan.md Section 11, phase I5). An administrator defines named
@@ -163,8 +165,10 @@ func planTagDigest(key []byte, deviceID, mac string) string {
 }
 
 // loadPlanRoles reads the stored roles of one router.
-func (a *app) loadPlanRoles(ctx context.Context, deviceID string) ([]planRole, error) {
-	rows, err := a.db.Query(ctx, `SELECT name, range_start, range_end FROM ipam_plan_roles WHERE device_id=$1 ORDER BY name`, deviceID)
+func loadPlanRoles(ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, deviceID string) ([]planRole, error) {
+	rows, err := q.Query(ctx, `SELECT name, range_start, range_end FROM ipam_plan_roles WHERE device_id=$1 ORDER BY name`, deviceID)
 	if err != nil {
 		return nil, err
 	}
@@ -186,19 +190,18 @@ func (a *app) loadPlanRoles(ctx context.Context, deviceID string) ([]planRole, e
 	return out, rows.Err()
 }
 
-// planLiveClients lists the router's live clients (leases first, then neighbours on its
-// subnets) with the role tag each carries. Clients without a tag are left out.
-func planLiveClients(obs *ipamObservation, subnets []ipamSubnet, tags map[string]string, key []byte, deviceID string) []planClient {
-	if obs == nil {
-		return nil
-	}
+// planLiveClients lists the router's live clients with the role tag each carries: leases
+// first, then neighbour entries from the router and from every other polled device (an
+// address may be seen only by an access point). Only addresses in one of the router's
+// subnets count, and a MAC is taken from its first in-subnet sighting. Clients without a tag
+// are left out.
+func planLiveClients(obs []*ipamObservation, subnets []ipamSubnet, tags map[string]string, key []byte, deviceID string) []planClient {
 	seen := map[string]bool{}
 	var out []planClient
 	add := func(mac, ip string) {
 		if seen[mac] {
 			return
 		}
-		seen[mac] = true
 		parsed := net.ParseIP(ip)
 		in := false
 		for _, s := range subnets {
@@ -210,15 +213,26 @@ func planLiveClients(obs *ipamObservation, subnets []ipamSubnet, tags map[string
 		if !in {
 			return
 		}
+		seen[mac] = true
 		if role, ok := tags[planTagDigest(key, deviceID, mac)]; ok {
 			out = append(out, planClient{MAC: mac, IP: ip, Role: role})
 		}
 	}
-	for _, l := range obs.Leases {
-		add(l.MAC, l.IP)
+	for _, o := range obs {
+		if o == nil {
+			continue
+		}
+		for _, l := range o.Leases {
+			add(l.MAC, l.IP)
+		}
 	}
-	for _, n := range obs.Neigh {
-		add(n.MAC, n.IP)
+	for _, o := range obs {
+		if o == nil {
+			continue
+		}
+		for _, n := range o.Neigh {
+			add(n.MAC, n.IP)
+		}
 	}
 	return out
 }

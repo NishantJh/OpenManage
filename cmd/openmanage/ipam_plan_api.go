@@ -63,7 +63,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 	v := buildIPAMView(in)
 	roles, tagged, proposals := []planRoleJSON{}, []planTagJSON{}, []planProposal{}
 	for _, rt := range in.Routers {
-		pr, err := a.loadPlanRoles(ctx, rt.DeviceID)
+		pr, err := loadPlanRoles(ctx, a.db, rt.DeviceID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load the address plan")
 			return
@@ -74,7 +74,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		subnets := routerSubnets(v, rt.DeviceID)
-		clients := planLiveClients(rt.Obs, subnets, tags, key, rt.DeviceID)
+		clients := planLiveClients(append([]*ipamObservation{rt.Obs}, a.ipamObs.others(rt.DeviceID)...), subnets, tags, key, rt.DeviceID)
 		counts := map[string]int{}
 		for _, c := range clients {
 			counts[c.Role]++
@@ -136,7 +136,18 @@ func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	existing, err := a.loadPlanRoles(ctx, deviceID)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the role")
+		return
+	}
+	defer tx.Rollback(ctx)
+	// One writer per router at a time, so the overlap check and the insert cannot interleave.
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('ipam-plan-roles:'||$1::text, 0))`, deviceID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the role")
+		return
+	}
+	existing, err := loadPlanRoles(ctx, tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load the address plan")
 		return
@@ -153,12 +164,6 @@ func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "a router can have at most 12 roles")
 		return
 	}
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the role")
-		return
-	}
-	defer tx.Rollback(ctx)
 	if _, err = tx.Exec(ctx, `INSERT INTO ipam_plan_roles(device_id,name,range_start,range_end,updated_by) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid)
 		ON CONFLICT (device_id,name) DO UPDATE SET range_start=EXCLUDED.range_start, range_end=EXCLUDED.range_end, updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
 		deviceID, name, in.Start, in.End, user.ID); err != nil {

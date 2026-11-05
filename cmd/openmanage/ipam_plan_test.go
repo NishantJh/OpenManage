@@ -90,3 +90,18 @@ func TestPlanProposals(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanLiveClientsSubnetFirst(t *testing.T) {
+	v := planTestView(t)
+	key := []byte("0123456789abcdef0123456789abcdef")
+	tags := map[string]string{planTagDigest(key, "r1", "aa:bb:cc:00:00:41"): "servers", planTagDigest(key, "r1", "aa:bb:cc:00:00:42"): "servers"}
+	router := &ipamObservation{
+		Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:41", IP: "10.9.9.9"}}, // outside every subnet
+		Neigh:  []ipamNeighbour{{MAC: "aa:bb:cc:00:00:41", IP: "192.168.1.130"}},
+	}
+	ap := &ipamObservation{Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:42", IP: "192.168.1.131"}}} // seen only by an AP
+	got := planLiveClients([]*ipamObservation{router, ap}, routerSubnets(v, "r1"), tags, key, "r1")
+	if len(got) != 2 || got[0].IP != "192.168.1.130" || got[1].IP != "192.168.1.131" {
+		t.Fatalf("clients = %+v", got)
+	}
+}
