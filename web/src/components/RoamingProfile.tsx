@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Info, Undo2 } from "lucide-react";
+import { apiJSON } from "../api";
+import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
+
+const optionName:Record<string,string>={ieee80211r:"Fast roaming (802.11r)",mobility_domain:"Mobility domain",ft_over_ds:"Fast roaming over DS",ft_psk_generate_local:"Local fast-roaming keys",ieee80211k:"Neighbour reports (802.11k)",bss_transition:"Network steering (802.11v)",reassociation_deadline:"Reassociation deadline"};
+const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
+const statusText:Record<string,string>={ready:"Will change",unchanged:"Already set",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading access points…",preparing:"Reading access points…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
+const kb=(n:number)=>n>=1024?(n/1024).toFixed(1)+" MB":n+" KB";
+const val=(v:string|null)=>v===null?"(not set)":v;
+
+function upgradeNote(e:RoamingEntry){
+ const u=e.package_upgrade;
+ if(!u)return null;
+ const steering=u.unlocks.includes("bss_transition");
+ return <div className="notice"><Info size={14}/> {steering?"Needs the full Wi-Fi package to enable 802.11v; installing it will be offered in a later update.":"Needs a fuller Wi-Fi package; installing it will be offered in a later update."} <small>Installed: {u.from}. Suggested: {u.to}.</small></div>;
+}
+
+function EntryCard({e}:{e:RoamingEntry}){
+ return <div className="roaming-network">
+  <div className="roaming-head"><b>{e.device_name}</b><span className="status"><i/>{statusText[e.status]??e.status}</span>
+   <small>{e.package?<>Wi-Fi package: {e.package} ({e.variant})</>:<>Wi-Fi package: unknown</>}{e.space&&<> · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}</>}</small></div>
+  {e.reason&&<div className="notice"><Info size={14}/> {e.reason}</div>}
+  {e.warnings?.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+  {upgradeNote(e)}
+  {e.sections.map(s=><div key={s.section}><small><b>{s.band?bandLabel[s.band]??s.band:s.section}</b> ({s.section})</small>
+   <ul>{s.changes.map(c=><li key={c.option}>{optionName[c.option]??c.option}: <span className="config-value">{val(c.before)}</span> → <span className="config-value">{c.after===null?"removed":c.after}</span></li>)}</ul></div>)}
+  {e.detail&&<small>{e.detail}</small>}
+ </div>;
+}
+
+// Admin-only: apply the Wi-Fi roaming helpers to every access point that carries one network,
+// one access point at a time, with a backup and a one-click undo.
+export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
+ const [ssids,setSsids]=useState<string[]>([]),[ssid,setSsid]=useState(""),[preview,setPreview]=useState<RoamingRun|null>(null),[runs,setRuns]=useState<RoamingRun[]>([]);
+ const [previewId,setPreviewId]=useState<number|null>(null);
+ const [ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[undoing,setUndoing]=useState<number|null>(null),[undoAck,setUndoAck]=useState(false);
+ const loadRuns=useCallback(async()=>{
+  try{setRuns(await apiJSON<RoamingRun[]>("/api/wifi/roaming-profile/runs","GET",undefined,"Could not load the roaming profile history"))}
+  catch(e){setError(e instanceof Error?e.message:"Could not load the roaming profile history")}
+ },[]);
+ useEffect(()=>{
+  void loadRuns();
+  apiJSON<RoamingReport>("/api/wifi/roaming-check","GET",undefined,"Could not list networks").then(r=>{const names=r.networks.map(n=>n.ssid);setSsids(names);setSsid(s=>s||names[0]||"")}).catch(()=>{});
+ },[loadRuns]);
+ const running=runs.find(r=>r.status==="applying"||r.status==="preparing");
+ const reading=runs.some(r=>r.status==="previewing"||r.status==="preparing");
+ useEffect(()=>{
+  if(!running&&!reading&&previewId===null)return;
+  const t=setInterval(()=>void loadRuns(),3000);
+  return()=>clearInterval(t);
+ },[running?.id,reading,previewId,loadRuns]);
+ useEffect(()=>{
+  if(previewId===null)return;
+  const r=runs.find(x=>x.id===previewId);
+  if(!r||r.status==="previewing")return;
+  setPreviewId(null);
+  if(r.status==="failed")setError(r.detail||"Could not preview the roaming profile");
+  else setPreview(r);
+ },[runs,previewId]);
+ const wasRunning=running?.id;
+ useEffect(()=>{if(wasRunning===undefined)onChanged?.()},[wasRunning]);// eslint-disable-line react-hooks/exhaustive-deps
+
+ async function doPreview(){
+  setBusy(true);setError("");setPreview(null);setAck(false);
+  try{const r=await apiJSON<RoamingRun>("/api/wifi/roaming-profile/preview","POST",{ssid},"Could not preview the roaming profile");setPreviewId(r.id);await loadRuns()}
+  catch(e){setError(e instanceof Error?e.message:"Could not preview the roaming profile")}
+  finally{setBusy(false)}
+ }
+ async function doApply(){
+  if(!preview)return;
+  setBusy(true);setError("");
+  try{await apiJSON<RoamingRun>(`/api/wifi/roaming-profile/${preview.id}/apply`,"POST",{acknowledge_reconnect:ack},"Could not apply the roaming profile");setPreview(null);setAck(false);await loadRuns()}
+  catch(e){setError(e instanceof Error?e.message:"Could not apply the roaming profile")}
+  finally{setBusy(false)}
+ }
+ async function doUndo(id:number){
+  setBusy(true);setError("");
+  try{await apiJSON<RoamingRun>(`/api/wifi/roaming-profile/${id}/undo`,"POST",{acknowledge_reconnect:undoAck},"Could not undo the roaming profile");setUndoing(null);setUndoAck(false);await loadRuns()}
+  catch(e){setError(e instanceof Error?e.message:"Could not undo the roaming profile")}
+  finally{setBusy(false)}
+ }
+ const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
+ const canApply=!!preview&&preview.id>0&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
+ return <div className="table-card wifi-roaming">
+  <div className="table-meta"><span>Turns on fast roaming (802.11r), neighbour reports (802.11k) and, where the access point supports it, network steering (802.11v) for one network on every access point that offers it.</span></div>
+  {error&&<div className="error">{error}</div>}
+  <div className="roaming-network">
+   <div className="tools">
+    <select aria-label="Network" className="secondary" value={ssid} onChange={e=>{setSsid(e.target.value);setPreview(null)}} disabled={busy||!!running}>{ssids.length===0&&<option value="">No networks found</option>}{ssids.map(s=><option key={s} value={s}>{s}</option>)}</select>
+    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running||previewId!==null}>{previewId!==null?"Reading access points…":"Preview roaming profile"}</button>
+   </div>
+   <small>Preview reads each access point and changes nothing. Access points are changed one at a time, each with an automatic 60 second rollback if it stops responding.</small>
+  </div>
+  {preview&&<div className="roaming-network">
+   <div className="roaming-head"><b>{preview.ssid}</b><small>Mobility domain {preview.mobility_domain}</small></div>
+   {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+   {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
+   {canApply?<>
+    <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
+    <div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</button></div>
+   </>:<div className="notice"><Info size={14}/> {blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
+  </div>}
+  {runs.length>0&&<div className="roaming-network">
+   <b>History</b>
+   {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
+    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
+    {r.detail&&<small>{r.detail}</small>}
+    {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
+    <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
+    {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><button className="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running}><Undo2 size={14}/> Undo roaming profile</button></div>}
+    {r.kind==="apply"&&undoing===r.id&&<div className="notice">
+     <div>This puts every option the profile changed back to its original value (options that were not set are removed), one access point at a time.</div>
+     <label className="check"><input type="checkbox" checked={undoAck} onChange={e=>setUndoAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
+     <div className="tools"><button className="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</button><button className="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</button></div>
+    </div>}
+    {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
+   </div>)}
+  </div>}
+ </div>;
+}

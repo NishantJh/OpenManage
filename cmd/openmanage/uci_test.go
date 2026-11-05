@@ -89,7 +89,7 @@ func TestDiffUCIReportsAndRedacts(t *testing.T) {
 }
 
 func TestSecretOptionNamesAreRedacted(t *testing.T) {
-	for _, name := range []string{"key", "key1", "password", "passwd", "auth_secret", "acct_secret", "sae_password", "psk", "private_key", "token", "RootPasswordAuth"} {
+	for _, name := range []string{"key", "key1", "password", "passwd", "auth_secret", "acct_secret", "sae_password", "psk", "private_key", "token", "credentials", "RootPasswordAuth"} {
 		if !secretOption.MatchString(name) {
 			t.Errorf("%q must be treated as secret", name)
 		}
@@ -98,5 +98,19 @@ func TestSecretOptionNamesAreRedacted(t *testing.T) {
 		if secretOption.MatchString(name) {
 			t.Errorf("%q should not be redacted", name)
 		}
+	}
+}
+
+// UCI numbers @type[n] across every section of the type, named ones included.
+func TestAnonymousSectionIndexCountsNamedSections(t *testing.T) {
+	cfg, err := parseUCIExport("package wireless\nconfig wifi-iface 'home'\n\toption ssid 'Home'\nconfig wifi-iface\n\toption ssid 'Guest'\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg["wireless.@wifi-iface[1].ssid"] != "Guest" || cfg["wireless.home.ssid"] != "Home" {
+		t.Fatalf("got %v", cfg)
+	}
+	if _, ok := cfg["wireless.@wifi-iface[0]"]; ok {
+		t.Fatal("@wifi-iface[0] is the named section; it must not also be an anonymous one")
 	}
 }

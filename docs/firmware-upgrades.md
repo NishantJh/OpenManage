@@ -1,6 +1,6 @@
 # Firmware build and upgrade: design
 
-Status: in progress (started 2026-10-29). Phase 0 (backups) is built; Phase 1 has the read-only inventory (`firmware_inventory.go`) and upgrade plan (`firmware_plan.go`). It refines plan.md Section 5.
+Status: in progress (started 2026-10-29). Phase 0 (device backups), Phase 1 (inventory, plan, preparation, flash, verification, package sources and desired package sets) and the single-device path of plan.md Section 5 are built. Step 6 rollout is built through 6d. Sections marked "(as built)" describe the code. Other sections are design notes; where they differ from the code, the as-built notes and plan.md win.
 
 ## Goal
 
@@ -67,7 +67,7 @@ Preparing never flashes and never touches clients; its only device write is one 
 - **Job:** table `firmware_upgrades`, one open job per device (partial unique index). While a job is open, a restore or a configuration change on that device is refused.
 - **Steps:** read the inventory again, check the upgrade path, build the plan, `POST /api/v1/build` on the build server and poll (15 minutes at most), download the `sysupgrade` image (squashfs preferred; refused if the choice is ambiguous; 64 MiB cap), compare its SHA-256 with the hash the build server reported, check free RAM (image size plus 16 MiB), take and pin a backup, upload the image on stdin to a fresh mode-700 directory `/tmp/.om-firmware`, compare its hash on the device, record the boot id, run `sysupgrade -T`.
 - **Ready:** the job stores the image name, size and hash, the inventory digest and the boot id; the image itself is kept in memory only during the job. A ready job expires after 30 minutes: the staged file is removed and the backup unpinned if the job pinned it. Cancel does the same. A server restart ends preparing and ready jobs the same way.
-- **What the hash proves:** images ASU builds to order are not in the release's signed `sha256sums`, so the hash shows the image is the one the build server says it built, and authenticity rests on HTTPS to the build server. Release signatures apply to stock images only.
+- **What the hash proves:** images ASU builds to order are not in the release's signed `sha256sums`, so the hash shows the image is the one the build server says it built, and authenticity rests on HTTPS to the build server. OpenManage does not yet check release signatures for stock images.
 - API (admins and operators): `POST /api/devices/{id}/firmware-upgrades` with `{"version"}`, `GET` the same path, `POST /api/devices/{id}/firmware-upgrades/{job}/cancel`. Audited: `device.firmware_upgrade_prepare`, `_ready`, `_stopped`.
 - The flash and the post-reboot checks are described next; the screens for all of it are the next part of step 3.
 
@@ -78,7 +78,7 @@ Preparing never flashes and never touches clients; its only device write is one 
 - **The one command** reads the expected hash from stdin, checks it on the device, then starts `sysupgrade image.bin` detached. It never carries `-n` or `-F`, so settings are always kept. `flash_sent_at` is recorded before the command is sent; after that the server only watches and never sends a second flash.
 - **Verification** polls every 5 seconds for up to 10 minutes. A different boot id counts as a restart. The same boot id three minutes after the command means the device never restarted: the job needs attention and the staged file is removed. After a restart, in order: pinned host key and OpenManage's key (a mismatch stops everything and is never re-pinned), the release equals the target and the board name is unchanged, the normal health check, every package the plan asked for is installed (a missing one is a warning), and a configuration snapshot compared with the one before (differences are a warning for review and are never rewritten).
 - **Outcomes:** `done`, `done_with_warnings`, `needs_attention`. The pinned backup stays pinned until a person acknowledges the result (`POST .../acknowledge`, admins and operators). A server restart while flashing or verifying resumes watching if the command may have been sent, and stops the job otherwise.
-- **Tested** in the container lab for the claim, the re-checks and the "never restarted" outcome; the post-reboot checks need a real restart and are tested in the VM step before the first real device.
+- **Tested** in the container lab (OpenWrt 25.12 by default, 24.10 selectable) for the claim, the re-checks and the "never restarted" outcome; the post-reboot checks need a real restart and are tested in the VM step before the first real device.
 
 ### Real restart test (OpenWrt VM)
 
@@ -109,7 +109,7 @@ Decision (Nishant, 2026-10-23): **public ASU is the default** (official packages
 ### Optional self-hosted ASU mode
 
 - **Setting:** an administrator-set "build server URL" (default `https://sysupgrade.openwrt.org`). OpenManage only speaks the ASU HTTP API to it, so the same code serves both modes. The URL must be `https` or an explicitly allowed private address, and is validated like other inventory addresses (bounded timeouts, no redirects to other hosts).
-- **One-command setup:** a script in the repo (for example `scripts/asu-server-setup.sh`) the user runs on a Linux machine, such as a separate VM or LXC, never inside the OpenManage container. Spec:
+- **One-command setup (planned, not yet written):** a script in the repo (for example `scripts/asu-server-setup.sh`) that the user runs on a Linux machine, such as a separate VM or LXC, never inside the OpenManage container. Spec:
   - Checks: Linux, root or sudo, enough RAM and disk (ASU documents about 2 GB RAM and 50 GB disk as the minimum), and a container runtime. Installs Podman and podman-compose if missing, on Debian (and Ubuntu) only; it refuses other distributions.
   - Fetches a **pinned** ASU release (tag and checksum recorded in the script), writes the compose and config files, creates the Podman socket link and isolated build network that ASU requires, and starts the stack (server, Redis, worker).
   - Optionally takes extra feeds: `--feed URL --feed-key KEY_FILE` adds the feed to the server's allow list, so third-party packages can be built in. This is the part to test first: forum reports say extra-feed support exists but apk-format feeds are incomplete.
@@ -178,11 +178,23 @@ Registering a package source installs nothing on any device yet; installing and 
 
 The packages the official feeds do not offer (the plan's "unavailable" list, typically third-party themes) are left out of the image on purpose. After the device restarts, the upgrade's checks add **Third-party packages**: for each of those packages the device does not have, the newest confirmed package source that fits the device (same name; `.ipk` for opkg or `.apk` for apk; architecture `all`/`noarch` or equal to the device's) is named, or the reason none fits (no source, wrong format after an opkg to apk switch, wrong architecture). Any missing package makes the upgrade end "done with warnings".
 
-**Nothing is reinstalled by the flash.** `GET /api/devices/{id}/package-reinstalls` lists the same candidates from the newest finished upgrade and the newest inventory; an administrator then installs each one with the install request above, typing the device name. Tested in the OpenWrt VM workflow: a package is installed from the app, the VM is flashed, the upgrade reports it missing with its source, the flash did not bring it back, and an administrator installs it again.
+**Nothing is reinstalled by the flash.** (See "Reinstall all" below for the one-click version, which an administrator starts.) `GET /api/devices/{id}/package-reinstalls` lists the same candidates from the newest finished upgrade and the newest inventory; an administrator then installs each one with the install request above, typing the device name. Tested in the OpenWrt VM workflow: a package is installed from the app, the VM is flashed, the upgrade reports it missing with its source, the flash did not bring it back, and an administrator installs it again.
+
+### Reinstall all (as built)
+
+Still never automatic: a flash does not start it. After a flash, an administrator can press **Reinstall all** on the Software sources screen instead of installing each package.
+
+- `POST /api/devices/{id}/package-reinstall-batches` (administrators) with `source_ids` (the list the administrator was shown), `confirm_name` (the exact device name) and `acknowledge_scripts`. The server works out its own list and answers 409 if it differs from `source_ids`, so the client never chooses what is installed. It looks up the same candidates as `GET .../package-reinstalls` and takes those that have a confirmed source that fits the device (at most 20). If none fit, it answers 409.
+- It is refused while a restore, configuration change, firmware upgrade, package install or removal, or another reinstall is open on the device.
+- It runs the installs one at a time through the ordinary install job, so every step has the same checks, hash verification, no-stored-output rule and audit event (`device.package_install`, with the batch id). The batch records `device.package_reinstall_batch` with the source ids. It stops at the first failure and says which package and how many were installed. Nothing is retried.
+- While a batch runs, other package jobs, restores, configuration changes and firmware flashes are blocked, also in the gaps between steps.
+- A server restart ends a running batch as stopped; it does not carry on. The interrupted install is ended as failed, and its result says to check the device.
+- `GET /api/devices/{id}/package-reinstall-batches` lists the last five (administrators and operators). Migration 031 adds `package_reinstall_batches` and `package_installs.batch_id`; it is additive, and old app versions ignore both.
+- Not tested on a real device or an OpenWrt 25.x VM; the database-backed tests cover the request rules, a three-package run in order, stop at the first failed install, stop when a source is no longer confirmed, the audit trail and restart recovery. The per-package install itself is replaced by a stub in those tests; it is covered by the single-install tests.
 
 ### Software sources screen and update check (as built)
 
-- **Screen:** the Firmware page has a Software sources section. Administrators add a package (upload or GitHub release link), read its description, dependencies and install scripts, and confirm by repeating the SHA-256. Operators see confirmed sources. Per device it shows installs, results, and the packages that need reinstalling after a flash, each with an Install button that opens the same typed-device-name confirmation.
+- **Screen:** the Firmware page has an Extra packages section. Administrators add a package (upload or GitHub release link), read its description, dependencies and install scripts, and confirm by repeating the SHA-256. Operators see confirmed sources. Per device it shows installs, results, and the packages that need reinstalling after a flash, each with an Install button that opens the same typed-device-name confirmation.
 - **Check for update:** `POST /api/package-sources/{id}/check-update` (administrators; confirmed sources registered from a GitHub release link). It asks GitHub for the latest release tag (github.com only, same address checks as downloads), works out the matching file link by replacing the old tag in the file name, and returns `up_to_date` or `newer` with the link. It downloads and registers nothing; the administrator presses "Download for review" and the new file is a new pending source with the normal review and confirmation. It runs only when the button is pressed; there is no background check.
 
 ### Desired package sets (Steps 5a–5b)
@@ -215,11 +227,11 @@ One upgrade does three things, in this order:
 2. **Keeps configuration and other changes.** Config and extra files are restored from the sysupgrade backup (see "Preserving and reapplying configuration").
 3. **Adds the custom packages** from the device's desired set.
 
-**Auto-reinstall option** (per device or group, on by default once a set has custom packages): after each firmware update, OpenManage reinstalls the custom packages from their stored files without asking. If switched off, the custom packages are listed as "pending" after the flash and an admin installs them with one action. In both cases the set stays as it was, so the next upgrade does the same. Between upgrades the admin can add more custom packages or remove some by editing the set (applied on the next flash, or "apply now").
+**Auto-reinstall: not built.** Custom packages are never reinstalled automatically. After the flash, the upgrade report lists the packages the device lacks, with their sources, and an administrator starts the reinstall (see "Reinstall all"). The desired set stays as it was, so the next upgrade keeps the same packages. Editing the set changes only the next firmware plan.
 
 ### Using sources during an upgrade
 
-1. **Reinstall after the flash** (Phase 2, default). Once the device is back, `package_install` reinstalls each third-party package from its source. Risk: the device briefly runs without the package (for a LuCI theme it falls back to the default theme), and the package must still suit the new release; a LuCI theme built for another LuCI version can fail to load.
+1. **Reinstall after the flash** (built; an administrator starts it). Once the device is back, the upgrade report lists the third-party packages it lacks, and an administrator installs each one from its source. Risk: the device briefly runs without the package (for a LuCI theme it falls back to the default theme), and the package must still suit the new release; a LuCI theme built for another LuCI version can fail to load.
 2. **Baked into the image: not supported for file sources.** ASU can only add packages through a feed allow list, not single files, so file and upload sources are always reinstalled after the flash. Feed support (and baking) is a possible later addition.
 3. **uci-defaults first-boot script.** For small settings only (for example selecting the theme with `uci set luci.main.mediaurlbase`). Not a way to install packages, because the device may have no internet on first boot. Normally unnecessary because the config backup already restores settings.
 
@@ -282,7 +294,7 @@ Audit details carry only backup id, device id, size, keyed digest, actor and sch
 
 - Headers `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. Streamed from memory.
 - A warning when the session is on plain HTTP: the archive would cross the network unencrypted.
-- The archive can also be downloaded encrypted with a passphrase the admin types (age, scrypt), so the downloaded file is not plaintext root material. Plain download is still available for use with LuCI.
+- Not built: an encrypted download with a passphrase the admin types (planned: age or scrypt). The current download is the decrypted archive, returned to an administrator who has just re-entered their password. It is root-equivalent, so store it encrypted.
 
 **Restore** (`firmware_restore`, a write and disruptive operation)
 
@@ -306,7 +318,7 @@ Audit details carry only backup id, device id, size, keyed digest, actor and sch
 ## Safety
 
 - **Preflight (read-only):** model/target match, upgrade path allowed, free RAM for staging the image in `/tmp`, enough flash, fresh config snapshot and backup archive exist, management path known (device reachable, pinned host key matches, a second path such as the LAN IP noted).
-- **Download verification:** check the image's SHA-256 against the build service's response, and for official images against the release's `sha256sums` (and its signature, using OpenWrt's `usign` public keys, pinned in the app). Reject on any mismatch or unknown format. Then `sysupgrade -T` on the device validates the image for that board before flashing.
+- **Download verification:** the image's SHA-256 is checked against the build service's response, and `sysupgrade -T` on the device validates the image for that board before flashing (both built). Not built yet: checking official images against the release's `sha256sums` and their `usign` signatures, planned with pinned OpenWrt keys.
 - **Confirmation:** explicit per-device confirmation showing the version change and the package list diff.
 - **Staged rollout:** one canary device first, then batches with a small concurrency limit; stop the rollout automatically if a device fails verification. Never start fleet-wide upgrades until single-device upgrade and recovery are tested on real hardware (plan.md Section 5).
 - **Verify after reboot:** wait for the device with a bounded timeout, require the pinned host key to match (the dropbear key is normally kept), check the new version, run the normal health check, check that expected packages are present, run the drift diff.
@@ -334,6 +346,9 @@ Write operations audit transactionally (a Section 2 rule). A job state machine i
 
 ## Phases
 
+Status: 0 is built. 1 is built, including package sources, desired package sets, removals and reinstall batches. 2 is built for single devices; reinstalling third-party packages is a manual step. 3 is built through Step 6d below; 6e is not finished. 4 is not started, and only the design exists.
+
+
 0. **Device config backup** (also a standalone feature): `firmware_backup`, encrypted storage, download, `firmware_restore`, retention, per "Device config backup (Phase 0)". Needed before any flash.
 1. **Inventory and plan-only.** Capture manifests, show the package diff and what an upgrade would do. No writes.
 2. **Single-device upgrade via ASU**, reinstalling third-party packages afterward, with backup, verification, and drift review. Test on real hardware and in the OpenWrt lab where possible (the lab is a container; flashing itself cannot be tested there).
@@ -357,9 +372,11 @@ The Firmware page exposes the per-device desired package set. Administrators can
 
 These controls change desired metadata only. Saving or restoring does not contact a device, install or remove packages, or alter an existing firmware plan. The selected revision is incorporated when a new firmware plan is prepared (Step 5b). Custom packages remain manual post-flash installs; no automatic reinstall is enabled. Operators and readonly users can inspect revision history; only administrators can edit or restore. Package-source selection is available to administrators and operators, while readonly users see recorded source references without registry details.
 
-## Step 6 — staged firmware rollout (planned; no fleet execution enabled)
+## Step 6 — staged firmware rollout
 
 Step 6 builds campaign coordination around the existing single-device firmware job. It does not replace that job or weaken its checks.
+
+Status: 6a to 6d are built; 6e (UI, audit and integration tests) is not finished. No fleet flashing is enabled until a physical-hardware qualification is recorded for the board, model and release.
 
 ### 6a. Campaign drafts and immutable membership — implemented in PR #140
 

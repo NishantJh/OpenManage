@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Info, Undo2 } from "lucide-react";
+import { apiJSON } from "../api";
+import type { AutoChannelPreview, AutoChannelRadio, AutoChannelStatus } from "../types";
+
+const bandLabel:Record<string,string>={"5g":"5 GHz","6g":"6 GHz"};
+const actionText:Record<string,string>={keep:"Staying put",waiting:"Waiting to confirm",cooldown:"Resting after a change",deferred:"Waiting for devices to leave",change:"Will change",skip:"Left alone"};
+const DROP_WARNING="Devices connected to a radio lose Wi-Fi for a few seconds each time its channel changes, and for about a minute on a DFS channel (if you allow DFS). This can happen at any hour unless you set quiet hours. SSIDs and passwords never change.";
+
+function RadioRow({r}:{r:AutoChannelRadio}){
+ return <div className="roaming-network">
+  <div className="roaming-head"><b>{r.device_name}</b><small>{bandLabel[r.band]??r.band} · channel {r.channel||"?"}{r.action==="change"&&r.target?` → ${r.target}`:""}</small><span className="status"><i/>{actionText[r.action]??r.action}</span></div>
+  {r.reason&&<small>{r.reason}</small>}
+ </div>;
+}
+
+// Admin-only. Optional, off by default: re-picks 5 GHz and 6 GHz channels every hour by congestion.
+export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
+ const [st,setSt]=useState<AutoChannelStatus|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [confirming,setConfirming]=useState(false),[ack,setAck]=useState(false);
+ const [dfs,setDfs]=useState(false),[quiet,setQuiet]=useState(false),[qs,setQs]=useState("00:00"),[qe,setQe]=useState("06:00");
+ const [preview,setPreview]=useState<AutoChannelPreview|null>(null),[checking,setChecking]=useState(false);
+ const load=useCallback(async()=>{
+  try{
+   const s=await apiJSON<AutoChannelStatus>("/api/wifi/auto-channel","GET",undefined,"Could not load auto channel");
+   setSt(s);setDfs(s.settings.allow_dfs);setQuiet(s.settings.quiet_enabled);setQs(s.settings.quiet_start);setQe(s.settings.quiet_end);
+  }catch(e){setError(e instanceof Error?e.message:"Could not load auto channel")}
+ },[]);
+ useEffect(()=>{void load()},[load]);
+ async function save(enabled:boolean,acknowledged:boolean){
+  setBusy(true);setError("");
+  try{
+   await apiJSON("/api/wifi/auto-channel","PUT",{enabled,allow_dfs:dfs,quiet_enabled:quiet,quiet_start:qs,quiet_end:qe,acknowledged_drop:acknowledged},"Could not save auto channel");
+   setConfirming(false);setAck(false);setPreview(null);await load();onChanged?.();
+  }catch(e){setError(e instanceof Error?e.message:"Could not save auto channel")}
+  finally{setBusy(false)}
+ }
+ async function check(){
+  setChecking(true);setError("");setPreview(null);
+  try{setPreview(await apiJSON<AutoChannelPreview>("/api/wifi/auto-channel/preview","POST",{},"Could not check channels"))}
+  catch(e){setError(e instanceof Error?e.message:"Could not check channels")}
+  finally{setChecking(false)}
+ }
+ async function revert(id:number){
+  setBusy(true);setError("");
+  try{await apiJSON(`/api/wifi/auto-channel/changes/${id}/revert`,"POST",{},"Could not revert");await load();onChanged?.()}
+  catch(e){setError(e instanceof Error?e.message:"Could not revert")}
+  finally{setBusy(false)}
+ }
+ if(!st)return <div className="table-card wifi-roaming">{error?<div className="error">{error}</div>:<div className="table-meta"><span>Loading…</span></div>}</div>;
+ const on=st.settings.enabled;
+ return <div className="table-card wifi-roaming">
+  <div className="table-meta"><span>Optional, off by default. Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when another channel is clearly better, moves the radio to it. Access points that can hear each other are given different channels. The main router's own Wi-Fi radios are included, always after the access points; every change has the same 60 second automatic rollback.</span></div>
+  {error&&<div className="error">{error}</div>}
+  <div className="notice"><AlertTriangle size={14}/> {DROP_WARNING}</div>
+  {st.paused&&on&&<div className="notice"><Info size={14}/> {st.paused}</div>}
+  <div className="roaming-network">
+   <label className="check"><input type="checkbox" checked={dfs} onChange={e=>setDfs(e.target.checked)} disabled={busy}/> Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)</label>
+   <label className="check"><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)} disabled={busy}/> Do not scan or change channels between
+    <input aria-label="Quiet hours start" type="time" value={qs} onChange={e=>setQs(e.target.value)} disabled={busy||!quiet}/> and <input aria-label="Quiet hours end" type="time" value={qe} onChange={e=>setQe(e.target.value)} disabled={busy||!quiet}/> (server time)</label>
+   <div className="tools">
+    {!on&&!confirming&&<button className="primary" onClick={()=>{setConfirming(true);setAck(false)}} disabled={busy}>Turn on auto channel…</button>}
+    {on&&<><button className="secondary" onClick={()=>void save(true,false)} disabled={busy}>Save options</button><button className="secondary" onClick={()=>void save(false,false)} disabled={busy}>Turn off</button><button className="secondary" onClick={()=>void check()} disabled={busy||checking}>{checking?"Scanning…":"Check now (changes nothing)"}</button></>}
+   </div>
+   {on&&<small>On. Last check {st.settings.last_run_at?new Date(st.settings.last_run_at).toLocaleString():"not yet"}. Turning it off keeps the channels as they are; you can undo any change below.</small>}
+  </div>
+  {confirming&&!on&&<div className="roaming-network" role="alertdialog" aria-label="Confirm auto channel">
+   <div className="notice"><AlertTriangle size={14}/> <b>Devices will briefly disconnect.</b> {DROP_WARNING} Checking also makes each radio look away from its channel for a moment.</div>
+   <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand devices will briefly disconnect.</label>
+   <div className="tools"><button className="primary" onClick={()=>void save(true,ack)} disabled={!ack||busy}>Turn on auto channel</button><button className="secondary" onClick={()=>setConfirming(false)} disabled={busy}>Cancel</button></div>
+  </div>}
+  {preview&&<div className="roaming-network"><b>Check result (nothing was changed)</b>
+   {preview.note&&<div className="notice"><Info size={14}/> {preview.note}</div>}
+   {preview.radios.length===0&&<small>No 5 GHz or 6 GHz radios found.</small>}
+   {preview.radios.map(r=><RadioRow key={r.device_id+r.radio} r={r}/>)}
+  </div>}
+  {!preview&&on&&st.radios.length>0&&<div className="roaming-network"><b>Radios</b>{st.radios.map(r=><RadioRow key={r.device_id+r.radio} r={r}/>)}</div>}
+  {st.changes.length>0&&<div className="roaming-network"><b>Recent changes</b>
+   {st.changes.map(c=><div className="roaming-network" key={c.id}>
+    <div className="roaming-head"><b>{c.device_name}</b><small>{bandLabel[c.band]??c.band} · channel {c.from} → {c.to}{c.kind==="revert"?" (undo)":""}</small>
+     <span className={"status "+(c.status==="applied"?"online":"offline")}><i/>{c.status==="applied"?"Done":c.status==="rolled_back"?"Rolled back":"Failed"}</span><small>{new Date(c.created_at).toLocaleString()}</small></div>
+    {c.reason&&<small>{c.reason}</small>}
+    {c.status==="applied"&&<small>Devices on this radio reconnected after the change.</small>}
+    {c.status!=="applied"&&c.detail&&<small>{c.detail}</small>}
+    {c.kind==="auto"&&c.status==="applied"&&!c.reverted_at&&<div className="tools"><button className="secondary" onClick={()=>void revert(c.id)} disabled={busy}><Undo2 size={14}/> Put back channel {c.from}</button></div>}
+    {c.reverted_at&&<small>Put back on {new Date(c.reverted_at).toLocaleString()}.</small>}
+   </div>)}
+  </div>}
+ </div>;
+}

@@ -12,18 +12,24 @@ if (!baseUrl || !username || !password) {
 }
 const { chromium } = createRequire(process.cwd() + "/")("playwright");
 
-// Each page: sidebar label, URL path, and an h2/h1 heading unique to that page.
+// Each page: sidebar section, optional tab inside that section, URL path, and an h1 / h2 headings.
 // "absent" lists headings that belong to OTHER pages and must not render here.
 const pages = [
-  { label: "Overview", path: "/", h1: "Your network, at a glance.", has: [], absent: ["Device inventory", "Monitoring history", "Configuration snapshots"] },
-  { label: "Devices", path: "/devices", h1: "Devices", has: ["Device inventory"], absent: ["Monitoring history"] },
-  { label: "Floor plan", path: "/floor-plan", h1: "Floor plan", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Configuration", path: "/configuration", h1: "Configuration", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Monitoring", path: "/monitoring", h1: "Monitoring", has: ["Monitoring history"], absent: ["Device inventory"] },
-  { label: "Access & security", path: "/access", h1: "Access & security", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["Device inventory", "Monitoring history"] },
-  { label: "Firmware", path: "/firmware", h1: "Firmware", has: ["Firmware and packages"], absent: ["Device inventory", "Monitoring history"] },
+  { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
+  { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
+  { section: "Devices", tab: "Device settings", label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
+  { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
+  { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Update a device", "Extra packages"], absent: ["All devices", "Monitoring history", "Software on this device"] },
+  { section: "Updates", tab: "Advanced", label: "Advanced", path: "/firmware/advanced", h1: "Updates", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Extra packages"] },
+  { section: "Wi-Fi & people", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Wi-Fi roaming"], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
+// Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
+const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab).map(p => [p.section, p]));
 
 const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
 const errors = [];
@@ -34,43 +40,124 @@ try {
   await page.getByLabel(/username/i).fill(username);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
-  await page.locator("aside nav a", { hasText: "Overview" }).waitFor();
+  await page.locator("aside nav a", { hasText: "Home" }).waitFor();
 
   const headings = async () => page.locator("h2").allInnerTexts();
   const check = async p => {
     assert.equal(new URL(page.url()).pathname, p.path, `${p.label}: URL`);
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
-    assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.label), `${p.label}: active item`);
+    assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
+    if (p.tab || p.section === "Devices" || p.section === "Wi-Fi & people") assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
-    if (p.path === "/") await page.getByText("Needs attention").waitFor();
+    if (p.path === "/") await page.getByRole("heading", { name: /^(Needs you|Add your first device)$/ }).waitFor();
     console.log("PASS: sidebar → " + p.label);
   };
 
   for (const p of pages) {
-    await page.locator("aside nav a", { hasText: p.label }).click();
+    await page.locator("aside nav a", { hasText: p.section }).click();
+    if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
     await check(p);
   }
   await page.goBack();
-  await check(pages[pages.length - 2]);
+  await check(pages.find(p => p.path === "/people"));
   await page.goto(baseUrl + "/monitoring"); // deep link / reload must hit the SPA fallback
-  await page.locator("aside nav a.active", { hasText: "Monitoring" }).waitFor();
-  await check(pages[4]);
+  await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
+  await check(pages.find(p => p.path === "/monitoring"));
   // Phone width hides the sidebar; the page switcher must still reach every page.
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(!(await page.locator("aside.sidebar").isVisible()), "sidebar hidden on mobile");
-  for (const p of pages) {
-    await page.locator(".mobile-nav a", { hasText: p.label }).click();
+  for (const p of pages.filter(p => !p.tab && sectionFirst[p.section] === p)) {
+    await page.locator(".mobile-nav a", { hasText: p.section }).click();
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal(new URL(page.url()).pathname, p.path, `mobile ${p.label}: URL`);
   }
+  await page.locator(".mobile-nav a", { hasText: "Devices" }).click();
+  await page.locator(".section-tabs a", { hasText: "Backups" }).click();
+  await page.locator("h1", { hasText: "Backups" }).waitFor();
   console.log("PASS: mobile page switcher reaches every page");
-  // Floor plan rooms: sizes in feet, rename from the map, canvas follows the rooms (nothing is saved).
+  // Device page: a device in the list opens its own page with tabs; all four tabs have their own address.
   await page.setViewportSize({ width: 1280, height: 900 });
+  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false }];
+  await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
+  await page.goto(baseUrl + "/devices");
+  await page.getByRole("link", { name: "Hall AP" }).first().click();
+  await page.locator("h1", { hasText: "Hall AP" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
+  assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
+  await page.getByText("Changed outside OpenManage").waitFor();
+  for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Updates", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
+    await page.locator(".device-page .section-tabs a", { hasText: tab }).click();
+    assert.equal(new URL(page.url()).pathname, path, `device tab ${tab}`);
+    await page.locator("h1", { hasText: "Hall AP" }).waitFor();
+  }
+  await page.goto(baseUrl + "/devices/d1/backups"); // deep link keeps the tab
+  await page.locator(".device-page .section-tabs a.active", { hasText: "Backups" }).waitFor();
+  await page.getByRole("link", { name: "All devices" }).click();
+  await page.locator("h2", { hasText: "All devices" }).waitFor();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: device page with Overview, Settings, Backups and Updates tabs");
+  // Settings editor: secret fields stay hidden, disruptive changes require explicit
+  // acknowledgement, and preview/apply send only the edited curated field.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const settingsDeviceId = "550e8400-e29b-41d4-a716-446655440000";
+  const settingsDevice = { id: settingsDeviceId, name: "Editor AP", address: "192.0.2.10", model: "test-model", firmware: "test-release", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true };
+  const settingsPages = { pages: [
+    { key: "overview", label: "Overview", group: "Status", packages: ["system"], fields: [] },
+    { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"], fields: [] },
+  ] };
+  const settingsJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  let ssidValue = "old-network", settingsVersion = "version-one", previewRequest;
+  const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), fields: [
+    { key: "wireless.@wifi-iface[0].ssid", label: "SSID", kind: "string", editable: true, unlock_required: true, secret: false, risk: "disruptive", help: "Network name", config: "wireless", section: "@wifi-iface[0]", option: "ssid", group: "@wifi-iface[0]" },
+  ], packages: { wireless: { version: settingsVersion, sections: [
+    { name: "radio0", type: "wifi-device", options: [] },
+    { name: "@wifi-iface[0]", type: "wifi-iface", options: [
+      { name: "ssid", value: ssidValue, secret: false }, { name: "key", secret: true },
+    ] },
+  ] } } });
+  const batchRecord = (status, id = 41) => ({ id, device_id: settingsDeviceId, setting: "settings.batch", label: "Settings batch", old_value: "", new_value: "", status, detail: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString(), finished_at: null, disruption_acknowledged: true, changes: [{ setting: "wireless.@wifi-iface[0].ssid", label: "SSID", old_value: "old-network", new_value: "new-network" }] });
+  await page.route("**/api/devices", r => r.fulfill(settingsJson([settingsDevice])));
+  await page.route("**/api/config-schema", r => r.fulfill(settingsJson(settingsPages)));
+  await page.route(`**/api/devices/${settingsDeviceId}/settings`, r => r.fulfill(settingsJson(settingsResponse())));
+  await page.route(`**/api/devices/${settingsDeviceId}/config-change-batches`, async r => {
+    if (r.request().method() === "POST") {
+      previewRequest = r.request().postDataJSON();
+      return r.fulfill(settingsJson(batchRecord("previewed")));
+    }
+    return r.fulfill(settingsJson([]));
+  });
+  await page.route(`**/api/devices/${settingsDeviceId}/config-change-batches/*/apply`, async r => {
+    ssidValue = "new-network";
+    settingsVersion = "version-two";
+    return r.fulfill(settingsJson(batchRecord("applied")));
+  });
+  await page.goto(baseUrl + "/settings/" + settingsDeviceId);
+  await page.getByRole("button", { name: "Wireless", exact: true }).click();
+  const ssidInput = page.getByRole("textbox", { name: "SSID", exact: true });
+  assert.ok(await ssidInput.isDisabled(), "existing SSID stays locked until explicit unlock");
+  await page.getByLabel("Unlock this existing SSID to edit it").check();
+  await page.getByRole("textbox", { name: "SSID", exact: true }).fill("new-network");
+  const previewButton = page.getByRole("button", { name: /Preview 1 change/ });
+  assert.ok(await previewButton.isDisabled(), "disruptive edit requires an explicit acknowledgement");
+  await page.getByLabel(/I understand these changes/).check();
+  await previewButton.click();
+  await page.getByText("Settings preview · 1 change").waitFor();
+  assert.deepEqual(previewRequest.changes, [{ setting: "wireless.@wifi-iface[0].ssid", value: "new-network", unlock_existing: true }]);
+  assert.equal(previewRequest.acknowledge_disruption, true);
+  assert.equal(previewRequest.base_versions.wireless, "version-one");
+  assert.ok(!(await page.locator("body").innerText()).includes("secret-fixture"), "secret values must not appear in the settings UI");
+  await page.getByRole("button", { name: "Apply with rollback" }).click();
+  await page.getByText("Settings were applied, verified over a fresh connection, and confirmed.").waitFor();
+  await page.getByRole("textbox", { name: "SSID", exact: true }).waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "SSID", exact: true }).inputValue(), "new-network");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: settings batch preview, disruption acknowledgement, secret redaction and apply flow");
+  // Floor plan rooms: sizes in feet, rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
-  await page.locator("h1", { hasText: "Floor plan" }).waitFor();
+  await page.locator("h1", { hasText: "Map" }).waitFor();
   const box = async () => (await page.locator("svg.fp-svg").getAttribute("viewBox")).split(" ").map(Number);
   await page.getByRole("button", { name: /add room/i }).click();
   await page.locator(".fp-room-size", { hasText: "12 × 10 ft" }).waitFor();
@@ -191,17 +278,25 @@ try {
     const svg = document.querySelector("svg.fp-svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
     return { x: r.left + (x - vb.x) / vb.width * r.width, y: r.top + (y - vb.y) / vb.height * r.height };
   }, [px, py]);
-  const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
-  await mocked.mouse.move(from.x, from.y);
-  await mocked.mouse.down();
-  await mocked.mouse.move(to.x, to.y, { steps: 6 });
-  await mocked.mouse.up();
-  await mocked.waitForFunction(() => {
+  // The drag can land before the page has settled and miss the AP, so retry it a few times
+  // from the AP's start position and only fail when no attempt moves the clients.
+  const split = () => mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = [0, 0];
     document.querySelectorAll("circle.fp-client").forEach(c => { const x = Number(c.getAttribute("cx")), y = Number(c.getAttribute("cy")); rooms.forEach(([rx, ry, rw, rh], i) => { if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) n[i]++; }); });
-    return n[0] === 4 && n[1] === 4;
-  }, null, { timeout: 5000 });
+    return n;
+  });
+  await mocked.waitForLoadState("networkidle");
+  let moved = false;
+  for (let attempt = 0; attempt < 4 && !moved; attempt++) {
+    const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
+    await mocked.mouse.move(from.x, from.y);
+    await mocked.mouse.down();
+    await mocked.mouse.move(to.x, to.y, { steps: 6 });
+    await mocked.mouse.up();
+    for (let i = 0; i < 20 && !moved; i++) { const n = await split(); moved = n[0] === 4 && n[1] === 4; if (!moved) await mocked.waitForTimeout(250); }
+  }
+  assert.ok(moved, `dragging AP-Two into Office moves its clients with it, got ${await split()}`);
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices

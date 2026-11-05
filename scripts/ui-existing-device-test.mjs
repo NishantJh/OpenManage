@@ -126,7 +126,21 @@ try {
   await page.getByRole("button", { name: "Cancel" }).click();
   console.log("PASS: a device that already has a key gets the replace-key form");
 
-  await page.locator("aside nav a", { hasText: "Configuration" }).click();
+  await page.locator("aside nav a", { hasText: "Wi-Fi & people" }).click();
+  // RADIUS sits in a collapsible "Advanced" block that opens by itself only while RADIUS is on.
+  // The block re-renders as RADIUS status loads, so retry opening it until the content shows.
+  const radiusContent = page.getByText(/Access points with a secret/).first();
+  for (let i = 0; i < 40 && !(await radiusContent.isVisible().catch(() => false)); i++) {
+    // Open the block in one DOM step, so a re-render between "look" and "click" cannot break it.
+    await page.evaluate(() => {
+      const d = document.querySelector("details.advanced-block");
+      if (d && !d.open) d.open = true;
+    }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
+  if (!(await radiusContent.isVisible().catch(() => false))) {
+    console.error("Wi-Fi page text: " + (await page.locator("main, body").first().innerText()).slice(0, 1500));
+  }
   await page.locator("table td", { hasText: name }).first().waitFor();
   console.log("PASS: the device appears with a RADIUS secret on the Wi-Fi sign-in page");
   assert.deepEqual(errors, [], "page errors: " + errors.join("; "));

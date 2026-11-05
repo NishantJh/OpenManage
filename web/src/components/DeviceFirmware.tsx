@@ -13,7 +13,9 @@ function List({title,items,empty,note}:{title:string;items:string[];empty:string
 
 // Firmware and package inventory of one device at a time. Reading it is read-only on
 // the device; operators and administrators can read it again, everyone can view it.
-export default function DeviceFirmware({devices,role,onChanged}:{devices:Device[];role:Role;onChanged:()=>void}){
+// "update" is the simple page: pick a device, pick a release, install. "advanced" shows what the
+// device has installed and the desired package set.
+export default function DeviceFirmware({view,devices,role,onChanged}:{view:"update"|"advanced";devices:Device[];role:Role;onChanged:()=>void}){
  const enrolled=devices.filter(d=>d.status!=="unknown");
  const [deviceId,setDeviceId]=useState(""),[inventory,setInventory]=useState<FirmwareInventory|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[showAll,setShowAll]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [settings,setSettings]=useState<FirmwareSettings|null>(null);
@@ -27,12 +29,17 @@ export default function DeviceFirmware({devices,role,onChanged}:{devices:Device[
  // The comparison with the official image needs the build server; without it the lists below
  // fall back to what the device's own image shows.
  const [stock,setStock]=useState<FirmwareStockDiff|null>(null),[stockError,setStockError]=useState("");
- useEffect(()=>{setStock(null);setStockError("");if(!inventory||!canRead||!settings?.build_server_enabled)return;const id=deviceId,invID=inventory.id;let live=true;apiJSON<FirmwareStockDiff>("/api/devices/"+id+"/firmware-stock-diff","GET",undefined,"Could not compare with the official image").then(d=>{if(live&&current.current===id&&d.inventory_id===invID)setStock(d)}).catch(e=>{if(live&&current.current===id)setStockError(e instanceof Error?e.message:"Could not compare with the official image")});return()=>{live=false}},[inventory?.id,deviceId,settings?.build_server_enabled,canRead]);
+ useEffect(()=>{setStock(null);setStockError("");if(view!=="advanced"||!inventory||!canRead||!settings?.build_server_enabled)return;const id=deviceId,invID=inventory.id;let live=true;apiJSON<FirmwareStockDiff>("/api/devices/"+id+"/firmware-stock-diff","GET",undefined,"Could not compare with the official image").then(d=>{if(live&&current.current===id&&d.inventory_id===invID)setStock(d)}).catch(e=>{if(live&&current.current===id)setStockError(e instanceof Error?e.message:"Could not compare with the official image")});return()=>{live=false}},[view,inventory?.id,deviceId,settings?.build_server_enabled,canRead]);
  const added=new Set(stock?.added??[]);
- return <div className="device-firmware"><div className="section-head"><div><h2>Firmware and packages</h2><p>What each device runs today. Reading it changes nothing on the device.</p></div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>{canRead&&<button className="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</button>}</div></div>
+ return <div className="device-firmware"><div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>{canRead&&<button className="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</button>}</div></div>
  {message&&<div className={message.tone+" backup-message"}>{message.text}</div>}
- {device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
+ {view==="advanced"&&device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
  {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>
+  {view==="update"?<>
+   <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {new Date(inventory!.captured_at).toLocaleString()}.</p>
+   {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
+   <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
+  </>:<>
   <div className="firmware-facts table-card">
    <div><small>RELEASE</small><b>OpenWrt {m.release}</b><span>{m.revision}</span></div>
    <div><small>DEVICE</small><b>{m.model||device?.model||"—"}</b><span>{m.board_name||"board name not reported"}</span></div>
@@ -45,7 +52,7 @@ export default function DeviceFirmware({devices,role,onChanged}:{devices:Device[
   {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
   {!m.rom_known&&<div className="notice">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</div>}
   {stock&&<p className="firmware-read">Compared with the official OpenWrt {stock.release} image for {stock.profile_title||stock.profile} ({stock.stock_count} default packages). Packages you installed and later removed do not appear.{stock.note?" "+stock.note:""}</p>}
-  {!stock&&canRead&&(stockError?<div className="notice">Could not compare with the official image: {stockError}</div>:!settings?.build_server_enabled&&<div className="notice">Turn on the build server in the upgrade plan below to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</div>)}
+  {!stock&&canRead&&(stockError?<div className="notice">Could not compare with the official image: {stockError}</div>:!settings?.build_server_enabled&&<div className="notice">Turn on the build server on the Updates tab to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</div>)}
   <div className="firmware-grid">
    {stock?<>
     <List title="Added to the stock image" items={stock.added} empty="None. The device has only what the official image has." note="add these to a new image"/>
@@ -57,8 +64,8 @@ export default function DeviceFirmware({devices,role,onChanged}:{devices:Device[
    <List title="Custom feeds" items={m.custom_feeds} empty="None." note="credentials hidden"/>
    <List title="Files kept on upgrade" items={m.keep_list} empty="Only the standard configuration files." note="/etc/sysupgrade.conf"/>
   </div>
-  <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
   <div className="table-card firmware-all"><div className="table-meta"><span>● &nbsp; All packages &nbsp; <b>{m.packages.length}</b></span><button className="secondary" onClick={()=>setShowAll(v=>!v)}>{showAll?"Hide":"Show"}</button></div>{showAll&&<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>VERSION</th><th></th></tr></thead><tbody>{m.packages.map(p=><tr key={p.name}><td>{p.name}</td><td><code>{p.version||"—"}</code></td><td>{added.has(p.name)&&<span className="drift-tag">ADDED</span>}{!stock&&p.user_installed&&<span className="drift-tag">YOURS</span>}{p.hold&&<span className="drift-tag">HELD</span>}</td></tr>)}</tbody></table></div>}</div>
+  </>}
  </>}
  </div>;
 }

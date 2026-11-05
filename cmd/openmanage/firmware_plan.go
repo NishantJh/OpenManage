@@ -186,13 +186,14 @@ func (c *buildServerClient) getJSON(ctx context.Context, rawURL string, out any)
 	if ok && time.Since(hit.at) < buildServerCacheTTL {
 		return json.Unmarshal(hit.body, out)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	// rawURL is built from the configured build-server base URL, not request input.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil) // #nosec G704
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "OpenManage")
-	resp, err := c.http.Do(req)
+	resp, err := c.http.Do(req) // #nosec G704 -- see above
 	if err != nil {
 		return errors.New("could not reach the build server")
 	}

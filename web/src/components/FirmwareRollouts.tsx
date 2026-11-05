@@ -47,19 +47,19 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
 
   async function loadRollouts(){
     try{
-      const data=await apiJSON<FirmwareRollout[]>("/api/firmware/rollouts","GET",undefined,"Could not load firmware rollouts");
+      const data=await apiJSON<FirmwareRollout[]>("/api/firmware/rollouts","GET",undefined,"Could not load update plans");
       setRollouts(data);
       setSelectedID(current=>current??data[0]?.id??null);
-    }catch(e){setError(e instanceof Error?e.message:"Could not load firmware rollouts")}
+    }catch(e){setError(e instanceof Error?e.message:"Could not load update plans")}
   }
   async function loadDetail(id:number){
     try{
       const [campaign,qualificationStatus]=await Promise.all([
-        apiJSON<FirmwareRollout>("/api/firmware/rollouts/"+id,"GET",undefined,"Could not load the rollout"),
+        apiJSON<FirmwareRollout>("/api/firmware/rollouts/"+id,"GET",undefined,"Could not load the update plan"),
         apiJSON<FirmwareRolloutQualificationStatus>("/api/firmware/rollouts/"+id+"/qualification-status","GET",undefined,"Could not load hardware qualification status"),
       ]);
       setDetail(campaign);setQualification(qualificationStatus);
-    }catch(e){setError(e instanceof Error?e.message:"Could not load the selected rollout")}
+    }catch(e){setError(e instanceof Error?e.message:"Could not load the selected update plan")}
   }
   useEffect(()=>{
     if(!canRead)return;
@@ -88,7 +88,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
     onChanged();
   }
   async function createDraft(){
-    if(!canaryID){setError("Select a canary device.");return}
+    if(!canaryID){setError("Choose which device to update first.");return}
     const selected=Object.entries(assignments).filter(([id])=>id!==canaryID);
     const highest=Math.max(0,...selected.map(([,batch])=>batch));
     const batches:string[][]=[];
@@ -100,42 +100,42 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
     const body={version,canary_device_id:canaryID,batches,max_concurrent_flashes:Number(maxConcurrent)};
     setBusy(true);setError("");setNotice("");
     try{
-      const created=await apiJSON<FirmwareRollout>("/api/firmware/rollouts","POST",body,"Could not create the rollout draft");
+      const created=await apiJSON<FirmwareRollout>("/api/firmware/rollouts","POST",body,"Could not create the update plan");
       setSelectedID(created.id);setDetail(created);setShowCreate(false);setAssignments({});
       try{
-        await apiJSON<FirmwareRollout>("/api/firmware/rollouts/"+created.id+"/preview","POST",undefined,"Could not preview the rollout");
-        await loadDetail(created.id);setNotice("Draft created and previewed. Review the immutable plans and physical qualification gate before starting.");
-      }catch(e){setError(e instanceof Error?e.message:"Could not preview the rollout");await loadDetail(created.id)}
+        await apiJSON<FirmwareRollout>("/api/firmware/rollouts/"+created.id+"/preview","POST",undefined,"Could not check the plan");
+        await loadDetail(created.id);setNotice("Plan created and checked. Look it over before you start.");
+      }catch(e){setError(e instanceof Error?e.message:"Could not check the plan");await loadDetail(created.id)}
       await loadRollouts();onChanged();
-    }catch(e){setError(e instanceof Error?e.message:"Could not create the rollout draft")}
+    }catch(e){setError(e instanceof Error?e.message:"Could not create the update plan")}
     finally{setBusy(false)}
   }
   async function action(path:string,body?:unknown,success?:string){
     if(!detail)return;
     setBusy(true);setError("");setNotice("");
     try{
-      await apiJSON("/api/firmware/rollouts/"+detail.id+path,"POST",body,"Rollout action failed");
+      await apiJSON("/api/firmware/rollouts/"+detail.id+path,"POST",body,"Update plan action failed");
       await refresh(detail.id);
       if(success)setNotice(success);
-    }catch(e){setError(e instanceof Error?e.message:"Rollout action failed");await loadDetail(detail.id)}
+    }catch(e){setError(e instanceof Error?e.message:"Update plan action failed");await loadDetail(detail.id)}
     finally{setBusy(false)}
   }
   async function prepareDevice(deviceID:string){
     if(!detail)return;
     setBusy(true);setError("");setNotice("");
     try{
-      await apiJSON("/api/firmware/rollouts/"+detail.id+"/devices/"+deviceID+"/prepare","POST",undefined,"Could not prepare the rollout device");
+      await apiJSON("/api/firmware/rollouts/"+detail.id+"/devices/"+deviceID+"/prepare","POST",undefined,"Could not get the device ready");
       await refresh(detail.id);setNotice("Device preparation started. The existing upgrade job will show progress and the individual flash confirmation.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not prepare the rollout device");await loadDetail(detail.id)}
+    }catch(e){setError(e instanceof Error?e.message:"Could not get the device ready");await loadDetail(detail.id)}
     finally{setBusy(false)}
   }
   async function recordQualification(){
-    if(!detail||!qualificationDraft.evidence_reference.trim()){setError("An evidence reference is required.");return}
+    if(!detail||!qualificationDraft.evidence_reference.trim()){setError("Say where the proof is.");return}
     setBusy(true);setError("");setNotice("");
     try{
-      await apiJSON<FirmwareHardwareQualification>("/api/firmware/hardware-qualifications","POST",qualificationDraft,"Could not record hardware qualification");
-      await loadDetail(detail.id);onChanged();setNotice("Qualification record saved. The campaign gate has been recalculated.");
-    }catch(e){setError(e instanceof Error?e.message:"Could not record hardware qualification")}
+      await apiJSON<FirmwareHardwareQualification>("/api/firmware/hardware-qualifications","POST",qualificationDraft,"Could not save the test record");
+      await loadDetail(detail.id);onChanged();setNotice("Test record saved.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not save the test record")}
     finally{setBusy(false)}
   }
   const selected=detail;
@@ -144,65 +144,65 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
   const canPause=Boolean(canAdmin&&selected&&activeStatuses.includes(selected.status));
   const canCancel=Boolean(canAdmin&&selected&&!selected.devices.some(d=>d.upgrade_id)&&selected.status!=="complete"&&selected.status!=="cancelled");
   const canPreview=Boolean(canAdmin&&selected?.status==="draft");
-  const currentBatchLabel=selected?.current_batch===0?"Canary":"Batch "+(selected?.current_batch??0);
+  const currentBatchLabel=selected?.current_batch===0?"First device":"Group "+(selected?.current_batch??0);
 
   if(!canRead)return null;
   return <section className="firmware-rollouts">
-    <div className="section-head"><div><h2>Fleet firmware rollouts</h2><p>Canary-first campaigns with physical qualification gates, immutable plans and bounded flash concurrency.</p></div><div className="tools">{canAdmin&&<button className="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close draft":"Create rollout draft"}</button>}<button className="secondary" disabled={loading||busy} onClick={()=>void refresh()}>Refresh</button></div></div>
+    <div className="section-head"><div><h2>Update several devices</h2><p>Update one device first. If it works, update the rest in small groups. Nothing starts until you say so.</p></div><div className="tools">{canAdmin&&<button className="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close":"New update plan"}</button>}<button className="secondary" disabled={loading||busy} onClick={()=>void refresh()}>Refresh</button></div></div>
     {error&&<div className="error backup-message">{error}</div>}
     {notice&&<div className="notice backup-message">{notice}</div>}
     {showCreate&&canAdmin&&<div className="table-card rollout-create">
-      <div className="table-meta"><span>● &nbsp; New rollout draft</span><span>No device changes occur during draft creation or preview.</span></div>
+      <div className="table-meta"><span>● &nbsp; New update plan</span><span>Making a plan does not change any device.</span></div>
       <div className="rollout-form-grid">
         <label>Target release<select className="secondary" value={version} onChange={e=>setVersion(e.target.value)}>{releases.filter(stableRelease).map(r=><option key={r.version} value={r.version}>{r.version} · {r.branch}</option>)}</select></label>
-        <label>Canary device<select className="secondary" value={canaryID} onChange={e=>setCanaryID(e.target.value)}><option value="">Select canary</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.firmware||"release unknown"}</option>)}</select></label>
-        <label>Maximum concurrent flashes<select className="secondary" value={maxConcurrent} onChange={e=>setMaxConcurrent(e.target.value)}><option value="1">1 device</option><option value="2">2 devices (maximum)</option></select></label>
+        <label>Update this device first<select className="secondary" value={canaryID} onChange={e=>setCanaryID(e.target.value)}><option value="">Choose a device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.firmware||"release unknown"}</option>)}</select></label>
+        <label>Devices updated at the same time<select className="secondary" value={maxConcurrent} onChange={e=>setMaxConcurrent(e.target.value)}><option value="1">1 device</option><option value="2">2 devices (maximum)</option></select></label>
       </div>
-      <p className="firmware-read">Select additional devices and assign consecutive batches. The canary is always batch 0 and is the only device eligible for the first flash.</p>
+      <p className="firmware-read">Tick the other devices and put them in groups. The first device is updated alone, before any group.</p>
       <div className="rollout-device-select">
         {enrolled.filter(d=>d.id!==canaryID).map(d=><div className="rollout-device-row" key={d.id}>
           <label><input type="checkbox" checked={assignments[d.id]!==undefined} onChange={e=>setAssignments(old=>{const next={...old};if(e.target.checked)next[d.id]=1;else delete next[d.id];return next})}/><span><b>{d.name}</b><small>{d.model||"Model unknown"} · {d.firmware||"Release unknown"} · {d.status}</small></span></label>
           {assignments[d.id]!==undefined&&<select className="secondary" aria-label={"Batch for "+d.name} value={assignments[d.id]} onChange={e=>setAssignments(old=>({...old,[d.id]:Number(e.target.value)}))}>{[1,2,3,4].map(n=><option key={n} value={n}>Batch {n}</option>)}</select>}
         </div>)}
-        {!enrolled.length&&<p className="empty-line">Enroll devices before creating a rollout.</p>}
+        {!enrolled.length&&<p className="empty-line">Add devices before making an update plan.</p>}
       </div>
-      <div className="snapshot-controls"><button className="primary" disabled={busy||!version||!canaryID||!enrolled.length} onClick={()=>void createDraft()}>{busy?"Creating…":"Create and preview draft"}</button></div>
+      <div className="snapshot-controls"><button className="primary" disabled={busy||!version||!canaryID||!enrolled.length} onClick={()=>void createDraft()}>{busy?"Creating…":"Create plan"}</button></div>
     </div>}
     <div className="rollout-layout">
       <div className="table-card rollout-list">
-        <div className="table-meta"><span>● &nbsp; Campaigns &nbsp; <b>{rollouts.length}</b></span></div>
-        {loading?<p className="empty-line">Loading campaigns…</p>:rollouts.length===0?<p className="empty-line">No fleet rollouts yet.</p>:rollouts.map(r=><button key={r.id} className={"rollout-list-item"+(selectedID===r.id?" selected":"")} onClick={()=>setSelectedID(r.id)}>
+        <div className="table-meta"><span>● &nbsp; Update plans &nbsp; <b>{rollouts.length}</b></span></div>
+        {loading?<p className="empty-line">Loading update plans…</p>:rollouts.length===0?<p className="empty-line">No update plans yet.</p>:rollouts.map(r=><button key={r.id} className={"rollout-list-item"+(selectedID===r.id?" selected":"")} onClick={()=>setSelectedID(r.id)}>
           <span><b>#{r.id} · OpenWrt {r.version}</b><small>{r.devices.length} devices · {r.created_at?new Date(r.created_at).toLocaleDateString():""}</small></span><strong className={"rollout-status status-"+r.status}>{r.status.replaceAll("_"," ")}</strong>
         </button>)}
       </div>
       <div className="rollout-detail">
-        {!selected&&<div className="table-card"><p className="empty-line">Select a campaign or create a rollout draft.</p></div>}
+        {!selected&&<div className="table-card"><p className="empty-line">Choose an update plan or make a new one.</p></div>}
         {selected&&<>
           <div className="table-card rollout-overview">
-            <div className="table-meta"><span>● &nbsp; Campaign #{selected.id} · OpenWrt {selected.version}</span><strong className={"rollout-status status-"+selected.status}>{selected.status.replaceAll("_"," ")}</strong></div>
-            <div className="rollout-facts"><div><small>ACTIVE STAGE</small><b>{currentBatchLabel}</b></div><div><small>FLASH CONCURRENCY</small><b>{selected.max_concurrent_flashes} maximum</b></div><div><small>DEVICES</small><b>{selected.devices.length}</b></div><div><small>CANARY</small><b>{selected.devices.find(d=>d.device_id===selected.canary_device_id)?.device_name??selected.canary_device_id}</b></div></div>
+            <div className="table-meta"><span>● &nbsp; Update plan #{selected.id} · OpenWrt {selected.version}</span><strong className={"rollout-status status-"+selected.status}>{selected.status.replaceAll("_"," ")}</strong></div>
+            <div className="rollout-facts"><div><small>CURRENT STEP</small><b>{currentBatchLabel}</b></div><div><small>AT THE SAME TIME</small><b>up to {selected.max_concurrent_flashes}</b></div><div><small>DEVICES</small><b>{selected.devices.length}</b></div><div><small>UPDATED FIRST</small><b>{selected.devices.find(d=>d.device_id===selected.canary_device_id)?.device_name??selected.canary_device_id}</b></div></div>
             {selected.pause_reason&&<div className="warning backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Inspect the linked device job and use the documented physical recovery path if verification is inconclusive.</p></div>}
             <div className="snapshot-controls">
-              {canPreview&&<button className="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Rollout preview saved.")}>Preview plans</button>}
-              {canStart&&<button className="primary danger" disabled={busy} onClick={()=>void action("/start",undefined,"Canary gate opened. Prepare only the canary first.")}>Start campaign</button>}
-              {canAdvance&&<button className="primary" disabled={busy} onClick={()=>void action("/advance",undefined,"Next batch released.")}>Release next batch</button>}
-              {canPause&&<button className="secondary" disabled={busy} onClick={()=>void action("/pause",{reason:pauseReason})}>Pause campaign</button>}
-              {canCancel&&<button className="secondary" disabled={busy} onClick={()=>void action("/cancel",undefined,"Campaign cancelled before device execution.")}>Cancel campaign</button>}
+              {canPreview&&<button className="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Plan checked.")}>Check plan</button>}
+              {canStart&&<button className="primary danger" disabled={busy} onClick={()=>void action("/start",undefined,"Plan started. Get the first device ready.")}>Start plan</button>}
+              {canAdvance&&<button className="primary" disabled={busy} onClick={()=>void action("/advance",undefined,"Next group is ready.")}>Continue with next group</button>}
+              {canPause&&<button className="secondary" disabled={busy} onClick={()=>void action("/pause",{reason:pauseReason})}>Pause plan</button>}
+              {canCancel&&<button className="secondary" disabled={busy} onClick={()=>void action("/cancel",undefined,"Plan cancelled. No device was changed.")}>Cancel plan</button>}
             </div>
             {canPause&&<label className="rollout-pause-reason">Pause reason<input value={pauseReason} maxLength={500} onChange={e=>setPauseReason(e.target.value)}/></label>}
-            {selected.status==="previewed"&&qualification&&!qualification.qualified&&<p className="empty-line">Campaign cannot start until every hardware/release group has current physical qualification evidence.</p>}
+            {selected.status==="previewed"&&qualification&&!qualification.qualified&&<p className="empty-line">This plan cannot start until each kind of device has been tried on this hardware.</p>}
           </div>
           {selected.status!=="draft"&&<div className="table-card rollout-qualification">
-            <div className="table-meta"><span>● &nbsp; Physical hardware qualification</span><b>{qualification?.qualified?"QUALIFIED":"GATE NOT MET"}</b></div>
-            {qualification&&<p>{qualification.matched.length} of {qualification.required_hardware} required hardware/release groups matched.</p>}
+            <div className="table-meta"><span>● &nbsp; Tried on this hardware</span><b>{qualification?.qualified?"TRIED":"NOT YET TRIED"}</b></div>
+            {qualification&&<p>{qualification.matched.length} of {qualification.required_hardware} kinds of device already tried.</p>}
             {qualification?.matched.map(q=><div className="rollout-qualification-row" key={q.id}><b>{q.board_name} · {q.model}</b><span>{q.source_release} → {q.target_release}</span><small>Tested {q.tested_on} · recovery: {q.recovery_method} · evidence: {q.evidence_reference}</small></div>)}
             {qualification?.missing.map((gap,i)=><div className="rollout-qualification-row missing" key={gap.board_name+"|"+gap.model+"|"+gap.source_release}>
-              <b>Missing qualification · {gap.board_name} · {gap.model}</b><span>{gap.source_release} → {gap.target_release}</span><small>{gap.device_ids.length} device(s): {gap.device_ids.map(id=>selected.devices.find(d=>d.device_id===id)?.device_name??short(id)).join(", ")}</small>
-              {canAdmin&&<button className="secondary" onClick={()=>setGapIndex(i)}>Record evidence for this group</button>}
+              <b>Not tried yet · {gap.board_name} · {gap.model}</b><span>{gap.source_release} → {gap.target_release}</span><small>{gap.device_ids.length} device(s): {gap.device_ids.map(id=>selected.devices.find(d=>d.device_id===id)?.device_name??short(id)).join(", ")}</small>
+              {canAdmin&&<button className="secondary" onClick={()=>setGapIndex(i)}>Mark as tested</button>}
             </div>)}
             {canAdmin&&qualification?.missing[gapIndex]&&<div className="rollout-qualification-form">
-              <h3>Record physical qualification</h3>
-              <p>Record only tests actually completed on the matching physical hardware. The record is immutable and must include an evidence reference.</p>
+              <h3>Mark as tested</h3>
+              <p>Only record a test you really did on this exact device. The record cannot be edited later and needs a note of where the proof is.</p>
               <div className="rollout-form-grid">
                 <label>Board<input value={qualificationDraft.board_name} readOnly/></label>
                 <label>Model<input value={qualificationDraft.model} readOnly/></label>
@@ -215,22 +215,22 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
               </div>
               <label className="check-row"><input type="checkbox" checked={qualificationDraft.physical_hardware} onChange={e=>updateDraft("physical_hardware",e.target.checked)}/> I tested this exact board/model on physical hardware.</label>
               <div className="rollout-checks"><b>Required upgrade checks</b>{requiredChecks.map(([key,label])=><label className="check-row" key={key}><input type="checkbox" checked={qualificationDraft.upgrade_checks.includes(key)} onChange={e=>updateDraft("upgrade_checks",e.target.checked?[...qualificationDraft.upgrade_checks,key]:qualificationDraft.upgrade_checks.filter(x=>x!==key))}/>{label}</label>)}</div>
-              <label>Evidence reference<input value={qualificationDraft.evidence_reference} onChange={e=>updateDraft("evidence_reference",e.target.value)} placeholder="Lab run, ticket, report or test record"/></label>
+              <label>Where is the proof?<input value={qualificationDraft.evidence_reference} onChange={e=>updateDraft("evidence_reference",e.target.value)} placeholder="Lab run, ticket, report or test record"/></label>
               <label>Notes<textarea value={qualificationDraft.notes} onChange={e=>updateDraft("notes",e.target.value)} rows={2}/></label>
-              <div className="snapshot-controls"><button className="primary" disabled={busy||!qualificationDraft.evidence_reference.trim()} onClick={()=>void recordQualification()}>Save qualification record</button></div>
+              <div className="snapshot-controls"><button className="primary" disabled={busy||!qualificationDraft.evidence_reference.trim()} onClick={()=>void recordQualification()}>Save test record</button></div>
             </div>}
           </div>}
           <div className="table-card rollout-members">
-            <div className="table-meta"><span>● &nbsp; Device sequence</span><span>Current stage: {currentBatchLabel}</span></div>
+            <div className="table-meta"><span>● &nbsp; Order of devices</span><span>Now: {currentBatchLabel}</span></div>
             {selected.devices.map(member=><article className={"rollout-member"+(member.batch_number===selected.current_batch?" current":"")} key={member.device_id}>
               <div className="rollout-member-head">
                 <div><b>{member.device_name}</b><small>{member.model} · {member.current_release} → {selected.version} · {member.board_name} / {member.target}</small></div>
-                <div><span className="rollout-batch">{member.batch_number===0?"CANARY":"BATCH "+member.batch_number}</span><strong className={"rollout-status status-"+member.status}>{member.status.replaceAll("_"," ")}</strong></div>
+                <div><span className="rollout-batch">{member.batch_number===0?"FIRST":"GROUP "+member.batch_number}</span><strong className={"rollout-status status-"+member.status}>{member.status.replaceAll("_"," ")}</strong></div>
               </div>
-              {member.plan&&<div className="rollout-plan-summary"><span>Plan SHA-256 <code>{short(member.plan_digest??"")}</code></span><span>Inventory <code>{short(member.inventory_digest)}</code></span><span>Desired set revision <b>{member.desired_package_set_revision}</b></span><span>{member.plan.packages.length} package entries · {member.plan.warnings.length} warnings · {member.plan.blockers.length} blockers</span></div>}
+              {member.plan&&<div className="rollout-plan-summary"><span>Plan fingerprint <code>{short(member.plan_digest??"")}</code></span><span>Inventory <code>{short(member.inventory_digest)}</code></span><span>Package list version <b>{member.desired_package_set_revision}</b></span><span>{member.plan.packages.length} package entries · {member.plan.warnings.length} warnings · {member.plan.blockers.length} blockers</span></div>}
               {member.plan?.blockers.map(item=><p className="error" key={item}>{item}</p>)}
               {member.plan?.warnings.map(item=><p className="warning" key={item}>{item}</p>)}
-              {canAdmin&&member.status==="queued"&&member.batch_number===selected.current_batch&&((member.batch_number===0&&selected.status==="awaiting_canary")||(member.batch_number>0&&selected.status==="batch_running"))&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void prepareDevice(member.device_id)}>Prepare {member.device_name}</button></div>}
+              {canAdmin&&member.status==="queued"&&member.batch_number===selected.current_batch&&((member.batch_number===0&&selected.status==="awaiting_canary")||(member.batch_number>0&&selected.status==="batch_running"))&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void prepareDevice(member.device_id)}>Get {member.device_name} ready</button></div>}
               {member.upgrade_id!==undefined&&member.upgrade_id!==null&&<UpgradeJob deviceId={member.device_id} deviceName={member.device_name} version={selected.version} role={role} plan={member.plan??emptyPlan} campaignMode upgradeId={member.upgrade_id} campaignActive={activeStatuses.includes(selected.status)}/>}
             </article>)}
           </div>

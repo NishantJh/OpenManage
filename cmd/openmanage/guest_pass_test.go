@@ -1,0 +1,53 @@
+package main
+
+import "testing"
+
+func guestPassCfg(extra map[string]string) uciConfig {
+	cfg := uciConfig{
+		"network.guest": "interface",
+		"wireless.g1":   "wifi-iface", "wireless.g1.mode": "ap", "wireless.g1.network": "guest",
+		"wireless.g1.ssid": "Guests", "wireless.g1.encryption": "sae-mixed", "wireless.g1.key": "x", "wireless.g1.ieee80211w": "1",
+	}
+	for k, v := range extra {
+		cfg[k] = v
+	}
+	return cfg
+}
+
+func TestGuestPassPlansSwitch(t *testing.T) {
+	n := guestPassNetworks(guestPassCfg(nil))
+	if len(n) != 1 || !n[0].Available || n[0].Enabled {
+		t.Fatalf("unexpected: %+v", n)
+	}
+	if n[0].File != "/etc/hostapd/om-guest.psk" || len(n[0].Changes) != 3 {
+		t.Fatalf("file/changes: %+v", n[0])
+	}
+	for _, c := range n[0].Changes {
+		if c.Option == "key" || c.Option == "ssid" {
+			t.Fatalf("SSID or key must never change: %+v", c)
+		}
+	}
+}
+
+func TestGuestPassAlreadyEnabled(t *testing.T) {
+	n := guestPassNetworks(guestPassCfg(map[string]string{
+		"wireless.g1.encryption": "psk2", "wireless.g1.ieee80211w": "0", "wireless.g1.wpa_psk_file": "/etc/hostapd/om-guest.psk"}))
+	if !n[0].Available || !n[0].Enabled || len(n[0].Changes) != 0 {
+		t.Fatalf("unexpected: %+v", n[0])
+	}
+}
+
+func TestGuestPassUnavailable(t *testing.T) {
+	cases := map[string]map[string]string{
+		"open":     {"wireless.g1.encryption": "none"},
+		"sae only": {"wireless.g1.encryption": "sae"},
+		"no key":   {"wireless.g1.key": ""},
+		"bad file": {"wireless.g1.wpa_psk_file": "/root/x"},
+	}
+	for name, extra := range cases {
+		n := guestPassNetworks(guestPassCfg(extra))
+		if len(n) != 1 || n[0].Available || n[0].Reason == "" || len(n[0].Changes) != 0 {
+			t.Errorf("%s: %+v", name, n)
+		}
+	}
+}

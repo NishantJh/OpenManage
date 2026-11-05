@@ -94,10 +94,24 @@ var (
 		`read -r p && ubus call session destroy "$p"`)
 	// opUCIGet is a read, but takes its option name on stdin like the writes do.
 	opUCIGet = ubusWriteOperation("uci_get", "Read value", `read -r p && ubus call uci get "$p"`)
+	// The DHCP reservation workflow (dhcp_reservations.go) adds a named section, deletes one,
+	// and reads the host list. They are write-class like the rest: parameters on stdin only.
+	opUCIAdd           = ubusWriteOperation("uci_add", "Stage new section", `read -r p && ubus call uci add "$p"`)
+	opUCIDelete        = ubusWriteOperation("uci_delete", "Stage section removal", `read -r p && ubus call uci delete "$p"`)
+	opUCIGetInterfaces = func() operation {
+		op := ubusWriteOperation("uci_get_interfaces", "Read network interfaces", `read -r p && ubus call uci get "$p"`)
+		op.OutputLimit = dhcpHostsOutputLimit
+		return op
+	}()
+	opUCIGetHosts = func() operation {
+		op := ubusWriteOperation("uci_get_hosts", "Read DHCP reservations", `read -r p && ubus call uci get "$p"`)
+		op.OutputLimit = dhcpHostsOutputLimit
+		return op
+	}()
 )
 
 // changeOperations lists every operation the workflow can run, for role checks.
-var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet}
+var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet, opUCIAdd, opUCIDelete, opUCIGetHosts, opUCIGetInterfaces}
 
 type configChangeRecord struct {
 	ID         int64      `json:"id"`
@@ -118,7 +132,13 @@ const configChangeColumns = `id, device_id::text, setting, old_value, new_value,
 func scanConfigChange(row pgx.Row, c *configChangeRecord) error {
 	err := row.Scan(&c.ID, &c.DeviceID, &c.Setting, &c.OldValue, &c.NewValue, &c.Status, &c.Detail, &c.CreatedAt, &c.FinishedAt)
 	if err == nil {
-		c.Label = writableSettings[c.Setting].Label
+		if c.Setting == configBatchSetting {
+			c.Label = "Settings batch"
+		} else if c.Setting == dhcpReservationSetting {
+			c.Label = "DHCP reservation"
+		} else {
+			c.Label = writableSettings[c.Setting].Label
+		}
 		c.ExpiresAt = c.CreatedAt.Add(changePreviewTTL)
 	}
 	return err

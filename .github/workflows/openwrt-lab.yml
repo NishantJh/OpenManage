@@ -1,8 +1,20 @@
 name: OpenWrt lab
 # Opt-in: runs enrollment, health checks and monitoring against a disposable OpenWrt
 # rootfs container. Runs only from main on the dedicated Ubuntu self-hosted runner.
+# Manual runs default to the fast "essential" suite; the weekly schedule runs "full".
 on:
   workflow_dispatch:
+    inputs:
+      openwrt_image:
+        description: OpenWrt rootfs image for the lab container (24.10 uses opkg, 25.12 uses apk)
+        default: "openwrt/rootfs:x86-64-25.12.6"
+      suite:
+        description: essential (fast, default) or full (adds firmware, backups/restore, RADIUS and browser checks)
+        type: choice
+        options:
+          - essential
+          - full
+        default: essential
   schedule:
     - cron: "17 4 * * 1"
 permissions:
@@ -22,7 +34,45 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # A cancelled run can be killed before the lab script's EXIT trap removes its stack,
+      # leaving the app port held; clear leftovers before and after every run.
+      - name: Remove stale lab stacks
+        run: bash scripts/lab-cleanup-stale.sh
+      # The input is untrusted text: it reaches the shell only through an environment
+      # variable, and only after matching a strict image-name pattern. Scheduled runs have
+      # no input and use the default.
+      - name: Validate the OpenWrt image
+        env:
+          INPUT_IMAGE: ${{ inputs.openwrt_image }}
+        run: |
+          image="${INPUT_IMAGE:-openwrt/rootfs:x86-64-25.12.6}"
+          if [[ ! "$image" =~ ^openwrt/rootfs:x86-64-[0-9A-Za-z._-]{1,40}$ ]]; then
+            echo "::error::openwrt_image must look like openwrt/rootfs:x86-64-<tag>"
+            exit 1
+          fi
+          echo "OPENWRT_IMAGE=$image" >> "$GITHUB_ENV"
+      # Same handling for the suite: untrusted input goes through an environment variable and
+      # a strict pattern. Scheduled runs have no input and always run the full suite.
+      - name: Select the lab suite
+        env:
+          INPUT_SUITE: ${{ inputs.suite }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          suite="${INPUT_SUITE:-essential}"
+          if [[ "$EVENT_NAME" == schedule ]]; then suite=full; fi
+          if [[ ! "$suite" =~ ^(essential|full)$ ]]; then
+            echo "::error::suite must be essential or full"
+            exit 1
+          fi
+          echo "OPENMANAGE_LAB_SUITE=$suite" >> "$GITHUB_ENV"
       - name: Run OpenWrt lab test
         env:
+          # Only the full suite uses the browser checks; the script ignores this otherwise.
           OPENMANAGE_LAB_BROWSER: "1"
         run: bash scripts/openwrt-lab-test.sh
+      - name: Remove lab stacks after the run
+        if: always()
+        run: bash scripts/lab-cleanup-stale.sh

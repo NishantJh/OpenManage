@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   validate:
-    # Never run untrusted pull-request code on the self-hosted WSL2 runner.
-    runs-on: ubuntu-latest
+    # Private repo, PRs only from the owner: use any openmanage-ci runner when CI_RUNNER is set.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -25,7 +25,7 @@ jobs:
           POSTGRES_PASSWORD: ci-only-not-a-secret
           POSTGRES_DB: openmanage_test
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd "pg_isready -U openmanage -d openmanage_test"
           --health-interval 5s
@@ -33,14 +33,35 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      # Docs-only pull requests skip the build, tests and smoke test to save hosted-runner
+      # minutes. The job itself still runs and reports, so a required "validate" check is
+      # never left pending. Manual runs always validate everything.
+      - name: Detect docs-only change
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          printf 'Changed files:\n%s\n' "$changed"
+          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '(^docs/|\.md$)'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Only documentation changed; skipping build, tests and smoke test."
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-go@v7
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           go-version: "1.27.3"
           cache: false
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version: "24"
       - name: Check Go formatting
+        if: steps.scope.outputs.docs_only != 'true'
         shell: bash
         run: |
           mapfile -t files < <(find cmd -name '*.go' -type f)
@@ -52,33 +73,42 @@ jobs:
             exit 1
           fi
       - name: Build frontend
+        if: steps.scope.outputs.docs_only != 'true'
         working-directory: web
         run: |
           npm ci --no-audit --no-fund
           npm run build
       - name: Prepare embedded assets
+        if: steps.scope.outputs.docs_only != 'true'
         run: mkdir -p cmd/openmanage/web/dist && cp -a web/dist/. cmd/openmanage/web/dist/
       - name: Vet Go package
+        if: steps.scope.outputs.docs_only != 'true'
         run: go vet ./...
       - name: Staticcheck
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           "$(go env GOPATH)/bin/staticcheck" ./...
       - name: Verify dependency metadata
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           go mod tidy -diff
           git diff --exit-code -- go.mod go.sum web/package.json web/package-lock.json
       - name: Test Go package
+        if: steps.scope.outputs.docs_only != 'true'
         env:
-          OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:5432/openmanage_test?sslmode=disable
+          OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports[5432] }}/openmanage_test?sslmode=disable
         run: go test -race ./...
       - name: Validate Compose configuration
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           POSTGRES_PASSWORD: ci-only-not-a-secret
           OPENMANAGE_ADMIN_PASSWORD: ci-only-not-a-secret-password
         run: docker compose config --quiet
       - name: Build Docker image
+        if: steps.scope.outputs.docs_only != 'true'
         run: docker build -t openmanage:pr .
 
       - name: Run disposable end-to-end smoke test
+        if: steps.scope.outputs.docs_only != 'true'
         run: bash scripts/smoke-test.sh

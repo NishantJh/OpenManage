@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { Rocket } from "lucide-react";
+import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
 import type { FirmwarePlan, FirmwareUpgrade, Role } from "../types";
 
 const open=(s:string)=>s==="preparing"||s==="ready"||s==="flashing"||s==="verifying";
 const mib=(b:number)=>(b/1024/1024).toFixed(1)+" MiB";
-const label:Record<string,string>={preparing:"PREPARING",ready:"READY TO FLASH",stopped:"STOPPED",flashing:"FLASHING",verifying:"CHECKING THE DEVICE",done:"DONE",done_with_warnings:"DONE, NEEDS A LOOK",needs_attention:"NEEDS ATTENTION"};
+const label:Record<string,string>={preparing:"GETTING READY",ready:"READY TO INSTALL",stopped:"STOPPED",flashing:"INSTALLING",verifying:"CHECKING THE DEVICE",done:"DONE",done_with_warnings:"DONE, NEEDS A LOOK",needs_attention:"NEEDS ATTENTION"};
 const checkTag:Record<string,string>={ok:"OK",warning:"CHECK",failed:"FAILED"};
+
+// Where this device is in the three plain steps: choose, get ready, update.
+function Steps({status,sameVersion}:{status:string|null;sameVersion:boolean}){
+ // Only a clean "done" counts as finished. Anything unclear stays on the current step.
+ const live=status==="ready"||status==="flashing"||status==="verifying",fresh=status===null||status==="stopped"||status==="preparing"||!sameVersion;
+ const at=fresh&&!live?2:live?3:status==="done"?4:3,warn=!fresh&&(status==="needs_attention"||status==="done_with_warnings");
+ const items=[{n:1,t:"Choose",d:"Pick the release above",i:<ListChecks size={16}/>},{n:2,t:"Get ready",d:"Build, back up, copy to the device",i:<Download size={16}/>},{n:3,t:"Update",d:warn?"Needs a look: see the result below":"Install and restart the device",i:warn?<AlertTriangle size={16}/>:<Rocket size={16}/>}];
+ return <ol className="update-steps" aria-label="Update steps">{items.map(x=>{const state=x.n<at?"done":x.n===at?"current":"todo";return <li key={x.n} className={"update-step "+state+(warn&&x.n===3?" warn":"")} aria-current={state==="current"?"step":undefined}><span className="update-step-icon">{state==="done"?<Check size={16}/>:x.i}</span><span><b>{x.n}. {x.t}</b><small>{x.d}</small></span></li>})}</ol>;
+}
 
 // Prepares, flashes and verifies one firmware upgrade. Preparing changes nothing on the
 // device beyond one staged file; the flash only starts when an administrator types the
@@ -23,7 +32,8 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,campai
  const allSeen=jobWarnings.every(w=>seen.includes(w)),nameOk=typed===deviceName;
  const unacked=job!==null&&(job.status==="done"||job.status==="done_with_warnings"||job.status==="needs_attention")&&!job.acknowledged_at;
  const checks=job?.result??[];
- return <div className="upgrade-job"><div className="section-head"><div><h2>{campaignMode?"Campaign device upgrade":"Upgrade this device"}</h2><p>Preparing builds the image, takes a backup and stages the image on the device. Nothing is flashed until you confirm.</p></div></div>
+ return <div className="upgrade-job"><div className="section-head"><div><h2>{campaignMode?"Update one device":"Update this device"}</h2><p>Getting ready builds the new software, takes a backup and copies it to the device. Nothing is installed until you confirm.</p></div></div>
+ {!campaignMode&&<Steps status={job?job.status:null} sameVersion={!job||job.version===version}/>}
  {error&&<div className="error backup-message">{error}</div>}
  {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; OpenWrt {job.version} &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{new Date(job.finished_at).toLocaleString()}</span>}</div>
   <div className="upgrade-body">
@@ -33,17 +43,17 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,campai
     <p>Image <code>{job.image_name}</code> · {mib(job.image_size)} · SHA-256 <code>{job.image_sha256.slice(0,16)}…</code></p>
     <p>A backup was taken and is kept until you acknowledge the result.{job.expires_at&&" The staged image expires at "+new Date(job.expires_at).toLocaleTimeString()+"."}</p>
     {jobWarnings.length>0&&<div className="warning plan-warnings">{jobWarnings.map(w=><label key={w} className="check-row"><input type="checkbox" checked={seen.includes(w)} onChange={e=>setSeen(s=>e.target.checked?[...s,w]:s.filter(x=>x!==w))}/> {w}</label>)}</div>}
-    {canFlash?<div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/><button className="primary danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen},"Could not start the flash")}><Rocket size={15}/> Flash and restart {deviceName}</button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"Campaign is paused; flash confirmation is disabled.":"Only an administrator can flash."}</p>}
-    {role==="admin"&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel staged upgrade</button></div>}
+    {canFlash?<div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/><button className="primary danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen},"Could not start the update")}><Rocket size={15}/> Update {deviceName}</button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
+    {role==="admin"&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel update</button></div>}
    </>}
-   {job.status==="stopped"&&<p>{job.detail||"Stopped."} Nothing was flashed.</p>}
+   {job.status==="stopped"&&<p>{job.detail||"Stopped."} Nothing was installed.</p>}
    {(job.status==="done"||job.status==="done_with_warnings"||job.status==="needs_attention")&&<>
     <p>{job.detail}</p>
     {checks.length>0&&<ul className="check-list">{checks.map(c=><li key={c.name}><span className={"drift-tag check-"+c.status}>{checkTag[c.status]??c.status}</span> <b>{c.name}</b> {c.detail}</li>)}</ul>}
-    {unacked&&canAcknowledge&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/acknowledge",undefined,"Could not acknowledge")}>Acknowledge result</button></div>}
+    {unacked&&canAcknowledge&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/acknowledge",undefined,"Could not acknowledge")}>Got it</button></div>}
    </>}
    {job.status==="preparing"&&canPrepare&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel</button></div>}
   </div></div>}
- {!campaignMode&&!active&&!unacked&&(canPrepare?<div className="snapshot-controls"><button className="primary" disabled={busy||plan.blockers.length>0} onClick={()=>void call("",{version},"Could not start preparing")}>{busy?"Starting…":"Prepare upgrade to "+version}</button></div>:<div className="table-card"><p className="empty-line">Operators and administrators can prepare upgrades.</p></div>)}
+ {!campaignMode&&!active&&!unacked&&(canPrepare?<div className="snapshot-controls"><button className="primary" disabled={busy||plan.blockers.length>0} onClick={()=>void call("",{version},"Could not start preparing")}>{busy?"Starting…":"Get ready to update to "+version}</button></div>:<div className="table-card"><p className="empty-line">Operators and administrators can get an update ready.</p></div>)}
  </div>;
 }

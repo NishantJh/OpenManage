@@ -12,7 +12,8 @@ command -v curl >/dev/null || { echo "ERROR: curl is required" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "ERROR: python3 is required" >&2; exit 2; }
 
 project="openmanage-smoke-${GITHUB_RUN_ID:-local}-$$"
-port="${OPENMANAGE_SMOKE_PORT:-18080}"
+# Free port by default so parallel jobs sharing one Docker host do not collide.
+port="${OPENMANAGE_SMOKE_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')}"
 base_url="http://127.0.0.1:${port}"
 db_password="ci-smoke-db-password"
 admin_password="ci-smoke-admin-password-123"

@@ -18,9 +18,8 @@ concurrency:
 
 jobs:
   go-vulnerability-scan:
-    # PRs stay on GitHub-hosted runners; trusted main/scheduled scans use Ubuntu self-hosted.
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +37,7 @@ jobs:
 
   frontend-dependency-audit:
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "Linux", "X64", "openmanage-ci"]') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -51,4 +50,58 @@ jobs:
       - name: Resolve frontend dependencies
         run: npm install --no-fund
       - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
+        # Retries only when the registry's audit endpoint itself errors (a network fault on
+        # the runner); a reported vulnerability fails on the first attempt.
+        run: |
+          for attempt in 1 2 3; do
+            if npm audit --audit-level=high 2>"$RUNNER_TEMP/npm-audit-stderr.txt"; then
+              cat "$RUNNER_TEMP/npm-audit-stderr.txt" >&2
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/npm-audit-stderr.txt" >&2
+            if ! grep -qE 'audit endpoint returned an error|audit request to .* failed' "$RUNNER_TEMP/npm-audit-stderr.txt"; then
+              exit 1
+            fi
+            echo "npm audit endpoint unavailable (attempt $attempt of 3)"
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 20))
+          done
+          echo "::error::npm audit endpoint was unavailable after 3 attempts"
+          exit 1
+
+  static-analysis:
+    # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
+    # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      GOSEC_VERSION: v2.30.0
+      SEMGREP_VERSION: "1.183.0"
+      SEMGREP_RULES_SHA: 16b9e6d45f10649f6a531ec4838ed9924372c3bc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.3"
+          cache: false
+      - name: Prepare embedded assets
+        run: mkdir -p cmd/openmanage/web/dist && touch cmd/openmanage/web/dist/index.html
+      - name: Run gosec
+        # Excluded classes (reviewed 2026-11-05, see docs/static-analysis.md):
+        # G104 best-effort Close/cleanup, G115 bounded protocol integers, G118 deliberate
+        # detached job goroutines, G705/G706 non-HTML responses and operator-visible logs.
+        # Individual sites use `#nosec Gxxx -- reason`.
+        run: |
+          go install "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}"
+          "$(go env GOPATH)/bin/gosec" -quiet -exclude=G104,G115,G118,G705,G706 ./...
+      - name: Run Semgrep CE
+        run: |
+          # Pinned official image: no host Python/venv needed, so any runner works.
+          rules="$RUNNER_TEMP/semgrep-rules"
+          git init --quiet "$rules"
+          git -C "$rules" fetch --quiet --depth 1 https://github.com/semgrep/semgrep-rules "$SEMGREP_RULES_SHA"
+          git -C "$rules" checkout --quiet FETCH_HEAD
+          docker run --rm -v "$PWD:/src:ro" -v "$rules:/rules:ro" -w /src \
+            "semgrep/semgrep:${SEMGREP_VERSION}" semgrep scan --config /rules/go \
+            --metrics=off --disable-version-check --error --quiet \
+            --exclude node_modules --exclude web .

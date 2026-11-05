@@ -25,7 +25,9 @@ try {
   await page.getByLabel(/username/i).fill(username);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
-  await page.locator("aside nav a", { hasText: "Backups" }).click();
+  // Backups is a tab inside the Devices section, not a sidebar item.
+  await page.locator("aside nav a", { hasText: "Devices" }).click();
+  await page.locator(".section-tabs a", { hasText: "Backups" }).click();
   await page.getByRole("heading", { name: "Device backups" }).waitFor();
   await page.getByLabel("Device", { exact: true }).selectOption({ label: deviceName });
   console.log("PASS: the Backups page lists device backups for an enrolled device");

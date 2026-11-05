@@ -8,11 +8,9 @@ export PATH
 
 RUNNER_USER=runner
 TAP=om-vmtap
-# Dedicated /30 for the disposable test: host TAP 10.254.77.1, QEMU guest 10.254.77.2
-# (the guest address is set from the console in scripts/openwrt-vm-flash-test.sh).
-# Deliberately not a common home/office LAN range, and setup refuses if it is already routed.
-TEST_NET=10.254.77.0/30
-HOST_CIDR=10.254.77.1/30
+# Private range (enrollment only accepts private IPs), unused on the home LAN (192.168.1.0/24).
+HOST_CIDR=10.254.77.1/24
+NET_CIDR=10.254.77.0/24
 STATE_FILE=/run/openmanage-vm-net.ip_forward
 
 fail() {
@@ -47,9 +45,11 @@ case "$1" in
       fail "reserved interface $TAP already exists; refusing to modify it"
     fi
 
-    # Refuse if the test subnet overlaps any existing non-default route.
-    overlap="$({ ip -4 route show match "$TEST_NET"; ip -4 route show root "$TEST_NET"; } | grep -v '^default' || true)"
-    [ -z "$overlap" ] || fail "existing route overlaps $TEST_NET; refusing to continue: $overlap"
+    # Refuse if anything (Docker network, VPN, LAN) already routes this subnet.
+    # "table all" covers policy-routing tables; "match" finds equal or wider routes (e.g. a /16 VPN), "root" finds narrower ones; only the main table's default route (no "table" suffix) is expected.
+    if { ip -4 route show table all match "$NET_CIDR"; ip -4 route show table all root "$NET_CIDR"; } | awk '!/^default / || / table /{f=1} END{exit !f}'; then
+      fail "subnet $HOST_CIDR is already in use on this host; refusing to set up"
+    fi
 
     previous="$(sysctl -n net.ipv4.ip_forward)"
     case "$previous" in 0|1) ;; *) fail "unexpected IPv4 forwarding value: $previous" ;; esac

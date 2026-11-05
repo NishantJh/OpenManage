@@ -1,12 +1,14 @@
+import SupportLinks from "./SupportLinks";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, RefreshCw, Search, Wifi, Activity, ShieldCheck, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
+import { Plus, RefreshCw, Search, CircleHelp, AlertTriangle, LogOut, Router, KeyRound } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { AuditEvent, Device, HealthResponse, MonitoringCheck, MonitoringSettings, Role } from "../types";
-import { navigate, pages, usePage } from "../nav";
+import { navigate, pages, pathOf, sectionOf, sections, useDeviceRoute, usePage } from "../nav";
 import type { PageKey } from "../nav";
-import Sidebar from "./Sidebar";
-import Stat from "./Stat";
+import Sidebar, { sectionIcons } from "./Sidebar";
+import SectionTabs from "./SectionTabs";
+import DevicePage from "./DevicePage";
 import MonitoringHistory from "./MonitoringHistory";
 import DeviceTable from "./DeviceTable";
 import AuditLog from "./AuditLog";
@@ -24,20 +26,37 @@ import DeviceFirmware from "./DeviceFirmware";
 import FirmwareRollouts from "./FirmwareRollouts";
 import SoftwareSources from "./SoftwareSources";
 import UsersSection from "./UsersSection";
+import WifiRoaming from "./WifiRoaming";
+import BestPractice from "./BestPractice";
+import WifiAdvisor from "./WifiAdvisor";
+import RoamingProfile from "./RoamingProfile";
+import FleetSettings from "./FleetSettings";
+import AutoChannel from "./AutoChannel";
+import GuestWifiQR from "./GuestWifiQR";
+import ChatDestinations from "./ChatDestinations";
+import HomeAssistantSettings from "./HomeAssistantSettings";
+import RoomPresence from "./RoomPresence";
+import Ipam from "./Ipam";
 import WifiSection from "./WifiSection";
-import Attention from "./Attention";
+import Home from "./Home";
 import FloorPlan from "./FloorPlan";
 import PasswordModal from "./PasswordModal";
+import DeviceSettings from "./DeviceSettings";
 
 const headings:Record<PageKey,[string,string]>={
- overview:["Your network, at a glance.","Manage your OpenWrt infrastructure from one lightweight control plane."],
- devices:["Devices","Your managed routers and access points."],
- floorplan:["Floor plan","Where your access points and devices sit, room by room."],
- configuration:["Configuration","Network-wide settings applied to your devices."],
- monitoring:["Monitoring","Scheduled health checks and their history."],
- access:["Access & security","Users, roles and the audit trail."],
- backups:["Backups","Device backups, restore, and configuration drift detection."],
- firmware:["Firmware","Releases and packages on each device, ahead of upgrades."],
+ overview:["Home","What is running, and what needs you."],
+ devices:["Devices","Every device OpenManage looks after."],
+ floorplan:["Map","Where your access points and devices sit, room by room."],
+ configuration:["Wi-Fi","Check that phones can move between your access points. Optional sign-in with RADIUS is under Advanced."],
+ monitoring:["Checks","Scheduled health checks and their history."],
+ ipam:["Addresses","Which IP addresses your network uses, and where each one comes from. Read-only."],
+ people:["People","Who can sign in to OpenManage, and what they can do."],
+ activity:["Activity","Who did what, and when."],
+ backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
+ firmware:["Updates","Update a device's software, or add extra packages. Nothing is installed until you confirm."],
+ firmwareAdvanced:["Updates","Advanced: update several devices in stages, and see exactly what a device has installed."],
+ settings:["Device settings","See and change a device's settings."],
+ device:["Device",""],
 };
 
 export default function Dashboard({username,role,onLogout}:{username:string;role:string;onLogout:()=>void}){
@@ -49,6 +68,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  const [configDevice,setConfigDevice]=useState<Device|null>(null),[savedSettings,setSavedSettings]=useState<MonitoringSettings|null>(null),[changingPassword,setChangingPassword]=useState(false);
  const page=usePage(),pageInfo=pages.find(x=>x.key===page)!;
  const monitorIntervalDirty=useRef(false);
+ const deviceRoute=useDeviceRoute();
  async function load(silent=false){if(!silent)setLoading(true);setError("");try{const r=await apiFetch("/api/devices");if(!r.ok)throw Error();setDevices(await r.json())}catch{setError("Could not reach the API. Check that OpenManage and PostgreSQL are running.")}finally{if(!silent)setLoading(false)}}
  async function loadAudit(){setAuditLoading(true);setAuditError("");try{const r=await apiFetch("/api/audit");if(!r.ok)throw Error();setAudit(await r.json())}catch{setAuditError("Could not load audit events.")}finally{setAuditLoading(false)}}
  async function loadMonitoring(){try{const [settingsResponse,historyResponse]=await Promise.all([apiFetch("/api/monitoring/settings"),apiFetch("/api/monitoring/history?limit=50")]);if(!settingsResponse.ok||!historyResponse.ok)throw Error();const settings=await settingsResponse.json() as MonitoringSettings;setSavedSettings(settings);setMonitoring(Boolean(settings.enabled));if(!monitorIntervalDirty.current)setMonitorInterval(Number(settings.interval_seconds)||300);setMonitorHistory(await historyResponse.json())}catch{setMonitorMessage("Could not load persistent monitoring state. Check the API and database.")}}
@@ -63,26 +83,30 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  async function runHealthCheck(d:Device){setHealthDevice(d);setHealthResult(null);setHealthBusy(true);setNotice("");try{const data=await apiJSON<HealthResponse>("/api/devices/"+d.id+"/health-check","POST",undefined,"Health check failed");setHealthResult(data);setDevices(prev=>prev.map(item=>item.id===d.id?{...item,status:data.status as Device["status"],last_seen_at:data.checked_at}:item));void load(true);void loadAudit()}catch(e){setNotice(e instanceof Error?e.message:"Health check failed");setHealthDevice(null)}finally{setHealthBusy(false)}}
  async function remove(d:Device){if(!window.confirm("Remove "+d.name+" from inventory? Its stored configuration backups and snapshots are deleted with it."))return;const r=await apiFetch("/api/devices/"+d.id,"DELETE");if(r.ok){setDevices(prev=>prev.filter(x=>x.id!==d.id));setNotice("Device removed.");void loadAudit()}else setNotice("Could not remove device.")}
  const online=devices.filter(d=>d.status==="online").length,offline=devices.filter(d=>d.status==="offline").length,drifted=devices.filter(d=>d.config_drift).length;
- return <div className="shell"><Sidebar deviceCount={devices.length} username={username} role={role}/>
- <main className="main"><header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <b>{pageInfo.label}</b></div><div className="top-right"><span className="env"><i/> Development</span><CircleHelp size={18}/><span className="signed-in">{username}</span><button className="logout" onClick={()=>setChangingPassword(true)} title="Change your password"><KeyRound size={15}/> Password</button><button className="logout" onClick={()=>void onLogout()} title="Sign out"><LogOut size={15}/> Sign out</button></div></header><nav className="mobile-nav" aria-label="Pages">{pages.map(x=><a key={x.key} href={x.path} className={x.key===page?"active":""} aria-current={x.key===page?"page":undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(x.path)}}>{x.label}</a>)}</nav><section className="content"><div className="heading"><div><div className="eyebrow">NETWORK OPERATIONS / {pageInfo.label.toUpperCase()}</div><h1>{headings[page][0]}</h1><p>{headings[page][1]}</p></div>{(page==="overview"||page==="devices")&&<button className="primary" onClick={()=>{setWizardDevice(null);setShowWizard(true)}}><Plus size={16}/> Add device</button>}</div>
+ return <div className="shell"><a className="skip-link" href="#main-content">Skip to content</a><Sidebar deviceCount={devices.length} username={username} role={role}/>
+ <main className="main"><header className="topbar"><div className="breadcrumb">{sectionOf(page).label}{sectionOf(page).pages[0]!==page&&<><span>/</span> <b>{pageInfo.label}</b></>}</div><div className="top-right"><CircleHelp size={18}/><span className="signed-in">{username}</span><button className="logout" onClick={()=>setChangingPassword(true)} title="Change your password" aria-label="Change your password"><KeyRound size={15}/><span className="logout-label"> Password</span></button><button className="logout" onClick={()=>void onLogout()} title="Sign out" aria-label="Sign out"><LogOut size={15}/><span className="logout-label"> Sign out</span></button></div></header><nav className="mobile-nav" aria-label="Sections">{sections.map(x=><a key={x.key} href={pathOf(x.pages[0])} className={x.key===sectionOf(page).key?"active":""} aria-current={x.key===sectionOf(page).key?"page":undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(pathOf(x.pages[0]))}}>{sectionIcons[x.key]}<span>{x.label}</span></a>)}</nav><section className="content" id="main-content" tabIndex={-1}><SectionTabs role={role}/>{!deviceRoute&&<div className="heading"><div><h1>{headings[page][0]}</h1><p>{headings[page][1]}</p></div>{(page==="devices"||(page==="overview"&&devices.length>0))&&<button className="primary" onClick={()=>{setWizardDevice(null);setShowWizard(true)}}><Plus size={16}/> Add device</button>}</div>}
  {notice&&<div className="notice">{notice}<button onClick={()=>setNotice("")}>Dismiss</button></div>}{error&&<div className="error"><AlertTriangle size={17}/>{error}<button onClick={()=>void load()}><RefreshCw size={15}/> Retry</button></div>}
- {page==="overview"&&<div className="stats"><Stat title="Total devices" value={loading?"—":String(devices.length).padStart(2,"0")} note="Registered in inventory" tone="violet" icon={<Router size={18}/>}/><Stat title="Online" value={loading?"—":String(online).padStart(2,"0")} note="Reporting status" tone="green" icon={<Wifi size={18}/>}/><Stat title="Offline" value={loading?"—":String(offline).padStart(2,"0")} note="Need attention" tone="orange" icon={<Activity size={18}/>}/><Stat title="Configuration drift" value={loading?"—":String(drifted).padStart(2,"0")} note={drifted?"Unreviewed configuration changes":"No unreviewed changes"} tone="blue" icon={<ShieldCheck size={18}/>}/></div>}
- {page==="devices"&&<div className="section-head"><div><h2>Device inventory</h2><p>Your managed routers and access points.</p></div><div className="tools"><div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div></div>}
- {page==="monitoring"&&<div className="section-head"><div><h2>Persistent monitoring</h2><p>Server-side checks that continue when the dashboard is closed.</p></div><div className="tools">{role==="admin"?<><select aria-label="Monitoring interval" className="secondary" value={monitorInterval} onChange={e=>{monitorIntervalDirty.current=true;setMonitorInterval(Number(e.target.value))}} disabled={monitorBusy}><option value={60}>Every 1 minute</option><option value={300}>Every 5 minutes</option><option value={600}>Every 10 minutes</option><option value={900}>Every 15 minutes</option><option value={1800}>Every 30 minutes</option><option value={3600}>Every 60 minutes</option></select><button className="secondary" onClick={()=>void saveMonitoringInterval()} disabled={monitorBusy}>Save interval</button><button className={monitoring?"primary":"secondary"} onClick={()=>void toggleMonitoring()} disabled={monitorBusy}>{monitorBusy?"Saving…":monitoring?"Disable monitoring":"Enable monitoring"}</button></>:<span className="muted">Only administrators can change monitoring settings.</span>}</div></div>}
+ {page==="devices"&&<div className="section-head"><div><h2>All devices</h2></div><div className="tools"><div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button></div></div>}
+ {page==="monitoring"&&<div className="section-head"><div><h2>Scheduled checks</h2><p>OpenManage keeps checking your devices even when this page is closed.</p></div><div className="tools">{role==="admin"?<><select aria-label="Monitoring interval" className="secondary" value={monitorInterval} onChange={e=>{monitorIntervalDirty.current=true;setMonitorInterval(Number(e.target.value))}} disabled={monitorBusy}><option value={60}>Every 1 minute</option><option value={300}>Every 5 minutes</option><option value={600}>Every 10 minutes</option><option value={900}>Every 15 minutes</option><option value={1800}>Every 30 minutes</option><option value={3600}>Every 60 minutes</option></select><button className="secondary" onClick={()=>void saveMonitoringInterval()} disabled={monitorBusy}>Save interval</button><button className={monitoring?"primary":"secondary"} onClick={()=>void toggleMonitoring()} disabled={monitorBusy}>{monitorBusy?"Saving…":monitoring?"Disable monitoring":"Enable monitoring"}</button></>:<span className="muted">Only administrators can change monitoring settings.</span>}</div></div>}
  {page==="monitoring"&&monitorMessage&&<div className="notice">{monitorMessage}<button onClick={()=>setMonitorMessage("")}>Dismiss</button></div>}
  {page==="monitoring"&&<MonitoringHistory monitorHistory={monitorHistory} onRefresh={()=>void loadMonitoring()}/>}
- {page==="devices"&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
- {page==="access"&&role==="admin"&&<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>}
- {page==="configuration"&&role==="admin"&&<WifiSection devices={devices} onChanged={()=>void loadAudit()}/>}
- {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
- {page==="access"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
- {page==="overview"&&<Attention devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading}/>}
- {page==="overview"&&<div className="bottom-cards"><div className="info-card"><ShieldCheck size={20}/><div><b>Security first</b><p>SSH enrollment pins the router host key and encrypts stored credentials. Configuration changes are previewed, applied with automatic rollback, and audited.</p><span>SECURITY ROADMAP</span></div></div><div className="info-card blue"><Activity size={20}/><div><b>Persistent monitoring</b><p>{monitoring?"Server-side checks are enabled and continue independently of this browser.":"Monitoring is disabled. Enable it to begin scheduled, read-only SSH health checks."} Each cycle is bounded to five enrolled devices; check history is stored in PostgreSQL.</p><span>{monitoring?"SERVER MONITORING ON":"OPT-IN · READ-ONLY"}</span></div></div></div>}
- {page==="firmware"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
+  {deviceRoute&&<DevicePage device={devices.find(x=>x.id===deviceRoute.id)} loading={loading} tab={deviceRoute.tab} role={role as Role} devices={devices} savedSettings={savedSettings} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onChanged={()=>void loadAudit()}/>}
+  {page==="devices"&&!deviceRoute&&<DeviceTable devices={devices} filtered={filtered} loading={loading} query={query} role={role} healthBusy={healthBusy} onHealthCheck={d=>void runHealthCheck(d)} onEnroll={d=>{if(d.has_key){openEnrollment(d);return}setNotice("");setWizardDevice(d);setShowWizard(true)}} onRemove={d=>void remove(d)} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onConfig={d=>{setNotice("");setConfigDevice(d)}}/>}
+  {page==="settings"&&!deviceRoute&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
+ {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
+ {page==="configuration"&&<div className="audit-section"><div className="section-head"><div><h2>Roaming advisor</h2><p>Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests. Nothing is changed.</p></div></div><WifiAdvisor/></div>}
+ {page==="configuration"&&(role==="admin"||role==="operator")&&<div className="audit-section"><div className="section-head"><div><h2>Guest Wi-Fi QR</h2><p>Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration. Nothing is changed.</p></div></div><GuestWifiQR devices={devices} role={role}/></div>}
+ {page==="configuration"&&role==="admin"&&<><div className="audit-section"><div className="section-head"><div><h2>Chat destinations</h2><p>Telegram or Discord chats a guest Wi-Fi QR can be sent to. Tokens are stored encrypted and never shown again.</p></div></div><ChatDestinations onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Home Assistant</h2><p>Optional. Sends how many tracked devices are in each room to Home Assistant over MQTT. Counts only: no names, addresses or IDs. Credentials are stored encrypted and never shown again.</p></div></div><HomeAssistantSettings onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Best-practice checks</h2><p>Spots risky or unusual settings on your devices. Simple problems have a Fix button: you see exactly what changes before anything is applied.</p></div></div><BestPractice onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Fleet settings</h2><p>Set the time zone and NTP servers once and apply them to every device, with a preview, a backup and one-click undo.</p></div></div><FleetSettings devices={devices} onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Wi-Fi roaming</h2><p>Do all your access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.</p></div></div><WifiRoaming/></div><div className="audit-section"><div className="section-head"><div><h2>Roaming profile</h2><p>Turn on the standard roaming helpers for one network on all your access points at once, with a backup and one-click undo.</p></div></div><RoamingProfile onChanged={()=>void loadAudit()}/></div><div className="audit-section"><div className="section-head"><div><h2>Auto channel</h2><p>Optional. Picks less crowded 5 GHz and 6 GHz channels every hour. Changing a channel briefly disconnects devices on that radio.</p></div></div><AutoChannel onChanged={()=>void loadAudit()}/></div><WifiSection devices={devices} onChanged={()=>void loadAudit()}/></>}
+ {page==="ipam"&&<Ipam role={role as Role}/>}
+ {page==="floorplan"&&<><FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device was in each room, and how many times it came in. Read-only.</p></div></div><RoomPresence/></div></>}
+ {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
+ {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}}/>}
+ {page==="firmware"&&<><DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
+ {page==="firmwareAdvanced"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/></>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
  {page==="configuration"&&role!=="admin"&&<div className="notice">Only administrators can change network configuration.</div>}
-<footer>OpenManage · Early development <span>Lightweight by design · <a href="https://github.com/NishantJh/OpenManage">GitHub repository ↗</a></span></footer></section></main>
+<div className="support support-mobile"><small>Free and open source</small><SupportLinks/></div><footer>OpenManage · Early development <span>Lightweight by design · <a href="https://github.com/NishantJh/OpenManage">GitHub repository ↗</a></span></footer></section></main>
  {healthDevice&&<HealthModal healthDevice={healthDevice} healthResult={healthResult} healthBusy={healthBusy} onClose={()=>{setHealthDevice(null);setHealthResult(null)}} onRunAgain={()=>void runHealthCheck(healthDevice)}/>}
  {enrollingDevice&&<EnrollModal enrollingDevice={enrollingDevice} enrollForm={enrollForm} setEnrollForm={setEnrollForm} enrollError={enrollError} enrollSaving={enrollSaving} enroll={enroll} closeEnrollment={closeEnrollment}/>}
  {configDevice&&<ConfigModal device={configDevice} onClose={()=>setConfigDevice(null)} onChanged={()=>{void load(true);void loadAudit()}}/>}

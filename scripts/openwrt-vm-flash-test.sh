@@ -24,7 +24,7 @@ project="openmanage-vm-${GITHUB_RUN_ID:-local}-$$"
 port="${OPENMANAGE_LAB_PORT:-18082}"
 asu_port=18090
 serial_port=14555
-vm_ip="10.254.77.2" # Dedicated test subnet; host TAP is 10.254.77.1/30 (see the helper). Never 192.168.1.1.
+vm_ip="10.254.77.2" # Dedicated test subnet; host TAP is 10.254.77.1/24 (see the helper). Never 192.168.1.1.
 tap="om-vmtap" # Must match TAP in scripts/openmanage-vm-net-helper.sh.
 base_url="http://127.0.0.1:${port}"
 work="$(mktemp -d)"
@@ -99,7 +99,7 @@ cat > "$work/setup.sh" <<EOF
 for i in \$(seq 1 120); do [ -x /etc/init.d/network ] && [ -x /etc/init.d/dropbear ] && uci -q get network.lan >/dev/null && break; sleep 1; done
 uci -q get network.lan >/dev/null || echo OMBOOTFAIL
 uci set network.lan.ipaddr=$vm_ip
-uci set network.lan.netmask=255.255.255.252
+uci set network.lan.netmask=255.255.255.0
 uci commit network
 /etc/init.d/network restart
 printf '%s\n%s\n' '$root_password' '$root_password' | passwd root

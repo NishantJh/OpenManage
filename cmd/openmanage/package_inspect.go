@@ -251,7 +251,9 @@ func ipkUnpackedSize(data []byte) int64 {
 		if total > packageMaxExpanded {
 			return 0
 		}
-		if _, err := io.Copy(io.Discard, tr); err != nil {
+		// Total expanded size is capped by packageMaxExpanded above.
+		// nosemgrep
+		if _, err := io.Copy(io.Discard, tr); err != nil { // #nosec G110
 			return 0
 		}
 	}

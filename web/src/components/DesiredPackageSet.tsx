@@ -88,7 +88,7 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
       <select aria-label="Confirmed package source" value={selectedSource} onChange={e=>setSelectedSource(e.target.value)}><option value="">Choose a confirmed source…</option>{confirmedSources.filter(s=>!draftSources.some(d=>d.name===s.name)).map(s=><option key={s.id} value={s.id}>{sourceLabel(s)}</option>)}</select>
       <select aria-label="Source tracking mode" value={trackingMode} onChange={e=>setTrackingMode(e.target.value as "pinned"|"latest")}><option value="pinned">Pin this exact version</option><option value="latest">Follow latest confirmed version</option></select>
       <button className="secondary" disabled={!selectedSource} onClick={addSource}>Add source</button>
-      {confirmedSources.length===0&&<small>Register and confirm a package in Software sources below before adding it here.</small>}
+      {confirmedSources.length===0&&<small>Register and confirm a package in Extra packages on the Updates tab before adding it here.</small>}
      </div>}
      {admin&&<div className="modal-actions desired-actions"><span>{dirty?"Unsaved changes":"No unsaved changes"}</span><button className="primary" disabled={saving||!dirty} onClick={()=>void save()}>{saving?"Saving…":"Save new revision"}</button></div>}
      {!admin&&<p className="firmware-read">Only administrators can edit or restore a desired package set.</p>}

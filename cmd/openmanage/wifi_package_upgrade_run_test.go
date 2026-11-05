@@ -1,0 +1,617 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeWifiAP answers the fixed commands of the Wi-Fi package job. The detached script is
+// simulated: starting it sets the status file to swapOutcome, and a successful swap
+// changes the installed packages.
+type fakeWifiAP struct {
+	mu       sync.Mutex
+	manager  string
+	calls    []string
+	script   string
+	uplink   string
+	wireless string
+
+	overlayFreeKB int64
+	tmpFreeKB     int64
+	tmpAfterKB    int64  // free /tmp once staged
+	swapStatusNow string // status file contents seen by the probe
+	wifiBefore    string
+	wifiAfter     string
+
+	failFeeds, failStageNew, failStageOld bool
+	oldFileVersion                        string // version of the downloaded old file; empty = installed version
+	newKB, oldKB                          int
+
+	swapOutcome     string // status the script ends with: ok, rolled-back, rollback-failed, stage-corrupt
+	rollbackOutcome string // status after the explicit rollback command
+	status          string
+	swapped         bool
+	rolledBack      bool
+}
+
+func newFakeWifiAP(manager string) *fakeWifiAP {
+	return &fakeWifiAP{
+		manager: manager, uplink: "default br-lan bridge\nmember lan1 wired\nmember phy0-ap0 wireless",
+		wireless:      "wireless.default_radio0=wifi-iface\nwireless.default_radio0.mode='ap'",
+		overlayFreeKB: 20000, tmpFreeKB: 50000, tmpAfterKB: 49000, newKB: 400, oldKB: 200,
+		wifiBefore: "up=2 hostapd=2 bss=0", wifiAfter: "up=2 hostapd=2 bss=2", swapOutcome: "ok", rollbackOutcome: "rolled-back",
+	}
+}
+
+func (f *fakeWifiAP) installed() string {
+	oldPkg, newPkg := "wpad-basic-mbedtls\t2024.03.12-r1\t", "wpad-mbedtls\t2024.03.12-r1\t"
+	flags := "-"
+	if f.manager == "opkg" {
+		flags = "user"
+	}
+	pkg := oldPkg + flags
+	if f.swapped && !f.rolledBack {
+		pkg = newPkg + flags
+	}
+	return pkg + "\nlibc\t1.2.5-r4\t" + flags + "\ndropbear\t2024.85-r0\t" + flags
+}
+
+func (f *fakeWifiAP) files(old bool) string {
+	ver := "2024.03.12-r1"
+	if old && f.oldFileVersion != "" {
+		ver = f.oldFileVersion
+	}
+	name, dir := "wpad-mbedtls", "new"
+	if old {
+		name, dir = "wpad-basic-mbedtls", "old"
+	}
+	_ = dir
+	if f.manager == "opkg" {
+		return name + "_" + ver + "_aarch64_cortex-a53.ipk"
+	}
+	return name + "-" + ver + ".apk"
+}
+
+func (f *fakeWifiAP) wifi() string {
+	if f.swapped && !f.rolledBack {
+		return f.wifiAfter
+	}
+	return f.wifiBefore
+}
+
+func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	ops, _ := wifiStageOperations(f.manager, "wpad-basic-mbedtls", "2024.03.12-r1", "wpad-mbedtls")
+	switch cmd {
+	case firmwareInventoryCommand:
+		return "@@board\n{\"board_name\":\"ap\",\"model\":\"AP\",\"release\":{\"version\":\"24.10.0\",\"revision\":\"r1\",\"target\":\"mediatek/filogic\"}}\n" +
+			"@@arch\naarch64_cortex-a53\n@@manager\n" + f.manager + "\n@@installed\n" + f.installed() + "\n@@world\n" +
+			"@@df\nFilesystem 1K-blocks Used Available Use% Mounted on\noverlayfs:/overlay 100000 1000 " + itoa64(f.overlayFreeKB) + " 2% /overlay\n", 0
+	case wifiProbeCommand:
+		return "@@uplink\n" + f.uplink + "\n@@wireless\n" + f.wireless + "\n@@tmp\nFilesystem 1K-blocks Used Available Use% Mounted on\ntmpfs 60000 100 " + itoa64(f.tmpFreeKB) + " 1% /tmp\n@@wifi\n" + f.wifiBefore + "\n@@stage\nabsent\n@@swapstatus\n" + f.swapStatusNow + "\n", 0
+	case wifiReadbackOperation.command:
+		f.calls = append(f.calls, "readback")
+		return f.wifi() + "\n", 0
+	case wifiStatusOperation.command:
+		return f.status, 0
+	case wifiStagedListOperation.command:
+		f.calls = append(f.calls, "list")
+		return "@@new\n" + f.files(false) + "\n@@old\n" + f.files(true) + "\n@@size\n" + itoa64(int64(f.newKB)) + "\t" + wifiPkgDir + "/new\n" +
+			itoa64(int64(f.oldKB)) + "\t" + wifiPkgDir + "/old\n@@tmp\nFilesystem 1K-blocks Used Available Use% Mounted on\ntmpfs 60000 100 " + itoa64(f.tmpAfterKB) + " 1% /tmp\n", 0
+	case opWifiPkgCleanup.command:
+		f.calls = append(f.calls, "cleanup")
+	case opWifiPkgMkdir.command:
+		f.calls = append(f.calls, "mkdir")
+	case ops.Feeds.command:
+		f.calls = append(f.calls, "feeds")
+		if f.failFeeds {
+			return "", 1
+		}
+	case ops.StageNew.command:
+		f.calls = append(f.calls, "stage-new")
+		if f.failStageNew {
+			return "", 1
+		}
+	case ops.StageOld.command:
+		f.calls = append(f.calls, "stage-old")
+		if f.failStageOld {
+			return "", 1
+		}
+	case opWifiPkgHash.command:
+		f.calls = append(f.calls, "hash")
+	case opWifiPkgWriteScript.command:
+		f.calls = append(f.calls, "write-script")
+		f.script = string(stdin)
+	case opWifiPkgStart.command:
+		f.calls = append(f.calls, "start-swap")
+		f.status = f.swapOutcome
+		f.swapped = f.swapOutcome == "ok"
+		f.rolledBack = f.swapOutcome == "rolled-back" || f.swapOutcome == "rollback-failed"
+	case opWifiPkgRollback.command:
+		f.calls = append(f.calls, "start-rollback")
+		f.status = f.rollbackOutcome
+		f.rolledBack = f.rollbackOutcome == "rolled-back"
+	default:
+		f.calls = append(f.calls, "UNKNOWN: "+cmd)
+		return "", 127
+	}
+	return "", 0
+}
+
+func itoa64(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func (f *fakeWifiAP) called(name string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.calls {
+		if c == name {
+			return true
+		}
+	}
+	return false
+}
+
+func runFakeWifi(t *testing.T, f *fakeWifiAP, hooks wifiUpgradeHooks) wifiUpgradeResult {
+	t.Helper()
+	old := wifiSwapPoll
+	wifiSwapPoll = 5 * time.Millisecond
+	t.Cleanup(func() { wifiSwapPoll = old })
+	dial := startFakeSSH(t, f.handle)
+	open := func(context.Context) (*deviceSession, error) { return dial() }
+	return runWifiPackageUpgrade(context.Background(), open, hooks)
+}
+
+func TestRunWifiPackageUpgrade(t *testing.T) {
+	for _, manager := range []string{"opkg"} {
+		manager := manager
+		t.Run(manager+" success", func(t *testing.T) {
+			f := newFakeWifiAP(manager)
+			begun := false
+			res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { begun = true; return context.Background(), true }})
+			if res.Status != "done" || !begun || res.NewPackage != "wpad-mbedtls" || res.OldVersion != "2024.03.12-r1" {
+				t.Fatalf("%+v", res)
+			}
+			want := []string{"cleanup", "mkdir", "feeds", "stage-new", "stage-old", "list", "hash", "write-script", "start-swap"}
+			f.mu.Lock()
+			got := f.calls[:len(want)]
+			last := f.calls[len(f.calls)-1]
+			f.mu.Unlock()
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Errorf("order = %v", got)
+			}
+			if last != "cleanup" {
+				t.Errorf("staged files must be removed after success, last call %q", last)
+			}
+			if !strings.Contains(f.script, "wpad-basic-mbedtls") || !strings.Contains(f.script, "sha256sum -c") {
+				t.Error("the generated template was not sent")
+			}
+			if res.StagedNewKB != 400 || res.StagedOldKB != 200 {
+				t.Errorf("sizes %d/%d", res.StagedNewKB, res.StagedOldKB)
+			}
+		})
+	}
+
+	// Anything that fails before the swap leaves the device unchanged: no script is
+	// written or started and the staging directory is removed again.
+	for name, c := range map[string]struct {
+		setup func(f *fakeWifiAP)
+		check string
+	}{
+		"feeds unreachable":        {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
+		"full package download":    {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
+		"old package download":     {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
+		"feed has a newer old one": {func(f *fakeWifiAP) { f.oldFileVersion = "2025.01.01-r1" }, "old package download"},
+		"not enough flash": {func(f *fakeWifiAP) {
+			f.newKB, f.oldKB = 3000, 1000
+			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
+		}, "flash space for both sets"},
+		"not enough /tmp left": {func(f *fakeWifiAP) { f.tmpAfterKB = wifiPkgTmpMarginKB - 1 }, "temporary space"},
+	} {
+		t.Run("no change: "+name, func(t *testing.T) {
+			f := newFakeWifiAP("opkg")
+			c.setup(f)
+			begun := false
+			res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { begun = true; return context.Background(), true }})
+			if res.Status != "failed" || begun {
+				t.Fatalf("status=%s begun=%v: %+v", res.Status, begun, res)
+			}
+			if !strings.Contains(res.Detail, "not changed") {
+				t.Errorf("detail must say nothing changed: %q", res.Detail)
+			}
+			for _, banned := range []string{"write-script", "start-swap", "start-rollback"} {
+				if f.called(banned) {
+					t.Errorf("%s must not run", banned)
+				}
+			}
+			found := false
+			for _, ch := range res.Checks {
+				if ch.Status == "failed" && strings.Contains(ch.Name, c.check) {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("no failed check mentioning %q: %+v", c.check, res.Checks)
+			}
+			f.mu.Lock()
+			last := f.calls[len(f.calls)-1]
+			f.mu.Unlock()
+			if last != "cleanup" {
+				t.Errorf("staging must be cleaned up, last call %q", last)
+			}
+		})
+	}
+}
+
+func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
+	for name, c := range map[string]struct {
+		setup func(f *fakeWifiAP)
+		check string
+	}{
+		"wifi-only uplink":     {func(f *fakeWifiAP) { f.uplink = "default phy0-sta0 wireless" }, "wired uplink"},
+		"mesh interface":       {func(f *fakeWifiAP) { f.wireless += "\nwireless.mesh0=wifi-iface\nwireless.mesh0.mode='mesh'" }, "wired uplink"},
+		"low flash":            {func(f *fakeWifiAP) { f.overlayFreeKB = wifiPkgMinFlashKB - 1 }, "flash space"},
+		"wifi not running":     {func(f *fakeWifiAP) { f.wifiBefore = "up=0 hostapd=0 bss=0" }, "Wi-Fi is up"},
+		"low /tmp before load": {func(f *fakeWifiAP) { f.tmpFreeKB = wifiPkgMinTmpKB - 1 }, "temporary space"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeWifiAP("opkg")
+			c.setup(f)
+			res := runFakeWifi(t, f, wifiUpgradeHooks{})
+			if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+				t.Fatalf("%+v", res)
+			}
+			for _, banned := range []string{"cleanup", "mkdir", "feeds", "stage-new", "write-script", "start-swap"} {
+				if f.called(banned) {
+					t.Errorf("a refused device must see no write: %s ran", banned)
+				}
+			}
+			found := false
+			for _, ch := range res.Checks {
+				if ch.Status == "failed" && strings.Contains(ch.Name, c.check) && ch.Detail != "" {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("want a failed %q check with a reason: %+v", c.check, res.Checks)
+			}
+		})
+	}
+
+	t.Run("apk device", func(t *testing.T) {
+		f := newFakeWifiAP("apk")
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || f.called("mkdir") || f.called("cleanup") {
+			t.Fatalf("%+v calls=%v", res, f.calls)
+		}
+		found := false
+		for _, ch := range res.Checks {
+			if ch.Status == "failed" && ch.Name == "package manager" && strings.Contains(ch.Detail, "apk") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("want a failed package manager check naming apk: %+v", res.Checks)
+		}
+	})
+
+	t.Run("already full", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapped = true
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || f.called("mkdir") {
+			t.Fatalf("%+v", res)
+		}
+	})
+}
+
+func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
+	t.Run("the script rolled back by itself", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "rolled-back"
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "rolled_back" || f.called("start-rollback") || !f.called("cleanup") {
+			t.Fatalf("%+v calls=%v", res, f.calls)
+		}
+	})
+	t.Run("the script says ok but the independent read-back disagrees", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.wifiAfter = "up=2 hostapd=2 bss=0"
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "rolled_back" || !f.called("start-rollback") {
+			t.Fatalf("%+v calls=%v", res, f.calls)
+		}
+		if !strings.Contains(res.Detail, "read-back") {
+			t.Errorf("detail = %q", res.Detail)
+		}
+	})
+	t.Run("the explicit rollback clears the swap's status first", func(t *testing.T) {
+		// Otherwise the poll could read the swap's "ok" before the rollback writes.
+		if !strings.HasPrefix(opWifiPkgRollback.command, "rm -f "+wifiPkgDir+"/status && ") {
+			t.Errorf("rollback command = %q", opWifiPkgRollback.command)
+		}
+	})
+	t.Run("rollback fails and the staged files are kept", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "rollback-failed"
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || !strings.Contains(res.Detail, "rollback both failed") {
+			t.Fatalf("%+v", res)
+		}
+		f.mu.Lock()
+		last := f.calls[len(f.calls)-1]
+		f.mu.Unlock()
+		if last == "cleanup" {
+			t.Error("staged files are the only way back and must be kept")
+		}
+	})
+	t.Run("corrupt staged files change nothing", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "stage-corrupt"
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+			t.Fatalf("%+v", res)
+		}
+	})
+	t.Run("an unconfirmed outcome is reported, not guessed", func(t *testing.T) {
+		old := wifiSwapStartGrace
+		wifiSwapStartGrace = 30 * time.Millisecond
+		defer func() { wifiSwapStartGrace = old }()
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "" // the script never reports
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || !strings.Contains(res.Detail, "could not be confirmed") || f.called("start-rollback") {
+			t.Fatalf("%+v calls=%v", res, f.calls)
+		}
+	})
+}
+
+func TestRunWifiPackageUpgradeCancelledBeforeSwap(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return nil, false }})
+	if res.Status != "cancelled" || f.called("start-swap") || !f.called("cleanup") {
+		t.Fatalf("%+v calls=%v", res, f.calls)
+	}
+}
+
+func TestWifiPackageUpgradeRequestAndCancel(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	deviceID, userID := seedDeviceAndUser(t, db)
+	call := func(h http.HandlerFunc, role, method, path string, body any, vals map[string]string) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		r := httptest.NewRequest(method, path, bytes.NewReader(raw))
+		r.SetPathValue("id", deviceID)
+		for k, v := range vals {
+			r.SetPathValue(k, v)
+		}
+		r = r.WithContext(context.WithValue(r.Context(), userContextKey, authUser{ID: userID, Role: role}))
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w
+	}
+	valid := wifiUpgradeRequest{ConfirmName: "test-router", ApplyNow: true, AcknowledgeWifiDrop: true}
+	if got := call(a.startWifiPackageUpgrade, "operator", "POST", "/x", valid, nil).Code; got != http.StatusForbidden {
+		t.Fatalf("operator status=%d", got)
+	}
+	if got := call(a.getWifiPackagePreview, "operator", "GET", "/x", nil, nil).Code; got != http.StatusForbidden {
+		t.Fatalf("operator preview status=%d", got)
+	}
+	for name, mutate := range map[string]func(*wifiUpgradeRequest){
+		"wrong name":   func(r *wifiUpgradeRequest) { r.ConfirmName = "other" },
+		"no apply-now": func(r *wifiUpgradeRequest) { r.ApplyNow = false },
+		"no wifi ack":  func(r *wifiUpgradeRequest) { r.AcknowledgeWifiDrop = false },
+	} {
+		bad := valid
+		mutate(&bad)
+		if got := call(a.startWifiPackageUpgrade, "admin", "POST", "/x", bad, nil).Code; got != http.StatusBadRequest {
+			t.Errorf("%s: status=%d", name, got)
+		}
+	}
+	w := call(a.startWifiPackageUpgrade, "admin", "POST", "/x", valid, nil)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("valid status=%d body=%s", w.Code, w.Body)
+	}
+	var job wifiPackageUpgrade
+	if err := json.Unmarshal(w.Body.Bytes(), &job); err != nil {
+		t.Fatal(err)
+	}
+	// The unenrolled test device fails fast.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var status string
+		_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", job.ID).Scan(&status)
+		if status == "failed" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("job status=%q, want failed for unenrolled test device", status)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	var audited int
+	var details string
+	if err := db.QueryRow(ctx, "SELECT count(*), coalesce(max(details::text),'') FROM audit_events WHERE action='device.wifi_package_upgrade'").Scan(&audited, &details); err != nil || audited != 1 {
+		t.Fatalf("audit count=%d err=%v", audited, err)
+	}
+	if strings.Contains(details, "opkg") || strings.Contains(details, "apk") {
+		t.Errorf("audit details hold package output: %s", details)
+	}
+
+	// A running job blocks a second start and other package jobs; cancel only works
+	// before the swap has started.
+	var running int64
+	if err := db.QueryRow(ctx, "INSERT INTO wifi_package_upgrades (device_id) VALUES ($1) RETURNING id", deviceID).Scan(&running); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(a.startWifiPackageUpgrade, "admin", "POST", "/x", valid, nil).Code; got != http.StatusConflict {
+		t.Fatalf("second start status=%d, want conflict", got)
+	}
+	var busy bool
+	if err := db.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err != nil || !busy {
+		t.Fatalf("other package jobs must see the running upgrade: %v %v", busy, err)
+	}
+	cancelCall := func(id int64) int {
+		return call(a.cancelWifiPackageUpgrade, "admin", "POST", "/x", nil, map[string]string{"upgrade_id": itoa64(id)}).Code
+	}
+	if _, err := db.Exec(ctx, "UPDATE wifi_package_upgrades SET swap_started_at=NOW() WHERE id=$1", running); err != nil {
+		t.Fatal(err)
+	}
+	if got := cancelCall(running); got != http.StatusConflict {
+		t.Fatalf("cancel after the swap started status=%d, want conflict", got)
+	}
+	if _, err := db.Exec(ctx, "UPDATE wifi_package_upgrades SET swap_started_at=NULL WHERE id=$1", running); err != nil {
+		t.Fatal(err)
+	}
+	if got := cancelCall(running); got != http.StatusAccepted {
+		t.Fatalf("cancel before the swap status=%d", got)
+	}
+	var cancelled bool
+	if err := db.QueryRow(ctx, "SELECT cancel_requested FROM wifi_package_upgrades WHERE id=$1", running).Scan(&cancelled); err != nil || !cancelled {
+		t.Fatalf("cancel_requested=%v err=%v", cancelled, err)
+	}
+	if _, err := a.recoverWifiPackageUpgrades(ctx, time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM wifi_package_upgrades WHERE status='running'").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("running=%d err=%v", n, err)
+	}
+	if got := call(a.listWifiPackageUpgrades, "operator", "GET", "/x", nil, nil).Code; got != http.StatusOK {
+		t.Fatalf("list status=%d", got)
+	}
+}
+
+func TestWifiPackageUpgradeRefusesRouter(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	deviceID, userID := seedDeviceAndUser(t, db)
+	if _, err := db.Exec(context.Background(), "UPDATE devices SET role='router' WHERE id=$1", deviceID); err != nil {
+		t.Fatal(err)
+	}
+	do := func(h http.HandlerFunc, body any) int {
+		raw, _ := json.Marshal(body)
+		r := httptest.NewRequest(http.MethodPost, "/x", bytes.NewReader(raw))
+		r.SetPathValue("id", deviceID)
+		r = r.WithContext(context.WithValue(r.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w.Code
+	}
+	if got := do(a.startWifiPackageUpgrade, wifiUpgradeRequest{ConfirmName: "test-router", ApplyNow: true, AcknowledgeWifiDrop: true}); got != http.StatusUnprocessableEntity {
+		t.Fatalf("start on a router status=%d", got)
+	}
+	if got := do(a.getWifiPackagePreview, nil); got != http.StatusUnprocessableEntity {
+		t.Fatalf("preview on a router status=%d", got)
+	}
+	var n int
+	if err := db.QueryRow(context.Background(), "SELECT count(*) FROM wifi_package_upgrades").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("a router must create no job: %d %v", n, err)
+	}
+}
+
+func TestPreflightRefusesWhileEarlierSwapRuns(t *testing.T) {
+	for _, st := range []string{"verifying", "swapping", "rolling-back"} {
+		f := newFakeWifiAP("opkg")
+		f.swapStatusNow = st
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "failed" || f.called("cleanup") || f.called("mkdir") {
+			t.Fatalf("%s: staging must not be touched: %+v calls=%v", st, res, f.calls)
+		}
+	}
+}
+
+func TestRestartRecoveryKeepsDeviceLockedUntilScriptEnds(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	deviceID, _ := seedDeviceAndUser(t, db)
+	var swapped, staging int64
+	if err := db.QueryRow(ctx, "INSERT INTO wifi_package_upgrades (device_id, swap_started_at) VALUES ($1, NOW()) RETURNING id", deviceID).Scan(&swapped); err != nil {
+		t.Fatal(err)
+	}
+	// Only one running job per device, so test the pre-swap case separately.
+	ids, err := a.recoverWifiPackageUpgrades(ctx, time.Now().Add(time.Second))
+	if err != nil || len(ids) != 1 || ids[0] != swapped {
+		t.Fatalf("ids=%v err=%v", ids, err)
+	}
+	var status string
+	var busy bool
+	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", swapped).Scan(&status)
+	if err := db.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err != nil || status != "running" || !busy {
+		t.Fatalf("a swap in progress must keep the device locked: status=%s busy=%v err=%v", status, busy, err)
+	}
+
+	// The script is still swapping: the watcher waits, then records the final state.
+	f := newFakeWifiAP("opkg")
+	f.status = "swapping"
+	old := wifiSwapPoll
+	wifiSwapPoll = 5 * time.Millisecond
+	defer func() { wifiSwapPoll = old }()
+	dial := startFakeSSH(t, f.handle)
+	open := func(context.Context) (*deviceSession, error) { return dial() }
+	done := make(chan struct{})
+	go func() { a.watchRecoveredWifiUpgrade(ctx, swapped, open); close(done) }()
+	time.Sleep(100 * time.Millisecond)
+	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", swapped).Scan(&status)
+	if status != "running" {
+		t.Fatalf("still swapping, status=%s", status)
+	}
+	f.mu.Lock()
+	f.status = "rolled-back"
+	f.mu.Unlock()
+	<-done
+	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", swapped).Scan(&status)
+	if status != "rolled_back" || !f.called("cleanup") {
+		t.Fatalf("status=%s calls=%v", status, f.calls)
+	}
+
+	// A failed rollback keeps the staged files and ends failed.
+	if err := db.QueryRow(ctx, "INSERT INTO wifi_package_upgrades (device_id, swap_started_at) VALUES ($1, NOW()) RETURNING id", deviceID).Scan(&staging); err != nil {
+		t.Fatal(err)
+	}
+	f2 := newFakeWifiAP("opkg")
+	f2.status = "rollback-failed"
+	dial2 := startFakeSSH(t, f2.handle)
+	a.watchRecoveredWifiUpgrade(ctx, staging, func(context.Context) (*deviceSession, error) { return dial2() })
+	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", staging).Scan(&status)
+	if status != "failed" || f2.called("cleanup") {
+		t.Fatalf("status=%s calls=%v", status, f2.calls)
+	}
+
+	// Past the maximum runtime with no answer: failed with a pointer to the AP.
+	var late int64
+	if err := db.QueryRow(ctx, "INSERT INTO wifi_package_upgrades (device_id, swap_started_at) VALUES ($1, NOW() - interval '2 hours') RETURNING id", deviceID).Scan(&late); err != nil {
+		t.Fatal(err)
+	}
+	f3 := newFakeWifiAP("opkg")
+	f3.status = "swapping"
+	dial3 := startFakeSSH(t, f3.handle)
+	a.watchRecoveredWifiUpgrade(ctx, late, func(context.Context) (*deviceSession, error) { return dial3() })
+	var detail string
+	_ = db.QueryRow(ctx, "SELECT status, detail FROM wifi_package_upgrades WHERE id=$1", late).Scan(&status, &detail)
+	if status != "failed" || !strings.Contains(detail, "Check the AP") {
+		t.Fatalf("status=%s detail=%s", status, detail)
+	}
+
+	// A job that never started its swap fails at once.
+	var pre int64
+	if err := db.QueryRow(ctx, "INSERT INTO wifi_package_upgrades (device_id) VALUES ($1) RETURNING id", deviceID).Scan(&pre); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := a.recoverWifiPackageUpgrades(ctx, time.Now().Add(time.Second)); err != nil || len(ids) != 0 {
+		t.Fatalf("ids=%v err=%v", ids, err)
+	}
+	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", pre).Scan(&status)
+	if status != "failed" {
+		t.Fatalf("pre-swap job status=%s", status)
+	}
+}

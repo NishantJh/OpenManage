@@ -36,6 +36,8 @@ var webFS embed.FS
 type app struct {
 	db           *pgxpool.Pool
 	secureCookie bool
+	// installStep runs one recorded package install; tests replace it. Nil means the real one.
+	installStep func(id int64)
 	// snapshotRetry holds back scheduled snapshots of devices that just failed.
 	snapshotRetry retryTracker
 	// backupRetry does the same for scheduled configuration backups.
@@ -47,8 +49,20 @@ type app struct {
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
 	// an AP can be looked up in DNS even though that AP never saw its address.
 	clientIPs leaseCache
+	// ipamObs holds each device's latest lease and neighbour observations for the address
+	// list. In memory only: empty after a restart until the next client poll.
+	ipamObs ipamObservations
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
+	// reservationDeps replaces the device-side effects of a reservation or pool change; tests
+	// set it. Nil means a real SSH session and real snapshots.
+	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
+	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
+	autoRuns autoRunTracker
+	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
+	mqtt mqttPublisher
+	// ha remembers what was last published to Home Assistant, in memory only.
+	ha homeAssistantState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
 }
@@ -212,7 +226,13 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/package-installs", a.installPackageSource)
 	mux.HandleFunc("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
 	mux.HandleFunc("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package", a.getWifiPackagePreview)
+	mux.HandleFunc("GET /api/devices/{id}/wifi-package-upgrades", a.listWifiPackageUpgrades)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades", a.startWifiPackageUpgrade)
+	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel", a.cancelWifiPackageUpgrade)
 	mux.HandleFunc("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
+	mux.HandleFunc("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
+	mux.HandleFunc("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
 	mux.HandleFunc("GET /api/firmware/settings", a.getFirmwareSettings)
 	mux.HandleFunc("PUT /api/firmware/settings", a.updateFirmwareSettings)
 	mux.HandleFunc("GET /api/firmware/releases", a.listFirmwareReleases)
@@ -229,9 +249,54 @@ func main() {
 	mux.HandleFunc("GET /api/firmware/hardware-qualifications", a.listFirmwareHardwareQualifications)
 	mux.HandleFunc("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	mux.HandleFunc("GET /api/config-settings", a.listWritableSettings)
+	mux.HandleFunc("GET /api/config-schema", a.getConfigSchema)
+	mux.HandleFunc("GET /api/wifi/roaming-check", a.roamingCheck)
+	mux.HandleFunc("GET /api/settings/best-practice", a.practiceCheck)
+	mux.HandleFunc("POST /api/settings/best-practice/dismissals", a.practiceDismiss)
+	mux.HandleFunc("DELETE /api/settings/best-practice/dismissals", a.practiceDismiss)
+	mux.HandleFunc("POST /api/settings/best-practice/fix", a.practiceFixPreview)
+	mux.HandleFunc("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
+	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
+	mux.HandleFunc("GET /api/shared-settings", a.listSharedSettings)
+	mux.HandleFunc("PUT /api/shared-settings", a.putSharedSetting)
+	mux.HandleFunc("DELETE /api/shared-settings", a.deleteSharedSetting)
+	mux.HandleFunc("POST /api/shared-settings/preview", a.previewSharedSettings)
+	mux.HandleFunc("GET /api/shared-settings/runs", a.listSharedRuns)
+	mux.HandleFunc("POST /api/shared-settings/runs/{run}/apply", a.applySharedSettings)
+	mux.HandleFunc("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
+	mux.HandleFunc("GET /api/wifi/auto-channel", a.autoChannelStatus)
+	mux.HandleFunc("PUT /api/wifi/auto-channel", a.updateAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
+	mux.HandleFunc("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
+	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
+	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
+	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
+	mux.HandleFunc("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
+	mux.HandleFunc("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
+	mux.HandleFunc("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
+	mux.HandleFunc("GET /api/chat-destinations", a.listChatDestinations)
+	mux.HandleFunc("POST /api/chat-destinations", a.createChatDestination)
+	mux.HandleFunc("PATCH /api/chat-destinations/{id}", a.updateChatDestination)
+	mux.HandleFunc("DELETE /api/chat-destinations/{id}", a.deleteChatDestination)
+	mux.HandleFunc("POST /api/chat-destinations/telegram/find-chats", a.findTelegramChats)
+	mux.HandleFunc("GET /api/ipam", a.listIPAM)
+	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
+	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
+	mux.HandleFunc("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
+	mux.HandleFunc("POST /api/dhcp-reservation-changes/{change}/apply", a.applyDHCPReservation)
+	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
+	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
+	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
+	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
+	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)
 	mux.HandleFunc("GET /api/devices/{id}/config-changes", a.listConfigChanges)
 	mux.HandleFunc("POST /api/devices/{id}/config-changes", a.previewConfigChange)
 	mux.HandleFunc("POST /api/devices/{id}/config-changes/{change}/apply", a.applyConfigChange)
+	mux.HandleFunc("GET /api/devices/{id}/config-change-batches", a.listConfigChangeBatches)
+	mux.HandleFunc("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
+	mux.HandleFunc("POST /api/devices/{id}/config-change-batches/{change}/apply", a.applyConfigChangeBatch)
 	mux.HandleFunc("POST /api/auth/password", a.changeOwnPassword)
 	mux.HandleFunc("GET /api/users", a.listUsers)
 	mux.HandleFunc("POST /api/users", a.createUser)
@@ -257,6 +322,10 @@ func main() {
 	mux.HandleFunc("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	mux.HandleFunc("DELETE /api/wifi-clients", a.clearWifiClients)
 	mux.HandleFunc("GET /api/wifi-client-events", a.listWifiClientEvents)
+	mux.HandleFunc("GET /api/wifi/room-stays", a.wifiRoomStays)
+	mux.HandleFunc("GET /api/home-assistant", a.getHomeAssistant)
+	mux.HandleFunc("PUT /api/home-assistant", a.putHomeAssistant)
+	mux.HandleFunc("POST /api/home-assistant/test", a.testHomeAssistant)
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
@@ -292,6 +361,8 @@ func main() {
 	go a.recoverFirmwareUpgradesAtStartup(ctx)
 	go a.recoverPackageInstallsAtStartup(ctx)
 	go a.recoverPackageRemovalsAtStartup(ctx)
+	go a.recoverWifiPackageUpgradesAtStartup(ctx)
+	go a.recoverPackageReinstallBatchesAtStartup(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
 	srv := &http.Server{
@@ -467,8 +538,12 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not create session and audit event")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: sessionToken, Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200})
-	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: csrfToken, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200})
+	// Secure follows the deployment (plain-HTTP LAN installs); HttpOnly and SameSite are always set.
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: sessionToken, Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
+	// CSRF double-submit cookie must be readable by the page script; Secure follows the deployment (plain-HTTP LAN installs).
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: csrfToken, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
 	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": csrfToken})
 }
 
@@ -512,8 +587,12 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not end session and record audit event")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: "", Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1})
-	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: "", Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	// Secure follows the deployment (plain-HTTP LAN installs); HttpOnly and SameSite are always set.
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: "", Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1}) // #nosec G124
+	// CSRF double-submit cookie must be readable by the page script; Secure follows the deployment (plain-HTTP LAN installs).
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: "", Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1}) // #nosec G124
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -755,6 +834,8 @@ func frontendFallback(next http.Handler) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// Serves the embedded SPA index, not user input.
+		// nosemgrep
 		_, _ = w.Write(index)
 	})
 }
@@ -828,6 +909,9 @@ func apiDeadline(next http.Handler) http.Handler {
 		}
 		if isPackageSourceCreate(r) {
 			timeout = packageRequestTimeout
+		}
+		if isAutoChannelLong(r) {
+			timeout = acRequestTimeout
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()

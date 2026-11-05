@@ -1,4 +1,6 @@
-# Device location map: design (draft for approval)
+# Device location map: design
+
+Status: approved 2026-10-23. The floor plan, client tracking, device names, poll status and roaming history are built (plan.md Section 8). The lab test with a real hostapd, the privacy items and the optional room pin are still open. Sections below are the design record; the update at the end and the "as built" notes show what changed.
 
 ## Goal
 On the Wi-Fi floor plan, show each client device as a dot in the room it is in: green = connected now, red = seen in the last 24 h but not connected now, gone after 24 h.
@@ -54,10 +56,10 @@ One additive migration, `wifi_client_sightings`:
 4. Optional: manual room pin, weighted-centroid refinement if you want sub-room placement.
 Avoids RADIUS files (radius*.go, eap.go, network_users.go, WifiSection.tsx). New code in `wifi_layout.go`, `wifi_clients.go`, `FloorPlan.tsx`; touches `monitoring.go` lightly.
 
-## Questions for Nishant
-1. Is "room of the connected AP" accurate enough, or do you want RSSI refinement later?
-2. Poll interval OK at 5 min default (60 s min)?
-3. OK to supersede #25/#26 by a rebased PR 1 and close them afterwards?
+## Questions for Nishant (answered)
+1. "Room of the connected AP" is accurate enough for now (answered in the update below).
+2. Poll interval: 5 min default, adjustable from 60 s to 10 min (answered in the update below).
+3. Supersede #25/#26 by a rebased PR 1: agreed.
 
 ## Addendum: does it need distance from the AP?
 Not for room-level dots. Option A (room of the associated AP) needs no distance at all. Distance only matters if you want position inside or between rooms.
@@ -75,3 +77,63 @@ Start with room-of-connected-AP; more precise location (fingerprinting) is a rea
 - Defaults: 5 min poll, adjustable from 60 s up to 10 min if 5 min is too noisy (Nishant, 2026-10-23), #25/#26 closed after the rebased floor plan lands. Note a 5 min poll can miss quick roams; roam tests may want a 60 s poll.
 
 - Poll status (built): the server remembers the outcome of each AP's latest Wi-Fi poll in memory (`GET /api/wifi-clients/status`: `ok`, a fixed `error` message, client count). The Devices panel names any AP that could not be read ("AP3 could not be read: ..."). The `wifi_clients` operation output limit is 1 MiB because hostapd prints a long block per client; a busy AP exceeded the old 64 KB and its poll was dropped silently. An access point with no SSH key stored is never polled, so the status also lists it ("no SSH key is stored"); otherwise a device that moved to it just turns red, "last on" the AP it left.
+
+## Multi-AP placement (plan.md Section 12, R2 and R3; implemented, awaiting review)
+Replaces "room of the connected AP" with "room of the AP that hears the client best" where the data exists. Read-only; no device is changed.
+
+**Why usteer.** hostapd `get_clients` lists only clients associated to that AP, so it gives one signal per client. usteer (`openwrt/usteer`) keeps a table of every client any AP hears (probe requests and associations) and shares it between its nodes over UDP 16720 (broadcast/multicast), so each AP can report what the others hear. It is not in the default image and OpenManage never installs it automatically.
+
+**Requirements.**
+- Install it on every access point, by hand: `apk add usteer` on OpenWrt 25.12, `opkg install usteer` on 24.10; then `service usteer enable && service usteer start`. Installing through OpenManage's package operations is a possible follow-up.
+- All APs must be on the same layer-2 network, so the UDP 16720 broadcast reaches them.
+- Each AP must be polled by OpenManage (SSH key stored). Each AP reports only its own radios' measurements; a client's reading from AP B comes from B's own poll.
+- Without usteer on an AP, its clients are placed as before (room of the connected AP, confidence `associated-only`). The Devices panel says which APs return usteer data.
+
+**Collection.** The fixed `wifi_clients` command also runs `ubus call usteer get_clients` (output capped at 512 KiB, ignored if usteer is absent; the operation's output limit leaves 1 MiB on top for hostapd). usteer names its nodes by the key of its node tree: a node of the AP itself is its hostapd ubus object name (`hostapd.phy0-ap0`); a node learned from another AP is `<that AP's address>#<its node name>`. OpenManage uses only the polled AP's own (`hostapd.*`) nodes, so no node-to-device guess is needed. Per client, the strongest signal over the AP's own radios is that AP's reading. For a client associated to the polled AP, the hostapd signal is used (source `hostapd`), otherwise usteer's (source `usteer`). Device output is untrusted: at most 512 clients and 16 nodes per client, signals clamped to -120..0 dBm, positive values (including usteer's 255 "no signal") dropped.
+
+**Smoothing.** Per (client, AP): exponential moving average, alpha 0.3, restarted when the previous reading is more than 10 minutes old.
+
+**Placement.** Once per poll round, for each client:
+- Readings older than max(3 poll intervals, 5 min) are ignored. If no fresh `usteer` reading exists, or the client is not connected, the estimate is the associated AP with confidence `associated-only`.
+- Otherwise the strongest smoothed AP wins, with hysteresis: the current estimate is kept unless another AP leads it by at least 6 dB on 2 consecutive rounds. A different challenger or a smaller lead restarts the count. A round only counts when the challenger's or the current AP's reading was refreshed since the last counted one, so one measurement seen by two rounds is one poll. Every recent client is re-estimated each round, in pages of 500. If the estimate's AP has no fresh reading, it moves at once.
+- Confidence is the estimate's lead over the strongest other AP: `high` at 10 dB or more, `medium` from 5 dB, `low` below 5 dB or when only one AP has a reading.
+- The floor plan puts the dot in the room of the estimated AP (the associated AP if the estimated one is not placed on the plan), drawn fainter at low confidence. Each client lists its per-AP signals as a bar list.
+
+**Privacy and retention.** `wifi_client_signals` is keyed by the same keyed hash as `wifi_clients` and holds no MAC. Rows exist only for clients already tracked (associated to an enrolled AP at least once), so devices that merely probe near an AP, such as neighbours' phones, are never stored. Rows older than 24 hours are deleted with the map state, and "Clear client data" removes them with the clients. The API returns AP names, never MACs. Nothing new is logged.
+
+**Not measured.** This is room-level and still an estimate: walls, antenna orientation and phone power saving move signals by 5-10 dB. Per-room fingerprint calibration is a later option. Verified only against fixtures built from the usteer source (`ubus.c`, `remote.c`, `local_node.c`) and the lab shim; not yet against a real usteer deployment.
+
+## Update: roaming advisor (plan.md Section 12, R5)
+
+Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any signed-in role) computes suggestions from three stored sources: the hourly signal summaries, the roaming history (`wifi_client_events`) and the latest config snapshots (channel numbers only, decrypted in memory).
+
+**Hourly summaries.** Migration 036 adds `wifi_signal_hourly`: one row per tracked client (keyed hash, no MAC), AP and UTC hour with sample count, associated-sample count, exact min and max, and a 61-bucket histogram (2 dB buckets, -120..0 dBm). Each poll that stores a signal (`applySignalPoll`) adds one sample in the same transaction, only for clients already in `wifi_clients`. The median is read from the histogram (middle of its bucket, at most 1 dB off, clamped to min and max), so a row has constant size at any poll rate and hours merge by adding counts. Rows older than 30 days are deleted with the roaming history in `pruneWifiClients`; clearing client data removes them by foreign key. Rolling back the app loses only this evidence.
+
+**Rules** (named constants in `wifi_advisor.go`, evidence window 7 days, an hour needs 2+ samples):
+- Sticky clients: connected AP median below -75 dBm while another AP is 10 dB or more stronger, in 3+ hours (setting: 802.11v / usteer steering, or slightly lower power).
+- Weak coverage: the strongest AP of a place (its floor plan room, else the AP) is below -75 dBm in 90% or more of at least 6 client-hours (physical, informational).
+- AP overlap: both APs above -67 dBm and within 6 dB in half or more of at least 10 shared client-hours (setting: lower power on one).
+- Ping-pong: A to B and back to A within 15 minutes, 3+ times for a pair; roam counts for the pair are in the evidence (setting: check 802.11k/v, usteer threshold). Grouping by device type is not done: the data has no device type.
+- Channels: two APs on the same band with the same channel (5/6 GHz) or channels fewer than 5 apart (2.4 GHz), from snapshots; automatic channels are skipped. A warning when the pair also hears common clients, otherwise a note, since distant APs may reuse a channel.
+
+Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Setting suggestions only describe the setting; the Wi-Fi page points to the settings preview (the roaming profile, PR #196, is not on main yet). Physical suggestions have no controls.
+
+## Update: room stays (plan.md Section 12, R4)
+
+Read-only; it never contacts a device. Migration 038 adds `wifi_room_stays`: one row per period a tracked client was placed in one floor plan room (room ID, the room name when the stay opened, start, last seen, end; `ended_at` is null while open, and at most one stay per client is open). It is keyed by the hashed client ID like the other client tables, holds no MAC, and is removed with the client ("Clear client data") or after 30 days, in `pruneWifiClients` with the roaming history.
+
+**Derivation.** Once per monitoring tick, after the placements are updated, `updateRoomStays` reads each client's stored estimate (`est_device_id`, which already has the R3 hysteresis, falling back to the associated AP) and maps it to a room exactly as the map draws the dot: the room that holds the AP, one picked by the client ID when the AP is on a wall shared by two rooms, else the nearest room; an estimate whose AP is not on the plan falls back to the associated AP. Then, per client (`advanceStay`, pure):
+- No stay open: open one now.
+- Same room: refresh its last-seen time. Two APs in one room are one stay.
+- Different room: close the stay now and open the next at the same instant. Because the room comes from the held estimate, a flicker inside the 6 dB margin never splits a stay, and a real move shows up after the hold (two polls).
+- AP not on the plan, client hidden, or client cleared: close the stay.
+- Unseen for longer than `roomStayUnseenTimeout` (15 min, raised to three poll intervals when the poll interval is longer): close the stay at the last time the client was seen, not when the gap was noticed, so the gap is not counted. A client that disconnected for less than that (a phone asleep) keeps its stay. If the app itself was stopped for longer than the timeout, the old stay ends where it was last refreshed and a new one starts.
+A stay's start and end are therefore accurate to about one monitoring tick (15 s) plus the poll interval for the last-seen time.
+
+**API.** `GET /api/wifi/room-stays?from=&to=&client=` (RFC 3339 times; default last 24 h; at most 30 days). Any signed-in role can read it, like the floor plan and the client list. It returns `rooms` (per room: time, entries, distinct devices), `clients` (per device: label, masked MAC hint and hashed ID, total time and entries, and the per-room split; at most 200) and, with `client=<id>`, that device's `timeline` of stays, newest first, at most 500. Time is clipped to the range; an entry counts when the stay started inside it; an open stay counts up to now. Hidden clients are left out. No MAC is returned.
+
+**UI.** Under the floor plan, "Time in rooms": a range picker (24 h, 7 d, 30 d), a per-room summary, a per-device list and a per-device timeline.
+
+**Not measured.** A stay is the room of the best-hearing AP, so it inherits the placement caveats above: adjacent rooms and open plans are ambiguous.
+
+Home Assistant room counts built on the same placement are described in [home-assistant.md](home-assistant.md).

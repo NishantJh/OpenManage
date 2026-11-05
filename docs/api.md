@@ -33,7 +33,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 - `POST /api/devices/{id}/health-check` — runs a fixed set of read-only diagnostics for an enrolled device.
 - `GET /api/monitoring/settings` — reads the persistent monitoring settings.
-- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring; omitted fields keep their current values. Admin.
+- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring. `backups_enabled`, `backup_interval_seconds` (one to 30 days) and `backup_retention` control scheduled device backups. `client_tracking_enabled` and `client_poll_interval_seconds` (60 to 600) control Wi-Fi client tracking. Omitted fields keep their current values. Admin.
 - `GET /api/monitoring/history?limit=50` — recent persisted monitoring outcomes (limit 1–100). Monitoring history is kept for 30 days.
 
 ## Configuration snapshots and drift
@@ -43,12 +43,57 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `GET /api/devices/{id}/config-snapshots/{snapshot}/changes` — lists UCI paths added, removed or changed since the previous snapshot. Values of secret-looking options (keys, passwords, secrets, tokens) are redacted, and the raw configuration is never returned. Admin.
 - `POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge` — marks drift up to and including this snapshot as reviewed, so the device no longer reports `config_drift`. Admin.
 
+## Per-device settings
+
+- `GET /api/config-schema` — returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
+- `GET /api/devices/{id}/settings` — reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
+
+## Wi-Fi roaming check
+
+- `GET /api/devices/{id}/guest-wifi` lists the guest access points in the device's latest snapshot: networks whose UCI network name starts with `guest`. It never returns a passphrase. Admin or operator.
+- `GET /api/devices/{id}/guest-wifi/{section}/qr.svg` returns a join-Wi-Fi QR code as SVG, with `Cache-Control: no-store`. Each fetch is audited without the passphrase, and nothing is served if the audit write fails. Admin or operator. See [guest-wifi-qr.md](guest-wifi-qr.md).
+- `POST /api/devices/{id}/guest-wifi/{section}/send` sends the guest QR as a PNG to a Telegram or Discord destination. Body: `destination_id`, `confirm_passphrase_leaves_network` (must be `true`), `include_passphrase_text` (optional, default false). Admin or operator; 10 sends per user per hour (429). Errors are fixed strings (502 for chat-service failures). Audited as `guest_wifi.qr_sent`, including failed attempts. See [guest-wifi-qr.md](guest-wifi-qr.md).
+- `GET /api/chat-destinations` lists destinations (id, kind, label, disabled, created_at; never credentials). Admin or operator.
+- `POST /api/chat-destinations` adds one: `kind` `telegram` (`bot_token`, `chat_id`) or `discord` (`webhook_url`), plus `label`. Admin only.
+- `PATCH /api/chat-destinations/{id}` changes `label` and/or `disabled`, or replaces the credentials. Admin only.
+- `DELETE /api/chat-destinations/{id}` removes one (204). Admin only.
+- `POST /api/chat-destinations/telegram/find-chats` lists chats that recently messaged a Telegram bot, to help pick a chat ID. Body: `bot_token` or `destination_id`. Returns up to 20 `{chat_id, type, title}`. Admin only; 10 per user per hour (429); fixed error strings (404 no chats yet, 502 Telegram problems). Audited as `chat_destination.find_chats` (count only). See [guest-wifi-qr.md](guest-wifi-qr.md).
+- `GET /api/ipam` is the read-only address list: subnets and DHCP pools from the DHCP hosts' snapshots, reservations, live leases and neighbours, conflicts, and fixed-IP flags. MACs are masked for everyone, and read-only users get no hostnames. Admin, operator or read-only. See [ipam.md](ipam.md).
+- `GET /api/ipam/free?subnet=<cidr>&from=&to=` gives the first free address outside the DHCP pool. It is a hint only and nothing is reserved. Admin, operator or read-only.
+- `GET /api/wifi/roaming-check` — compares the Wi-Fi setup across all enrolled devices from their latest stored configuration snapshots (no SSH, nothing changes). Networks are grouped by SSID; each group lists its radios and any issues: security mode or passphrase differing, 802.11r on for some radios only or with different mobility domains, 802.11k/v mixed, the network missing from a device or band, or turned off. Passphrases are compared by keyed digest and never returned. Client and mesh networks are skipped. Admin.
+
+## Wi-Fi roaming profile
+
+All admin only. See [roaming-profile.md](roaming-profile.md).
+
+- `GET /api/wifi/auto-channel` (any role) — settings, per-radio last verdict (`action` is `keep`, `waiting`, `cooldown`, `deferred`, `change` or `skip`), the last 30 changes, and `paused` (reason or empty). `PUT` (admin) — body `{enabled, allow_dfs, quiet_enabled, quiet_start, quiet_end, acknowledged_drop}`; turning it on needs `acknowledged_drop: true` (`400` code `drop_warning_required` otherwise) and records who acknowledged and when. `POST /api/wifi/auto-channel/preview` (admin) — dry run: scans every radio (briefly leaves its channel) and returns what would happen; `409` while the feature is off; writes nothing. `POST /api/wifi/auto-channel/changes/{id}/revert` (admin) — restores the previous channel through the normal rollback-confirm batch; `409` if the radio has since moved or the change was not an applied automatic one. See [auto-channel-design.md](auto-channel-design.md).
+- `POST /api/wifi/roaming-profile/preview` — body `{"ssid"}`. Returns `202` with a run in the `previewing` state. In the background (bounded concurrency, 5 minute budget independent of the request) it reads the live configuration of every enrolled device over verified SSH; membership is decided from the live configuration, never from snapshots. The run becomes `previewed` (or `failed` with `detail`, or `nothing_to_do`). Each entry has `status` (`ready`, `unchanged`, `skipped` with `reason`, or `unreadable`), `variant` and exact `package` from the stored firmware inventory, optional `package_upgrade` `{from,to,unlocks}`, free flash and `/tmp`, and per-section option changes `{option,before,after}` (`before` null means absent), plus the chosen `mobility_domain` and warnings. One settings-batch preview per access point is stored in the same transaction as the finished run. Poll the runs list.
+- `POST /api/wifi/roaming-profile/{run}/apply` — body `{"acknowledge_reconnect": true}` (required). Returns `202` and applies the access points one at a time in the background; `409` if the preview was used or expired, another run is in progress, or any access point was `unreadable` in the preview (preview again).
+- `POST /api/wifi/roaming-profile/{run}/undo` — same body. Restores the backed-up option values (deleting options that were absent) in a new `undo` run. Returns `202` with the run in `preparing` while the access points are read; `409` if already undone, in progress, or a newer run for the SSID is active. If an access point cannot be reached the run ends `failed` before anything changes.
+- `GET /api/wifi/roaming-profile/runs` — the latest 50 runs, newest first, with `undone`, `can_undo` and `undo_blocked_reason`. Poll it for progress.
+
+Audit actions: `wifi.roaming_profile.preview`, `.apply`, `.undo` (start and finish events with run id, SSID, device ids and results; never passphrases).
+
 ## Controlled changes
 
 - `GET /api/config-settings` — lists the settings OpenManage can change (currently `system.hostname`). Admin.
 - `POST /api/devices/{id}/config-changes` — previews a change from JSON `setting` and `value`. Reads the current value and changes nothing. A preview is valid for 10 minutes. Admin.
 - `POST /api/devices/{id}/config-changes/{change}/apply` — applies a preview through rpcd with `uci apply` rollback armed, verifies the new value over a fresh SSH connection, then confirms. The result's `status` is `applied`, `rolled_back` (verification failed; the old value is restored) or `failed` (nothing was applied, for example because the value changed since the preview or another apply is pending). Admin.
 - `GET /api/devices/{id}/config-changes` — the last 50 changes for a device. Admin.
+- `POST /api/devices/{id}/config-change-batches` — previews 1–12 curated non-secret settings across at most four UCI sections. The JSON body contains `base_versions` (the complete package-to-version map from the loaded settings response), `changes` (unique `{setting,value,unlock_existing?}` objects), and `acknowledge_disruption`. Existing SSIDs require `unlock_existing: true` for that field; this is recorded in audit metadata. List settings (NTP servers) take one entry per line, 1 to 8 entries, no blanks or duplicates, and are sent to the device as a list. Lists that can affect clients or management (DNS servers) stay read-only. The server rejects a stale page, unavailable setting, invalid value, secret/management field, or a disruptive change without explicit acknowledgement. Preview is metadata-only on the device and expires after 10 minutes.
+- `POST /api/devices/{id}/config-change-batches/{change}/apply` — takes an encrypted baseline configuration snapshot, stages every UCI value in one rpcd session, applies once with the 60-second rollback armed, verifies all changed values over a fresh SSH connection, then confirms. A mismatch or reconnect/confirmation failure triggers rollback; an ambiguous outcome is not automatically retried. Admin.
+- `GET /api/devices/{id}/config-change-batches` — latest 50 batch previews and outcomes, including only curated non-secret before/after values. Admin.
+- `POST /api/devices/{id}/dhcp-reservations/preview` — previews adding, editing or removing one DHCP reservation (a UCI `dhcp` `host` section) on the router marked as the DHCP host (422 otherwise). JSON: `op` (`add`, `edit`, `remove`); for edit and remove one of `section` (the live section id) or `target_ip` (the reservation's current address); for add and edit `ip`, optional `name`, and either `macs` (1-4) or `from_ip` (the MAC of the one device currently seen at that address; edit without either keeps the current MACs); `acknowledge_client_impact`. Reads the router, changes nothing, and answers 201 with a record: `old`/`new` (`name`, `ip`, `mac_hints`), `warnings` (for example the address is inside the DHCP pool), `client_impact` (fixed sentences naming addresses only), `status`, `expires_at`. Refusals: 409 for a duplicate address or MAC, an unknown reservation or no/ambiguous device at `from_ip`; 422 for an address outside the router's LAN subnets, or the network, broadcast or router address. When the change could move a connected device and `acknowledge_client_impact` is not true the answer is 409 with `code` `client_impact_ack_required` and the `client_impact` reasons; nothing is stored. Admin.
+- `POST /api/dhcp-reservation-changes/{change}/apply` — applies a preview: baseline snapshot, re-read of the router (stale previews fail with nothing staged), stage in an rpcd session limited to the `dhcp` package, `uci apply` with 60-second rollback, read-back over a fresh SSH session, confirm; any mismatch rolls back. Answers 200 with the final record (`applied`, `rolled_back` or `failed` and a fixed `detail`); 409 if the preview was used or expired, a restore, firmware or package job runs, or another change is applying. Admin.
+- `GET /api/devices/{id}/dhcp-reservation-changes` — the last 50 reservation changes with masked MAC hints. Admin.
+- `GET /api/ipam/auto` — the automatic conflict rule (IPAM phase I3b) of every DHCP host (`rules`: `device_id`, `name`, `enabled`, `action`, `notify_destination_id`) and the latest 100 automatic changes (`changes`: `id`, `ip`, masked `mac_hint`, `rule`, `status`, `detail`, `can_undo`, `can_rearm`), plus `daily_cap`. Admin or operator; 403 for read-only. See [ipam.md](ipam.md).
+- `PUT /api/devices/{id}/ipam-auto-rule` — sets the rule for a DHCP host: `enabled` (off until saved), `action` (`reservation`, the default, or `pool_exclusion`) and optional `notify_destination_id` (a chat destination). 422 when the device is not the DHCP host, 503 without the encryption key. Audited. Admin.
+- `POST /api/ipam/auto-changes/{id}/undo` — undoes an applied automatic change through the reservation workflow (removes the reservation it added, or restores the pool). Optional `acknowledge_client_impact`; 409 with `code` `client_impact_ack_required` and the reasons when needed, 409 if the change is not applied. Answers 200 with the item; a stale or failed undo leaves it `applied` with a `detail`. Admin.
+- `POST /api/ipam/auto-changes/{id}/rearm` — forgets an undone, failed or rolled-back item so the rule may act on that address again (409 otherwise). Audited. Admin.
+
+Passphrases and other secret fields are not writable through batches because change history and audit storage are not yet encrypted for secret values. Management-access fields and raw UCI edits also remain locked. The batch columns are additive, so older app versions ignore them; downgrading does not delete preview rows, though an older UI will show batch entries without their item details and cannot apply them. Dropping the new columns during a manual schema rollback would delete batch details and previews.
+
+The disposable OpenWrt container lab can verify UCI batching and rpcd rollback behavior, but it has no radio; it does not qualify real Wi-Fi client reconnection or physical AP behavior. Keep disruptive edits explicitly acknowledged and treat representative-device qualification as an operational prerequisite before broad rollout.
 
 ## Device backups and restore
 
@@ -70,7 +115,41 @@ Backups are `sysupgrade -b` archives, encrypted at rest and bound to the device.
 - `POST /api/devices/{id}/firmware-upgrades` — starts preparing an upgrade: it builds the image, checks its hash, takes and pins a backup, stages the image in `/tmp` on the device and runs `sysupgrade -T`. It returns at once and the job runs on. Nothing is flashed yet.
 - `GET /api/devices/{id}/firmware-upgrades` — the newest upgrade jobs for a device. Admin or operator.
 - `POST /api/devices/{id}/firmware-upgrades/{job}/cancel` — stops a job that is preparing or ready. Nothing has been flashed at either point.
+- `POST /api/devices/{id}/firmware-upgrades/{job}/flash` — starts the flash of a ready job. It needs the exact device name as `confirm_name`, and `acknowledge_warnings` when the plan has warnings. It returns at once; the server never sends a second flash for the same job. Admin.
+- `POST /api/devices/{id}/firmware-upgrades/{job}/acknowledge` — records that a person reviewed the outcome, which releases the pinned pre-flash backup. Admin or operator.
+- `GET /api/devices/{id}/firmware-stock-diff` — compares the newest inventory with the official image for the device's release. Needs the build server turned on. Admin or operator.
 - `POST /api/package-sources/{id}/check-update` — asks GitHub whether a confirmed, GitHub-release package source has a newer release and returns `up_to_date` or `newer` with the link. Downloads and registers nothing. Admin.
+
+## Software sources and package operations
+
+Package files are registered as sources, reviewed and confirmed before use. Installs, removals and reinstalls never happen as a side effect of a flash or of editing a package set. Each one is started by an administrator with a typed confirmation.
+
+- `GET /api/package-sources` — registered sources. Operators see confirmed sources only. Admin or operator.
+- `POST /api/package-sources` — registers a pending source from a multipart `file` or from a GitHub release link. Admin.
+- `POST /api/package-sources/{id}/confirm` — confirms a pending source by repeating its SHA-256. Admin.
+- `DELETE /api/package-sources/{id}` — deletes a source that no revision or install depends on. Admin.
+- `GET /api/devices/{id}/package-set`, `PUT /api/devices/{id}/package-set` — read the device's desired package set and its latest revisions (any signed-in role), or save a new immutable revision (admin). Metadata only: no device is contacted.
+- `POST /api/devices/{id}/package-set/revisions/{revision}/restore` — creates a new revision copied from an older one. Admin.
+- `GET /api/devices/{id}/package-installs`, `POST /api/devices/{id}/package-installs` — recent installs, or install one confirmed source on the device. The request repeats the device name and acknowledges that install scripts run as root. Admin to start. Returns at once.
+- `GET /api/devices/{id}/package-removals`, `POST /api/devices/{id}/package-removals` — recent removals, or remove one user-installed package. The request repeats the exact package name and device name and sets `apply_now`. Admin to start.
+- `GET /api/devices/{id}/wifi-package` — read-only live preview for the full Wi-Fi package upgrade (R1b): installed wpad build, target, free flash and `/tmp`, and every check. Admin. See [wifi-package-upgrade.md](wifi-package-upgrade.md).
+- `GET /api/devices/{id}/wifi-package-upgrades`, `POST /api/devices/{id}/wifi-package-upgrades` — recent upgrades, or start one. The request repeats the device name and sets `apply_now` and `acknowledge_wifi_restart`. Admin to start. `POST .../{upgrade_id}/cancel` works only before the swap starts.
+- `GET /api/devices/{id}/package-reinstalls` — packages the device lacks that have a confirmed source fitting the device. Admin or operator.
+- `GET /api/devices/{id}/package-reinstall-batches`, `POST /api/devices/{id}/package-reinstall-batches` — the last five batches, or start one for the listed sources (`source_ids`, `confirm_name`, `acknowledge_scripts`). The server recomputes the list and refuses (409) if it differs. Admin to start.
+
+## Staged firmware rollout
+
+Campaigns are metadata until an administrator starts them. Each device still needs its own flash confirmation. See [firmware-upgrades.md](firmware-upgrades.md#step-6--staged-firmware-rollout).
+
+- `GET /api/firmware/hardware-qualifications` — qualification records. Any signed-in role.
+- `POST /api/firmware/hardware-qualifications` — records physical-hardware evidence for one board, model and release pair. A record qualifies for 365 days. VM or container results are kept for reference and never qualify. Admin.
+- `GET /api/firmware/rollouts`, `GET /api/firmware/rollouts/{rollout}` — campaigns and their members. Admin or operator.
+- `GET /api/firmware/rollouts/{rollout}/qualification-status` — whether each hardware and release group has a current qualification. Any signed-in role.
+- `POST /api/firmware/rollouts` — creates a metadata-only draft with one canary and ordered batches. Admin.
+- `POST /api/firmware/rollouts/{rollout}/preview` — computes and stores each member's plan with a digest. Admin.
+- `POST /api/firmware/rollouts/{rollout}/start` — starts a previewed campaign once the qualification gate and plan checks pass. Admin.
+- `POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare` — prepares one member's stored plan. Admin.
+- `POST /api/firmware/rollouts/{rollout}/advance`, `.../pause`, `.../cancel` — move to the next batch once every device in the current one is done and acknowledged; pause; or cancel. Cancel is refused once a device job has started, and pausing does not cancel a flash already sent. Admin.
 
 ## Wi-Fi users and RADIUS
 
@@ -85,8 +164,10 @@ Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS]
 
 - `GET /api/floor-plan`, `PUT /api/floor-plan` — read or save the floor-plan layout (rooms and AP placement). `PUT` is admin or operator.
 - `GET /api/floor-plan/image`, `PUT /api/floor-plan/image`, `DELETE /api/floor-plan/image` — the background picture. `PUT` is admin or operator.
-- `GET /api/wifi-clients` — connected and recently seen clients, by room of the AP they are on. Tracking is opt-in.
-- `GET /api/wifi-clients/status` — each AP's latest poll outcome, plus any AP that is never polled because it has no SSH key. Held in memory, so it is empty until the first poll.
+- `GET /api/wifi-clients` — connected and recently seen clients. Tracking is opt-in. Each client has `device_id` (the AP it is or was associated with), `estimated_device_id` (the AP whose room it is placed in: the AP that hears it best when usteer data exists, otherwise `device_id`), `placement_confidence` (`high`, `medium`, `low` or `associated-only`) and `signals` (`[{device_name, smoothed_dbm, connected}]`, strongest first; AP names only, no MAC). All roles see the same masked MAC hint. See [device-location-map.md](device-location-map.md).
+- `GET /api/wifi-clients/status` — each AP's latest poll outcome, plus any AP that is never polled because it has no SSH key. Each entry also has `usteer` (the AP returned usteer data) and `usteer_clients`. Held in memory, so it is empty until the first poll.
 - `PATCH /api/wifi-clients/{id}` — sets a label or hides a client. Admin or operator.
 - `DELETE /api/wifi-clients` — deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events` — association history (connect, roam, disconnect with RSSI), newest first.
+- `GET /api/wifi/room-stays?from=&to=&client=` — time spent per room and per device, entries, and (with `client`) one device's stay timeline, from the stored placement. Any signed-in role. Masked hints only. 30 days of history.
+- `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test` — opt-in Home Assistant MQTT room counts. Admin only. Credentials are write-only; the response only says whether they are set. See [home-assistant.md](home-assistant.md).

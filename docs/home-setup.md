@@ -46,7 +46,7 @@ openssl rand -base64 24   # POSTGRES_PASSWORD
 openssl rand -base64 24   # OPENMANAGE_ADMIN_PASSWORD
 ```
 
-Edit `.env` with those values. Uncomment and set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` (the prebuilt image, so nothing is built on the container), and change `OPENMANAGE_PORT=192.168.1.10:8080` so the dashboard is reachable from the LAN. That is plain HTTP: fine for a trusted home LAN, but read the Quick start note in the README before using it from guest or shared networks. Store the encryption key in your password manager: without it, the stored SSH keys and RADIUS secrets cannot be recovered ([Backup and recovery](backup-recovery.md)).
+Edit `.env` with those values. Uncomment and set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` (the prebuilt image, so nothing is built on the container), and change `OPENMANAGE_PORT=192.168.1.10:8080` so the dashboard is reachable from the LAN. That is plain HTTP: fine for a trusted home LAN, but do not use it from guest or shared networks (see step 5 of the README's Quick install). Store the encryption key in your password manager: without it, the stored SSH keys and RADIUS secrets cannot be recovered ([Backup and recovery](backup-recovery.md)).
 
 ```sh
 docker compose pull app
@@ -58,7 +58,7 @@ Sign in at `http://192.168.1.10:8080` as `admin` with the password from `.env`. 
 
 ### Updating
 
-Every merge to `main` publishes a prebuilt image to GitHub Container Registry, and `OPENMANAGE_IMAGE` in `.env` (set in step 2) points at it, so the container never builds anything. For each update:
+A prebuilt image is published to GitHub Container Registry every night when `main` has changed (tags `latest` and `main`), and on each release tag `vX.Y.Z` (tag `vX.Y.Z`), and `OPENMANAGE_IMAGE` in `.env` (set in step 2) points at it, so the container never builds anything. For each update:
 
 ```sh
 cd /opt/openmanage
@@ -67,7 +67,7 @@ docker compose pull app
 docker compose up -d
 ```
 
-`git pull` brings in any `compose.yaml` or `.env.example` changes; the image itself comes from `pull`. Database changes apply on start. To go back to a known version, set `OPENMANAGE_IMAGE` to `ghcr.io/nishantjh/openmanage:sha-<commit>` and run `docker compose up -d`. If `pull` is denied, the package is private: open the repository's **Packages** on GitHub, choose `openmanage`, and set its visibility to public (the image holds no secrets; they come from `.env`). Only if you leave `OPENMANAGE_IMAGE` unset does Compose use a locally built image (`docker compose up -d --build`); that is not the recommended route.
+`git pull` brings in any `compose.yaml` or `.env.example` changes; the image itself comes from `pull`. Database changes apply on start. To pin or go back to a known version, set `OPENMANAGE_IMAGE` to `ghcr.io/nishantjh/openmanage:v<X.Y.Z>` (a release) or `:sha-<commit>` and run `docker compose up -d`. A merge shows up in `latest` after the next nightly build, not at once; to get it sooner, run the **Publish image** workflow by hand. Not every commit has a `sha-` tag, so pick one that exists in the package list. If `pull` is denied, the package is private: open the repository's **Packages** on GitHub, choose `openmanage`, and set its visibility to public (the image holds no secrets; they come from `.env`). Only if you leave `OPENMANAGE_IMAGE` unset does Compose use a locally built image (`docker compose up -d --build`); that is not the recommended route.
 
 ## 3. Add each OpenWrt device
 

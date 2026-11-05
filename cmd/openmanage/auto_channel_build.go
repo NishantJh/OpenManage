@@ -1,0 +1,178 @@
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// acDevice is one access point's live configuration and scan output.
+type acDevice struct {
+	ID, Name string
+	Cfg      uciConfig
+	Scan     acScanData
+	Err      string // non-empty: the device could not be read
+}
+
+// bssidFamily reduces a BSSID to the part shared by the virtual interfaces of one radio:
+// OpenWrt derives extra BSSIDs by flagging the locally-administered bit and varying the
+// last octet, so the first five octets with that bit cleared identify the radio.
+func bssidFamily(mac string) string {
+	parts := strings.Split(mac, ":")
+	if len(parts) != 6 {
+		return ""
+	}
+	b, err := strconv.ParseUint(parts[0], 16, 8)
+	if err != nil {
+		return ""
+	}
+	parts[0] = fmt.Sprintf("%02x", b&^0x02)
+	return strings.Join(parts[:5], ":")
+}
+
+// acHasWifi reports whether a configuration has any wireless radio at all. A router without
+// Wi-Fi (or with no wireless config) is passed over before anything is run on it.
+func acHasWifi(cfg uciConfig) bool {
+	for path, typ := range cfg {
+		if typ == "wifi-device" && strings.HasPrefix(path, "wireless.") && strings.Count(path, ".") == 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// buildACRadios lists the 5 GHz and 6 GHz radios of the given devices that auto channel
+// may consider, with reasons for the ones it must leave alone.
+func buildACRadios(devs []acDevice) []acRadio {
+	var radios []acRadio
+	owner := map[string]string{} // band+family -> radio key
+	for _, d := range devs {
+		if d.Err != "" || d.Cfg == nil {
+			continue
+		}
+		var names []string
+		for path, typ := range d.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) == 2 && parts[0] == "wireless" && typ == "wifi-device" {
+				names = append(names, parts[1])
+			}
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			base := "wireless." + name
+			band := radioBand(d.Cfg, base)
+			if band != "5g" && band != "6g" {
+				continue
+			}
+			r := acRadio{DeviceID: d.ID, DeviceName: d.Name, Radio: name, Band: band, WidthMHz: acWidth(d.Cfg[base+".htmode"])}
+			ifaces := d.Scan.RadioIfaces[name]
+			apCount, otherMode := 0, ""
+			for path, typ := range d.Cfg {
+				parts := strings.Split(path, ".")
+				if len(parts) != 2 || typ != "wifi-iface" || d.Cfg[path+".device"] != name || d.Cfg[path+".disabled"] == "1" {
+					continue
+				}
+				if mode := d.Cfg[path+".mode"]; mode == "" || mode == "ap" {
+					apCount++
+				} else {
+					otherMode = mode
+				}
+			}
+			// A radio that is turned off, or that carries no enabled access-point network, is
+			// simply not part of this feature: it is left out, not listed as a problem.
+			if d.Cfg[base+".disabled"] == "1" || (apCount == 0 && otherMode == "") {
+				continue
+			}
+			switch {
+			case otherMode != "":
+				r.Skip = "This radio also carries a " + otherMode + " link (uplink or mesh); moving it could cut the access point off."
+			case len(ifaces) == 0:
+				r.Skip = "The radio is not running right now."
+			case r.WidthMHz > 160:
+				r.Skip = "Channel widths above 160 MHz are not handled yet."
+			}
+			var phyName string
+			clientsUnknown := false
+			for _, in := range ifaces {
+				i := d.Scan.Ifaces[in]
+				if i == nil {
+					continue
+				}
+				if i.Clients < 0 {
+					clientsUnknown = true
+				} else {
+					r.Clients += i.Clients
+				}
+				if phyName == "" {
+					phyName = i.Phy
+				}
+				if r.Channel == 0 && i.Channel > 0 {
+					r.Channel = i.Channel
+				}
+				if i.Addr != "" {
+					if f := bssidFamily(i.Addr); f != "" {
+						owner[band+"|"+f] = r.key()
+					}
+				}
+			}
+			if cfgCh := d.Cfg[base+".channel"]; cfgCh == "auto" || cfgCh == "" {
+				r.CurrentWasAuto = true
+			} else if n, err := strconv.Atoi(cfgCh); err == nil && n > 0 {
+				r.Channel = n
+			} else {
+				r.Skip = "The configured channel value is not auto or a channel number, so it was left alone."
+			}
+			r.Allowed = d.Scan.Phy[phyName]
+			if r.Skip == "" && (r.Channel == 0 || len(r.Allowed) == 0) {
+				r.Skip = "The device did not report this radio's channel or allowed channels."
+			}
+			if r.Skip == "" {
+				if _, ok := r.Allowed[r.Channel]; !ok {
+					r.Skip = "The current channel is not in the radio's allowed list."
+				}
+			}
+			if clientsUnknown {
+				r.Clients = acScanMaxClients + 1 // cannot prove the radio is quiet, so treat it as busy
+			}
+			scanned := false
+			for _, in := range ifaces {
+				if sv, ok := d.Scan.Survey[in]; ok && r.Busy == nil {
+					r.Busy = sv
+				}
+				if sc, ok := d.Scan.Scan[in]; ok && !scanned {
+					scanned = true
+					r.Neighbours = append([]acNeighbour(nil), sc...)
+				}
+			}
+			if r.Skip == "" && !scanned {
+				r.NeedsScan = true
+				if clientsUnknown {
+					r.Skip = "The number of connected devices could not be read; not scanning."
+				} else if r.Clients > acScanMaxClients {
+					r.Skip = fmt.Sprintf("%d devices are connected; not scanning a busy radio.", r.Clients)
+				} else {
+					r.Skip = "Not scanned."
+				}
+			} else if r.Skip == "" && len(r.Neighbours) == 0 && len(r.Busy) == 0 {
+				r.Skip = "The scan returned nothing for this radio."
+			}
+			radios = append(radios, r)
+		}
+	}
+	for i := range radios {
+		self := radios[i].key()
+		kept := make([]acNeighbour, 0, len(radios[i].Neighbours))
+		for _, n := range radios[i].Neighbours {
+			if o, ok := owner[radios[i].Band+"|"+bssidFamily(n.BSSID)]; ok {
+				if o == self {
+					continue // our own network on this radio
+				}
+				n.Owner = o
+			}
+			kept = append(kept, n)
+		}
+		radios[i].Neighbours = kept
+	}
+	return radios
+}

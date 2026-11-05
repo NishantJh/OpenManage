@@ -5,15 +5,42 @@ set -Eeuo pipefail
 # container (procd, ubus, dropbear), then exercises SSH enrollment, health checks,
 # and persistent monitoring against it, including failure scenarios. Everything,
 # including generated keys, is removed on exit. Nothing here touches real devices.
+#
+# Two suites, chosen with OPENMANAGE_LAB_SUITE:
+#   essential (default): the fast path. Stack and router start, enrollment and its quick
+#     failure cases, read-only health, config snapshot/drift/redaction, controlled changes
+#     (stale preview, pending-apply refusal, forced rollback), DHCP reservations, settings
+#     batches (apply and forced rollback), Wi-Fi client tracking and naming, read-only IPAM,
+#     password bootstrap, user management and the monitoring outcomes.
+#   full: everything above plus the slow or heavy checks: firmware inventory, upgrade plan,
+#     prepare and flash scenarios (including the three-minute wait), scheduled snapshots,
+#     Wi-Fi client disconnect and history, device backups and restore, built-in RADIUS and
+#     EAP-TTLS, and the browser checks (OPENMANAGE_LAB_BROWSER=1; Playwright).
+# Sections guarded by lab_full are self-contained; anything the essential path needs from
+# them (for example the hostname that the controlled change previews against) is set in an
+# else branch next to the guarded block.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-for tool in docker curl python3 ssh-keygen go openssl eapol_test; do
+lab_suite="${OPENMANAGE_LAB_SUITE:-essential}"
+case "$lab_suite" in
+  essential|full) ;;
+  *) echo "ERROR: OPENMANAGE_LAB_SUITE must be 'essential' or 'full' (got '$lab_suite')" >&2; exit 2 ;;
+esac
+lab_full() { [[ "$lab_suite" == full ]]; }
+echo "OpenWrt lab suite: $lab_suite"
+
+required_tools=(docker curl python3 ssh-keygen)
+# go builds the RADIUS probe; openssl and eapol_test are used by the RADIUS checks.
+if lab_full; then required_tools+=(go openssl eapol_test); fi
+for tool in "${required_tools[@]}"; do
   command -v "$tool" >/dev/null || { echo "ERROR: $tool is required" >&2; exit 2; }
 done
 docker compose version >/dev/null
 
-openwrt_image="${OPENWRT_IMAGE:-openwrt/rootfs:x86-64-24.10.4}"
+# OpenWrt 25.12 (apk) is the default; 24.10 (opkg) still works: the package database
+# steps below detect the package manager inside the container.
+openwrt_image="${OPENWRT_IMAGE:-openwrt/rootfs:x86-64-25.12.6}"
 project="openmanage-openwrt-${GITHUB_RUN_ID:-local}-$$"
 port="${OPENMANAGE_LAB_PORT:-18081}"
 base_url="http://127.0.0.1:${port}"
@@ -79,7 +106,20 @@ router_ip="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$network\")
 # Fingerprint taken from the router itself (the trusted-console path), not from the network.
 host_fp="$(docker exec "$router" dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | grep '^ssh-ed25519' | ssh-keygen -lf - | awk '{print $2}')"
 [[ "$host_fp" == SHA256:* ]] || fail "could not read OpenWrt host-key fingerprint"
-echo "PASS: OpenWrt $(docker exec "$router" sh -c '. /etc/openwrt_release; echo $DISTRIB_RELEASE') running at $router_ip"
+device_release="$(docker exec "$router" sh -c '. /etc/openwrt_release; echo $DISTRIB_RELEASE')"
+pkg_mgr="$(docker exec "$router" sh -c 'if command -v apk >/dev/null; then echo apk; elif command -v opkg >/dev/null; then echo opkg; fi')"
+case "$device_release:$pkg_mgr" in
+  24.10.*:opkg|25.12.*:apk) ;;
+  *) fail "unsupported lab image: OpenWrt '$device_release' with package manager '$pkg_mgr' (expected 24.10.x with opkg or 25.12.x with apk)" ;;
+esac
+# The upgrade tests need a target one patch release above what the container runs (a
+# 24.10 device moves to the next branch), so the plan has no downgrade warning.
+case "$device_release" in
+  24.10.*) upgrade_to=25.12.2 ;;
+  *) upgrade_to="25.12.$(( ${device_release##*.} + 1 ))" ;;
+esac
+upgrade_body="{\"version\":\"$upgrade_to\"}"
+echo "PASS: OpenWrt $device_release ($pkg_mgr) running at $router_ip"
 
 status="$(curl --silent -o "$body" -w '%{http_code}' -c "$cookie_jar" -H 'Content-Type: application/json' \
   --data '{"username":"admin","password":"lab-admin-password-123"}' "$base_url/api/auth/login")"
@@ -133,7 +173,7 @@ board=[r for r in d["results"] if r["name"]=="system_board"][0]
 assert "OpenWrt" in board["output"], board' < "$body"
 echo "PASS: read-only health checks succeed on real OpenWrt"
 api GET "/api/devices/$device_id"
-json 'assert d["firmware"].startswith("OpenWrt 24.10"), d' < "$body"
+json 'assert d["firmware"].startswith("OpenWrt "+sys.argv[1]), d' "$device_release" < "$body"
 echo "PASS: health check records the firmware the router reports"
 
 api POST "/api/devices/$device_id/config-snapshots"
@@ -165,25 +205,59 @@ json 'assert d["acknowledged"]==1, d' < "$body"
 api GET "/api/devices/$device_id"; json 'assert not d["config_drift"], d' < "$body"
 echo "PASS: drift counts for the device until an administrator acknowledges it"
 
+if lab_full; then
 # Firmware inventory (read-only). The container has no /rom, so fake an image package
 # list with one default the owner "removed", mark one package as installed by hand, and
 # add a custom feed carrying credentials. Everything is put back afterwards.
 api GET "/api/devices/$device_id/firmware-inventory"
 json 'assert d["inventory"] is None, d' < "$body"
-docker exec "$router" sh -c 'cp /usr/lib/opkg/status /tmp/opkg-status.lab && cp /etc/opkg/customfeeds.conf /tmp/customfeeds.lab &&
-  mkdir -p /rom/etc /rom/usr/lib/opkg && cp /usr/lib/opkg/status /rom/usr/lib/opkg/status &&
-  printf "\nPackage: wpad-basic-mbedtls\nVersion: 2024.09.15-r1\nStatus: install ok installed\n\n" >> /rom/usr/lib/opkg/status &&
-  printf "\nPackage: luci-theme-lab\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status &&
-  echo "src/gz lab https://lab:labtoken@feeds.example.invalid/lab?key=labsecret" >> /etc/opkg/customfeeds.conf'
+# Package database helpers. opkg (24.10) keeps /usr/lib/opkg/status; apk (25.12) keeps
+# /lib/apk/db/installed plus the /etc/apk/world list of explicitly installed packages.
+lab_pkgdb_fake() { # fakes an image package list (/rom) with one removed default, one hand-installed package and a credentialed custom feed
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c 'cp /lib/apk/db/installed /tmp/apk-installed.lab && cp /etc/apk/world /tmp/apk-world.lab &&
+      mkdir -p /etc/apk/repositories.d /rom/etc/apk /rom/lib/apk/db &&
+      if [ -f /etc/apk/repositories.d/customfeeds.list ]; then cp /etc/apk/repositories.d/customfeeds.list /tmp/customfeeds.lab; else : > /tmp/customfeeds.lab.absent; fi &&
+      cp /lib/apk/db/installed /rom/lib/apk/db/installed && cp /etc/apk/world /rom/etc/apk/world &&
+      printf "\nP:wpad-basic-mbedtls\nV:2025.09.15-r1\n\n" >> /rom/lib/apk/db/installed &&
+      printf "\nwpad-basic-mbedtls\n" >> /rom/etc/apk/world &&
+      printf "\nP:luci-theme-lab\nV:1.0-r1\n\n" >> /lib/apk/db/installed && printf "\nluci-theme-lab\n" >> /etc/apk/world &&
+      echo "https://lab:labtoken@feeds.example.invalid/lab/packages.adb?key=labsecret" >> /etc/apk/repositories.d/customfeeds.list'
+    expected_feed="https://redacted@feeds.example.invalid/lab/packages.adb?redacted"
+  else
+    docker exec "$router" sh -c 'cp /usr/lib/opkg/status /tmp/opkg-status.lab && cp /etc/opkg/customfeeds.conf /tmp/customfeeds.lab &&
+      mkdir -p /rom/etc /rom/usr/lib/opkg && cp /usr/lib/opkg/status /rom/usr/lib/opkg/status &&
+      printf "\nPackage: wpad-basic-mbedtls\nVersion: 2024.09.15-r1\nStatus: install ok installed\n\n" >> /rom/usr/lib/opkg/status &&
+      printf "\nPackage: luci-theme-lab\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status &&
+      echo "src/gz lab https://lab:labtoken@feeds.example.invalid/lab?key=labsecret" >> /etc/opkg/customfeeds.conf'
+    expected_feed="src/gz lab https://redacted@feeds.example.invalid/lab?redacted"
+  fi
+}
+lab_pkgdb_add_user() { # name: records one more hand-installed package
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c "printf '\nP:$1\nV:1.0-r1\n\n' >> /lib/apk/db/installed && printf '\n$1\n' >> /etc/apk/world"
+  else
+    docker exec "$router" sh -c "printf '\nPackage: $1\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n' >> /usr/lib/opkg/status"
+  fi
+}
+lab_pkgdb_restore() { # puts the package databases and feed list back
+  if [[ "$pkg_mgr" == apk ]]; then
+    docker exec "$router" sh -c 'mv /tmp/apk-installed.lab /lib/apk/db/installed && mv /tmp/apk-world.lab /etc/apk/world &&
+      if [ -f /tmp/customfeeds.lab.absent ]; then rm -f /etc/apk/repositories.d/customfeeds.list /tmp/customfeeds.lab.absent; else mv /tmp/customfeeds.lab /etc/apk/repositories.d/customfeeds.list; fi'
+  else
+    docker exec "$router" sh -c 'mv /tmp/opkg-status.lab /usr/lib/opkg/status && mv /tmp/customfeeds.lab /etc/opkg/customfeeds.conf'
+  fi
+}
+lab_pkgdb_fake
 api POST "/api/devices/$device_id/firmware-inventory"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "firmware inventory returned HTTP $status"; }
 inventory_id="$(json '
 m=d["inventory"]["manifest"]
-assert d["first"] and m["release"]=="24.10.4" and m["package_manager"]=="opkg" and m["arch"]=="x86_64", m
+assert d["first"] and m["release"]==sys.argv[1] and m["package_manager"]==sys.argv[2] and m["arch"]=="x86_64", m
 assert m["rom_known"] and m["user_installed"]==["luci-theme-lab"] and m["removed_defaults"]==["wpad-basic-mbedtls"], m
-assert m["custom_feeds"]==["src/gz lab https://redacted@feeds.example.invalid/lab?redacted"], m["custom_feeds"]
+assert m["custom_feeds"]==[sys.argv[3]], m["custom_feeds"]
 assert m["overlay_free_kb"]>0 and m["mem_available_kb"]>0 and not m["extroot"], m
-print(d["inventory"]["id"])' < "$body")"
+print(d["inventory"]["id"])' "$device_release" "$pkg_mgr" "$expected_feed" < "$body")"
 api POST "/api/devices/$device_id/firmware-inventory"
 json 'assert not d["first"] and not d["changed"] and d["inventory"]["id"]==int(sys.argv[1]), d' "$inventory_id" < "$body"
 leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM firmware_inventories WHERE manifest::text LIKE '%labtoken%' OR manifest::text LIKE '%labsecret%'")"
@@ -197,29 +271,29 @@ api GET /api/firmware/releases
 [[ "$status" == 409 ]] || { cat "$body" >&2; fail "releases must be refused while the build server is off (HTTP $status)"; }
 api PUT /api/firmware/settings '{"build_server_enabled":true,"build_server_url":"http://8.8.8.8"}'
 [[ "$status" == 400 ]] || fail "a public plain-http build server must be refused (HTTP $status)"
-docker exec -i "$router" sh -c 'mkdir -p /tmp/sysinfo /www/json/v1/releases/25.12.2/targets/x86/64 /www/json/v1/releases/25.12.2/packages /www/releases/25.12.2/targets/x86/64 &&
+docker exec -i "$router" sh -c 'mkdir -p /tmp/sysinfo "/www/json/v1/releases/$1/targets/x86/64" "/www/json/v1/releases/$1/packages" "/www/releases/$1/targets/x86/64" &&
   echo lab,router > /tmp/sysinfo/board_name && echo "Lab Router" > /tmp/sysinfo/model &&
-  cat > /www/json/v1/overview.json && /etc/init.d/uhttpd start' <<EOF
-{"latest":["25.12.2"],"upstream_url":"http://$router_ip","branches":{
- "25.12":{"enabled":true,"path":"releases/{version}","versions":["25.12.2","25.12.0-rc1"],"targets":{"x86/64":"x86_64"},"package_changes":[]},
+  cat > /www/json/v1/overview.json && /etc/init.d/uhttpd start' sh "$upgrade_to" <<EOF
+{"latest":["$upgrade_to"],"upstream_url":"http://$router_ip","branches":{
+ "25.12":{"enabled":true,"path":"releases/{version}","versions":["$upgrade_to","25.12.0-rc1"],"targets":{"x86/64":"x86_64"},"package_changes":[]},
  "24.10":{"enabled":true,"path":"releases/{version}","versions":["24.10.4"],"targets":{"x86/64":"x86_64"},"package_changes":[]}}}
 EOF
-docker exec "$router" sh -c 'echo "{\"version_code\":\"r32400-lab\",\"arch_packages\":\"x86_64\",\"default_packages\":[\"busybox\",\"wpad-basic-mbedtls\"],\"linux_kernel\":{\"version\":\"6.12.74\"},\"profiles\":{\"generic\":{\"device_packages\":[],\"supported_devices\":[],\"titles\":[{\"vendor\":\"\",\"model\":\"Generic x86/64\"}]}}}" > /www/releases/25.12.2/targets/x86/64/profiles.json &&
-  echo "{\"packages\":{\"kmod-e1000\":\"6.12\"}}" > /www/json/v1/releases/25.12.2/targets/x86/64/index.json &&
-  echo "{\"tcpdump\":\"4.99\"}" > /www/json/v1/releases/25.12.2/packages/x86_64-index.json'
+docker exec "$router" sh -c 'echo "{\"version_code\":\"r32400-lab\",\"arch_packages\":\"x86_64\",\"default_packages\":[\"busybox\",\"wpad-basic-mbedtls\"],\"linux_kernel\":{\"version\":\"6.12.74\"},\"profiles\":{\"generic\":{\"device_packages\":[],\"supported_devices\":[],\"titles\":[{\"vendor\":\"\",\"model\":\"Generic x86/64\"}]}}}" > /www/releases/'"$upgrade_to"'/targets/x86/64/profiles.json &&
+  echo "{\"packages\":{\"kmod-e1000\":\"6.12\"}}" > /www/json/v1/releases/'"$upgrade_to"'/targets/x86/64/index.json &&
+  echo "{\"tcpdump\":\"4.99\"}" > /www/json/v1/releases/'"$upgrade_to"'/packages/x86_64-index.json'
 api PUT /api/firmware/settings "{\"build_server_enabled\":true,\"build_server_url\":\"http://$router_ip\"}"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "firmware settings returned HTTP $status"; }
 api GET /api/firmware/releases
-json 'assert [r["version"] for r in d["releases"]]==["25.12.2","25.12.0-rc1","24.10.4"], d; assert d["releases"][1]["release_candidate"], d' < "$body"
+json 'assert [r["version"] for r in d["releases"]]==[sys.argv[1],"25.12.0-rc1","24.10.4"], d; assert d["releases"][1]["release_candidate"], d' "$upgrade_to" < "$body"
 api POST "/api/devices/$device_id/firmware-inventory"
 json 'assert d["changed"] and d["inventory"]["manifest"]["board_name"]=="lab,router", d' < "$body"
-api GET "/api/devices/$device_id/firmware-plan?version=25.12.2"
+api GET "/api/devices/$device_id/firmware-plan?version=$upgrade_to"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "upgrade plan returned HTTP $status"; }
 json '
 p=d["plan"]
 assert p["profile"]=="generic" and p["version_code"]=="r32400-lab" and p["package_manager"]=="apk" and not p["blockers"], p
 assert p["packages"]==["-wpad-basic-mbedtls"] and p["unavailable"]==["luci-theme-lab"], p
-assert any("opkg to apk" in w for w in p["warnings"]), p["warnings"]' < "$body"
+assert any("opkg to apk" in w for w in p["warnings"])==(sys.argv[1]=="opkg"), p["warnings"]' "$pkg_mgr" < "$body"
 api GET "/api/devices/$device_id/firmware-plan?version=..%2F..%2Fetc"
 [[ "$status" == 400 ]] || fail "a malformed release must be refused (HTTP $status)"
 echo "PASS: the upgrade plan lists releases from the build server, maps the image profile and flags packages the official feeds lack"
@@ -259,8 +333,8 @@ wait_upgrade() { # [rounds]: waits until the newest upgrade job is neither prepa
   done
   cat "$body" >&2; fail "the firmware upgrade did not settle"
 }
-prepare_upgrade() { # starts an upgrade to 25.12.2 and waits until it is ready; sets $upgrade_id
-  api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+prepare_upgrade() { # starts an upgrade to $upgrade_to and waits until it is ready; sets $upgrade_id
+  api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
   [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
   upgrade_id="$(json 'print(d["id"])' < "$body")"
   wait_upgrade
@@ -268,9 +342,9 @@ prepare_upgrade() { # starts an upgrade to 25.12.2 and waits until it is ready; 
 }
 pinned_backups() { compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM device_backups WHERE pinned"; }
 
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 409 ]] || fail "a second open upgrade on the same device must be refused (HTTP $status)"
 api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"../x"}'
 [[ "$status" == 400 || "$status" == 409 ]] || fail "a malformed release must be refused (HTTP $status)"
@@ -282,7 +356,7 @@ echo "PASS: preparing builds and verifies the image, takes a backup, stages it, 
 
 docker exec "$router" sh -c 'mkdir -p /tmp/lab-aside && mv /sbin/sysupgrade /tmp/lab-aside/sysupgrade.real &&
   printf "#!/bin/sh\ncase \" \$* \" in *\" -T \"*) exit 0;; esac\nexec /tmp/lab-aside/sysupgrade.real \"\$@\"\n" > /sbin/sysupgrade && chmod 755 /sbin/sysupgrade'
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "starting a firmware upgrade returned HTTP $status"; }
 upgrade_id="$(json 'print(d["id"])' < "$body")"
 wait_upgrade
@@ -292,7 +366,7 @@ assert u["status"]=="ready" and u["image_sha256"]==sys.argv[1] and u["image_size
 assert u["expires_at"] and u["image_name"]=="img-sysupgrade.bin", u' "$image_sum" < "$body"
 [[ "$(pinned_backups)" == 1 ]] || fail "a ready upgrade must hold exactly one pinned backup"
 [[ "$(docker exec "$router" sh -c 'sha256sum /tmp/.om-firmware/image.bin | cut -d" " -f1; ls -ld /tmp/.om-firmware | cut -c1-10')" == "$image_sum"$'\n'drwx------ ]] || fail "the staged image is missing, altered, or its directory is not mode 700"
-api POST "/api/devices/$device_id/firmware-upgrades" '{"version":"25.12.2"}'
+api POST "/api/devices/$device_id/firmware-upgrades" "$upgrade_body"
 [[ "$status" == 409 ]] || fail "a ready upgrade must block another one (HTTP $status)"
 api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/cancel"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "cancel returned HTTP $status"; }
@@ -312,7 +386,7 @@ api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/flash" '{"confir
 api GET "/api/devices/$device_id/firmware-upgrades"
 json 'assert d[0]["status"]=="ready", d[0]' < "$body"
 # Scenario A: a package changes after the image was prepared, so the re-check stops the flash.
-docker exec "$router" sh -c 'printf "\nPackage: luci-theme-lab2\nVersion: 1.0-r1\nStatus: install user installed\nArchitecture: all\n\n" >> /usr/lib/opkg/status'
+lab_pkgdb_add_user luci-theme-lab2
 api POST "/api/devices/$device_id/firmware-upgrades/$upgrade_id/flash" '{"confirm_name":"lab-router","acknowledge_warnings":true}'
 [[ "$status" == 202 ]] || { cat "$body" >&2; fail "flash claim returned HTTP $status"; }
 wait_upgrade
@@ -350,11 +424,13 @@ docker exec "$router" sh -c 'mv /tmp/lab-aside/sysupgrade.real /sbin/sysupgrade 
 echo "PASS: a prepared upgrade pins one backup, stages a mode-700 image with the expected hash, blocks a second upgrade, and cancelling removes the image and unpins the backup"
 
 # Put the router back as it was (moved aside, not deleted) and turn the build server off.
-docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mv /tmp/opkg-status.lab /usr/lib/opkg/status && mv /tmp/customfeeds.lab /etc/opkg/customfeeds.conf &&
-  mkdir -p /tmp/lab-aside && mv /rom /tmp/sysinfo /www/json /www/releases /tmp/lab-aside/'
+docker exec "$router" sh -c '/etc/init.d/uhttpd stop; mkdir -p /tmp/lab-aside && mv /rom /tmp/sysinfo /www/json /www/releases /tmp/lab-aside/'
+lab_pkgdb_restore
 api PUT /api/firmware/settings '{"build_server_enabled":false}'
 api POST "/api/devices/$device_id/firmware-inventory"
-json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["user_installed"]==[] and m["custom_feeds"]==[] and m["board_name"]=="", m' < "$body"
+# Without /rom, opkg still marks hand-installed packages itself (none here), while apk cannot
+# tell image packages from added ones and keeps every world entry, so an upgrade never drops one.
+json 'm=d["inventory"]["manifest"]; assert d["changed"] and not m["rom_known"] and m["custom_feeds"]==[] and m["board_name"]=="", m; assert (m["user_installed"]==[]) if m["package_manager"]=="opkg" else (len(m["user_installed"])>0), m["user_installed"]' < "$body"
 api GET "/api/devices/$device_id/firmware-inventory"
 json 'assert d["inventory"]["id"]!=int(sys.argv[1]), d' "$inventory_id" < "$body"
 echo "PASS: firmware test changes are undone on the router"
@@ -375,6 +451,11 @@ api GET "/api/devices/$device_id"; json 'assert d["config_drift"], d' < "$body"
 scheduled_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM audit_events WHERE action='device.config_snapshot' AND user_id IS NULL AND details->>'scheduled'='true' AND details->>'changed'='true'")"
 [[ "$scheduled_audit" == 1 ]] || fail "scheduled drift was not audited as a system action"
 echo "PASS: scheduled snapshots notice drift without a manual capture"
+else
+  # The scheduled-snapshot step (full suite) leaves this hostname on the router and the
+  # controlled-change step below previews against it, so set it here without a snapshot.
+  docker exec "$router" sh -c "uci set system.@system[0].hostname=lab-scheduled && uci commit system"
+fi
 
 # Wi-Fi client tracking. The OpenWrt rootfs container has no radio, so a ubus shim
 # answers only the hostapd calls with a fixture file; every other call reaches the real
@@ -385,6 +466,7 @@ docker exec "$router" sh -c 'ubus_bin="$(command -v ubus)" && mv "$ubus_bin" "$u
 #!/bin/sh
 if [ "\$1" = list ] && [ "\$2" = "hostapd.*" ]; then echo hostapd.phy0-ap0; exit 0; fi
 if [ "\$1" = call ] && [ "\$2" = hostapd.phy0-ap0 ] && [ "\$3" = get_clients ]; then cat /tmp/fake-clients.json; exit 0; fi
+if [ "\$1" = call ] && [ "\$2" = usteer ] && [ "\$3" = get_clients ]; then cat /tmp/fake-usteer.json; exit 0; fi
 exec "$ubus_bin.real" "\$@"
 SHIM
 chmod +x "$ubus_bin"'
@@ -407,6 +489,8 @@ docker exec -i "$router" sh -c "cat > /tmp/fake-neigh" <<< "192.168.1.50 dev eth
 192.168.1.99 dev eth0  FAILED"
 # Reverse DNS for 192.168.1.50 comes from the app container's hosts entry (see the override).
 set_fake_clients() { docker exec -i "$router" sh -c "cat > /tmp/fake-clients.json" <<< "$1"; }
+# usteer answers with one local node (this AP) and one node learned from another AP.
+docker exec -i "$router" sh -c "cat > /tmp/fake-usteer.json" <<< "{\"$fake_mac\":{\"hostapd.phy0-ap0\":{\"connected\":true,\"signal\":-58},\"192.168.1.3#hostapd.phy0-ap0\":{\"connected\":false,\"signal\":-70}}}"
 set_fake_clients "{\"freq\":5180,\"clients\":{\"$fake_mac\":{\"auth\":true,\"assoc\":true,\"authorized\":true,\"signal\":-58}}}"
 # dnsmasq lease line: expiry mac ip hostname client-id. The second line has no hostname.
 # The router is not marked as the DHCP host yet, so this file must be ignored for now.
@@ -428,6 +512,12 @@ client_id="$(json 'print(d[0]["id"])' < "$body")"
 mac_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM wifi_clients WHERE position(convert_to('$fake_mac','UTF8') in mac_ciphertext)>0 OR mac_hint LIKE '%11:22:33%'")"
 [[ "$mac_leaks" == 0 ]] || fail "client MAC found in plaintext in PostgreSQL"
 echo "PASS: a client associated to the AP is tracked and named by reverse DNS, with its MAC masked and encrypted at rest"
+# Multi-AP placement: with a single AP there is no second opinion, so the estimate is the
+# connected AP, and usteer is reported as present on it. The signals carry no MAC.
+json 'c=d[0]; assert c["estimated_device_id"]==sys.argv[1] and c["placement_confidence"]=="associated-only", c; assert len(c["signals"])==1 and c["signals"][0]["connected"] and c["signals"][0]["smoothed_dbm"]==-58, c' "$device_id" < "$body"
+api GET /api/wifi-clients/status
+json 'assert [s for s in d if s["device_id"]==sys.argv[1] and s["usteer"] and s["usteer_clients"]==1], d' "$device_id" < "$body"
+echo "PASS: usteer data is read from the AP and a client's signals and placement are reported without its MAC"
 # Device roles: an AP by default; the lease file counts only once the device is the DHCP host.
 api GET "/api/devices/$device_id"
 json 'assert d["role"]=="access_point" and d["dhcp_host"] is False, d' < "$body"
@@ -453,6 +543,17 @@ for attempt in $(seq 1 100); do
 done
 docker exec "$router" sh -c "uci delete dhcp.@host[-1] && uci commit dhcp"
 echo "PASS: a static host configured on the DHCP host names a client ahead of the name in its lease file"
+# Read-only IPAM: the router's subnet comes from its saved snapshot and the fixture lease from the live poll.
+api GET /api/ipam
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "address list returned HTTP $status"; }
+json 'assert d["subnets"], d; r={a["ip"]:a for a in d["addresses"]}["192.168.1.50"]; assert "lease" in r["sources"] and r["mac_hint"]=="aa:bb:cc:••:••:••" and isinstance(d["conflicts"],list), r' < "$body"
+! grep -q "11:22:33" "$body" || fail "address list leaked the full MAC address"
+ipam_subnet="$(json 'print(d["subnets"][0]["cidr"])' < "$body")"
+api GET "/api/ipam/free?subnet=$ipam_subnet"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "free address hint returned HTTP $status"; }
+json 'assert d["ip"] is None or d["ip"].count(".")==3, d' < "$body"
+echo "PASS: the address list shows the router's subnet and the live lease with the MAC masked, and the free-address hint answers"
+if lab_full; then
 api PATCH "/api/wifi-clients/$client_id" '{"label":"lab phone"}'
 [[ "$status" == 204 ]] || fail "labelling a client returned HTTP $status"
 # The client leaves: the next poll (one interval later) records a disconnect.
@@ -483,9 +584,10 @@ api GET /api/wifi-clients
 json 'assert d==[], d' < "$body"
 api GET /api/wifi-client-events
 json 'assert d==[], d' < "$body"
+echo "PASS: clearing client data removes clients and history"
+fi
 api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":3600,"client_tracking_enabled":false}'
 [[ "$status" == 200 ]] || fail "disabling client tracking returned HTTP $status"
-echo "PASS: clearing client data removes clients and history"
 # Remove the shim so later sections (the forced-rollback wrapper) see the real ubus.
 docker exec "$router" sh -c 'ubus_bin="$(command -v ubus)" && mv "$ubus_bin.real" "$ubus_bin" && rm -f /tmp/fake-clients.json'
 docker exec "$router" sh -c 'p="$(cat /tmp/ip-shim-path)"; if [ -e "$p.real" ]; then mv "$p.real" "$p"; else rm -f "$p"; fi; rm -f /tmp/ip-shim-path /tmp/fake-neigh /tmp/dhcp.leases'
@@ -493,6 +595,33 @@ docker exec "$router" sh -c 'p="$(cat /tmp/ip-shim-path)"; if [ -e "$p.real" ]; 
 # Controlled configuration change: preview, apply with rpcd rollback armed, verify
 # over a fresh connection, confirm.
 router_hostname() { docker exec "$router" uci get system.@system[0].hostname; }
+router_ssid() { docker exec "$router" uci get wireless.@wifi-iface[0].ssid; }
+batch_wifi_key="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+docker exec -i "$router" sh -c 'cat > /etc/config/wireless' <<'WIFI'
+config wifi-device 'radio0'
+	option type 'mac80211'
+	option band '2g'
+	option channel '1'
+
+config wifi-iface
+	option device 'radio0'
+	option mode 'ap'
+	option network 'lan'
+	option ssid 'Home'
+	option encryption 'psk2'
+	option key '$batch_wifi_key'
+WIFI
+docker exec "$router" uci commit wireless
+batch_versions() { json 'print(json.dumps({name:pkg["version"] for name,pkg in d["packages"].items()}))' < "$body"; }
+make_batch_body() { # complete version map, optional hostname, target SSID
+  python3 - "$1" "$2" "$3" <<'PY'
+import json, sys
+changes = [{"setting": "wireless.@wifi-iface[0].ssid", "value": sys.argv[3], "unlock_existing": True}]
+if sys.argv[2]:
+    changes.insert(0, {"setting": "system.hostname", "value": sys.argv[2]})
+print(json.dumps({"base_versions": json.loads(sys.argv[1]), "changes": changes, "acknowledge_disruption": True}))
+PY
+}
 api GET /api/config-settings
 json 'assert any(x["key"]=="system.hostname" for x in d), d' < "$body"
 api POST "/api/devices/$device_id/config-changes" '{"setting":"system.hostname","value":"bad name"}'
@@ -556,8 +685,274 @@ json 'assert d["status"]=="rolled_back" and "previous configuration was restored
 sleep 1
 [[ "$(router_hostname)" == lab-outside ]] || fail "a failed verification did not roll the device back"
 echo "PASS: a change that fails verification is rolled back"
-applied_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM audit_events WHERE action IN ('device.config_change.applied','device.config_change.failed','device.config_change.rolled_back')")"
-[[ "$applied_audit" == 4 ]] || fail "config change audit events: $applied_audit (expected 4)"
+
+# DHCP reservations (IPAM phase I3): add, edit and remove a host section through the same
+# controlled workflow, a change that would move the fixture lease client is refused without
+# the client-impact opt-in, and a forced read-back failure rolls back. The router's observation
+# cache still holds the fixture lease and neighbour entry from the client poll above.
+reservation_mac="aa:bb:cc:44:55:66"
+reserve_preview() { api POST "/api/devices/$device_id/dhcp-reservations/preview" "$1"; }
+reserve_apply() { api POST "/api/dhcp-reservation-changes/$1/apply"; }
+router_host_value() { docker exec "$router" uci -q get "dhcp.$1.$2"; }
+dnsmasq_running() { docker exec "$router" sh -c 'ubus call service list "{\"name\":\"dnsmasq\"}" 2>/dev/null | grep -q "\"running\": true"'; }
+# Recorded before any reservation change: on some images (the 25.12 rootfs in Docker) procd cannot
+# set up dnsmasq's jail, so dnsmasq is already crash-looping and its config is never refreshed.
+dnsmasq_was_running=0; dnsmasq_running && dnsmasq_was_running=1
+dnsmasq_has_host() { # pattern -> succeeds when the running dnsmasq's generated config carries it
+  docker exec "$router" sh -c 'ls /var/etc/dnsmasq.conf* >/dev/null 2>&1' || return 0
+  if [[ "$dnsmasq_was_running" == 0 ]]; then
+    echo "SKIP: dnsmasq was not running before the reservation tests (procd jail unavailable in this container); the reservation was verified in UCI only" >&2
+    return 0
+  fi
+  dnsmasq_running || { echo "dnsmasq stopped running after the reservation change" >&2; return 1; }
+  # procd runs the dnsmasq reload trigger asynchronously after the apply, so allow it up to 20 s.
+  local i
+  for i in $(seq 1 20); do
+    docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | grep -q -- '$1'" && return 0
+    sleep 1
+  done
+  echo "dnsmasq dhcp-host lines: $(docker exec "$router" sh -c "grep -h '^dhcp-host=' /var/etc/dnsmasq.conf* 2>/dev/null | wc -l")" >&2
+  docker exec "$router" sh -c 'ls -l --full-time /var/etc/dnsmasq.conf* 2>&1; logread 2>/dev/null | grep -i -e dnsmasq -e procd | tail -10' >&2 || true
+  return 1
+}
+# Moving the live fixture client (192.168.1.50) to a new reserved address needs the opt-in.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.62\",\"from_ip\":\"192.168.1.50\",\"name\":\"lab-moved\"}"
+[[ "$status" == 409 ]] || { cat "$body" >&2; fail "a reservation that moves a live client was previewed without the opt-in (HTTP $status)"; }
+json 'assert d["code"]=="client_impact_ack_required" and d["client_impact"] and "192.168.1.50" in d["client_impact"][0], d' < "$body"
+! grep -qi "11:22:33" "$body" || fail "client impact response leaked the full MAC address"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "a refused preview touched the router"
+# Add.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.60\",\"macs\":[\"$reservation_mac\"],\"name\":\"lab-reserved\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["status"]=="previewed" and d["op"]=="add" and d["new"]["mac_hints"]==["aa:bb:cc:••:••:••"] and not d["client_impact"], d; print(d["id"])' < "$body")"
+reservation_section="$(json 'print(d["section"])' < "$body")"
+[[ "$reservation_section" =~ ^om_[0-9a-f]{10}$ ]] || fail "unexpected reservation section name"
+! grep -q "44:55:66" "$body" || fail "reservation preview leaked the full MAC address"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "a reservation preview changed the router"
+reserve_apply "$reservation_id"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "reservation apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "new connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get "dhcp.$reservation_section")" == host ]] || fail "the reservation is not a named host section"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.60 && "$(router_host_value "$reservation_section" name)" == lab-reserved ]] || fail "reservation values differ from the preview"
+[[ "$(router_host_value "$reservation_section" mac)" == "$reservation_mac" ]] || fail "reservation MAC differs from the preview"
+dnsmasq_has_host "192.168.1.60" || fail "dnsmasq did not pick up the new reservation"
+reserve_apply "$reservation_id"
+[[ "$status" == 409 ]] || fail "a reservation preview was applied twice (HTTP $status)"
+# Duplicates are refused (one MAC, one reservation; one address, one reservation).
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.60\",\"macs\":[\"aa:bb:cc:44:55:77\"]}"
+[[ "$status" == 409 ]] || fail "a duplicate address was previewed (HTTP $status)"
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.63\",\"macs\":[\"$reservation_mac\"]}"
+[[ "$status" == 409 ]] || fail "a duplicate MAC was previewed (HTTP $status)"
+echo "PASS: a DHCP reservation is added as a named host section, read back, picked up, and duplicates are refused"
+# Edit.
+reserve_preview "{\"op\":\"edit\",\"section\":\"$reservation_section\",\"ip\":\"192.168.1.61\",\"name\":\"lab-reserved-2\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation edit preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["op"]=="edit" and d["old"]["ip"]=="192.168.1.60" and d["new"]["ip"]=="192.168.1.61", d; print(d["id"])' < "$body")"
+reserve_apply "$reservation_id"
+json 'assert d["status"]=="applied", d' < "$body"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.61 && "$(router_host_value "$reservation_section" name)" == lab-reserved-2 && "$(router_host_value "$reservation_section" mac)" == "$reservation_mac" ]] || fail "reservation edit values differ from the preview"
+dnsmasq_has_host "192.168.1.61" || fail "dnsmasq did not pick up the edited reservation"
+echo "PASS: a DHCP reservation is edited in place by its section id"
+# A preview that went stale (changed through LuCI after the preview) is refused with nothing staged.
+reserve_preview "{\"op\":\"remove\",\"section\":\"$reservation_section\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation remove preview returned HTTP $status"; }
+stale_reservation_id="$(json 'print(d["id"])' < "$body")"
+docker exec "$router" sh -c "uci set dhcp.$reservation_section.ip=192.168.1.64 && uci commit dhcp"
+reserve_apply "$stale_reservation_id"
+json 'assert d["status"]=="failed" and "changed since the preview" in d["detail"], d' < "$body"
+[[ "$(router_host_value "$reservation_section" ip)" == 192.168.1.64 ]] || fail "a stale reservation apply changed the router"
+docker exec "$router" sh -c "uci set dhcp.$reservation_section.ip=192.168.1.61 && uci commit dhcp"
+# Forced read-back failure: the lab-only ubus wrapper hides every uci get once an apply
+# happened, so the new reservation cannot be verified and must be rolled back.
+reserve_preview "{\"op\":\"add\",\"ip\":\"192.168.1.65\",\"macs\":[\"aa:bb:cc:44:55:88\"],\"name\":\"lab-rolled-back\"}"
+rollback_reservation_id="$(json 'print(d["id"])' < "$body")"
+rollback_reservation_section="$(json 'print(d["section"])' < "$body")"
+docker exec "$router" sh -c 'mv /bin/ubus /bin/ubus.real && cat > /bin/ubus <<"W"
+#!/bin/sh
+[ "$1 $2 $3" = "call uci apply" ] && touch /tmp/om-lab-applied
+if [ "$1 $2 $3" = "call uci get" ] && [ -f /tmp/om-lab-applied ]; then echo "{\"value\":\"tampered\"}"; exit 0; fi
+exec /bin/ubus.real "$@"
+W
+chmod +x /bin/ubus'
+reserve_apply "$rollback_reservation_id"
+docker exec "$router" sh -c 'mv /bin/ubus.real /bin/ubus && rm -f /tmp/om-lab-applied'
+json 'assert d["status"]=="rolled_back" and "previous configuration was restored" in d["detail"], d' < "$body"
+sleep 1
+! docker exec "$router" uci -q get "dhcp.$rollback_reservation_section" >/dev/null || fail "a reservation that failed verification was not rolled back"
+echo "PASS: a stale reservation preview is refused and a reservation that fails read-back is rolled back, leaving no section"
+# Remove.
+reserve_preview "{\"op\":\"remove\",\"target_ip\":\"192.168.1.61\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "reservation remove preview returned HTTP $status"; }
+reservation_id="$(json 'assert d["op"]=="remove" and d["section"]==sys.argv[1], d; print(d["id"])' "$reservation_section" < "$body")"
+reserve_apply "$reservation_id"
+json 'assert d["status"]=="applied", d' < "$body"
+! docker exec "$router" uci -q get "dhcp.$reservation_section" >/dev/null || fail "the removed reservation is still on the router"
+[[ "$(docker exec "$router" sh -c 'uci -q show dhcp | grep -c "^dhcp.om_"')" == 0 ]] || fail "reservation sections were left behind"
+api GET "/api/devices/$device_id/dhcp-reservation-changes"
+json 'assert [c["status"] for c in d].count("applied")==3 and any(c["status"]=="rolled_back" for c in d), d' < "$body"
+! grep -qi "44:55:66" "$body" || fail "reservation history leaked the full MAC address"
+reservation_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT (SELECT count(*) FROM config_changes WHERE reservation_change::text ILIKE '%44:55:66%' OR reservation_change::text LIKE '%lab-reserved%') + (SELECT count(*) FROM audit_events WHERE action LIKE 'device.dhcp_reservation.%' AND (details::text ILIKE '%44:55:66%' OR details::text LIKE '%lab-reserved%'))")"
+[[ "$reservation_leaks" == 0 ]] || fail "a reservation MAC or name reached the database or audit log in plain text"
+echo "PASS: a DHCP reservation is removed, and no full MAC or name is stored in plain text"
+
+# Batch settings: one preview snapshots every package token, explicitly unlocks
+# the existing SSID, and applies hostname + wireless SSID in one rpcd apply.
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_batch_body "$versions" lab-batch 'Lab Guest')"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "settings batch preview returned HTTP $status"; }
+batch_id="$(json 'assert d["status"]=="previewed" and d["disruption_acknowledged"], d; c={x["setting"]:x for x in d["changes"]}; assert c["wireless.@wifi-iface[0].ssid"]["old_value"]=="Home" and c["wireless.@wifi-iface[0].ssid"]["unlock_existing"], c; print(d["id"])' < "$body")"
+! grep -q "$batch_wifi_key" "$body" || fail "settings batch preview exposed the Wi-Fi passphrase"
+[[ "$(router_ssid)" == Home && "$(router_hostname)" == lab-outside ]] || fail "settings batch preview changed the device"
+api POST "/api/devices/$device_id/config-change-batches/$batch_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "settings batch apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < "$body"
+[[ "$(router_ssid)" == "Lab Guest" && "$(router_hostname)" == lab-batch ]] || fail "settings batch values were not applied together"
+api POST "/api/devices/$device_id/config-change-batches/$batch_id/apply"
+[[ "$status" == 409 ]] || fail "a settings batch preview was applied twice (HTTP $status)"
+batch_secrets="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM config_changes WHERE batch_changes::text LIKE '%$batch_wifi_key%'")"
+[[ "$batch_secrets" == 0 ]] || fail "settings batch persisted a Wi-Fi passphrase"
+echo "PASS: a multi-setting UCI batch unlocks an existing SSID explicitly, applies once, verifies, and does not persist its passphrase"
+
+# Editing after page load makes preview fail; editing after preview makes apply fail.
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=lab-luci-page && uci commit wireless"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_batch_body "$versions" '' 'Lab stale page')"
+[[ "$status" == 409 ]] || fail "a batch preview from a stale settings page returned HTTP $status"
+[[ "$(router_ssid)" == lab-luci-page ]] || fail "stale-page preview changed the router"
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_batch_body "$versions" lab-not-applied 'Lab stale apply')"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "fresh settings batch preview returned HTTP $status"; }
+stale_batch_id="$(json 'print(d["id"])' < "$body")"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=lab-luci-apply && uci commit wireless"
+api POST "/api/devices/$device_id/config-change-batches/$stale_batch_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "stale batch apply returned HTTP $status"; }
+json 'assert d["status"]=="failed" and "changed after preview" in d["detail"], d' < "$body"
+[[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "stale batch apply changed the router"
+echo "PASS: settings batches reject stale page tokens and refuse to apply if UCI changes after preview"
+
+# List settings: NTP servers travel to rpcd as an array, read back as the same list.
+make_ntp_body() { # complete version map, newline-separated servers
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+print(json.dumps({"base_versions": json.loads(sys.argv[1]), "changes": [{"setting": "system.ntp.server", "value": sys.argv[2]}], "acknowledge_disruption": False}))
+PY
+}
+docker exec "$router" sh -c "uci -q get system.ntp >/dev/null || { uci set system.ntp=timeserver && uci commit system; }"
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n')"
+[[ "$status" == 400 ]] || fail "an NTP list with a blank line returned HTTP $status"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n192.0.2.123')"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "NTP list preview returned HTTP $status"; }
+ntp_batch_id="$(json 'assert d["status"]=="previewed" and not d["disruption_acknowledged"], d; print(d["id"])' < "$body")"
+api POST "/api/devices/$device_id/config-change-batches/$ntp_batch_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "NTP list apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get system.ntp.server)" == "0.lab.example 192.0.2.123" ]] || fail "the NTP list was not applied as a list"
+[[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "the NTP batch changed other settings"
+echo "PASS: an NTP server list is validated, applied as a UCI list, and read back"
+
+# Best-practice one-click fix (plan pillar 7, C1c): the fix re-reads the device, previews a normal
+# settings batch, and the existing apply path confirms it. A finding with no fix is refused.
+docker exec "$router" sh -c "uci set system.ntp.enabled=0 && uci commit system"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"upnp_on\"}"
+[[ "$status" == 409 ]] || fail "a fix for a finding the device does not have returned HTTP $status"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"ntp_off\"}"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "best-practice fix preview returned HTTP $status"; }
+fix_id="$(json 'assert d["status"]=="previewed" and d["changes"][0]["setting"]=="system.ntp.enabled" and d["changes"][0]["new_value"]=="1", d; print(d["id"])' < "$body")"
+[[ "$(docker exec "$router" uci -q get system.ntp.enabled)" == 0 ]] || fail "best-practice fix preview changed the device"
+api POST "/api/devices/$device_id/config-change-batches/$fix_id/apply"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "best-practice fix apply returned HTTP $status"; }
+json 'assert d["status"]=="applied" and "fresh connection" in d["detail"], d' < "$body"
+[[ "$(docker exec "$router" uci -q get system.ntp.enabled)" == 1 ]] || fail "best-practice fix was not applied"
+api POST /api/settings/best-practice/fix "{\"device_id\":\"$device_id\",\"code\":\"ntp_off\"}"
+[[ "$status" == 409 ]] || fail "fixing an already-fixed finding returned HTTP $status"
+echo "PASS: a best-practice finding is fixed through the preview, rollback and confirm workflow"
+
+# Wi-Fi roaming profile (plan.md Section 12, R1): one combined preview, one acknowledged apply,
+# one-click undo. The lab router has a single access-point wifi-iface; a stored firmware
+# inventory row naming a full wpad package stands in for the package inventory capture.
+roam_key="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=LabRoam && uci set wireless.@wifi-iface[0].encryption=psk2 && uci set wireless.@wifi-iface[0].key='$roam_key' && uci set wireless.@wifi-iface[0].ieee80211r=0 && uci commit wireless"
+api POST "/api/devices/$device_id/config-snapshots" '{}'
+[[ "$status" == 201 || "$status" == 200 ]] || { cat "$body" >&2; fail "roaming snapshot returned HTTP $status"; }
+compose exec -T db psql -U openmanage -d openmanage -c "INSERT INTO firmware_inventories(device_id,digest,manifest) VALUES('$device_id','lab-roaming','{\"packages\":[{\"name\":\"wpad-mbedtls\",\"version\":\"1\",\"user_installed\":false}],\"overlay_total_kb\":100000,\"overlay_free_kb\":50000,\"mem_total_kb\":200000,\"mem_available_kb\":100000}'::jsonb)" >/dev/null
+roam_wait() { # run-id -> waits for the background run to leave "applying"
+  local i
+  for i in $(seq 1 90); do
+    api GET /api/wifi/roaming-profile/runs
+    case "$(json 'print([r["status"] for r in d if r["id"]==int(sys.argv[1])][0])' "$1" < "$body")" in
+      applying|previewing|preparing) ;;
+      *) return 0 ;;
+    esac
+    sleep 2
+  done
+  fail "roaming profile run $1 did not finish"
+}
+api POST /api/wifi/roaming-profile/preview '{"ssid":"LabRoam"}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming preview returned HTTP $status"; }
+roam_run="$(json 'assert d["status"]=="previewing", d; print(d["id"])' < "$body")"
+roam_wait "$roam_run"
+! grep -q "$roam_key" "$body" || fail "roaming preview exposed the Wi-Fi passphrase"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; e=r["entries"][0]; assert r["status"]=="previewed" and e["status"]=="ready" and e["variant"]=="full", r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "roaming preview changed the router"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":false}'
+[[ "$status" == 400 ]] || fail "roaming apply without the reconnect tickbox returned HTTP $status"
+api POST "/api/wifi/roaming-profile/$roam_run/apply" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming apply returned HTTP $status"; }
+roam_wait "$roam_run"
+json 'r=[x for x in d if x["id"]==int(sys.argv[1])][0]; assert r["status"]=="applied" and r["can_undo"], r' "$roam_run" < "$body"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 1 && "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k)" == 1 && -n "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain)" ]] || fail "the roaming profile was not applied to the router"
+api POST "/api/wifi/roaming-profile/$roam_run/undo" '{"acknowledge_reconnect":true}'
+[[ "$status" == 202 ]] || { cat "$body" >&2; fail "roaming undo returned HTTP $status"; }
+roam_undo="$(json 'print(d["id"])' < "$body")"
+roam_wait "$roam_undo"
+[[ "$(docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211r)" == 0 ]] || fail "undo did not restore ieee80211r"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].ieee80211k >/dev/null || fail "undo did not remove an option that was absent"
+! docker exec "$router" uci -q get wireless.@wifi-iface[0].mobility_domain >/dev/null || fail "undo did not remove the mobility domain"
+roam_leaks="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT (SELECT count(*) FROM roaming_profile_runs WHERE entries::text LIKE '%$roam_key%')+(SELECT count(*) FROM audit_events WHERE details::text LIKE '%$roam_key%')+(SELECT count(*) FROM config_changes WHERE batch_changes::text LIKE '%$roam_key%')")"
+[[ "$roam_leaks" == 0 ]] || fail "a Wi-Fi passphrase reached a roaming profile table or the audit log"
+docker exec "$router" sh -c "uci set wireless.@wifi-iface[0].ssid=lab-luci-apply && uci delete wireless.@wifi-iface[0].ieee80211r && uci commit wireless"
+echo "PASS: the roaming profile previews without changes, applies after the tickbox, undoes to the exact original options, and stores no passphrase"
+
+# A lab-only `uci export` shim corrupts read-back after UCI apply. The real rpcd
+# rollback must restore both old values when any member of a batch fails verification.
+api GET "/api/devices/$device_id/settings"
+versions="$(batch_versions)"
+api POST "/api/devices/$device_id/config-change-batches" "$(make_batch_body "$versions" lab-should-rollback 'Lab Rollback')"
+[[ "$status" == 201 ]] || { cat "$body" >&2; fail "rollback batch preview returned HTTP $status"; }
+rollback_batch_id="$(json 'print(d["id"])' < "$body")"
+uci_bin="$(docker exec "$router" sh -c 'command -v uci')"
+docker exec -i "$router" sh -c 'mv /bin/ubus /bin/ubus.real && cat > /bin/ubus && chmod +x /bin/ubus' <<'UBUS'
+#!/bin/sh
+if [ "$1 $2 $3" = "call uci apply" ]; then
+  /bin/ubus.real "$@"
+  result=$?
+  [ "$result" = 0 ] && touch /tmp/om-batch-applied
+  exit "$result"
+fi
+exec /bin/ubus.real "$@"
+UBUS
+docker exec -i "$router" sh -c "mv '$uci_bin' '$uci_bin.real' && cat > '$uci_bin' && chmod +x '$uci_bin'" <<'UCI'
+#!/bin/sh
+if [ "$1" = export ] && [ -f /tmp/om-batch-applied ]; then
+  "$0.real" "$@" | sed "s/option ssid 'Lab Rollback'/option ssid 'tampered'/"
+else
+  exec "$0.real" "$@"
+fi
+UCI
+api POST "/api/devices/$device_id/config-change-batches/$rollback_batch_id/apply"
+docker exec "$router" sh -c "mv /bin/ubus.real /bin/ubus && mv '$uci_bin.real' '$uci_bin' && rm -f /tmp/om-batch-applied"
+[[ "$status" == 200 ]] || { cat "$body" >&2; fail "rollback batch apply returned HTTP $status"; }
+json 'assert d["status"]=="rolled_back" and "previous configuration was restored" in d["detail"], d' < "$body"
+[[ "$(router_ssid)" == lab-luci-apply && "$(router_hostname)" == lab-batch ]] || fail "failed batch verification did not restore every old UCI value"
+echo "PASS: a failed batch read-back rolls back all selected UCI settings"
+
+applied_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM audit_events WHERE action IN ('device.config_change.applied','device.config_change.failed','device.config_change.rolled_back','device.config_batch.applied','device.config_batch.failed','device.config_batch.rolled_back')")"
+[[ "$applied_audit" == 11 ]] || fail "config change audit events: $applied_audit (expected 11)"
 
 # A spare address in the same private subnet has no SSH listener.
 unreachable_ip="$(python3 -c 'import ipaddress,sys; n=ipaddress.ip_interface(sys.argv[1]+"/16").network; print(n.broadcast_address-2)' "$router_ip")"
@@ -638,11 +1033,15 @@ config wifi-iface 'uplink'
 	option encryption 'psk2'
 WIFI
 }
+# Playwright's --with-deps needs passwordless sudo. The self-hosted runner has none (its
+# browser libraries are installed ahead of time), so only ask for the dependencies when sudo works.
+playwright_deps=""
+if [[ "$(id -u)" == 0 ]] || sudo -n true 2>/dev/null; then playwright_deps="--with-deps"; fi
 # Browser check of the add-AP wizard against this stack and the real OpenWrt router.
-if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
+if lab_full && [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-add-ap-test.mjs"
-  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null)
+  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
   (cd "$ui_dir" && OPENMANAGE_TEST_ROOT_PASSWORD="$root_password" node "$ui_script" "$base_url" admin lab-admin-password-123 "$router_ip") || fail "add-AP wizard browser check"
   remove_ui_devices() {
     api GET /api/devices
@@ -725,6 +1124,7 @@ users_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT 
   || fail "a password reached the audit log"
 echo "PASS: user management creates, demotes and disables users, revokes their sessions, and keeps one administrator"
 
+if lab_full; then
 # Device configuration backups (sysupgrade -b archives): capture, unchanged detection,
 # encryption at rest, role limits, password-gated download, retention, pinning, binding
 # of ciphertext to its row, and the daily schedule.
@@ -737,8 +1137,8 @@ api POST "/api/devices/$device_id/backups"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "first backup returned HTTP $status"; }
 first_backup="$(json 'b=d["backup"]; assert not d["unchanged"] and b["size_bytes"]>1000 and b["file_count"]>10 and not b["scheduled"] and not b["pinned"], d
 assert b["host_key_fingerprint"]==sys.argv[1], b
-assert b["release"].startswith("24.10") and b["hardware_id"], b
-print(b["id"])' "$backup_host_fp" < "$body")"
+assert b["release"]==sys.argv[2] and b["hardware_id"], b
+print(b["id"])' "$backup_host_fp" "$device_release" < "$body")"
 ! grep -q "$shadow_hash" "$body" || fail "backup response leaked archive content"
 api POST "/api/devices/$device_id/backups"
 json 'assert d["unchanged"] and d["backup"]["id"]==sys.argv[1], d' "$first_backup" < "$body"
@@ -883,7 +1283,7 @@ psql_om "UPDATE device_backups SET board_name='' WHERE id='$restore_backup'" >/d
 psql_om "UPDATE device_backups SET release='23.05.5' WHERE id='$restore_backup'" >/dev/null
 api POST "$restore_url" '{"confirm_name":"lab-router","password":"lab-admin-password-123"}'
 expect_code 409 release_mismatch "restore asks for a second confirmation when the OpenWrt release differs"
-psql_om "UPDATE device_backups SET release='24.10.4' WHERE id='$restore_backup'" >/dev/null
+psql_om "UPDATE device_backups SET release='$device_release' WHERE id='$restore_backup'" >/dev/null
 [[ "$(docker exec "$router" uci get system.@system[0].hostname)" == lab-restore-B ]] || fail "a refused restore changed the device"
 [[ "$(psql_om "SELECT count(*) FROM audit_events WHERE action='device.backup_restore'")" == 0 ]] || fail "a refused restore was audited as started"
 echo "PASS: restore needs the device name and an administrator, and refuses other boards and release mismatches without touching the device"
@@ -921,10 +1321,10 @@ echo "PASS: a stored backup is restored onto the same device, the device reboots
 
 # Browser check of the Backups page: back up, download with the password, retention, and a restore
 # (with the release-mismatch confirmation) that the page follows while the lab reboots the device.
-if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
+if lab_full && [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   ui_dir="$(mktemp -d)"
   ui_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-backups-test.mjs"
-  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null)
+  (cd "$ui_dir" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install $playwright_deps chromium >/dev/null)
   docker exec "$router" sh -c "uci set system.@system[0].hostname=lab-ui-A && uci commit system"
   api POST "/api/devices/$device_id/backups"
   ui_backup="$(json 'print(d["backup"]["id"])' < "$body")"
@@ -943,7 +1343,9 @@ if [[ "${OPENMANAGE_LAB_BROWSER:-0}" == 1 ]]; then
   rm -rf "$ui_dir"
   echo "PASS: the Backups page restored the device through the browser"
 fi
+fi
 
+if lab_full; then
 # Built-in RADIUS (PAP lab listener). The probe runs inside the router container so
 # requests come from the enrolled device's address.
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$work/radius-probe" ./scripts/radius-probe
@@ -1132,6 +1534,7 @@ echo "PASS: EAP-TTLS checklist rejects were audited as disabled or bad_credentia
 api DELETE "/api/devices/$device_id/radius-secret"
 [[ "$status" == 200 ]] || fail "removing the RADIUS secret returned HTTP $status"
 expect_probe timeout "ignores a device whose secret was removed" "$new_secret" lab-wifi lab-wifi-password-1
+fi
 
 # Monitoring scenarios. Clearing this device's history makes it due on the next
 # 15-second scheduler poll instead of waiting a full interval.
@@ -1151,12 +1554,14 @@ api PUT /api/monitoring/settings '{"enabled":true,"interval_seconds":3600}'
 [[ "$status" == 200 ]] || fail "enabling monitoring returned HTTP $status"
 make_due; wait_check online "a healthy device as online"
 
+if lab_full; then
 docker compose --project-name "$project" --env-file "$env_file" restart app >/dev/null
 for attempt in $(seq 1 30); do curl --silent --fail "$base_url/api/healthz" >/dev/null 2>&1 && break; sleep 1; done
 make_due; wait_check online "checks again after an app restart"
 api GET /api/radius
 json 'assert d["certificate"]["ca_fingerprint_sha256"]==sys.argv[1], d' "$ca_fp" < "$body"
 echo "PASS: RADIUS keeps its certificate across an app restart"
+fi
 
 docker exec "$router" rm /etc/dropbear/authorized_keys
 make_due; wait_check error "a revoked credential as an error, not offline"
@@ -1171,4 +1576,4 @@ make_due; wait_check error "a changed host key as an error" "host-key"
 docker stop "$router" >/dev/null
 make_due; wait_check offline "an outage as offline"
 
-echo "All OpenWrt lab tests passed."
+echo "All OpenWrt lab tests passed ($lab_suite suite)."

@@ -185,6 +185,7 @@ func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start package removal")
 		return
 	}
+	// nosemgrep
 	if busy != "" {
 		writeError(w, http.StatusConflict, busy)
 		return

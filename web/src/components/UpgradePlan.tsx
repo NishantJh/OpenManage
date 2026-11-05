@@ -24,7 +24,7 @@ export default function UpgradePlan({deviceId,deviceName,inventory,role,settings
  useEffect(()=>{if(!version||!enabled||!canPlan)return;const k=deviceId+"|"+version+"|"+inventory.id;key.current=k;setBusy(true);setError("");setPlan(null);apiJSON<{plan:FirmwarePlan}>("/api/devices/"+deviceId+"/firmware-plan?version="+encodeURIComponent(version),"GET",undefined,"Could not prepare the upgrade plan").then(d=>{if(key.current===k)setPlan(d.plan)}).catch(e=>{if(key.current===k)setError(e instanceof Error?e.message:"Could not prepare the upgrade plan")}).finally(()=>{if(key.current===k)setBusy(false)})},[version,deviceId,inventory.id,enabled]);
  async function turnOn(){setBusy(true);setError("");try{onSettings(await apiJSON<FirmwareSettings>("/api/firmware/settings","PUT",{build_server_enabled:true,build_server_url:settings?.build_server_url},"Could not turn on the build server"))}catch(e){setError(e instanceof Error?e.message:"Could not turn on the build server")}finally{setBusy(false)}}
  const host=(()=>{try{return new URL(settings?.build_server_url??"").host}catch{return "the build server"}})();
- return <div className="upgrade-plan"><div className="section-head"><div><h2>Upgrade plan</h2><p>Pick any release to see what an upgrade would keep, rename or leave out. Nothing is built or installed yet.</p></div>{enabled&&canPlan&&releases.length>0&&<div className="tools"><select aria-label="Release" className="secondary" value={version} onChange={e=>setVersion(e.target.value)}>{releases.map(r=><option key={r.version} value={r.version}>{releaseLabel(r,current)}</option>)}</select></div>}</div>
+ return <div className="upgrade-plan"><div className="section-head"><div><h2>Choose an update</h2><p>Pick a release to see what an update keeps, renames or leaves out. Nothing is built or installed yet.</p></div>{enabled&&canPlan&&releases.length>0&&<div className="tools"><select aria-label="Release" className="secondary" value={version} onChange={e=>setVersion(e.target.value)}>{releases.map(r=><option key={r.version} value={r.version}>{releaseLabel(r,current)}</option>)}</select></div>}</div>
  {!enabled?<div className="info-card blue"><CloudDownload size={20}/><div><b>Build server is off</b><p>Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the releases and the packages each one offers. Turning it on lets OpenManage ask it about each device's target and model. Your package list is sent only when an image is built, which is a later step.</p>{role==="admin"?<div className="snapshot-controls"><button className="primary" onClick={()=>void turnOn()} disabled={busy}>{busy?"Turning on…":"Turn on the build server"}</button></div>:<p>Ask an administrator to turn it on.</p>}{error&&<p>{error}</p>}<span>OPT-IN</span></div></div>
  :!canPlan?<div className="table-card"><p className="empty-line">Operators and administrators can view upgrade plans.</p></div>
  :<>
@@ -38,13 +38,13 @@ export default function UpgradePlan({deviceId,deviceName,inventory,role,settings
    </div>
    {plan.blockers.map(b=><div key={b} className="error backup-message">{b}</div>)}
    {plan.warnings.length>0&&<div className="warning plan-warnings"><ul>{plan.warnings.map(w=><li key={w}>{w}</li>)}</ul></div>}
-   {plan.blockers.length===0&&<div className="firmware-grid">
+   {plan.blockers.length===0&&<details className="table-card plan-details"><summary className="table-meta"><span>● &nbsp; Package details</span><span>what is kept, renamed or left out</span></summary><div className="firmware-grid">
     <Names title="Your packages in the new image" items={plan.packages.filter(p=>!p.startsWith("-"))} empty="None besides the release's defaults." note="on top of the defaults"/>
     <Names title="Not in the official feeds" items={plan.unavailable} empty="None. Every package you added is available." note="install again afterwards"/>
     <Names title="Defaults left out" items={plan.removed_defaults} empty="None." note="you removed these"/>
     {plan.renamed.length>0&&<Names title="Renamed in this release" items={plan.renamed.map(r=>r.from+" → "+r.to)} empty=""/>}
     {plan.dropped.length>0&&<Names title="Dropped in this release" items={plan.dropped} empty=""/>}
-   </div>}
+   </div></details>}
    {plan.blockers.length===0&&<UpgradeJob deviceId={deviceId} deviceName={deviceName} version={plan.version} role={role} plan={plan}/>}
   </>}
  </>}

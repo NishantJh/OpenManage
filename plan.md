@@ -1,230 +1,180 @@
-# OpenManage implementation plan
+# OpenManage plan
 
-This is the roadmap and source of truth for sequencing work. Keep it short and update it when a milestone changes. Prefer small, reversible pull requests over broad rewrites.
+Roadmap and source of truth for what to build next. Keep it short. Work not mapped here gets a plan entry first. Detail and rationale: [docs/plan-details.md](docs/plan-details.md) (headings match this file).
 
-## Product direction
+## Goal
 
-Build a lightweight, self-hosted control plane for OpenWrt, inspired by useful OpenWISP concepts but implemented around Go, PostgreSQL, and a React/TypeScript UI. Keep the default deployment small; do not add Redis or another service unless a demonstrated requirement justifies it.
+One interface for a home or small network with several OpenWrt devices. It must beat opening LuCI on each device:
 
-Production target: Docker Compose inside a Proxmox LXC. WSL2 is the test environment (the OpenWrt lab, the restore drill, and the [home setup guide](docs/home-setup.md)), not the production host.
+- **See everything in one place:** health, clients, addresses, firmware, settings.
+- **Change many devices safely:** one preview, one confirmation, per-device rollback and undo.
+- **Improve the network:** suggest changes from real data; the user approves each one.
 
-## Priority (agreed 2026-10-22, updated 2026-10-23)
+Principles:
 
-Hardening (Sections 0 and 1) and the operations engine, read-only configuration, and first controlled write (Sections 2 and 3) are largely done. Built-in RADIUS (Section 7) is an optional advanced feature that is already built; no further RADIUS work is planned for now (decided 2026-10-24). The next product work is pushing normal Wi-Fi password settings (Section 9), on top of the hostname write and user management already in place. The device location map (Section 8) continues in parallel. Remaining safety-audit items, alerts, and the deferred items below come after these. PRs that do not map to a roadmap item get a plan entry first, or are parked as drafts or closed.
+- **Lightweight.** One Go app plus PostgreSQL in Docker Compose. No device agent, Redis or extra service without a measured need. Device packages (usteer, nlbwmon, lldpd, full wpad) are optional, per device, installed only on request.
+- **User-started changes.** Nothing is flashed, installed or reconfigured on its own, except opt-in rules (limited, audited, undoable).
+- **Never break connectivity without opt-in.** SSIDs and passphrases never change, and clients are never forced to rejoin, without explicit opt-in.
+- **Typed operations only.** The browser never sends shell commands.
+- **Built features stay.** No built feature is removed; its UI place may move (Nishant, 2026-11-04).
 
-## Current baseline
+Production: Docker Compose in a Proxmox LXC. WSL2 and the OpenWrt lab are test environments.
 
-- Go HTTP API and React/TypeScript UI, served by one app process; PostgreSQL persists inventory, users, audit events, encrypted credentials, encrypted configuration snapshots, and monitoring history.
-- Administrator bootstrap, session authentication, CSRF protection, security headers, and an audit log are implemented.
-- Device inventory CRUD and the audit activity UI are implemented.
-- User management (admin, operator, and readonly roles), read-only health checks, opt-in monitoring and scheduled snapshots with drift detection, and one controlled write (system hostname with timed rollback) are implemented.
-- Built-in RADIUS is implemented at lab stage: opt-in, EAP-TTLS with inner PAP and plain PAP, off unless `OPENMANAGE_RADIUS_LISTEN` is set.
-- SSH enrollment API verifies an independently verified SHA-256 host-key fingerprint and SSH public-key authentication before storing the private key encrypted with AES-256-GCM.
-- Enrollment is admin-only, limited to private IP literals on TCP/22, and requires OPENMANAGE_ENCRYPTION_KEY.
-- Enrollment does not install or rotate router-side authorized keys, run remote commands, or push configuration.
-- Trusted main-branch CI, scheduled CodeQL/security scans, dependency-lockfile generation, and opt-in OpenWrt lab/VM tests run on the persistent Ubuntu self-hosted runner labelled `openmanage-ci`. Pull-request validation and PR-triggered scans remain GitHub-hosted: because this is a public repository, PR authors can modify workflow definitions, so a job-level condition is not a sufficient boundary for a persistent self-hosted runner. See [docs/ci-runners.md](docs/ci-runners.md) for service setup and prerequisites.
+## Order of work
 
-## Roadmap
+Section numbers are stable references used by code comments; they do not set the order.
 
-### 0. Security and engineering hardening — in progress
+| # | Pillar | Sections | Status | Next |
+|---|---|---|---|---|
+| 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
+| 2 | Firmware updates | 5 | Single-device path and rollout built | First flash (Archer AX23), then 25.x test |
+| 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
+| 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
+| 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
+| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
+| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
+| 8 | VLANs | 10 | Idea | Design doc |
+| 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
-- [x] Make credential persistence, device status update, and the enrollment audit event atomic in one database transaction.
-- [x] Add handler/integration-style tests for enrollment success, bad host fingerprint, failed SSH authentication, re-enrollment preserving old credentials on failure, and persistence/audit failures (merged in PR #34).
-- [x] Make inventory create/delete and login/logout audit writes atomic with their corresponding state changes; mandatory audit failure must fail the action (merged in PR #15; post-merge CI, security checks, and CodeQL passed).
-- [x] Add bounded login rate limiting with safe peer-address parsing, no trust in forwarded headers, and Retry-After responses (merged; post-merge verification tracked as OM-SAF-04 in docs/security-audit.md).
-- [ ] Complete the safety-audit findings in docs/security-audit.md before treating this as a routine LAN management plane. OM-SAF-01, 03, 04, 05, 06, 07 and 08 are remediated; OM-SAF-02 (direct HTTP and cookie-secure defaults) is partly addressed and stays open until HTTPS is the documented default.
-- [x] Format Go sources and make CI reject unformatted Go files.
-- [x] Reject malformed device IDs before database queries.
-- [x] Add an enrollment request body-size cap and test malformed/oversized enrollment payloads.
-- [x] Verify request-size and timeout behavior across all API handlers (per-endpoint body caps, single-object decoding, field-length limits, and a per-request API deadline below the server write timeout).
-- [x] Improve dependency reproducibility: generated `go.sum` and `web/package-lock.json` were committed in PR #32 (generator run [39588749075](https://github.com/NishantJh/OpenManage/actions/runs/39588749075)); post-merge main CI passed ([run 39816060882](https://github.com/NishantJh/OpenManage/actions/runs/39816060882)). CI and PR validation use `npm ci` and `go mod tidy -diff`, and the Dockerfile builds from the lockfiles with `npm ci` and `go mod verify`.
-- [x] Document the PostgreSQL and OPENMANAGE_ENCRYPTION_KEY backup/restore procedure; recovery testing remains an operator task.
-- [x] Run and record a disposable-stack restore exercise, including verification that an enrolled credential decrypts with the restored key (passed 2026-10-22 on WSL2; drill record in docs/backup-recovery.md). Re-run it on the production LXC host before go-live.
-- [x] Default the Compose port binding to `127.0.0.1:8080`; LAN access becomes an explicit `OPENMANAGE_PORT` choice.
+**Now (week of 2026-11-02):** debug and validate built features on real devices before new work.
 
-Exit criteria: tests cover critical enrollment failure paths; credential changes cannot commit without their audit event; CI passes on the PR head and after merge.
+User flow, dependencies between pillars and the target UI menu: see docs/plan-details.md. Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (Nishant, 2026-11-04); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
-### 1. Enrollment UX and device lifecycle — done
+## Shared change workflow (Section 3)
 
-- [x] Add an admin-only enrollment form with independent host-key fingerprint verification guidance.
-- [x] Keep private-key material out of local storage, logs, audit details, analytics, and API responses; clear form state after submission and on close.
-- [x] Refresh device status and last-seen data after successful SSH authentication.
-- [x] Allow admins to re-enroll from the inventory without exposing stored secrets.
-- [x] Verify UI error handling for missing encryption-key configuration, invalid key formats, unreachable devices, and fingerprint mismatch. Return stable error codes from the API so the UI can show specific guidance.
-- [x] Validate inventory addresses at creation so devices that cannot be enrolled (hostnames, public or link-local IPs) are flagged up front.
+Every device write uses this ("the Section 3 workflow"):
 
-Exit criteria: the user can enroll a device through the UI, see a safe outcome, and cannot retrieve the stored private key.
+- Preview with a diff; refuse if the device config changed since the preview or another apply is pending.
+- Pre-change backup or baseline snapshot.
+- Apply via rpcd `uci apply` with a 60 s rollback armed; read back over a fresh SSH connection, then `uci confirm`; otherwise roll back.
+- Changes that can drop clients (wireless, network, firewall, management access) need an explicit opt-in tickbox. SSID and encryption fields stay locked until unlocked.
+- Multi-device changes go device by device, at most two at a time, stop at first failure; each device keeps its own rollback and undo.
+- Every step audited. Secrets never logged.
 
-### 2. Shared device-operations engine and health — done
+## 1. Device management (Sections 0-4, 6)
 
-Read-only health checks and monitoring are shipped and run through the typed operation engine in `operations.go`.
+Done: browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
 
-- [x] Read-only health checks with bounded output and timeouts, reused by monitoring.
-- [x] Extract a typed operation engine (name, read/write class, role, timeout, output limit, audit policy) and move health checks and monitoring onto it with no behaviour change. Document that read-only operation audits may be best-effort, while write operations must audit transactionally. (`cmd/openmanage/operations.go`; write-class operations are refused until Section 3 adds transactional audit and rollback.)
-- [x] Populate device model and firmware automatically from `ubus call system board` results (the basis for firmware inventory). Health checks and monitoring overwrite them with what the device reports; fields it does not report are left as entered.
-- [x] Split the frontend into components with a shared fetch/CSRF helper, with no behaviour change, before configuration UI is added. (`web/src/api.ts`, `web/src/components/`.)
+Open:
 
-Design notes:
+- [ ] Close OM-SAF-02 in docs/security-audit.md: HTTPS as documented default.
+- [ ] Alert delivery: one outbound webhook (ntfy/Gotify-compatible).
+- [ ] Device health detail: RAM, CPU, temperature, flash, `/tmp`, watched services.
+- [ ] Named maintenance operations (for example restart a service), never arbitrary commands.
 
-- Reuse stored credentials and pinned host keys; enforce per-device timeouts, cancellation, concurrency limits, output-size limits, and safe error handling.
-- Represent work as typed, named operations with explicit policies: allowed operation, read/write classification, validated parameters, privilege requirements, timeout, and audit requirements.
-- Keep command construction and validation server-side. Do not expose a generic shell/command field to the browser or accept arbitrary commands from API clients.
-- Start with a small allowlist of read-only OpenWrt health commands; parse structured output where possible and handle firmware/version differences.
-- Record operation identity, initiator, target, start/end status, and sanitized result metadata in the audit trail. Do not log credentials, secret-bearing arguments, or full command output by default.
-- Keep execution in the existing app initially. Add a queue or Redis only if measured fleet size or reliability needs justify the added service.
+Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation (SSH key ciphertext moves to device-bound AAD in the same change).
 
-Exit criteria: health checks are reliable, resource-bounded, auditable, and use the same policy/execution boundary intended for later controlled writes.
+## 2. Firmware updates (Section 5)
 
-### 3. Versioned configuration workflows — in progress
+Build and flash a per-device image keeping installed packages, like ASU. Design: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). Always user-started.
 
-Start read-only: capture configuration snapshots (`uci export`), encrypted at rest because they can contain Wi-Fi keys and other secrets, then detect drift between snapshots. Only then add writes, starting with one narrow setting on a single device. Prefer OpenWrt's rpcd `uci apply` with `rollback` and `confirm` for timed rollback.
+Done: inventory; upgrade plan and package diff; single-device prepare and flash (confirm by typing the device name, post-reboot checks); third-party package sources and one-click reinstall; desired package sets with audited revisions and typed removal; staged rollout (drafts, immutable plan preview, hardware qualification, canary-gated controller, dashboard).
 
-- [x] Read-only snapshots: `uci export` captured on demand by administrators, AES-256-GCM encrypted and bound to the device, keyed-HMAC digest for drift, last 100 kept per device.
-- [x] Drift: UCI-aware diff between consecutive snapshots, with secret-looking option values redacted.
-- [x] Snapshot and drift UI: per-device capture, history, and change view with secrets hidden.
-- [x] Scheduled snapshots alongside monitoring (opt-in, 15 min to 24 h), so drift is noticed without a manual capture; drift stays flagged on the device until an administrator acknowledges it.
-- [x] Dashboard "Configuration drift" count, a drift tag per device, snapshot schedule settings, and "Mark changes reviewed" in the UI.
-- [x] First controlled write (API): the system hostname on one device. Preview stores the current value; an administrator applies it through an rpcd session with `uci apply` rollback armed (60 s); a fresh SSH connection must read the new value back before `uci confirm`, otherwise OpenManage rolls back. Stale previews and concurrent applies (including one pending from LuCI) are refused. A baseline snapshot is taken first and the follow-up snapshot is not counted as drift. Lab-tested for apply, confirm surviving the window, stale preview, pending apply, and forced rollback.
-- [x] Hostname change UI: preview, apply with rollback, and per-device change history in the configuration dialog.
-- [ ] Next settings on the same engine (for example Wi-Fi SSID/channel), each with a lab rollback test.
+Open:
 
-- Model templates and revisions in PostgreSQL with explicit validation and immutable revision history.
-- Render a preview and diff before applying; validate target compatibility and require explicit operator confirmation.
-- Apply structured, validated configuration changes (prefer UCI-aware operations) rather than arbitrary shell text.
-- Use a staged workflow: preflight, preview, approval/confirmation, apply, verify connectivity and intended state, then mark success.
-- Where feasible, arrange a timed rollback before applying network-affecting changes; verify rollback behavior on representative devices before relying on it.
-- Roll out to one device or a small canary group first, then expand in batches.
-- Audit who proposed, approved, applied, verified, or rolled back each change.
+- [ ] First physical flash on the spare Archer AX23, at Nishant's desk with his go-ahead; record as first hardware qualification.
+- [ ] Test on a real OpenWrt 25.x (apk) device.
+- [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
+- [ ] VM flash test workflow (draft #149): needs one supervised run. VM now on 10.254.77.0/24, off the real LAN.
 
-Exit criteria: changes are reviewable, staged, auditable, and have a tested recovery procedure with clearly documented limits.
+Later: self-hosted ASU mode.
 
-### 4. Guarded maintenance operations and SSH key lifecycle
+Rollout safety invariants: see [docs/agent-details.md](docs/agent-details.md). Core: reuse the single-device flash job, one open job per device, at most two concurrent flashes, no retry after `flash_sent_at`, any warning or failure pauses, fleet flashing needs a current physical-hardware qualification, every flash is an explicit admin action.
 
-- Add only named, server-defined maintenance operations with validated parameters (for example, collecting diagnostics or restarting a specific service); never accept arbitrary command strings.
-- Design router-side key installation, rotation, and revocation as explicit workflows with preflight checks, audit records, and recovery access.
-- Require explicit authorization, confirmation for disruptive actions, bounded execution, and post-operation verification.
-- Preserve least privilege on routers where feasible and ensure failures do not silently remove the only management path.
-- Plan rotation of `OPENMANAGE_ENCRYPTION_KEY` (re-encrypt stored credentials without downtime or data loss).
-- Add minimal user management (create operator/readonly users, change password) when a second user needs access, and before the first configuration write so writes can be authorised by role.
-  - [x] API: administrators create users, change roles, disable/re-enable and reset passwords; everyone can change their own password. Role changes, disabling and password changes revoke sessions; the last active administrator cannot be demoted or disabled.
-  - [x] UI: a Users section for administrators (add, role, disable, reset password) and "Password" in the top bar for everyone.
+## 3. IP addresses (IPAM) (Section 11)
 
-Exit criteria: maintenance and credential lifecycle operations have tested failure recovery and cannot silently lock out management access.
+Small address manager. DHCP and DNS stay where they are. Reads leases, static hosts, DNS and ARP; writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP (each subnet attributed to its server; others read-only). Details: [docs/ipam.md](docs/ipam.md).
 
-### 5. Firmware upgrades and staged fleet rollout — single-device path built; staged rollout planned
+Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (reservation_in_pool dropped, fixed_ip_in_pool now a note); I2 and I2b conflicts and fixed-IP detection; I3 reservation add/edit/remove via Section 3 workflow; I3b opt-in automatic conflict rule per router (off by default, rate-limited, notified, audited, undoable).
 
-The single-device firmware path is implemented: inventory, plan, image preparation and validation, encrypted/pinned config backup, explicit administrator flash confirmation, reboot verification, and acknowledgement. The VM flash workflow validates a real reboot in QEMU, but this is **not physical-hardware qualification**.
+Open:
 
-Fleet rollout is a separate, gated workflow. Do not enable fleet/batch flashing until a single-device upgrade **and recovery scenario** have been exercised successfully on supported physical hardware and an administrator has recorded the qualification evidence in OpenManage. A container or QEMU VM test does not satisfy this prerequisite.
+- [ ] I4: notes and labels per address, audited, no device writes.
+- [ ] I5: address plan: ranges by role, devices tagged with a role, next free address proposed as a reservation. Modes: Ask (default) and Auto. Never re-addresses a connected device without per-change opt-in.
 
-- [x] Read-only inventory and upgrade planning, including model/target, release path, packages, and blockers.
-- [x] Single-device prepare, stage, hash-check, backup, and `sysupgrade -T`.
-- [x] Single-device explicit flash, post-reboot verification, backup acknowledgement, and restart recovery.
-- [x] QEMU VM real-restart workflow. Physical-hardware upgrade and recovery qualification remains an operator prerequisite.
-- [x] **6a — Campaign drafts and immutable membership.** Admin selects a target release, exactly one canary, and ordered batches. Snapshot device identity, latest stored inventory id/digest, and desired-package-set revision. Draft creation is metadata-only: no device contact, build-server call, package operation, or flash.
-- [x] **6b — Server-computed plan preview.** Implemented in the Step 6b PR: plans use the draft's stored inventory and exact desired-set revision, persist immutable plan JSON and a SHA-256 digest, and reject stale inputs or plan blockers transactionally. Compute and persist each member's target plan and digest from the draft snapshots. Reject stale/missing inventories, changed desired-set revisions, blockers, unsupported release paths, or device identity changes. Preview is immutable; changes require a new draft.
-- [x] **6c — Physical-hardware qualification gate.** Step 6c adds immutable admin-recorded hardware qualification evidence, required upgrade/recovery outcomes, exact board/model/release matching, and a 365-day validity window; Step 6d enforces the gate before canary execution. Admin records the tested board/model, source and target releases, date, successful upgrade checks, recovery method exercised, and recovery outcome. Require a current matching qualification before any campaign can flash. Qualification is an explicit human attestation backed by recorded test evidence, not an inference from VM CI.
-- [ ] **6d — Canary-gated rollout controller (implementation in PR #143; CI validation pending).** Start with the one canary. Require the existing per-device typed flash confirmation. Do not advance unless the canary finishes as `done` with all verification checks successful and is acknowledged. Any warning, failure, timeout, lost device, or ambiguous state pauses the campaign. Then expose the next ordered batch; each device still requires its own explicit flash confirmation. Default maximum concurrent flashes: 2, configurable downward only in the first release.
-- [ ] **6e — Rollout UI, audit, recovery and integration tests.** Show campaign, canary, batch, per-device state, progress and stop reason. Provide explicit pause/cancel controls and operator recovery guidance. Exercise partial failure, concurrent confirmations, app restart, duplicate requests, stale plans, and audit failures.
+Not yet validated: I3 and I3b on a real router.
 
-Safety invariants:
-- Reuse the existing single-device firmware-upgrade job and checks; a rollout must never create a second flashing implementation or bypass per-device name confirmation, warning acknowledgement, backup pinning, image validation, or post-reboot checks.
-- Snapshot membership and plan inputs at campaign creation. Revalidate device identity, inventory digest, desired-package-set revision, release path, and plan before preparing/flashing; stale entries require a fresh preview.
-- Only one open firmware job per device. Campaign-level concurrency must also respect the existing image-memory limit and never exceed the configured flash limit.
-- No automatic retry after `flash_sent_at` is set. Never send a second flash command to resolve an ambiguous result.
-- Stop progression on anything other than a fully successful canary/batch result. `done_with_warnings` is not a success gate.
-- No automatic package installation/removal or post-flash custom-package reinstall. No generic shell, forced sysupgrade flags, downgrade, snapshot, or release-family skipping.
-- A campaign is not a fleet-wide approval to flash silently: every device flash remains an explicit administrator action with its own confirmation.
-- Failed flashes may require failsafe, physical reset, serial, or TFTP recovery. Never claim automatic rollback on single-partition hardware.
+Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
-Exit criteria: hardware qualification is recorded; a canary must pass all checks before any batch is released; batches are bounded and individually confirmed; every state survives process restart; any failure halts further flashing; and CI plus the documented physical-hardware drill pass.
+## 4. Wi-Fi roaming and floor plan (Sections 8, 12)
 
-### 6. Monitoring and later integrations
+Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
 
-- [x] Add opt-in server-side monitoring in the existing Go process, persisted settings and per-device check history in PostgreSQL, bounded three-worker batches, PostgreSQL advisory-lock coordination, and 30-day history retention.
-- [x] Validate real SSH checks against a disposable OpenWrt VM/device and exercise outage, bad credential, pinned-host-key mismatch, and restart recovery scenarios. (`scripts/openwrt-lab-test.sh`, OpenWrt 24.10.4 rootfs container.)
-- [x] Add a disposable OpenWrt VM/container smoke job (opt-in) so enrollment and monitoring are exercised against real OpenWrt in CI. (`.github/workflows/openwrt-lab.yml`: manual dispatch and weekly, GitHub-hosted.)
-- [ ] Add alert delivery after persistent monitoring is validated: one outbound webhook (ntfy/Gotify-compatible), no new service.
-- Consider topology, IPAM, PKI/VPN, Wi-Fi planning, and larger-fleet features only when a concrete use case warrants them.
+Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roaming profile (802.11r/k/v, one preview, reconnect opt-in, undo); R1b full wpad upgrade (opkg only); R2/R3 usteer signal and confidence; R4 room time and HA room counts over MQTT; R5 advisor.
 
-### 7. Built-in RADIUS for WPA-Enterprise
+Open:
 
-Status: optional advanced feature, built; no further RADIUS work for now. RADIUS is built into the Go application rather than run as a separate FreeRADIUS container. It comes after user management and the first controlled configuration write, because it needs user identities and a safe way to push RADIUS settings to APs. EAP (PEAP/TTLS) is security-sensitive protocol code with no mature Go server library, so treat it as high-risk.
+- [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
+- [ ] R6: per-room calibration and manual room pin.
+- [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
+- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). Not yet run on a real device. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
+- [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
+- [ ] R5 gap: roam quality per device type. R1b for apk (25.x).
 
-- [x] Design doc: scope, EAP methods, server certificate handling, per-AP shared-secret storage, threat model. ([docs/radius-design.md](docs/radius-design.md); EAP-TTLS/PAP first, `layeh.com/radius` for packet encoding.)
-- [ ] Opt-in UDP 1812 listener in the app with PAP and MAC authentication for a lab, per-AP secrets encrypted at rest, rate limiting, and audit. (PAP, secrets, rate limits, audit and the dashboard section done; MAC authentication remains.)
-- [ ] EAP-TTLS with a server certificate, tested against real phone and laptop clients. (EAP-TTLS/PAP done and tested with `eapol_test`; iPhone test pending; Android and Windows untested. PEAP-MSCHAPv2 only if a needed client cannot use TTLS.)
-- [ ] Push AP RADIUS configuration through the Section 3 configuration workflow. Parked with the rest of RADIUS; Section 9 comes first.
+Rules: usteer and wpad installs are explicit per-device operations; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days (map dots 24 h).
 
-Exit criteria: a client can join a managed AP with per-user credentials, failures are audited without logging secrets, and the listener is off unless enabled.
+## 5. Guest Wi-Fi (Section 15)
 
-### 8. Device location map — in progress
+Guests join by QR code. Ideas only from the read-only fork NishantJh/openwrt-luci-extras: never change the fork, copy no code. Docs: [docs/guest-wifi-qr.md](docs/guest-wifi-qr.md).
 
-Show each client device as a dot on a persistent Wi-Fi floor plan. Design: [device-location-map.md](docs/device-location-map.md) (approved 2026-10-23). Placement is room-of-connected-AP only; finer position (multi-AP fingerprinting) is a later goal.
+Done: E0 review; E1 QR for an existing guest network (admin/operator, audited, passphrase never shown as text); E2 send QR to Telegram or Discord on explicit action.
 
-- [x] PR 1 (#68): rebase and reduce #26 to floor plan and AP placement only (DB-persisted, audited, on current main). Close #25 and #26 once it merges.
-- [x] PR 2: client tracking backend and roaming history. One typed read operation `wifi_clients` (hostapd `get_clients` for each AP), opt-in `client_tracking_enabled` (off by default), 5 min default poll adjustable 60-600 s, state rows hard-capped at 24 h, `wifi_client_events` history (connect, roam, disconnect with RSSI) kept 30 days, hashed MAC identity with encrypted MAC, label/hide/clear API. Migration 012. Not yet exercised against a real hostapd.
-- [ ] Lab test with real hostapd `get_clients` (a 60 s poll may be needed for roam tests); configurable roam-history retention.
-- [x] PR 3 (UI): green/red dots on the floor plan (room of the connected AP), legend, labels, hide, "Clear client data", client tracking toggle with 1/5/10 min poll, and a roaming history list. Verified against mocked API in a browser; not yet against a real AP.
-- [ ] Privacy: keyed-hash identity, masked MACs, reveal audited, never logged. Feature off by default.
-- [ ] Optional later: manual room pin and fingerprinting calibration.
+Open:
 
-### 9. Wi-Fi password settings — next
+- [ ] E3: `/guestqr <lifetime>` for allowlisted chat IDs; temporary key in guest `wpa_psk_file`, max 6 h. Design drafted: [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md) (steps E3a file op, E3b opt-in, E3c create/expire, E3d bot). E3a built (`psk_file.go`, fake-device tests; no UI/API yet); lab test of hostapd reload still due before E3c. E3b built as preview only (`guest_pass.go`, `GET /api/devices/{id}/guest-pass`, panel under the QR panel): shows the psk2 / PMF off / key file switch from the latest snapshot, writes nothing; no stored opt-in until E3c can apply. Next: E3c (needs the Saturday AX23 reload test).
+- [ ] E4: bot command that creates a guest network. Needs Section 9 secret writes and a real guest zone (router only until VLANs). Per-device opt-in, create-only, cap 2 per device, expiry, Section 3 workflow, rate limits, audit, kill switch. Full spec in docs/plan-details.md.
 
-Push normal WPA2/WPA3 password Wi-Fi settings (SSID, passphrase, band, radio on/off) to APs through the Section 3 controlled-change workflow. Use the same rules as the hostname write: preview and diff, `uci apply` with a 60 s rollback, read-back over a fresh connection, then confirm. Passphrases are secrets: encrypted at rest, shown once, and never logged or left unredacted in snapshots.
+Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
-- [ ] Preview and apply SSID, passphrase, and band on one AP, with rollback, lab-tested like the hostname write.
-- [ ] Same flow in the configuration dialog, with per-device change history.
+## 6. Bandwidth and flow tracking (Section 13)
 
-Exit criteria: a changed SSID or passphrase applies safely on one AP, rolls back when the read-back fails, and never logs the passphrase.
+Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md. B0: `scripts/bandwidth-b0-probe.sh` built and stub-tested; device runs (offload on/off, 24.10 and 25.12) still to do, results go in the design doc.
 
-### 10. Optional later: IoT/guest VLAN separation
+## 7. Central settings (Sections 9, 14)
 
-Put chosen devices on their own VLAN with its own firewall zone, selected by SSID or by a per-device passphrase. On the AP, hostapd can map a passphrase to a VLAN ID (`wpa_psk_file` with `vlanid`), so RADIUS is not needed. RADIUS dynamic VLAN is the alternative. Dependencies: the VLANs and firewall zones live on the main router, which is not enrolled yet, and the path from AP to router must carry tagged VLANs. Firewall rules stay on the router, so separation only works once that path is set up.
+Manage settings once for all devices. The current per-device editor is "buggy and not useful" (Nishant, 2026-11-03): Opus review first, then rework; ask Nishant what he uses it for before redesigning. Model (scoped shared settings, fleet preview, Adopt/Revert drift, per-device pages, raw UCI editor, best-practice checks) in docs/plan-details.md.
 
-Trusted hosts such as Home Assistant still need to reach IoT devices. Policy: main to IoT is allowed. IoT to main is allowed only for established traffic, plus narrow pinholes: IoT devices may open connections to the HA address only (for example MQTT 1883, ESPHome API, and webhooks). mDNS does not cross VLANs by default, so it needs a reflector (avahi or umdns), or HA with an interface on the IoT VLAN.
+Done: read-only settings view with secrets redacted; batch writes for curated non-secret fields.
 
-Safety defaults: the IoT VLAN is opt-in and off by default. Cast and print devices stay on the main network unless the user moves them. A scoped reflector (avahi or umdns, limited to the chosen service types and the IoT and main interfaces) is offered only to users who move such devices, with a pre-flight warning listing what may break, such as phone casting and printer discovery. A second HA interface on the IoT VLAN helps HA only; it does not let phones on the main network see IoT devices.
+Open:
 
-### Later: per-device firmware build and upgrade — in progress
+- [ ] Opus review of the current editor, then the rework.
+- [ ] Section 9, secret writes: SSID and passphrase changes via an encrypted change path (encrypted at rest, shown once, never logged), lab-tested with rollback.
+- [x] Checks page shows "offline since" (time + duration) for an offline AP/router, from `devices.last_seen_at` (only updated on a successful check, so no new tracking).
+- [x] C1 best-practice checks, read-only, from latest snapshots (`GET /api/settings/best-practice`, card on Configuration). Rules: NTP off; AP DHCP on; router WAN input open, SSH on all interfaces, UPnP; Wi-Fi open/outdated security, no 802.11w, no country, 40 MHz on 2.4 GHz. No device test needed.
+- [x] C1b per-device dismiss (`POST/DELETE /api/settings/best-practice/dismissals`, table `best_practice_dismissals`, admin-only, audited; dismissed findings stay listed and can be restored).
+- [x] C1c one-click fixes (`POST /api/settings/best-practice/fix` previews a normal settings batch from a fresh device read; apply uses the existing batch apply, so rollback-confirm, baseline snapshot and audit are unchanged). Fix button for: NTP off, AP DHCP on, no 802.11w, 40 MHz on 2.4 GHz. Wi-Fi fixes need the disruption tickbox. No fix (needs a human decision): open or outdated Wi-Fi, WAN input, SSH, UPnP, missing country code. Lab step added to `openwrt-lab-test.sh` (not run in cloud: no Docker). AX23 check on Saturday 2026-11-07: fix 40 MHz to 20 MHz on a real radio and confirm clients rejoin.
+- [x] C1d Undo for applied fixes (`POST /api/settings/best-practice/undo` previews a batch restoring the pre-fix values; apply = existing batch apply; refused if the value changed since; migration 043 `fix_code`/`undo_of`; audited). "Fixes you applied" list with Undo button on the checks page, 30-day window. Rollback-visibility sweep: Undo already shown for roaming, fleet settings, auto channel, IPAM auto; still missing: settings editor and manual IPAM reservations (next PR).
+- [x] C1d mesh on wired AP: note `mesh_on_ap:<section>` for APs with an enabled 802.11s mesh or WDS interface. Fix (mesh `disabled=1`, WDS `wds=0`; SSIDs/keys untouched, disruption tickbox) refuses unless a live read-only probe shows the default route is wired, the gateway MAC sits on a wired bridge port, and no mesh/WDS peer is connected. Unclear = left on (peer count must be readable; port lookup tries `bridge fdb` then `brctl`). The same proof is rechecked at apply and also guards the generic batch preview. Only `disabled` is writable on a mesh link. AX23 check Saturday 2026-11-07: wired AP with mesh on (fix works); AP on a wireless link or with a mesh peer (fix refused).
+- [ ] Shared settings and fleet preview; R1 moves into this model. Design: [docs/shared-settings-design.md](docs/shared-settings-design.md) (slices S1 safe keys, S2 drift, S3 Wi-Fi + R1, S4 secrets). S1 built 2026-11-05: `shared_settings.go`, `shared_settings_runs.go`, migration 042, "Fleet settings" panel on Configuration. Keys: timezone, zone name, NTP enabled/servers (domain waits for DNS-service detection). Reuses the roaming run engine; APs first, router last; no tickbox (no Wi-Fi touched). Lab step not run (no Docker in cloud). AX23 check Saturday 2026-11-07: fleet timezone apply, rollback arms, Keep works, clients stay connected, undo restores. Next: S2 drift Adopt/Revert.
+- [ ] Per-device pages, then raw UCI editor.
+- [ ] Software page: search, install, remove packages as typed operations; installs update the desired set; core packages protected.
+- [ ] Adopted UI patterns (details in docs/plan-details.md, section 7): device-side rollback timer with a UI countdown only, install-package cards instead of errors, plain labels with Advanced disclosures and `?` help, no CDN or telemetry, screen-per-feature layout.
 
-Started 2026-10-29. Goal: build and flash a firmware image per device that keeps all installed packages (including third-party ones such as `luci-theme-fluent`) and reapplies configuration, like ASU. Design, feasibility verdict and open questions: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). It refines Section 5 and inherits its safety rules.
+## 8. VLANs (Section 10)
 
-- [x] Phase 0: device config backup (#92, #94, #98, #99). A typed `firmware_backup` operation (`sysupgrade -b` archive of `/etc/config` and the keep-list files), stored encrypted with the existing key bound to device and backup id, size-capped, never logged, never extracted on the server. Download and restore are admin-only and audited; restore takes only an OpenManage-captured archive to the same device and board, with lockout checks. Last 5 kept per device, pre-flash backup pinned. Usable as a standalone "back up this router" button and optional schedule, and required before any firmware flash. Agreed by Nishant 2026-10-26; security rules from the review agreed 2026-10-26 (see the firmware design doc).
-- [ ] Phase 1: package and feed inventory (read-only `firmware_inventory`: release, board, package manager, hand-installed packages, removed defaults, custom feeds with credentials stripped, keep list, extroot, free space, shown on the Firmware page; done), a read-only upgrade plan for any release the build server offers (opt-in build server; done), preparing an upgrade (build, hash check, pinned backup, staged image, `sysupgrade -T`; done), flashing it with post-reboot checks (done, tested in the container lab and in a real OpenWrt x86-64 VM; hardware test next), plan-only package diff (read-only), and a package source registry (stored release file or upload, installed allow-untrusted after admin review of its control data; the registry and installing a confirmed source on a device are done; reinstalling after a flash is reported (never automatic) and installed on request) for installing external packages such as themes, with source-unknown packages flagged, and a versioned desired package set per device (group inheritance deferred) that is diffed against the installed packages. Step 5a is implemented in PR #132 as metadata-only immutable revisions; Step 5b is implemented in PR #133 to merge the selected revision into the firmware plan and post-flash reinstall report; Step 5c is implemented in PR #134 as a typed, administrator-started package removal with explicit apply-now confirmation. Step 5d is implemented in PR #135 as the Firmware-page editor for desired package sets, confirmed custom-source tracking, revision history, and restore-as-new-revision. Editing and restoring remain metadata-only; no package operation is triggered. Package changes remain person-started and are never automatic.
-- [ ] Phase 2: single-device upgrade through the ASU API, third-party packages reinstalled afterward, encrypted config backup, post-reboot verification and drift review.
-- [ ] Phase 3: staged rollout (canary, concurrency limit, stop on failure).
-- [ ] Phase 4 (optional): self-hosted ASU mode. A build-server URL setting plus a single setup script for a separate Linux machine (outside the OpenManage stack), with optional extra feeds. Public ASU stays the default. Decided by Nishant 2026-10-23.
+Idea stage: design doc first; scheduled late for complexity. Phases: V1 topology discovery (read-only), V2 VLAN plan with per-switch port instructions (OpenManage never configures switches), V3 tagged-path test, V4 apply wizard (router first, then APs, stop at first failure). Management stays on the untagged default VLAN. Unsupported devices refused; moving a client needs opt-in. IoT policy and details in docs/plan-details.md.
 
-### Later: per-device settings editor (after firmware)
+## 9. RADIUS (Section 7, optional add-on)
 
-Not scheduled; starts after the firmware work is done and tested. Agreed in principle by Nishant 2026-10-29. Goal: view and change each device's settings from OpenManage, with a LuCI-like menu (System, Network, Wireless, DHCP/DNS, Firewall, Software) so users find things where they expect them. LuCI's own pages are not reused; OpenManage builds its own pages.
+Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [docs/radius-design.md](docs/radius-design.md). Parked until pillar 8 is done.
 
-- [ ] Read-only view of all UCI settings per device, grouped in the LuCI-like menu, secrets redacted.
-- [ ] Widen the Section 3 controlled-change workflow from one setting to a batch: pre-change backup, diff, `uci apply` with 60 s rollback, read-back over a fresh connection, confirm. Refuse if the device config changed since the page loaded.
-- [ ] Hand-built pages for common sections, Wireless first (built on the Section 9 Wi-Fi write, which stays scheduled as next and is not deferred), then System, Network interfaces, DHCP/DNS, Firewall.
-- [ ] Admin-only raw UCI editor for everything else, including third-party apps, through the same workflow.
+- [x] PAP listener, encrypted per-AP secrets, EAP-TTLS/PAP, Apple profile.
+- [ ] iPhone test; Android and Windows untested.
+- [ ] MAC authentication.
+- [ ] Push AP RADIUS settings via the Section 3 workflow.
+- [ ] Dynamic VLAN per user (after pillar 8).
 
-Safety rules: changes that can drop clients (wireless, network, firewall, management access) need an explicit opt-in tickbox; existing SSIDs and passphrases stay locked unless the user unlocks that field; no change ever forces clients to rejoin without opt-in.
+## Deferred
 
-### Later: Software page (package install and remove)
-
-Builds on the firmware package work (inventory, package source registry, desired package sets); not a separate package system. Search the package list, install, remove, and refresh lists, for apk and opkg, through typed operations.
-
-- [ ] Software page with search, install, remove, refresh lists; installs and removes update the device's desired package set so they survive a firmware upgrade.
-- [ ] Guardrails: core packages (dropbear, wpad/hostapd, firewall, kernel modules, OpenManage dependencies) blocked or behind a typed confirmation; free-space check before install; kernel modules must match the running kernel; note that removing a package that shipped in the firmware image frees no space.
-
-## Deferred and optional items
-
-- SSH key ciphertext is bound to a fixed domain label (`sshKeyAAD`), not to the device. Binding it to the device is deferred to the encryption-key rotation work in Section 4, because existing ciphertext must be re-encrypted in the same change.
-- PostgreSQL 18 is optional and not scheduled; Compose currently uses `postgres:17-alpine`.
-- RADIUS client coverage: the iPhone test is pending; Android and Windows are untested. MAC authentication remains open in Section 7.
+- PostgreSQL 18 optional, not scheduled (Dependabot #206 stays open).
+- FreeRADIUS container lab (draft #21) superseded.
 
 ## Delivery rules
 
-1. Work from a feature branch and open a PR for every logical change; never commit directly to main.
-2. Keep PRs small and reversible. Database changes should be additive where possible, with documented compatibility and rollback/data-loss implications.
-3. Validate frontend build, go test ./..., Docker image build, and relevant security tests in CI. Report the actual run URL and result; do not infer success from a previous commit.
-4. The self-hosted runner is trusted infrastructure. Do not add pull_request execution for untrusted fork code; gate the CI job to refs/heads/main so workflow_dispatch cannot execute a non-main ref on that runner.
-5. After each major merge, audit the merged diff and current project for security, correctness, migrations/rollback, dependencies, Compose hardening, tests/CI, and roadmap consistency.
-6. Update this file when scope, sequencing, or milestone status materially changes.
+1. Feature branch and PR for every logical change; never commit to main.
+2. Small, single-purpose, reversible PRs. Migrations additive where possible, with rollback and data-loss notes.
+3. CI validates frontend build, `go test ./...`, Docker build, security checks (govulncheck, npm audit, gosec + Semgrep CE; see docs/static-analysis.md). Report the actual run URL and result.
+4. All CI jobs (PRs too) follow `CI_RUNNER` (private repo) and spread across VM + WSL2 runners; only OpenWrt lab/VM-flash need the VM.
+5. Before handover, run every step that can be simulated in the lab.
+6. Update this file when scope, order or status changes.
