@@ -32,6 +32,16 @@ type practiceReport struct {
 	NoSnapshot []string          `json:"devices_without_snapshot"`
 	OldestSnap *time.Time        `json:"oldest_snapshot_at"`
 	Checked    int               `json:"devices_checked"`
+	// Offline lists devices the monitor last found unreachable. Since is the last time one
+	// answered (last_seen_at only moves on a successful check), so it is when it dropped off.
+	Offline []practiceOffline `json:"offline"`
+}
+
+type practiceOffline struct {
+	DeviceID   string     `json:"device_id"`
+	DeviceName string     `json:"device_name"`
+	Role       string     `json:"role"`
+	Since      *time.Time `json:"since"`
 }
 
 type practiceDevice struct {
@@ -40,13 +50,18 @@ type practiceDevice struct {
 	Role       string // access_point or router
 	CapturedAt time.Time
 	Cfg        uciConfig
+	Status     string
+	LastSeen   *time.Time
 }
 
 var severityRank = map[string]int{"problem": 0, "warning": 1, "note": 2}
 
 func analyzePractice(devices []practiceDevice) practiceReport {
-	report := practiceReport{Findings: []practiceFinding{}, Dismissed: []practiceFinding{}, NoSnapshot: []string{}}
+	report := practiceReport{Findings: []practiceFinding{}, Dismissed: []practiceFinding{}, NoSnapshot: []string{}, Offline: []practiceOffline{}}
 	for _, d := range devices {
+		if d.Status == "offline" {
+			report.Offline = append(report.Offline, practiceOffline{DeviceID: d.ID, DeviceName: d.Name, Role: d.Role, Since: d.LastSeen})
+		}
 		if d.Cfg == nil {
 			report.NoSnapshot = append(report.NoSnapshot, d.Name)
 			continue
@@ -304,7 +319,7 @@ func (a *app) practiceDismiss(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDevice, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.role, s.captured_at, s.ciphertext
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.role, d.status, d.last_seen_at, s.captured_at, s.ciphertext
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
 			WHERE device_id=d.id ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
@@ -318,7 +333,7 @@ func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDe
 		var d practiceDevice
 		var captured *time.Time
 		var ciphertext []byte
-		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &captured, &ciphertext); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Status, &d.LastSeen, &captured, &ciphertext); err != nil {
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
 		if captured != nil && len(ciphertext) > 0 {

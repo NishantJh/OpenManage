@@ -3,6 +3,12 @@ import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
 
+function offlineSince(iso:string){
+ const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
+ const h=Math.floor(mins/60),dur=mins<1?"under 1m":h<1?mins+"m":h<24?h+"h "+(mins%60)+"m":Math.floor(h/24)+"d "+(h%24)+"h";
+ return t.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · "+dur;
+}
+
 // Read-only best-practice checks from each device's latest saved snapshot. Changes nothing;
 // a finding with a Fix button is corrected through the normal preview, rollback and confirm flow.
 export default function BestPractice({onChanged}:{onChanged?:()=>void}){
@@ -43,6 +49,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
   {error&&<div className="error">{error}</div>}
   {result&&<div className="notice">{result}</div>}
+  {report?.offline?.map(o=><div key={o.device_id} className="error"><AlertTriangle size={14}/> <b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</div>)}
   {report?.devices_without_snapshot.length?<div className="notice">No snapshot yet for: {report.devices_without_snapshot.join(", ")}.</div>:null}
   {report&&!loading&&report.devices_checked>0&&f.length===0&&<div className="notice"><CheckCircle2 size={14}/> Nothing to fix on {report.devices_checked} device{report.devices_checked===1?"":"s"}.</div>}
   {report&&report.devices_checked===0&&!loading&&<div className="notice">Take a snapshot of a device first.</div>}
