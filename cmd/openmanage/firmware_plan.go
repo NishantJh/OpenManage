@@ -580,6 +580,7 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 			continue
 		}
 		if to := rename[name]; to != "" {
+			plan.Renamed = append(plan.Renamed, packageRename{From: name, To: to})
 			name = to
 		}
 		if requestName, ok := feedName(name); ok {
@@ -756,6 +757,9 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 	plan.stock = sortedKeys(defaults)
 	plan.available = available
 	planPackages(m, defaults, available, branch.PackageChanges, revisionNumber(m.Revision), revisionNumber(profiles.VersionCode), &plan)
+	if len(plan.NotIncluded) > 0 {
+		plan.Warnings = append(plan.Warnings, "Installed packages the new image will not include: "+strings.Join(plan.NotIncluded, ", ")+".")
+	}
 
 	switch c := compareReleases(version, m.Release); {
 	case version == m.Release:

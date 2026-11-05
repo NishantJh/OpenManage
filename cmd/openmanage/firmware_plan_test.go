@@ -302,3 +302,12 @@ func TestPlanPackagesDoesNotRemoveNewReleaseDefaults(t *testing.T) {
 		t.Fatalf("new defaults removed: %v", plan.Packages)
 	}
 }
+
+func TestPlanPackagesTracksImagePackageRenames(t *testing.T) {
+	m := firmwareManifest{ImagePackages: []string{"luci-app-old"}}
+	var plan firmwarePlan
+	planPackages(m, nil, map[string]bool{"luci-app-new": true}, []asuPackageChange{{Source: "luci-app-old", Target: "luci-app-new", Revision: 100}}, 0, 500, &plan)
+	if !slices.Equal(plan.Packages, []string{"luci-app-new"}) || len(plan.Renamed) != 1 || plan.Renamed[0] != (packageRename{"luci-app-old", "luci-app-new"}) {
+		t.Fatalf("plan = %+v", plan)
+	}
+}
