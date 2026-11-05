@@ -6,7 +6,8 @@ An optional, off-by-default switch in the Wi-Fi section. When on, OpenManage re-
 
 ## Opt-in and wording
 
-A channel change makes that radio's clients drop and rejoin for a few seconds. The switch is the opt-in; there is no other prompt. The text beside it says plainly: "Turn on to let OpenManage change 5 GHz and 6 GHz channels by itself, up to once an hour. Each change briefly disconnects devices on that radio. SSIDs and passwords never change." Off means no scans and no writes. Turning it off keeps the channels as they are; the history page can restore the previous value of any change. Admin role only; every change and every switch flip is audited.
+A channel change makes that radio's clients drop and rejoin for a few seconds. The switch is the opt-in; there is no other prompt. The text beside it says plainly: "Turn on to let OpenManage change 5 GHz and 6 GHz channels by itself, up to once an hour. Each change briefly disconnects devices on that radio. SSIDs and passwords never change." Choosing the switch does not enable it at once: a confirm box opens with the drop warning: "Devices connected to a radio will lose Wi-Fi for a few seconds each time its channel changes, and on a DFS channel (if allowed) for about a minute. This can happen at any hour unless you set quiet hours." The admin must tick "I understand devices will briefly disconnect" before the Enable button works. The server also rejects enabling without that acknowledgement (`acknowledged_drop: true` in the PUT), and the stored settings record who acknowledged and when. The same warning stays visible under the switch while it is on, and each history row says "devices on this radio reconnected".
+Off means no scans and no writes. Turning it off keeps the channels as they are; the history page can restore the previous value of any change. Admin role only; every change and every switch flip is audited.
 
 ## Data (read-only, per radio)
 
