@@ -125,17 +125,6 @@ func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "acknowledge that this change may make Wi-Fi clients reconnect")
 		return
 	}
-	if strings.HasPrefix(req.Code, "mesh_on_ap:") {
-		u, probed := a.probeMeshUplink(ctx, req.DeviceID)
-		if !probed {
-			writeError(w, http.StatusBadGateway, "could not check how this device reaches the router, so meshing was left on")
-			return
-		}
-		if ok, why := meshUplinkProof(u); !ok {
-			writeError(w, http.StatusConflict, "meshing was left on: "+why)
-			return
-		}
-	}
 	versions := settingsVersionMap(cfg, key)
 	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: req.AcknowledgeDisruption}
 	needsAck, msg := validateConfigBatch(in)
@@ -145,6 +134,10 @@ func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	items, status, msg := buildConfigBatchItems(cfg, changes)
 	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	if status, msg := a.meshGateLive(ctx, req.DeviceID, cfg, items); status != 0 {
 		writeError(w, status, msg)
 		return
 	}

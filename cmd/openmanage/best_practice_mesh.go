@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -51,32 +52,53 @@ type meshUplink struct {
 	DefaultDev, DefaultKind string
 	GatewayPort, PortKind   string
 	MeshPeers, WDSPeers     int
+	MeshSeen, WDSSeen       bool // the count lines were present; a missing line is not "zero"
 	Known                   bool
 }
 
-const meshProbeCommand = `exec 2>/dev/null
-cls() { if [ -d /sys/class/net/$1/wireless ] || [ -e /sys/class/net/$1/phy80211 ]; then echo wireless; elif [ -d /sys/class/net/$1/bridge ]; then echo bridge; else echo wired; fi; }
+// meshProbeScript builds the read-only probe for a given sysfs net directory (a test
+// points it at a fake tree). It prints "@@uplink" lines. A missing tool never counts as
+// "no peers": the peer lines say "?" when iw cannot be read, which the parser treats as
+// peers present. The gateway port is looked up with `bridge fdb`, then `brctl showmacs`
+// (stock OpenWrt has neither by default); with neither, no gwport line is printed.
+func meshProbeScript(sysfs string) string {
+	return strings.ReplaceAll(`exec 2>/dev/null
+SYS=@SYS@
+cls() { if [ -d $SYS/$1/wireless ] || [ -e $SYS/$1/phy80211 ]; then echo wireless; elif [ -d $SYS/$1/bridge ]; then echo bridge; else echo wired; fi; }
 echo @@uplink
 set -- $(ip -4 route show default | awk '{for(i=1;i<NF;i++){if($i=="dev")d=$(i+1);if($i=="via")g=$(i+1)}if(d!=""){print d,g;exit}}')
 d=$1; g=$2
 if [ -n "$d" ]; then
 echo "default $d $(cls $d)"
-if [ -d /sys/class/net/$d/bridge ] && [ -n "$g" ]; then
+if [ -d $SYS/$d/bridge ] && [ -n "$g" ]; then
 ping -c 1 -W 1 $g >/dev/null
 m=$(ip neigh show $g dev $d | awk '{for(i=1;i<NF;i++)if($i=="lladdr"){print $(i+1);exit}}')
 if [ -n "$m" ]; then
 p=$(bridge fdb show br $d | awk -v m="$m" '$1==m && $0 !~ /self|permanent/ {for(i=1;i<NF;i++)if($i=="dev"){print $(i+1);exit}}')
+if [ -z "$p" ]; then
+pn=$(brctl showmacs $d | awk -v m="$m" 'tolower($2)==m && $3=="no" {print $1; exit}')
+if [ -n "$pn" ]; then for q in $SYS/$d/brif/*; do [ "$(printf %d $(cat $q/port_no))" = "$pn" ] && p=${q##*/}; done; fi
+fi
 if [ -n "$p" ]; then echo "gwport $p $(cls $p)"; fi
 fi
 fi
 fi
-n=0; for i in $(iw dev | awk '$1=="Interface"{print $2}'); do
-if iw dev $i info | grep -q 'type mesh point'; then c=$(iw dev $i station dump | grep -c '^Station'); n=$((n+c)); fi
+n=0; bad=0
+ifs=$(iw dev) || bad=1
+for i in $(echo "$ifs" | awk '$1=="Interface"{print $2}'); do
+inf=$(iw dev $i info) || { bad=1; continue; }
+if echo "$inf" | grep -q 'type mesh point'; then
+dump=$(iw dev $i station dump) || { bad=1; continue; }
+c=$(echo "$dump" | grep -c '^Station'); n=$((n+c))
+fi
 done
-echo "meshpeers $n"
-w=0; for f in /sys/class/net/*.sta*; do [ -e "$f" ] && w=$((w+1)); done
+if [ $bad = 1 ]; then echo "meshpeers ?"; else echo "meshpeers $n"; fi
+w=0; for f in $SYS/*.sta*; do [ -e "$f" ] && w=$((w+1)); done
 echo "wdspeers $w"
-true`
+true`, "@SYS@", sysfs)
+}
+
+var meshProbeCommand = meshProbeScript("/sys/class/net")
 
 var meshProbeOperation = operation{
 	Name: "mesh_uplink_probe", Label: "Mesh uplink probe", Class: operationRead,
@@ -109,9 +131,9 @@ func parseMeshUplink(lines []string) meshUplink {
 				n = 1 << 20 // unreadable counts as "peers present"
 			}
 			if f[0] == "meshpeers" {
-				u.MeshPeers = n
+				u.MeshPeers, u.MeshSeen = n, true
 			} else {
-				u.WDSPeers = n
+				u.WDSPeers, u.WDSSeen = n, true
 			}
 		}
 	}
@@ -138,6 +160,9 @@ func meshUplinkProof(u meshUplink) (bool, string) {
 	default:
 		return false, "the uplink could not be classified"
 	}
+	if !u.MeshSeen || !u.WDSSeen {
+		return false, "could not count the access points linked to this one over mesh or WDS; keeping mesh on to be safe"
+	}
 	if u.MeshPeers > 0 || u.WDSPeers > 0 {
 		return false, "other access points are connected to this one through mesh or WDS; turn meshing off only after each of them has its own cable"
 	}
@@ -160,4 +185,55 @@ func (a *app) probeMeshUplink(ctx context.Context, deviceID string) (meshUplink,
 		return meshUplink{}, false
 	}
 	return parseMeshUplink(splitInventorySections(res.Output)["uplink"]), true
+}
+
+// meshOffInBatch reports whether any item turns meshing off on a section that is
+// meshing now: a mesh interface disabled, or WDS cleared (or the interface disabled) on
+// an AP interface with WDS. Every path that can write these goes through meshGate.
+func meshOffInBatch(cfg uciConfig, items []configBatchItem) bool {
+	meshing := map[string]bool{}
+	for _, s := range meshSections(cfg) {
+		meshing[s] = true
+	}
+	for _, it := range items {
+		m := wirelessKeyPattern.FindStringSubmatch(it.Setting)
+		if m == nil || !meshing[m[1]] {
+			continue
+		}
+		on, ok := uciBoolValue(it.NewValue)
+		switch m[2] {
+		case "disabled":
+			if ok && on {
+				return true
+			}
+		case "wds":
+			if ok && !on {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// meshGate is the one safety check for writes that switch meshing off. It returns a
+// non-zero HTTP status and a plain message unless the live probe proves the device is
+// cabled to the router and nothing hangs off its mesh. Batches that do not touch mesh pass
+// without a probe. probe returns false when the device could not be checked.
+func meshGate(cfg uciConfig, items []configBatchItem, probe func() (meshUplink, bool)) (int, string) {
+	if !meshOffInBatch(cfg, items) {
+		return 0, ""
+	}
+	u, probed := probe()
+	if !probed {
+		return http.StatusBadGateway, "could not check how this device reaches the router, so meshing was left on"
+	}
+	if ok, why := meshUplinkProof(u); !ok {
+		return http.StatusConflict, "meshing was left on: " + why
+	}
+	return 0, ""
+}
+
+// meshGateLive runs meshGate with a real device probe.
+func (a *app) meshGateLive(ctx context.Context, deviceID string, cfg uciConfig, items []configBatchItem) (int, string) {
+	return meshGate(cfg, items, func() (meshUplink, bool) { return a.probeMeshUplink(ctx, deviceID) })
 }
