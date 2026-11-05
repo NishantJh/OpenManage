@@ -216,11 +216,26 @@ func (a *app) newSharedRun(ctx context.Context, kind, status, userID string, sou
 	return run, err
 }
 
-func (a *app) failSharedRun(runID int64, detail string) {
+// failSharedRun ends a run that could not be prepared and records the outcome in the audit log.
+func (a *app) failSharedRun(runID int64, userID, detail string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = a.db.Exec(ctx, `UPDATE shared_settings_runs SET status='failed',detail=$2,finished_at=NOW()
-		WHERE id=$1 AND status IN ('previewing','preparing')`, runID, detail)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback(ctx)
+	var kind string
+	err = tx.QueryRow(ctx, `UPDATE shared_settings_runs SET status='failed',detail=$2,finished_at=NOW()
+		WHERE id=$1 AND status IN ('previewing','preparing') RETURNING kind`, runID, detail).Scan(&kind)
+	if err != nil {
+		return
+	}
+	if err = insertAuditEvent(ctx, tx, userID, "shared_settings."+kind, "shared_settings", "",
+		map[string]any{"run_id": runID, "phase": "finished", "status": "failed"}); err != nil {
+		return
+	}
+	_ = tx.Commit(ctx)
 }
 
 // previewSharedSettings serves POST /api/shared-settings/preview. It returns 202 with a run in
@@ -259,7 +274,7 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 	defer cancel()
 	devices, err := a.loadSharedDevices(ctx)
 	if err != nil || len(devices) == 0 {
-		a.failSharedRun(runID, "no enrolled devices to preview")
+		a.failSharedRun(runID, userID, "no enrolled devices to preview")
 		return
 	}
 	rd := make([]roamingDevice, len(devices))
@@ -268,7 +283,7 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 	}
 	live := a.readRoamingLiveAll(ctx, rd)
 	if _, status, msg := a.completeSharedPreview(ctx, key, userID, runID, devices, profile, live); status != 0 {
-		a.failSharedRun(runID, msg)
+		a.failSharedRun(runID, userID, msg)
 	}
 }
 
@@ -562,14 +577,14 @@ func (a *app) prepareSharedUndo(undoID int64, key []byte, userID string, source 
 	for _, l := range live {
 		if l.ReadErr != "" {
 			cancel()
-			a.failSharedRun(undoID, l.Name+" could not be reached, so nothing was undone. "+l.ReadErr)
+			a.failSharedRun(undoID, userID, l.Name+" could not be reached, so nothing was undone. "+l.ReadErr)
 			return
 		}
 	}
 	_, status, msg := a.completeSharedUndo(ctx, key, userID, undoID, source, live)
 	cancel()
 	if status != 0 {
-		a.failSharedRun(undoID, msg)
+		a.failSharedRun(undoID, userID, msg)
 		return
 	}
 	a.runSharedRun(undoID, userID)

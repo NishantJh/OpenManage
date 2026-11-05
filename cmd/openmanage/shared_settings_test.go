@@ -167,3 +167,18 @@ func TestSharedSummaryAndAnnotate(t *testing.T) {
 		t.Errorf("annotate = %+v", runs)
 	}
 }
+
+func TestPlanSharedDeviceOutOfScopeAndUnrestorable(t *testing.T) {
+	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}
+	routerOnly := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeRole, ScopeRef: "router", Value: "UTC"}}
+	e := planSharedDevice(d, sharedCfg("EST5EDT", "", true, ""), routerOnly)
+	if e.Status != entrySkipped || e.Reason == "" {
+		t.Errorf("out of scope device = %+v", e)
+	}
+	nine := "a.example\nb.example\nc.example\nd.example\ne.example\nf.example\ng.example\nh.example\ni.example"
+	all := []sharedSetting{{Key: "system.ntp.server", ScopeKind: scopeAll, Value: "pool.ntp.org"}}
+	e = planSharedDevice(d, sharedCfg("UTC", "", true, nine), all)
+	if e.Status != entrySkipped || len(e.Items) != 0 {
+		t.Errorf("unrestorable original = %+v", e)
+	}
+}

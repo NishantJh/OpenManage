@@ -137,11 +137,13 @@ type sharedDevice struct {
 func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) roamingEntry {
 	e := roamingEntry{DeviceID: d.ID, DeviceName: d.Name, Variant: variantUnknown, Items: []sharedItem{}, Sections: []roamingSectionPlan{}}
 	var skipped []string
+	resolved := 0
 	for _, key := range sharedSettingKeys {
 		want, ok := resolveShared(profile, key, d.Role, d.ID)
 		if !ok {
 			continue
 		}
+		resolved++
 		f, _ := settingsField(key)
 		cur, exists := readSettingFromConfig(cfg, f)
 		if !exists {
@@ -150,6 +152,12 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 		}
 		_, present := cfg[f.Config+"."+f.Section+"."+f.Option]
 		if present && cur == want {
+			continue
+		}
+		if present && f.validate(cur) != "" {
+			// The undo batch must pass the same validation, so a value it could not put back
+			// is left for the device page instead of being overwritten without a way back.
+			skipped = append(skipped, f.Label+" has a value that cannot be restored by undo; change it on the device page.")
 			continue
 		}
 		item := sharedItem{Setting: key, Label: f.Label, After: strPtr(want)}
@@ -165,6 +173,9 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 	case len(skipped) > 0:
 		e.Status = entrySkipped
 		e.Reason = skipped[0]
+	case resolved == 0:
+		e.Status = entrySkipped
+		e.Reason = "No shared setting applies to this device."
 	default:
 		e.Status = entryUnchanged
 	}
