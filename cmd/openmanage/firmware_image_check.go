@@ -40,7 +40,7 @@ func isWpad(name string) bool {
 
 // baseCritical are packages without which the device may not come back reachable.
 var baseCritical = map[string]bool{"base-files": true, "busybox": true, "procd": true, "ubus": true, "ubusd": true,
-	"uci": true, "rpcd": true, "netifd": true, "kernel": true, "libc": true}
+	"uci": true, "rpcd": true, "netifd": true, "kernel": true, "libc": true, "musl": true}
 
 func capList(names []string) string {
 	sort.Strings(names)
