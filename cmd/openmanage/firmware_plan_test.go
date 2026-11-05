@@ -259,3 +259,30 @@ func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
 		t.Fatalf("not included = %v", plan.NotIncluded)
 	}
 }
+
+// The AX23 case: its image was built by ASU/owut, so every extra sits in the ROM world.
+func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
+	extras := []string{"bmx7", "bmx7-uci-config", "usteer", "luci-app-usteer", "watchcat", "luci-app-watchcat", "owut",
+		"attendedsysupgrade-common", "luci-app-attendedsysupgrade", "ethtool", "iwinfo", "luci-compat", "luci-lib-base", "luci-lib-ip",
+		"luci-lib-ipkg", "luci-lib-jsonc", "luci-lib-nixio", "luci-lua-runtime", "luci-mod-dashboard", "rpcd-mod-rpcsys",
+		"ucode-mod-lua", "ucode-mod-uclient", "libopenssl3", "libopenssl-conf", "libopenssl-legacy", "libatomic1", "liblucihttp-lua",
+		"kmod-crypto-acompress", "kmod-lib-lzo", "wpad-openssl"}
+	var pkgs []firmwarePackage
+	avail := map[string]bool{"wpad-basic-mbedtls": true, "busybox": true}
+	for _, n := range append(extras, "busybox") {
+		pkgs = append(pkgs, firmwarePackage{Name: n})
+		avail[n] = true
+	}
+	m := firmwareManifest{Packages: pkgs, ImagePackages: append(extras, "busybox"), ROMKnown: true}
+	defaults := map[string]bool{"busybox": true, "wpad-basic-mbedtls": true}
+	var plan firmwarePlan
+	planPackages(m, defaults, avail, nil, 0, 500, &plan)
+	for _, n := range extras {
+		if !slices.Contains(plan.Packages, n) {
+			t.Errorf("%s missing from the build request %v", n, plan.Packages)
+		}
+	}
+	if !slices.Contains(plan.Packages, "-wpad-basic-mbedtls") || !slices.Equal(plan.RemovedDefaults, []string{"wpad-basic-mbedtls"}) {
+		t.Fatalf("wpad swap must be kept: %v", plan.Packages)
+	}
+}

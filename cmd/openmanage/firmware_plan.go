@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -598,7 +599,23 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	// A default the owner removed stays removed under its new name when the release
 	// renamed it; a default the release dropped needs no removal.
 	left := map[string]bool{}
-	for _, name := range m.RemovedDefaults {
+	// An image built by ASU or owut carries its swaps in /rom (wpad-openssl instead of
+	// wpad-basic-mbedtls), so the ROM comparison cannot see them. Any profile default the
+	// device does not have installed is also a deliberate removal, so the build keeps it out.
+	removedDefaults := append([]string{}, m.RemovedDefaults...)
+	if len(m.Packages) > 0 {
+		have := map[string]bool{}
+		for _, p := range m.Packages {
+			have[p.Name], have[abiFree(p.Name)] = true, true
+		}
+		for name := range defaults {
+			if !have[name] && !slices.Contains(removedDefaults, name) {
+				removedDefaults = append(removedDefaults, name)
+			}
+		}
+		sort.Strings(removedDefaults)
+	}
+	for _, name := range removedDefaults {
 		if drop[name] {
 			continue
 		}
