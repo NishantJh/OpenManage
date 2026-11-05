@@ -113,3 +113,5 @@ export type AutoChannelRadio={device_id:string;device_name:string;radio:string;b
 export type AutoChannelChange={id:number;device_id:string;device_name:string;radio:string;band:string;from:string;to:string;reason:string;status:string;detail?:string;kind:"auto"|"revert";reverted_at?:string;created_at:string};
 export type AutoChannelStatus={settings:AutoChannelSettings;radios:AutoChannelRadio[];changes:AutoChannelChange[];paused:string};
 export type AutoChannelPreview={radios:AutoChannelRadio[];applied:number;note?:string};
+
+export type DeviceActivity={seq:number;time:string;label:string;class:"read"|"write";command:string;status:"running"|"ok"|"error";error?:string;duration_ms:number};

@@ -170,8 +170,9 @@ func (a *app) loadDeviceTarget(ctx context.Context, deviceID string) (deviceTarg
 
 // deviceSession is one pinned SSH connection used for a sequence of operations.
 type deviceSession struct {
-	client *ssh.Client
-	done   chan struct{}
+	client   *ssh.Client
+	done     chan struct{}
+	deviceID string // set by openDeviceSession; names the device in the activity log
 }
 
 // openDeviceSession dials the target with its pinned host key. The connection is
@@ -186,7 +187,9 @@ func openDeviceSession(ctx context.Context, target deviceTarget, timeout time.Du
 	if err != nil {
 		return nil, err
 	}
-	return watchDeviceSession(ctx, client), nil
+	s := watchDeviceSession(ctx, client)
+	s.deviceID = target.ID
+	return s, nil
 }
 
 func watchDeviceSession(ctx context.Context, client *ssh.Client) *deviceSession {
@@ -260,9 +263,11 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 	result := operationResult{Name: op.Name, Label: op.Label}
 	start := time.Now()
 	var raw []byte
+	seq := deviceActivity.start(s.deviceID, op)
 	finish := func(status, msg string) ([]byte, operationResult) {
 		result.Status, result.Error = status, msg
 		result.Duration = time.Since(start).Milliseconds()
+		deviceActivity.finish(s.deviceID, seq, result)
 		return raw, result
 	}
 	session, err := s.client.NewSession()

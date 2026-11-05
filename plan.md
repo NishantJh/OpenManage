@@ -53,7 +53,7 @@ Every device write uses this ("the Section 3 workflow"):
 
 ## 1. Device management (Sections 0-4, 6)
 
-Done: browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
+Done: device Activity window (in-memory log of commands run on a device; fixed command text and outcome only, never input or output; 2026-11-05); browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
 
 Open:
 
