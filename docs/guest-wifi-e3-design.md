@@ -63,8 +63,8 @@ Open for the lab: does hostapd re-read the file on `SIGHUP`, on `ubus call hosta
 - The key lives in the chat service after it is sent (as in E2); expiry limits the damage.
 - Chat IDs are secrets (plan rule); they are stored sealed with the role row, shown masked in the UI.
 
-## Decisions needed from Nishant
+## Decisions (Nishant, 2026-11-05)
 
-1. Telegram only for commands (Discord cannot receive): accept? Recommended yes.
-2. E3d may ship first as plain `/guestqr` (no expiry) before E3a to E3c are lab-tested: yes or no? Recommended no, to keep one trust model.
-3. Minimum lifetime 10 min and cap of 10 live keys per device: ok?
+1. Commands are Telegram only; Discord cannot receive.
+2. No plain `/guestqr` before E3a to E3c are lab-tested.
+3. Minimum lifetime 10 min; at most 10 live keys per device.
