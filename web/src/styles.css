@@ -23,6 +23,10 @@
 .health-results{display:grid;gap:9px}
 .health-result{border:1px solid #292e3a;background:#10131b;border-radius:8px;padding:12px}
 .health-result-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.health-detail{margin:8px 0 0;display:grid;gap:6px}
+.health-detail div{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.health-detail dt{color:#8b90a0}
+.health-detail dd{margin:0;color:#e2e4ec;text-align:right}
 .health-result-head b{display:block;font-size:11px;color:#e2e4ec}
 .health-result-head small{display:block;font-size:9px;color:#747b8d;margin-top:4px}
 .health-pill{white-space:nowrap;border-radius:20px;padding:4px 7px;font-size:9px}

@@ -1,7 +1,9 @@
 export type Device={id:string;name:string;address:string;model:string;firmware:string;status:"online"|"offline"|"unknown"|"degraded";last_seen_at:string;enrollable:boolean;config_drift:boolean;role:"access_point"|"router";dhcp_host:boolean;has_key:boolean};
 export type AuditEvent={id:number;username:string;action:string;resource_type:string;resource_id:string;details:Record<string,unknown>;created_at:string};
 export type HealthResult={name:string;label:string;status:"ok"|"error";output?:string;error?:string;duration_ms:number};
-export type HealthResponse={device_id:string;checked_at:string;status:string;results:HealthResult[]};
+export type HealthStorage={size_kb:number;used_kb:number;used_percent:number};
+export type HealthDetail={mem_total_kb:number;mem_available_kb:number;mem_used_percent:number;load?:number[];cpus?:number;temperature_c?:number;overlay?:HealthStorage;tmp?:HealthStorage;services?:{name:string;running:boolean}[];warnings?:string[]};
+export type HealthResponse={device_id:string;checked_at:string;status:string;results:HealthResult[];detail?:HealthDetail};
 export type MonitoringCheck={id:number;device_id:string;device_name:string;status:"online"|"offline"|"degraded"|"error";reason:string;started_at:string;finished_at:string;duration_ms:number};
 export type MonitoringSettings={enabled:boolean;interval_seconds:number;snapshots_enabled:boolean;snapshot_interval_seconds:number;client_tracking_enabled:boolean;client_poll_interval_seconds:number;backups_enabled:boolean;backup_interval_seconds:number;backup_retention:number;roam_history_days:number;alert_destination_id?:string|null};
 export type ConfigSnapshot={id:number;device_id:string;captured_at:string;last_verified_at:string;size_bytes:number;option_count:number;drift:boolean;acknowledged_at:string|null};
