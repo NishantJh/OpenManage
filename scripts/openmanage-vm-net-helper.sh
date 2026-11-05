@@ -10,7 +10,7 @@ RUNNER_USER=runner
 TAP=om-vmtap
 # Private range (enrollment only accepts private IPs), unused on the home LAN (192.168.1.0/24).
 HOST_CIDR=10.254.77.1/24
-NET_PREFIX=10.254.77
+NET_CIDR=10.254.77.0/24
 STATE_FILE=/run/openmanage-vm-net.ip_forward
 
 fail() {
@@ -46,7 +46,8 @@ case "$1" in
     fi
 
     # Refuse if anything (Docker network, VPN, LAN) already routes this subnet.
-    if ip -4 route show | grep -q "^$NET_PREFIX\."; then
+    # "match" finds equal or wider routes (e.g. a /16 VPN), "root" finds narrower ones; the default route is expected.
+    if { ip -4 route show match "$NET_CIDR"; ip -4 route show root "$NET_CIDR"; } | grep -qv '^default'; then
       fail "subnet $HOST_CIDR is already in use on this host; refusing to set up"
     fi
 
