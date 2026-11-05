@@ -81,7 +81,7 @@ func TestCheckBuiltImageWarnsOnOtherLossAndSkipsAnnounced(t *testing.T) {
 	pre := firmwareManifest{Packages: pkgs(append(fullDevice, "watchcat", "owut", "luci-theme-fluent", "ethtool")...)}
 	built := manifestOf(fullDevice...)
 	delete(built, "usteer")
-	plan := firmwarePlan{Dropped: []string{"luci-theme-fluent"}, Packages: []string{"-ethtool"}}
+	plan := firmwarePlan{Unavailable: []string{"luci-theme-fluent"}, Packages: []string{"-ethtool"}}
 	blockers, warnings := checkBuiltImage(pre, plan, built)
 	if len(blockers) != 0 || len(warnings) != 1 {
 		t.Fatalf("blockers=%v warnings=%v", blockers, warnings)
@@ -146,5 +146,18 @@ func TestCheckBuiltImageWarnsWhenWpadVariantChanges(t *testing.T) {
 	plan := firmwarePlan{Packages: []string{"-wpad-openssl"}}
 	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "wpad-basic-mbedtls")); len(w) != 0 {
 		t.Fatalf("an announced removal must not warn: %v", w)
+	}
+}
+
+func TestCheckBuiltImageWpadRenameStillWarnsAndUtilsIsNotWpad(t *testing.T) {
+	pre := firmwareManifest{Packages: pkgs("busybox", "wpad-openssl")}
+	plan := firmwarePlan{Renamed: []packageRename{{From: "wpad-openssl", To: "wpad-basic-mbedtls"}}}
+	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "apk-mbedtls", "wpad-basic-mbedtls")); len(w) != 1 {
+		t.Fatalf("warnings = %v", w)
+	}
+	pre = firmwareManifest{Packages: pkgs("busybox", "hostapd-utils")}
+	b, w := checkBuiltImage(pre, firmwarePlan{}, manifestOf("busybox", "apk-mbedtls"))
+	if len(b) != 0 || len(w) != 1 {
+		t.Fatalf("blockers=%v warnings=%v", b, w)
 	}
 }

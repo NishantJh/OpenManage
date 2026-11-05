@@ -35,7 +35,7 @@ func isPackageManager(name string) bool {
 }
 
 func isWpad(name string) bool {
-	return strings.HasPrefix(name, "wpad") || (strings.HasPrefix(name, "hostapd") && name != "hostapd-common")
+	return strings.HasPrefix(name, "wpad") || (strings.HasPrefix(name, "hostapd") && name != "hostapd-common" && name != "hostapd-utils")
 }
 
 // baseCritical are packages without which the device may not come back reachable.
@@ -52,7 +52,8 @@ func capList(names []string) string {
 
 // checkBuiltImage compares the build's package list with the device's pre-flash
 // inventory. Blockers stop the upgrade; warnings list what would be lost otherwise.
-// Packages the plan already announced as removed or unavailable are not repeated.
+// Packages the plan already announced (a plan warning covers unavailable ones, and "-name"
+// removals are shown) are not repeated; dropped ones are, as no plan warning names them.
 func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]string) (blockers, warnings []string) {
 	if len(built) == 0 {
 		return []string{"The build server did not report the package list of the image, so it cannot be checked against the device. Nothing was staged."}, nil
@@ -144,7 +145,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	}
 
 	announced := map[string]bool{}
-	for _, list := range [][]string{plan.Dropped, plan.Unavailable} {
+	for _, list := range [][]string{plan.Unavailable} {
 		for _, n := range list {
 			announced[n] = true
 		}
@@ -155,8 +156,9 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 		}
 	}
 	for _, r := range plan.Renamed {
-		// Only a rename that really happened accounts for the old name.
-		if have[r.To] || have[abiFree(r.To)] {
+		// Only a rename that really happened accounts for the old name; a wpad variant
+		// change can lose features (802.11r/v), so it still warns.
+		if (have[r.To] || have[abiFree(r.To)]) && !isWpad(r.From) {
 			announced[r.From] = true
 		}
 	}
