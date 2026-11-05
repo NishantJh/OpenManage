@@ -35,6 +35,8 @@ type practiceReport struct {
 	// Offline lists devices the monitor last found unreachable. Since is the last time one
 	// answered (last_seen_at only moves on a successful check), so it is when it dropped off.
 	Offline []practiceOffline `json:"offline"`
+	// Applied lists fixes from the last 30 days that can still be undone.
+	Applied []appliedFix `json:"applied_fixes"`
 }
 
 type practiceOffline struct {
@@ -257,6 +259,10 @@ func (a *app) practiceCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	applyDismissals(&report, dismissed)
+	if report.Applied, err = a.loadAppliedFixes(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load applied fixes")
+		return
+	}
 	writeJSON(w, http.StatusOK, report)
 }
 
