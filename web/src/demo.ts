@@ -11,7 +11,7 @@ let devices:any[]=[
  mk("d4","Garage AP","192.168.1.4","Netgear WAX206","OpenWrt 23.05.5","offline","access_point",{last_seen_at:ago(190)}),
 ];
 const users=[{id:"u1",username:"demo",role:"admin",created_at:ago(9000),disabled:false,disabled_at:null}];
-const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5};
+const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30};
 const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
