@@ -21,6 +21,7 @@ const (
 	acCooldown        = 6 * time.Hour
 	acFailureCooldown = 24 * time.Hour
 	acBusyWeight      = 0.2 // cost per percent of measured busy airtime
+	acScanMaxClients  = 3   // radios with more devices than this are not scanned
 )
 
 // acChannel describes one channel a radio's regulatory domain allows.
@@ -33,6 +34,7 @@ type acNeighbour struct {
 	BSSID   string
 	Channel int
 	Signal  float64 // dBm
+	Width   int     // MHz when the scan reported it, else 20
 	Owner   string  // key of the enrolled radio this network belongs to, empty for foreign
 }
 
@@ -48,6 +50,7 @@ type acRadio struct {
 	Busy                        map[int]float64 // channel -> percent of airtime busy with others
 	Clients                     int
 	Skip                        string // non-empty: radio is not eligible, with the reason
+	NeedsScan                   bool   // eligible, but no scan data yet (phase one of a read)
 }
 
 func (r acRadio) key() string { return r.DeviceID + "/" + r.Radio }
@@ -160,19 +163,32 @@ func acUsable(r acRadio, ch int, set acSettings) ([]int, bool) {
 	return cov, true
 }
 
-// acCost is the congestion cost of putting radio r on ch. others are the fleet radios'
-// channels this radio can hear, used in place of their scan entries.
+// acCost is the congestion cost of putting radio r on ch. A neighbour counts when any 20 MHz
+// channel of its own width overlaps the candidate. chosen holds the channel already picked
+// this cycle for fleet radios (by radio key), used in place of the scanned one.
 func acCost(r acRadio, ch int, covered []int, chosen map[string]int) float64 {
 	in := map[int]bool{}
 	for _, c := range covered {
 		in[c] = true
+	}
+	overlaps := func(n acNeighbour, c int) bool {
+		cov := acCovered(r.Band, c, n.Width)
+		if cov == nil {
+			cov = []int{c}
+		}
+		for _, x := range cov {
+			if in[x] {
+				return true
+			}
+		}
+		return false
 	}
 	var cost float64
 	for _, n := range r.Neighbours {
 		if n.Owner != "" {
 			continue // handled below with the channel the fleet radio will actually use
 		}
-		if in[n.Channel] {
+		if overlaps(n, n.Channel) {
 			cost += acWeight(n.Signal)
 		}
 	}
@@ -184,7 +200,7 @@ func acCost(r acRadio, ch int, covered []int, chosen map[string]int) float64 {
 		if v, ok := chosen[n.Owner]; ok {
 			c = v
 		}
-		if in[c] {
+		if overlaps(n, c) {
 			cost += acWeight(n.Signal)
 		}
 	}
@@ -255,14 +271,14 @@ func planAutoChannels(radios []acRadio, hist map[string]acHistory, now time.Time
 				d.Proposed = best
 			}
 			d.Target = best
-			// Later radios see this radio on its new channel.
-			if d.Proposed != 0 {
+			gate(d, hist[r.key()], now)
+			// Later radios see this radio on its new channel, but only when it is really
+			// going there (or confirming next cycle); a radio held back by cooldown or by
+			// connected devices stays where it is.
+			if d.Action == "change" || d.Action == "waiting" {
 				chosen[r.key()] = d.Proposed
 			}
 		}
-	}
-	for i := range out {
-		gate(&out[i], hist[out[i].Radio.key()], now)
 	}
 	return out
 }

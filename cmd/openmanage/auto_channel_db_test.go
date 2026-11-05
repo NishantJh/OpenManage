@@ -68,12 +68,31 @@ func TestAutoChannelSettingsAndState(t *testing.T) {
 	if err != nil || h[r.key()].PendingTarget != 40 || h[r.key()].PendingCount != 1 {
 		t.Fatalf("history %+v %v", h, err)
 	}
-	a.markACResult(deviceID, "radio1", true)
+	a.markACResult(deviceID, "radio1", true, 40)
 	h, _ = a.acHistory(context.Background())
 	if h[r.key()].LastChange.IsZero() || h[r.key()].PendingTarget != 0 || time.Since(h[r.key()].LastChange) > time.Minute {
 		t.Fatalf("after change %+v", h[r.key()])
 	}
-	a.markACResult(deviceID, "radio1", false)
+	var gotCh int
+	var gotAct string
+	_ = db.QueryRow(context.Background(), `SELECT channel,last_action FROM wifi_channel_state WHERE device_id=$1`, deviceID).Scan(&gotCh, &gotAct)
+	if gotCh != 40 || gotAct != "changed" {
+		t.Fatalf("state after change: %d %s", gotCh, gotAct)
+	}
+	// A skipped or unseen radio loses its streak.
+	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
+	a.saveACState(context.Background(), []acDecision{{Radio: acRadio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Skip: "busy"}, Action: "skip"}})
+	h, _ = a.acHistory(context.Background())
+	if h[r.key()].PendingTarget != 0 {
+		t.Fatalf("streak survived a skip: %+v", h[r.key()])
+	}
+	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
+	a.saveACState(context.Background(), nil)
+	h, _ = a.acHistory(context.Background())
+	if h[r.key()].PendingTarget != 0 {
+		t.Fatalf("streak survived an unseen radio: %+v", h[r.key()])
+	}
+	a.markACResult(deviceID, "radio1", false, 40)
 	h, _ = a.acHistory(context.Background())
 	if h[r.key()].LastFailure.IsZero() {
 		t.Fatal("failure not stored")

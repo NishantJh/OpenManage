@@ -113,15 +113,24 @@ func buildACRadios(devs []acDevice) []acRadio {
 					r.Skip = "The current channel is not in the radio's allowed list."
 				}
 			}
+			scanned := false
 			for _, in := range ifaces {
 				if sv, ok := d.Scan.Survey[in]; ok && r.Busy == nil {
 					r.Busy = sv
 				}
-				if sc, ok := d.Scan.Scan[in]; ok && r.Neighbours == nil {
+				if sc, ok := d.Scan.Scan[in]; ok && !scanned {
+					scanned = true
 					r.Neighbours = append([]acNeighbour(nil), sc...)
 				}
 			}
-			if r.Skip == "" && r.Neighbours == nil && r.Busy == nil {
+			if r.Skip == "" && !scanned {
+				r.NeedsScan = true
+				if r.Clients > acScanMaxClients {
+					r.Skip = fmt.Sprintf("%d devices are connected; not scanning a busy radio.", r.Clients)
+				} else {
+					r.Skip = "Not scanned."
+				}
+			} else if r.Skip == "" && len(r.Neighbours) == 0 && len(r.Busy) == 0 {
 				r.Skip = "The scan returned nothing for this radio."
 			}
 			radios = append(radios, r)
@@ -129,7 +138,7 @@ func buildACRadios(devs []acDevice) []acRadio {
 	}
 	for i := range radios {
 		self := radios[i].key()
-		kept := radios[i].Neighbours[:0]
+		kept := make([]acNeighbour, 0, len(radios[i].Neighbours))
 		for _, n := range radios[i].Neighbours {
 			if o, ok := owner[radios[i].Band+"|"+bssidFamily(n.BSSID)]; ok {
 				if o == self {

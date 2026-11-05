@@ -8,23 +8,36 @@ import (
 	"time"
 )
 
-// acScanOperation is the fixed, read-only command behind auto channel. It lists the
-// wireless interfaces, then for each prints its info, its airtime survey and a neighbour
-// scan, and finally the channels each radio chip allows. A scan briefly moves the radio off
-// its channel (once per radio chip, not per network), which is part of what the administrator accepted when turning the feature on.
-// Only the fixed grep patterns are applied, so neighbouring SSIDs never leave the device.
-var acScanOperation = operation{
-	Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: []string{"admin"},
-	Timeout: 90 * time.Second, OutputLimit: 384 * 1024, Audit: auditBestEffort,
+// Two fixed, read-only operations back auto channel. The first only lists: wireless
+// interfaces, their info and client counts, and the channels each radio chip allows. It never
+// scans. The second scans one interface that the planner already decided is eligible (a
+// 5 GHz or 6 GHz access-point radio with few devices connected); a scan briefly moves the
+// radio off its channel, which is part of what the administrator accepted when turning the
+// feature on. Only fixed grep patterns are applied, so neighbouring SSIDs never leave the device.
+var acInfoOperation = operation{
+	Name: "wifi_channel_info", Label: "Wi-Fi radio list", Class: operationRead, Roles: []string{"admin"},
+	Timeout: 30 * time.Second, OutputLimit: 128 * 1024, Audit: auditBestEffort,
 	command: `echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; ` +
-		`seen=" "; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
+		`for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
 		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
-		`echo "@@clients $i"; iw dev "$i" station dump 2>/dev/null | grep -c '^Station '; ` +
-		`ph=$(iw dev "$i" info 2>/dev/null | awk '$1=="wiphy"{print $2}'); case "$seen" in *" $ph "*) continue;; esac; seen="$seen$ph "; ` +
-		`echo "@@survey $i"; iw dev "$i" survey dump 2>/dev/null | head -n 400; ` +
-		`echo "@@scan $i"; iw dev "$i" scan 2>/dev/null | grep -E '^BSS |^	freq: |^	signal: ' | head -n 900; done; ` +
+		`echo "@@clients $i"; iw dev "$i" station dump 2>/dev/null | grep -c '^Station '; done; ` +
 		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
 		`iw phy "$p" info 2>/dev/null | grep -E '^	+\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; done`,
+}
+
+// acScanOperationFor builds the scan operation for one interface. The name must pass
+// acIfaceName, so the command text is only ever assembled from a short, checked token.
+func acScanOperationFor(iface string) (operation, bool) {
+	if !acIfaceName.MatchString(iface) {
+		return operation{}, false
+	}
+	return operation{
+		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: []string{"admin"},
+		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
+		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
+			`echo "@@scan ` + iface + `"; iw dev ` + iface + ` scan 2>/dev/null | ` +
+			`grep -E '^BSS |^	freq: |^	signal: |^	+\* (secondary channel offset|channel width): ' | head -n 1800`,
+	}, true
 }
 
 type acIface struct {
@@ -50,6 +63,7 @@ var (
 	acBSSLine   = regexp.MustCompile(`^BSS ([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})`)
 	acPhyLine   = regexp.MustCompile(`^\s+\* ([0-9.]+) MHz \[([0-9]+)\] \(([^)]*)\)(.*)$`)
 	acInfoChan  = regexp.MustCompile(`^\s*channel ([0-9]+) \(([0-9]+) MHz\), width: ([0-9]+) MHz`)
+	acWidthLine = regexp.MustCompile(`^\* channel width: ([0-9]+)( \()?`)
 	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
 )
 
@@ -83,13 +97,14 @@ func parseACScan(output string) acScanData {
 	var scanBSS string
 	var scanFreq int
 	var scanSig *float64
+	scanWidth := 20
 	flush := func() {
 		if scanBSS != "" && scanFreq > 0 && scanSig != nil {
 			if ch, band := freqToChannel(scanFreq); ch > 0 && band != "2g" {
-				d.Scan[name] = append(d.Scan[name], acNeighbour{BSSID: strings.ToLower(scanBSS), Channel: ch, Signal: *scanSig})
+				d.Scan[name] = append(d.Scan[name], acNeighbour{BSSID: strings.ToLower(scanBSS), Channel: ch, Signal: *scanSig, Width: scanWidth})
 			}
 		}
-		scanBSS, scanFreq, scanSig = "", 0, nil
+		scanBSS, scanFreq, scanSig, scanWidth = "", 0, nil, 20
 	}
 	var surveyFreq, active, busy, tx float64
 	surveyOK := false
@@ -131,6 +146,9 @@ func parseACScan(output string) acScanData {
 					section = ""
 					continue
 				}
+			}
+			if section == "scan" {
+				d.Scan[name] = []acNeighbour{}
 			}
 			if section == "if" {
 				cur = &acIface{Name: name}
@@ -195,7 +213,28 @@ func parseACScan(output string) acScanData {
 				continue
 			}
 			t := strings.TrimSpace(line)
-			if strings.HasPrefix(t, "freq:") {
+			if strings.HasPrefix(t, "* secondary channel offset:") {
+				if !strings.Contains(t, "no secondary") && scanWidth < 40 {
+					scanWidth = 40
+				}
+			} else if m := acWidthLine.FindStringSubmatch(t); m != nil {
+				n, _ := strconv.Atoi(m[1])
+				if m[2] != "" { // VHT code: 1 is 80 MHz, 2 is 160 MHz, 3 is 80+80
+					switch n {
+					case 1, 3:
+						n = 80
+					case 2:
+						n = 160
+					default:
+						n = 0
+					}
+				}
+				if n == 20 || n == 40 || n == 80 || n == 160 {
+					if n > scanWidth {
+						scanWidth = n
+					}
+				}
+			} else if strings.HasPrefix(t, "freq:") {
 				scanFreq = int(firstNumber(t))
 			} else if strings.HasPrefix(t, "signal:") {
 				v := firstNumber(t)

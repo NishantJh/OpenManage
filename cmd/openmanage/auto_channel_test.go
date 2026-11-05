@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -334,5 +335,81 @@ func TestACPreflight(t *testing.T) {
 	s.Enabled = false
 	if acPreflight(s, now, true) == "" {
 		t.Fatal("off")
+	}
+}
+
+func TestPlanNeighbourWidthOverlaps(t *testing.T) {
+	r := busyRadio("d1", 36)
+	r.Neighbours = []acNeighbour{
+		{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -45},
+		// An 80 MHz network with primary 36 also occupies 40, 44 and 48.
+		{BSSID: "aa:aa:aa:aa:aa:02", Channel: 36, Signal: -45, Width: 80},
+	}
+	d := planAutoChannels([]acRadio{r}, nil, time.Now(), acSettings{})[0]
+	if d.Proposed == 40 || d.Proposed == 44 || d.Proposed == 48 {
+		t.Fatalf("moved into the neighbour's 80 MHz block: %+v", d)
+	}
+	if c := acCost(r, 40, []int{40}, nil); c < 9 {
+		t.Fatalf("channel 40 should count the 80 MHz neighbour, cost %v", c)
+	}
+}
+
+func TestPlanDoesNotCoordinateAgainstHeldBackRadio(t *testing.T) {
+	now := time.Now()
+	a := busyRadio("1", 36)
+	b := busyRadio("2", 36)
+	b.Neighbours = append(b.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.key()})
+	a.Neighbours = append(a.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:02", Channel: 36, Signal: -50, Owner: b.key()})
+	a.Clients = 2 // held back: moderate congestion with clients
+	h := map[string]acHistory{a.key(): {PendingTarget: 40, PendingCount: 1}}
+	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	for _, d := range got {
+		if d.Radio.DeviceID == "1" && d.Action == "change" {
+			t.Fatal("radio 1 should be deferred")
+		}
+	}
+	if got[0].Action == "deferred" && got[1].Proposed == 36 {
+		t.Fatal("radio 2 must not be planned as if 1 had moved")
+	}
+}
+
+func TestParseACScanWidths(t *testing.T) {
+	out := "@@scan x\nBSS 11:22:33:44:55:66(on x)\n\tfreq: 5180\n\tsignal: -50.00 dBm\n\t\t * secondary channel offset: above\n\t\t * channel width: 1 (80 MHz)\nBSS 11:22:33:44:55:67(on x)\n\tfreq: 5200\n\tsignal: -50.00 dBm\n"
+	n := parseACScan(out).Scan["x"]
+	if len(n) != 2 || n[0].Width != 80 || n[1].Width != 20 {
+		t.Fatalf("%+v", n)
+	}
+}
+
+func TestBuildACRadiosScanGating(t *testing.T) {
+	info := `@@wireless
+{"radio1":{"interfaces":[{"ifname":"phy1-ap0"}]}}
+@@if phy1-ap0
+	addr 52:aa:bb:cc:dd:01
+	wiphy 1
+	channel 36 (5180 MHz), width: 80 MHz
+@@clients phy1-ap0
+7
+@@phy phy1
+	* 5180.0 MHz [36] (23.0 dBm)
+`
+	cfg := uciConfig{
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.htmode": "VHT80",
+		"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap",
+	}
+	rs := buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: cfg, Scan: parseACScan(info)}})
+	if len(rs) != 1 || rs[0].Skip == "" || !rs[0].NeedsScan || rs[0].Skip == "Not scanned." {
+		t.Fatalf("busy radio must be skipped with a reason, got %+v", rs)
+	}
+	info = strings.Replace(info, "\n7\n", "\n1\n", 1)
+	rs = buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: cfg, Scan: parseACScan(info)}})
+	if rs[0].Skip != "Not scanned." || !rs[0].NeedsScan {
+		t.Fatalf("quiet radio is waiting for its scan: %+v", rs[0])
+	}
+	if _, ok := acScanOperationFor("phy1-ap0"); !ok {
+		t.Fatal("valid name")
+	}
+	if _, ok := acScanOperationFor("x; reboot"); ok {
+		t.Fatal("bad name accepted")
 	}
 }

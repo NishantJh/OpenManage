@@ -186,12 +186,37 @@ func (a *app) readACDevice(parent context.Context, d *acDevice) {
 		return
 	}
 	d.Cfg = cfg
-	res := session.run(acScanOperation)
+	res := session.run(acInfoOperation)
 	if res.Status != "ok" {
-		d.Err = "scan failed"
+		d.Err = "radio list failed"
 		return
 	}
 	d.Scan = parseACScan(res.Output)
+	// Scan only radios that are eligible and not busy; everything else is left alone.
+	for _, r := range buildACRadios([]acDevice{*d}) {
+		if !r.NeedsScan || r.Skip != "Not scanned." {
+			continue
+		}
+		ifs := d.Scan.RadioIfaces[r.Radio]
+		if len(ifs) == 0 {
+			continue
+		}
+		op, ok := acScanOperationFor(ifs[0])
+		if !ok || ctx.Err() != nil {
+			continue
+		}
+		sr := session.run(op)
+		if sr.Status != "ok" {
+			continue
+		}
+		part := parseACScan(sr.Output)
+		for k, v := range part.Survey {
+			d.Scan.Survey[k] = v
+		}
+		for k, v := range part.Scan {
+			d.Scan.Scan[k] = v
+		}
+	}
 }
 
 // runAutoChannelCycle reads, plans and (unless dry) applies one round. userID is the
@@ -240,6 +265,12 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		if ctx.Err() != nil {
 			break
 		}
+		// Scanning can take minutes: honour a switch-off or quiet hours that began meanwhile.
+		now, err := a.loadACSettings(ctx)
+		if err != nil || acPreflight(now, time.Now(), false) != "" {
+			rep.Note += "Auto channel was turned off or paused during the check; no further changes were made. "
+			break
+		}
 		ok := a.applyACDevice(ctx, userID, id, cfgs[id], byDev[id])
 		if ok {
 			rep.Applied += len(byDev[id])
@@ -252,11 +283,16 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 }
 
 func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
+	live := []string{}
 	for _, d := range decisions {
 		r := d.Radio
 		if r.Skip != "" {
+			// A skipped radio breaks the run of consecutive eligible checks.
+			_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET pending_target=0, pending_count=0, last_action='skip', last_reason=$3, checked_at=NOW()
+				WHERE device_id=$1 AND radio=$2`, r.DeviceID, r.Radio, truncate(r.Skip, 390))
 			continue
 		}
+		live = append(live, r.key())
 		reason := d.Reason
 		if len(reason) > 390 {
 			reason = reason[:390]
@@ -269,6 +305,16 @@ func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
 			log.Printf("auto channel: could not save radio state")
 		}
 	}
+	// Radios that were not seen at all this cycle (device unreachable) also lose their streak.
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET pending_target=0, pending_count=0
+		WHERE (device_id::text || '/' || radio) <> ALL($1::text[])`, live)
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
 }
 
 // applyACDevice writes the channel of every chosen radio of one access point as one
@@ -289,7 +335,7 @@ func (a *app) applyACDevice(ctx context.Context, userID, deviceID string, cfg uc
 			from = "auto"
 		}
 		a.recordACChange(deviceID, d.Radio.Radio, d.Radio.Band, from, inputs[i].Value, d.CostNow, d.CostBest, d.Reason, status, detail, "auto", userID)
-		a.markACResult(deviceID, d.Radio.Radio, status == "applied")
+		a.markACResult(deviceID, d.Radio.Radio, status == "applied", d.Target)
 	}
 	return status == "applied"
 }
@@ -353,14 +399,17 @@ func (a *app) recordACChange(deviceID, radio, band, from, to string, before, aft
 	}
 }
 
-func (a *app) markACResult(deviceID, radio string, ok bool) {
+func (a *app) markACResult(deviceID, radio string, ok bool, channel int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	col := "last_failed_at"
 	if ok {
-		col = "last_changed_at"
+		_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET channel=$3, last_action='changed', last_reason=$4, cost_now=cost_best,
+			last_changed_at=NOW(), pending_target=0, pending_count=0, checked_at=NOW() WHERE device_id=$1 AND radio=$2`,
+			deviceID, radio, channel, "Changed to channel "+strconv.Itoa(channel)+".")
+		return
 	}
-	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET `+col+`=NOW(), pending_target=0, pending_count=0 WHERE device_id=$1 AND radio=$2`, deviceID, radio)
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET last_action='failed', last_reason='The last change did not finish; the radio was left as it was.',
+		last_failed_at=NOW(), pending_target=0, pending_count=0, checked_at=NOW() WHERE device_id=$1 AND radio=$2`, deviceID, radio)
 }
 
 var acRunning atomic.Bool
