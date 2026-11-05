@@ -1,0 +1,76 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"testing"
+)
+
+func TestSharedPreviewStoresPlanAndApplyClaimsOnce(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
+	devices := []sharedDevice{{ID: deviceID, Name: "test-router", Role: "router"}}
+	live := []roamingLive{{ID: deviceID, Name: "test-router", Cfg: sharedCfg("UTC", "", true, "")}}
+
+	run, err := a.newSharedRun(ctx, "apply", "previewing", userID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, status, msg := a.completeSharedPreview(ctx, key, userID, run.ID, devices, profile, live)
+	if status != 0 || run.Status != "previewed" || len(run.Entries) != 1 || run.Entries[0].ChangeID == 0 {
+		t.Fatalf("preview = %+v %d %s", run, status, msg)
+	}
+	if run.Summary != "1 device changes, 0 already match" {
+		t.Errorf("summary = %q", run.Summary)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != 0 {
+		t.Fatalf("claim = %d", status)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+		t.Errorf("second claim = %d, want 409", status)
+	}
+	var audits int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE action IN ('shared_settings.preview','shared_settings.apply')`).Scan(&audits)
+	if audits != 2 {
+		t.Errorf("audit events = %d", audits)
+	}
+}
+
+func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"}}
+	devices := []sharedDevice{{ID: deviceID, Name: "test-router", Role: "router"}}
+
+	run, _ := a.newSharedRun(ctx, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeSharedPreview(ctx, key, userID, run.ID, devices, profile,
+		[]roamingLive{{ID: deviceID, Name: "test-router", Cfg: sharedCfg("UTC", "", true, "")}})
+	if status != 0 || run.Status != "nothing_to_do" {
+		t.Fatalf("matching = %+v %d %s", run, status, msg)
+	}
+
+	run, _ = a.newSharedRun(ctx, "apply", "previewing", userID, nil)
+	profile[0].Value = "EST5EDT"
+	devices = append(devices, sharedDevice{ID: "00000000-0000-0000-0000-000000000009", Name: "ap-down", Role: "access_point"})
+	run, status, msg = a.completeSharedPreview(ctx, key, userID, run.ID, devices, profile, []roamingLive{
+		{ID: deviceID, Name: "test-router", Cfg: sharedCfg("UTC", "", true, "")},
+		{ID: devices[1].ID, Name: "ap-down", ReadErr: "It could not be read."}})
+	if status != 0 || run.Status != "previewed" {
+		t.Fatal(status, msg)
+	}
+	if run.Entries[0].DeviceName != "ap-down" {
+		t.Errorf("access points must come before the router: %+v", run.Entries)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+		t.Errorf("claim with an unreadable device = %d, want 409", status)
+	}
+}

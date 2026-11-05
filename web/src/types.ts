@@ -102,3 +102,8 @@ export interface GuestPassNetwork{section:string;ssid:string;network:string;avai
 export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
 export type PracticeFinding={device_id:string;device_name:string;code:string;severity:"problem"|"warning"|"note";title:string;reason:string;fix?:{summary:string;disruptive:boolean}};
 export type PracticeReport={findings:PracticeFinding[];dismissed:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number};
+export type SharedKey={key:string;label:string;kind:string;help:string};
+export type SharedEntry={key:string;scope_kind:"all"|"role"|"device";scope_ref:string;value:string;updated_at:string};
+export type SharedItem={setting:string;label:string;before:string|null;after:string|null};
+export type SharedRunEntry=Omit<RoamingEntry,"items">&{items?:SharedItem[]};
+export type SharedRun={id:number;kind:"apply"|"undo";status:string;entries:SharedRunEntry[];warnings:string[];detail:string;summary?:string;created_at:string;started_at:string|null;finished_at:string|null;undone:boolean;can_undo:boolean;undo_blocked_reason?:string};
