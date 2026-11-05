@@ -1,0 +1,63 @@
+# Bandwidth and flow tracking: design (B0)
+
+Pillar 6, plan Section 13. Design only; no code in this change. Status: draft for Nishant's review.
+
+## Goal
+
+Answer "who or what is using the bandwidth, on which AP, and is it normal?" from one place, without a new agent or service.
+
+## Sources, cheapest first
+
+| Source | Gives | Needs | Blind spots |
+|---|---|---|---|
+| Interface counters (`ubus call network.device status`) | bytes/packets per AP, radio, port, WAN | nothing | no per-client split |
+| Wi-Fi station stats (`hostapd get_clients`, already polled for client tracking) | rx/tx bytes per client per AP | client tracking on | wired clients; traffic between clients of one AP is seen only there |
+| `nlbwmon` on the main router | bytes per device and protocol, wired too | opt-in package install | hardware offloading hides flows from conntrack-based tools |
+| `/proc/net/nf_conntrack` | live flows (src, dst, port, bytes if accounting is on) | `nf_conntrack_acct=1` | offloaded flows; large tables |
+
+## Offloading and accuracy
+
+Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon. B0 must measure, on 24.10 and 25.12: with offload on, how much do per-device totals miss compared with the WAN counter? OpenManage then shows the attributed share ("94% of WAN traffic attributed") and says when offloading is on. It never turns offloading off by itself; that is a user-started change through the Section 3 workflow, with the cost (lower routing speed) stated.
+
+## Data model (additive migrations)
+
+- `usage_samples(device_id, iface, ts, rx_bytes, tx_bytes)`: raw 5-minute counter reads. Counter resets (reboot) handled by delta logic, never negative.
+- `usage_client_samples(device_id, client_key, ts, rx_bytes, tx_bytes)`: `client_key` is the existing keyed hash of the MAC, same masking as the floor plan.
+- Rollups: 5-minute raw kept 7 days, hourly kept 30 days. A pruner reuses the existing retention job pattern.
+- Rollback: tables can be dropped; no existing table changes.
+
+## Collection
+
+- Reuses the monitoring poll loop; no new daemon. One SSH/rpcd read per device per 5 minutes, bounded timeout, skipped when the device is unhealthy.
+- Whole feature off by default. Per-client data additionally requires client tracking (stated in the UI when it is off).
+- `nlbwmon` and `nf_conntrack_acct` are explicit per-device installs/changes, never automatic.
+
+## Privacy and access
+
+- Per-device totals: operator and above. Destinations and flows: admin only, audited on view.
+- MACs hashed and masked as elsewhere; no DNS names or URLs stored; flows keep destination IP and port only, 7 days.
+- Export and deletion: "delete usage data" button for admins (audited).
+
+## UI (Usage page, new)
+
+1. Overview: WAN throughput chart, attributed share, top 5 devices, per-AP bars.
+2. Device detail: 24 h / 7 d / 30 d, protocol split (when nlbwmon is present).
+3. Flows (admin): top talkers now.
+4. Honest empty states: "collecting data", "offloading hides X%", "install nlbwmon for wired devices".
+
+## Phases
+
+- **B0 (this doc plus lab measurement):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
+- **B1:** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
+- **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
+- **B3:** conntrack flows (admin), optional alerts ("unusual upload") through the webhook from pillar 1.
+
+## Open questions for Nishant
+
+1. Is per-client Wi-Fi usage (B1) enough to start, or is wired per-device (nlbwmon) a must-have first?
+2. Retention: 30 days hourly acceptable, or shorter?
+3. Should unusual-usage alerts be in scope, or view-only?
+
+## Non-goals
+
+Per-guest speed limits, QoS/SQM management, deep packet inspection, URL or DNS logging, any cloud export.

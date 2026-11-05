@@ -18,6 +18,7 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Addresses (read-only IPAM)](ipam.md): subnets, the address list, conflict checks, fixed-IP detection and the free-address hint.
 - [Guest Wi-Fi QR](guest-wifi-qr.md): the guest-network rule, who can show a code, and what is audited.
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history and privacy notes.
+- [Bandwidth and flow tracking](bandwidth-design.md): design for the Usage page (pillar 6, draft).
 - [Wi-Fi roaming profile](roaming-profile.md): what the one-click roaming profile sets, which access points qualify, undo and risks.
 - [Monitoring](mvp-monitoring-preview.md): how opt-in health monitoring runs, its limits and how to roll it back.
 - [Firmware upgrades](firmware-upgrades.md): upgrade plans, pre-flash and device backups, package sources and staged rollout. It mixes design notes with the status of each phase.

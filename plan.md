@@ -31,7 +31,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
-| 6 | Bandwidth and flow tracking | 13 | Idea | Design doc |
+| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | Review, then B0 lab measurement |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built | Opus review, then fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
