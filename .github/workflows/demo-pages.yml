@@ -1,0 +1,44 @@
+name: Demo (GitHub Pages)
+
+# Builds the web UI in demo mode (mock data, no backend) and publishes it at /demo/.
+# One-time setup: Settings > Pages > Source = GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/demo-pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build demo
+        working-directory: web
+        run: |
+          npm ci
+          VITE_DEMO=1 npx vite build --base=./ --outDir ../_site/demo
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
