@@ -1,0 +1,65 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func practiceCodes(fs []practiceFinding) string {
+	var c []string
+	for _, f := range fs {
+		c = append(c, f.Code)
+	}
+	return strings.Join(c, ",")
+}
+
+func TestPracticeChecksApAndRouter(t *testing.T) {
+	ap := uciConfig{
+		"system.ntp": "timeserver", "system.ntp.enabled": "0",
+		"dhcp.lan": "dhcp", "dhcp.lan.interface": "lan",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g", "wireless.radio0.htmode": "HT40",
+		"wireless.w0": "wifi-iface", "wireless.w0.device": "radio0", "wireless.w0.mode": "ap", "wireless.w0.ssid": "Home",
+		"wireless.w0.encryption": "psk2", "wireless.w0.key": "super-secret-pass",
+		"wireless.w1": "wifi-iface", "wireless.w1.device": "radio0", "wireless.w1.mode": "ap", "wireless.w1.ssid": "Cafe", "wireless.w1.encryption": "none",
+		"wireless.w2": "wifi-iface", "wireless.w2.device": "radio0", "wireless.w2.mode": "ap", "wireless.w2.ssid": "Off", "wireless.w2.encryption": "none", "wireless.w2.disabled": "1",
+	}
+	router := uciConfig{
+		"firewall.z": "zone", "firewall.z.name": "wan", "firewall.z.input": "ACCEPT",
+		"dropbear.d": "dropbear", "upnpd.config": "upnpd", "upnpd.config.enabled": "1",
+	}
+	good := uciConfig{
+		"system.ntp": "timeserver", "dhcp.lan": "dhcp", "dhcp.lan.ignore": "1",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g", "wireless.radio0.country": "DE",
+		"wireless.w0": "wifi-iface", "wireless.w0.device": "radio0", "wireless.w0.mode": "ap", "wireless.w0.encryption": "sae", "wireless.w0.ieee80211w": "2",
+	}
+	rep := analyzePractice([]practiceDevice{
+		{ID: "1", Name: "attic", Role: "access_point", CapturedAt: time.Now(), Cfg: ap},
+		{ID: "2", Name: "main", Role: "router", CapturedAt: time.Now().Add(-time.Hour), Cfg: router},
+		{ID: "3", Name: "hall", Role: "access_point", CapturedAt: time.Now(), Cfg: good},
+		{ID: "4", Name: "spare", Role: "access_point"},
+	})
+	got := practiceCodes(rep.Findings)
+	for _, want := range []string{"ntp_off", "ap_dhcp_on", "wifi_open:w1", "wifi_no_pmf:w0", "wifi_country:radio0", "wifi_wide_2g:radio0", "wan_input_open", "ssh_all_interfaces", "upnp_on"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "wifi_open:w2") {
+		t.Error("disabled network was flagged")
+	}
+	for _, f := range rep.Findings {
+		if f.DeviceID == "3" {
+			t.Errorf("clean device flagged: %+v", f)
+		}
+		if strings.Contains(f.Title+f.Reason, "super-secret-pass") {
+			t.Error("secret leaked into finding")
+		}
+	}
+	if rep.Findings[0].Severity != "problem" || rep.Checked != 3 || len(rep.NoSnapshot) != 1 || rep.NoSnapshot[0] != "spare" {
+		t.Errorf("report = %+v", rep)
+	}
+	if rep.OldestSnap == nil || !rep.OldestSnap.Before(time.Now().Add(-30*time.Minute)) {
+		t.Errorf("oldest = %v", rep.OldestSnap)
+	}
+}

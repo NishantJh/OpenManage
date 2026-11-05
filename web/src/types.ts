@@ -100,3 +100,5 @@ export type HomeAssistantSettings={enabled:boolean;host:string;port:number;tls:b
 export interface GuestPassChange{option:string;label:string;old_value:string;new_value:string}
 export interface GuestPassNetwork{section:string;ssid:string;network:string;available:boolean;unavailable_reason?:string;enabled:boolean;psk_file?:string;changes:GuestPassChange[]}
 export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
+export type PracticeFinding={device_id:string;device_name:string;code:string;severity:"problem"|"warning"|"note";title:string;reason:string};
+export type PracticeReport={findings:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number};
