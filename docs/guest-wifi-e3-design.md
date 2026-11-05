@@ -10,7 +10,7 @@ A family member sends `/guestqr 2h` in an allowlisted chat and gets a QR for a k
 
 | Step | What | Needs a device? |
 |---|---|---|
-| E3a | Typed file operation `psk_file` (this doc, section 1) | Built and unit-tested with a fake SSH session; lab test before E3c |
+| E3a | Typed file operation `psk_file` (this doc, section 1) | Built (`cmd/openmanage/psk_file.go`), tested with a fake SSH device and real shell; lab test before E3c |
 | E3b | Per-device opt-in "guest pass keys" and WPA2-PSK switch preview (section 2) | Preview only; the switch itself is lab-tested |
 | E3c | Temporary key create/expire engine, UI "Create guest pass" (section 3) | Lab test |
 | E3d | Inbound bot: `/guestqr` for allowlisted chat IDs (section 4) | No (fake Telegram server in tests) |
@@ -22,13 +22,15 @@ E3d can ship without E3c only if it returns the existing E1 QR (feature 3 in the
 `uci apply` rollback does not cover files. The operation `psk_file.update` is server-defined, never a generic file write:
 
 - Fixed path per device, read from UCI `wireless.<guest iface>.wpa_psk_file` and checked to be under `/etc/hostapd/` or `/tmp/` with a name matching `^[A-Za-z0-9_.-]{1,40}$`. No path comes from the client.
-- Input is a list of entries `{key, mac "00:00:00:00:00:00", vlanid optional}`. Key is 8 to 63 printable ASCII characters; line format `keymaterial=<key> <mac>`, built by the server.
-- Steps: (1) read and hash the current file, refuse if it changed since the preview; (2) copy to `<path>.om-bak`; (3) write a temp file in the same directory with mode 0600, then `mv` it over the real file (atomic); (4) tell hostapd to re-read it; (5) read back over a fresh SSH connection and compare the hash; (6) on any failure restore `.om-bak` and re-signal; (7) audit each step.
+- Input is a list of entries `{key, mac "00:00:00:00:00:00", vlanid optional}`. Key is 8 to 63 printable ASCII characters; line format hostapd's own `[vlanid=N ]<mac> <key>` (the first draft's `keymaterial=` form was wrong), built by the server. Keys use printable ASCII without spaces. An optional `# om-expires <time>` comment line precedes an entry.
+- Steps: (1) read and hash the current file, refuse if it changed since the preview; (2) copy to `<path>.om-bak`; (3) write a temp file in the same directory with mode 0600, then `mv` it over the real file (atomic); (4) tell hostapd to re-read it (`hostapd_cli -i <iface> reload_wpa_psk`, not yet confirmed on a device); (5) read back over a fresh SSH connection and compare the hash; (6) on any failure restore `.om-bak` and re-signal; (7) audit each step.
 - Own 60 s timer: a device-side `sh -c 'sleep 60; cp bak path; signal'` is armed before the write and killed after read-back succeeds, mirroring `uci` rollback. If the SSH link drops mid-change, the device restores itself.
 - Keys never logged or audited; audit records the count, device, operation and result.
 - The file lives on flash under `/etc` so it survives reboot; expired entries are removed by OpenManage, and a reboot-time sweep removes any left because OpenManage was down (section 3).
 
 Open for the lab: does hostapd re-read the file on `SIGHUP`, on `ubus call hostapd.<iface> reload_config`, or only on interface reload, and do other guest clients stay connected? If only an interface reload works, fall back to one reload at create and expiry under the standing opt-in (as decided 2026-11-03).
+
+Built behaviour: the request carries the expected file hash from the preview, and the whole file is replaced with the given entries (a parser reads the current file so callers can merge; unknown lines are refused, never overwritten). Results are `applied`, `refused` (nothing touched), `rolled_back`, or `unverified` (restore not confirmed; the device timer restores). The write is not wired to any API or UI yet.
 
 ## 2. Opt-in and the WPA2-PSK switch (E3b)
 
