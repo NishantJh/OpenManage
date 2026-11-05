@@ -144,6 +144,13 @@ func practiceChecks(d practiceDevice) []practiceFinding {
 		}
 	}
 
+	if d.Role == "access_point" {
+		for _, name := range meshSections(cfg) {
+			add("mesh_on_ap:"+name, "note", "Wireless meshing is on",
+				"Meshing uses airtime and adds latency. If this access point has a cable to the router, turn it off. Keep it if this access point uses Wi-Fi as its link.")
+		}
+	}
+
 	// Wi-Fi networks that clients can join.
 	radiosNoCountry := map[string]bool{}
 	for _, name := range sectionsOfType(cfg, "wireless", "wifi-iface") {
