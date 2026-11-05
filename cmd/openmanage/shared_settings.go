@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -92,6 +93,14 @@ func validateSharedScope(kind, ref string) string {
 		return "scope must be all, role or device"
 	}
 	return ""
+}
+
+// normalizeSharedScope lowercases a device ID so it matches PostgreSQL's canonical UUID text.
+func normalizeSharedScope(kind, ref string) string {
+	if kind == scopeDevice {
+		return strings.ToLower(ref)
+	}
+	return ref
 }
 
 func sharedRoleRef(role string) string {
@@ -328,7 +337,7 @@ func (a *app) changeSharedSetting(w http.ResponseWriter, r *http.Request, set bo
 		writeError(w, http.StatusBadRequest, "invalid shared setting request")
 		return
 	}
-	s := sharedSetting{Key: in.Key, ScopeKind: in.ScopeKind, ScopeRef: in.ScopeRef, Value: in.Value}
+	s := sharedSetting{Key: in.Key, ScopeKind: in.ScopeKind, ScopeRef: normalizeSharedScope(in.ScopeKind, in.ScopeRef), Value: in.Value}
 	msg := ""
 	if set {
 		msg = validateSharedSetting(s)

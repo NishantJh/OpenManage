@@ -182,3 +182,22 @@ func TestPlanSharedDeviceOutOfScopeAndUnrestorable(t *testing.T) {
 		t.Errorf("unrestorable original = %+v", e)
 	}
 }
+
+func TestNormalizeSharedScopeAndReapedRunUndo(t *testing.T) {
+	if got := normalizeSharedScope(scopeDevice, "ABCDEF00-0000-0000-0000-00000000000A"); got != "abcdef00-0000-0000-0000-00000000000a" {
+		t.Errorf("device ref = %q", got)
+	}
+	if got := normalizeSharedScope(scopeRole, "router"); got != "router" {
+		t.Errorf("role ref = %q", got)
+	}
+	runs := []sharedRun{{ID: 1, Kind: "apply", Status: "failed", Entries: []roamingEntry{{Status: entryApplied}}}}
+	annotateSharedRuns(runs)
+	if !runs[0].CanUndo {
+		t.Errorf("a reaped run with applied devices must stay undoable: %+v", runs[0])
+	}
+	none := []sharedRun{{ID: 2, Kind: "apply", Status: "failed", Entries: []roamingEntry{{Status: entryFailed}}}}
+	annotateSharedRuns(none)
+	if none[0].CanUndo {
+		t.Error("a failed run that changed nothing has nothing to undo")
+	}
+}

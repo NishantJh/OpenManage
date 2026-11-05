@@ -146,7 +146,9 @@ func annotateSharedRuns(runs []sharedRun) {
 	newerActive := false
 	for i := range runs {
 		r := &runs[i]
-		if r.Kind != "apply" || (r.Status != "applied" && r.Status != "partial") || !hasAppliedEntry(*r) {
+		// A run marked failed by the restart reaper keeps its applied entries and backups, so it
+		// stays undoable.
+		if r.Kind != "apply" || (r.Status != "applied" && r.Status != "partial" && r.Status != "failed") || !hasAppliedEntry(*r) {
 			continue
 		}
 		r.Undone = undone[r.ID]
