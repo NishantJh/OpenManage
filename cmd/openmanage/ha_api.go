@@ -298,6 +298,7 @@ func (a *app) syncHA(ctx context.Context) error {
 	}
 	token, err := openHAToken(s.Token)
 	if err != nil {
+		a.recordHAAPIStatus(ctx, false, errHAToken.Error(), false)
 		return errHAToken
 	}
 	reg, ferr := a.registryFetcher().Fetch(ctx, s.URL, s.CAPEM, token)
@@ -307,6 +308,7 @@ func (a *app) syncHA(ctx context.Context) error {
 	}
 	key, err := encryptionKey()
 	if err != nil {
+		a.recordHAAPIStatus(ctx, false, errHAToken.Error(), false)
 		return errHAToken
 	}
 	areas, anchors := haAnchorsFromRegistry(reg, key)
@@ -332,6 +334,11 @@ func (a *app) storeHARegistry(ctx context.Context, areas []haArea, anchors []haA
 			ON CONFLICT (area_id) DO UPDATE SET name=EXCLUDED.name`, ar.ID, ar.Name); err != nil {
 			return err
 		}
+	}
+	// Fingerprints of anchors in vanished areas go first: deleting the area cascades the anchor row.
+	if _, err := tx.Exec(ctx, `DELETE FROM wifi_room_samples WHERE anchor_key IN
+		(SELECT mac_key FROM ha_anchors WHERE NOT (area_id = ANY($1::text[])))`, ids); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM ha_areas WHERE NOT (area_id = ANY($1::text[]))`, ids); err != nil {
 		return err
@@ -394,8 +401,11 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	// Only anchors whose fingerprint is missing, stale or for another room: the monitor tick is short.
 	rows, err := a.db.Query(ctx, `SELECT n.mac_key, ar.room_id FROM ha_anchors n JOIN ha_areas ar USING (area_id)
-		WHERE NOT n.excluded AND ar.room_id IS NOT NULL`)
+		LEFT JOIN wifi_room_samples w ON w.anchor_key=n.mac_key
+		WHERE NOT n.excluded AND ar.room_id IS NOT NULL
+		  AND (w.id IS NULL OR w.room_id <> ar.room_id OR w.created_at < NOW() - $1::int * INTERVAL '1 second')`, int(haAnchorRefresh.Seconds()))
 	if err != nil {
 		return
 	}

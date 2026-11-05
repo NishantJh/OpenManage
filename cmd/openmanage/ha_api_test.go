@@ -258,3 +258,24 @@ func TestHAPlacementAnchorsEndToEnd(t *testing.T) {
 		t.Fatal("the token must never reach the audit log")
 	}
 }
+
+// A device that moves to a new area while its old area vanishes must lose its old fingerprint.
+func TestHAStoreDropsFingerprintsOfVanishedAreas(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	k := []byte("k1-0123456789abcdef0123456789abc")
+	if err := a.storeHARegistry(ctx, []haArea{{ID: "old", Name: "Old"}}, []haAnchorEntry{{MACKey: k, AreaID: "old", Name: "TV"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO wifi_room_samples(room_id,room_name,signals,anchor_key) VALUES('hall','Hall','{"a":-50,"b":-60}',$1)`, k); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.storeHARegistry(ctx, []haArea{{ID: "new", Name: "New"}}, []haAnchorEntry{{MACKey: k, AreaID: "new", Name: "TV"}}); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM wifi_room_samples WHERE anchor_key IS NOT NULL`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("stale fingerprint kept: %d", n)
+	}
+}
