@@ -50,13 +50,13 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 - **B0 (this doc plus lab measurement):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
 - **B1:** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
 - **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
-- **B3:** conntrack flows (admin), optional alerts ("unusual upload") through the webhook from pillar 1.
+- **B3:** conntrack flows (admin). View-only; no alerts.
 
-## Open questions for Nishant
+## Decisions (Nishant, 2026-11-05)
 
-1. Is per-client Wi-Fi usage (B1) enough to start, or is wired per-device (nlbwmon) a must-have first?
-2. Retention: 30 days hourly acceptable, or shorter?
-3. Should unusual-usage alerts be in scope, or view-only?
+1. Per-client Wi-Fi usage and wired per-device usage (nlbwmon) are both needed for a real picture. B1 and B2 stay separate PRs, but the Usage page is not called done until both exist.
+2. Retention: 30 days of hourly rollups is fine.
+3. Alerts: view-only. No unusual-usage alerts; B3 drops the alert item.
 
 ## Non-goals
 

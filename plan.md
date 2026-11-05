@@ -31,7 +31,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
-| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | Review, then B0 lab measurement |
+| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | Merge doc, then B0 lab measurement |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built | Opus review, then fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -127,7 +127,7 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 ## 6. Bandwidth and flow tracking (Section 13)
 
-Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215, awaiting Nishant's answers). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md.
+Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md.
 
 ## 7. Central settings (Sections 9, 14)
 
