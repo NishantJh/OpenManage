@@ -260,6 +260,7 @@ func main() {
 	mux.HandleFunc("POST /api/settings/best-practice/fix", a.practiceFixPreview)
 	mux.HandleFunc("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
 	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
+	mux.HandleFunc("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
 	mux.HandleFunc("GET /api/shared-settings", a.listSharedSettings)
 	mux.HandleFunc("PUT /api/shared-settings", a.putSharedSetting)
 	mux.HandleFunc("DELETE /api/shared-settings", a.deleteSharedSetting)
