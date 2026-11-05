@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamFree, IpamView, Role } from "../types";
@@ -17,6 +17,8 @@ function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())
 export default function Ipam({role}:{role:Role}){
  const [view,setView]=useState<IpamView|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[query,setQuery]=useState("");
  const [draft,setDraft]=useState<ReservationDraft|null>(null);
+ const formRef=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(draft)formRef.current?.scrollIntoView?.({behavior:"smooth",block:"center"})},[draft?.op,draft?.fromIP,draft?.targetIP]);
  const isAdmin=role==="admin";
  const routers=view?.routers??[];
  const routerFor=(a:IpamAddress)=>routers.find(r=>a.seen_on.includes(r.name))?.device_id??routers[0]?.device_id??"";
@@ -61,7 +63,7 @@ export default function Ipam({role}:{role:Role}){
   </div>
   {freeError&&<div className="error">{freeError}</div>}
   {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. Suggestion only, nothing is reserved.</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
-  {isAdmin&&routers.length>0&&<div style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
+  {isAdmin&&routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
   {isAdmin&&routers.length>0&&<IpamReservationHistory routers={routers} reloadKey={view} onDone={()=>void load()}/>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Subnets</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>INTERFACE</th><th>NETWORK</th><th>ROUTER ADDRESS</th><th>DHCP POOL</th></tr></thead><tbody>

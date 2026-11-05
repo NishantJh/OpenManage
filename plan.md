@@ -27,7 +27,7 @@ Section numbers are stable references used by code comments; they do not set the
 | # | Pillar | Sections | Status | Next |
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
-| 2 | Firmware updates | 5 | Single-device path and rollout built | First flash (Archer AX23), then 25.x test |
+| 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
 | 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
@@ -53,11 +53,10 @@ Every device write uses this ("the Section 3 workflow"):
 
 ## 1. Device management (Sections 0-4, 6)
 
-Done: browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
+Done: OM-SAF-02 closed, HTTPS documented default (docs/https.md; 2026-11-05); device Activity window (in-memory log of commands run on a device; fixed command text and outcome only, never input or output; 2026-11-05); browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
 
 Open:
 
-- [ ] Close OM-SAF-02 in docs/security-audit.md: HTTPS as documented default.
 - [ ] Alert delivery: one outbound webhook (ntfy/Gotify-compatible).
 - [ ] Device health detail: RAM, CPU, temperature, flash, `/tmp`, watched services.
 - [ ] Named maintenance operations (for example restart a service), never arbitrary commands.
@@ -72,10 +71,10 @@ Done: inventory; upgrade plan and package diff; single-device prepare and flash 
 
 Open:
 
-- [ ] First physical flash on the spare Archer AX23, at Nishant's desk with his go-ahead; record as first hardware qualification.
-- [ ] Test on a real OpenWrt 25.x (apk) device.
+- [x] First physical flash on the Archer AX23 (2026-11-05, Nishant at desk): 25.12.5 → 25.12.6, flash checks OK (went down, came back on pinned key, new release, health, packages, settings). BUT LuCI was missing afterwards (stock-image extras not in the build request); theme install then fails (needs luci-base). Fix needed. Not yet recorded as hardware qualification: needs a recovery drill and evidence (docs/firmware-upgrades.md §6c).
+- [x] Test on a real OpenWrt 25.x (apk) device: done by the AX23 flash above.
 - [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
-- [ ] VM flash test workflow (draft #149): needs one supervised run. VM now on 10.254.77.0/24, off the real LAN.
+- [x] VM flash test workflow (#149 merged 2026-11-05): supervised run passed (24.10.3 → 24.10.4). VM on 10.254.77.0/24, off the real LAN; helper reinstalled on the runner VM.
 
 Later: self-hosted ASU mode.
 
