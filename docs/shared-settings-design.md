@@ -1,6 +1,6 @@
 # Shared settings and fleet preview: design (pillar 7)
 
-Plan Section 14 (central settings). Design only; no code in this change. Status: draft for Nishant's review.
+Plan Section 14 (central settings). Design only; no code in this change. Status: approved 2026-11-05.
 
 ## Goal
 
