@@ -1,6 +1,6 @@
 # Auto channel by congestion (design)
 
-Status: design only (plan.md pillar 4, item R9). Nothing is built yet.
+Status: built (plan.md pillar 4, item R9): backend and the Auto channel panel on Configuration. Real-device check pending (AX23, Saturday 2026-11-07).
 
 An optional, off-by-default switch in the Wi-Fi section. When on, OpenManage re-picks the 5 GHz and 6 GHz channel of each access point radio every hour, based on how busy each channel is, and coordinates the fleet so neighbouring access points avoid each other. 2.4 GHz is not touched (only 3 usable channels; changes there rarely help and break more clients).
 
@@ -15,16 +15,16 @@ Over the existing pinned SSH session, once per cycle and radio:
 
 - `iw phy <phy> info`: allowed channels with their regulatory flags (disabled, no-IR, radar-detection). This is the only source of candidate channels, so the country setting and regulatory limits are enforced by the device, never by us. Width comes from the radio's existing `htmode`; a candidate must fit that width (for example an 80 MHz block).
 - `iw dev <iface> survey dump`: busy and active time on the current channel (the survey only covers channels the radio has visited).
-- `iw dev <iface> scan` (or `iwinfo <iface> scan`): neighbouring BSSIDs with channel and signal. A scan makes the radio leave its channel for a moment, which is part of what the switch consents to. Scans run only while the switch is on, never in quiet hours, and are skipped for a radio that has more than a few associated clients busy at that moment (see Client protection).
+- `iw dev <iface> scan`: neighbouring BSSIDs with channel, signal and, when reported, width (an 80 MHz neighbour counts on all four of its channels). Reads are two-phase: a list-only operation first, then a scan of only the radios that are eligible (5 GHz or 6 GHz access-point radios) and have at most 3 devices connected; busy radios are skipped with the reason shown. A scan makes the radio leave its channel for a moment, which is part of what the switch consents to. Scans run only while the switch is on and never in quiet hours. Just before each access point is written the cycle re-reads the enabled setting, quiet hours and DFS permission, and re-counts connected devices, so turning it off (or a device joining) stops or defers a cycle that is already running. The main router's own Wi-Fi radios are included (many homes have Wi-Fi on the router): all enrolled devices are read, access points first and the router last, with the same opt-in, DFS, client and rollback-confirm rules. A device with no Wi-Fi radios (a router without Wi-Fi), or only turned-off radios or radios with every network disabled, is passed over quietly: nothing is run on it and nothing is listed or warned about. A radio that also carries a wireless uplink is skipped on any device and the reason is shown. "Check now" also honours quiet hours, and it and Revert get a 4 minute request deadline because scans and the rollback window outlast the normal 25 seconds.
 - Our own radios are recognised by BSSID (from `iw dev`), so fleet APs are not counted as foreign noise.
 
-Parsing is a pure function with fixture tests, so no device is needed to test it. Scan results are stored per radio for 7 days (small table) so the decision uses the last few cycles, not one noisy scan.
+Parsing is a pure function with fixture tests, so no device is needed to test it. Scan results are not stored: the stability memory is the per-radio streak (the same target proposed on consecutive cycles), kept in `wifi_channel_state`.
 
 ## Scoring and fleet coordination
 
 For each radio and each allowed candidate channel, a cost: the sum over foreign networks overlapping the candidate of a weight rising with signal (strong neighbour counts much more than a faint one), plus the measured busy percentage when it is known (current channel only, or visited channels). Lower is better.
 
-Fleet step: radios are decided one at a time, worst first. A channel already chosen for another fleet radio that this radio can hear (seen in its scan, or both APs hear the same clients) is added as a heavy neighbour. APs that cannot hear each other may reuse a channel. This reuses the "can hear each other" evidence already used by the advisor (`channelClashes`). Within one cycle at most the planned changes are applied, sequentially.
+Fleet step: radios are decided one at a time, worst first. A channel already chosen for another fleet radio that this radio can hear (seen in its scan, or both APs hear the same clients) is added as a heavy neighbour. APs that cannot hear each other may reuse a channel. This reuses the "can hear each other" evidence already used by the advisor (`channelClashes`). Within one cycle only radios that are actually being written count as moved for the radios decided after them; a radio that is still waiting to confirm, cooling down or held back stays where it is. Within one cycle at most the planned changes are applied, sequentially.
 
 ## Hysteresis (no flapping)
 
@@ -41,6 +41,7 @@ So the hourly check mostly does nothing. The thresholds are constants in one pla
 
 - Default: DFS channels are excluded. An admin tickbox "Allow DFS channels" (off) adds them.
 - When allowed: weather-radar channels (120 to 128) stay excluded; DFS channels flagged by the device as unavailable (recent radar, non-occupancy period) are never candidates; the preview and text warn that a move to a DFS channel makes the radio silent for the channel availability check (about 1 minute), longer than a normal change. A radio already on a DFS channel is never moved because of radar events, since hostapd handles those itself; we only re-evaluate it on the next normal cycle.
+- DFS state is read from `iw phy <phy> channels`: a channel the device reports as `unavailable` (radar non-occupancy period) is never a candidate, and when the state cannot be read at all every DFS channel is treated as unavailable (fail closed).
 - 6 GHz has no DFS. Preferred scanning channels (PSC) are favoured as tie-breakers because clients find them faster. Radios without a 6 GHz channel list from `iw phy info` are skipped.
 
 ## Client protection
@@ -53,7 +54,7 @@ Each change is an ordinary settings-batch change to `wireless.<radio>.channel` (
 
 ## Storage and scheduling
 
-Additive migration: `wifi_auto_channel_settings` (single row: enabled, allow_dfs, quiet start/end, updated by/at), `wifi_channel_scans` (device, radio, taken at, current channel, busy percent, neighbours JSON, 7 day retention), `wifi_channel_changes` (device, radio, from, to, time, score before/after, status, batch id). Rollback of the migration loses only history. The cycle runs from the existing monitoring scheduler under its lock, at most once per hour, and survives restarts (last run time is stored).
+Additive migration: `wifi_auto_channel_settings` (single row: enabled, allow_dfs, quiet window, who acknowledged and when, last run), `wifi_channel_state` (per radio: streak, last change and failure times, last verdict), `wifi_channel_changes` (device, radio, from, to, time, score before/after, status, batch id). Rollback of the migration loses only history. The cycle runs from the existing monitoring scheduler under its lock, at most once per hour, and survives restarts (last run time is stored).
 
 ## API and UI
 

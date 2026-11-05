@@ -256,6 +256,10 @@ func main() {
 	mux.HandleFunc("DELETE /api/settings/best-practice/dismissals", a.practiceDismiss)
 	mux.HandleFunc("POST /api/settings/best-practice/fix", a.practiceFixPreview)
 	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
+	mux.HandleFunc("GET /api/wifi/auto-channel", a.autoChannelStatus)
+	mux.HandleFunc("PUT /api/wifi/auto-channel", a.updateAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	mux.HandleFunc("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
 	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
@@ -897,6 +901,9 @@ func apiDeadline(next http.Handler) http.Handler {
 		}
 		if isPackageSourceCreate(r) {
 			timeout = packageRequestTimeout
+		}
+		if isAutoChannelLong(r) {
+			timeout = acRequestTimeout
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()

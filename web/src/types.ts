@@ -102,3 +102,8 @@ export interface GuestPassNetwork{section:string;ssid:string;network:string;avai
 export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
 export type PracticeFinding={device_id:string;device_name:string;code:string;severity:"problem"|"warning"|"note";title:string;reason:string;fix?:{summary:string;disruptive:boolean}};
 export type PracticeReport={findings:PracticeFinding[];dismissed:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number};
+export type AutoChannelSettings={enabled:boolean;allow_dfs:boolean;quiet_enabled:boolean;quiet_start:string;quiet_end:string;acknowledged_at?:string;last_run_at?:string};
+export type AutoChannelRadio={device_id:string;device_name:string;radio:string;band:string;channel:number;action:string;target?:number;cost_now:number;cost_best:number;reason:string;clients?:number;checked_at?:string};
+export type AutoChannelChange={id:number;device_id:string;device_name:string;radio:string;band:string;from:string;to:string;reason:string;status:string;detail?:string;kind:"auto"|"revert";reverted_at?:string;created_at:string};
+export type AutoChannelStatus={settings:AutoChannelSettings;radios:AutoChannelRadio[];changes:AutoChannelChange[];paused:string};
+export type AutoChannelPreview={radios:AutoChannelRadio[];applied:number;note?:string};
