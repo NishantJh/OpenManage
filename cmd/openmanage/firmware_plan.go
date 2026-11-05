@@ -624,6 +624,12 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 		}
 		if defaults[name] && !requested[name] && !left[name] {
 			left[name] = true
+			// Removing a package needed to reach the device could lock OpenManage out, so the
+			// build keeps it whatever the device shows (an ASU image may omit a kmod or dropbear).
+			if accessCriticalPackage(name) {
+				plan.Warnings = append(plan.Warnings, name+" is missing from the device but needed to reach and manage it, so the build keeps it.")
+				continue
+			}
 			plan.RemovedDefaults = append(plan.RemovedDefaults, name)
 		}
 	}

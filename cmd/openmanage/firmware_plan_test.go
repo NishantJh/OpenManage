@@ -286,3 +286,27 @@ func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
 		t.Fatalf("wpad swap must be kept: %v", plan.Packages)
 	}
 }
+
+func TestPlanPackagesNeverRemovesAccessCriticalDefaults(t *testing.T) {
+	defaults := map[string]bool{"dropbear": true, "kmod-mt7915e": true, "apk-mbedtls": true, "base-files": true, "wpad-basic-mbedtls": true}
+	avail := map[string]bool{"wpad-openssl": true}
+	for n := range defaults {
+		avail[n] = true
+	}
+	// Device lacks every default (ASU image) and the ROM also lists removed defaults.
+	m := firmwareManifest{Packages: []firmwarePackage{{Name: "wpad-openssl"}}, ImagePackages: []string{"wpad-openssl"},
+		RemovedDefaults: []string{"dropbear", "kmod-mt7915e"}, ROMKnown: true}
+	var plan firmwarePlan
+	planPackages(m, defaults, avail, nil, 0, 500, &plan)
+	for _, n := range []string{"dropbear", "kmod-mt7915e", "apk-mbedtls", "base-files"} {
+		if slices.Contains(plan.Packages, "-"+n) || slices.Contains(plan.RemovedDefaults, n) {
+			t.Errorf("%s must not be removed: %v", n, plan.Packages)
+		}
+	}
+	if !slices.Contains(plan.Packages, "-wpad-basic-mbedtls") {
+		t.Fatalf("non-critical swap lost: %v", plan.Packages)
+	}
+	if len(plan.Warnings) != 4 {
+		t.Fatalf("want 4 warnings, got %v", plan.Warnings)
+	}
+}
