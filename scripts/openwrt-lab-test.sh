@@ -952,7 +952,7 @@ json 'assert d["status"]=="rolled_back" and "previous configuration was restored
 echo "PASS: a failed batch read-back rolls back all selected UCI settings"
 
 applied_audit="$(compose exec -T db psql -U openmanage -d openmanage -tAc "SELECT count(*) FROM audit_events WHERE action IN ('device.config_change.applied','device.config_change.failed','device.config_change.rolled_back','device.config_batch.applied','device.config_batch.failed','device.config_batch.rolled_back')")"
-[[ "$applied_audit" == 8 ]] || fail "config change audit events: $applied_audit (expected 8)"
+[[ "$applied_audit" == 11 ]] || fail "config change audit events: $applied_audit (expected 11)"
 
 # A spare address in the same private subnet has no SSH listener.
 unreachable_ip="$(python3 -c 'import ipaddress,sys; n=ipaddress.ip_interface(sys.argv[1]+"/16").network; print(n.broadcast_address-2)' "$router_ip")"
