@@ -150,6 +150,9 @@ func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	record, err := insertConfigBatchPreview(ctx, tx, user.ID, req.DeviceID, items, versions, needsAck)
 	if err == nil {
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET fix_code=$2 WHERE id=$1`, record.ID, req.Code)
+	}
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "best_practice.fix_previewed", "device", req.DeviceID, map[string]any{"code": req.Code, "change_id": record.ID})
 	}
 	if err == nil {
