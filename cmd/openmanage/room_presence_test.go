@@ -62,10 +62,10 @@ func TestRoomForAP(t *testing.T) {
 		t.Fatalf("shared wall should spread clients: %v", seen)
 	}
 	// The estimate wins; an estimate that is not placed falls back to the associated AP.
-	if r, ok := roomForClient(l, "c", "ap-bed", "ap-hall"); !ok || r.ID != "bed" {
+	if r, ok := roomForClient(l, "c", "ap-bed", "ap-hall", ""); !ok || r.ID != "bed" {
 		t.Fatalf("%+v", r)
 	}
-	if r, ok := roomForClient(l, "c", "gone", "ap-hall"); !ok || r.ID != "hall" {
+	if r, ok := roomForClient(l, "c", "gone", "ap-hall", ""); !ok || r.ID != "hall" {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -167,7 +167,7 @@ func TestStaysFollowPlacementHysteresis(t *testing.T) {
 			readings = append(readings, apReading{DeviceID: "ap-hall2", Smoothed: hall2, Source: "usteer", ObservedAt: now})
 		}
 		prev = estimatePlacement(prev, "ap-hall", true, readings, now, window)
-		room, ok := roomForClient(l, clientID, prev.Device, "ap-hall")
+		room, ok := roomForClient(l, clientID, prev.Device, "ap-hall", "")
 		step := advanceStay(stay, &stayObs{Room: room, HaveRoom: ok, LastSeen: now}, now, roomStayUnseenTimeout)
 		if step.Close {
 			closed++

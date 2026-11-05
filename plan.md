@@ -104,7 +104,7 @@ Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roa
 Open:
 
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
-- [ ] R6: per-room calibration and manual room pin.
+- [x] R6: per-room calibration (fingerprints, k-nearest rooms) and manual room pin for the not-connected dot; built, not yet checked on real APs (2026-11-05).
 - [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
 - [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). Not yet run on a real device. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.

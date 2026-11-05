@@ -418,18 +418,23 @@ func (a *app) estimateAll(ctx context.Context, window time.Duration, now time.Ti
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	samples, err := a.loadRoomSamples(ctx)
+	if err != nil {
+		return err
+	}
 	type stateRow struct {
 		key       []byte
 		assoc     string
 		connected bool
 		prev      placement
+		prevRoom  string
 	}
 	// Every recent client is re-estimated, in key order and bounded pages.
 	after := []byte{}
 	for {
 		var states []stateRow
 		srows, err := a.db.Query(ctx, `SELECT client_key, device_id::text, connected, est_device_id::text, COALESCE(est_confidence,''), est_since,
-				est_candidate_device_id::text, est_candidate_count, est_counted_at
+				est_candidate_device_id::text, est_candidate_count, est_counted_at, COALESCE(est_room_id,'')
 			FROM wifi_client_state WHERE last_seen > $1 AND client_key > $2 ORDER BY client_key LIMIT $3`,
 			now.Add(-clientVisibleFor), after, placementPageSize)
 		if err != nil {
@@ -439,7 +444,7 @@ func (a *app) estimateAll(ctx context.Context, window time.Duration, now time.Ti
 			var s stateRow
 			var est, cand *string
 			var since, counted *time.Time
-			if err := srows.Scan(&s.key, &s.assoc, &s.connected, &est, &s.prev.Confidence, &since, &cand, &s.prev.CandidateCount, &counted); err != nil {
+			if err := srows.Scan(&s.key, &s.assoc, &s.connected, &est, &s.prev.Confidence, &since, &cand, &s.prev.CandidateCount, &counted, &s.prevRoom); err != nil {
 				srows.Close()
 				return err
 			}
@@ -463,7 +468,11 @@ func (a *app) estimateAll(ctx context.Context, window time.Duration, now time.Ti
 		}
 		for _, s := range states {
 			next := estimatePlacement(s.prev, s.assoc, s.connected, readings[string(s.key)], now, window)
-			if next.same(s.prev) {
+			room := ""
+			if s.connected {
+				room, _ = matchCalibratedRoom(samples, readings[string(s.key)], now, window)
+			}
+			if next.same(s.prev) && room == s.prevRoom {
 				continue
 			}
 			var cand *string
@@ -475,8 +484,8 @@ func (a *app) estimateAll(ctx context.Context, window time.Duration, now time.Ti
 				counted = &next.CountedAt
 			}
 			if _, err := a.db.Exec(ctx, `UPDATE wifi_client_state SET est_device_id=$2, est_confidence=$3, est_since=$4,
-					est_candidate_device_id=$5, est_candidate_count=$6, est_counted_at=$7 WHERE client_key=$1`,
-				s.key, next.Device, next.Confidence, next.Since, cand, next.CandidateCount, counted); err != nil {
+					est_candidate_device_id=$5, est_candidate_count=$6, est_counted_at=$7, est_room_id=NULLIF($8,'') WHERE client_key=$1`,
+				s.key, next.Device, next.Confidence, next.Since, cand, next.CandidateCount, counted, room); err != nil {
 				return err
 			}
 		}
