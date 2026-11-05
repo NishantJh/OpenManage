@@ -29,7 +29,7 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 
 ## CI and security
 
-- The repo is public. Never run PR workflow definitions or PR code on the persistent self-hosted runner. PR validation and PR-triggered security scans stay on GitHub-hosted runners; self-hosted jobs run trusted main code only, and every `workflow_dispatch` job targeting the runner gates `github.ref == 'refs/heads/main'`. Never use `pull_request_target` to execute PR code.
+- The repo is private (PRs from the owner only), so PR jobs follow `CI_RUNNER`. If it turns public, move PR jobs back to GitHub-hosted. Every `workflow_dispatch` job targeting the runner gates `github.ref == 'refs/heads/main'`. Never use `pull_request_target` to execute PR code.
 - Keep runner accounts unprivileged: no blanket passwordless sudo; the QEMU VM test uses only the fixed-purpose helper in docs/ci-runners.md. Never make `/dev/kvm` world-writable.
 - Minimal workflow permissions; pin third-party actions to full SHAs when practical.
 - Dependency lockfile generation stays isolated (`dependency-lockfiles.yml`, trusted main only, publish job installs nothing).
