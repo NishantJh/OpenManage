@@ -1,6 +1,6 @@
 # Shared settings and fleet preview: design (pillar 7)
 
-Plan Section 14 (central settings). Design only; no code in this change. Status: approved 2026-11-05.
+Plan Section 14 (central settings). Status: approved 2026-11-05. S1 built 2026-11-05 (run table `shared_settings_runs`, entries reuse the roaming entry shape with an `items` list; one active apply at a time; undo only for the newest run still in effect).
 
 ## Goal
 

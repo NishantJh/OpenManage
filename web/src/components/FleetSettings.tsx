@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Info, Undo2 } from "lucide-react";
+import { apiJSON } from "../api";
+import type { Device, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
+
+const statusText:Record<string,string>={ready:"Will change",unchanged:"Already matches",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading devices…",preparing:"Reading devices…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
+const val=(v:string|null)=>v===null?"(not set)":v===""?"(empty)":v.replace(/\n/g,", ");
+
+function EntryCard({e}:{e:SharedRunEntry}){
+ return <div className="roaming-network">
+  <div className="roaming-head"><b>{e.device_name}</b><span className="status"><i/>{statusText[e.status]??e.status}</span></div>
+  {e.reason&&<div className="notice"><Info size={14}/> {e.reason}</div>}
+  {e.warnings?.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+  {!!e.items?.length&&<ul>{e.items.map(i=><li key={i.setting}>{i.label}: <span className="config-value">{val(i.before)}</span> → <span className="config-value">{i.after===null?"removed":val(i.after)}</span></li>)}</ul>}
+  {e.detail&&<small>{e.detail}</small>}
+ </div>;
+}
+
+// Admin-only: set a value once and apply it to every device that should follow it, access points
+// first and the router last, one device at a time, with a backup and one-click undo.
+export default function FleetSettings({devices,onChanged}:{devices:Device[];onChanged?:()=>void}){
+ const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]);
+ const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
+ const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const load=useCallback(async()=>{
+  try{
+   const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
+   setEntries(s.entries);setKeys(s.keys);setKey(k=>k||s.keys[0]?.key||"");
+   setRuns(await apiJSON<SharedRun[]>("/api/shared-settings/runs","GET",undefined,"Could not load shared settings history"));
+  }catch(e){setError(e instanceof Error?e.message:"Could not load shared settings")}
+ },[]);
+ useEffect(()=>{void load()},[load]);
+ const running=runs.find(r=>r.status==="applying"||r.status==="preparing");
+ const reading=runs.some(r=>r.status==="previewing"||r.status==="preparing");
+ useEffect(()=>{
+  if(!running&&!reading&&previewId===null)return;
+  const t=setInterval(()=>void load(),3000);
+  return()=>clearInterval(t);
+ },[running?.id,reading,previewId,load]);
+ useEffect(()=>{
+  if(previewId===null)return;
+  const r=runs.find(x=>x.id===previewId);
+  if(!r||r.status==="previewing")return;
+  setPreviewId(null);
+  if(r.status==="failed")setError(r.detail||"Could not preview");else setPreview(r);
+ },[runs,previewId]);
+ const wasRunning=running?.id;
+ useEffect(()=>{if(wasRunning===undefined)onChanged?.()},[wasRunning]);// eslint-disable-line react-hooks/exhaustive-deps
+
+ const info=keys.find(k=>k.key===key);
+ const scopeBody=(s:string)=>s==="all"?{scope_kind:"all",scope_ref:""}:s==="router"||s==="ap"?{scope_kind:"role",scope_ref:s}:{scope_kind:"device",scope_ref:s};
+ const scopeName=(e:SharedEntry)=>e.scope_kind==="all"?"All devices":e.scope_kind==="role"?(e.scope_ref==="router"?"Router":"Access points"):(devices.find(d=>d.id===e.scope_ref)?.name??"One device");
+ async function call(fn:()=>Promise<unknown>,fallback:string){
+  setBusy(true);setError("");
+  try{await fn();await load()}catch(e){setError(e instanceof Error?e.message:fallback)}finally{setBusy(false)}
+ }
+ const save=()=>call(async()=>{await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
+ const remove=(e:SharedEntry)=>call(async()=>{await apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the setting");setPreview(null)},"Could not remove the setting");
+ const doPreview=()=>call(async()=>{setPreview(null);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{},"Could not preview");setPreviewId(r.id)},"Could not preview");
+ const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{},"Could not apply");setPreview(null)},"Could not apply");
+ const doUndo=(id:number)=>call(()=>apiJSON(`/api/shared-settings/runs/${id}/undo`,"POST",{},"Could not undo"),"Could not undo");
+ const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
+ const canApply=!!preview&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
+ const valueInput=!info?null:info.kind==="bool"
+  ?<select aria-label="Value" className="secondary" value={value} onChange={e=>setValue(e.target.value)}><option value="">Choose…</option><option value="1">On</option><option value="0">Off</option></select>
+  :info.kind==="list"?<textarea aria-label="Value" rows={3} value={value} placeholder="One per line" onChange={e=>setValue(e.target.value)}/>
+  :<input aria-label="Value" value={value} onChange={e=>setValue(e.target.value)}/>;
+ return <div className="table-card wifi-roaming">
+  <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
+  {error&&<div className="error">{error}</div>}
+  <div className="roaming-network">
+   <div className="tools">
+    <select aria-label="Setting" className="secondary" value={key} onChange={e=>setKey(e.target.value)} disabled={busy}>{keys.map(k=><option key={k.key} value={k.key}>{k.label}</option>)}</select>
+    <select aria-label="Applies to" className="secondary" value={scope} onChange={e=>setScope(e.target.value)} disabled={busy}>
+     <option value="all">All devices</option><option value="router">Router only</option><option value="ap">Access points only</option>
+     {devices.map(d=><option key={d.id} value={d.id}>{d.name} only</option>)}
+    </select>
+    {valueInput}
+    <button className="secondary" onClick={()=>void save()} disabled={busy||!key||value===""}>Save setting</button>
+   </div>
+   {info&&<small>{info.help}</small>}
+  </div>
+  {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
+   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{keys.find(k=>k.key===e.key)?.label??e.key} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
+   <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null}>{previewId!==null?"Reading devices…":"Preview on all devices"}</button></div>
+   <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>
+  </div>}
+  {preview&&<div className="roaming-network">
+   <div className="roaming-head"><b>{preview.summary}</b></div>
+   {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+   {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
+   {canApply?<div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy}>Apply to devices</button></div>
+    :<div className="notice"><Info size={14}/> {blocked?"Some devices could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
+  </div>}
+  {runs.some(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status))&&<div className="roaming-network">
+   <b>History</b>
+   {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
+    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
+    {r.detail&&<small>{r.detail}</small>}
+    {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
+    <details open={r.status==="applying"}><summary>Devices</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
+    {r.kind==="apply"&&r.can_undo&&<div className="tools"><button className="secondary" onClick={()=>void doUndo(r.id)} disabled={busy||!!running}><Undo2 size={14}/> Undo</button></div>}
+    {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
+   </div>)}
+  </div>}
+ </div>;
+}

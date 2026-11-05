@@ -167,7 +167,9 @@ type roamingEntry struct {
 	InventoryAt    *time.Time             `json:"inventory_at,omitempty"`
 	Space          *roamingSpace          `json:"space,omitempty"`
 	Sections       []roamingSectionPlan   `json:"sections"`
-	Warnings       []string               `json:"warnings,omitempty"`
+	// Items is used by the shared settings fleet runs (plan.md Section 14); roaming leaves it empty.
+	Items    []sharedItem `json:"items,omitempty"`
+	Warnings []string     `json:"warnings,omitempty"`
 }
 
 const roamingMaxSections = 8
