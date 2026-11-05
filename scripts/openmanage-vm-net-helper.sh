@@ -46,8 +46,8 @@ case "$1" in
     fi
 
     # Refuse if anything (Docker network, VPN, LAN) already routes this subnet.
-    # "match" finds equal or wider routes (e.g. a /16 VPN), "root" finds narrower ones; the default route is expected.
-    if { ip -4 route show match "$NET_CIDR"; ip -4 route show root "$NET_CIDR"; } | grep -qv '^default'; then
+    # "table all" covers policy-routing tables; "match" finds equal or wider routes (e.g. a /16 VPN), "root" finds narrower ones; the default route is expected.
+    if { ip -4 route show table all match "$NET_CIDR"; ip -4 route show table all root "$NET_CIDR"; } | grep -qv '^default'; then
       fail "subnet $HOST_CIDR is already in use on this host; refusing to set up"
     fi
 
