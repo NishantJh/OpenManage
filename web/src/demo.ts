@@ -1,0 +1,73 @@
+// Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
+// Only imported when VITE_DEMO=1. Nothing here talks to a real device.
+type Json=Record<string,unknown>|unknown[];
+const now=()=>new Date().toISOString();
+const ago=(m:number)=>new Date(Date.now()-m*60000).toISOString();
+const mk=(id:string,name:string,address:string,model:string,firmware:string,status:string,role:string,extra:Json={})=>({id,name,address,model,firmware,status,last_seen_at:ago(1),enrollable:false,config_drift:false,role,dhcp_host:role==="router",has_key:true,...extra});
+let devices:any[]=[
+ mk("d1","Main router","192.168.1.1","GL.iNet GL-MT6000","OpenWrt 24.10.4","online","router"),
+ mk("d2","Living room AP","192.168.1.2","TP-Link Archer AX23","OpenWrt 24.10.4","online","access_point"),
+ mk("d3","Upstairs AP","192.168.1.3","TP-Link Archer AX23","OpenWrt 24.10.2","online","access_point",{config_drift:true}),
+ mk("d4","Garage AP","192.168.1.4","Netgear WAX206","OpenWrt 23.05.5","offline","access_point",{last_seen_at:ago(190)}),
+];
+const users=[{id:"u1",username:"demo",role:"admin",created_at:ago(9000),disabled:false,disabled_at:null}];
+const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5};
+const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
+const clients=[
+ ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
+].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true}]}));
+let floor:any={rooms:[{id:"r1",name:"Living room",x:0,y:0,w:6,h:4},{id:"r2",name:"Kitchen",x:6,y:0,w:4,h:4},{id:"r3",name:"Bedroom",x:0,y:4,w:5,h:4}],placements:[{device_id:"d2",x:3,y:2},{device_id:"d3",x:2.5,y:6}]};
+const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",router_address:"192.168.1.1",cidr:"192.168.1.0/24",pool_start:"192.168.1.100",pool_end:"192.168.1.249"}],
+ addresses:[...devices.map((d,i)=>({ip:d.address,hostname:d.name,mac_hint:"…:0"+i+":cd",sources:["inventory"],seen_on:["d1"],last_seen:ago(1),subnet:"192.168.1.0/24",in_pool:false,fixed_ip:true})),
+  {ip:"192.168.1.120",hostname:"pixel-8",mac_hint:"…:01:ab",sources:["dhcp"],seen_on:["d1"],last_seen:ago(0),subnet:"192.168.1.0/24",in_pool:true,fixed_ip:false}],
+ routers:[],conflicts:[{kind:"duplicate",ip:"192.168.1.55",severity:"warning",message:"Two clients claimed 192.168.1.55 (demo data)."}],notes:["Demo data, not a real network."]};
+const roaming={networks:[{ssid:"HomeWiFi",uniform:false,issues:[{level:"problem",code:"ft",text:"Fast roaming is on for Living room AP but off for Upstairs AP."}],members:devices.slice(1,3).map((d,i)=>({device_id:d.id,device_name:d.name,section:"default_radio"+i,band:"5g",channel:i?"44":"36",encryption:"sae-mixed",disabled:false,fast_roaming:i===0,neighbor_reports:true,bss_transition:true,mobility_domain:"4f57"}))}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),device_count:4};
+const audit=Array.from({length:8},(_,i)=>({id:i+1,username:"demo",action:["login","device.create","snapshot.capture","backup.create"][i%4],resource_type:"device",resource_id:"d"+(1+i%4),details:{},created_at:ago(i*47)}));
+
+function route(path:string,method:string,body:any):[number,unknown]|null{
+ const p=path.split("?")[0];
+ if(p==="/api/auth/me")return [200,{user:{username:"demo",role:"admin"}}];
+ if(p==="/api/auth/login")return [200,{user:{username:"demo",role:"admin"}}];
+ if(p.startsWith("/api/auth/"))return [200,{ok:true}];
+ if(p==="/api/devices"){
+  if(method==="POST"){const d=mk("d"+(devices.length+5),body?.name||"New device",body?.address||"192.168.1.9","Demo device","OpenWrt 24.10.4","unknown",body?.role||"access_point");devices=[d,...devices];return [201,d]}
+  return [200,devices]}
+ let m=p.match(/^\/api\/devices\/([^/]+)$/);
+ if(m&&method==="DELETE"){devices=devices.filter(d=>d.id!==m![1]);return [200,{ok:true}]}
+ m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
+ if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}]}]}
+ if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
+ if(p==="/api/monitoring/settings")return [200,settings];
+ if(p==="/api/monitoring/history")return [200,history()];
+ if(p==="/api/audit")return [200,audit];
+ if(p==="/api/users")return [200,users];
+ if(p==="/api/wifi-clients")return [200,clients];
+ if(p==="/api/wifi-client-events")return [200,clients.slice(0,3).map((c,i)=>({id:i+1,client_id:c.id,label:c.label,mac_hint:c.mac_hint,kind:["connect","roam","disconnect"][i],from_device_id:i===1?"d2":null,to_device_id:i<2?"d3":null,signal_dbm:-60,at:ago(10+i*25)}))];
+ if(p==="/api/floor-plan"){if(method==="PUT"){floor={...floor,...body};}return [200,floor]}
+ if(p==="/api/wifi-clients/status")return [200,devices.filter(d=>d.role==="access_point").map(d=>({device_id:d.id,device_name:d.name,ok:d.status==="online",last_polled_at:ago(1),clients:2,error:d.status==="online"?"":"unreachable (demo)"}))];
+ if(p==="/api/wifi/advisor")return [200,{generated_at:now(),from:ago(10080),to:now(),hours_seen:168,notes:["Demo data."],suggestions:[{code:"ft",kind:"setting",severity:"warning",title:"Turn on fast roaming on Upstairs AP",detail:"Clients roam slowly between the two APs.",setting:"ieee80211r",devices:["Upstairs AP"],evidence:{from:ago(10080),to:now(),client_count:2,clients:[{id:"c1",label:"Pixel 8",mac_hint:"…:ab"}],figures:[{label:"Roams",value:14,unit:"/day"}]}}]}];
+ if(p==="/api/ipam")return [200,ipam];
+ if(p==="/api/ipam/auto")return [200,{rules:[],changes:[],daily_cap:5}];
+ if(p==="/api/wifi/roaming-check")return [200,roaming];
+ if(p==="/api/firmware/releases")return [200,[{version:"24.10.4",branch:"24.10",snapshot:false,release_candidate:false},{version:"25.12.0",branch:"25.12",snapshot:false,release_candidate:true}]];
+ if(p==="/api/firmware/settings")return [200,{build_server_enabled:true,build_server_url:"https://sysupgrade.openwrt.org",updated_at:null}];
+ if(p==="/api/radius")return [200,{enabled:false,listen_addr:"",dropped_packets:0,clients:[],certificate:null,server_address:""}];
+ if(p==="/api/home-assistant")return [200,{enabled:false}];
+ if(p==="/api/firmware/rollouts"||p==="/api/firmware/hardware-qualifications"||p==="/api/package-sources"||p==="/api/chat-destinations"||p==="/api/network-users"||p==="/api/wifi/roaming-profile/runs")return [200,[]];
+ if(p==="/api/wifi/room-stays")return [200,{from:ago(1440),to:now(),rooms:[{room_id:"r1",room_name:"Living room",entries:4,clients:3,seconds:18000},{room_id:"r3",room_name:"Bedroom",entries:2,clients:1,seconds:9000}],clients:[],timeline:[]}];
+ if(method==="GET")return [200,{}];
+ return [200,{ok:true,demo:true,error:undefined}];
+}
+
+export function installDemo(){
+ const real=window.fetch.bind(window);
+ window.fetch=async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+  if(!url.startsWith("/api/"))return real(input,init);
+  const method=(init?.method||"GET").toUpperCase();
+  let body:any;try{body=typeof init?.body==="string"?JSON.parse(init.body):undefined}catch{/* not JSON */}
+  const res=route(url,method,body)??[404,{error:"Not available in the demo"}];
+  await new Promise(r=>setTimeout(r,60));
+  return new Response(JSON.stringify(res[1]),{status:res[0],headers:{"Content-Type":"application/json"}});
+ };
+}
