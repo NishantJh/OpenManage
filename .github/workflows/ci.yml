@@ -13,7 +13,7 @@ jobs:
     # workflow_dispatch can target arbitrary refs; never execute a non-main ref here.
     # Only trusted main-branch code runs on the persistent self-hosted runner.
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, Linux, X64, openmanage-ci]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
       - name: Check Go formatting
