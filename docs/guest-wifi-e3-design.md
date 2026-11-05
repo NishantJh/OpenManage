@@ -1,0 +1,70 @@
+# Guest Wi-Fi E3: temporary guest key and `/guestqr` bot command (design)
+
+Pillar 5, plan Section 15. Design only; no code in this change. Status: draft for Nishant's review. Builds on E1 (QR) and E2 (chat destinations), see [guest-wifi-qr.md](guest-wifi-qr.md).
+
+## Goal
+
+A family member sends `/guestqr 2h` in an allowlisted chat and gets a QR for a key that works for that time, then stops working. The standing guest passphrase never changes, so connected guests stay on.
+
+## Split into four steps (one PR each)
+
+| Step | What | Needs a device? |
+|---|---|---|
+| E3a | Typed file operation `psk_file` (this doc, section 1) | Built and unit-tested with a fake SSH session; lab test before E3c |
+| E3b | Per-device opt-in "guest pass keys" and WPA2-PSK switch preview (section 2) | Preview only; the switch itself is lab-tested |
+| E3c | Temporary key create/expire engine, UI "Create guest pass" (section 3) | Lab test |
+| E3d | Inbound bot: `/guestqr` for allowlisted chat IDs (section 4) | No (fake Telegram server in tests) |
+
+E3d can ship without E3c only if it returns the existing E1 QR (feature 3 in the handoff, no expiry). Recommended order: a, b, c, d.
+
+## 1. Typed non-UCI file operation (E3a)
+
+`uci apply` rollback does not cover files. The operation `psk_file.update` is server-defined, never a generic file write:
+
+- Fixed path per device, read from UCI `wireless.<guest iface>.wpa_psk_file` and checked to be under `/etc/hostapd/` or `/tmp/` with a name matching `^[A-Za-z0-9_.-]{1,40}$`. No path comes from the client.
+- Input is a list of entries `{key, mac "00:00:00:00:00:00", vlanid optional}`. Key is 8 to 63 printable ASCII characters; line format `keymaterial=<key> <mac>`, built by the server.
+- Steps: (1) read and hash the current file, refuse if it changed since the preview; (2) copy to `<path>.om-bak`; (3) write a temp file in the same directory with mode 0600, then `mv` it over the real file (atomic); (4) tell hostapd to re-read it; (5) read back over a fresh SSH connection and compare the hash; (6) on any failure restore `.om-bak` and re-signal; (7) audit each step.
+- Own 60 s timer: a device-side `sh -c 'sleep 60; cp bak path; signal'` is armed before the write and killed after read-back succeeds, mirroring `uci` rollback. If the SSH link drops mid-change, the device restores itself.
+- Keys never logged or audited; audit records the count, device, operation and result.
+- The file lives on flash under `/etc` so it survives reboot; expired entries are removed by OpenManage, and a reboot-time sweep removes any left because OpenManage was down (section 3).
+
+Open for the lab: does hostapd re-read the file on `SIGHUP`, on `ubus call hostapd.<iface> reload_config`, or only on interface reload, and do other guest clients stay connected? If only an interface reload works, fall back to one reload at create and expiry under the standing opt-in (as decided 2026-11-03).
+
+## 2. Opt-in and the WPA2-PSK switch (E3b)
+
+- A per-device setting "Guest pass keys" is off by default. Turning it on shows exactly what changes: guest AP encryption to WPA2-PSK (`psk2`), PMF off, `wpa_psk_file` set, and a note that this reloads the guest radios and can drop guest clients once.
+- SSID and passphrase never change. Devices that lack a guest network (E1 detection), or have no psk file support, show the feature as unavailable with the reason.
+- The change goes through the Section 3 workflow (preview, backup, `uci apply` with rollback, read-back, confirm), with the opt-in tickbox. Turning it off reverses the three options and removes the file after a second preview.
+- Router only until VLANs exist is an E4 rule. E3 adds a key to an existing guest network and does not create one, so it also works on an AP that already has one.
+
+## 3. Create and expire (E3c)
+
+- Table `guest_pass_keys(id, device_id, section, key_ciphertext, created_by, source ui|bot, chat_id, created_at, expires_at, removed_at)`. Additive migration, `CREATE TABLE IF NOT EXISTS`. Keys are AES-256-GCM sealed (same key and pattern as `chat_destinations`) so a QR can be shown again before expiry; rollback is dropping the table.
+- Generated keys: 16 characters from a 32-letter unambiguous alphabet, from `crypto/rand`. Maximum lifetime 6 h, minimum 10 min, lifetime parsed as `10m`..`6h`. At most 10 live keys per device.
+- Expiry job (existing background-job pattern, once a minute): removes due keys through `psk_file.update`, marks `removed_at`. On start it also sweeps keys past `expires_at`. If a device is unreachable at expiry, the job retries and the UI shows "expiry pending". The device-side file also stores the expiry as a comment, so a reachable device can be swept by hand.
+- Guests who joined with a key may stay connected after removal until they reconnect (hostapd checks the file at association). Disconnecting them is a separate, opt-in action and is not part of E3.
+- Audit: `guest_pass.create|expire|remove` with device, section, lifetime, source and chat ID. Never the key.
+- UI: "Create guest pass" on the Wi-Fi page next to the QR panel (admin and operator), showing the QR once plus the expiry time.
+
+## 4. Inbound bot (E3d)
+
+- Transport: Telegram long polling (`getUpdates`, `timeout` 25 s) from OpenManage out to `api.telegram.org`. No inbound port, no webhook. Discord webhooks are send-only, so E3d is Telegram only; Discord is a documented limit.
+- One poller goroutine per enabled bot destination, started and stopped with a setting "Accept commands" on the destination (off by default). Offset kept in memory; on restart, old commands are skipped by dropping updates older than 2 minutes.
+- Allowlist: a table `bot_chat_roles(destination_id, chat_id, role qr_only|qr_and_create, label)`. Only listed chat IDs get an answer; others get no reply at all (no information leak). Only `message` updates from private chats and listed groups are read; text, chat ID and sender ID are the only fields decoded.
+- Commands: `/guestqr` (existing guest QR, E1 payload) and `/guestqr <lifetime>` (temporary key, section 3). Anything else is ignored. If a device has more than one guest network, the command names the SSID or the bot replies with a list to pick.
+- Rate limit 5 commands per hour per chat ID (decided 2026-11-03), in memory, persisted counts not required. Kill switch: one admin toggle stops all pollers and expires bot-made keys now.
+- Reply: the QR PNG through the existing E2 sender path, with the caption "Guest Wi-Fi: <SSID>. Works for <time>." The key is never sent as text unless the destination already opts in to password text.
+- Audit `guest_bot.command` with chat ID, command name, result. Never message text beyond the command name and lifetime.
+- Bot token is read from the sealed destination at each poll start and never logged.
+
+## Security notes
+
+- Anyone in an allowlisted chat can mint guest access; the chat must be private or a small family group. The setup text says so.
+- The key lives in the chat service after it is sent (as in E2); expiry limits the damage.
+- Chat IDs are secrets (plan rule); they are stored sealed with the role row, shown masked in the UI.
+
+## Decisions needed from Nishant
+
+1. Telegram only for commands (Discord cannot receive): accept? Recommended yes.
+2. E3d may ship first as plain `/guestqr` (no expiry) before E3a to E3c are lab-tested: yes or no? Recommended no, to keep one trust model.
+3. Minimum lifetime 10 min and cap of 10 live keys per device: ok?
