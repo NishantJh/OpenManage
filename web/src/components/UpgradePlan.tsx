@@ -44,7 +44,7 @@ export default function UpgradePlan({deviceId,deviceName,inventory,role,settings
     <Names title="Defaults left out" items={plan.removed_defaults} empty="None." note="you removed these"/>
     {plan.renamed.length>0&&<Names title="Renamed in this release" items={plan.renamed.map(r=>r.from+" → "+r.to)} empty=""/>}
     {plan.dropped.length>0&&<Names title="Dropped in this release" items={plan.dropped} empty=""/>}
-    {(plan.not_included??[]).length>0&&<Names title="Installed but not in the new image" items={plan.not_included} empty="" note="the build leaves these out"/>}
+    {(plan.not_included??[]).length>0&&<Names title="Installed but not in the new image" items={plan.not_included??[]} empty="" note="the build leaves these out"/>}
    </div></details>}
    {plan.blockers.length===0&&<UpgradeJob deviceId={deviceId} deviceName={deviceName} version={plan.version} role={role} plan={plan}/>}
   </>}
