@@ -237,6 +237,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	if status, msg := a.meshGateLive(ctx, deviceID, cfg, items); status != 0 {
+		writeError(w, status, msg)
+		return
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -551,6 +555,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	}
 	if needsDisruptionAck && !batch.DisruptionAcknowledged {
 		return "failed", "disruptive changes were not acknowledged; nothing was applied"
+	}
+	// Meshing may only be switched off while the cable to the router is proven, and the
+	// preview-time proof can be stale by now, so check again on the live device.
+	if status, msg := a.meshGateLive(ctx, batch.DeviceID, cfg, batch.Changes); status != 0 {
+		return "failed", msg + "; nothing was applied"
 	}
 	if _, fail := a.captureSnapshot(ctx, batch.DeviceID, userID, false); fail != nil {
 		return "failed", "could not take a baseline configuration snapshot"
