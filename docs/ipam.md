@@ -22,11 +22,10 @@ One row per IPv4 address: hostname (a reservation name beats a lease name, then 
 | --- | --- | --- |
 | `ip_multiple_macs` | problem | Two or more MACs claim one address (lease, neighbour, reservation). A reservation that lists several MACs counts as one owner. |
 | `mac_multiple_reservations` | problem | One MAC appears in two or more host entries that reserve an address, on any DHCP host. |
-| `reservation_in_pool` | warning | A reserved address lies inside a DHCP pool. dnsmasq honours it, but it is a common source of confusion. |
 | `duplicate_hostname` | warning | The same displayed hostname (case-insensitive) is on two or more addresses. |
 | `unrecorded_live_client` | note | Seen in a neighbour table on a DHCP-host subnet with no reservation and no lease. Managed devices and router addresses are skipped. |
 | `outside_subnets` | note | An address is outside every known subnet (only when at least one subnet is known). |
-| `fixed_ip_in_pool` | problem | See below. |
+| `fixed_ip_in_pool` | note | See below. |
 
 A correct reservation (MAC reserved once, address outside the pool, lease with the same MAC) produces no conflict.
 

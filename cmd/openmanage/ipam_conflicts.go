@@ -15,7 +15,6 @@ import (
 const (
 	conflictIPMultipleMACs    = "ip_multiple_macs"
 	conflictMACMultipleRes    = "mac_multiple_reservations"
-	conflictReservationInPool = "reservation_in_pool"
 	conflictUnrecordedClient  = "unrecorded_live_client"
 	conflictDuplicateHostname = "duplicate_hostname"
 	conflictOutsideSubnets    = "outside_subnets"
@@ -154,10 +153,6 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 				Message:  ip + " is claimed by more than one device address (MAC).",
 				MACHints: maskedSorted(r.macs), num: r.num})
 		}
-		if r.sources[ipamSourceReservation] && r.InPool {
-			out = append(out, ipamConflict{Kind: conflictReservationInPool, IP: ip, Subnet: r.Subnet, Severity: severityWarning,
-				Message: ip + " is reserved inside the DHCP pool. The router honours it, but keeping reservations outside the pool avoids confusion.", num: r.num})
-		}
 		if haveSubnets && r.Subnet == "" {
 			out = append(out, ipamConflict{Kind: conflictOutsideSubnets, IP: ip, Severity: severityNote,
 				Message: ip + " is outside every known subnet.", num: r.num})
@@ -182,7 +177,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		}
 		switch {
 		case r.FixedIP && r.InPool:
-			out = append(out, ipamConflict{Kind: conflictFixedIPInPool, IP: ip, Subnet: r.Subnet, Severity: severityProblem,
+			out = append(out, ipamConflict{Kind: conflictFixedIPInPool, IP: ip, Subnet: r.Subnet, Severity: severityNote,
 				Message:  ip + " looks like a fixed address set on the device itself, inside the DHCP pool; the router may lease it to another device.",
 				MACHints: maskedSorted(r.macs), num: r.num})
 		case !r.FixedIP:
