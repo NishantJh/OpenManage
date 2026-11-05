@@ -36,7 +36,7 @@ Every device change is user-started. OpenManage does not flash, install or recon
 - **Central settings:** passphrase editing, one set of settings for many devices, best-practice checks, and a Software page.
 - **VLANs** across the router, switches and access points.
 - RADIUS: MAC authentication, and confirmed client coverage (iPhone test pending; Android and Windows untested).
-- Alert delivery, SSH key rotation, encryption-key rotation, and HTTPS as the documented default. Direct HTTP is still supported on a trusted LAN.
+- Alert delivery, SSH key rotation, and encryption-key rotation. Direct HTTP is still supported on a trusted LAN.
 
 Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
 
@@ -58,7 +58,7 @@ OpenManage is designed to run in Docker Compose inside a Proxmox LXC. The [home 
 2. Set `POSTGRES_PASSWORD` and `OPENMANAGE_ADMIN_PASSWORD` to unique random values. The administrator password must be at least 12 characters. The first administrator is created only when the users table is empty.
 3. Set `OPENMANAGE_ENCRYPTION_KEY` to a base64-encoded 32-byte key (`openssl rand -base64 32`). Back it up with the database. Without it, stored device credentials cannot be recovered. See [Backup and recovery](docs/backup-recovery.md).
 4. Set `OPENMANAGE_PORT`. The default, `127.0.0.1:8080`, is reachable only from the server itself. For LAN access, use the server's LAN address, such as `192.168.1.10:8080`.
-5. **Choose your transport before logging in from another device.** Preferred: put OpenManage behind a trusted HTTPS reverse proxy and set `OPENMANAGE_COOKIE_SECURE=true`. Direct HTTP works only on a trusted, isolated LAN, because logins and session cookies are not encrypted in transit. Do not use it on guest Wi-Fi, shared networks, or the internet.
+5. **Choose your transport before logging in from another device.** Default: put OpenManage behind a trusted HTTPS reverse proxy and set `OPENMANAGE_COOKIE_SECURE=true` ([HTTPS guide](docs/https.md)). Direct HTTP works only on a trusted, isolated LAN, because logins and session cookies are not encrypted in transit. Do not use it on guest Wi-Fi, shared networks, or the internet.
 6. Start the stack:
 
    ```sh
