@@ -133,5 +133,7 @@ func (a *app) downloadAppleWiFiProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
 	w.Header().Set("Content-Disposition", `attachment; filename="openmanage-wifi.mobileconfig"`)
+	// Serves a generated mobileconfig plist, not HTML.
+	// nosemgrep
 	w.Write(appleWiFiProfile(caDER, ssid, username))
 }

@@ -221,7 +221,7 @@ func (s *radiusServer) ttlsConfig() *tls.Config {
 		// EAP-TTLS key derivation here follows RFC 5281 for TLS 1.2. TLS 1.3 for
 		// EAP (RFC 9427) changes the handshake ending and keys; it is not enabled.
 		MinVersion: tls.VersionTLS12,
-		MaxVersion: tls.VersionTLS12,
+		MaxVersion: tls.VersionTLS12, // #nosec G402 -- TLS 1.2 is pinned deliberately; see comment above
 		CipherSuites: []uint16{
 			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
 			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,

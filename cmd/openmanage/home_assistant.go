@@ -112,7 +112,7 @@ func sealHACredentials(c haCredentials) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	blob, err := json.Marshal(c)
+	blob, err := json.Marshal(c) // #nosec G117 -- sealed with the instance encryption key right after
 	if err != nil {
 		return nil, err
 	}

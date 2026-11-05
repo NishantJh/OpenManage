@@ -168,7 +168,7 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 
 1. Feature branch and PR for every logical change; never commit to main.
 2. Small, single-purpose, reversible PRs. Migrations additive where possible, with rollback and data-loss notes.
-3. CI validates frontend build, `go test ./...`, Docker build, security checks. Report the actual run URL and result.
+3. CI validates frontend build, `go test ./...`, Docker build, security checks (govulncheck, npm audit, gosec + Semgrep CE; see docs/static-analysis.md). Report the actual run URL and result.
 4. Self-hosted runner runs trusted main-branch code only, never PR code.
 5. Before handover, run every step that can be simulated in the lab.
 6. Update this file when scope, order or status changes.

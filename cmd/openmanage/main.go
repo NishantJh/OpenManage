@@ -522,8 +522,12 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not create session and audit event")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: sessionToken, Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200})
-	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: csrfToken, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200})
+	// Secure follows the deployment (plain-HTTP LAN installs); HttpOnly and SameSite are always set.
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: sessionToken, Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
+	// CSRF double-submit cookie must be readable by the page script; Secure follows the deployment (plain-HTTP LAN installs).
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: csrfToken, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
 	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": csrfToken})
 }
 
@@ -567,8 +571,12 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not end session and record audit event")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: "", Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1})
-	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: "", Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	// Secure follows the deployment (plain-HTTP LAN installs); HttpOnly and SameSite are always set.
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: "", Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1}) // #nosec G124
+	// CSRF double-submit cookie must be readable by the page script; Secure follows the deployment (plain-HTTP LAN installs).
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: "", Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: -1}) // #nosec G124
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -810,6 +818,8 @@ func frontendFallback(next http.Handler) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// Serves the embedded SPA index, not user input.
+		// nosemgrep
 		_, _ = w.Write(index)
 	})
 }

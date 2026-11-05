@@ -312,6 +312,8 @@ func (a *app) guestWifiQR(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'")
 	h.Set("Content-Length", strconv.Itoa(len(svg)))
+	// Serves a server-generated SVG QR code, no user markup.
+	// nosemgrep
 	_, _ = w.Write(svg)
 }
 
