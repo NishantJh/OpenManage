@@ -38,13 +38,6 @@ func isWpad(name string) bool {
 	return strings.HasPrefix(name, "wpad") || (strings.HasPrefix(name, "hostapd") && name != "hostapd-common")
 }
 
-// driverVariant reports whether two driver names are variants of one another: one
-// is the other plus a "-suffix", such as kmod-ath10k-ct and kmod-ath10k-ct-smallbuffers.
-// Siblings such as kmod-rt2800-pci and kmod-rt2800-usb are different hardware.
-func driverVariant(a, b string) bool {
-	return strings.HasPrefix(a, b+"-") || strings.HasPrefix(b, a+"-")
-}
-
 // baseCritical are packages without which the device may not come back reachable.
 var baseCritical = map[string]bool{"base-files": true, "busybox": true, "procd": true, "ubus": true, "ubusd": true,
 	"uci": true, "rpcd": true, "netifd": true, "kernel": true, "libc": true}
@@ -118,18 +111,36 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	if preAny(isWpad) && !builtAny(isWpad) {
 		block("The image has no wpad/hostapd, so Wi-Fi access points would stop working.")
 	}
-	var lostDrivers []string
+	renamed := map[string]string{}
+	for _, r := range plan.Renamed {
+		renamed[r.From] = r.To
+	}
+	removed := map[string]bool{}
+	for _, p := range plan.Packages {
+		if strings.HasPrefix(p, "-") {
+			removed[strings.TrimPrefix(p, "-")] = true
+		}
+	}
+	// Any kernel module may carry the management link and the inventory cannot say which,
+	// so a lost one blocks, as it does for package sets. A module the plan renames counts
+	// as present when its new name is in the image.
+	var lostModules, lostDrivers []string
 	for _, p := range pre.Packages {
-		if !isWifiDriver(p.Name) || have[p.Name] || have[abiFree(p.Name)] {
+		n := p.Name
+		if !strings.HasPrefix(n, "kmod-") || have[n] || have[abiFree(n)] || (renamed[n] != "" && have[renamed[n]]) {
 			continue
 		}
-		if builtAny(func(n string) bool { return isWifiDriver(n) && driverVariant(n, p.Name) }) {
-			continue
+		if isWifiDriver(n) {
+			lostDrivers = append(lostDrivers, n)
+		} else if !removed[n] {
+			lostModules = append(lostModules, n)
 		}
-		lostDrivers = append(lostDrivers, p.Name)
 	}
 	if len(lostDrivers) > 0 {
 		block("The image lacks Wi-Fi driver packages the device uses: %s.", capList(lostDrivers))
+	}
+	if len(lostModules) > 0 {
+		block("The image lacks kernel modules the device has, one of which may carry its network link: %s.", capList(lostModules))
 	}
 
 	announced := map[string]bool{}
@@ -151,7 +162,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 		n := p.Name
 		switch {
 		case have[n] || have[abiFree(n)] || announced[n]:
-		case strings.HasPrefix(n, "lib"), isWifiDriver(n), isPackageManager(n), isWpad(n), baseCritical[n]:
+		case strings.HasPrefix(n, "lib"), strings.HasPrefix(n, "kmod-"), isPackageManager(n), isWpad(n), baseCritical[n]:
 			// Libraries change names between releases; the others are covered above.
 		default:
 			lost = append(lost, n)

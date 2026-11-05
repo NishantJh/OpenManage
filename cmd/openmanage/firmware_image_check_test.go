@@ -51,11 +51,11 @@ func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
 }
 
 func TestCheckBuiltImageDoesNotAcceptLookalikes(t *testing.T) {
-	pre := firmwareManifest{Packages: pkgs("dropbear", "kmod-rt2800-pci", "kmod-mwl8k")}
-	built := manifestOf("openssh-server", "kmod-rt2800-usb")
+	pre := firmwareManifest{Packages: pkgs("dropbear", "kmod-rt2800-pci", "kmod-mwl8k", "kmod-ath10k-ct", "kmod-e1000")}
+	built := manifestOf("openssh-server", "kmod-rt2800-usb", "kmod-ath10k")
 	blockers, _ := checkBuiltImage(pre, firmwarePlan{}, built)
 	joined := strings.Join(blockers, " ")
-	for _, want := range []string{"dropbear", "kmod-rt2800-pci", "kmod-mwl8k"} {
+	for _, want := range []string{"dropbear", "kmod-rt2800-pci", "kmod-mwl8k", "kmod-ath10k-ct", "kmod-e1000"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("blockers %q lack %s", joined, want)
 		}
@@ -64,7 +64,7 @@ func TestCheckBuiltImageDoesNotAcceptLookalikes(t *testing.T) {
 
 func TestCheckBuiltImageAcceptsEquivalents(t *testing.T) {
 	pre := firmwareManifest{Packages: pkgs(fullDevice...)}
-	built := manifestOf("netifd", "libc", "busybox", "dropbear", "uhttpd", "luci-base", "apk-mbedtls", "wpad-mbedtls", "kmod-ath10k-ct-smallbuffers", "kmod-mac80211", "usteer")
+	built := manifestOf("netifd", "libc", "busybox", "dropbear", "uhttpd", "luci-base", "apk-mbedtls", "wpad-mbedtls", "kmod-ath10k-ct", "kmod-mac80211", "usteer")
 	blockers, warnings := checkBuiltImage(pre, firmwarePlan{}, built)
 	if len(blockers) != 0 {
 		t.Fatalf("blockers = %v", blockers)
