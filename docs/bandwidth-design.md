@@ -47,10 +47,28 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 
 ## Phases
 
-- **B0 (this doc plus lab measurement):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
+- **B0 (this doc plus measurement probe):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
 - **B1:** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
 - **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
 - **B3:** conntrack flows (admin). View-only; no alerts.
+
+## B0 measurement
+
+Probe: `scripts/bandwidth-b0-probe.sh` (read-only; no UCI writes, installs or restarts).
+
+```
+ssh root@DEVICE 'WINDOW=120 sh -s' < scripts/bandwidth-b0-probe.sh
+```
+
+Start a large download on a client during the window. It prints OS release, offload flags, `nf_conntrack_acct`, whether `nlbw` exists, per-interface byte deltas, WAN bytes and (if nlbwmon is installed) `attributed_percent`. Run it twice per device, offload off then on (the user changes offload, not the probe), on the main router, the AX23, and the 24.10 and 25.12 lab images. The lab container shares the host kernel, so only real devices answer the offload question.
+
+Tested so far: the script against stubbed `ubus`/`uci`/`nlbw` (deltas and share math correct). Unverified: `nlbw -c json -g mac` column names on a real device; the probe prints `na` rather than guessing.
+
+### Results
+
+| Device / OpenWrt | Offload | WAN bytes | Attributed % |
+|---|---|---|---|
+| (pending) | | | |
 
 ## Decisions (Nishant, 2026-11-05)
 
