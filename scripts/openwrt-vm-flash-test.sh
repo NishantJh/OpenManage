@@ -24,7 +24,8 @@ project="openmanage-vm-${GITHUB_RUN_ID:-local}-$$"
 port="${OPENMANAGE_LAB_PORT:-18082}"
 asu_port=18090
 serial_port=14555
-vm_ip="10.254.77.2" # private range off the home LAN; host TAP is 10.254.77.1 (not a home LAN address)
+vm_ip="10.254.77.2" # Dedicated test subnet; host TAP is 10.254.77.1/24 (see the helper). Never 192.168.1.1.
+tap="om-vmtap" # Must match TAP in scripts/openmanage-vm-net-helper.sh.
 base_url="http://127.0.0.1:${port}"
 work="$(mktemp -d)"
 env_file="$work/env"
@@ -34,6 +35,13 @@ qemu_pid=""
 asu_pid=""
 compose() { docker compose --project-name "$project" --env-file "$env_file" -f compose.yaml "$@"; }
 fail() { echo "ERROR: $*" >&2; exit 1; }
+
+# These values are interpolated into download paths and filenames below. Accept only
+# stable numeric OpenWrt releases so workflow_dispatch inputs cannot escape the temp directory.
+valid_release_version() { [[ "$1" =~ ^[0-9]{2}[.][0-9]{2}[.][0-9]{1,2}$ ]]; }
+valid_release_version "$old_version" || fail "invalid old_version; use a stable release such as 24.10.3"
+valid_release_version "$new_version" || fail "invalid new_version; use a stable release such as 24.10.4"
+[[ "$old_version" != "$new_version" ]] || fail "old_version and new_version must be different"
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1" "${@:2}"; }
 cleanup() {
   status=$?
@@ -86,18 +94,37 @@ qemu_pid=$!
 ssh-keygen -q -t ed25519 -N '' -C openmanage-vm -f "$work/mgmt_key"
 root_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
 cat > "$work/setup.sh" <<EOF
+# The console answers before the guest has finished booting: wait for the init scripts and the
+# default LAN config, or the uci and init.d commands below fail with "Not found".
+for i in \$(seq 1 120); do [ -x /etc/init.d/network ] && [ -x /etc/init.d/dropbear ] && uci -q get network.lan >/dev/null && break; sleep 1; done
+uci -q get network.lan >/dev/null || echo OMBOOTFAIL
+uci set network.lan.ipaddr=$vm_ip
+uci set network.lan.netmask=255.255.255.0
+uci commit network
+/etc/init.d/network restart
 printf '%s\n%s\n' '$root_password' '$root_password' | passwd root
 mkdir -p /etc/dropbear && echo '$(cat "$work/mgmt_key.pub")' > /etc/dropbear/authorized_keys && chmod 600 /etc/dropbear/authorized_keys
-uci set network.lan.ipaddr='$vm_ip' && uci set network.lan.netmask='255.255.255.0' && uci commit network && /etc/init.d/network restart
+/etc/init.d/dropbear restart
+for i in \$(seq 1 30); do [ -s /etc/dropbear/dropbear_ed25519_host_key ] && break; sleep 1; done
+echo OMHOSTKEY \$(dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | grep ^ssh-ed25519)
 EOF
 python3 scripts/openwrt-vm/console.py "$serial_port" "$work/setup.sh" > "$work/serial.log" || { tail -n 40 "$work/serial.log"; fail "could not set up the VM through its console"; }
+! grep -q '^OMBOOTFAIL' <(tr -d '\r' < "$work/serial.log") || fail "the VM did not finish booting before the console setup ran"
+# The guest printed its own ed25519 host key on the console; the SSH endpoint must present the same key.
+hostkey="$(tr -d '\r' < "$work/serial.log" | grep -E '^OMHOSTKEY ssh-ed25519 [A-Za-z0-9+/=]+' | tail -n 1 | cut -d' ' -f2-3)"
+[[ -n "$hostkey" ]] || fail "the VM console did not report an ed25519 host key (missing /etc/dropbear/dropbear_ed25519_host_key on this release?)"
+echo "$hostkey" > "$work/hostkey.pub"
+console_fp="$(ssh-keygen -lf "$work/hostkey.pub" | awk '{print $2}')"
+[[ "$console_fp" == SHA256:* ]] || fail "could not compute the console host key fingerprint"
+echo "$vm_ip $hostkey" > "$work/known_hosts"
 for attempt in $(seq 1 60); do
   host_fp="$(ssh-keyscan -T 3 -t ed25519 "$vm_ip" 2>/dev/null | ssh-keygen -lf - 2>/dev/null | awk '{print $2}')" || true
   [[ "$host_fp" == SHA256:* ]] && break
   [[ "$attempt" == 60 ]] && fail "the VM does not answer SSH at $vm_ip"
   sleep 2
 done
-vm_ssh() { ssh -i "$work/mgmt_key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "root@$vm_ip" "$@"; }
+[[ "$host_fp" == "$console_fp" ]] || fail "SSH host key at $vm_ip ($host_fp) does not match the VM console key ($console_fp)"
+vm_ssh() { ssh -i "$work/mgmt_key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o LogLevel=ERROR -o ConnectTimeout=5 "root@$vm_ip" "$@"; }
 [[ "$(vm_ssh '. /etc/openwrt_release; echo $DISTRIB_RELEASE')" == "$old_version" ]] || fail "the VM does not run OpenWrt $old_version"
 echo "PASS: OpenWrt $old_version is running at $vm_ip and reachable over SSH"
 

@@ -23,7 +23,8 @@ fail() {
 [ "$#" -eq 1 ] || fail "usage: openmanage-vm-net {setup|cleanup}"
 
 cleanup() {
-  iptables -D FORWARD -i "$TAP" -j ACCEPT 2>/dev/null || true
+  iptables -D FORWARD -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
+  iptables -D FORWARD -i "$TAP" -j DROP 2>/dev/null || true
   iptables -D FORWARD -o "$TAP" -j ACCEPT 2>/dev/null || true
   iptables -t nat -D POSTROUTING -o "$TAP" -j MASQUERADE 2>/dev/null || true
   ip link del "$TAP" 2>/dev/null || true
@@ -60,7 +61,11 @@ case "$1" in
     ip addr add "$HOST_CIDR" dev "$TAP"
     ip link set "$TAP" up
     sysctl -q -w net.ipv4.ip_forward=1 >/dev/null
-    iptables -I FORWARD -i "$TAP" -j ACCEPT
+    # The guest may only answer connections started from the host/containers; it cannot initiate to the LAN.
+    # Insert the DROP first, then the ACCEPT above it, so replies pass and anything else from the guest is dropped
+    # even when the host's FORWARD policy or later rules would accept it.
+    iptables -I FORWARD -i "$TAP" -j DROP
+    iptables -I FORWARD -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     iptables -I FORWARD -o "$TAP" -j ACCEPT
     iptables -t nat -I POSTROUTING -o "$TAP" -j MASQUERADE
 
