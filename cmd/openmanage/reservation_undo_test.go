@@ -1,0 +1,127 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func hostsWith(section string, v dhcpHostValues) []dhcpHost {
+	return []dhcpHost{{Section: section, dhcpHostValues: v}}
+}
+
+func TestReservationUndoRequestFor(t *testing.T) {
+	oldV := dhcpHostValues{Name: "cam", IP: "192.168.1.30", MACs: []string{"aa:bb:cc:dd:ee:01"}}
+	newV := dhcpHostValues{Name: "cam", IP: "192.168.1.31", MACs: []string{"aa:bb:cc:dd:ee:01"}}
+
+	req, verify, why := reservationUndoRequestFor(reservationStored{Op: reservationOpAdd, Section: "om_1"}, reservationSecret{New: &newV})
+	if why != "" || req.Op != reservationOpRemove || req.Section != "om_1" {
+		t.Fatalf("add undo = %+v %q", req, why)
+	}
+	if verify(hostsWith("om_1", newV)) != "" || verify(hostsWith("om_1", oldV)) == "" || verify(nil) == "" {
+		t.Fatal("verify must pass only while the live host still has the written values")
+	}
+
+	req, verify, why = reservationUndoRequestFor(reservationStored{Op: reservationOpEdit, Section: "om_1"}, reservationSecret{Old: &oldV, New: &newV})
+	if why != "" || req.Op != reservationOpEdit || req.IP != oldV.IP || req.Name != "cam" || len(req.MACs) != 1 {
+		t.Fatalf("edit undo = %+v %q", req, why)
+	}
+	if verify(hostsWith("om_1", newV)) != "" || verify(hostsWith("om_1", oldV)) == "" {
+		t.Fatal("edit verify wrong")
+	}
+
+	req, verify, why = reservationUndoRequestFor(reservationStored{Op: reservationOpRemove, Section: "om_1"}, reservationSecret{Old: &oldV})
+	if why != "" || req.Op != reservationOpAdd || req.IP != oldV.IP || verify(nil) != "" {
+		t.Fatalf("remove undo = %+v %q", req, why)
+	}
+
+	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpPool}, reservationSecret{}); why == "" {
+		t.Fatal("pool changes must not be undoable here")
+	}
+	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpEdit}, reservationSecret{}); why == "" {
+		t.Fatal("missing old values must refuse")
+	}
+}
+
+func TestReservationUndoRequiresAdmin(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := userRequest(http.MethodPost, "/x", `{}`, "viewer")
+	req.SetPathValue("id", "00000000-0000-0000-0000-000000000001")
+	req.SetPathValue("change", "1")
+	(&app{}).undoDHCPReservation(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("code %d", rr.Code)
+	}
+	rr = httptest.NewRecorder()
+	req = userRequest(http.MethodPost, "/x", `{}`, "viewer")
+	req.SetPathValue("id", "00000000-0000-0000-0000-000000000001")
+	req.SetPathValue("change", "1")
+	(&app{}).undoBatchPreview(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("batch code %d", rr.Code)
+	}
+}
+
+func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+
+	// Batch history: an applied batch is undoable until an applied undo exists.
+	items := `[{"setting":"system.ntp.enabled","label":"NTP enabled","old_value":"0","new_value":"1"}]`
+	var batchID, undoID int64
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,finished_at)
+		VALUES($1,'batch','','','applied',$2,$3,'{}',NOW()) RETURNING id`, deviceID, userID, items).Scan(&batchID); err != nil {
+		t.Fatal(err)
+	}
+	listBatches := func() string {
+		rr := httptest.NewRecorder()
+		req := userRequest(http.MethodGet, "/x", "", "admin")
+		req.SetPathValue("id", deviceID)
+		a.listConfigChangeBatches(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("list %d %s", rr.Code, rr.Body.String())
+		}
+		return rr.Body.String()
+	}
+	if !strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("applied batch not undoable: %s", listBatches())
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,undo_of,finished_at)
+		VALUES($1,'batch','','','applied',$2,$3,'{}',$4,NOW()) RETURNING id`, deviceID, userID, items, batchID).Scan(&undoID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listBatches(), `"can_undo":true`) || !strings.Contains(listBatches(), `"undo_of"`) {
+		t.Fatalf("undone batch still undoable: %s", listBatches())
+	}
+
+	// Reservation history: applied add is undoable; pool change is not.
+	rec, err := a.storeReservationPreview(ctx, key, deviceID, userID, reservationDBPlan(false), "d", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET status='applied', finished_at=NOW() WHERE id=$1`, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	listRes := func() string {
+		rr := httptest.NewRecorder()
+		req := userRequest(http.MethodGet, "/x", "", "admin")
+		req.SetPathValue("id", deviceID)
+		a.listDHCPReservationChanges(rr, req)
+		return rr.Body.String()
+	}
+	if !strings.Contains(listRes(), `"can_undo":true`) {
+		t.Fatalf("reservation not undoable: %s", listRes())
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET reservation_change=jsonb_set(reservation_change,'{op}','"pool"') WHERE id=$1`, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(listRes(), `"can_undo":true`) {
+		t.Fatal("pool change must not be undoable")
+	}
+}

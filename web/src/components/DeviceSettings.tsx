@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Eye, RefreshCw, Router, ShieldCheck } from "lucide-react";
+import { Eye, RefreshCw, Router, ShieldCheck, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSchema, SettingField, SettingsPageSchema } from "../types";
 import { navigate } from "../nav";
@@ -128,6 +128,19 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   finally{setBusy(false)}
  }
 
+ async function undoBatch(id:number,acknowledge=false){
+  setBusy(true);setMessage(null);setPreview(null);
+  try{
+   const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches/"+id+"/undo","POST",{acknowledge_disruption:acknowledge},"Could not preview the undo");
+   setPreview(data);await loadHistory();
+  }catch(e){
+   const text=e instanceof Error?e.message:"Could not preview the undo";
+   if(!acknowledge&&text.startsWith("acknowledge that")&&window.confirm("Undoing this may make Wi-Fi clients reconnect. Continue to the preview?")){await undoBatch(id,true);return}
+   setMessage({tone:"error",text});
+  }
+  finally{setBusy(false)}
+ }
+
  async function applyPreview(){
   if(!preview)return;
   setBusy(true);setMessage(null);
@@ -172,7 +185,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
       <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)}><Eye size={15}/> Preview {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
-     {preview&&<div className="change-preview settings-batch-preview"><div><b>Settings preview · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small></div><button className="primary" type="button" disabled={busy} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
+     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small></div><button className="primary" type="button" disabled={busy} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
      {packageNames.map(name=>{
       const pkg=settings.packages[name];if(!pkg)return null;
       return <div className="table-card settings-package" key={name}><div className="table-meta"><span>{name} configuration</span><code title="Keyed HMAC token for stale-view detection; it does not reveal package values">{pkg.version.slice(0,12)}…</code></div>
@@ -182,7 +195,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
       </div>;
      })}
      {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
-     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span>Settings change history</span><span>Newest first · latest 50</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.detail&&<small>{change.detail}</small>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
+     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span>Settings change history</span><span>Newest first · latest 50</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>
   </div>}

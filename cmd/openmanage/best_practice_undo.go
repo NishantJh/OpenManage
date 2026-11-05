@@ -113,11 +113,6 @@ func (a *app) practiceUndoPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	key, err := encryptionKey()
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "settings changes are disabled: server encryption key is not configured")
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
 	defer cancel()
 	fixes, err := a.loadAppliedFixes(ctx)
@@ -135,58 +130,68 @@ func (a *app) practiceUndoPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this fix cannot be undone (already undone, replaced by a newer fix, or too old)")
 		return
 	}
-	_, cfg, err := readDeviceUCIExport(ctx, a, fix.DeviceID)
-	if err != nil {
-		status, msg := settingsReadError(err)
-		writeError(w, status, msg)
-		return
-	}
-	changes, disruptive, why := undoInputs(cfg, fix.Changes)
-	if why != "" {
-		writeError(w, http.StatusConflict, why)
-		return
-	}
-	if disruptive && !req.AcknowledgeDisruption {
-		writeError(w, http.StatusBadRequest, "acknowledge that this change may make Wi-Fi clients reconnect")
-		return
-	}
-	versions := settingsVersionMap(cfg, key)
-	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: req.AcknowledgeDisruption}
-	needsAck, msg := validateConfigBatch(in)
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
-	items, status, msg := buildConfigBatchItems(cfg, changes)
+	user := r.Context().Value(userContextKey).(authUser)
+	batch, status, msg := a.previewBatchUndo(ctx, user.ID, fix.DeviceID, fix.ChangeID, fix.Code, fix.Changes, req.AcknowledgeDisruption, "best_practice.fix_undo_previewed")
 	if status != 0 {
 		writeError(w, status, msg)
 		return
 	}
-	if status, msg := a.meshGateLive(ctx, fix.DeviceID, cfg, items); status != 0 {
-		writeError(w, status, msg)
-		return
+	writeJSON(w, http.StatusCreated, batch)
+}
+
+// previewBatchUndo reads the live device and records a preview that restores the old values
+// of an applied settings batch. It changes nothing on the device. A non-zero status is the
+// refusal. fixCode is empty for a plain settings-editor batch.
+func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, origID int64, fixCode string, orig []configBatchItem, ack bool, auditAction string) (configChangeBatch, int, string) {
+	var none configChangeBatch
+	key, err := encryptionKey()
+	if err != nil {
+		return none, http.StatusServiceUnavailable, "settings changes are disabled: server encryption key is not configured"
 	}
-	user := r.Context().Value(userContextKey).(authUser)
+	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
+	if err != nil {
+		status, msg := settingsReadError(err)
+		return none, status, msg
+	}
+	changes, disruptive, why := undoInputs(cfg, orig)
+	if why != "" {
+		return none, http.StatusConflict, why
+	}
+	if disruptive && !ack {
+		return none, http.StatusBadRequest, "acknowledge that this change may make Wi-Fi clients reconnect"
+	}
+	versions := settingsVersionMap(cfg, key)
+	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: ack}
+	needsAck, msg := validateConfigBatch(in)
+	if msg != "" {
+		return none, http.StatusBadRequest, msg
+	}
+	items, status, msg := buildConfigBatchItems(cfg, changes)
+	if status != 0 {
+		return none, status, msg
+	}
+	if status, msg := a.meshGateLive(ctx, deviceID, cfg, items); status != 0 {
+		return none, status, msg
+	}
+	const failMsg = "could not record the undo preview"
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the undo preview")
-		return
+		return none, http.StatusInternalServerError, failMsg
 	}
 	defer tx.Rollback(ctx)
-	record, err := insertConfigBatchPreview(ctx, tx, user.ID, fix.DeviceID, items, versions, needsAck)
+	record, err := insertConfigBatchPreview(ctx, tx, userID, deviceID, items, versions, needsAck)
 	if err == nil {
-		_, err = tx.Exec(ctx, `UPDATE config_changes SET fix_code=$2, undo_of=$3 WHERE id=$1`, record.ID, fix.Code, fix.ChangeID)
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET fix_code=NULLIF($2,''), undo_of=$3 WHERE id=$1`, record.ID, fixCode, origID)
 	}
 	if err == nil {
-		err = insertAuditEvent(ctx, tx, user.ID, "best_practice.fix_undo_previewed", "device", fix.DeviceID,
-			map[string]any{"code": fix.Code, "fix_change_id": fix.ChangeID, "change_id": record.ID})
+		err = insertAuditEvent(ctx, tx, userID, auditAction, "device", deviceID,
+			map[string]any{"code": fixCode, "fix_change_id": origID, "change_id": record.ID})
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the undo preview")
-		return
+		return none, http.StatusInternalServerError, failMsg
 	}
-	writeJSON(w, http.StatusCreated, configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsAck})
+	return configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsAck}, 0, ""
 }
