@@ -24,11 +24,11 @@ Every device change is user-started. OpenManage does not flash, install or recon
 
 ## Status
 
-**Working today:** everything above. Single-device flashing has been tested on an OpenWrt x86-64 VM, not yet on physical hardware.
+**Working today:** everything above. Single-device flashing has been tested on an OpenWrt x86-64 VM and once on a physical Archer AX23 (25.12.5 to 25.12.6). Known issue from that flash: LuCI was missing afterwards (stock-image packages not requested in the build); a fix is planned.
 
 **Not yet available** (see [plan.md](plan.md) for the full roadmap, in priority order):
 
-- **Firmware:** a first flash on physical hardware, a real OpenWrt 25.x test, and resume after pausing a staged rollout. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
+- **Firmware:** the LuCI-after-flash fix, a recorded hardware qualification (needs a recovery drill), and resume after pausing a staged rollout. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
 - **Addresses:** notes per address, and an address plan that proposes reservations by device role.
 - **Wi-Fi:** per-room calibration, Home Assistant placement hints, and roaming settings learned from collected data.
 - **Guest Wi-Fi:** chat bot commands for a temporary guest QR or a new guest network.
