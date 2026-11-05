@@ -75,7 +75,7 @@ func TestApplyDismissalsMovesOnlyMatching(t *testing.T) {
 }
 
 func TestPracticeCodePattern(t *testing.T) {
-	for _, c := range []string{"ntp_off", "wifi_open:default_radio0", "wifi_country:radio1"} {
+	for _, c := range []string{"ntp_off", "wifi_open:default_radio0", "wifi_country:radio1", "wifi_open:@wifi-iface[0]"} {
 		if !practiceCodeRe.MatchString(c) {
 			t.Errorf("%q should be valid", c)
 		}

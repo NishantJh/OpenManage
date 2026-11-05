@@ -80,7 +80,7 @@ func applyDismissals(report *practiceReport, dismissed map[[2]string]bool) {
 	report.Findings = kept
 }
 
-var practiceCodeRe = regexp.MustCompile(`^[A-Za-z0-9_:.-]{1,80}$`)
+var practiceCodeRe = regexp.MustCompile(`^[A-Za-z0-9_:.@\[\]-]{1,80}$`)
 
 // sectionsOfType lists section names of one type in a package, sorted.
 func sectionsOfType(cfg uciConfig, pkg, typ string) []string {
