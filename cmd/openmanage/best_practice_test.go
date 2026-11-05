@@ -63,3 +63,26 @@ func TestPracticeChecksApAndRouter(t *testing.T) {
 		t.Errorf("oldest = %v", rep.OldestSnap)
 	}
 }
+
+func TestApplyDismissalsMovesOnlyMatching(t *testing.T) {
+	r := practiceReport{Findings: []practiceFinding{
+		{DeviceID: "a", Code: "ntp_off"}, {DeviceID: "b", Code: "ntp_off"}, {DeviceID: "a", Code: "upnp_on"},
+	}, Dismissed: []practiceFinding{}}
+	applyDismissals(&r, map[[2]string]bool{{"a", "ntp_off"}: true})
+	if len(r.Findings) != 2 || len(r.Dismissed) != 1 || r.Dismissed[0].DeviceID != "a" || r.Dismissed[0].Code != "ntp_off" {
+		t.Fatalf("unexpected split: %+v", r)
+	}
+}
+
+func TestPracticeCodePattern(t *testing.T) {
+	for _, c := range []string{"ntp_off", "wifi_open:default_radio0", "wifi_country:radio1", "wifi_open:@wifi-iface[0]"} {
+		if !practiceCodeRe.MatchString(c) {
+			t.Errorf("%q should be valid", c)
+		}
+	}
+	for _, c := range []string{"", "a b", "x;y", strings.Repeat("a", 81)} {
+		if practiceCodeRe.MatchString(c) {
+			t.Errorf("%q should be invalid", c)
+		}
+	}
+}
