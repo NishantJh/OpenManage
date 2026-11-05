@@ -1,0 +1,125 @@
+package main
+
+import (
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Guest pass keys, step E3b (docs/guest-wifi-e3-design.md section 2). Temporary guest keys need
+// the guest network on WPA2-PSK with protected management frames off and a wpa_psk_file. This
+// file only PREVIEWS that switch from the latest stored snapshot: nothing is written to the
+// device and nothing is stored. The apply step arrives with E3c, after the lab test of the
+// hostapd reload. SSID and passphrase are never touched, so no passphrase is read here.
+
+type guestPassChange struct {
+	Option string `json:"option"`
+	Label  string `json:"label"`
+	Old    string `json:"old_value"`
+	New    string `json:"new_value"`
+}
+
+type guestPassNetwork struct {
+	Section   string            `json:"section"`
+	SSID      string            `json:"ssid"`
+	Network   string            `json:"network"`
+	Available bool              `json:"available"`
+	Reason    string            `json:"unavailable_reason,omitempty"`
+	Enabled   bool              `json:"enabled"`
+	File      string            `json:"psk_file,omitempty"`
+	Changes   []guestPassChange `json:"changes"`
+}
+
+type guestPassPreview struct {
+	Networks   []guestPassNetwork `json:"networks"`
+	CapturedAt *time.Time         `json:"snapshot_captured_at"`
+	Note       string             `json:"note,omitempty"`
+}
+
+// guestPassFile is the key file for a guest network. It is named after the UCI network so the
+// 2.4 and 5 GHz networks of one guest zone share it. guestNetworkPattern keeps the name safe.
+func guestPassFile(network string) string { return "/etc/hostapd/om-" + network + ".psk" }
+
+// guestPassNetworks plans the switch for every guest access point in a configuration.
+func guestPassNetworks(cfg uciConfig) []guestPassNetwork {
+	out := []guestPassNetwork{}
+	for _, ap := range guestAccessPoints(cfg) {
+		path := "wireless." + ap.Section
+		n := guestPassNetwork{Section: ap.Section, SSID: ap.SSID, Network: ap.Network, Changes: []guestPassChange{}}
+		enc, pmf, file := cfg[path+".encryption"], cfg[path+".ieee80211w"], cfg[path+".wpa_psk_file"]
+		base := enc
+		if i := strings.IndexByte(base, '+'); i >= 0 {
+			base = base[:i]
+		}
+		switch {
+		case cfg[path+".key"] == "":
+			n.Reason = "No passphrase is stored for this network, so it cannot use pass keys."
+		case base != "psk" && base != "psk2" && base != "psk-mixed" && base != "sae-mixed":
+			n.Reason = "This security mode (" + displayOrNone(enc) + ") has no WPA2 personal passphrase; pass keys need a WPA2-PSK network."
+		case file != "" && !pskPathPattern.MatchString(file):
+			n.Reason = "The network already uses a key file outside the allowed folders (/etc/hostapd, /tmp)."
+		default:
+			n.Available = true
+			n.File = file
+			if n.File == "" {
+				n.File = guestPassFile(ap.Network)
+			}
+			n.Enabled = file != "" && enc == "psk2" && pmf == "0"
+			n.Changes = guestPassChanges(enc, pmf, file, n.File)
+		}
+		out = append(out, n)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Section < out[j].Section })
+	return out
+}
+
+func displayOrNone(v string) string {
+	if v == "" {
+		return "none"
+	}
+	return v
+}
+
+// guestPassChanges lists only the options that differ from what is on the device now.
+func guestPassChanges(enc, pmf, file, wantFile string) []guestPassChange {
+	changes := []guestPassChange{}
+	add := func(opt, label, old, want string) {
+		if old != want {
+			changes = append(changes, guestPassChange{Option: opt, Label: label, Old: old, New: want})
+		}
+	}
+	add("encryption", "Encryption", enc, "psk2")
+	add("ieee80211w", "Protected management frames", pmf, "0")
+	add("wpa_psk_file", "Guest key file", file, wantFile)
+	return changes
+}
+
+// guestPassPreviewHandler serves GET /api/devices/{id}/guest-pass. It never writes.
+func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), deviceID)
+	if err != nil {
+		writeGuestLookupError(w, err)
+		return
+	}
+	out := guestPassPreview{Networks: []guestPassNetwork{}}
+	if !found {
+		out.Note = "No configuration snapshot is stored for this device yet. Capture one first."
+	} else {
+		out.CapturedAt = &captured
+		out.Networks = guestPassNetworks(cfg)
+		if len(out.Networks) == 0 {
+			out.Note = "No guest network was found in the latest snapshot."
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
+}

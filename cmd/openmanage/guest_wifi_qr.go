@@ -177,6 +177,15 @@ var (
 
 // latestGuestAPs reads the device's newest snapshot. found is false when none exists.
 func (a *app) latestGuestAPs(ctx context.Context, deviceID string) (aps []guestAP, captured time.Time, found bool, err error) {
+	cfg, captured, found, err := a.latestSnapshotConfig(ctx, deviceID)
+	if err != nil || !found {
+		return nil, captured, found, err
+	}
+	return guestAccessPoints(cfg), captured, true, nil
+}
+
+// latestSnapshotConfig decrypts and parses the device's newest stored snapshot.
+func (a *app) latestSnapshotConfig(ctx context.Context, deviceID string) (cfg uciConfig, captured time.Time, found bool, err error) {
 	var exists bool
 	if err = a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM devices WHERE id=$1)`, deviceID).Scan(&exists); err != nil {
 		return nil, time.Time{}, false, err
@@ -201,11 +210,11 @@ func (a *app) latestGuestAPs(ctx context.Context, deviceID string) (aps []guestA
 	if err != nil {
 		return nil, time.Time{}, true, errSnapshotDecrypt
 	}
-	cfg, err := parseUCIExport(string(text))
+	cfg, err = parseUCIExport(string(text))
 	if err != nil {
 		return nil, time.Time{}, true, errSnapshotParse
 	}
-	return guestAccessPoints(cfg), captured, true, nil
+	return cfg, captured, true, nil
 }
 
 func writeGuestLookupError(w http.ResponseWriter, err error) {
