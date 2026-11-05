@@ -465,3 +465,44 @@ func TestRouterWithoutUsableWifiIsLeftOutQuietly(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+func TestUnknownClientCountAndFailedScan(t *testing.T) {
+	info := `@@wireless
+{"radio1":{"interfaces":[{"ifname":"phy1-ap0"}]}}
+@@if phy1-ap0
+	addr 52:aa:bb:cc:dd:01
+	wiphy 1
+	channel 36 (5180 MHz), width: 20 MHz
+@@clients phy1-ap0
+?
+@@phy phy1
+	* 5180.0 MHz [36] (23.0 dBm)
+`
+	d := parseACScan(info)
+	if d.Ifaces["phy1-ap0"].Clients != -1 {
+		t.Fatalf("a failed count must stay unknown, got %d", d.Ifaces["phy1-ap0"].Clients)
+	}
+	cfg := uciConfig{
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.htmode": "VHT20",
+		"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap",
+	}
+	rs := buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: cfg, Scan: d}})
+	if len(rs) != 1 || rs[0].Skip == "" || rs[0].Skip == "Not scanned." || rs[0].Clients <= acScanMaxClients {
+		t.Fatalf("unknown count must keep the radio unscanned and busy: %+v", rs)
+	}
+	// A failed scan prints @@scanfailed and no @@scan section: no neighbour data, so no planning
+	// from the survey alone.
+	failed := "@@survey phy1-ap0\nSurvey data from phy1-ap0\n\tfrequency:\t\t\t5180 MHz [in use]\n\tchannel active time:\t\t1000 ms\n\tchannel busy time:\t\t900 ms\n\tchannel transmit time:\t\t0 ms\n@@scanfailed phy1-ap0\n"
+	part := parseACScan(failed)
+	if _, ok := part.Scan["phy1-ap0"]; ok {
+		t.Fatal("a failed scan must not look like an empty scan")
+	}
+	d = parseACScan(strings.Replace(info, "\n?\n", "\n1\n", 1))
+	for k, v := range part.Survey {
+		d.Survey[k] = v
+	}
+	rs = buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: cfg, Scan: d}})
+	if rs[0].Skip == "" {
+		t.Fatalf("survey without a scan must not be planned from: %+v", rs[0])
+	}
+}

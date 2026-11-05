@@ -20,7 +20,7 @@ var acInfoOperation = operation{
 	command: `echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; ` +
 		`for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
 		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
-		`echo "@@clients $i"; iw dev "$i" station dump 2>/dev/null | grep -c '^Station '; done; ` +
+		`echo "@@clients $i"; if c=$(iw dev "$i" station dump 2>/dev/null); then echo "$c" | grep -c '^Station '; else echo "?"; fi; done; ` +
 		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
 		`iw phy "$p" info 2>/dev/null | grep -E '^	+\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; done`,
 }
@@ -35,8 +35,9 @@ func acScanOperationFor(iface string) (operation, bool) {
 		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: []string{"admin"},
 		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
-			`echo "@@scan ` + iface + `"; iw dev ` + iface + ` scan 2>/dev/null | ` +
-			`grep -E '^BSS |^	freq: |^	signal: |^	+\* (secondary channel offset|channel width): ' | head -n 1800`,
+			`if o=$(iw dev ` + iface + ` scan 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +
+			`grep -E '^BSS |^	freq: |^	signal: |^	+\* (secondary channel offset|channel width): ' | head -n 1800; ` +
+			`else echo "@@scanfailed ` + iface + `"; fi`,
 	}, true
 }
 
@@ -46,7 +47,7 @@ type acIface struct {
 	Addr    string
 	Channel int
 	Width   int
-	Clients int
+	Clients int // -1 until a count was read; a failed count stays -1 (unknown)
 }
 
 type acScanData struct {
@@ -151,7 +152,7 @@ func parseACScan(output string) acScanData {
 				d.Scan[name] = []acNeighbour{}
 			}
 			if section == "if" {
-				cur = &acIface{Name: name}
+				cur = &acIface{Name: name, Clients: -1}
 				d.Ifaces[name] = cur
 			}
 			if section == "phy" {

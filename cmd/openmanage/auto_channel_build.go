@@ -93,12 +93,17 @@ func buildACRadios(devs []acDevice) []acRadio {
 				r.Skip = "Channel widths above 160 MHz are not handled yet."
 			}
 			var phyName string
+			clientsUnknown := false
 			for _, in := range ifaces {
 				i := d.Scan.Ifaces[in]
 				if i == nil {
 					continue
 				}
-				r.Clients += i.Clients
+				if i.Clients < 0 {
+					clientsUnknown = true
+				} else {
+					r.Clients += i.Clients
+				}
 				if phyName == "" {
 					phyName = i.Phy
 				}
@@ -125,6 +130,9 @@ func buildACRadios(devs []acDevice) []acRadio {
 					r.Skip = "The current channel is not in the radio's allowed list."
 				}
 			}
+			if clientsUnknown {
+				r.Clients = acScanMaxClients + 1 // cannot prove the radio is quiet, so treat it as busy
+			}
 			scanned := false
 			for _, in := range ifaces {
 				if sv, ok := d.Scan.Survey[in]; ok && r.Busy == nil {
@@ -137,7 +145,9 @@ func buildACRadios(devs []acDevice) []acRadio {
 			}
 			if r.Skip == "" && !scanned {
 				r.NeedsScan = true
-				if r.Clients > acScanMaxClients {
+				if clientsUnknown {
+					r.Skip = "The number of connected devices could not be read; not scanning."
+				} else if r.Clients > acScanMaxClients {
 					r.Skip = fmt.Sprintf("%d devices are connected; not scanning a busy radio.", r.Clients)
 				} else {
 					r.Skip = "Not scanned."

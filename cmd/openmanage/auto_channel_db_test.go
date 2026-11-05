@@ -135,7 +135,7 @@ func TestAutoChannelReadsRouterLast(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	devs, err := (&app{db: db}).readACDevices(ctx)
+	devs, err := (&app{db: db}).readACDevices(ctx, nil)
 	if err != nil || len(devs) != 2 {
 		t.Fatalf("both devices are read: %v %+v", err, devs)
 	}

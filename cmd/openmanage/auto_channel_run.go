@@ -137,7 +137,7 @@ func (a *app) acHistory(ctx context.Context) (map[string]acHistory, error) {
 // readACDevices reads the live configuration and scan of every enrolled device. Access points
 // come first and the main router (which may also carry Wi-Fi) last, so a router change only
 // happens after the access points have been handled, and the cycle stops at the first failure.
-func (a *app) readACDevices(ctx context.Context) ([]acDevice, error) {
+func (a *app) readACDevices(ctx context.Context, halt func() bool) ([]acDevice, error) {
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id ORDER BY (d.role='router'), d.name, d.id`)
 	if err != nil {
 		return nil, err
@@ -165,14 +165,14 @@ func (a *app) readACDevices(ctx context.Context) ([]acDevice, error) {
 				d.Err = "time limit reached"
 				return
 			}
-			a.readACDevice(ctx, d)
+			a.readACDevice(ctx, d, halt)
 		}(&devs[i])
 	}
 	wg.Wait()
 	return devs, nil
 }
 
-func (a *app) readACDevice(parent context.Context, d *acDevice) {
+func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool) {
 	ctx, cancel := context.WithTimeout(parent, acReadTimeout)
 	defer cancel()
 	target, err := a.loadDeviceTarget(ctx, d.ID)
@@ -214,6 +214,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice) {
 		if !ok || ctx.Err() != nil {
 			continue
 		}
+		if halt != nil && halt() {
+			break // switched off or quiet hours began: no further scans
+		}
 		sr := session.run(op)
 		if sr.Status != "ok" {
 			continue
@@ -232,7 +235,20 @@ func (a *app) readACDevice(parent context.Context, d *acDevice) {
 // administrator who acknowledged the feature; their id is used for audit and the batch engine.
 func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID string, dry bool) (acReport, error) {
 	var rep acReport
-	devs, err := a.readACDevices(ctx)
+	var halted atomic.Bool
+	halt := func() bool {
+		if halted.Load() {
+			return true
+		}
+		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		cur, err := a.loadACSettings(cctx)
+		if err != nil || acPreflight(cur, time.Now(), false) != "" {
+			halted.Store(true)
+		}
+		return halted.Load()
+	}
+	devs, err := a.readACDevices(ctx, halt)
 	if err != nil {
 		return rep, errors.New("could not list devices")
 	}
@@ -251,6 +267,9 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		if d.Err != "" {
 			rep.Note += d.Name + ": " + d.Err + ". "
 		}
+	}
+	if halted.Load() {
+		rep.Note += "Auto channel was turned off or quiet hours began during the scan; scanning stopped. "
 	}
 	if dry {
 		return rep, nil
@@ -368,7 +387,11 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 		clients := 0
 		for _, in := range fresh.RadioIfaces[d.Radio.Radio] {
 			if i := fresh.Ifaces[in]; i != nil {
-				clients += i.Clients
+				if i.Clients < 0 {
+					clients++ // unknown counts as "someone may be connected"
+				} else {
+					clients += i.Clients
+				}
 			}
 		}
 		if clients > 0 && d.CostNow < acUrgentCost {
