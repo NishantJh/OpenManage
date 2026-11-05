@@ -155,14 +155,17 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 		}
 	}
 	for _, r := range plan.Renamed {
-		announced[r.From] = true
+		// Only a rename that really happened accounts for the old name.
+		if have[r.To] || have[abiFree(r.To)] {
+			announced[r.From] = true
+		}
 	}
 	var lost []string
 	for _, p := range pre.Packages {
 		n := p.Name
 		switch {
 		case have[n] || have[abiFree(n)] || announced[n]:
-		case strings.HasPrefix(n, "lib"), strings.HasPrefix(n, "kmod-"), isPackageManager(n), isWpad(n), baseCritical[n]:
+		case strings.HasPrefix(n, "lib"), strings.HasPrefix(n, "kmod-"), isPackageManager(n), baseCritical[n]:
 			// Libraries change names between releases; the others are covered above.
 		default:
 			lost = append(lost, n)

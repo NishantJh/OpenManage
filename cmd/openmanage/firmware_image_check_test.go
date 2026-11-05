@@ -125,3 +125,26 @@ func TestCheckBuiltImageListIsCapped(t *testing.T) {
 		t.Fatalf("warnings = %v", warnings)
 	}
 }
+
+func TestCheckBuiltImageRenameNeedsItsTarget(t *testing.T) {
+	pre := firmwareManifest{Packages: pkgs("busybox", "oldname")}
+	plan := firmwarePlan{Renamed: []packageRename{{From: "oldname", To: "newname"}}}
+	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "newname")); len(w) != 0 {
+		t.Fatalf("a completed rename must not warn: %v", w)
+	}
+	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox")); len(w) != 1 || !strings.Contains(w[0], "oldname") {
+		t.Fatalf("a rename whose target is missing must warn: %v", w)
+	}
+}
+
+func TestCheckBuiltImageWarnsWhenWpadVariantChanges(t *testing.T) {
+	pre := firmwareManifest{Packages: pkgs("busybox", "wpad-openssl")}
+	_, w := checkBuiltImage(pre, firmwarePlan{}, manifestOf("busybox", "wpad-basic-mbedtls"))
+	if len(w) != 1 || !strings.Contains(w[0], "wpad-openssl") {
+		t.Fatalf("warnings = %v", w)
+	}
+	plan := firmwarePlan{Packages: []string{"-wpad-openssl"}}
+	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "wpad-basic-mbedtls")); len(w) != 0 {
+		t.Fatalf("an announced removal must not warn: %v", w)
+	}
+}
