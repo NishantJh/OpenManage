@@ -8,7 +8,8 @@ export PATH
 
 RUNNER_USER=runner
 TAP=om-vmtap
-HOST_CIDR=192.168.1.2/24
+# RFC 2544 benchmark range: never routed on a real LAN, so it cannot clash with it.
+HOST_CIDR=198.18.0.1/24
 STATE_FILE=/run/openmanage-vm-net.ip_forward
 
 fail() {

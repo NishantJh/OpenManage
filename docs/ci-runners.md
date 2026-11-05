@@ -63,7 +63,7 @@ Keep the runner software updated. Restrict repository access to this dedicated r
 
 ## Restricted privilege helper for the QEMU VM test
 
-The VM flash test needs one TAP interface, a temporary IPv4 forwarding setting, and three narrowly scoped firewall rules. It must not receive general root access. The repository helper `scripts/openmanage-vm-net-helper.sh` implements only two fixed operations: `setup` and `cleanup`. It hard-codes the reserved interface `om-vmtap`, host address `192.168.1.2/24`, and firewall rules; it accepts no caller-supplied command or network parameters. It saves and restores the prior `net.ipv4.ip_forward` value in `/run`.
+The VM flash test needs one TAP interface, a temporary IPv4 forwarding setting, and three narrowly scoped firewall rules. It must not receive general root access. The repository helper `scripts/openmanage-vm-net-helper.sh` implements only two fixed operations: `setup` and `cleanup`. It hard-codes the reserved interface `om-vmtap`, host address `198.18.0.1/24` (benchmark range, so it cannot clash with a real LAN; the test VM uses `198.18.0.2`), and firewall rules; it accepts no caller-supplied command or network parameters. It saves and restores the prior `net.ipv4.ip_forward` value in `/run`.
 
 After the helper change is available on the trusted branch, install it from the repository checkout as an administrator:
 
