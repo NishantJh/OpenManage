@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func acRequest(a *app, method, path, body string, user authUser, h http.HandlerFunc) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, user))
+	w := httptest.NewRecorder()
+	h(w, req)
+	return w
+}
+
+func TestAutoChannelSettingsAndState(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	admin := authUser{ID: userID, Role: "admin"}
+
+	// Off by default.
+	s, err := a.loadACSettings(context.Background())
+	if err != nil || s.Enabled || s.AllowDFS || s.AcknowledgedBy != nil {
+		t.Fatalf("defaults %+v %v", s, err)
+	}
+
+	// Enabling without the acknowledgement is refused and changes nothing.
+	body := `{"enabled":true,"allow_dfs":false,"quiet_enabled":false,"quiet_start":"00:00","quiet_end":"06:00","acknowledged_drop":false}`
+	if w := acRequest(a, "PUT", "/api/wifi/auto-channel", body, admin, a.updateAutoChannel); w.Code != http.StatusBadRequest {
+		t.Fatalf("no ack: %d %s", w.Code, w.Body)
+	}
+	if s, _ := a.loadACSettings(context.Background()); s.Enabled {
+		t.Fatal("must stay off")
+	}
+	// Non-admin cannot change it.
+	ack := strings.Replace(body, `"acknowledged_drop":false`, `"acknowledged_drop":true`, 1)
+	if w := acRequest(a, "PUT", "/api/wifi/auto-channel", ack, authUser{ID: userID, Role: "operator"}, a.updateAutoChannel); w.Code != http.StatusForbidden {
+		t.Fatalf("operator: %d", w.Code)
+	}
+	if w := acRequest(a, "PUT", "/api/wifi/auto-channel", ack, admin, a.updateAutoChannel); w.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", w.Code, w.Body)
+	}
+	s, _ = a.loadACSettings(context.Background())
+	if !s.Enabled || s.AcknowledgedBy == nil || *s.AcknowledgedBy != userID || s.AcknowledgedAt == nil {
+		t.Fatalf("not recorded: %+v", s)
+	}
+	var audits int
+	_ = db.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE action='wifi.auto_channel.settings'`).Scan(&audits)
+	if audits != 1 {
+		t.Fatalf("audit rows %d", audits)
+	}
+	// Turning it off keeps the acknowledgement record.
+	off := strings.Replace(ack, `"enabled":true`, `"enabled":false`, 1)
+	if w := acRequest(a, "PUT", "/api/wifi/auto-channel", off, admin, a.updateAutoChannel); w.Code != http.StatusOK {
+		t.Fatalf("disable: %d", w.Code)
+	}
+
+	// State + history round trip.
+	r := acRadio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Channel: 36}
+	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 40, PendingN: 1, CostNow: 12, CostBest: 3, Reason: "x"}})
+	h, err := a.acHistory(context.Background())
+	if err != nil || h[r.key()].PendingTarget != 40 || h[r.key()].PendingCount != 1 {
+		t.Fatalf("history %+v %v", h, err)
+	}
+	a.markACResult(deviceID, "radio1", true)
+	h, _ = a.acHistory(context.Background())
+	if h[r.key()].LastChange.IsZero() || h[r.key()].PendingTarget != 0 || time.Since(h[r.key()].LastChange) > time.Minute {
+		t.Fatalf("after change %+v", h[r.key()])
+	}
+	a.markACResult(deviceID, "radio1", false)
+	h, _ = a.acHistory(context.Background())
+	if h[r.key()].LastFailure.IsZero() {
+		t.Fatal("failure not stored")
+	}
+	a.recordACChange(deviceID, "radio1", "5g", "auto", "40", 12, 3, "r", "applied", "", "auto", userID)
+
+	w := acRequest(a, "GET", "/api/wifi/auto-channel", "", authUser{ID: userID, Role: "readonly"}, a.autoChannelStatus)
+	var out struct {
+		Radios  []map[string]any `json:"radios"`
+		Changes []acChangeRow    `json:"changes"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || len(out.Radios) != 1 || len(out.Changes) != 1 || out.Changes[0].From != "auto" {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+}
+
+func TestAutoChannelPreviewNeedsOptIn(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	_, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	w := acRequest(a, "POST", "/api/wifi/auto-channel/preview", "", authUser{ID: userID, Role: "admin"}, a.previewAutoChannel)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("preview while off must not scan: %d", w.Code)
+	}
+}

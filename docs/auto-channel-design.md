@@ -1,6 +1,6 @@
 # Auto channel by congestion (design)
 
-Status: design only (plan.md pillar 4, item R9). Nothing is built yet.
+Status: backend built (plan.md pillar 4, item R9); UI next. Real-device check pending (AX23, Saturday 2026-11-07).
 
 An optional, off-by-default switch in the Wi-Fi section. When on, OpenManage re-picks the 5 GHz and 6 GHz channel of each access point radio every hour, based on how busy each channel is, and coordinates the fleet so neighbouring access points avoid each other. 2.4 GHz is not touched (only 3 usable channels; changes there rarely help and break more clients).
 
@@ -18,7 +18,7 @@ Over the existing pinned SSH session, once per cycle and radio:
 - `iw dev <iface> scan` (or `iwinfo <iface> scan`): neighbouring BSSIDs with channel and signal. A scan makes the radio leave its channel for a moment, which is part of what the switch consents to. Scans run only while the switch is on, never in quiet hours, and are skipped for a radio that has more than a few associated clients busy at that moment (see Client protection).
 - Our own radios are recognised by BSSID (from `iw dev`), so fleet APs are not counted as foreign noise.
 
-Parsing is a pure function with fixture tests, so no device is needed to test it. Scan results are stored per radio for 7 days (small table) so the decision uses the last few cycles, not one noisy scan.
+Parsing is a pure function with fixture tests, so no device is needed to test it. Scan results are not stored: the stability memory is the per-radio streak (the same target proposed on consecutive cycles), kept in `wifi_channel_state`.
 
 ## Scoring and fleet coordination
 
@@ -53,7 +53,7 @@ Each change is an ordinary settings-batch change to `wireless.<radio>.channel` (
 
 ## Storage and scheduling
 
-Additive migration: `wifi_auto_channel_settings` (single row: enabled, allow_dfs, quiet start/end, updated by/at), `wifi_channel_scans` (device, radio, taken at, current channel, busy percent, neighbours JSON, 7 day retention), `wifi_channel_changes` (device, radio, from, to, time, score before/after, status, batch id). Rollback of the migration loses only history. The cycle runs from the existing monitoring scheduler under its lock, at most once per hour, and survives restarts (last run time is stored).
+Additive migration: `wifi_auto_channel_settings` (single row: enabled, allow_dfs, quiet window, who acknowledged and when, last run), `wifi_channel_state` (per radio: streak, last change and failure times, last verdict), `wifi_channel_changes` (device, radio, from, to, time, score before/after, status, batch id). Rollback of the migration loses only history. The cycle runs from the existing monitoring scheduler under its lock, at most once per hour, and survives restarts (last run time is stored).
 
 ## API and UI
 

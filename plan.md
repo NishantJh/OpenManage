@@ -107,7 +107,7 @@ Open:
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
 - [ ] R6: per-room calibration and manual room pin.
 - [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
-- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md); build not started. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
+- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Backend built (planner, `iw` parsers, hourly scheduler, API, revert; no UI yet); UI next. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
 - [ ] R5 gap: roam quality per device type. R1b for apk (25.x).
 

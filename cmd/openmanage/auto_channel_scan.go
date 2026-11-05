@@ -1,0 +1,246 @@
+package main
+
+import (
+	"encoding/json"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// acScanOperation is the fixed, read-only command behind auto channel. It lists the
+// wireless interfaces, then for each prints its info, its airtime survey and a neighbour
+// scan, and finally the channels each radio chip allows. A scan briefly moves the radio off
+// its channel (once per radio chip, not per network), which is part of what the administrator accepted when turning the feature on.
+// Only the fixed grep patterns are applied, so neighbouring SSIDs never leave the device.
+var acScanOperation = operation{
+	Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: []string{"admin"},
+	Timeout: 90 * time.Second, OutputLimit: 384 * 1024, Audit: auditBestEffort,
+	command: `echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; ` +
+		`seen=" "; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
+		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
+		`echo "@@clients $i"; iw dev "$i" station dump 2>/dev/null | grep -c '^Station '; ` +
+		`ph=$(iw dev "$i" info 2>/dev/null | awk '$1=="wiphy"{print $2}'); case "$seen" in *" $ph "*) continue;; esac; seen="$seen$ph "; ` +
+		`echo "@@survey $i"; iw dev "$i" survey dump 2>/dev/null | head -n 400; ` +
+		`echo "@@scan $i"; iw dev "$i" scan 2>/dev/null | grep -E '^BSS |^	freq: |^	signal: ' | head -n 900; done; ` +
+		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
+		`iw phy "$p" info 2>/dev/null | grep -E '^	+\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; done`,
+}
+
+type acIface struct {
+	Name    string
+	Phy     string
+	Addr    string
+	Channel int
+	Width   int
+	Clients int
+}
+
+type acScanData struct {
+	RadioIfaces map[string][]string // UCI radio name -> interface names
+	Ifaces      map[string]*acIface
+	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
+	Scan        map[string][]acNeighbour
+	Phy         map[string]map[int]acChannel
+	Truncated   bool
+}
+
+var (
+	acIfaceName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,16}$`)
+	acBSSLine   = regexp.MustCompile(`^BSS ([0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})`)
+	acPhyLine   = regexp.MustCompile(`^\s+\* ([0-9.]+) MHz \[([0-9]+)\] \(([^)]*)\)(.*)$`)
+	acInfoChan  = regexp.MustCompile(`^\s*channel ([0-9]+) \(([0-9]+) MHz\), width: ([0-9]+) MHz`)
+	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
+)
+
+// freqToChannel maps a centre frequency in MHz to its channel number and band.
+func freqToChannel(freq int) (int, string) {
+	switch {
+	case freq >= 2412 && freq <= 2484:
+		if freq == 2484 {
+			return 14, "2g"
+		}
+		return (freq - 2407) / 5, "2g"
+	case freq >= 5160 && freq <= 5885:
+		return (freq - 5000) / 5, "5g"
+	case freq >= 5955 && freq <= 7115:
+		return (freq - 5950) / 5, "6g"
+	}
+	return 0, ""
+}
+
+// parseACScan turns the output of acScanOperation into structured data. Unknown lines are
+// ignored, and every value is range-checked, since the text comes from the device.
+func parseACScan(output string) acScanData {
+	d := acScanData{
+		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
+		Survey: map[string]map[int]float64{}, Scan: map[string][]acNeighbour{},
+		Phy: map[string]map[int]acChannel{},
+	}
+	section, name := "", ""
+	var wireless strings.Builder
+	var cur *acIface
+	var scanBSS string
+	var scanFreq int
+	var scanSig *float64
+	flush := func() {
+		if scanBSS != "" && scanFreq > 0 && scanSig != nil {
+			if ch, band := freqToChannel(scanFreq); ch > 0 && band != "2g" {
+				d.Scan[name] = append(d.Scan[name], acNeighbour{BSSID: strings.ToLower(scanBSS), Channel: ch, Signal: *scanSig})
+			}
+		}
+		scanBSS, scanFreq, scanSig = "", 0, nil
+	}
+	var surveyFreq, active, busy, tx float64
+	surveyOK := false
+	flushSurvey := func() {
+		if surveyOK && active > 0 {
+			ch, _ := freqToChannel(int(surveyFreq))
+			ext := (busy - tx) / active * 100
+			if ext < 0 {
+				ext = 0
+			}
+			if ext > 100 {
+				ext = 100
+			}
+			if ch > 0 {
+				if d.Survey[name] == nil {
+					d.Survey[name] = map[int]float64{}
+				}
+				d.Survey[name][ch] = ext
+			}
+		}
+		surveyFreq, active, busy, tx, surveyOK = 0, 0, 0, 0, false
+	}
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.HasPrefix(line, "@@") {
+			flush()
+			flushSurvey()
+			f := strings.Fields(line[2:])
+			section, name, cur = "", "", nil
+			if len(f) == 0 {
+				continue
+			}
+			section = f[0]
+			if len(f) > 1 {
+				name = f[1]
+			}
+			if section == "if" || section == "clients" || section == "survey" || section == "scan" {
+				if !acIfaceName.MatchString(name) {
+					section = ""
+					continue
+				}
+			}
+			if section == "if" {
+				cur = &acIface{Name: name}
+				d.Ifaces[name] = cur
+			}
+			if section == "phy" {
+				if !acIfaceName.MatchString(name) {
+					section = ""
+					continue
+				}
+				d.Phy[name] = map[int]acChannel{}
+			}
+			continue
+		}
+		switch section {
+		case "wireless":
+			wireless.WriteString(line)
+			wireless.WriteByte('\n')
+		case "if":
+			t := strings.TrimSpace(line)
+			if cur == nil {
+				break
+			}
+			if m := acInfoChan.FindStringSubmatch(line); m != nil {
+				cur.Channel, _ = strconv.Atoi(m[1])
+				cur.Width, _ = strconv.Atoi(m[3])
+			} else if strings.HasPrefix(t, "wiphy ") {
+				if n, err := strconv.Atoi(strings.TrimSpace(t[6:])); err == nil && n >= 0 && n < 100 {
+					cur.Phy = "phy" + strconv.Itoa(n)
+				}
+			} else if strings.HasPrefix(t, "addr ") {
+				if mac, ok := normalizeMAC(strings.TrimSpace(t[5:])); ok {
+					cur.Addr = mac
+				}
+			}
+		case "clients":
+			if i, ok := d.Ifaces[name]; ok {
+				if n, err := strconv.Atoi(strings.TrimSpace(line)); err == nil && n >= 0 && n < 10000 {
+					i.Clients = n
+				}
+			}
+		case "survey":
+			t := strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(t, "frequency:"):
+				flushSurvey()
+				if m := acNumber.FindString(t[len("frequency:"):]); m != "" {
+					surveyFreq, _ = strconv.ParseFloat(m, 64)
+					surveyOK = true
+				}
+			case strings.HasPrefix(t, "channel active time:"):
+				active = firstNumber(t)
+			case strings.HasPrefix(t, "channel busy time:"):
+				busy = firstNumber(t)
+			case strings.HasPrefix(t, "channel transmit time:"):
+				tx = firstNumber(t)
+			}
+		case "scan":
+			if m := acBSSLine.FindStringSubmatch(line); m != nil {
+				flush()
+				scanBSS = m[1]
+				continue
+			}
+			t := strings.TrimSpace(line)
+			if strings.HasPrefix(t, "freq:") {
+				scanFreq = int(firstNumber(t))
+			} else if strings.HasPrefix(t, "signal:") {
+				v := firstNumber(t)
+				if v < 0 && v > -130 {
+					scanSig = &v
+				}
+			}
+		case "phy":
+			if m := acPhyLine.FindStringSubmatch(line); m != nil {
+				freq, _ := strconv.ParseFloat(m[1], 64)
+				ch, _ := strconv.Atoi(m[2])
+				rest := m[3] + m[4]
+				if ch <= 0 || strings.Contains(rest, "disabled") || strings.Contains(rest, "no IR") {
+					continue
+				}
+				if _, band := freqToChannel(int(freq)); band == "5g" || band == "6g" {
+					d.Phy[name][ch] = acChannel{DFS: strings.Contains(rest, "radar")}
+				}
+			}
+		}
+	}
+	flush()
+	flushSurvey()
+	var ubus map[string]struct {
+		Interfaces []struct {
+			Ifname string `json:"ifname"`
+		} `json:"interfaces"`
+	}
+	if json.Unmarshal([]byte(wireless.String()), &ubus) == nil {
+		for radio, v := range ubus {
+			for _, i := range v.Interfaces {
+				if acIfaceName.MatchString(i.Ifname) && d.Ifaces[i.Ifname] != nil {
+					d.RadioIfaces[radio] = append(d.RadioIfaces[radio], i.Ifname)
+				}
+			}
+		}
+	}
+	return d
+}
+
+func firstNumber(s string) float64 {
+	if i := strings.Index(s, ":"); i >= 0 {
+		s = s[i+1:]
+	}
+	m := acNumber.FindString(s)
+	v, _ := strconv.ParseFloat(m, 64)
+	return v
+}

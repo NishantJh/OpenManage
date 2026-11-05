@@ -1,0 +1,338 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+const acFixture = `@@wireless
+{"radio1":{"up":true,"interfaces":[{"section":"default_radio1","ifname":"phy1-ap0"}]},"radio0":{"up":true,"interfaces":[{"ifname":"phy0-ap0"}]}}
+@@if phy1-ap0
+Interface phy1-ap0
+	ifindex 9
+	addr 52:aa:bb:cc:dd:01
+	ssid Home
+	type AP
+	wiphy 1
+	channel 36 (5180 MHz), width: 80 MHz, center1: 5210 MHz
+@@clients phy1-ap0
+2
+@@survey phy1-ap0
+Survey data from phy1-ap0
+	frequency:			5180 MHz [in use]
+	noise:				-95 dBm
+	channel active time:		1000 ms
+	channel busy time:		600 ms
+	channel transmit time:		100 ms
+Survey data from phy1-ap0
+	frequency:			5200 MHz
+	channel active time:		100 ms
+	channel busy time:		10 ms
+	channel transmit time:		0 ms
+@@scan phy1-ap0
+BSS 11:22:33:44:55:66(on phy1-ap0)
+	freq: 5180
+	signal: -50.00 dBm
+BSS 12:22:33:44:55:77(on phy1-ap0) -- associated
+	freq: 5180
+	signal: -80.00 dBm
+BSS aa:bb:cc:dd:ee:ff(on phy1-ap0)
+	freq: 5745
+	signal: bogus
+@@phy phy1
+	* 5180.0 MHz [36] (23.0 dBm)
+	* 5260.0 MHz [52] (23.0 dBm) (radar detection)
+	* 5600.0 MHz [120] (disabled)
+	* 5745.0 MHz [149] (23.0 dBm) (no IR)
+	* 5765.0 MHz [153] (23.0 dBm)
+`
+
+func TestParseACScan(t *testing.T) {
+	d := parseACScan(acFixture)
+	if got := d.RadioIfaces["radio1"]; len(got) != 1 || got[0] != "phy1-ap0" {
+		t.Fatalf("radio ifaces %v", d.RadioIfaces)
+	}
+	if len(d.RadioIfaces["radio0"]) != 0 {
+		t.Fatalf("radio0 has no parsed iface, got %v", d.RadioIfaces["radio0"])
+	}
+	i := d.Ifaces["phy1-ap0"]
+	if i == nil || i.Channel != 36 || i.Width != 80 || i.Phy != "phy1" || i.Clients != 2 || i.Addr != "52:aa:bb:cc:dd:01" {
+		t.Fatalf("iface %+v", i)
+	}
+	if b := d.Survey["phy1-ap0"][36]; b < 49.9 || b > 50.1 {
+		t.Fatalf("busy %v", d.Survey)
+	}
+	if len(d.Scan["phy1-ap0"]) != 2 {
+		t.Fatalf("scan %+v", d.Scan)
+	}
+	p := d.Phy["phy1"]
+	if _, ok := p[36]; !ok || !p[52].DFS || len(p) != 3 {
+		t.Fatalf("phy %+v", p)
+	}
+	if _, ok := p[120]; ok {
+		t.Fatal("disabled channel kept")
+	}
+	if _, ok := p[149]; ok {
+		t.Fatal("no-IR channel kept")
+	}
+}
+
+func TestParseACScanRejectsBadNames(t *testing.T) {
+	d := parseACScan("@@if bad;rm\nInterface x\n@@scan $(x)\nBSS 11:22:33:44:55:66\n\tfreq: 5180\n\tsignal: -40 dBm\n")
+	if len(d.Ifaces) != 0 || len(d.Scan) != 0 {
+		t.Fatalf("%+v", d)
+	}
+}
+
+func TestCoveredChannels(t *testing.T) {
+	if got := acCovered("5g", 44, 80); len(got) != 4 || got[0] != 36 {
+		t.Fatal(got)
+	}
+	if acCovered("5g", 165, 80) != nil {
+		t.Fatal("165 has no 80 MHz block")
+	}
+	if got := acCovered("6g", 37, 160); len(got) != 8 || got[0] != 33 {
+		t.Fatal(got)
+	}
+	if got := acCovered("5g", 100, 20); len(got) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func chans(list ...int) map[int]acChannel {
+	m := map[int]acChannel{}
+	for _, c := range list {
+		m[c] = acChannel{DFS: c >= 52 && c <= 144}
+	}
+	return m
+}
+
+func busyRadio(id string, cur int) acRadio {
+	return acRadio{DeviceID: id, Radio: "radio1", Band: "5g", Channel: cur, WidthMHz: 20,
+		Allowed:    chans(36, 40, 44, 48, 52, 100, 149, 153, 157, 161),
+		Neighbours: []acNeighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: cur, Signal: -45}}}
+}
+
+func TestPlanMovesAfterTwoCycles(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	r := busyRadio("d1", 36)
+	d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]
+	if d.Action != "waiting" || d.Proposed == 0 || d.Pending != d.Proposed || d.PendingN != 1 {
+		t.Fatalf("%+v", d)
+	}
+	if info := r.Allowed[d.Proposed]; info.DFS {
+		t.Fatal("DFS channel chosen without permission")
+	}
+	h := map[string]acHistory{r.key(): {PendingTarget: d.Proposed, PendingCount: 1}}
+	d2 := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]
+	if d2.Action != "change" || d2.Target != d.Proposed {
+		t.Fatalf("%+v", d2)
+	}
+}
+
+func TestPlanKeepsWhenNotCongestedOrSmallGain(t *testing.T) {
+	now := time.Now()
+	r := busyRadio("d1", 36)
+	r.Neighbours = []acNeighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -92}}
+	if d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]; d.Action != "keep" {
+		t.Fatalf("faint neighbour: %+v", d)
+	}
+	// Everything equally busy: no candidate is 30 % better.
+	r2 := busyRadio("d2", 36)
+	r2.Neighbours = nil
+	for _, c := range []int{36, 40, 44, 48, 149, 153, 157, 161} {
+		r2.Neighbours = append(r2.Neighbours, acNeighbour{BSSID: "bb:bb:bb:bb:bb:" + string(rune('0'+c%10)) + "0", Channel: c, Signal: -50})
+	}
+	if d := planAutoChannels([]acRadio{r2}, nil, now, acSettings{})[0]; d.Action != "keep" {
+		t.Fatalf("flat: %+v", d)
+	}
+}
+
+func TestPlanCooldownAndDefer(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	r := busyRadio("d1", 36)
+	prop := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0].Proposed
+	h := map[string]acHistory{r.key(): {PendingTarget: prop, PendingCount: 1, LastChange: now.Add(-time.Hour)}}
+	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "cooldown" {
+		t.Fatalf("%+v", d)
+	}
+	h[r.key()] = acHistory{PendingTarget: prop, PendingCount: 1, LastFailure: now.Add(-10 * time.Hour)}
+	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "cooldown" {
+		t.Fatalf("failure cooldown: %+v", d)
+	}
+	h[r.key()] = acHistory{PendingTarget: prop, PendingCount: 1}
+	r.Clients = 3
+	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "deferred" {
+		t.Fatalf("moderate congestion with clients: %+v", d)
+	}
+	r.Neighbours = append(r.Neighbours, acNeighbour{BSSID: "cc:cc:cc:cc:cc:01", Channel: 36, Signal: -40})
+	r.Neighbours = append(r.Neighbours, acNeighbour{BSSID: "cc:cc:cc:cc:cc:02", Channel: 36, Signal: -40})
+	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "change" {
+		t.Fatalf("urgent with clients: %+v", d)
+	}
+}
+
+func TestPlanDFSAndWeather(t *testing.T) {
+	now := time.Now()
+	r := busyRadio("d1", 36)
+	r.Allowed = chans(36, 52, 124)
+	d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]
+	if d.Proposed != 0 {
+		t.Fatalf("only DFS/weather alternatives, got %+v", d)
+	}
+	d = planAutoChannels([]acRadio{r}, nil, now, acSettings{AllowDFS: true})[0]
+	if d.Proposed != 52 {
+		t.Fatalf("DFS allowed should pick 52, got %+v", d)
+	}
+}
+
+func TestPlanWidthMustFit(t *testing.T) {
+	r := busyRadio("d1", 36)
+	r.WidthMHz = 80
+	r.Allowed = chans(36, 40, 44, 48, 149, 153) // 149 block incomplete
+	d := planAutoChannels([]acRadio{r}, nil, time.Now(), acSettings{})[0]
+	if d.Proposed != 0 {
+		t.Fatalf("no full 80 MHz block elsewhere: %+v", d)
+	}
+}
+
+func TestPlanFleetAvoidsEachOther(t *testing.T) {
+	now := time.Now()
+	mk := func(id string, other string) acRadio {
+		r := busyRadio(id, 36)
+		r.Neighbours = []acNeighbour{
+			{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -45},
+			{BSSID: "dd:dd:dd:dd:dd:" + id, Channel: 36, Signal: -50, Owner: other + "/radio1"},
+		}
+		return r
+	}
+	a, b := mk("1", "2"), mk("2", "1")
+	got := planAutoChannels([]acRadio{a, b}, nil, now, acSettings{})
+	if got[0].Proposed == 0 || got[1].Proposed == 0 {
+		t.Fatalf("both are congested: %+v %+v", got[0], got[1])
+	}
+	if got[0].Proposed == got[1].Proposed {
+		t.Fatalf("fleet radios that hear each other picked the same channel %d", got[0].Proposed)
+	}
+}
+
+func TestBuildACRadios(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "auto", "wireless.radio1.htmode": "VHT80",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
+		"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap",
+	}
+	devs := []acDevice{{ID: "d1", Name: "AP", Cfg: cfg, Scan: parseACScan(acFixture)}}
+	rs := buildACRadios(devs)
+	if len(rs) != 1 {
+		t.Fatalf("2.4 GHz must be left out, got %+v", rs)
+	}
+	r := rs[0]
+	if r.Skip != "" || r.Channel != 36 || !r.CurrentWasAuto || r.WidthMHz != 80 || r.Clients != 2 {
+		t.Fatalf("%+v", r)
+	}
+	if len(r.Neighbours) != 2 {
+		t.Fatalf("neighbours %+v", r.Neighbours)
+	}
+	cfg["wireless.mesh0"] = "wifi-iface"
+	cfg["wireless.mesh0.device"] = "radio1"
+	cfg["wireless.mesh0.mode"] = "mesh"
+	if r := buildACRadios(devs)[0]; r.Skip == "" {
+		t.Fatal("mesh radio must be skipped")
+	}
+}
+
+func TestBuildACFleetOwner(t *testing.T) {
+	cfgFor := func() uciConfig {
+		return uciConfig{
+			"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "36", "wireless.radio1.htmode": "VHT20",
+			"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap",
+		}
+	}
+	other := `@@wireless
+{"radio1":{"interfaces":[{"ifname":"phy1-ap0"}]}}
+@@if phy1-ap0
+	addr 11:22:33:44:55:00
+	wiphy 1
+	channel 36 (5180 MHz), width: 20 MHz
+@@scan phy1-ap0
+BSS 52:aa:bb:cc:dd:07(on phy1-ap0)
+	freq: 5180
+	signal: -60 dBm
+@@phy phy1
+	* 5180.0 MHz [36] (23.0 dBm)
+	* 5200.0 MHz [40] (23.0 dBm)
+`
+	rs := buildACRadios([]acDevice{
+		{ID: "d1", Name: "A", Cfg: cfgFor(), Scan: parseACScan(acFixture)},
+		{ID: "d2", Name: "B", Cfg: cfgFor(), Scan: parseACScan(other)},
+	})
+	if len(rs) != 2 {
+		t.Fatal(rs)
+	}
+	var seen bool
+	for _, r := range rs {
+		if r.DeviceID == "d2" {
+			for _, n := range r.Neighbours {
+				if n.Owner == "d1/radio1" {
+					seen = true
+				}
+			}
+		}
+	}
+	if !seen {
+		t.Fatalf("d2 should recognise d1's network as a fleet radio: %+v", rs[1].Neighbours)
+	}
+}
+
+func TestQuietHours(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 11, 5, h, m, 0, 0, time.UTC) }
+	if !inQuietHours(at(23, 30), "22:00", "06:00") || !inQuietHours(at(5, 59), "22:00", "06:00") || inQuietHours(at(6, 0), "22:00", "06:00") {
+		t.Fatal("window across midnight")
+	}
+	if !inQuietHours(at(10, 0), "09:00", "17:00") || inQuietHours(at(8, 0), "09:00", "17:00") {
+		t.Fatal("same-day window")
+	}
+	if inQuietHours(at(10, 0), "bad", "17:00") || inQuietHours(at(10, 0), "09:00", "09:00") {
+		t.Fatal("bad windows are off")
+	}
+}
+
+func TestACValidateRequiresDropAck(t *testing.T) {
+	in := acSettingsInput{Enabled: true, QuietStart: "00:00", QuietEnd: "06:00"}
+	if acValidate(in, false) == "" {
+		t.Fatal("enabling without the acknowledgement must be refused")
+	}
+	in.AcknowledgedDrop = true
+	if msg := acValidate(in, false); msg != "" {
+		t.Fatal(msg)
+	}
+	in.AcknowledgedDrop = false
+	if msg := acValidate(in, true); msg != "" {
+		t.Fatalf("changing options while already on needs no new tick: %s", msg)
+	}
+	in.QuietStart = "25:00"
+	if acValidate(in, true) == "" {
+		t.Fatal("bad clock")
+	}
+}
+
+func TestACPreflight(t *testing.T) {
+	now := time.Date(2026, 11, 5, 3, 0, 0, 0, time.UTC)
+	by, at := "u", now
+	s := acSettingsRow{Enabled: true, AcknowledgedBy: &by, AcknowledgedAt: &at, QuietEnabled: true, QuietStart: "00:00", QuietEnd: "06:00"}
+	if acPreflight(s, now, false) == "" {
+		t.Fatal("quiet hours must pause")
+	}
+	if acPreflight(s, now, true) != "" {
+		t.Fatal("manual check ignores quiet hours")
+	}
+	s.AcknowledgedBy = nil
+	if acPreflight(s, now, true) == "" {
+		t.Fatal("no acknowledgement")
+	}
+	s.Enabled = false
+	if acPreflight(s, now, true) == "" {
+		t.Fatal("off")
+	}
+}
