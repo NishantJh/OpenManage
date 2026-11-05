@@ -21,7 +21,7 @@ func manifestOf(names ...string) map[string]string {
 	return m
 }
 
-var fullDevice = []string{"busybox", "dropbear", "uhttpd", "luci", "luci-base", "opkg", "wpad-openssl", "kmod-ath10k-ct", "kmod-mac80211", "usteer", "libc"}
+var fullDevice = []string{"netifd", "busybox", "dropbear", "uhttpd", "luci", "luci-base", "opkg", "wpad-openssl", "kmod-ath10k-ct", "kmod-mac80211", "usteer", "libc"}
 
 func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
 	pre := firmwareManifest{Packages: pkgs(fullDevice...)}
@@ -35,6 +35,7 @@ func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
 		"manager":     {"opkg", "package manager"},
 		"wpad":        {"wpad-openssl", "wpad"},
 		"wifi driver": {"kmod-ath10k-ct", "Wi-Fi driver"},
+		"netifd":      {"netifd", "core system"},
 	}
 	for name, c := range cases {
 		built := manifestOf(fullDevice...)
@@ -49,9 +50,21 @@ func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
 	}
 }
 
+func TestCheckBuiltImageDoesNotAcceptLookalikes(t *testing.T) {
+	pre := firmwareManifest{Packages: pkgs("dropbear", "kmod-rt2800-pci", "kmod-mwl8k")}
+	built := manifestOf("openssh-server", "kmod-rt2800-usb")
+	blockers, _ := checkBuiltImage(pre, firmwarePlan{}, built)
+	joined := strings.Join(blockers, " ")
+	for _, want := range []string{"dropbear", "kmod-rt2800-pci", "kmod-mwl8k"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("blockers %q lack %s", joined, want)
+		}
+	}
+}
+
 func TestCheckBuiltImageAcceptsEquivalents(t *testing.T) {
 	pre := firmwareManifest{Packages: pkgs(fullDevice...)}
-	built := manifestOf("busybox", "dropbear", "uhttpd", "luci-base", "apk-mbedtls", "wpad-mbedtls", "kmod-ath10k-ct-smallbuffers", "kmod-mac80211", "usteer")
+	built := manifestOf("netifd", "libc", "busybox", "dropbear", "uhttpd", "luci-base", "apk-mbedtls", "wpad-mbedtls", "kmod-ath10k-ct-smallbuffers", "kmod-mac80211", "usteer")
 	blockers, warnings := checkBuiltImage(pre, firmwarePlan{}, built)
 	if len(blockers) != 0 {
 		t.Fatalf("blockers = %v", blockers)

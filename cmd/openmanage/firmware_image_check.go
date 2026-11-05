@@ -17,7 +17,7 @@ const imageCheckListMax = 25
 // radio.
 var wifiDriverPrefixes = []string{"kmod-mac80211", "kmod-cfg80211", "kmod-ath", "kmod-mt76", "kmod-mt79", "kmod-mt7",
 	"kmod-brcm", "kmod-iwlwifi", "kmod-rt2", "kmod-rtw", "kmod-rtl8", "kmod-wil6210", "kmod-mwifiex", "kmod-carl9170",
-	"kmod-b43", "kmod-rsi", "kmod-qca", "kmod-wlcore", "kmod-wl18"}
+	"kmod-b43", "kmod-mwl8k", "kmod-rsi", "kmod-qca", "kmod-wlcore", "kmod-wl18"}
 
 func hasAnyPrefix(name string, prefixes []string) bool {
 	for _, p := range prefixes {
@@ -38,15 +38,16 @@ func isWpad(name string) bool {
 	return strings.HasPrefix(name, "wpad") || (strings.HasPrefix(name, "hostapd") && name != "hostapd-common")
 }
 
-// driverFamily is the part of a driver name that stays the same between its variants,
-// such as kmod-ath10k for kmod-ath10k-ct and kmod-ath10k-ct-smallbuffers.
-func driverFamily(name string) string {
-	parts := strings.SplitN(name, "-", 3)
-	if len(parts) >= 2 {
-		return parts[0] + "-" + parts[1]
-	}
-	return name
+// driverVariant reports whether two driver names are variants of one another: one
+// is the other plus a "-suffix", such as kmod-ath10k-ct and kmod-ath10k-ct-smallbuffers.
+// Siblings such as kmod-rt2800-pci and kmod-rt2800-usb are different hardware.
+func driverVariant(a, b string) bool {
+	return strings.HasPrefix(a, b+"-") || strings.HasPrefix(b, a+"-")
 }
+
+// baseCritical are packages without which the device may not come back reachable.
+var baseCritical = map[string]bool{"base-files": true, "busybox": true, "procd": true, "ubus": true, "ubusd": true,
+	"uci": true, "rpcd": true, "netifd": true, "kernel": true, "libc": true}
 
 func capList(names []string) string {
 	sort.Strings(names)
@@ -94,8 +95,19 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	if !builtAny(isPackageManager) {
 		block("The image has no package manager (opkg or apk), so packages could not be installed afterwards.")
 	}
-	if preAny(func(n string) bool { return n == "dropbear" }) && !builtAny(func(n string) bool { return n == "dropbear" || n == "openssh-server" }) {
-		block("The image has no SSH server (dropbear); OpenManage could no longer reach the device.")
+	// OpenSSH is no substitute: it uses other key files and a new host key, which this
+	// flow neither migrates nor re-pins.
+	if installed["dropbear"] && !have["dropbear"] {
+		block("The image does not contain dropbear, the SSH server OpenManage uses to reach the device.")
+	}
+	var lostBase []string
+	for _, p := range pre.Packages {
+		if baseCritical[p.Name] && !have[p.Name] {
+			lostBase = append(lostBase, p.Name)
+		}
+	}
+	if len(lostBase) > 0 {
+		block("The image lacks core system packages the device needs to boot and be reached: %s.", capList(lostBase))
 	}
 	if installed["uhttpd"] && !have["uhttpd"] {
 		block("The image does not contain uhttpd, the device's web server.")
@@ -111,8 +123,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 		if !isWifiDriver(p.Name) || have[p.Name] || have[abiFree(p.Name)] {
 			continue
 		}
-		family := driverFamily(p.Name)
-		if builtAny(func(n string) bool { return isWifiDriver(n) && driverFamily(n) == family }) {
+		if builtAny(func(n string) bool { return isWifiDriver(n) && driverVariant(n, p.Name) }) {
 			continue
 		}
 		lostDrivers = append(lostDrivers, p.Name)
@@ -140,7 +151,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 		n := p.Name
 		switch {
 		case have[n] || have[abiFree(n)] || announced[n]:
-		case strings.HasPrefix(n, "lib"), isWifiDriver(n), isPackageManager(n), isWpad(n):
+		case strings.HasPrefix(n, "lib"), isWifiDriver(n), isPackageManager(n), isWpad(n), baseCritical[n]:
 			// Libraries change names between releases; the others are covered above.
 		default:
 			lost = append(lost, n)

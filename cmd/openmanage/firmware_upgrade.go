@@ -548,8 +548,14 @@ func (j *upgradeJob) run(ctx context.Context) {
 			return
 		}
 		plan.Warnings = append(plan.Warnings, imageWarnings...)
-		if encoded, marshalErr := json.Marshal(plan); marshalErr == nil {
-			_, _ = a.db.Exec(ctx, `UPDATE firmware_upgrades SET plan=$2 WHERE id=$1`, j.id, encoded)
+		// A plan that lost these warnings would let the flash go ahead unseen.
+		encoded, marshalErr := json.Marshal(plan)
+		if marshalErr == nil {
+			_, marshalErr = a.db.Exec(ctx, `UPDATE firmware_upgrades SET plan=$2 WHERE id=$1`, j.id, encoded)
+		}
+		if marshalErr != nil {
+			fail("could not record the package changes the image would make")
+			return
 		}
 	}
 
