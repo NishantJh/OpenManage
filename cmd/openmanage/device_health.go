@@ -110,6 +110,10 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		outcome = "partial"
 	}
 	inv := inventoryFromResults(results)
+	// Manual checks also write devices.status, so they alert too; otherwise the next
+	// scheduled check would read the new status as "unchanged" and stay silent.
+	var prevStatus string
+	_ = a.db.QueryRow(ctx, `SELECT status FROM devices WHERE id=$1`, r.PathValue("id")).Scan(&prevStatus)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "health check completed but its result could not be persisted")
@@ -135,6 +139,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.alertDeviceStatus(ctx, r.PathValue("id"), target.Name, prevStatus, deviceStatus)
 	writeJSON(w, http.StatusOK, healthCheckResponse{
 		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results,
 	})
