@@ -127,7 +127,7 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 ## 6. Bandwidth and flow tracking (Section 13)
 
-Idea stage: design doc first. Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md.
+Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215, awaiting Nishant's answers). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md.
 
 ## 7. Central settings (Sections 9, 14)
 
