@@ -37,6 +37,7 @@ type chatSecret struct {
 	BotToken   string `json:"bot_token,omitempty"`
 	ChatID     string `json:"chat_id,omitempty"`
 	WebhookURL string `json:"webhook_url,omitempty"`
+	Token      string `json:"token,omitempty"`
 }
 
 type chatDestination struct {
@@ -100,10 +101,21 @@ func normalizeDiscordWebhook(raw string) string {
 
 // validateChatSecret checks the credential fields for a kind and returns the blob to seal.
 // Error messages never include the submitted values.
-func validateChatSecret(kind, botToken, chatID, webhookURL string) (chatSecret, string) {
+func validateChatSecret(kind, botToken, chatID, webhookURL, token string) (chatSecret, string) {
 	switch kind {
+	case chatKindNtfy, chatKindGotify:
+		if botToken != "" || chatID != "" {
+			return chatSecret{}, "a push destination does not take a bot token or chat ID"
+		}
+		if !validPushURL(webhookURL) {
+			return chatSecret{}, "the URL must be an http or https address with no login, query or fragment"
+		}
+		if !validPushToken(token) || (kind == chatKindGotify && token == "") {
+			return chatSecret{}, "the access token is missing or has invalid characters"
+		}
+		return chatSecret{WebhookURL: webhookURL, Token: token}, ""
 	case chatKindTelegram:
-		if webhookURL != "" {
+		if webhookURL != "" || token != "" {
 			return chatSecret{}, "a Telegram destination does not take a webhook URL"
 		}
 		if !validTelegramToken(botToken) {
@@ -114,7 +126,7 @@ func validateChatSecret(kind, botToken, chatID, webhookURL string) (chatSecret, 
 		}
 		return chatSecret{BotToken: botToken, ChatID: chatID}, ""
 	case chatKindDiscord:
-		if botToken != "" || chatID != "" {
+		if botToken != "" || chatID != "" || token != "" {
 			return chatSecret{}, "a Discord destination does not take a bot token or chat ID"
 		}
 		if !validDiscordWebhook(webhookURL) {
@@ -122,7 +134,7 @@ func validateChatSecret(kind, botToken, chatID, webhookURL string) (chatSecret, 
 		}
 		return chatSecret{WebhookURL: normalizeDiscordWebhook(webhookURL)}, ""
 	}
-	return chatSecret{}, "kind must be telegram or discord"
+	return chatSecret{}, "kind must be telegram, discord, ntfy or gotify"
 }
 
 func sealChatSecret(id string, s chatSecret) ([]byte, error) {
@@ -196,6 +208,7 @@ type chatDestinationInput struct {
 	BotToken   string  `json:"bot_token"`
 	ChatID     string  `json:"chat_id"`
 	WebhookURL string  `json:"webhook_url"`
+	Token      string  `json:"token"`
 }
 
 func chatAuditDetails(id, kind, label string) map[string]string {
@@ -219,7 +232,7 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, chatLabelRule)
 		return
 	}
-	secret, msg := validateChatSecret(in.Kind, in.BotToken, in.ChatID, in.WebhookURL)
+	secret, msg := validateChatSecret(in.Kind, in.BotToken, in.ChatID, in.WebhookURL, in.Token)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -289,7 +302,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	replacing := in.BotToken != "" || in.ChatID != "" || in.WebhookURL != ""
+	replacing := in.BotToken != "" || in.ChatID != "" || in.WebhookURL != "" || in.Token != ""
 	if in.Label == nil && in.Disabled == nil && !replacing {
 		writeError(w, http.StatusBadRequest, "nothing to change")
 		return
@@ -326,7 +339,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 		d.Disabled = *in.Disabled
 	}
 	if replacing {
-		secret, msg := validateChatSecret(d.Kind, in.BotToken, in.ChatID, in.WebhookURL)
+		secret, msg := validateChatSecret(d.Kind, in.BotToken, in.ChatID, in.WebhookURL, in.Token)
 		if msg != "" {
 			writeError(w, http.StatusBadRequest, msg)
 			return

@@ -77,7 +77,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
    <div className="modal-head"><div><div className="eyebrow">GUEST WI-FI</div><h2>Send to chat</h2><p>Sends the join QR code for <b>{sendAP.ssid}</b> as a picture.</p></div><button type="button" className="close" onClick={closeSend}>×</button></div>
    {dests===null?<small>Loading...</small>:dests.length===0
     ?<div className="notice">{role==="admin"?"Add a chat destination in Settings (the Chat destinations panel on this page).":"No chat destination is set up. Ask an administrator."}</div>
-    :<label>Send to<select required value={destID} onChange={e=>setDestID(e.target.value)}><option value="">Choose a chat</option>{dests.map(d=><option key={d.id} value={d.id}>{d.label} ({d.kind==="telegram"?"Telegram":"Discord"})</option>)}</select></label>}
+    :<label>Send to<select required value={destID} onChange={e=>setDestID(e.target.value)}><option value="">Choose a chat</option>{dests.filter(d=>d.kind==="telegram"||d.kind==="discord").map(d=><option key={d.id} value={d.id}>{d.label} ({d.kind==="telegram"?"Telegram":"Discord"})</option>)}</select></label>}
    <div className="notice"><AlertTriangle size={14}/> The chat service (Telegram/Discord) will store this Wi-Fi password. Anyone in that chat can join your guest network.</div>
    <label className="settings-risk-ack"><input type="checkbox" required checked={confirmLeaves} onChange={e=>setConfirmLeaves(e.target.checked)}/> I understand the Wi-Fi password leaves my network</label>
    <label className="settings-risk-ack"><input type="checkbox" checked={withText} onChange={e=>setWithText(e.target.checked)}/> Also send the password as text</label>

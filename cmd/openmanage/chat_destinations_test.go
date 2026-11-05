@@ -108,17 +108,17 @@ func TestValidChatLabel(t *testing.T) {
 }
 
 func TestValidateChatSecretErrorsDoNotEchoInput(t *testing.T) {
-	_, msg := validateChatSecret("telegram", "sentinel-bad-token", testChatID, "")
-	_, msg2 := validateChatSecret("discord", "", "", "http://sentinel.example/x")
+	_, msg := validateChatSecret("telegram", "sentinel-bad-token", testChatID, "", "")
+	_, msg2 := validateChatSecret("discord", "", "", "http://sentinel.example/x", "")
 	for _, m := range []string{msg, msg2} {
 		if m == "" || strings.Contains(m, "sentinel") {
 			t.Fatalf("message %q", m)
 		}
 	}
-	if _, m := validateChatSecret("telegram", testBotToken, testChatID, testWebhookURL()); m == "" {
+	if _, m := validateChatSecret("telegram", testBotToken, testChatID, testWebhookURL(), ""); m == "" {
 		t.Error("telegram with webhook accepted")
 	}
-	if _, m := validateChatSecret("irc", "", "", ""); m == "" {
+	if _, m := validateChatSecret("irc", "", "", "", ""); m == "" {
 		t.Error("unknown kind accepted")
 	}
 }
@@ -667,7 +667,7 @@ func TestDiscordLegacyHostIsNormalised(t *testing.T) {
 		"https://canary.discordapp.com" + path: "https://canary.discord.com" + path,
 		"https://discord.com" + path:           "https://discord.com" + path,
 	} {
-		s, msg := validateChatSecret(chatKindDiscord, "", "", in)
+		s, msg := validateChatSecret(chatKindDiscord, "", "", in, "")
 		if msg != "" || s.WebhookURL != want {
 			t.Errorf("%s: got %q (%s), want %q", in, s.WebhookURL, msg, want)
 		}

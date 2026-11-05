@@ -1,0 +1,142 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Alert delivery (plan.md Section 1). Two push-service kinds, ntfy and Gotify, reuse the
+// chat destination store (sealed secret, admin-only changes, never returned). Monitoring
+// may name one destination; a message is sent only when a device's status changes, names
+// the device and the new status, and never carries a credential, address or command output.
+// The URL is an administrator-supplied egress target (often a LAN server); redirects are
+// refused and sends are bounded by chatSendTimeout and a per-device rate limit.
+
+const (
+	chatKindNtfy   = "ntfy"
+	chatKindGotify = "gotify"
+	alertsPerHour  = 6
+)
+
+var alertSends = newSendRateLimiter(alertsPerHour, time.Hour)
+
+// validPushURL accepts an http(s) URL with a host, no userinfo, query or fragment. For ntfy
+// it is the topic URL; for Gotify the server base URL.
+func validPushURL(raw string) bool {
+	if raw == "" || len(raw) > 300 || strings.ContainsAny(raw, "?#\\ \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Hostname() == "" ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
+		return false
+	}
+	return true
+}
+
+func validPushToken(s string) bool {
+	if len(s) > 200 {
+		return false
+	}
+	for _, r := range s {
+		if r <= ' ' || r > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+func sendPushText(ctx context.Context, client *http.Client, kind string, s chatSecret, title, text string) error {
+	if !validPushURL(s.WebhookURL) || !validPushToken(s.Token) {
+		return errChatSendInvalid
+	}
+	var req *http.Request
+	var err error
+	switch kind {
+	case chatKindNtfy:
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, s.WebhookURL, strings.NewReader(text))
+		if err == nil {
+			req.Header.Set("Content-Type", "text/plain; charset=utf-8")
+			req.Header.Set("Title", title)
+			if s.Token != "" {
+				req.Header.Set("Authorization", "Bearer "+s.Token)
+			}
+		}
+	case chatKindGotify:
+		if s.Token == "" {
+			return errChatSendInvalid
+		}
+		body, merr := json.Marshal(map[string]any{"title": title, "message": text, "priority": 5})
+		if merr != nil {
+			return merr
+		}
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.WebhookURL, "/")+"/message", bytes.NewReader(body))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Gotify-Key", s.Token)
+		}
+	default:
+		return errChatSendInvalid
+	}
+	if err != nil {
+		return errChatSendUnreachable
+	}
+	return postChat(client, req)
+}
+
+// alertDeviceStatus sends one status-change alert for a device. Best effort: a failure is
+// logged as a fixed line and never affects the monitoring result.
+func (a *app) alertDeviceStatus(ctx context.Context, deviceID, name, prev, status string) {
+	if prev == status || status == "error" || prev == "" {
+		return
+	}
+	// Only a change into or out of a bad state alerts.
+	bad := func(s string) bool { return s == "offline" || s == "degraded" }
+	if !bad(status) && !bad(prev) {
+		return
+	}
+	var dest *string
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	err := a.db.QueryRow(cctx, `SELECT alert_destination_id::text FROM monitoring_settings WHERE id=TRUE`).Scan(&dest)
+	cancel()
+	if err != nil || dest == nil {
+		return
+	}
+	if ok, _ := alertSends.allow(deviceID, time.Now()); !ok {
+		return
+	}
+	title := "OpenManage: " + name + " " + status
+	if !bad(status) {
+		title = "OpenManage: " + name + " recovered"
+	}
+	if err := a.sendAlert(ctx, *dest, title, "Device "+name+" is now "+status+" (was "+prev+")."); err != nil {
+		log.Printf("alert not delivered")
+	}
+}
+
+// sendAlert delivers a message to any destination kind. Disabled destinations are skipped.
+func (a *app) sendAlert(ctx context.Context, destID, title, text string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatSendTimeout+5*time.Second)
+	defer cancel()
+	var kind string
+	var disabled bool
+	var ciphertext []byte
+	if err := a.db.QueryRow(ctx, `SELECT kind, disabled, secret_ciphertext FROM chat_destinations WHERE id=$1`, destID).
+		Scan(&kind, &disabled, &ciphertext); err != nil || disabled {
+		return nil
+	}
+	secret, err := openChatSecret(destID, ciphertext)
+	if err != nil {
+		return err
+	}
+	if kind == chatKindNtfy || kind == chatKindGotify {
+		return sendPushText(ctx, newChatClient(), kind, secret, title, text)
+	}
+	return sendChatText(ctx, newChatClient(), kind, secret, title+": "+text)
+}

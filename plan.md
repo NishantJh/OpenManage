@@ -57,7 +57,7 @@ Done: OM-SAF-02 closed, HTTPS documented default (docs/https.md; 2026-11-05); de
 
 Open:
 
-- [ ] Alert delivery: one outbound webhook (ntfy/Gotify-compatible).
+- [x] Alert delivery: ntfy or Gotify destination (admin-added, sealed like chat destinations); one message when a device goes offline/degraded and one on recovery; picked under Wi-Fi chat destinations; max 6 per device per hour; names device and status only (2026-11-05).
 - [ ] Device health detail: RAM, CPU, temperature, flash, `/tmp`, watched services.
 - [ ] Named maintenance operations (for example restart a service), never arbitrary commands.
 

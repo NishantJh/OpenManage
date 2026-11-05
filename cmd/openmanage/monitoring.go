@@ -40,14 +40,16 @@ type monitoringSettings struct {
 	ClientTrackingEnabled     bool      `json:"client_tracking_enabled"`
 	ClientPollIntervalSeconds int       `json:"client_poll_interval_seconds"`
 	UpdatedAt                 time.Time `json:"updated_at"`
+	// AlertDestinationID names the chat/push destination for device status alerts; nil means off.
+	AlertDestinationID *string `json:"alert_destination_id"`
 }
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
-	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention`
+	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, alert_destination_id::text`
 
 func scanMonitoringSettings(row pgx.Row, s *monitoringSettings) error {
 	return row.Scan(&s.Enabled, &s.IntervalSeconds, &s.SnapshotsEnabled, &s.SnapshotIntervalSeconds,
-		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention)
+		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.AlertDestinationID)
 }
 
 type monitoringCheck struct {
@@ -87,6 +89,8 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		BackupsEnabled            *bool `json:"backups_enabled"`
 		BackupIntervalSeconds     *int  `json:"backup_interval_seconds"`
 		BackupRetention           *int  `json:"backup_retention"`
+		// AlertDestinationID: absent keeps the value, "" turns alerts off.
+		AlertDestinationID *string `json:"alert_destination_id"`
 	}
 	if err := decodeJSONBody(w, r, monitoringBodyLimit, &in); err != nil {
 		if errors.Is(err, errTrailingJSON) {
@@ -116,6 +120,10 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "backup retention must be between 1 and 20")
 		return
 	}
+	if in.AlertDestinationID != nil && *in.AlertDestinationID != "" && !validUUID(strings.ToLower(*in.AlertDestinationID)) {
+		writeError(w, http.StatusBadRequest, "invalid alert destination")
+		return
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
@@ -130,17 +138,18 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 			client_tracking_enabled=COALESCE($5, client_tracking_enabled),
 			client_poll_interval_seconds=COALESCE($6, client_poll_interval_seconds),
 			backups_enabled=COALESCE($7, backups_enabled), backup_interval_seconds=COALESCE($8, backup_interval_seconds),
-			backup_retention=COALESCE($9, backup_retention), updated_at=NOW()
+			backup_retention=COALESCE($9, backup_retention),
+			alert_destination_id=CASE WHEN $10::text IS NULL THEN alert_destination_id ELSE NULLIF($10::text,'')::uuid END, updated_at=NOW()
 		WHERE id=TRUE
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
-		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention), &settings)
+		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.AlertDestinationID), &settings)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "monitoring.settings.update", "monitoring", "settings",
 			map[string]any{"enabled": settings.Enabled, "interval_seconds": settings.IntervalSeconds,
 				"snapshots_enabled": settings.SnapshotsEnabled, "snapshot_interval_seconds": settings.SnapshotIntervalSeconds,
 				"client_tracking_enabled": settings.ClientTrackingEnabled, "client_poll_interval_seconds": settings.ClientPollIntervalSeconds,
 				"backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
-				"backup_retention": settings.BackupRetention})
+				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
@@ -356,6 +365,8 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	ctx, cancel := context.WithTimeout(parent, monitorCheckTimeout+3*time.Second)
 	defer cancel()
 
+	var prevStatus, devName string
+	_ = a.db.QueryRow(ctx, `SELECT status, name FROM devices WHERE id=$1`, deviceID).Scan(&prevStatus, &devName)
 	status, reason, inv := a.monitorDevice(ctx, deviceID)
 	finished := time.Now().UTC()
 	duration := finished.Sub(started).Milliseconds()
@@ -384,6 +395,10 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	}
 	if err != nil {
 		log.Printf("monitoring result persistence failed")
+		return
+	}
+	if status != "error" {
+		a.alertDeviceStatus(ctx, deviceID, devName, prevStatus, status)
 	}
 }
 
