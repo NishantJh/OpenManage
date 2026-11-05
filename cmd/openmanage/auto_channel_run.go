@@ -192,6 +192,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice) {
 		return
 	}
 	d.Cfg = cfg
+	if !acHasWifi(cfg) {
+		return // no Wi-Fi radios (a router without Wi-Fi, say): nothing to scan, nothing to report
+	}
 	res := session.run(acInfoOperation)
 	if res.Status != "ok" {
 		d.Err = "radio list failed"

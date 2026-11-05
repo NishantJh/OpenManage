@@ -436,3 +436,32 @@ func TestAutoChannelLongRequests(t *testing.T) {
 		t.Fatalf("status deadline %v", d)
 	}
 }
+
+func TestRouterWithoutUsableWifiIsLeftOutQuietly(t *testing.T) {
+	// No wireless config at all (a router with no Wi-Fi hardware).
+	bare := uciConfig{"network.lan": "interface", "network.lan.proto": "static"}
+	if acHasWifi(bare) {
+		t.Fatal("no radios")
+	}
+	if rs := buildACRadios([]acDevice{{ID: "r", Name: "Router", Cfg: bare}}); len(rs) != 0 {
+		t.Fatalf("expected no radios, got %+v", rs)
+	}
+	// Radios present but turned off, or with every network disabled.
+	off := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g", "wireless.radio0.disabled": "1",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.device": "radio0", "wireless.default_radio0.mode": "ap",
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "6g",
+		"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap", "wireless.default_radio1.disabled": "1",
+	}
+	if !acHasWifi(off) {
+		t.Fatal("radios exist")
+	}
+	rs := buildACRadios([]acDevice{{ID: "r", Name: "Router", Cfg: off, Scan: parseACScan("")}})
+	if len(rs) != 0 {
+		t.Fatalf("disabled radios must not be listed at all: %+v", rs)
+	}
+	// And the planner given no radios decides nothing, without error.
+	if d := planAutoChannels(rs, nil, time.Now(), acSettings{}); len(d) != 0 {
+		t.Fatalf("%+v", d)
+	}
+}

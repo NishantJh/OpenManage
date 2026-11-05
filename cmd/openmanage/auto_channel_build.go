@@ -31,6 +31,17 @@ func bssidFamily(mac string) string {
 	return strings.Join(parts[:5], ":")
 }
 
+// acHasWifi reports whether a configuration has any wireless radio at all. A router without
+// Wi-Fi (or with no wireless config) is passed over before anything is run on it.
+func acHasWifi(cfg uciConfig) bool {
+	for path, typ := range cfg {
+		if typ == "wifi-device" && strings.HasPrefix(path, "wireless.") && strings.Count(path, ".") == 1 {
+			return true
+		}
+	}
+	return false
+}
+
 // buildACRadios lists the 5 GHz and 6 GHz radios of the given devices that auto channel
 // may consider, with reasons for the ones it must leave alone.
 func buildACRadios(devs []acDevice) []acRadio {
@@ -68,13 +79,14 @@ func buildACRadios(devs []acDevice) []acRadio {
 					otherMode = mode
 				}
 			}
+			// A radio that is turned off, or that carries no enabled access-point network, is
+			// simply not part of this feature: it is left out, not listed as a problem.
+			if d.Cfg[base+".disabled"] == "1" || (apCount == 0 && otherMode == "") {
+				continue
+			}
 			switch {
-			case d.Cfg[base+".disabled"] == "1":
-				r.Skip = "The radio is turned off."
 			case otherMode != "":
 				r.Skip = "This radio also carries a " + otherMode + " link (uplink or mesh); moving it could cut the access point off."
-			case apCount == 0:
-				r.Skip = "No enabled access-point network uses this radio."
 			case len(ifaces) == 0:
 				r.Skip = "The radio is not running right now."
 			case r.WidthMHz > 160:
