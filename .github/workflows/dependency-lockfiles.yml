@@ -21,7 +21,7 @@ jobs:
   generate:
     # Run only for trusted main pushes. No repository write permission or persisted checkout credentials.
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, Linux, X64, openmanage-ci]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     permissions:
       contents: read
