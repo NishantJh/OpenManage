@@ -45,6 +45,12 @@ func practiceFix(cfg uciConfig, code string) ([]configBatchInput, practiceFixInf
 			return nil, practiceFixInfo{}, false
 		}
 		summary = "Use a 20 MHz channel on the 2.4 GHz radio"
+	case "mesh_on_ap":
+		var ok bool
+		if key, value, ok = meshOffChange(cfg, arg); !ok {
+			return nil, practiceFixInfo{}, false
+		}
+		summary = "Turn off wireless meshing (the cable to the router is checked first)"
 	default:
 		return nil, practiceFixInfo{}, false
 	}
@@ -118,6 +124,17 @@ func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
 	if info.Disruptive && !req.AcknowledgeDisruption {
 		writeError(w, http.StatusBadRequest, "acknowledge that this change may make Wi-Fi clients reconnect")
 		return
+	}
+	if strings.HasPrefix(req.Code, "mesh_on_ap:") {
+		u, probed := a.probeMeshUplink(ctx, req.DeviceID)
+		if !probed {
+			writeError(w, http.StatusBadGateway, "could not check how this device reaches the router, so meshing was left on")
+			return
+		}
+		if ok, why := meshUplinkProof(u); !ok {
+			writeError(w, http.StatusConflict, "meshing was left on: "+why)
+			return
+		}
 	}
 	versions := settingsVersionMap(cfg, key)
 	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: req.AcknowledgeDisruption}

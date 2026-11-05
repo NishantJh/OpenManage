@@ -132,7 +132,13 @@ func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
 	}
 	// Only access-point networks are editable; a client or mesh link may carry management.
 	if f.SectionType == "wifi-iface" {
-		if mode := cfg[sectionPath+".mode"]; mode != "" && mode != "ap" {
+		// Exception: a mesh link may be switched off (best-practice mesh fix, which proves
+		// a wired uplink first). Nothing else on a mesh link is editable.
+		mode := cfg[sectionPath+".mode"]
+		if mode == "mesh" && f.Option == "disabled" {
+			mode = "ap"
+		}
+		if mode != "" && mode != "ap" {
 			return "", false
 		}
 	}

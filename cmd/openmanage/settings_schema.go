@@ -365,6 +365,9 @@ func wirelessField(section, option string) (settingField, bool) {
 	case "disabled":
 		f = boolField(key, "Interface disabled", "wireless", section, option, riskDisruptive, "1 turns this network off, 0 turns it on.")
 		f.SectionType = "wifi-iface"
+	case "wds":
+		f = boolField(key, "WDS (wireless bridging)", "wireless", section, option, riskDisruptive, "1 lets other access points link to this one over Wi-Fi.")
+		f.SectionType = "wifi-iface"
 	case "ieee80211w":
 		f = enumField(key, "Management frame protection (802.11w)", "wireless", section, option, riskDisruptive, "0 off, 1 optional (older phones still join), 2 required.", "0", "1", "2")
 		f.SectionType = "wifi-iface"
