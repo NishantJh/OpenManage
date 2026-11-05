@@ -902,6 +902,9 @@ func apiDeadline(next http.Handler) http.Handler {
 		if isPackageSourceCreate(r) {
 			timeout = packageRequestTimeout
 		}
+		if isAutoChannelLong(r) {
+			timeout = acRequestTimeout
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))

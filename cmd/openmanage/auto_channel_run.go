@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,6 +24,9 @@ const (
 	acHistoryLimit   = 30
 	acBatchMaxItems  = 4
 	acBatchMaxGroups = 4
+	// Manual check and revert may scan or apply on several access points, so they outlast
+	// apiRequestTimeout (see apiDeadline); the write deadline is extended to match.
+	acRequestTimeout = 4 * time.Minute
 )
 
 type acSettingsRow struct {
@@ -132,7 +136,7 @@ func (a *app) acHistory(ctx context.Context) (map[string]acHistory, error) {
 
 // readACDevices reads the live configuration and scan of every enrolled device.
 func (a *app) readACDevices(ctx context.Context) ([]acDevice, error) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id ORDER BY d.name, d.id`)
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id WHERE d.role='access_point' ORDER BY d.name, d.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -271,9 +275,16 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 			rep.Note += "Auto channel was turned off or paused during the check; no further changes were made. "
 			break
 		}
-		ok := a.applyACDevice(ctx, userID, id, cfgs[id], byDev[id])
+		ds, held := a.revalidateACDecisions(ctx, id, byDev[id], now.AllowDFS)
+		if held != "" {
+			rep.Note += held + " "
+		}
+		if len(ds) == 0 {
+			continue
+		}
+		ok := a.applyACDevice(ctx, userID, id, cfgs[id], ds)
 		if ok {
-			rep.Applied += len(byDev[id])
+			rep.Applied += len(ds)
 		} else {
 			rep.Note += "Stopped after a change did not finish; remaining access points were left alone. "
 			break
@@ -315,6 +326,59 @@ func truncate(s string, n int) string {
 		return s[:n]
 	}
 	return s
+}
+
+// revalidateACDecisions runs just before an access point is written, because a cycle can take
+// minutes: it re-applies the DFS permission as it is now and re-counts connected devices, so
+// a client that joined since the scan is not disconnected by a non-urgent move. Anything it
+// cannot confirm is held back until the next check.
+func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []acDecision, allowDFS bool) ([]acDecision, string) {
+	var keep []acDecision
+	for _, d := range ds {
+		if _, ok := acUsable(d.Radio, d.Target, acSettings{AllowDFS: allowDFS}); ok {
+			keep = append(keep, d)
+		}
+	}
+	if len(keep) == 0 {
+		return nil, d0name(ds) + ": DFS is no longer allowed; change skipped."
+	}
+	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	target, err := a.loadDeviceTarget(cctx, deviceID)
+	if err != nil {
+		return nil, d0name(ds) + ": could not re-check connected devices; change skipped."
+	}
+	session, err := openDeviceSession(cctx, target, 30*time.Second)
+	if err != nil {
+		return nil, d0name(ds) + ": could not re-check connected devices; change skipped."
+	}
+	defer session.Close()
+	res := session.run(acInfoOperation)
+	if res.Status != "ok" {
+		return nil, d0name(ds) + ": could not re-check connected devices; change skipped."
+	}
+	fresh := parseACScan(res.Output)
+	var out []acDecision
+	for _, d := range keep {
+		clients := 0
+		for _, in := range fresh.RadioIfaces[d.Radio.Radio] {
+			if i := fresh.Ifaces[in]; i != nil {
+				clients += i.Clients
+			}
+		}
+		if clients > 0 && d.CostNow < acUrgentCost {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out, ""
+}
+
+func d0name(ds []acDecision) string {
+	if len(ds) == 0 {
+		return "An access point"
+	}
+	return ds[0].Radio.DeviceName
 }
 
 // applyACDevice writes the channel of every chosen radio of one access point as one
@@ -561,17 +625,18 @@ func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(r.Context(), acRequestTimeout)
 	defer cancel()
 	set, err := a.loadACSettings(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load auto channel settings")
 		return
 	}
-	if msg := acPreflight(set, time.Now(), true); msg != "" {
-		writeError(w, http.StatusConflict, msg+" Turn it on first; checking scans each radio.")
+	if msg := acPreflight(set, time.Now(), false); msg != "" {
+		writeError(w, http.StatusConflict, msg)
 		return
 	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(acRequestTimeout + 5*time.Second))
 	if !acRunning.CompareAndSwap(false, true) {
 		writeError(w, http.StatusConflict, "a check is already running")
 		return
@@ -597,7 +662,8 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid change id")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(acRequestTimeout + 5*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), acRequestTimeout)
 	defer cancel()
 	var deviceID, radio, band, from, to, status, kind string
 	var reverted *time.Time
@@ -639,4 +705,11 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_changes SET reverted_at=NOW() WHERE id=$1`, id)
 	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET last_changed_at=NOW(), pending_target=0, pending_count=0 WHERE device_id=$1 AND radio=$2`, deviceID, radio)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reverted"})
+}
+
+// isAutoChannelLong matches the two requests that may outlast apiRequestTimeout.
+func isAutoChannelLong(r *http.Request) bool {
+	p := r.URL.Path
+	return r.Method == http.MethodPost && (p == "/api/wifi/auto-channel/preview" ||
+		(strings.HasPrefix(p, "/api/wifi/auto-channel/changes/") && strings.HasSuffix(p, "/revert")))
 }

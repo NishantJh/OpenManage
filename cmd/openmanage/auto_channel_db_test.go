@@ -118,3 +118,38 @@ func TestAutoChannelPreviewNeedsOptIn(t *testing.T) {
 		t.Fatalf("preview while off must not scan: %d", w.Code)
 	}
 }
+
+func TestAutoChannelReadsOnlyAccessPoints(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	if _, err := db.Exec(context.Background(), `UPDATE devices SET role='router' WHERE id=$1`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(context.Background(), `INSERT INTO device_credentials(device_id,username,private_key_ciphertext,host_key_fingerprint) VALUES($1,'root','x','SHA256:x')`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	devs, err := (&app{db: db}).readACDevices(context.Background())
+	if err != nil || len(devs) != 0 {
+		t.Fatalf("a router must not be read: %v %+v", err, devs)
+	}
+}
+
+func TestAutoChannelPreviewHonoursQuietHours(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	_, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	now := time.Now()
+	start, end := now.Add(-time.Hour).Format("15:04"), now.Add(time.Hour).Format("15:04")
+	if start == end {
+		t.Skip("degenerate window")
+	}
+	_, err := db.Exec(context.Background(), `UPDATE wifi_auto_channel_settings SET enabled=TRUE, acknowledged_by=$1, acknowledged_at=NOW(),
+		quiet_enabled=TRUE, quiet_start=$2, quiet_end=$3`, userID, start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := acRequest(a, "POST", "/api/wifi/auto-channel/preview", "", authUser{ID: userID, Role: "admin"}, a.previewAutoChannel)
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "Quiet hours") {
+		t.Fatalf("preview in quiet hours: %d %s", w.Code, w.Body)
+	}
+}
