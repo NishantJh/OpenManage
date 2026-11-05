@@ -42,11 +42,13 @@ func (in advisorInput) typeOf(client string) string {
 func typeQuality(in advisorInput, idx advisorIndex) ([]advisorTypeStat, []advisorSuggestion) {
 	stats := map[string]*advisorTypeStat{}
 	clients := map[string]map[string]bool{}
+	hourClients := map[string]map[string]bool{} // clients with connected-hour data
 	spans := map[string]*timeSpan{}
 	get := func(t string) *advisorTypeStat {
 		if stats[t] == nil {
 			stats[t] = &advisorTypeStat{Type: t}
 			clients[t] = map[string]bool{}
+			hourClients[t] = map[string]bool{}
 			spans[t] = &timeSpan{}
 		}
 		return stats[t]
@@ -59,6 +61,7 @@ func typeQuality(in advisorInput, idx advisorIndex) ([]advisorTypeStat, []adviso
 			}
 			st := get(t)
 			clients[t][client] = true
+			hourClients[t][client] = true
 			st.ConnectedHours++
 			if _, _, _, _, ok := stickyHour(byDev); ok {
 				st.StickyHours++
@@ -81,7 +84,7 @@ func typeQuality(in advisorInput, idx advisorIndex) ([]advisorTypeStat, []adviso
 		st.Roams += len(rs)
 		st.BackAndForth += countBounces(rs)
 	}
-	var out []advisorTypeStat
+	out := []advisorTypeStat{}
 	var sugg []advisorSuggestion
 	totalHours, totalSticky := 0, 0
 	for _, st := range stats {
@@ -101,7 +104,7 @@ func typeQuality(in advisorInput, idx advisorIndex) ([]advisorTypeStat, []adviso
 		out = append(out, *st)
 		// Compare with every other type together.
 		otherHours, otherSticky := totalHours-st.ConnectedHours, totalSticky-st.StickyHours
-		if st.Clients < advisorTypeMinClients || st.ConnectedHours < advisorTypeMinHours || otherHours < advisorTypeMinHours {
+		if len(hourClients[lt.Type]) < advisorTypeMinClients || st.ConnectedHours < advisorTypeMinHours || otherHours < advisorTypeMinHours {
 			continue
 		}
 		share, otherShare := float64(st.StickyHours)/float64(st.ConnectedHours), float64(otherSticky)/float64(otherHours)

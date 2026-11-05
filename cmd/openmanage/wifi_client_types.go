@@ -36,7 +36,7 @@ var clientTypeWords = []struct {
 
 // classifyClientType guesses a device's type from a name. Empty names are "other".
 func classifyClientType(name string) string {
-	n := strings.ToLower(strings.TrimSpace(name))
+	n := strings.NewReplacer(" ", "-", "_", "-").Replace(strings.ToLower(strings.TrimSpace(name)))
 	if n == "" {
 		return clientTypeOther
 	}

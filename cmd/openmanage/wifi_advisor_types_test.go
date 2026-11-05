@@ -7,7 +7,7 @@ func TestClassifyClientType(t *testing.T) {
 		"Dads-iPhone": clientTypePhone, "Galaxy-S23": clientTypePhone, "iPad-Air": clientTypeTablet,
 		"galaxy-tab-s8": clientTypeTablet, "MacBook-Pro": clientTypeLaptop, "DESKTOP-AB12": clientTypeLaptop,
 		"LivingRoom-TV": clientTypeTV, "Roku-Ultra": clientTypeTV, "shellyplug-1": clientTypeSmart,
-		"ESP_1A2B": clientTypeOther, "esp32-sensor": clientTypeSmart, "": clientTypeOther, "xyz": clientTypeOther,
+		"ESP_1A2B": clientTypeOther, "Galaxy Tab S9": clientTypeTablet, "esp32-sensor": clientTypeSmart, "": clientTypeOther, "xyz": clientTypeOther,
 	}
 	for name, want := range cases {
 		if got := classifyClientType(name); got != want {
@@ -71,5 +71,29 @@ func TestTypeQualityCountsRoamsAndBounces(t *testing.T) {
 	rep := analyzeAdvisor(in, advBase)
 	if len(rep.Types) != 1 || rep.Types[0].Roams != 2 || rep.Types[0].BackAndForth != 1 || rep.Types[0].Clients != 1 {
 		t.Fatalf("types: %+v", rep.Types)
+	}
+}
+
+func TestTypeQualityNeedsTwoClientsWithHours(t *testing.T) {
+	var hours []advisorHour
+	for h := 0; h < 12; h++ {
+		hours = append(hours, hourRow("l1", "ap1", h, -80, true), hourRow("l1", "ap2", h, -60, false))
+	}
+	for _, c := range []string{"p1", "p2"} {
+		for h := 0; h < 6; h++ {
+			hours = append(hours, hourRow(c, "ap1", h, -55, true), hourRow(c, "ap2", h, -70, false))
+		}
+	}
+	in := advInput(hours)
+	in.ClientTypes = map[string]string{"l1": clientTypeLaptop, "l2": clientTypeLaptop, "p1": clientTypePhone, "p2": clientTypePhone}
+	in.Roams = []advisorRoam{{ClientID: "l2", From: "ap1", To: "ap2", At: advBase}}
+	if got := findCode(analyzeAdvisor(in, advBase), "type_sticky"); len(got) != 0 {
+		t.Fatalf("one laptop with hours must not flag the type: %+v", got)
+	}
+}
+
+func TestTypesNeverNil(t *testing.T) {
+	if rep := analyzeAdvisor(advInput(nil), advBase); rep.Types == nil {
+		t.Fatal("types must serialize as [], not null")
 	}
 }
