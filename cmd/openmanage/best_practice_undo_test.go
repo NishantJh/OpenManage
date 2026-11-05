@@ -69,4 +69,16 @@ func TestLoadAppliedFixesHidesUndoneAndUndoRows(t *testing.T) {
 	if fixes, _ = a.loadAppliedFixes(ctx); len(fixes) != 0 {
 		t.Fatalf("undone fix still listed: %+v", fixes)
 	}
+	// A newer fix that was undone must not let the older fix reappear.
+	var newerID int64
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,fix_code,finished_at)
+		VALUES($1,'batch','','','applied',$2,$3,'{}','ntp_off',NOW()+interval '1 minute') RETURNING id`, deviceID, userID, items).Scan(&newerID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET undo_of=$2 WHERE id=$1`, undoID, newerID); err != nil {
+		t.Fatal(err)
+	}
+	if fixes, _ = a.loadAppliedFixes(ctx); len(fixes) != 0 {
+		t.Fatalf("older fix reappeared: %+v", fixes)
+	}
 }

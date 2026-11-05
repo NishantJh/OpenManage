@@ -27,13 +27,16 @@ type appliedFix struct {
 // loadAppliedFixes lists fixes applied in the window that have not been undone, newest
 // first, at most one per device and check code.
 func (a *app) loadAppliedFixes(ctx context.Context) ([]appliedFix, error) {
-	rows, err := a.db.Query(ctx, `SELECT DISTINCT ON (c.device_id, c.fix_code)
-			c.id, c.device_id::text, d.name, c.fix_code, c.finished_at, c.batch_changes
-		FROM config_changes c JOIN devices d ON d.id=c.device_id
-		WHERE c.fix_code IS NOT NULL AND c.undo_of IS NULL AND c.status='applied'
-		  AND c.finished_at > NOW() - make_interval(secs => $1)
-		  AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied'))
-		ORDER BY c.device_id, c.fix_code, c.finished_at DESC`, practiceUndoWindow.Seconds())
+	// Pick the latest fix per device and check first, then drop it if it was undone, so an
+	// older fix never reappears behind a newer one that was undone.
+	rows, err := a.db.Query(ctx, `SELECT l.id, l.device_id::text, l.name, l.fix_code, l.finished_at, l.batch_changes FROM (
+			SELECT DISTINCT ON (c.device_id, c.fix_code) c.id, c.device_id, d.name, c.fix_code, c.finished_at, c.batch_changes
+			FROM config_changes c JOIN devices d ON d.id=c.device_id
+			WHERE c.fix_code IS NOT NULL AND c.undo_of IS NULL AND c.status='applied'
+			ORDER BY c.device_id, c.fix_code, c.finished_at DESC, c.id DESC) l
+		WHERE l.finished_at > NOW() - make_interval(secs => $1)
+		  AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=l.id AND u.status IN ('applying','applied'))
+		ORDER BY l.finished_at DESC`, practiceUndoWindow.Seconds())
 	if err != nil {
 		return nil, err
 	}
