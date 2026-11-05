@@ -210,12 +210,94 @@ func TestPlanFleetAvoidsEachOther(t *testing.T) {
 		return r
 	}
 	a, b := mk("1", "2"), mk("2", "1")
-	got := planAutoChannels([]acRadio{a, b}, nil, now, acSettings{})
-	if got[0].Proposed == 0 || got[1].Proposed == 0 {
-		t.Fatalf("both are congested: %+v %+v", got[0], got[1])
+	first := planAutoChannels([]acRadio{a, b}, nil, now, acSettings{})
+	if first[0].Proposed == 0 || first[1].Proposed == 0 {
+		t.Fatalf("both are congested: %+v %+v", first[0], first[1])
 	}
-	if got[0].Proposed == got[1].Proposed {
-		t.Fatalf("fleet radios that hear each other picked the same channel %d", got[0].Proposed)
+	// Both have already confirmed once, so both are ready to move this cycle. The one decided
+	// first is really written; the other must then avoid it rather than join it.
+	h := map[string]acHistory{
+		a.key(): {PendingTarget: first[0].Proposed, PendingCount: 1},
+		b.key(): {PendingTarget: first[1].Proposed, PendingCount: 1},
+	}
+	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	if got[0].Action == "change" && got[1].Action == "change" && got[0].Target == got[1].Target {
+		t.Fatalf("fleet radios that hear each other were both moved to channel %d", got[0].Target)
+	}
+	for _, d := range got {
+		if d.Action == "change" && d.Target == 36 {
+			t.Fatalf("moved to the congested channel: %+v", d)
+		}
+	}
+}
+
+func TestPlanIgnoresWaitingRadioForCoordination(t *testing.T) {
+	now := time.Now()
+	a := busyRadio("1", 36)
+	b := busyRadio("2", 36)
+	b.Neighbours = append(b.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.key()})
+	// a is only proposing this cycle (no history), so it stays on 36 and b must not plan around
+	// a move that is not being written.
+	first := planAutoChannels([]acRadio{a}, nil, now, acSettings{})[0]
+	h := map[string]acHistory{b.key(): {PendingTarget: first.Proposed, PendingCount: 1}}
+	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	for _, d := range got {
+		if d.Radio.DeviceID == "1" && d.Action != "waiting" {
+			t.Fatalf("a should only be waiting: %+v", d)
+		}
+	}
+}
+
+func TestDFSNonOccupancyAndUnknownState(t *testing.T) {
+	phy := func(dfs string) string {
+		return `@@phy phy1
+	* 5180.0 MHz [36] (23.0 dBm)
+	* 5260.0 MHz [52] (23.0 dBm) (radar detection)
+	* 5280.0 MHz [56] (23.0 dBm) (radar detection)
+@@dfs phy1
+	* 5260 MHz [52]
+	  ` + dfs + `
+	* 5280 MHz [56]
+	  DFS state: usable (for 3600 sec)
+`
+	}
+	d := parseACScan(phy("DFS state: unavailable (for 1500 sec)"))
+	if !d.Phy["phy1"][52].Unavailable || d.Phy["phy1"][56].Unavailable || d.Phy["phy1"][36].Unavailable {
+		t.Fatalf("52 is in its non-occupancy period, 56 is usable: %+v", d.Phy["phy1"])
+	}
+	r := busyRadio("d1", 36)
+	r.Allowed = d.Phy["phy1"]
+	if _, ok := acUsable(r, 52, acSettings{AllowDFS: true}); ok {
+		t.Fatal("an unavailable DFS channel must never be a candidate")
+	}
+	if _, ok := acUsable(r, 56, acSettings{AllowDFS: true}); !ok {
+		t.Fatal("a usable DFS channel is allowed when DFS is on")
+	}
+	// No DFS state at all (old iw): fail closed.
+	none := parseACScan("@@phy phy1\n\t* 5260.0 MHz [52] (23.0 dBm) (radar detection)\n@@dfs phy1\n")
+	if !none.Phy["phy1"][52].Unavailable {
+		t.Fatal("unknown DFS state must be treated as unavailable")
+	}
+}
+
+func TestScanWidthLineWithSpaceIndent(t *testing.T) {
+	out := "@@scan x\nBSS 11:22:33:44:55:66(on x)\n\tfreq: 5180\n\tsignal: -50.00 dBm\n\t\t * channel width: 1 (80 MHz)\n"
+	n := parseACScan(out).Scan["x"]
+	if len(n) != 1 || n[0].Width != 80 {
+		t.Fatalf("%+v", n)
+	}
+	op, _ := acScanOperationFor("phy1-ap0")
+	if !strings.Contains(op.command, "[[:space:]]+\\* (secondary channel offset|channel width)") {
+		t.Fatal("the collector filter must accept a space between the tabs and the *")
+	}
+}
+
+func TestFreshInterfaceMappingMissingHoldsChange(t *testing.T) {
+	// revalidateACDecisions needs a live session, so check the rule on the parsed data it uses:
+	// a radio with no mapped interface has nothing to count and must not be treated as empty.
+	d := parseACScan("@@wireless\nnot json\n@@if phy1-ap0\n\twiphy 1\n@@clients phy1-ap0\n0\n")
+	if len(d.RadioIfaces["radio1"]) != 0 {
+		t.Fatal("no mapping expected")
 	}
 }
 

@@ -152,6 +152,9 @@ func (a *app) readACDevices(ctx context.Context, halt func() bool) ([]acDevice, 
 		devs = append(devs, d)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	sem := make(chan struct{}, acReadWorkers)
 	var wg sync.WaitGroup
 	for i := range devs {
@@ -384,6 +387,9 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 	fresh := parseACScan(res.Output)
 	var out []acDecision
 	for _, d := range keep {
+		if len(fresh.RadioIfaces[d.Radio.Radio]) == 0 {
+			continue // cannot tell which interfaces belong to the radio: hold the change back
+		}
 		clients := 0
 		for _, in := range fresh.RadioIfaces[d.Radio.Radio] {
 			if i := fresh.Ifaces[in]; i != nil {
@@ -731,7 +737,14 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_changes SET reverted_at=NOW() WHERE id=$1`, id)
-	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET last_changed_at=NOW(), pending_target=0, pending_count=0 WHERE device_id=$1 AND radio=$2`, deviceID, radio)
+	restored, convErr := strconv.Atoi(from)
+	var restoredCh any = restored
+	if convErr != nil {
+		restoredCh = nil // put back to "auto": the real channel shows after the next check
+	}
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET channel=$3, last_action='reverted', last_reason=$4, cost_now=NULL, cost_best=NULL,
+		last_changed_at=NOW(), pending_target=0, pending_count=0, checked_at=NOW() WHERE device_id=$1 AND radio=$2`,
+		deviceID, radio, restoredCh, "Put back to "+from+" by an administrator.")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reverted"})
 }
 

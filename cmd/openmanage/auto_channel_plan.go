@@ -26,7 +26,8 @@ const (
 
 // acChannel describes one channel a radio's regulatory domain allows.
 type acChannel struct {
-	DFS bool // radar detection required
+	DFS         bool // radar detection required
+	Unavailable bool // DFS channel in its non-occupancy period (or state unknown): never a candidate
 }
 
 // acNeighbour is one other network heard in a scan. SSIDs are deliberately not kept.
@@ -153,7 +154,7 @@ func acUsable(r acRadio, ch int, set acSettings) ([]int, bool) {
 	}
 	for _, c := range cov {
 		info, ok := r.Allowed[c]
-		if !ok || acWeather(c) {
+		if !ok || acWeather(c) || info.Unavailable {
 			return nil, false
 		}
 		if info.DFS && !set.AllowDFS {
@@ -272,10 +273,10 @@ func planAutoChannels(radios []acRadio, hist map[string]acHistory, now time.Time
 			}
 			d.Target = best
 			gate(d, hist[r.key()], now)
-			// Later radios see this radio on its new channel, but only when it is really
-			// going there (or confirming next cycle); a radio held back by cooldown or by
+			// Later radios see this radio on its new channel only when it is really being
+			// written this cycle; a radio that is waiting, cooling down or held back for
 			// connected devices stays where it is.
-			if d.Action == "change" || d.Action == "waiting" {
+			if d.Action == "change" {
 				chosen[r.key()] = d.Proposed
 			}
 		}

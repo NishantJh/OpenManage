@@ -24,7 +24,7 @@ Parsing is a pure function with fixture tests, so no device is needed to test it
 
 For each radio and each allowed candidate channel, a cost: the sum over foreign networks overlapping the candidate of a weight rising with signal (strong neighbour counts much more than a faint one), plus the measured busy percentage when it is known (current channel only, or visited channels). Lower is better.
 
-Fleet step: radios are decided one at a time, worst first. A channel already chosen for another fleet radio that this radio can hear (seen in its scan, or both APs hear the same clients) is added as a heavy neighbour. APs that cannot hear each other may reuse a channel. This reuses the "can hear each other" evidence already used by the advisor (`channelClashes`). Within one cycle at most the planned changes are applied, sequentially.
+Fleet step: radios are decided one at a time, worst first. A channel already chosen for another fleet radio that this radio can hear (seen in its scan, or both APs hear the same clients) is added as a heavy neighbour. APs that cannot hear each other may reuse a channel. This reuses the "can hear each other" evidence already used by the advisor (`channelClashes`). Within one cycle only radios that are actually being written count as moved for the radios decided after them; a radio that is still waiting to confirm, cooling down or held back stays where it is. Within one cycle at most the planned changes are applied, sequentially.
 
 ## Hysteresis (no flapping)
 
@@ -41,6 +41,7 @@ So the hourly check mostly does nothing. The thresholds are constants in one pla
 
 - Default: DFS channels are excluded. An admin tickbox "Allow DFS channels" (off) adds them.
 - When allowed: weather-radar channels (120 to 128) stay excluded; DFS channels flagged by the device as unavailable (recent radar, non-occupancy period) are never candidates; the preview and text warn that a move to a DFS channel makes the radio silent for the channel availability check (about 1 minute), longer than a normal change. A radio already on a DFS channel is never moved because of radar events, since hostapd handles those itself; we only re-evaluate it on the next normal cycle.
+- DFS state is read from `iw phy <phy> channels`: a channel the device reports as `unavailable` (radar non-occupancy period) is never a candidate, and when the state cannot be read at all every DFS channel is treated as unavailable (fail closed).
 - 6 GHz has no DFS. Preferred scanning channels (PSC) are favoured as tie-breakers because clients find them faster. Radios without a 6 GHz channel list from `iw phy info` are skipped.
 
 ## Client protection

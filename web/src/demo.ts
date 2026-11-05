@@ -16,6 +16,7 @@ const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
 ].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true}]}));
+let autoChannel:any={enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"};
 let floor:any={rooms:[{id:"r1",name:"Living room",x:0,y:0,w:6,h:4},{id:"r2",name:"Kitchen",x:6,y:0,w:4,h:4},{id:"r3",name:"Bedroom",x:0,y:4,w:5,h:4}],placements:[{device_id:"d2",x:3,y:2},{device_id:"d3",x:2.5,y:6}]};
 const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",router_address:"192.168.1.1",cidr:"192.168.1.0/24",pool_start:"192.168.1.100",pool_end:"192.168.1.249"}],
  addresses:[...devices.map((d,i)=>({ip:d.address,hostname:d.name,mac_hint:"…:0"+i+":cd",sources:["inventory"],seen_on:["d1"],last_seen:ago(1),subnet:"192.168.1.0/24",in_pool:false,fixed_ip:true})),
@@ -55,7 +56,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/radius")return [200,{enabled:false,listen_addr:"",dropped_packets:0,clients:[],certificate:null,server_address:""}];
  if(p==="/api/home-assistant")return [200,{enabled:false}];
  if(p==="/api/firmware/rollouts"||p==="/api/firmware/hardware-qualifications"||p==="/api/package-sources"||p==="/api/chat-destinations"||p==="/api/network-users"||p==="/api/wifi/roaming-profile/runs")return [200,[]];
- if(p==="/api/wifi/auto-channel")return [200,{settings:{enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"},radios:[],changes:[],paused:""}];
+ if(p==="/api/wifi/auto-channel"){if(method==="PUT"){autoChannel={...autoChannel,enabled:!!body?.enabled,allow_dfs:!!body?.allow_dfs,quiet_enabled:!!body?.quiet_enabled,quiet_start:body?.quiet_start??autoChannel.quiet_start,quiet_end:body?.quiet_end??autoChannel.quiet_end}}return [200,method==="PUT"?autoChannel:{settings:autoChannel,radios:[],changes:[],paused:""}]}
  if(p==="/api/wifi/room-stays")return [200,{from:ago(1440),to:now(),rooms:[{room_id:"r1",room_name:"Living room",entries:4,clients:3,seconds:18000},{room_id:"r3",room_name:"Bedroom",entries:2,clients:1,seconds:9000}],clients:[],timeline:[]}];
  if(method==="GET")return [200,{}];
  return [200,{ok:true,demo:true,error:undefined}];

@@ -22,7 +22,8 @@ var acInfoOperation = operation{
 		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
 		`echo "@@clients $i"; if c=$(iw dev "$i" station dump 2>/dev/null); then echo "$c" | grep -c '^Station '; else echo "?"; fi; done; ` +
 		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
-		`iw phy "$p" info 2>/dev/null | grep -E '^	+\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; done`,
+		`iw phy "$p" info 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; ` +
+		`echo "@@dfs $p"; iw phy "$p" channels 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]|DFS state:' | head -n 400; done`,
 }
 
 // acScanOperationFor builds the scan operation for one interface. The name must pass
@@ -36,7 +37,7 @@ func acScanOperationFor(iface string) (operation, bool) {
 		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
 			`if o=$(iw dev ` + iface + ` scan 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +
-			`grep -E '^BSS |^	freq: |^	signal: |^	+\* (secondary channel offset|channel width): ' | head -n 1800; ` +
+			`grep -E '^BSS |^	freq: |^	signal: |^[[:space:]]+\* (secondary channel offset|channel width): ' | head -n 1800; ` +
 			`else echo "@@scanfailed ` + iface + `"; fi`,
 	}, true
 }
@@ -56,6 +57,8 @@ type acScanData struct {
 	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
 	Scan        map[string][]acNeighbour
 	Phy         map[string]map[int]acChannel
+	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
+	dfsSeen     map[string]bool
 	Truncated   bool
 }
 
@@ -65,6 +68,8 @@ var (
 	acPhyLine   = regexp.MustCompile(`^\s+\* ([0-9.]+) MHz \[([0-9]+)\] \(([^)]*)\)(.*)$`)
 	acInfoChan  = regexp.MustCompile(`^\s*channel ([0-9]+) \(([0-9]+) MHz\), width: ([0-9]+) MHz`)
 	acWidthLine = regexp.MustCompile(`^\* channel width: ([0-9]+)( \()?`)
+	acDFSFreq   = regexp.MustCompile(`^\* [0-9.]+ MHz \[([0-9]+)\]`)
+	acDFSState  = regexp.MustCompile(`^DFS state: ([A-Za-z]+)`)
 	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
 )
 
@@ -90,12 +95,13 @@ func parseACScan(output string) acScanData {
 	d := acScanData{
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
 		Survey: map[string]map[int]float64{}, Scan: map[string][]acNeighbour{},
-		Phy: map[string]map[int]acChannel{},
+		Phy: map[string]map[int]acChannel{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
 	}
 	section, name := "", ""
 	var wireless strings.Builder
 	var cur *acIface
 	var scanBSS string
+	dfsCh := 0
 	var scanFreq int
 	var scanSig *float64
 	scanWidth := 20
@@ -154,6 +160,13 @@ func parseACScan(output string) acScanData {
 			if section == "if" {
 				cur = &acIface{Name: name, Clients: -1}
 				d.Ifaces[name] = cur
+			}
+			if section == "dfs" {
+				if !acIfaceName.MatchString(name) {
+					section = ""
+					continue
+				}
+				d.dfsState[name] = map[int]string{}
 			}
 			if section == "phy" {
 				if !acIfaceName.MatchString(name) {
@@ -243,6 +256,14 @@ func parseACScan(output string) acScanData {
 					scanSig = &v
 				}
 			}
+		case "dfs":
+			t := strings.TrimSpace(line)
+			if m := acDFSFreq.FindStringSubmatch(t); m != nil {
+				dfsCh, _ = strconv.Atoi(m[1])
+			} else if m := acDFSState.FindStringSubmatch(t); m != nil && dfsCh > 0 {
+				d.dfsState[name][dfsCh] = m[1]
+				d.dfsSeen[name] = true
+			}
 		case "phy":
 			if m := acPhyLine.FindStringSubmatch(line); m != nil {
 				freq, _ := strconv.ParseFloat(m[1], 64)
@@ -259,6 +280,17 @@ func parseACScan(output string) acScanData {
 	}
 	flush()
 	flushSurvey()
+	// A DFS channel is only usable when the device says so: one in its non-occupancy period
+	// after radar is "unavailable", and when the state cannot be read at all, DFS channels
+	// are treated as unavailable too.
+	for phy, chans := range d.Phy {
+		for ch, info := range chans {
+			if info.DFS && (!d.dfsSeen[phy] || d.dfsState[phy][ch] == "unavailable") {
+				info.Unavailable = true
+				chans[ch] = info
+			}
+		}
+	}
 	var ubus map[string]struct {
 		Interfaces []struct {
 			Ifname string `json:"ifname"`
