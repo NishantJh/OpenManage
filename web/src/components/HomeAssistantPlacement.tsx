@@ -15,9 +15,9 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
  const [s,setS]=useState<HAPlacement|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(""),[notice,setNotice]=useState("");
  const [form,setForm]=useState({enabled:false,url:"",ca_pem:"",token:"",clear:false});
  function fill(v:HAPlacement){setS(v);setForm({enabled:v.enabled,url:v.url,ca_pem:v.ca_pem,token:"",clear:false})}
- async function run(key:string,fn:()=>Promise<HAPlacement>,ok:string,fallback:string){
+ async function run(key:string,fn:()=>Promise<HAPlacement>,ok:string,fallback:string,keepDraft=false){
   setBusy(key);setError("");setNotice("");
-  try{fill(await fn());if(ok)setNotice(ok);onChanged()}catch(e){setError(e instanceof Error?e.message:fallback);setForm(f=>({...f,token:""}))}finally{setBusy("")}
+  try{const v=await fn();if(keepDraft)setS(v);else fill(v);if(ok)setNotice(ok);onChanged()}catch(e){setError(e instanceof Error?e.message:fallback);if(!keepDraft)setForm(f=>({...f,token:""}))}finally{setBusy("")}
  }
  useEffect(()=>{void run("load",()=>apiJSON<HAPlacement>(path,"GET",undefined,"Could not load the Home Assistant placement settings"),"","Could not load the Home Assistant placement settings")},[]);
  function save(e:FormEvent){
@@ -27,8 +27,8 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   void run("save",()=>apiJSON<HAPlacement>(path,"PUT",body,"Could not save the settings"),"Saved.","Could not save the settings");
  }
  const sync=()=>void run("sync",()=>apiJSON<HAPlacement>(path+"/sync","POST",{},"Could not read Home Assistant"),"","Could not read Home Assistant");
- const mapArea=(id:string,room:string)=>void run("area",()=>apiJSON<HAPlacement>(path+"/areas/"+encodeURIComponent(id),"PUT",{room_id:room},"Could not save the mapping"),"","Could not save the mapping");
- const exclude=(id:string,excluded:boolean)=>void run("anchor",()=>apiJSON<HAPlacement>(path+"/anchors/"+id,"PUT",{excluded},"Could not save the change"),"","Could not save the change");
+ const mapArea=(id:string,room:string)=>void run("area",()=>apiJSON<HAPlacement>(path+"/areas/"+encodeURIComponent(id),"PUT",{room_id:room},"Could not save the mapping"),"","Could not save the mapping",true);
+ const exclude=(id:string,excluded:boolean)=>void run("anchor",()=>apiJSON<HAPlacement>(path+"/anchors/"+id,"PUT",{excluded},"Could not save the change"),"","Could not save the change",true);
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  const areaName=new Map((s?.areas??[]).map(a=>[a.area_id,a.name]));
  return <form className="table-card" onSubmit={save}>

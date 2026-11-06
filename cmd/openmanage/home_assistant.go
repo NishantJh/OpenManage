@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	pem2 "encoding/pem"
 	"errors"
 	"log"
 	"net"
@@ -171,7 +172,22 @@ func validCAPEM(pem string) bool {
 	if pem == "" {
 		return true
 	}
-	return len(pem) <= haCAMaxBytes && x509.NewCertPool().AppendCertsFromPEM([]byte(pem))
+	if len(pem) > haCAMaxBytes || strings.Contains(pem, "PRIVATE KEY") || !x509.NewCertPool().AppendCertsFromPEM([]byte(pem)) {
+		return false
+	}
+	// Only certificates: the stored text is shown back to administrators, so a private key pasted
+	// next to the certificate must not be accepted.
+	rest := []byte(pem)
+	for {
+		var block *pem2.Block
+		block, rest = pem2.Decode(rest)
+		if block == nil {
+			return true
+		}
+		if block.Type != "CERTIFICATE" {
+			return false
+		}
+	}
 }
 
 // ---- Topics and payloads ----

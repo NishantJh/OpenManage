@@ -119,6 +119,9 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 		return reg, errors.New("could not connect to Home Assistant (address, port, certificate)")
 	}
 	defer conn.Close()
+	// DialContext no longer watches ctx once connected: close the socket so a cancelled read stops.
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	conn.SetReadLimit(haAPIReadLimit)
 	_ = conn.SetReadDeadline(time.Now().Add(haAPITimeout))
 	_ = conn.SetWriteDeadline(time.Now().Add(haAPITimeout))
@@ -431,7 +434,11 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 			continue
 		}
 		raw, _ := json.Marshal(signals)
-		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_room_samples(room_id,room_name,signals,anchor_key) VALUES($1,$2,$3,$4)
+		// The state is checked again in the same statement: an administrator may have excluded the
+		// anchor, unmapped its area or turned the feature off since the targets were read.
+		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_room_samples(room_id,room_name,signals,anchor_key)
+			SELECT $1,$2,$3,n.mac_key FROM ha_anchors n JOIN ha_areas ar USING (area_id) CROSS JOIN ha_api_settings st
+			WHERE n.mac_key=$4 AND NOT n.excluded AND ar.room_id=$1 AND st.enabled
 			ON CONFLICT (anchor_key) WHERE anchor_key IS NOT NULL DO UPDATE
 			SET room_id=EXCLUDED.room_id, room_name=EXCLUDED.room_name, signals=EXCLUDED.signals, created_at=NOW()
 			WHERE wifi_room_samples.created_at < NOW() - $5::int * INTERVAL '1 second' OR wifi_room_samples.room_id <> EXCLUDED.room_id`,
