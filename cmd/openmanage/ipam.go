@@ -29,9 +29,10 @@ const (
 	ipamSourceReservation = "reservation"
 	ipamSourceNeighbour   = "neighbour"
 	ipamSourceManaged     = "managed_device"
+	ipamSourceNote        = "note" // only a label or note exists for this address (phase I4)
 )
 
-var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged}
+var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged, ipamSourceNote}
 
 // ipamSubnet is one static IPv4 network on a router, with its DHCP pool when it has one.
 type ipamSubnet struct {
@@ -308,6 +309,7 @@ type ipamInputs struct {
 	Routers      []ipamRouterInput // devices marked as DHCP host
 	Observations []ipamObsInput
 	Managed      []ipamManagedInput
+	Notes        map[string]ipamNoteRequest // label and note by canonical address (phase I4)
 }
 
 type ipamAddress struct {
@@ -320,6 +322,8 @@ type ipamAddress struct {
 	LastSeen *time.Time `json:"last_seen"`
 	Subnet   string     `json:"subnet"`
 	InPool   bool       `json:"in_pool"`
+	Label    string     `json:"label,omitempty"` // I4, visible to every role
+	Note     string     `json:"note,omitempty"`
 	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
 	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
 	// sent to administrators only, who may change reservations (phase I3).
@@ -466,6 +470,13 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 	}
 
+	for ip, n := range in.Notes {
+		if r := row(ip); r != nil {
+			r.sources[ipamSourceNote] = true
+			r.Label, r.Note = n.Label, n.Note
+		}
+	}
+
 	sort.SliceStable(v.Subnets, func(i, j int) bool {
 		a, _ := ip4Uint(v.Subnets[i].network.IP)
 		b, _ := ip4Uint(v.Subnets[j].network.IP)
@@ -595,6 +606,11 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	if err != nil {
 		return in, http.StatusServiceUnavailable, "server encryption key is not configured"
 	}
+	notes, nerr := a.loadIPAMNotes(ctx)
+	if nerr != nil {
+		return in, http.StatusInternalServerError, "could not load notes"
+	}
+	in.Notes = notes
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
 		FROM devices d
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots

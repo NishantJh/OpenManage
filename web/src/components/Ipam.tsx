@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamFree, IpamPlan, IpamView, Role } from "../types";
@@ -6,7 +6,7 @@ import IpamAutoRules from "./IpamAuto";
 import IpamPlanPanel from "./IpamPlan";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
-const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device"};
+const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device",note:"Note only"};
 
 const severityLabel:Record<string,string>={problem:"Problem",warning:"Warning",note:"Note"};
 
@@ -17,6 +17,7 @@ function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())
 export default function Ipam({role}:{role:Role}){
  const [view,setView]=useState<IpamView|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[query,setQuery]=useState("");
  const [draft,setDraft]=useState<ReservationDraft|null>(null),[plan,setPlan]=useState<IpamPlan|null>(null),[tagError,setTagError]=useState("");
+ const [noteEdit,setNoteEdit]=useState<{ip:string;label:string;note:string;isNew?:boolean}|null>(null),[noteBusy,setNoteBusy]=useState(false),[noteError,setNoteError]=useState("");
  const formRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(draft)formRef.current?.scrollIntoView?.({behavior:"smooth",block:"center"})},[draft?.op,draft?.fromIP,draft?.targetIP]);
  const isAdmin=role==="admin";
@@ -30,6 +31,13 @@ export default function Ipam({role}:{role:Role}){
   finally{setLoading(false)}
  }
  useEffect(()=>{void load()},[]);
+ async function saveNote(){
+  if(!noteEdit)return;
+  setNoteBusy(true);setNoteError("");
+  try{await apiJSON("/api/ipam/notes/"+noteEdit.ip,"PUT",{label:noteEdit.label,note:noteEdit.note},"Could not save the note");setNoteEdit(null);await load()}
+  catch(e){setNoteError(e instanceof Error?e.message:"Could not save the note")}
+  finally{setNoteBusy(false)}
+ }
  const roleOf=(ip:string)=>plan?.tagged.find(t=>t.ip===ip)?.role??"";
  const roleNames=(deviceID:string)=>[...new Set((plan?.roles??[]).filter(r=>r.device_id===deviceID).map(r=>r.name))];
  async function setRole(a:IpamAddress,role:string){
@@ -51,7 +59,15 @@ export default function Ipam({role}:{role:Role}){
  const reservable=(a:IpamAddress)=>isAdmin&&routers.length>0&&!a.reservation_device_id&&(a.sources.includes("lease")||a.sources.includes("neighbour"));
  const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
- const rows=useMemo(()=>(view?.addresses??[]).filter(a=>!q||[a.ip,a.hostname,a.subnet,...(a.mac_hints??[a.mac_hint]),...a.seen_on,...a.sources.map(s=>sourceLabel[s]??s)].join(" ").toLowerCase().includes(q)),[view,q]);
+ const rows=useMemo(()=>(view?.addresses??[]).filter(a=>!q||[a.ip,a.hostname,a.label??"",a.note??"",a.subnet,...(a.mac_hints??[a.mac_hint]),...a.seen_on,...a.sources.map(s=>sourceLabel[s]??s)].join(" ").toLowerCase().includes(q)),[view,q]);
+ const noteEditor=noteEdit&&<div className="ipam-note-edit" style={{display:"grid",gap:8,maxWidth:520}}>
+  {noteEdit.isNew&&<input aria-label="IPv4 address" placeholder="IPv4 address, e.g. 192.168.1.50" value={noteEdit.ip} disabled={noteBusy} onChange={e=>setNoteEdit({...noteEdit,ip:e.target.value.trim()})}/>}
+  <input aria-label="Label" placeholder="Label (up to 60 characters)" maxLength={60} value={noteEdit.label} disabled={noteBusy} onChange={e=>setNoteEdit({...noteEdit,label:e.target.value})}/>
+  <textarea aria-label="Note" placeholder="Note (up to 500 characters)" maxLength={500} rows={3} value={noteEdit.note} disabled={noteBusy} onChange={e=>setNoteEdit({...noteEdit,note:e.target.value})}/>
+  <div className="muted">Kept in OpenManage only. Nothing is written to a device. Clear both to remove.</div>
+  {noteError&&<div className="error">{noteError}</div>}
+  <div><button onClick={()=>void saveNote()} disabled={noteBusy||(noteEdit.isNew&&!noteEdit.ip)}>Save note</button> <button className="secondary" onClick={()=>setNoteEdit(null)} disabled={noteBusy}>Cancel</button></div>
+ </div>;
  return <div className="ipam">
   {error&&<div className="error">{error}</div>}
   {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
@@ -78,10 +94,12 @@ export default function Ipam({role}:{role:Role}){
    {view?.subnets.map(s=><tr key={s.device_id+s.interface+s.cidr}><td>{s.device_name}</td><td>{s.interface}</td><td><code>{s.cidr}</code></td><td><code>{s.router_address}</code></td><td>{s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>}</td></tr>)}
    {view&&view.subnets.length===0&&!loading&&<tr><td colSpan={5} className="muted">No subnets found yet.</td></tr>}
   </tbody></table></div>
+  {isAdmin&&<div style={{margin:"12px 0"}}>{noteEdit?.isNew?noteEditor:<button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</button>}</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Addresses</h2><p>Each address and which sources know about it. MACs are partly hidden.</p></div>
    <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>HOSTNAME</th><th>MAC</th><th>SOURCES</th><th>SEEN ON</th><th>LAST SEEN</th><th>SUBNET</th><th>POOL</th>{isAdmin&&<th>ROLE</th>}{isAdmin&&<th>ACTIONS</th>}</tr></thead><tbody>
-   {rows.map(a=><tr key={a.ip}><td><code>{a.ip}</code>{a.fixed_ip&&<span className="ipam-source" title="Seen on the network without a lease or reservation. This is a guess.">Fixed address</span>}</td><td>{a.hostname||<span className="muted">–</span>}</td>
+  <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>HOSTNAME</th><th>LABEL / NOTE</th><th>MAC</th><th>SOURCES</th><th>SEEN ON</th><th>LAST SEEN</th><th>SUBNET</th><th>POOL</th>{isAdmin&&<th>ROLE</th>}{isAdmin&&<th>ACTIONS</th>}</tr></thead><tbody>
+   {rows.map(a=><Fragment key={a.ip}><tr><td><code>{a.ip}</code>{a.fixed_ip&&<span className="ipam-source" title="Seen on the network without a lease or reservation. This is a guess.">Fixed address</span>}</td><td>{a.hostname||<span className="muted">–</span>}</td>
+    <td>{a.label&&<strong>{a.label}</strong>}{a.note&&<div className="muted" style={{whiteSpace:"pre-wrap"}}>{a.note}</div>}{!a.label&&!a.note&&<span className="muted">–</span>}</td>
     <td>{(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><div key={i}><code>{h}</code></div>)}</td>
     <td>{a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</td>
     <td>{a.seen_on.join(", ")||<span className="muted">–</span>}</td>
@@ -89,9 +107,10 @@ export default function Ipam({role}:{role:Role}){
     <td>{a.subnet?<code>{a.subnet}</code>:<span className="muted">–</span>}</td>
     <td>{a.in_pool?"In DHCP pool":""}</td>
     {isAdmin&&<td>{(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<select aria-label={"Role for "+a.ip} value={roleOf(a.ip)} onChange={e=>void setRole(a,e.target.value)}><option value="">No role</option>{roleNames(routerFor(a)).map(n=><option key={n} value={n}>{n}</option>)}</select>:<span className="muted">{roleOf(a.ip)||"–"}</span>}</td>}
-    {isAdmin&&<td>{reservable(a)&&<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
-     {a.reservation_device_id&&<><button className="secondary" onClick={()=>setDraft({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Edit reservation</button> <button className="secondary" onClick={()=>setDraft({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}>Remove reservation</button></>}</td>}</tr>)}
-   {view&&rows.length===0&&!loading&&<tr><td colSpan={isAdmin?10:8} className="muted">{view.addresses.length?"No addresses match the filter.":"No addresses known yet."}</td></tr>}
+    {isAdmin&&<td><button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}}>{a.label||a.note?"Edit note":"Add note"}</button> {reservable(a)&&<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
+     {a.reservation_device_id&&<><button className="secondary" onClick={()=>setDraft({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Edit reservation</button> <button className="secondary" onClick={()=>setDraft({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}>Remove reservation</button></>}</td>}</tr>
+    {noteEdit&&!noteEdit.isNew&&noteEdit.ip===a.ip&&<tr><td colSpan={isAdmin?11:9}>{noteEditor}</td></tr>}</Fragment>)}
+   {view&&rows.length===0&&!loading&&<tr><td colSpan={isAdmin?11:9} className="muted">{view.addresses.length?"No addresses match the filter.":"No addresses known yet."}</td></tr>}
   </tbody></table></div>
  </div>;
 }

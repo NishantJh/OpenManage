@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
-| 3 | IP addresses (IPAM) | 11 | I1-I3b, I5 Ask built | I4 notes (#250), I5 Auto mode |
+| 3 | IP addresses (IPAM) | 11 | I1-I5 Ask built | I5 Auto mode |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
@@ -85,11 +85,10 @@ Rollout safety invariants: see [docs/agent-details.md](docs/agent-details.md). C
 
 Small address manager. DHCP and DNS stay where they are. Reads leases, static hosts, DNS and ARP; writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP (each subnet attributed to its server; others read-only). Details: [docs/ipam.md](docs/ipam.md).
 
-Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (reservation_in_pool dropped, fixed_ip_in_pool now a note); I2 and I2b conflicts and fixed-IP detection; I3 reservation add/edit/remove via Section 3 workflow; I3b opt-in automatic conflict rule per router (off by default, rate-limited, notified, audited, undoable).
+Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (reservation_in_pool dropped, fixed_ip_in_pool now a note); I2 and I2b conflicts and fixed-IP detection; I3 reservation add/edit/remove via Section 3 workflow; I3b opt-in automatic conflict rule per router (off by default, rate-limited, notified, audited, undoable); I4 label and note per address (admin edit, audited, no device writes).
 
 Open:
 
-- [ ] I4: notes and labels per address, audited, no device writes.
 - [x] I5 Ask mode: ranges by role, devices tagged with a role, next free address proposed as a reservation (review through the I3 form). Never re-addresses a connected device without the per-change opt-in.
 - [ ] I5 Auto mode and role suggestion from hostname/vendor.
 

@@ -153,7 +153,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 				Message:  ip + " is claimed by more than one device address (MAC).",
 				MACHints: maskedSorted(r.macs), num: r.num})
 		}
-		if haveSubnets && r.Subnet == "" {
+		if haveSubnets && r.Subnet == "" && !noteOnly(r.Sources) {
 			out = append(out, ipamConflict{Kind: conflictOutsideSubnets, IP: ip, Severity: severityNote,
 				Message: ip + " is outside every known subnet.", num: r.num})
 		}
@@ -275,6 +275,9 @@ func ipamFreeAddress(v ipamView, cidr, from, to string) (ip, reason, errMsg stri
 		}
 	}
 	for _, a := range v.Addresses {
+		if noteOnly(a.Sources) {
+			continue
+		}
 		if x, ok := ip4Uint(net.ParseIP(a.IP)); ok {
 			used[x] = true
 		}

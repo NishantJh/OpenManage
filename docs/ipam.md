@@ -1,4 +1,4 @@
-# Addresses (IPAM, phases I1, I2, I2b, I3, I3b, I5)
+# Addresses (IPAM, phases I1, I2, I2b, I3, I3b, I4, I5)
 
 The Addresses page (Devices section, `GET /api/ipam`) lists subnets and IPv4 addresses, says which source knows each one, flags conflicts and can suggest a free address. Viewing only reads: nothing is written to a device or to the database, no device is contacted by the request, and no audit event is recorded for a view. Administrators can also add, edit and remove DHCP reservations (see Reservations, phase I3). An administrator can also switch on an opt-in automatic conflict rule per router (see Automatic conflict rule, phase I3b). Roadmap and later phases: plan.md Section 11.
 
@@ -87,6 +87,14 @@ Off by default and set per router (a device marked as DHCP host), by administrat
 
 **Not covered.** The fake-router tests prove the sequencing, the safety checks and the undo. The pool `uci set` and the automatic path have not been run against a real device or the lab. The fixed-address heuristic can misjudge a quiet or recently expired client; that is why two sightings, a fresh lease read and the no-impact rule gate every write.
 
+## Labels and notes (I4)
+
+Administrators can attach a label (up to 60 characters) and a note (up to 500, newlines allowed) to any IPv4 address from the Addresses page ("Add note" / "Edit note" on a row, or "Add note to an address" for an address not in the list). `PUT /api/ipam/notes/{ip}` saves them; clearing both removes the entry. Text is stored in `ipam_notes` (migration 047) and shown to every role that can view addresses, so keep secrets out of notes. Note-only rows are ignored by conflict checks and the free-address hint. An address with only a note, and no lease, reservation, neighbour or managed device, appears as a row with source "Note only", which lets the user mark deviceless or spare addresses. Notes are keyed by address, not by device: if the device at an address changes, the note stays. The filter box also searches labels and notes. Nothing is read from or written to a device, and notes do not feed conflict detection or the free-address hint.
+
+Audit events `ipam.note.update` and `ipam.note.delete` carry the address and whether a label and a note are set, never the text.
+
+**Migration 047 (compatibility and rollback).** One additive, re-runnable table (`CREATE TABLE IF NOT EXISTS ipam_notes`). An older app ignores it and shows no notes. Rolling back needs no schema change; dropping the table loses only the notes.
+
 ## Address plan, Ask mode (I5)
 
 An administrator names address ranges per DHCP host ("servers" .21-.50) and tags live clients with a role (Role column of the address list). For each tagged client without a reservation, OpenManage proposes an address; **Review reservation** opens the normal I3 form, which previews, asks for the client-impact tickbox when the device would move, applies with rollback and audits. Nothing is written to a device by the plan, and Auto mode is not built yet (later phase).
@@ -99,4 +107,4 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 
 ## Non-goals in this phase
 
-No notes (I4), no automatic change outside the opt-in rule above or the plan's review step outside the opt-in rule above, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
+No automatic change outside the opt-in rule above or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
