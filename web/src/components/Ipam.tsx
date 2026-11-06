@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
-import type { IpamAddress, IpamFree, IpamView, Role } from "../types";
+import type { IpamAddress, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
+import IpamPlanPanel from "./IpamPlan";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
 const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device"};
@@ -15,7 +16,7 @@ function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())
 // neighbour tables seen by the last client poll. Nothing here changes a device.
 export default function Ipam({role}:{role:Role}){
  const [view,setView]=useState<IpamView|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[query,setQuery]=useState("");
- const [draft,setDraft]=useState<ReservationDraft|null>(null);
+ const [draft,setDraft]=useState<ReservationDraft|null>(null),[plan,setPlan]=useState<IpamPlan|null>(null),[tagError,setTagError]=useState("");
  const formRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(draft)formRef.current?.scrollIntoView?.({behavior:"smooth",block:"center"})},[draft?.op,draft?.fromIP,draft?.targetIP]);
  const isAdmin=role==="admin";
@@ -24,11 +25,18 @@ export default function Ipam({role}:{role:Role}){
  const [freeSubnet,setFreeSubnet]=useState(""),[freeFrom,setFreeFrom]=useState(""),[freeTo,setFreeTo]=useState(""),[free,setFree]=useState<IpamFree|null>(null),[freeError,setFreeError]=useState(""),[freeBusy,setFreeBusy]=useState(false);
  async function load(){
   setLoading(true);setError("");
-  try{setView(await apiJSON<IpamView>("/api/ipam","GET",undefined,"Could not load addresses"))}
+  try{setView(await apiJSON<IpamView>("/api/ipam","GET",undefined,"Could not load addresses"));setPlan(await apiJSON<IpamPlan>("/api/ipam/plan","GET",undefined,"Could not load the address plan"))}
   catch(e){setError(e instanceof Error?e.message:"Could not load addresses")}
   finally{setLoading(false)}
  }
  useEffect(()=>{void load()},[]);
+ const roleOf=(ip:string)=>plan?.tagged.find(t=>t.ip===ip)?.role??"";
+ const roleNames=(deviceID:string)=>[...new Set((plan?.roles??[]).filter(r=>r.device_id===deviceID).map(r=>r.name))];
+ async function setRole(a:IpamAddress,role:string){
+  setTagError("");
+  try{await apiJSON(`/api/devices/${routerFor(a)}/ipam-plan/tags`,"PUT",{ip:a.ip,role},"Could not tag the device");setPlan(await apiJSON<IpamPlan>("/api/ipam/plan","GET",undefined,"Could not load the address plan"))}
+  catch(e){setTagError(e instanceof Error?e.message:"Could not tag the device")}
+ }
  async function suggest(){
   const cidr=freeSubnet||view?.subnets[0]?.cidr||"";
   if(!cidr)return;
@@ -47,6 +55,7 @@ export default function Ipam({role}:{role:Role}){
  return <div className="ipam">
   {error&&<div className="error">{error}</div>}
   {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
+  {tagError&&<div className="error">{tagError}</div>}
   <div className="section-head"><div><h2>Conflicts</h2><p>Checked from the saved snapshot and the last client poll. Nothing is changed automatically.</p></div></div>
   <div className="ipam-conflicts">
    {view&&view.conflicts.length===0&&!loading&&<div className="muted">No conflicts found.</div>}
@@ -63,6 +72,7 @@ export default function Ipam({role}:{role:Role}){
   {freeError&&<div className="error">{freeError}</div>}
   {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. Suggestion only, nothing is reserved.</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
   {isAdmin&&routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
+  <IpamPlanPanel plan={plan} routers={routers} addresses={view?.addresses??[]} isAdmin={isAdmin} onDraft={setDraft} onChanged={()=>void load()}/>
   <div className="section-head" style={{marginTop:24}}><div><h2>Subnets</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>INTERFACE</th><th>NETWORK</th><th>ROUTER ADDRESS</th><th>DHCP POOL</th></tr></thead><tbody>
    {view?.subnets.map(s=><tr key={s.device_id+s.interface+s.cidr}><td>{s.device_name}</td><td>{s.interface}</td><td><code>{s.cidr}</code></td><td><code>{s.router_address}</code></td><td>{s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>}</td></tr>)}
@@ -70,7 +80,7 @@ export default function Ipam({role}:{role:Role}){
   </tbody></table></div>
   <div className="section-head" style={{marginTop:24}}><div><h2>Addresses</h2><p>Each address and which sources know about it. MACs are partly hidden.</p></div>
    <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>HOSTNAME</th><th>MAC</th><th>SOURCES</th><th>SEEN ON</th><th>LAST SEEN</th><th>SUBNET</th><th>POOL</th>{isAdmin&&<th>ACTIONS</th>}</tr></thead><tbody>
+  <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>HOSTNAME</th><th>MAC</th><th>SOURCES</th><th>SEEN ON</th><th>LAST SEEN</th><th>SUBNET</th><th>POOL</th>{isAdmin&&<th>ROLE</th>}{isAdmin&&<th>ACTIONS</th>}</tr></thead><tbody>
    {rows.map(a=><tr key={a.ip}><td><code>{a.ip}</code>{a.fixed_ip&&<span className="ipam-source" title="Seen on the network without a lease or reservation. This is a guess.">Fixed address</span>}</td><td>{a.hostname||<span className="muted">–</span>}</td>
     <td>{(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><div key={i}><code>{h}</code></div>)}</td>
     <td>{a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</td>
@@ -78,9 +88,10 @@ export default function Ipam({role}:{role:Role}){
     <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?ago(a.last_seen):<span className="muted">not seen live</span>}</td>
     <td>{a.subnet?<code>{a.subnet}</code>:<span className="muted">–</span>}</td>
     <td>{a.in_pool?"In DHCP pool":""}</td>
+    {isAdmin&&<td>{(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<select aria-label={"Role for "+a.ip} value={roleOf(a.ip)} onChange={e=>void setRole(a,e.target.value)}><option value="">No role</option>{roleNames(routerFor(a)).map(n=><option key={n} value={n}>{n}</option>)}</select>:<span className="muted">{roleOf(a.ip)||"–"}</span>}</td>}
     {isAdmin&&<td>{reservable(a)&&<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
      {a.reservation_device_id&&<><button className="secondary" onClick={()=>setDraft({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Edit reservation</button> <button className="secondary" onClick={()=>setDraft({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}>Remove reservation</button></>}</td>}</tr>)}
-   {view&&rows.length===0&&!loading&&<tr><td colSpan={isAdmin?9:8} className="muted">{view.addresses.length?"No addresses match the filter.":"No addresses known yet."}</td></tr>}
+   {view&&rows.length===0&&!loading&&<tr><td colSpan={isAdmin?10:8} className="muted">{view.addresses.length?"No addresses match the filter.":"No addresses known yet."}</td></tr>}
   </tbody></table></div>
  </div>;
 }

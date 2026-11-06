@@ -29,8 +29,9 @@ import (
 const (
 	clientPollMin         = 60
 	clientPollMax         = 600
-	clientVisibleFor      = 24 * time.Hour      // dots disappear after this
-	clientEventRetention  = 30 * 24 * time.Hour // roaming history
+	clientVisibleFor      = 24 * time.Hour // dots disappear after this
+	minRoamHistoryDays    = 1              // roaming history, days; default 30 set by the migration
+	maxRoamHistoryDays    = 365
 	clientLabelLimit      = 60
 	clientBodyLimit       = 4 * 1024
 	clientMaxInterfaces   = 16
@@ -601,14 +602,14 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 	return tx.Commit(ctx)
 }
 
-// pruneWifiClients enforces the 24 hour rule for the map and the 30 day history.
+// pruneWifiClients enforces the 24 hour rule for the map and the configurable roam history.
 // Labelled clients keep their name but lose their location.
 func (a *app) pruneWifiClients(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_state WHERE last_seen < NOW() - INTERVAL '24 hours'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_signals WHERE observed_at < NOW() - INTERVAL '24 hours'`)
-	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_events WHERE at < NOW() - INTERVAL '30 days'`)
+	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_client_events WHERE at < NOW() - (SELECT roam_history_days FROM monitoring_settings WHERE id=TRUE) * INTERVAL '1 day'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_signal_hourly WHERE hour < NOW() - INTERVAL '30 days'`)
 	_, _ = a.db.Exec(ctx, pruneRoomStaysSQL())
 	_, _ = a.db.Exec(ctx, `DELETE FROM wifi_clients c WHERE c.label='' AND c.last_seen < NOW() - INTERVAL '30 days'

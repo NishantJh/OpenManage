@@ -184,6 +184,8 @@ type asuBuildResult struct {
 	QueuePosition int        `json:"queue_position"`
 	BinDir        string     `json:"bin_dir"`
 	Images        []asuImage `json:"images"`
+	// Manifest maps each package in the finished image to its version.
+	Manifest map[string]string `json:"manifest"`
 }
 
 // pickSysupgradeImage chooses the image to flash: the sysupgrade image, preferring
@@ -533,6 +535,28 @@ func (j *upgradeJob) run(ctx context.Context) {
 	if err != nil {
 		fail(err.Error())
 		return
+	}
+	// The plan says what was asked for; the build's manifest says what the image has.
+	imageBlockers, imageWarnings := checkBuiltImage(manifest, plan, built.Manifest)
+	if len(imageBlockers) > 0 {
+		fail(strings.Join(imageBlockers, " "))
+		return
+	}
+	if len(imageWarnings) > 0 {
+		if j.rolloutID > 0 {
+			fail(strings.Join(imageWarnings, " "))
+			return
+		}
+		plan.Warnings = append(plan.Warnings, imageWarnings...)
+		// A plan that lost these warnings would let the flash go ahead unseen.
+		encoded, marshalErr := json.Marshal(plan)
+		if marshalErr == nil {
+			_, marshalErr = a.db.Exec(ctx, `UPDATE firmware_upgrades SET plan=$2 WHERE id=$1`, j.id, encoded)
+		}
+		if marshalErr != nil {
+			fail("could not record the package changes the image would make")
+			return
+		}
 	}
 
 	j.setStep(ctx, "waiting for a download slot")

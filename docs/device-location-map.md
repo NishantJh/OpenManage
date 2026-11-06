@@ -113,8 +113,10 @@ Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any s
 - Sticky clients: connected AP median below -75 dBm while another AP is 10 dB or more stronger, in 3+ hours (setting: 802.11v / usteer steering, or slightly lower power).
 - Weak coverage: the strongest AP of a place (its floor plan room, else the AP) is below -75 dBm in 90% or more of at least 6 client-hours (physical, informational).
 - AP overlap: both APs above -67 dBm and within 6 dB in half or more of at least 10 shared client-hours (setting: lower power on one).
-- Ping-pong: A to B and back to A within 15 minutes, 3+ times for a pair; roam counts for the pair are in the evidence (setting: check 802.11k/v, usteer threshold). Grouping by device type is not done: the data has no device type.
+- Ping-pong: A to B and back to A within 15 minutes, 3+ times for a pair; roam counts for the pair are in the evidence (setting: check 802.11k/v, usteer threshold). Per-type grouping is below.
 - Channels: two APs on the same band with the same channel (5/6 GHz) or channels fewer than 5 apart (2.4 GHz), from snapshots; automatic channels are skipped. A warning when the pair also hears common clients, otherwise a note, since distant APs may reuse a channel.
+
+- Device type (R5 gap): `wifi_client_types.go` guesses phone, tablet, laptop, TV/streamer, smart home or other from the device's label, else its DHCP hostname (word list, nothing stored, no vendor lookup; renaming fixes a guess). The report adds `types`: per type the device count, roams, back-and-forth roams and "clinging" hours (same test as sticky clients) out of connected hours. A note `type_sticky` is raised for a type with 2+ devices and 10+ connected hours that clings in 25% or more of them and at least twice as often as all other types together (setting: 802.11k/v, usteer; never a forced disconnect). The Wi-Fi page shows the table under "Roaming by device type".
 
 Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Setting suggestions only describe the setting; the Wi-Fi page points to the settings preview (the roaming profile, PR #196, is not on main yet). Physical suggestions have no controls.
 

@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
-| 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
+| 3 | IP addresses (IPAM) | 11 | I1-I3b, I5 Ask built | I4 notes (#250), I5 Auto mode |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
@@ -72,6 +72,7 @@ Done: inventory; upgrade plan and package diff; single-device prepare and flash 
 Open:
 
 - [x] First physical flash on the Archer AX23 (2026-11-05, Nishant at desk): 25.12.5 → 25.12.6, flash checks OK (went down, came back on pinned key, new release, health, packages, settings). BUT LuCI was missing afterwards (stock-image extras not in the build request); theme install then fails (needs luci-base). Fix needed. Not yet recorded as hardware qualification: needs a recovery drill and evidence (docs/firmware-upgrades.md §6c).
+- [x] Built-image check: build manifest vs device inventory before staging; blocks on lost package manager, dropbear, uhttpd, LuCI, wpad, Wi-Fi drivers; other losses need acknowledgement (2026-11-05).
 - [x] Test on a real OpenWrt 25.x (apk) device: done by the AX23 flash above.
 - [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
 - [x] VM flash test workflow (#149 merged 2026-11-05): supervised run passed (24.10.3 → 24.10.4). VM on 10.254.77.0/24, off the real LAN; helper reinstalled on the runner VM.
@@ -89,7 +90,8 @@ Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (rese
 Open:
 
 - [ ] I4: notes and labels per address, audited, no device writes.
-- [ ] I5: address plan: ranges by role, devices tagged with a role, next free address proposed as a reservation. Modes: Ask (default) and Auto. Never re-addresses a connected device without per-change opt-in.
+- [x] I5 Ask mode: ranges by role, devices tagged with a role, next free address proposed as a reservation (review through the I3 form). Never re-addresses a connected device without the per-change opt-in.
+- [ ] I5 Auto mode and role suggestion from hostname/vendor.
 
 Not yet validated: I3 and I3b on a real router.
 
@@ -99,16 +101,16 @@ Rules: writes are user-started or opt-in rules; reservations only to an enrolled
 
 Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md).
 
-Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roaming profile (802.11r/k/v, one preview, reconnect opt-in, undo); R1b full wpad upgrade (opkg only); R2/R3 usteer signal and confidence; R4 room time and HA room counts over MQTT; R5 advisor.
+Done: floor plan, opt-in client tracking, roaming history, roaming check; R1 roaming profile (802.11r/k/v, one preview, reconnect opt-in, undo); R1b full wpad upgrade (opkg only); R2/R3 usteer signal and confidence; R4 room time and HA room counts over MQTT; R5 advisor, with roam quality per device type (type guessed from device name).
 
 Open:
 
-- [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention.
+- [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention built (`roam_history_days`, 1-365, default 30; migration 051; Floor plan tracking panel).
 - [x] R6: per-room calibration (fingerprints, k-nearest rooms) and manual room pin for the not-connected dot; built, not yet checked on real APs (2026-11-05).
 - [ ] R7: Home Assistant placement hints (opt-in, read-only HA token encrypted; HA Wi-Fi devices with an area become anchors).
 - [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). Not yet run on a real device. AX23 Saturday 2026-11-07: parse real `iw` output, one channel change with rollback, clients rejoin.
 - [ ] R8: learned roaming settings from collected data, suggested with evidence, applied via the R1 flow, before/after comparison. Advice only.
-- [ ] R5 gap: roam quality per device type. R1b for apk (25.x).
+- [ ] R1b for apk (25.x).
 
 Rules: usteer and wpad installs are explicit per-device operations; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days (map dots 24 h).
 

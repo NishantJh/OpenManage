@@ -320,7 +320,9 @@ if [ "$n" -lt 2 ]; then
   printf 'Status: 202 Accepted\r\nContent-Type: application/json\r\n\r\n{"status":202,"detail":"started","request_hash":"abcdef0123456789"}'
 else
   sum=$(sha256sum $img | cut -d' ' -f1)
-  printf 'Content-Type: application/json\r\n\r\n{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"sysupgrade","filesystem":"squashfs","sha256":"%s"}]}' "$sum"
+  # The image's package list: what this device has, as ASU's manifest would say.
+  pk=$( (opkg list-installed 2>/dev/null | cut -d' ' -f1; apk info 2>/dev/null) | sort -u | awk 'NF{printf "%s\"%s\":\"1\"", (n++?",":""), $1}')
+  printf 'Content-Type: application/json\r\n\r\n{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"sysupgrade","filesystem":"squashfs","sha256":"%s"}],"manifest":{%s}}' "$sum" "$pk"
 fi
 EOS
 image_sum="$(docker exec "$router" sh -c 'sha256sum /www/store/abcdef0123456789/img-sysupgrade.bin | cut -d" " -f1')"
