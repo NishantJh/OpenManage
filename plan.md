@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
-| 3 | IP addresses (IPAM) | 11 | I1-I3b built | I4 notes, then I5 address plan |
+| 3 | IP addresses (IPAM) | 11 | I1-I3b, I5 Ask built | I4 notes (#250), I5 Auto mode |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
@@ -89,7 +89,8 @@ Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (rese
 Open:
 
 - [ ] I4: notes and labels per address, audited, no device writes.
-- [ ] I5: address plan: ranges by role, devices tagged with a role, next free address proposed as a reservation. Modes: Ask (default) and Auto. Never re-addresses a connected device without per-change opt-in.
+- [x] I5 Ask mode: ranges by role, devices tagged with a role, next free address proposed as a reservation (review through the I3 form). Never re-addresses a connected device without the per-change opt-in.
+- [ ] I5 Auto mode and role suggestion from hostname/vendor.
 
 Not yet validated: I3 and I3b on a real router.
 
