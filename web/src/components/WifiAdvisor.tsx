@@ -24,6 +24,11 @@ export default function WifiAdvisor(){
   {error&&<div className="error">{error}</div>}
   {report?.notes.map(n=><div className="notice" key={n}><Info size={14}/> {n}</div>)}
   {report&&report.suggestions.length===0&&report.notes.length===0&&!loading&&<div className="notice"><Info size={14}/> No problems found in the recent signal history.</div>}
+  {report&&report.types.length>0&&<details className="roaming-details"><summary>Roaming by device type</summary>
+   <small>Type is guessed from each device's name, so renaming a device fixes a wrong guess. "Clinging" means connected to a weak access point while a much stronger one was in range.</small>
+   <table><thead><tr><th>Type</th><th>Devices</th><th>Roams</th><th>Back and forth</th><th>Clinging hours</th></tr></thead>
+   <tbody>{report.types.map(t=><tr key={t.type}><td>{t.label}</td><td>{t.clients}</td><td>{t.roams}</td><td>{t.back_and_forth}</td><td>{t.sticky_hours} of {t.connected_hours} ({t.sticky_percent}%)</td></tr>)}</tbody></table>
+  </details>}
   {report?.suggestions.map((s,i)=><Suggestion key={s.code+i+s.title} s={s}/>)}
  </div>;
 }
