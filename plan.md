@@ -72,6 +72,7 @@ Done: inventory; upgrade plan and package diff; single-device prepare and flash 
 Open:
 
 - [x] First physical flash on the Archer AX23 (2026-11-05, Nishant at desk): 25.12.5 → 25.12.6, flash checks OK (went down, came back on pinned key, new release, health, packages, settings). BUT LuCI was missing afterwards (stock-image extras not in the build request); theme install then fails (needs luci-base). Fix needed. Not yet recorded as hardware qualification: needs a recovery drill and evidence (docs/firmware-upgrades.md §6c).
+- [x] Built-image check: build manifest vs device inventory before staging; blocks on lost package manager, dropbear, uhttpd, LuCI, wpad, Wi-Fi drivers; other losses need acknowledgement (2026-11-05).
 - [x] Test on a real OpenWrt 25.x (apk) device: done by the AX23 flash above.
 - [ ] Rollout gaps: resume after pause, operator recovery guidance, failure-path integration tests.
 - [x] VM flash test workflow (#149 merged 2026-11-05): supervised run passed (24.10.3 → 24.10.4). VM on 10.254.77.0/24, off the real LAN; helper reinstalled on the runner VM.

@@ -148,7 +148,9 @@ for attempt in $(seq 1 60); do
 done
 gateway="$(docker network inspect "${project}_default" -f '{{(index .IPAM.Config 0).Gateway}}')"
 [[ -n "$gateway" ]] || fail "could not determine the compose network gateway"
-python3 scripts/openwrt-vm/asu.py "$asu_port" "$new_gz" "$new_version" "$old_version" "http://$gateway:$asu_port" 2> "$work/asu.log" &
+vm_ssh 'opkg list-installed' | awk '{print $1}' > "$work/vm-packages.txt"
+[[ -s "$work/vm-packages.txt" ]] || fail "could not list the VM's packages for the stand-in build manifest"
+python3 scripts/openwrt-vm/asu.py "$asu_port" "$new_gz" "$new_version" "$old_version" "http://$gateway:$asu_port" "$work/vm-packages.txt" 2> "$work/asu.log" &
 asu_pid=$!
 for attempt in $(seq 1 20); do curl --silent --fail "http://127.0.0.1:$asu_port/json/v1/overview.json" >/dev/null && break; sleep 0.5; done
 
