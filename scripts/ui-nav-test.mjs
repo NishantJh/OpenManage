@@ -213,6 +213,7 @@ try {
   await page.getByLabel("Plan image width").press("Enter");
   await page.waitForFunction(() => Math.abs(Number(document.querySelector("svg.fp-plan-image").getAttribute("width")) - 30 * 0.3048) < 0.01);
   // Dragging the picture away from the corner and saving: the next load pulls it back (snap on load).
+  await planImg.scrollIntoViewIfNeeded(); // the page may be scrolled so the picture's centre is off screen
   const ib = await planImg.boundingBox();
   await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2);
   await page.mouse.down();

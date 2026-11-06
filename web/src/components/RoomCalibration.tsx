@@ -7,7 +7,7 @@ import type { CalibrationRoom, FloorRoom, WifiClient } from "../types";
 // hearing the device (usteer). Changes nothing on any router.
 export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[];clients:WifiClient[];dirty:boolean}){
  const [cal,setCal]=useState<CalibrationRoom[]>([]),[client,setClient]=useState(""),[room,setRoom]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState("");
- const usable=clients.filter(c=>c.connected&&c.signals.length>=2&&!c.hidden);
+ const usable=clients.filter(c=>c.connected&&(c.signals?.length??0)>=2&&!c.hidden);
  async function load(){try{const r=await apiFetch("/api/wifi/calibration");if(r.ok)setCal(await r.json())}catch{/* shown as empty */}}
  useEffect(()=>{void load()},[rooms.length]);
  async function add(){setBusy(true);setMsg("");try{await apiJSON("/api/wifi/calibration","POST",{client,room_id:room},"Could not calibrate the room");setMsg("Saved. Move around the room and press again for a better match.");await load()}catch(err){setMsg(err instanceof Error?err.message:"Could not calibrate the room")}finally{setBusy(false)}}
