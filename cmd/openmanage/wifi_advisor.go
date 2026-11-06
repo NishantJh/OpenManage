@@ -95,6 +95,7 @@ type advisorInput struct {
 	Radios      []advisorRadio
 	DeviceNames map[string]string
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
+	ClientTypes map[string]string // client ID -> device type (see classifyClientType); missing means unknown
 	Notes       []string          // data-quality notes, such as truncated history
 }
 
@@ -137,6 +138,7 @@ type advisorReport struct {
 	To          time.Time           `json:"to"`
 	HoursSeen   int                 `json:"hours_seen"`
 	Notes       []string            `json:"notes"`
+	Types       []advisorTypeStat   `json:"types"` // roam quality per device type
 	Suggestions []advisorSuggestion `json:"suggestions"`
 }
 
@@ -223,6 +225,8 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	}
 	rep := advisorReport{GeneratedAt: now, From: now.Add(-advisorWindow), To: now, HoursSeen: len(seenHours),
 		Notes: append([]string{}, in.Notes...), Suggestions: []advisorSuggestion{}}
+	typeStats, typeSuggestions := typeQuality(in, idx)
+	rep.Types = typeStats
 	if len(idx) == 0 {
 		rep.Notes = append(rep.Notes, "There is no signal history yet. Turn on device tracking in the monitoring settings and give it a few hours; signal rules also need usteer on the access points.")
 	}
@@ -231,6 +235,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, apOverlap(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	sort.SliceStable(rep.Suggestions, func(i, j int) bool {
 		a, b := rep.Suggestions[i], rep.Suggestions[j]
 		if (a.Severity == "warning") != (b.Severity == "warning") {
@@ -273,6 +278,21 @@ func strongestAP(byDev map[string]hourSummary, skip string) (string, float64, bo
 	return best, bestMed, ok
 }
 
+// stickyHour says whether the client clung to a weak AP this hour: the connected AP is below
+// advisorWeakDBM while another AP is at least advisorStickyMarginDB stronger.
+func stickyHour(byDev map[string]hourSummary) (cur, other string, curMed, otherMed float64, ok bool) {
+	cur, ok = connectedAP(byDev)
+	if !ok {
+		return
+	}
+	curMed = byDev[cur].Median
+	other, otherMed, ok = strongestAP(byDev, cur)
+	if !ok || curMed >= advisorWeakDBM || otherMed-curMed < advisorStickyMarginDB {
+		return "", "", 0, 0, false
+	}
+	return
+}
+
 type stickyAcc struct {
 	hours      int
 	cur, other float64
@@ -287,13 +307,8 @@ func stickyClients(in advisorInput, idx advisorIndex) []advisorSuggestion {
 	acc := map[key]*stickyAcc{}
 	for client, byHour := range idx {
 		for hour, byDev := range byHour {
-			cur, ok := connectedAP(byDev)
+			cur, other, curMed, otherMed, ok := stickyHour(byDev)
 			if !ok {
-				continue
-			}
-			curMed := byDev[cur].Median
-			other, otherMed, ok := strongestAP(byDev, cur)
-			if !ok || curMed >= advisorWeakDBM || otherMed-curMed < advisorStickyMarginDB {
 				continue
 			}
 			a := acc[key{client, cur}]
@@ -538,7 +553,7 @@ func pingPong(in advisorInput) []advisorSuggestion {
 	}
 	for _, client := range advisorKeys(byClient) {
 		rs := byClient[client]
-		sort.SliceStable(rs, func(i, j int) bool { return rs[i].At.Before(rs[j].At) })
+		sortRoams(rs)
 		for i, r := range rs {
 			a := get(norm(r.From, r.To))
 			a.roams++
@@ -590,6 +605,23 @@ func pingPong(in advisorInput) []advisorSuggestion {
 		out = append(out, s)
 	}
 	return out
+}
+
+func sortRoams(rs []advisorRoam) {
+	sort.SliceStable(rs, func(i, j int) bool { return rs[i].At.Before(rs[j].At) })
+}
+
+// countBounces counts roams, in time order, that go straight back to the AP just left within
+// advisorPingPongWindow.
+func countBounces(rs []advisorRoam) int {
+	n := 0
+	for i := 1; i < len(rs); i++ {
+		prev, r := rs[i-1], rs[i]
+		if prev.To == r.From && prev.From == r.To && r.At.Sub(prev.At) <= advisorPingPongWindow {
+			n++
+		}
+	}
+	return n
 }
 
 // channelsOverlap says whether two channels on one band interfere.

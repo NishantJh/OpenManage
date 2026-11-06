@@ -12,6 +12,11 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 port, image_path, to_version, from_version, upstream = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+# Optional sixth argument: a file with the VM's installed package names, one per line. The
+# build answer reports them as the image's package list, as ASU's "manifest" does.
+manifest = {}
+if len(sys.argv) > 6:
+    manifest = {line.strip(): "1" for line in open(sys.argv[6]) if line.strip()}
 image_name = os.path.basename(image_path)
 bin_dir = "0123456789abcdef"
 sha = hashlib.sha256(open(image_path, "rb").read()).hexdigest()
@@ -55,7 +60,8 @@ class Handler(BaseHTTPRequestHandler):
             if polls[bin_dir] < 2:
                 return self.send_json(202, {"status": 202, "detail": "started", "request_hash": bin_dir})
             return self.send_json(200, {"status": 200, "detail": "done", "bin_dir": bin_dir,
-                                        "images": [{"name": image_name, "type": "sysupgrade", "filesystem": "squashfs", "sha256": sha}]})
+                                        "images": [{"name": image_name, "type": "sysupgrade", "filesystem": "squashfs", "sha256": sha}],
+                                        "manifest": manifest})
         if path == f"/store/{bin_dir}/{image_name}":
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
