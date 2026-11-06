@@ -241,3 +241,73 @@ func TestPlanPackagesKeepsRemovedDefaultsRemovedUnderNewName(t *testing.T) {
 		t.Fatalf("packages = %v (a removed default stays removed under its new name; a dropped one needs no removal)", plan.Packages)
 	}
 }
+
+func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
+	m := firmwareManifest{
+		UserInstalled: []string{"luci-theme-fluent"},
+		ImagePackages: []string{"busybox", "luci", "luci-base", "luci-mod-dashboard", "uhttpd", "libfoo20240329", "image-only", "old-dropped"},
+	}
+	defaults := map[string]bool{"busybox": true, "uhttpd": true}
+	available := map[string]bool{"luci": true, "luci-base": true, "luci-mod-dashboard": true, "uhttpd": true, "libfoo": true, "busybox": true}
+	changes := []asuPackageChange{{Source: "old-dropped", Revision: 100}}
+	var plan firmwarePlan
+	planPackages(m, defaults, available, changes, 0, 500, &plan)
+	if !slices.Equal(plan.Packages, []string{"libfoo", "luci", "luci-base", "luci-mod-dashboard"}) {
+		t.Fatalf("packages = %v", plan.Packages)
+	}
+	if !slices.Equal(plan.NotIncluded, []string{"image-only", "old-dropped"}) {
+		t.Fatalf("not included = %v", plan.NotIncluded)
+	}
+}
+
+// The AX23 case: its image was built by ASU/owut, so every extra sits in the ROM world.
+func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
+	extras := []string{"bmx7", "bmx7-uci-config", "usteer", "luci-app-usteer", "watchcat", "luci-app-watchcat", "owut",
+		"attendedsysupgrade-common", "luci-app-attendedsysupgrade", "ethtool", "iwinfo", "luci-compat", "luci-lib-base", "luci-lib-ip",
+		"luci-lib-ipkg", "luci-lib-jsonc", "luci-lib-nixio", "luci-lua-runtime", "luci-mod-dashboard", "rpcd-mod-rpcsys",
+		"ucode-mod-lua", "ucode-mod-uclient", "libopenssl3", "libopenssl-conf", "libopenssl-legacy", "libatomic1", "liblucihttp-lua",
+		"kmod-crypto-acompress", "kmod-lib-lzo", "wpad-openssl"}
+	var pkgs []firmwarePackage
+	avail := map[string]bool{"wpad-basic-mbedtls": true, "busybox": true}
+	for _, n := range append(extras, "busybox") {
+		pkgs = append(pkgs, firmwarePackage{Name: n})
+		avail[n] = true
+	}
+	m := firmwareManifest{Packages: pkgs, ImagePackages: append(extras, "busybox"), ROMKnown: true}
+	defaults := map[string]bool{"busybox": true, "wpad-basic-mbedtls": true}
+	var plan firmwarePlan
+	planPackages(m, defaults, avail, nil, 0, 500, &plan)
+	for _, n := range extras {
+		if !slices.Contains(plan.Packages, n) {
+			t.Errorf("%s missing from the build request %v", n, plan.Packages)
+		}
+	}
+	if !slices.Contains(plan.Packages, "-wpad-basic-mbedtls") || !slices.Equal(plan.RemovedDefaults, []string{"wpad-basic-mbedtls"}) {
+		t.Fatalf("wpad swap must be kept: %v", plan.Packages)
+	}
+}
+
+// A default that is new in the release (24.10 -> 25.12) must not be removed just
+// because the device lacks it; only swapped families are.
+func TestPlanPackagesDoesNotRemoveNewReleaseDefaults(t *testing.T) {
+	m := firmwareManifest{Packages: []firmwarePackage{{Name: "busybox"}, {Name: "wpad-openssl"}, {Name: "dnsmasq-full"}}}
+	defaults := map[string]bool{"busybox": true, "apk-mbedtls": true, "kmod-mt7915e": true, "wpad-basic-mbedtls": true, "dnsmasq": true}
+	avail := map[string]bool{"busybox": true, "wpad-openssl": true, "dnsmasq-full": true}
+	var plan firmwarePlan
+	planPackages(m, defaults, avail, nil, 0, 500, &plan)
+	if !slices.Equal(plan.RemovedDefaults, []string{"dnsmasq", "wpad-basic-mbedtls"}) {
+		t.Fatalf("removed = %v", plan.RemovedDefaults)
+	}
+	if slices.Contains(plan.Packages, "-apk-mbedtls") || slices.Contains(plan.Packages, "-kmod-mt7915e") {
+		t.Fatalf("new defaults removed: %v", plan.Packages)
+	}
+}
+
+func TestPlanPackagesTracksImagePackageRenames(t *testing.T) {
+	m := firmwareManifest{ImagePackages: []string{"luci-app-old"}}
+	var plan firmwarePlan
+	planPackages(m, nil, map[string]bool{"luci-app-new": true}, []asuPackageChange{{Source: "luci-app-old", Target: "luci-app-new", Revision: 100}}, 0, 500, &plan)
+	if !slices.Equal(plan.Packages, []string{"luci-app-new"}) || len(plan.Renamed) != 1 || plan.Renamed[0] != (packageRename{"luci-app-old", "luci-app-new"}) {
+		t.Fatalf("plan = %+v", plan)
+	}
+}

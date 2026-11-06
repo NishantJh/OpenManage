@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -492,18 +493,21 @@ type packageRename struct {
 }
 
 type firmwarePlan struct {
-	Version                 string             `json:"version"`
-	VersionCode             string             `json:"version_code"`
-	Kernel                  string             `json:"kernel"`
-	Target                  string             `json:"target"`
-	Profile                 string             `json:"profile"`
-	ProfileTitle            string             `json:"profile_title"`
-	PackageManager          string             `json:"package_manager"`
-	Packages                []string           `json:"packages"`
-	Kept                    []string           `json:"kept"`
-	Renamed                 []packageRename    `json:"renamed"`
-	Dropped                 []string           `json:"dropped"`
-	Unavailable             []string           `json:"unavailable"`
+	Version        string          `json:"version"`
+	VersionCode    string          `json:"version_code"`
+	Kernel         string          `json:"kernel"`
+	Target         string          `json:"target"`
+	Profile        string          `json:"profile"`
+	ProfileTitle   string          `json:"profile_title"`
+	PackageManager string          `json:"package_manager"`
+	Packages       []string        `json:"packages"`
+	Kept           []string        `json:"kept"`
+	Renamed        []packageRename `json:"renamed"`
+	Dropped        []string        `json:"dropped"`
+	Unavailable    []string        `json:"unavailable"`
+	// NotIncluded lists installed image packages the build will not carry because the
+	// feeds no longer offer them (or the release dropped them). Nothing silently vanishes.
+	NotIncluded             []string           `json:"not_included"`
 	RemovedDefaults         []string           `json:"removed_defaults"`
 	Blockers                []string           `json:"blockers"`
 	Warnings                []string           `json:"warnings"`
@@ -567,10 +571,64 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 			}
 		}
 	}
+	// Packages that came with the stock image but are not profile defaults (luci, themes
+	// the image shipped) would vanish from a build that only names the owner's packages.
+	// Request them when the feeds offer them; one the feeds lack is a dependency or an
+	// image-only extra, so it is skipped without being reported.
+	for _, name := range m.ImagePackages {
+		if drop[name] || defaults[name] || defaults[abiFree(name)] {
+			continue
+		}
+		if to := rename[name]; to != "" {
+			plan.Renamed = append(plan.Renamed, packageRename{From: name, To: to})
+			name = to
+		}
+		if requestName, ok := feedName(name); ok {
+			if !defaults[requestName] {
+				requested[requestName] = true
+			}
+		} else {
+			plan.NotIncluded = append(plan.NotIncluded, name)
+		}
+	}
+	for _, name := range m.ImagePackages {
+		if drop[name] && !defaults[name] {
+			plan.NotIncluded = append(plan.NotIncluded, name)
+		}
+	}
+	sort.Strings(plan.NotIncluded)
 	// A default the owner removed stays removed under its new name when the release
 	// renamed it; a default the release dropped needs no removal.
 	left := map[string]bool{}
-	for _, name := range m.RemovedDefaults {
+	// An image built by ASU or owut carries its swaps in /rom (wpad-openssl instead of
+	// wpad-basic-mbedtls), so the ROM comparison cannot see them. A default is also a
+	// deliberate swap when the device has no copy of it but does have another package of
+	// a swappable family (wpad, hostapd, dnsmasq). A default that is merely new in this
+	// release (apk-mbedtls, new Wi-Fi drivers) has no such sibling and is left in.
+	removedDefaults := append([]string{}, m.RemovedDefaults...)
+	if len(m.Packages) > 0 {
+		have := map[string]bool{}
+		for _, p := range m.Packages {
+			have[p.Name], have[abiFree(p.Name)] = true, true
+		}
+		for name := range defaults {
+			if have[name] || slices.Contains(removedDefaults, name) {
+				continue
+			}
+			family := swapFamily(name)
+			if family == "" {
+				continue
+			}
+			for _, p := range m.Packages {
+				if p.Name != name && swapFamily(p.Name) == family && !defaults[p.Name] {
+					removedDefaults = append(removedDefaults, name)
+					break
+				}
+			}
+		}
+		sort.Strings(removedDefaults)
+	}
+	for _, name := range removedDefaults {
 		if drop[name] {
 			continue
 		}
@@ -592,6 +650,17 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	}
 }
 
+// swapFamily names the package families whose variants replace each other, so an
+// installed sibling of a default shows the owner swapped it. Empty for any other package.
+func swapFamily(name string) string {
+	first, _, _ := strings.Cut(name, "-")
+	switch first {
+	case "wpad", "hostapd", "dnsmasq":
+		return first
+	}
+	return ""
+}
+
 func revisionNumber(versionCode string) int {
 	if m := revisionNumberPattern.FindStringSubmatch(versionCode); m != nil {
 		n, _ := strconv.Atoi(m[1])
@@ -603,7 +672,7 @@ func revisionNumber(versionCode string) int {
 // firmwarePlanFor builds the plan for one device's newest inventory and one release.
 func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, version string) (firmwarePlan, error) {
 	plan := firmwarePlan{Version: version, Target: m.Target, Packages: []string{}, Kept: []string{}, Renamed: []packageRename{},
-		Dropped: []string{}, Unavailable: []string{}, RemovedDefaults: []string{}, Blockers: []string{}, Warnings: []string{}}
+		Dropped: []string{}, Unavailable: []string{}, NotIncluded: []string{}, RemovedDefaults: []string{}, Blockers: []string{}, Warnings: []string{}}
 	ov, err := fetchOverview(ctx, serverURL)
 	if err != nil {
 		return plan, err
@@ -688,6 +757,9 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 	plan.stock = sortedKeys(defaults)
 	plan.available = available
 	planPackages(m, defaults, available, branch.PackageChanges, revisionNumber(m.Revision), revisionNumber(profiles.VersionCode), &plan)
+	if len(plan.NotIncluded) > 0 {
+		plan.Warnings = append(plan.Warnings, "Installed packages the new image will not include: "+strings.Join(plan.NotIncluded, ", ")+".")
+	}
 
 	switch c := compareReleases(version, m.Release); {
 	case version == m.Release:

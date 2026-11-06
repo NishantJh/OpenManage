@@ -82,8 +82,13 @@ type firmwareManifest struct {
 	Packages       []firmwarePackage `json:"packages"`
 	// ROMKnown is false when the device has no /rom (no squashfs image), so packages
 	// cannot be compared with the firmware image and RemovedDefaults is empty.
-	ROMKnown        bool     `json:"rom_known"`
-	UserInstalled   []string `json:"user_installed"`
+	ROMKnown      bool     `json:"rom_known"`
+	UserInstalled []string `json:"user_installed"`
+	// ImagePackages are installed packages the owner did not add, such as luci that came
+	// with the stock image. A build request must name them unless the profile defaults
+	// already include them, or the new image leaves them out. apk: world entries; opkg:
+	// every installed package (opkg has no world file, dependencies are harmless to request).
+	ImagePackages   []string `json:"image_packages"`
 	RemovedDefaults []string `json:"removed_defaults"`
 	CustomFeeds     []string `json:"custom_feeds"`
 	KeepList        []string `json:"keep_list"`
@@ -319,19 +324,27 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	_, m.ROMKnown = s["rom"]
 	romInstalled := parsePackageLines(s["rom_installed"])
 	user := map[string]bool{}
+	image := map[string]bool{}
 	if m.PackageManager == "apk" {
 		// apk images list every image package in world, so what the owner added is
 		// world minus the image's world. Without /rom the two cannot be told apart.
 		world, romWorld := worldNames(s["world"]), worldNames(s["rom_world"])
 		for name := range world {
-			if _, ok := installed[name]; ok && (!m.ROMKnown || !romWorld[name]) {
+			if _, ok := installed[name]; !ok {
+				continue
+			}
+			if !m.ROMKnown || !romWorld[name] {
 				user[name] = true
+			} else {
+				image[name] = true
 			}
 		}
 	} else {
 		for name, pkg := range installed {
 			if pkg.UserInstalled && (!m.ROMKnown || romInstalled[name].Name == "") {
 				user[name] = true
+			} else {
+				image[name] = true
 			}
 		}
 	}
@@ -354,7 +367,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 		pkg.UserInstalled = user[name]
 		m.Packages = append(m.Packages, pkg)
 	}
-	m.UserInstalled, m.RemovedDefaults = sortedKeys(user), sortedKeys(removed)
+	m.UserInstalled, m.RemovedDefaults, m.ImagePackages = sortedKeys(user), sortedKeys(removed), sortedKeys(image)
 
 	m.CustomFeeds = []string{}
 	for _, line := range cleanInventoryLines(s["feeds"]) {
