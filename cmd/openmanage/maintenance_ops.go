@@ -149,7 +149,7 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
 		return
 	}
-	result := session.runWrite(m.op, struct{}{})
+	result := session.runWriteFixed(m.op)
 	// A reboot or Wi-Fi reload can cut the SSH link itself. A dropped link on those is
 	// reported as sent; any other failure stays a failure.
 	if m.DropsLink && result.Error == errConnectionDropped {

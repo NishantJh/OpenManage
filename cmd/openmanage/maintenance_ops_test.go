@@ -47,7 +47,7 @@ func TestCheckMaintenanceRequest(t *testing.T) {
 func TestMaintenanceOpRunsFixedCommand(t *testing.T) {
 	m, _ := findMaintenanceOp("reload_firewall")
 	s := testSession(t, context.Background(), map[string]fakeCommand{m.op.command: {output: ""}})
-	if got := s.runWrite(m.op, struct{}{}); got.Status != "ok" {
+	if got := s.runWriteFixed(m.op); got.Status != "ok" {
 		t.Fatalf("got %#v", got)
 	}
 }

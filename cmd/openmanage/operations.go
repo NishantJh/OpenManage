@@ -241,6 +241,15 @@ func (s *deviceSession) execute(op operation, stdin []byte) operationResult {
 	return result
 }
 
+// runWriteFixed executes a write operation that takes no input. It sends no stdin, so a
+// command that exits at once cannot fail on a write to a closed channel.
+func (s *deviceSession) runWriteFixed(op operation) operationResult {
+	if op.Class != operationWrite {
+		return operationResult{Name: op.Name, Label: op.Label, Status: "error", Error: "not a write operation"}
+	}
+	return s.execute(op, nil)
+}
+
 // runWriteRaw executes a write operation with raw bytes on stdin (a backup archive being
 // uploaded to a fixed path). Only the restore workflow calls it.
 func (s *deviceSession) runWriteRaw(op operation, stdin []byte) operationResult {
