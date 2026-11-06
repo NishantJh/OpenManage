@@ -291,3 +291,31 @@ func TestHACAMustHoldOnlyCertificates(t *testing.T) {
 		t.Fatal("a private key next to the certificate must be refused")
 	}
 }
+
+func TestHAFetcherRejectsNullRegistry(t *testing.T) {
+	up := websocket.Upgrader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_required"}`))
+		var auth map[string]any
+		_ = c.ReadJSON(&auth)
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_ok"}`))
+		for i := 0; i < 2; i++ {
+			var req struct {
+				ID int `json:"id"`
+			}
+			if c.ReadJSON(&req) != nil {
+				return
+			}
+			_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":`+itoaTest(req.ID)+`,"type":"result","success":true,"result":null}`))
+		}
+	}))
+	defer srv.Close()
+	if _, err := (haWSFetcher{}).Fetch(context.Background(), srv.URL, "", "t"); err == nil {
+		t.Fatal("a null registry must be refused")
+	}
+}

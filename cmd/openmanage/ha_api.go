@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -154,6 +155,9 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 		if !f.Success {
 			return reg, errors.New("the Home Assistant server would not list areas and devices (the token must belong to an administrator)")
 		}
+		if r := bytes.TrimSpace(f.Result); len(r) == 0 || r[0] != '[' {
+			return reg, errors.New("the Home Assistant server sent an unexpected answer")
+		}
 		if f.ID == 1 {
 			err = json.Unmarshal(f.Result, &reg.Areas)
 		} else {
@@ -197,10 +201,7 @@ func haAnchorsFromRegistry(reg haRegistry, key []byte) ([]haArea, []haAnchorEntr
 	}
 	var anchors []haAnchorEntry
 	seen := map[string]bool{}
-	for i, d := range reg.Devices {
-		if i >= haAPIMaxDevices {
-			break
-		}
+	for _, d := range reg.Devices {
 		if d.DisabledBy != nil || !known[d.AreaID] {
 			continue
 		}
@@ -308,6 +309,12 @@ func (a *app) syncHA(ctx context.Context) error {
 	if ferr != nil {
 		a.recordHAAPIStatus(ctx, false, ferr.Error(), false)
 		return ferr
+	}
+	if len(reg.Devices) > haAPIMaxDevices {
+		// A partial list would make the sync delete every anchor past the cutoff.
+		msg := "Home Assistant lists more than " + strconv.Itoa(haAPIMaxDevices) + " devices; nothing was changed"
+		a.recordHAAPIStatus(ctx, false, msg, false)
+		return errors.New(msg)
 	}
 	key, err := encryptionKey()
 	if err != nil {

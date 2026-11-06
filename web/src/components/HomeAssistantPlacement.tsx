@@ -26,7 +26,7 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   if(form.clear)body.clear_token=true;else if(form.token!=="")body.token=form.token;
   void run("save",()=>apiJSON<HAPlacement>(path,"PUT",body,"Could not save the settings"),"Saved.","Could not save the settings");
  }
- const sync=()=>void run("sync",()=>apiJSON<HAPlacement>(path+"/sync","POST",{},"Could not read Home Assistant"),"","Could not read Home Assistant");
+ const sync=()=>void run("sync",()=>apiJSON<HAPlacement>(path+"/sync","POST",{},"Could not read Home Assistant"),"","Could not read Home Assistant",true);
  const mapArea=(id:string,room:string)=>void run("area",()=>apiJSON<HAPlacement>(path+"/areas/"+encodeURIComponent(id),"PUT",{room_id:room},"Could not save the mapping"),"","Could not save the mapping",true);
  const exclude=(id:string,excluded:boolean)=>void run("anchor",()=>apiJSON<HAPlacement>(path+"/anchors/"+id,"PUT",{excluded},"Could not save the change"),"","Could not save the change",true);
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));

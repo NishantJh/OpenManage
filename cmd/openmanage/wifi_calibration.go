@@ -116,8 +116,16 @@ func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Ti
 	return all[0].room, true
 }
 
-// loadRoomSamples reads every stored fingerprint.
+// loadRoomSamples reads the stored fingerprints of rooms that are still on the floor plan.
 func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
+	layout, err := a.loadFloorLayout(ctx)
+	if err != nil {
+		return nil, err
+	}
+	live := make(map[string]bool, len(layout.Rooms))
+	for _, r := range layout.Rooms {
+		live[r.ID] = true
+	}
 	rows, err := a.db.Query(ctx, `SELECT room_id, signals FROM wifi_room_samples`)
 	if err != nil {
 		return nil, err
@@ -130,7 +138,7 @@ func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 		if err := rows.Scan(&s.RoomID, &raw); err != nil {
 			return nil, err
 		}
-		if json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
+		if !live[s.RoomID] || json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
 			continue
 		}
 		out = append(out, s)
