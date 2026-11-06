@@ -1,0 +1,27 @@
+import { useEffect, useState } from "react";
+import { Wrench } from "lucide-react";
+import { apiJSON } from "../api";
+import type { Device } from "../types";
+
+type Op={name:string;label:string;description:string;disruptive:boolean;needs_name:boolean};
+
+// Named maintenance actions. The server owns the command list; this only picks a name.
+export default function MaintenanceCard({device}:{device:Device}){
+ const [ops,setOps]=useState<Op[]>([]),[open,setOpen]=useState(""),[tick,setTick]=useState(false),[typed,setTyped]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState("");
+ useEffect(()=>{let live=true;apiJSON<Op[]>("/api/maintenance-ops","GET",undefined,"Could not load maintenance actions").then(o=>{if(live)setOps(o)}).catch(()=>{});return()=>{live=false}},[]);
+ if(!device.has_key||ops.length===0)return null;
+ const sel=ops.find(o=>o.name===open);
+ function pick(n:string){setOpen(open===n?"":n);setTick(false);setTyped("");setMsg("");setError("")}
+ async function run(o:Op){setBusy(true);setMsg("");setError("");try{await apiJSON("/api/devices/"+device.id+"/maintenance","POST",{op:o.name,confirm_disruptive:tick,confirm_name:typed},"Action failed");setMsg(o.label+": sent.");setOpen("")}catch(e){setError(e instanceof Error?e.message:"Action failed")}finally{setBusy(false)}}
+ const ready=!!sel&&(!sel.disruptive||tick)&&(!sel.needs_name||typed===device.name);
+ return <section className="home-card"><h3><Wrench size={18}/> Maintenance</h3>
+  <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{ops.map(o=><button key={o.name} type="button" className={open===o.name?"primary":"secondary"} disabled={busy} onClick={()=>pick(o.name)}>{o.label}</button>)}</div>
+  {sel&&<div style={{marginTop:12}}>
+   <p>{sel.description}</p>
+   {sel.disruptive&&<label style={{display:"block",margin:"6px 0"}}><input type="checkbox" checked={tick} onChange={e=>setTick(e.target.checked)}/> I understand clients will disconnect</label>}
+   {sel.needs_name&&<label style={{display:"block",margin:"6px 0"}}>Type <b>{device.name}</b> to confirm <input value={typed} onChange={e=>setTyped(e.target.value)} aria-label="Device name"/></label>}
+   <button type="button" className="primary" disabled={busy||!ready} onClick={()=>void run(sel)}>{busy?"Working…":sel.label}</button>
+  </div>}
+  {msg&&<p>{msg}</p>}{error&&<p className="health-error">{error}</p>}
+ </section>;
+}

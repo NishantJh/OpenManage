@@ -59,7 +59,7 @@ Open:
 
 - [x] Alert delivery: ntfy or Gotify destination (admin-added, sealed like chat destinations); one message when a device goes offline/degraded and one on recovery; picked under Wi-Fi chat destinations; max 6 per device per hour; names device and status only (2026-11-05).
 - [ ] Device health detail: RAM, CPU, temperature, flash, `/tmp`, watched services.
-- [ ] Named maintenance operations (for example restart a service), never arbitrary commands.
+- [x] Named maintenance operations (2026-11-05): fixed list on the device Overview, no parameters: restart DHCP/DNS, reload firewall, restart Wi-Fi (tickbox), reboot (admin, tickbox + type device name). Audited. Needs a real-device check.
 
 Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation (SSH key ciphertext moves to device-bound AAD in the same change).
 

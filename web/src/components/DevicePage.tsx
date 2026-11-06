@@ -7,6 +7,7 @@ import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
 import DeviceSettings from "./DeviceSettings";
+import MaintenanceCard from "./MaintenanceCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
 
 const tabs:{key:DeviceTab;label:string;icon:ReactNode}[]=[
@@ -41,6 +42,7 @@ export default function DevicePage({device,loading,tab,role,savedSettings,health
   {tab==="overview"&&<div className="home">
    {device.config_drift&&<section className="home-card"><div className="home-row"><span className="tile tile-warn"><GitCompareArrows size={20}/></span><div className="home-grow"><b>Changed outside OpenManage</b><span>Its settings differ from the last saved copy.</span></div><a className="primary" href="/backups" onClick={go("/backups")}>Review changes</a></div></section>}
    <section className="home-card"><h3><Router size={18}/> Details</h3><dl className="device-facts"><div><dt>Address</dt><dd>{device.address}</dd></div><div><dt>Model</dt><dd>{device.model||"Not set"}</dd></div><div><dt>Software</dt><dd>{device.firmware||"Not set"}</dd></div><div><dt>Last seen</dt><dd>{device.has_key?when(device.last_seen_at):"Never"}</dd></div><div><dt>Connection</dt><dd>{device.has_key?"Connected by SSH key":"Not connected yet"}</dd></div></dl></section>
+   {canWrite&&<MaintenanceCard device={device}/>}
    {device.has_key?<div className="home-pair device-links">
     {tabs.filter(t=>t.key!=="overview").map(t=><a key={t.key} className="home-card device-link-card" href={deviceTabPath(device.id,t.key)} onClick={go(deviceTabPath(device.id,t.key))}><span className="tile tile-acc">{t.icon}</span><div className="home-grow"><b>{t.label}</b><span>{t.key==="settings"?"View and change this device's settings.":t.key==="backups"?"Back up and restore its configuration.":"See its software and plan an update."}</span></div><ChevronRight size={18}/></a>)}
    </div>:<section className="home-card"><div className="home-row"><span className="tile tile-ok"><CircleCheck size={20}/></span><div className="home-grow"><b>Connect this device to manage it</b><span>Once connected you can see its settings, back it up and update it.</span></div></div></section>}

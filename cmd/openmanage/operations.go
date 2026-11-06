@@ -110,6 +110,10 @@ type operationResult struct {
 	Duration int64  `json:"duration_ms"`
 }
 
+// errConnectionDropped is the result when the link closes before the command reports an
+// exit status. A restart that cuts its own SSH channel ends this way.
+const errConnectionDropped = "connection closed before the device reported a result"
+
 var errWriteOperationDisabled = errors.New("write operations are not enabled")
 
 // Errors from loadDeviceTarget. Each caller maps them to its own response.
@@ -237,6 +241,15 @@ func (s *deviceSession) execute(op operation, stdin []byte) operationResult {
 	return result
 }
 
+// runWriteFixed executes a write operation that takes no input. It sends no stdin, so a
+// command that exits at once cannot fail on a write to a closed channel.
+func (s *deviceSession) runWriteFixed(op operation) operationResult {
+	if op.Class != operationWrite {
+		return operationResult{Name: op.Name, Label: op.Label, Status: "error", Error: "not a write operation"}
+	}
+	return s.execute(op, nil)
+}
+
 // runWriteRaw executes a write operation with raw bytes on stdin (a backup archive being
 // uploaded to a fixed path). Only the restore workflow calls it.
 func (s *deviceSession) runWriteRaw(op operation, stdin []byte) operationResult {
@@ -295,6 +308,8 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return finish("ok", "")
 	case timedOut.Load():
 		return finish("error", "command timed out")
+	case errors.As(err, new(*ssh.ExitMissingError)):
+		return finish("error", errConnectionDropped)
 	case strings.Contains(err.Error(), "output limit exceeded"):
 		return finish("error", "device output exceeded the allowed limit")
 	default:
