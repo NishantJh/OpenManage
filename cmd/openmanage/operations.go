@@ -110,6 +110,10 @@ type operationResult struct {
 	Duration int64  `json:"duration_ms"`
 }
 
+// errConnectionDropped is the result when the link closes before the command reports an
+// exit status. A restart that cuts its own SSH channel ends this way.
+const errConnectionDropped = "connection closed before the device reported a result"
+
 var errWriteOperationDisabled = errors.New("write operations are not enabled")
 
 // Errors from loadDeviceTarget. Each caller maps them to its own response.
@@ -295,6 +299,8 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return finish("ok", "")
 	case timedOut.Load():
 		return finish("error", "command timed out")
+	case errors.As(err, new(*ssh.ExitMissingError)):
+		return finish("error", errConnectionDropped)
 	case strings.Contains(err.Error(), "output limit exceeded"):
 		return finish("error", "device output exceeded the allowed limit")
 	default:

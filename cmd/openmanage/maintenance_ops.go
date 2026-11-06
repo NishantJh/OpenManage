@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 )
@@ -20,6 +21,7 @@ type maintenanceOp struct {
 	Description string `json:"description"`
 	Disruptive  bool   `json:"disruptive"`
 	NeedsName   bool   `json:"needs_name"` // reboot: type the device name to confirm
+	DropsLink   bool   `json:"-"`          // may close the SSH link itself; a dropped link counts as sent
 	Admin       bool   `json:"-"`          // admin only; otherwise admin and operator
 	op          operation
 }
@@ -36,13 +38,13 @@ var maintenanceOps = []maintenanceOp{
 	{Name: "restart_dnsmasq", Label: "Restart DHCP and DNS",
 		Description: "Restarts dnsmasq. DHCP and DNS pause for a few seconds; Wi-Fi clients stay connected.",
 		op:          maintenanceOperation("restart_dnsmasq", "Restart DHCP and DNS", "/etc/init.d/dnsmasq restart")},
-	{Name: "reload_firewall", Label: "Reload firewall",
-		Description: "Re-applies the firewall rules. Open connections may reset briefly.",
+	{Name: "reload_firewall", Label: "Reload firewall", Disruptive: true,
+		Description: "Re-applies the firewall rules. Open connections may reset briefly, including this one.",
 		op:          maintenanceOperation("reload_firewall", "Reload firewall", "/etc/init.d/firewall reload")},
-	{Name: "restart_wifi", Label: "Restart Wi-Fi", Disruptive: true,
+	{Name: "restart_wifi", Label: "Restart Wi-Fi", Disruptive: true, DropsLink: true,
 		Description: "Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",
 		op:          maintenanceOperation("restart_wifi", "Restart Wi-Fi", "wifi reload")},
-	{Name: "reboot", Label: "Reboot device", Disruptive: true, NeedsName: true, Admin: true,
+	{Name: "reboot", Label: "Reboot device", Disruptive: true, NeedsName: true, Admin: true, DropsLink: true,
 		Description: "Restarts the device. It is offline for a minute or two and all clients disconnect.",
 		op:          maintenanceOperation("reboot", "Reboot device", "(sleep 2; reboot) >/dev/null 2>&1 &")},
 }
@@ -142,14 +144,24 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 	}
 	defer session.Close()
 
+	// Record the intent first: no unaudited action runs on a device.
+	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, "started", "") {
+		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
+		return
+	}
 	result := session.runWrite(m.op, struct{}{})
+	// A reboot or Wi-Fi reload can cut the SSH link itself. A dropped link on those is
+	// reported as sent; any other failure stays a failure.
+	if m.DropsLink && result.Error == errConnectionDropped {
+		result = operationResult{Name: result.Name, Label: result.Label, Status: "ok"}
+	}
 	outcome := "success"
 	if result.Status != "ok" {
 		outcome = "failed"
 	}
-	// A reboot or Wi-Fi reload can cut the SSH link itself; the device answered the
-	// connect, so the outcome of those is reported as sent and left to monitoring.
-	a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, outcome, result.Error)
+	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, outcome, result.Error) {
+		log.Printf("maintenance outcome audit failed: %s", m.Name)
+	}
 	if result.Status != "ok" {
 		writeJSON(w, http.StatusBadGateway, maintenanceResponse{Op: m.Name, Status: "error", Error: result.Error})
 		return
@@ -157,17 +169,18 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, maintenanceResponse{Op: m.Name, Status: "ok"})
 }
 
-// recordMaintenance writes a secret-free audit record; failure to audit never hides the result.
-func (a *app) recordMaintenance(ctx context.Context, userID, deviceID, deviceName, op, outcome, reason string) {
+// recordMaintenance writes a secret-free audit record and says whether it was stored.
+func (a *app) recordMaintenance(ctx context.Context, userID, deviceID, deviceName, op, outcome, reason string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		return
+		return false
 	}
 	defer tx.Rollback(ctx)
 	if err = insertAuditEvent(ctx, tx, userID, "device.maintenance."+op, "device", deviceID,
-		map[string]string{"device_name": deviceName, "outcome": outcome, "reason": reason}); err == nil {
-		_ = tx.Commit(ctx)
+		map[string]string{"device_name": deviceName, "outcome": outcome, "reason": reason}); err != nil {
+		return false
 	}
+	return tx.Commit(ctx) == nil
 }

@@ -51,3 +51,10 @@ func TestMaintenanceOpRunsFixedCommand(t *testing.T) {
 		t.Fatalf("got %#v", got)
 	}
 }
+
+func TestFirewallReloadNeedsConfirmation(t *testing.T) {
+	m, _ := findMaintenanceOp("reload_firewall")
+	if got, _ := checkMaintenanceRequest(m, "operator", "ap1", maintenanceRequest{}); got != http.StatusBadRequest {
+		t.Fatalf("got %d", got)
+	}
+}
