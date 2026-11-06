@@ -33,7 +33,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 - `POST /api/devices/{id}/health-check` — runs a fixed set of read-only diagnostics for an enrolled device.
 - `GET /api/monitoring/settings` — reads the persistent monitoring settings.
-- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring. `backups_enabled`, `backup_interval_seconds` (one to 30 days) and `backup_retention` control scheduled device backups. `client_tracking_enabled` and `client_poll_interval_seconds` (60 to 600) control Wi-Fi client tracking. Omitted fields keep their current values. Admin.
+- `PUT /api/monitoring/settings` — enables or disables monitoring and sets an interval from 60 to 3600 seconds. Optional `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400) turn on scheduled configuration snapshots, independently of health monitoring. `backups_enabled`, `backup_interval_seconds` (one to 30 days) and `backup_retention` control scheduled device backups. `client_tracking_enabled` and `client_poll_interval_seconds` (60 to 600) control Wi-Fi client tracking. `roam_history_days` (1 to 365, default 30) is how long roam (association) events are kept. Omitted fields keep their current values. Admin.
 - `GET /api/monitoring/history?limit=50` — recent persisted monitoring outcomes (limit 1–100). Monitoring history is kept for 30 days.
 
 ## Configuration snapshots and drift
