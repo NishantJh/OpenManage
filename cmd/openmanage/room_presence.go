@@ -95,9 +95,13 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 	return roomRef{ID: room.ID, Name: room.Name}, true
 }
 
-// roomForClient is the room a client is placed in: that of its estimated AP, or of the AP it
-// is associated with when the estimated one is not on the plan (as the map does).
-func roomForClient(l floorLayout, clientID, estimatedDevice, associatedDevice string) (roomRef, bool) {
+// roomForClient is the room a client is placed in: its calibrated room (R6) when one matched
+// and still exists on the plan, else that of its estimated AP, or of the AP it is associated
+// with when the estimated one is not on the plan (as the map does).
+func roomForClient(l floorLayout, clientID, estimatedDevice, associatedDevice, calibratedRoom string) (roomRef, bool) {
+	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
+		return roomRef{ID: calibratedRoom, Name: name}, true
+	}
 	if r, ok := roomForAP(l, estimatedDevice, clientID); ok {
 		return r, true
 	}
@@ -219,7 +223,7 @@ func (a *app) loadFloorLayout(ctx context.Context) (floorLayout, error) {
 // in a room of layout. A client hidden from the map is left out, so hiding a guest's phone
 // also keeps it out of the stays and the Home Assistant counts.
 func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval, seenWithin time.Duration, now time.Time) ([]presenceClient, error) {
-	rows, err := a.db.Query(ctx, `SELECT s.client_key, s.device_id::text, COALESCE(s.est_device_id, s.device_id)::text, s.connected, s.last_seen
+	rows, err := a.db.Query(ctx, `SELECT s.client_key, s.device_id::text, COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_room_id,''), s.connected, s.last_seen
 		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
 		WHERE NOT c.hidden AND s.last_seen > $1 ORDER BY s.client_key`, now.Add(-seenWithin))
 	if err != nil {
@@ -229,14 +233,14 @@ func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval
 	var out []presenceClient
 	for rows.Next() {
 		var p presenceClient
-		var assoc, est string
+		var assoc, est, calRoom string
 		var connected bool
-		if err := rows.Scan(&p.Key, &assoc, &est, &connected, &p.LastSeen); err != nil {
+		if err := rows.Scan(&p.Key, &assoc, &est, &calRoom, &connected, &p.LastSeen); err != nil {
 			return nil, err
 		}
 		p.ID = hexString(p.Key)
 		p.Connected = connected && now.Sub(p.LastSeen) <= 2*pollInterval
-		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc)
+		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc, calRoom)
 		out = append(out, p)
 	}
 	return out, rows.Err()

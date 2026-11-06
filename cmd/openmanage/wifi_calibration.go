@@ -1,0 +1,321 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"net/http"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Per-room calibration (plan.md Section 12, R6, docs/device-location-map.md). The owner stands
+// in a room with a tracked device and presses "Calibrate"; the smoothed signal each access
+// point hears from it is stored as one fingerprint of that room. Later, a device whose live
+// signals match a trained room's fingerprints is placed in that room, which separates rooms
+// that share one nearest access point. Read-only toward devices: nothing here contacts or
+// changes a device. Samples hold no client identity.
+
+const (
+	calMinSamples       = 3   // a room needs this many fingerprints before it can match
+	calMaxPerRoom       = 30  // older ones are dropped
+	calNeighbours       = 3   // nearest fingerprints averaged per room
+	calMinShared        = 2   // access points a live reading and a fingerprint must share
+	calMaxDistanceDB    = 9.0 // mean absolute dB difference above which nothing matches
+	calMinGapDB         = 2.0 // the best room must beat the runner-up by this much
+	calMaxSignalsPerRow = 16
+)
+
+// roomSample is one stored fingerprint.
+type roomSample struct {
+	RoomID  string
+	Signals map[string]float64 // device ID -> smoothed dBm
+}
+
+// sampleDistance is the mean absolute dB difference over the access points both vectors hold,
+// and false when fewer than calMinShared are shared.
+func sampleDistance(a, b map[string]float64) (float64, bool) {
+	sum, n := 0.0, 0
+	for id, av := range a {
+		if bv, ok := b[id]; ok {
+			sum += math.Abs(av - bv)
+			n++
+		}
+	}
+	if n < calMinShared {
+		return 0, false
+	}
+	return sum / float64(n), true
+}
+
+// matchCalibratedRoom returns the trained room whose fingerprints are nearest to the fresh
+// readings, or false when the data is too thin or ambiguous. Pure.
+//
+//   - Only fresh readings (within window) form the live vector; at least calMinShared access
+//     points are needed, otherwise the access point already decides the room.
+//   - A room needs calMinSamples fingerprints. Its score is the mean distance of its
+//     calNeighbours nearest ones.
+//   - The best score must be within calMaxDistanceDB and beat the runner-up by calMinGapDB.
+func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Time, window time.Duration) (string, bool) {
+	live := map[string]float64{}
+	for _, r := range readings {
+		if now.Sub(r.ObservedAt) <= window {
+			live[r.DeviceID] = r.Smoothed
+		}
+	}
+	if len(live) < calMinShared {
+		return "", false
+	}
+	byRoom := map[string][]float64{}
+	count := map[string]int{}
+	for _, s := range samples {
+		count[s.RoomID]++
+		if d, ok := sampleDistance(live, s.Signals); ok {
+			byRoom[s.RoomID] = append(byRoom[s.RoomID], d)
+		}
+	}
+	type scored struct {
+		room  string
+		score float64
+	}
+	var all []scored
+	for room, ds := range byRoom {
+		if count[room] < calMinSamples || len(ds) < calMinSamples {
+			continue
+		}
+		sort.Float64s(ds)
+		k := calNeighbours
+		if len(ds) < k {
+			k = len(ds)
+		}
+		sum := 0.0
+		for _, d := range ds[:k] {
+			sum += d
+		}
+		all = append(all, scored{room, sum / float64(k)})
+	}
+	if len(all) == 0 {
+		return "", false
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].score != all[j].score {
+			return all[i].score < all[j].score
+		}
+		return all[i].room < all[j].room
+	})
+	if all[0].score > calMaxDistanceDB {
+		return "", false
+	}
+	if len(all) > 1 && all[1].score-all[0].score < calMinGapDB {
+		return "", false
+	}
+	return all[0].room, true
+}
+
+// loadRoomSamples reads every stored fingerprint.
+func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
+	rows, err := a.db.Query(ctx, `SELECT room_id, signals FROM wifi_room_samples`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []roomSample
+	for rows.Next() {
+		var s roomSample
+		var raw []byte
+		if err := rows.Scan(&s.RoomID, &raw); err != nil {
+			return nil, err
+		}
+		if json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+type calibrationRoom struct {
+	RoomID   string     `json:"room_id"`
+	RoomName string     `json:"room_name"`
+	Samples  int        `json:"samples"`
+	LastAt   *time.Time `json:"last_at"`
+	Ready    bool       `json:"ready"` // enough fingerprints to match
+}
+
+// listCalibration serves GET /api/wifi/calibration: one entry per floor plan room.
+func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
+	layout, err := a.loadFloorLayout(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load calibration")
+		return
+	}
+	counts := map[string]calibrationRoom{}
+	rows, err := a.db.Query(r.Context(), `SELECT room_id, count(*)::int, max(created_at) FROM wifi_room_samples GROUP BY room_id`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load calibration")
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c calibrationRoom
+		if err := rows.Scan(&c.RoomID, &c.Samples, &c.LastAt); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load calibration")
+			return
+		}
+		counts[c.RoomID] = c
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not load calibration")
+		return
+	}
+	out := []calibrationRoom{}
+	for _, room := range layout.Rooms {
+		c := counts[room.ID]
+		c.RoomID, c.RoomName = room.ID, room.Name
+		c.Ready = c.Samples >= calMinSamples
+		out = append(out, c)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
+}
+
+// addCalibration serves POST /api/wifi/calibration {client, room_id}: stores the signals the
+// access points hear from that device right now as one fingerprint of the room.
+func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	var in struct {
+		Client string `json:"client"`
+		RoomID string `json:"room_id"`
+	}
+	if err := decodeJSONBody(w, r, clientBodyLimit, &in); err != nil || !clientIDPattern.MatchString(in.Client) || !roomIDPattern.MatchString(in.RoomID) {
+		writeError(w, http.StatusBadRequest, "request must name a device and a room")
+		return
+	}
+	layout, err := a.loadFloorLayout(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		return
+	}
+	roomName, ok := layoutRoomName(layout, in.RoomID)
+	if !ok {
+		writeError(w, http.StatusNotFound, "room not found")
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT s.device_id::text, s.smoothed_dbm
+		FROM wifi_client_signals s CROSS JOIN monitoring_settings m
+		WHERE s.client_key=decode($1,'hex')
+		  AND s.observed_at > NOW() - GREATEST(3 * m.client_poll_interval_seconds, $2::int) * INTERVAL '1 second'
+		ORDER BY s.smoothed_dbm DESC LIMIT $3`, in.Client, int(placeMinFreshness.Seconds()), calMaxSignalsPerRow)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		return
+	}
+	signals := map[string]float64{}
+	for rows.Next() {
+		var id string
+		var sm float32
+		if err := rows.Scan(&id, &sm); err != nil {
+			rows.Close()
+			writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+			return
+		}
+		signals[id] = math.Round(float64(sm)*10) / 10
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		return
+	}
+	if len(signals) < calMinShared {
+		writeError(w, http.StatusConflict, "at least two access points must hear this device right now; install usteer on your access points and wait for the next poll")
+		return
+	}
+	raw, _ := json.Marshal(signals)
+	actor := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	_, err = tx.Exec(r.Context(), `INSERT INTO wifi_room_samples(room_id,room_name,signals) VALUES($1,$2,$3)`, in.RoomID, roomName, raw)
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND id NOT IN
+			(SELECT id FROM wifi_room_samples WHERE room_id=$1 ORDER BY id DESC LIMIT $2)`, in.RoomID, calMaxPerRoom)
+	}
+	if err == nil {
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.add", "wifi_room", in.RoomID, map[string]any{"access_points": len(signals)})
+	}
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// resetCalibration serves DELETE /api/wifi/calibration?room_id=: removes a room's fingerprints.
+func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	room := r.URL.Query().Get("room_id")
+	if !roomIDPattern.MatchString(room) {
+		writeError(w, http.StatusBadRequest, "invalid room")
+		return
+	}
+	actor := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not reset calibration")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1`, room)
+	if err == nil {
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.reset", "wifi_room", room, map[string]any{"samples": tag.RowsAffected()})
+	}
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not reset calibration")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func layoutRoomName(l floorLayout, id string) (string, bool) {
+	for _, r := range l.Rooms {
+		if r.ID == id {
+			return r.Name, true
+		}
+	}
+	return "", false
+}
+
+var errRoomUnknown = errors.New("room not on the floor plan")
+
+// pinRoom stores or clears a client's pinned room. An empty room clears it.
+func (a *app) pinRoom(ctx context.Context, tx pgx.Tx, clientID, room string) error {
+	if room == "" {
+		_, err := tx.Exec(ctx, `UPDATE wifi_clients SET pinned_room_id=NULL WHERE client_key=decode($1,'hex')`, clientID)
+		return err
+	}
+	layout, err := a.loadFloorLayout(ctx)
+	if err != nil {
+		return err
+	}
+	if _, ok := layoutRoomName(layout, room); !ok {
+		return errRoomUnknown
+	}
+	_, err = tx.Exec(ctx, `UPDATE wifi_clients SET pinned_room_id=$2 WHERE client_key=decode($1,'hex')`, clientID, room)
+	return err
+}

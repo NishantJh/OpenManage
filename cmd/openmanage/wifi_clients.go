@@ -633,6 +633,11 @@ type wifiClientView struct {
 	EstimatedDeviceID   string           `json:"estimated_device_id"`
 	PlacementConfidence string           `json:"placement_confidence"`
 	Signals             []wifiSignalView `json:"signals"`
+	// RoomID and RoomSource say which room a calibrated match or a pin forces ("calibrated" or
+	// "pin"). Empty: the room of the estimated access point.
+	RoomID       string `json:"room_id"`
+	RoomSource   string `json:"room_source"`
+	PinnedRoomID string `json:"pinned_room_id"`
 }
 
 // listWifiClients returns clients seen in the last 24 hours. A client counts as
@@ -659,7 +664,8 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 			s.device_id::text, s.interface, s.signal_dbm,
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
 			s.connected_since, s.last_seen,
-			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only')
+			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only'),
+			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,'')
 		FROM wifi_client_state s
 		JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
@@ -674,9 +680,19 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var v wifiClientView
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
-			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence); err != nil {
+			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 			return
+		}
+		// A connected device is placed by calibration when it matched; a device that is not
+		// connected is shown in its pinned room.
+		switch {
+		case v.Connected && v.RoomID != "":
+			v.RoomSource = "calibrated"
+		case !v.Connected && v.PinnedRoomID != "":
+			v.RoomID, v.RoomSource = v.PinnedRoomID, "pin"
+		default:
+			v.RoomID = ""
 		}
 		out = append(out, v)
 	}
@@ -710,11 +726,13 @@ func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Label  *string `json:"label"`
-		Hidden *bool   `json:"hidden"`
+		Label        *string `json:"label"`
+		Hidden       *bool   `json:"hidden"`
+		PinnedRoomID *string `json:"pinned_room_id"`
 	}
-	if err := decodeJSONBody(w, r, clientBodyLimit, &in); err != nil || (in.Label == nil && in.Hidden == nil) {
-		writeError(w, http.StatusBadRequest, "request must set label or hidden")
+	if err := decodeJSONBody(w, r, clientBodyLimit, &in); err != nil || (in.Label == nil && in.Hidden == nil && in.PinnedRoomID == nil) ||
+		(in.PinnedRoomID != nil && *in.PinnedRoomID != "" && !roomIDPattern.MatchString(*in.PinnedRoomID)) {
+		writeError(w, http.StatusBadRequest, "request must set label, hidden or pinned_room_id")
 		return
 	}
 	if in.Label != nil {
@@ -738,10 +756,16 @@ func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "client not found")
 		return
 	}
+	if err == nil && in.PinnedRoomID != nil {
+		if err = a.pinRoom(r.Context(), tx, id, *in.PinnedRoomID); errors.Is(err, errRoomUnknown) {
+			writeError(w, http.StatusBadRequest, "room not found on the floor plan")
+			return
+		}
+	}
 	if err == nil {
 		// The audit record names the client by its hashed ID prefix, never by MAC or label.
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_client.update", "wifi_client", id[:12],
-			map[string]any{"label_changed": in.Label != nil, "hidden": in.Hidden})
+			map[string]any{"label_changed": in.Label != nil, "hidden": in.Hidden, "room_pinned": in.PinnedRoomID != nil})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())

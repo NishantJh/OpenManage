@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Radio, Save, Trash2, Upload, Wifi } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import ApPollStatus from "./ApPollStatus";
+import RoomCalibration from "./RoomCalibration";
 import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, WifiClient, WifiClientEvent } from "../types";
 
 // Plans are stored and drawn in metres; people see and type feet, snapped to quarter feet (hold Shift while dragging for no snapping).
@@ -59,10 +60,10 @@ const frac=(v:number)=>v-Math.floor(v);
 // the AP sits outside every room). An AP on a wall shared by two rooms serves both, so its clients
 // are spread over those rooms instead of all landing in the first one. Each device gets its own stable spot inside that room, nudged
 // apart so dots (minD plan units) do not overlap. Not a measured position.
-export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:number}}[],minD:number){
+export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:number};room?:string}[],minD:number){
  const out=new Map<string,{x:number;y:number;room:string}>(),taken=new Map<string,{x:number;y:number}[]>();
  for(const it of [...items].sort((a,b)=>a.id<b.id?-1:1)){
-  const touching=rooms.filter(r=>inRoom(r,it.ap.x,it.ap.y,EPS)),room=touching.length?touching[hash(it.id)%touching.length]:[...rooms].sort((a,b)=>Math.hypot(a.x+a.w/2-it.ap.x,a.y+a.h/2-it.ap.y)-Math.hypot(b.x+b.w/2-it.ap.x,b.y+b.h/2-it.ap.y))[0];
+  const touching=rooms.filter(r=>inRoom(r,it.ap.x,it.ap.y,EPS)),forced=it.room?rooms.find(r=>r.id===it.room):undefined,room=forced??(touching.length?touching[hash(it.id)%touching.length]:[...rooms].sort((a,b)=>Math.hypot(a.x+a.w/2-it.ap.x,a.y+a.h/2-it.ap.y)-Math.hypot(b.x+b.w/2-it.ap.x,b.y+b.h/2-it.ap.y))[0]);
   if(!room){out.set(it.id,{x:it.ap.x+(frac(hash(it.id)/4294967296)-0.5)*2,y:it.ap.y+0.3+0.6*frac(hash(it.id+"y")/4294967296),room:""});continue}
   const used=taken.get(room.id)??[],m=Math.min(0.4,room.w/4,room.h/4),h1=hash(it.id)/4294967296,h2=hash(it.id+"y")/4294967296;
   let best={x:room.x+room.w/2,y:room.y+room.h/2},bestD=-1;
@@ -102,7 +103,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
 
  // Settings are read again just before saving so a monitoring change made elsewhere is not overwritten.
  async function saveTracking(enabled:boolean,interval:number,keepDays?:number){setTrackBusy(true);setMessage(null);try{const cur=await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not read monitoring settings");const data=await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:cur.enabled,interval_seconds:cur.interval_seconds,client_tracking_enabled:keepDays?cur.client_tracking_enabled:enabled,client_poll_interval_seconds:keepDays?cur.client_poll_interval_seconds:interval,...(keepDays?{roam_history_days:keepDays}:{})},"Could not save device tracking");setSettings(data);setMessage({tone:"notice",text:keepDays?"Roam history is kept for "+data.roam_history_days+" days.":data.client_tracking_enabled?"Device tracking is on. Devices appear after the next poll.":"Device tracking is off. Data already collected stays until it expires or is cleared."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save device tracking"})}finally{setTrackBusy(false)}}
- async function patchClient(c:WifiClient,change:{label?:string;hidden?:boolean}){setMessage(null);try{const r=await apiFetch("/api/wifi-clients/"+c.id,"PATCH",change);if(!r.ok)throw Error();setClients(prev=>prev.map(x=>x.id===c.id?{...x,...change}:x))}catch{setMessage({tone:"error",text:"Could not update the device."})}}
+ async function patchClient(c:WifiClient,change:{label?:string;hidden?:boolean;pinned_room_id?:string}){setMessage(null);try{const r=await apiFetch("/api/wifi-clients/"+c.id,"PATCH",change);if(!r.ok)throw Error();setClients(prev=>prev.map(x=>x.id===c.id?{...x,...change}:x))}catch{setMessage({tone:"error",text:"Could not update the device."})}}
  async function clearClients(){if(!window.confirm("Delete every tracked device, its last location and its roaming history?"))return;try{const r=await apiFetch("/api/wifi-clients","DELETE");if(!r.ok)throw Error();setClients([]);setEvents([]);setMessage({tone:"notice",text:"Device data cleared."});onChanged()}catch{setMessage({tone:"error",text:"Could not clear device data."})}}
 
  useEffect(()=>{const el=svg.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.getBoundingClientRect().width||900));ro.observe(el);setWidth(el.getBoundingClientRect().width||900);return()=>ro.disconnect()},[]);
@@ -154,8 +155,11 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
 
  const apOf=(id:string)=>plan.placements.find(a=>a.device_id===id);
  const apFor=(c:WifiClient)=>apOf(placedAt(c))??apOf(c.device_id);
- const onMap=clients.filter(c=>!c.hidden&&apFor(c));
- const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:apFor(c)!})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
+ // A calibrated match or a pin forces the room (R6); the dot then needs no access point on the plan.
+ const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):undefined;
+ const dotAnchor=(c:WifiClient)=>apFor(c)??(forcedRoom(c)?{x:forcedRoom(c)!.x+forcedRoom(c)!.w/2,y:forcedRoom(c)!.y+forcedRoom(c)!.h/2}:undefined);
+ const onMap=clients.filter(c=>!c.hidden&&dotAnchor(c));
+ const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:forcedRoom(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
  const unplaced=devices.filter(d=>!plan.placements.some(a=>a.device_id===d.id));
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
@@ -212,7 +216,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
     {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+ago(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?"Add a room to start drawing your floor plan.":"No floor plan has been drawn yet."}</div>}
-    <p className="fp-note">A device is shown in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
+    <p className="fp-note">A device is shown in the room it was calibrated for, else in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
    </div>
    <aside className="fp-card fp-side">
     <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<button className="secondary fp-icon" aria-label="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={15}/></button>}</div>
@@ -224,6 +228,8 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       <small>{c.connected?nameOf(c.device_id):"Last on "+nameOf(c.device_id)} · {c.mac_hint}</small></div>
      <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":ago(c.last_seen)}</small></div>
      <PlacementDetail c={c}/>
+     {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
+     {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id??""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
      {canEdit&&<button className="secondary fp-icon" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} title={c.hidden?"Show on map":"Hide from map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}</button>}
     </li>)}</ul>
     {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{ago(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}
@@ -240,6 +246,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       <button className="secondary" aria-label="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</button></>}
      <small>PNG or JPEG, up to 5 MB. Set the width of the whole picture in feet (or drag its corner) so it matches your real rooms.</small></div>
     {plan.rooms.length>0&&<div className="fp-edit-head"><span>Room</span><span>Width (ft)</span><span>Height (ft)</span><span/></div>}
+    {plan.rooms.length>0&&<RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/>}
     {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><input aria-label="Room name" data-room={r.id} maxLength={60} value={r.name} onChange={e=>patchRoom(r.id,{name:e.target.value})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><button className="secondary fp-icon" aria-label={"Remove "+r.name} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/></button></div>)}
     {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><button className="secondary fp-icon" aria-label={"Unplace "+nameOf(a.device_id)} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/></button></div>)}
     <div className="fp-place"><select className="secondary" aria-label="Device to place" value={pick} onChange={e=>setPick(e.target.value)}><option value="">Place a device on the plan…</option>{unplaced.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>

@@ -139,3 +139,11 @@ A stay's start and end are therefore accurate to about one monitoring tick (15 s
 **Not measured.** A stay is the room of the best-hearing AP, so it inherits the placement caveats above: adjacent rooms and open plans are ambiguous.
 
 Home Assistant room counts built on the same placement are described in [home-assistant.md](home-assistant.md).
+
+## Update: room calibration and room pin (plan.md Section 12, R6)
+
+Read-only toward devices. On the floor plan page (edit section), pick a tracked device that two or more access points hear and the room you stand in, then press Calibrate (`POST /api/wifi/calibration`, admin/operator). The smoothed signal per access point is stored as one fingerprint in `wifi_room_samples` (migration 049): no client identity, no MAC, at most 30 per room, removed by Reset (`DELETE /api/wifi/calibration?room_id=`). `GET /api/wifi/calibration` lists samples per room (any role).
+
+**Matching** (`matchCalibratedRoom`, run each placement round for connected clients): the live vector is the fresh smoothed readings (needs 2+ access points). A room needs 3+ fingerprints; its score is the mean absolute dB difference over shared access points of its 3 nearest fingerprints. The best room wins only if its score is at most 9 dB and it beats the runner-up by 2 dB; otherwise the room of the strongest access point is used as before. The result is stored in `wifi_client_state.est_room_id` and used by the map, room stays and Home Assistant counts. A room deleted from the plan is ignored. No extra hysteresis beyond the signal smoothing; not yet tested on real APs.
+
+**Room pin.** `PATCH /api/wifi-clients/{id}` with `pinned_room_id` ("" clears). Shown only for a device that is not connected (red dot); room stays are not affected.
