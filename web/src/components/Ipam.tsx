@@ -3,6 +3,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
+import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel from "./IpamPlan";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
@@ -88,6 +89,7 @@ export default function Ipam({role}:{role:Role}){
   {freeError&&<div className="error">{freeError}</div>}
   {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. Suggestion only, nothing is reserved.</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
   {isAdmin&&routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
+  {isAdmin&&routers.length>0&&<IpamReservationHistory routers={routers} reloadKey={view} onDone={()=>void load()}/>}
   <IpamPlanPanel plan={plan} routers={routers} addresses={view?.addresses??[]} isAdmin={isAdmin} onDraft={setDraft} onChanged={()=>void load()}/>
   <div className="section-head" style={{marginTop:24}}><div><h2>Subnets</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>INTERFACE</th><th>NETWORK</th><th>ROUTER ADDRESS</th><th>DHCP POOL</th></tr></thead><tbody>

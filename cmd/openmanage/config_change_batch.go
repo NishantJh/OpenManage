@@ -54,6 +54,10 @@ type configChangeBatch struct {
 	configChangeRecord
 	Changes                []configBatchItem `json:"changes"`
 	DisruptionAcknowledged bool              `json:"disruption_acknowledged"`
+	// UndoOf is set on a batch that restores an earlier one; CanUndo on an applied batch
+	// that can still be undone (history list only).
+	UndoOf  *int64 `json:"undo_of,omitempty"`
+	CanUndo bool   `json:"can_undo,omitempty"`
 }
 
 func validateConfigBatch(in configBatchRequest) (bool, string) {
@@ -250,6 +254,9 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	record, err := insertConfigBatchPreview(ctx, tx, user.ID, deviceID, items, in.BaseVersions, needsDisruptionAck)
 	if err == nil {
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, record.ID)
+	}
+	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
@@ -314,11 +321,11 @@ func insertConfigBatchPreview(ctx context.Context, tx pgx.Tx, userID, deviceID s
 	return record, err
 }
 
-func scanConfigChangeBatch(row pgx.Row, out *configChangeBatch, versions *map[string]string) error {
+func scanConfigChangeBatch(row pgx.Row, out *configChangeBatch, versions *map[string]string, extra ...any) error {
 	var rawChanges, rawVersions []byte
 	c := &out.configChangeRecord
-	err := row.Scan(&c.ID, &c.DeviceID, &c.Setting, &c.OldValue, &c.NewValue, &c.Status, &c.Detail, &c.CreatedAt, &c.FinishedAt,
-		&rawChanges, &rawVersions, &out.DisruptionAcknowledged)
+	err := row.Scan(append([]any{&c.ID, &c.DeviceID, &c.Setting, &c.OldValue, &c.NewValue, &c.Status, &c.Detail, &c.CreatedAt, &c.FinishedAt,
+		&rawChanges, &rawVersions, &out.DisruptionAcknowledged}, extra...)...)
 	if err != nil {
 		return err
 	}
@@ -354,9 +361,10 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged
-		FROM config_changes WHERE device_id=$1 AND batch_changes IS NOT NULL
-		ORDER BY created_at DESC,id DESC LIMIT 50`, deviceID)
+	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged, undo_of,
+			(`+batchUndoableSQL+`)
+		FROM config_changes c WHERE device_id=$1 AND batch_changes IS NOT NULL
+		ORDER BY created_at DESC,id DESC LIMIT 50`, deviceID, practiceUndoWindow.Seconds())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load settings history")
 		return
@@ -365,7 +373,11 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 	out := []configChangeBatch{}
 	for rows.Next() {
 		var batch configChangeBatch
-		if err := scanConfigChangeBatch(rows, &batch, nil); err != nil {
+		err := scanConfigChangeBatch(rows, &batch, nil, &batch.UndoOf, &batch.CanUndo)
+		if err == nil && batch.CanUndo {
+			batch.CanUndo = batchItemsRestorable(batch.Changes)
+		}
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read settings history")
 			return
 		}

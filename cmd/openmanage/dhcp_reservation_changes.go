@@ -72,6 +72,10 @@ type dhcpReservationRecord struct {
 	ClientImpact             []string        `json:"client_impact"`
 	ClientImpactAcknowledged bool            `json:"client_impact_acknowledged"`
 	Pool                     *dhcpPoolChange `json:"pool,omitempty"`
+	// UndoOf is set on a change that restores an earlier one; CanUndo on an applied change
+	// that can still be undone (list only).
+	UndoOf  *int64 `json:"undo_of,omitempty"`
+	CanUndo bool   `json:"can_undo,omitempty"`
 }
 
 func maskedHints(macs []string) []string {
@@ -120,11 +124,11 @@ func (st reservationStored) plan(sec reservationSecret) reservationPlan {
 
 const reservationColumns = configChangeColumns + `, reservation_change`
 
-func scanReservationRecord(row pgx.Row, key []byte, out *dhcpReservationRecord) (reservationStored, reservationSecret, error) {
+func scanReservationRecord(row pgx.Row, key []byte, out *dhcpReservationRecord, extra ...any) (reservationStored, reservationSecret, error) {
 	var st reservationStored
 	var sec reservationSecret
 	var raw []byte
-	err := row.Scan(&out.ID, &out.DeviceID, new(string), new(string), new(string), &out.Status, &out.Detail, &out.CreatedAt, &out.FinishedAt, &raw)
+	err := row.Scan(append([]any{&out.ID, &out.DeviceID, new(string), new(string), new(string), &out.Status, &out.Detail, &out.CreatedAt, &out.FinishedAt, &raw}, extra...)...)
 	if err != nil {
 		return st, sec, err
 	}
@@ -200,6 +204,19 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	a.previewReservation(w, r, deviceID, req, nil)
+}
+
+// reservationUndo marks a preview that restores an earlier applied change. verify checks the
+// live host list still matches what that change wrote and returns a refusal reason if not.
+type reservationUndo struct {
+	OfID   int64
+	verify func(hosts []dhcpHost) string
+}
+
+// previewReservation reads the router, plans the request and stores the preview. It answers
+// the request itself. undo is nil for an ordinary preview.
+func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceID string, req dhcpReservationRequest, undo *reservationUndo) {
 	key, err := encryptionKey()
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "reservation changes are disabled: server encryption key is not configured")
@@ -241,6 +258,12 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "could not read the current reservations from the device")
 		return
 	}
+	if undo != nil {
+		if why := undo.verify(hosts); why != "" {
+			writeError(w, http.StatusConflict, why)
+			return
+		}
+	}
 	newSection := ""
 	if req.Op == reservationOpAdd {
 		if newSection, err = newReservationSection(hosts); err != nil {
@@ -267,7 +290,11 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	rec, err := a.storeReservationPreview(ctx, key, deviceID, user.ID, plan, dhcpHostListDigest(key, hosts), req.AcknowledgeClientImpact)
+	var undoOf int64
+	if undo != nil {
+		undoOf = undo.OfID
+	}
+	rec, err := a.storeReservationPreviewUndo(ctx, key, deviceID, user.ID, plan, dhcpHostListDigest(key, hosts), req.AcknowledgeClientImpact, undoOf)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not record the reservation preview")
 		return
@@ -277,6 +304,12 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 
 // storeReservationPreview records a preview and its audit event in one transaction.
 func (a *app) storeReservationPreview(ctx context.Context, key []byte, deviceID, userID string, plan reservationPlan, listDigest string, acknowledged bool) (dhcpReservationRecord, error) {
+	return a.storeReservationPreviewUndo(ctx, key, deviceID, userID, plan, listDigest, acknowledged, 0)
+}
+
+// storeReservationPreviewUndo is storeReservationPreview that also links the preview to the
+// change it restores (undoOf > 0).
+func (a *app) storeReservationPreviewUndo(ctx context.Context, key []byte, deviceID, userID string, plan reservationPlan, listDigest string, acknowledged bool, undoOf int64) (dhcpReservationRecord, error) {
 	var rec dhcpReservationRecord
 	sealed, err := sealReservation(key, deviceID, plan)
 	if err != nil {
@@ -302,8 +335,15 @@ func (a *app) storeReservationPreview(ctx context.Context, key []byte, deviceID,
 	defer tx.Rollback(ctx)
 	_, _, err = scanReservationRecord(tx.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_by,reservation_change)
 		VALUES($1,$2,'','','previewed',NULLIF($3,'')::uuid,$4) RETURNING `+reservationColumns, deviceID, dhcpReservationSetting, userID, stJSON), key, &rec)
+	if err == nil && undoOf > 0 {
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET undo_of=$2 WHERE id=$1`, rec.ID, undoOf)
+	}
 	if err == nil {
-		err = insertAuditEvent(ctx, tx, userID, "device.dhcp_reservation.preview", "device", deviceID, reservationAuditDetails(rec.ID, st, nil))
+		extra := map[string]any(nil)
+		if undoOf > 0 {
+			extra = map[string]any{"undo_of": undoOf}
+		}
+		err = insertAuditEvent(ctx, tx, userID, "device.dhcp_reservation.preview", "device", deviceID, reservationAuditDetails(rec.ID, st, extra))
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -325,8 +365,11 @@ func (a *app) listDHCPReservationChanges(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusServiceUnavailable, "reservation history is unavailable: server encryption key is not configured")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT `+reservationColumns+` FROM config_changes
-		WHERE device_id=$1 AND reservation_change IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID)
+	rows, err := a.db.Query(r.Context(), `SELECT `+reservationColumns+`, undo_of,
+			(status='applied' AND undo_of IS NULL AND reservation_change->>'op' IN ('add','edit') AND NOT EXISTS (SELECT 1 FROM ipam_auto_changes x WHERE x.change_id=c.id OR x.undo_change_id=c.id) AND NOT `+reservationSupersededSQL+` AND finished_at > NOW() - make_interval(secs => $2)
+			 AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied')))
+		FROM config_changes c
+		WHERE device_id=$1 AND reservation_change IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID, practiceUndoWindow.Seconds())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load reservation changes")
 		return
@@ -335,7 +378,12 @@ func (a *app) listDHCPReservationChanges(w http.ResponseWriter, r *http.Request)
 	out := []dhcpReservationRecord{}
 	for rows.Next() {
 		var rec dhcpReservationRecord
-		if _, _, err := scanReservationRecord(rows, key, &rec); err != nil {
+		st, sec, err := scanReservationRecord(rows, key, &rec, &rec.UndoOf, &rec.CanUndo)
+		if err == nil && rec.CanUndo {
+			_, _, why := reservationUndoRequestFor(st, sec)
+			rec.CanUndo = why == ""
+		}
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read reservation changes")
 			return
 		}
