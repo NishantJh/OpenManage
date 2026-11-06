@@ -40,16 +40,18 @@ type monitoringSettings struct {
 	ClientTrackingEnabled     bool      `json:"client_tracking_enabled"`
 	ClientPollIntervalSeconds int       `json:"client_poll_interval_seconds"`
 	UpdatedAt                 time.Time `json:"updated_at"`
+	// RoamHistoryDays is how long Wi-Fi association (roam) events are kept, 1 to 365.
+	RoamHistoryDays int `json:"roam_history_days"`
 	// AlertDestinationID names the chat/push destination for device status alerts; nil means off.
 	AlertDestinationID *string `json:"alert_destination_id"`
 }
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
-	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, alert_destination_id::text`
+	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, roam_history_days, alert_destination_id::text`
 
 func scanMonitoringSettings(row pgx.Row, s *monitoringSettings) error {
 	return row.Scan(&s.Enabled, &s.IntervalSeconds, &s.SnapshotsEnabled, &s.SnapshotIntervalSeconds,
-		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.AlertDestinationID)
+		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.RoamHistoryDays, &s.AlertDestinationID)
 }
 
 type monitoringCheck struct {
@@ -89,6 +91,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		BackupsEnabled            *bool `json:"backups_enabled"`
 		BackupIntervalSeconds     *int  `json:"backup_interval_seconds"`
 		BackupRetention           *int  `json:"backup_retention"`
+		RoamHistoryDays           *int  `json:"roam_history_days"`
 		// AlertDestinationID: absent keeps the value, "" turns alerts off.
 		AlertDestinationID *string `json:"alert_destination_id"`
 	}
@@ -120,6 +123,10 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "backup retention must be between 1 and 20")
 		return
 	}
+	if in.RoamHistoryDays != nil && (*in.RoamHistoryDays < minRoamHistoryDays || *in.RoamHistoryDays > maxRoamHistoryDays) {
+		writeError(w, http.StatusBadRequest, "roam history must be kept between 1 and 365 days")
+		return
+	}
 	if in.AlertDestinationID != nil && *in.AlertDestinationID != "" && !validUUID(strings.ToLower(*in.AlertDestinationID)) {
 		writeError(w, http.StatusBadRequest, "invalid alert destination")
 		return
@@ -139,16 +146,17 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 			client_poll_interval_seconds=COALESCE($6, client_poll_interval_seconds),
 			backups_enabled=COALESCE($7, backups_enabled), backup_interval_seconds=COALESCE($8, backup_interval_seconds),
 			backup_retention=COALESCE($9, backup_retention),
-			alert_destination_id=CASE WHEN $10::text IS NULL THEN alert_destination_id ELSE NULLIF($10::text,'')::uuid END, updated_at=NOW()
+			roam_history_days=COALESCE($10, roam_history_days),
+			alert_destination_id=CASE WHEN $11::text IS NULL THEN alert_destination_id ELSE NULLIF($11::text,'')::uuid END, updated_at=NOW()
 		WHERE id=TRUE
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
-		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.AlertDestinationID), &settings)
+		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID), &settings)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "monitoring.settings.update", "monitoring", "settings",
 			map[string]any{"enabled": settings.Enabled, "interval_seconds": settings.IntervalSeconds,
 				"snapshots_enabled": settings.SnapshotsEnabled, "snapshot_interval_seconds": settings.SnapshotIntervalSeconds,
 				"client_tracking_enabled": settings.ClientTrackingEnabled, "client_poll_interval_seconds": settings.ClientPollIntervalSeconds,
-				"backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
+				"roam_history_days": settings.RoamHistoryDays, "backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
 				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil})
 	}
 	if err == nil {

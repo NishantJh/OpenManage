@@ -92,7 +92,7 @@ func fakeBuildServer(t *testing.T, image []byte, pendingPolls int32, imageHash s
 				_, _ = w.Write([]byte(`{"status":202,"detail":"started","request_hash":"abcdef0123456789"}`))
 				return
 			}
-			_, _ = w.Write([]byte(`{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"sysupgrade","filesystem":"squashfs","sha256":"` + imageHash + `"}]}`))
+			_, _ = w.Write([]byte(`{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"sysupgrade","filesystem":"squashfs","sha256":"` + imageHash + `"}],"manifest":{"luci":"1","busybox":"2"}}`))
 		case r.URL.Path == "/store/abcdef0123456789/img-sysupgrade.bin":
 			_, _ = w.Write(image)
 		default:
@@ -121,6 +121,9 @@ func TestBuildAndDownloadAgainstFakeBuildServer(t *testing.T) {
 	}
 	if polls.Load() != 3 || len(steps) != 3 || !strings.Contains(steps[0], "queue position 2") {
 		t.Fatalf("polls=%d steps=%v", polls.Load(), steps)
+	}
+	if res.Manifest["luci"] != "1" || len(res.Manifest) != 2 {
+		t.Fatalf("manifest = %v", res.Manifest)
 	}
 	img, err := pickSysupgradeImage(res.Images)
 	if err != nil {

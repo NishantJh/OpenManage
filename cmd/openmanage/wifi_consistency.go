@@ -96,7 +96,7 @@ func analyzeRoaming(devices []roamingDevice, key []byte) roamingReport {
 }
 
 func roamingMembers(d roamingDevice, key []byte) []roamingMember {
-	var out []roamingMember
+	out := []roamingMember{}
 	for path, typ := range d.Cfg {
 		parts := strings.Split(path, ".")
 		if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
@@ -178,7 +178,7 @@ func join(names []string) string {
 
 // roamingIssues compares every radio that offers one network name.
 func roamingIssues(members []roamingMember, apDevices map[string]string) []roamingIssue {
-	var issues []roamingIssue
+	issues := []roamingIssue{}
 	add := func(level, code, text string) { issues = append(issues, roamingIssue{level, code, text}) }
 
 	enc := map[string][]string{}

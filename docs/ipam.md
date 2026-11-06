@@ -1,4 +1,4 @@
-# Addresses (IPAM, phases I1, I2, I2b, I3, I3b)
+# Addresses (IPAM, phases I1, I2, I2b, I3, I3b, I5)
 
 The Addresses page (Devices section, `GET /api/ipam`) lists subnets and IPv4 addresses, says which source knows each one, flags conflicts and can suggest a free address. Viewing only reads: nothing is written to a device or to the database, no device is contacted by the request, and no audit event is recorded for a view. Administrators can also add, edit and remove DHCP reservations (see Reservations, phase I3). An administrator can also switch on an opt-in automatic conflict rule per router (see Automatic conflict rule, phase I3b). Roadmap and later phases: plan.md Section 11.
 
@@ -87,6 +87,16 @@ Off by default and set per router (a device marked as DHCP host), by administrat
 
 **Not covered.** The fake-router tests prove the sequencing, the safety checks and the undo. The pool `uci set` and the automatic path have not been run against a real device or the lab. The fixed-address heuristic can misjudge a quiet or recently expired client; that is why two sightings, a fresh lease read and the no-impact rule gate every write.
 
+## Address plan, Ask mode (I5)
+
+An administrator names address ranges per DHCP host ("servers" .21-.50) and tags live clients with a role (Role column of the address list). For each tagged client without a reservation, OpenManage proposes an address; **Review reservation** opens the normal I3 form, which previews, asks for the client-impact tickbox when the device would move, applies with rollback and audits. Nothing is written to a device by the plan, and Auto mode is not built yet (later phase).
+
+- **Ranges.** Same subnet, host addresses only, outside the DHCP pool (a pool address may be leased to anyone), not the router address, no overlap with another role of that router; at most 12 roles per router.
+- **Proposals.** A client already inside its range is proposed at its current address (no move). Otherwise the first free address in the range (the free-address search), never the same address twice; "Moves device" is shown and the I3 opt-in applies. A full range gives a reason instead of an address. A device is never re-addressed without that opt-in.
+- **Tags.** The client is the device live at the chosen address. Its MAC is resolved server-side and stored only as a keyed digest (migration 045, `ipam_plan_tags`); responses and audit events carry a masked MAC hint. At most 500 tags per router. Tags only match while the client is live.
+- **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes). Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`).
+- **Not built:** role suggestion from hostname or vendor, Auto mode.
+
 ## Non-goals in this phase
 
-No notes (I4), no automatic change outside the opt-in rule above, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
+No notes (I4), no automatic change outside the opt-in rule above or the plan's review step outside the opt-in rule above, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
