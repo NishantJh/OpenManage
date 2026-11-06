@@ -415,6 +415,7 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 	rows, err := a.db.Query(ctx, `SELECT n.mac_key, ar.room_id FROM ha_anchors n JOIN ha_areas ar USING (area_id)
 		LEFT JOIN wifi_room_samples w ON w.anchor_key=n.mac_key
 		WHERE NOT n.excluded AND ar.room_id IS NOT NULL
+		  AND EXISTS (SELECT 1 FROM wifi_clients c WHERE c.client_key=n.mac_key)
 		  AND (w.id IS NULL OR w.room_id <> ar.room_id OR w.created_at < NOW() - $1::int * INTERVAL '1 second')`, int(haAnchorRefresh.Seconds()))
 	if err != nil {
 		return
