@@ -53,6 +53,8 @@ func (a *app) autoNotify(ctx context.Context, rule autoRule, it autoItem, text s
 // sendChatText sends a plain text message. Discord mentions are switched off.
 func sendChatText(ctx context.Context, client *http.Client, kind string, s chatSecret, text string) error {
 	switch kind {
+	case chatKindNtfy, chatKindGotify:
+		return sendPushText(ctx, client, kind, s, "OpenManage", text)
 	case chatKindTelegram:
 		if !validTelegramToken(s.BotToken) || !validTelegramChatID(s.ChatID) {
 			return errChatSendInvalid

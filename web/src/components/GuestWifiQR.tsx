@@ -18,7 +18,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
   setSendAP(ap);setDests(null);setDestID("");setConfirmLeaves(false);setWithText(false);setSendError("");setSendDone("");
   try{
    const list=await apiJSON<ChatDestination[]>("/api/chat-destinations","GET",undefined,"Could not load chat destinations");
-   setDests(list.filter(d=>!d.disabled));
+   setDests(list.filter(d=>!d.disabled&&(d.kind==="telegram"||d.kind==="discord")));
   }catch(e){setDests([]);setSendError(e instanceof Error?e.message:"Could not load chat destinations")}
  }
  function closeSend(){setSendAP(null);setConfirmLeaves(false);setWithText(false)}
