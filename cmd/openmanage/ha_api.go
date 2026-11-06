@@ -133,7 +133,7 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 		return reg, errors.New("could not talk to Home Assistant")
 	}
 	if f, err := read(); err != nil || f.Type != "auth_ok" {
-		return reg, errors.New("Home Assistant refused the token (it must be a long-lived access token of an administrator)")
+		return reg, errors.New("the Home Assistant server refused the token (it must be a long-lived access token of an administrator)")
 	}
 	for id, typ := range map[int]string{1: "config/area_registry/list", 2: "config/device_registry/list"} {
 		if err := conn.WriteJSON(map[string]any{"id": id, "type": typ}); err != nil {
@@ -143,13 +143,13 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 	for got := 0; got < 2; {
 		f, err := read()
 		if err != nil {
-			return reg, errors.New("Home Assistant did not answer in time")
+			return reg, errors.New("the Home Assistant server did not answer in time")
 		}
 		if f.Type != "result" || (f.ID != 1 && f.ID != 2) {
 			continue
 		}
 		if !f.Success {
-			return reg, errors.New("Home Assistant would not list areas and devices (the token must belong to an administrator)")
+			return reg, errors.New("the Home Assistant server would not list areas and devices (the token must belong to an administrator)")
 		}
 		if f.ID == 1 {
 			err = json.Unmarshal(f.Result, &reg.Areas)
@@ -157,7 +157,7 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 			err = json.Unmarshal(f.Result, &reg.Devices)
 		}
 		if err != nil {
-			return reg, errors.New("Home Assistant sent an unexpected answer")
+			return reg, errors.New("the Home Assistant server sent an unexpected answer")
 		}
 		got++
 	}
