@@ -37,7 +37,7 @@ func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput, error) {
-	in := advisorInput{DeviceNames: map[string]string{}, Rooms: map[string]string{}}
+	in := advisorInput{DeviceNames: map[string]string{}, Rooms: map[string]string{}, ClientTypes: map[string]string{}}
 	since := now.Add(-advisorWindow)
 
 	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices`)
@@ -54,6 +54,24 @@ func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return in, err
+	}
+
+	// Device types are guessed from the device's name each time, never stored.
+	crows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name) FROM wifi_clients`)
+	if err != nil {
+		return in, err
+	}
+	for crows.Next() {
+		var id, name string
+		if err := crows.Scan(&id, &name); err != nil {
+			crows.Close()
+			return in, err
+		}
+		in.ClientTypes[id] = classifyClientType(name)
+	}
+	crows.Close()
+	if err := crows.Err(); err != nil {
 		return in, err
 	}
 

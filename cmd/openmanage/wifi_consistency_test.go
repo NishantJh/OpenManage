@@ -125,3 +125,17 @@ func TestRoamingCheckEndpointIsAdminOnly(t *testing.T) {
 		}
 	}
 }
+
+// The page reads issues, members and devices_without_snapshot with .map/.join, so a network
+// with nothing to report must serialise [] and never null (null blanked the whole Wi-Fi page).
+func TestRoamingReportJSONHasNoNullLists(t *testing.T) {
+	key := []byte("01234567890123456789012345678901")
+	report := analyzeRoaming([]roamingDevice{{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)}}, key)
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"issues":null`) || strings.Contains(string(raw), `"members":null`) {
+		t.Fatalf("report has a null list: %s", raw)
+	}
+}

@@ -108,3 +108,34 @@ func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
 		t.Fatalf("AP3 without a key must be reported, got %+v", got)
 	}
 }
+
+// Roam history is deleted by the configured retention, not a fixed 30 days.
+func TestPruneUsesRoamHistoryDays(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	if _, err := a.db.Exec(ctx, `INSERT INTO wifi_clients(client_key,mac_ciphertext,mac_hint) VALUES ('\x01','\x00','aa:bb:cc')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, age := range []string{"2 hours", "3 days", "40 days"} {
+		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_client_events(client_key,kind,at) VALUES ('\x01','connect',NOW()-$1::interval)`, age); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func() (n int) {
+		if err := a.db.QueryRow(ctx, `SELECT COUNT(*) FROM wifi_client_events`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	a.pruneWifiClients(ctx)
+	if got := count(); got != 2 {
+		t.Fatalf("default 30 days: want 2 events, got %d", got)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE monitoring_settings SET roam_history_days=1`); err != nil {
+		t.Fatal(err)
+	}
+	a.pruneWifiClients(ctx)
+	if got := count(); got != 1 {
+		t.Fatalf("1 day: want 1 event, got %d", got)
+	}
+}
