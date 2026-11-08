@@ -13,6 +13,7 @@ type healthCheckResponse struct {
 	CheckedAt time.Time         `json:"checked_at"`
 	Status    string            `json:"status"`
 	Results   []operationResult `json:"results"`
+	Detail    *healthDetail     `json:"detail,omitempty"`
 }
 
 // boundedBuffer keeps at most limit bytes. It must not embed bytes.Buffer: io.Copy
@@ -103,6 +104,11 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		results = append(results, result)
 	}
 
+	var detail *healthDetail
+	if ctx.Err() == nil {
+		detail = collectHealthDetail(ctx, session)
+	}
+
 	deviceStatus := "online"
 	outcome := "success"
 	if failures > 0 {
@@ -141,7 +147,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 
 	a.alertDeviceStatus(ctx, r.PathValue("id"), target.Name, prevStatus, deviceStatus)
 	writeJSON(w, http.StatusOK, healthCheckResponse{
-		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results,
+		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results, Detail: detail,
 	})
 }
 

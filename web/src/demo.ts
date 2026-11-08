@@ -36,7 +36,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  let m=p.match(/^\/api\/devices\/([^/]+)$/);
  if(m&&method==="DELETE"){devices=devices.filter(d=>d.id!==m![1]);return [200,{ok:true}]}
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
- if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}]}]}
+ if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
  if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
  if(p==="/api/monitoring/settings")return [200,settings];
  if(p==="/api/monitoring/history")return [200,history()];
