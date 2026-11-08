@@ -102,7 +102,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 			if c.Role != "" {
 				continue
 			}
-			if role := suggestPlanRole(c.Hostname, pr); role != "" {
+			if role := suggestPlanRoleFor(c.MAC, c.Hostname, pr); role != "" {
 				suggestions = append(suggestions, planSuggestionJSON{DeviceID: rt.DeviceID, IP: c.IP, MACHint: maskMAC(c.MAC), Role: role})
 			}
 		}
