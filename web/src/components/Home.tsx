@@ -14,7 +14,7 @@ function Action({to,icon,children,primary}:{to:string;icon:ReactNode;children:Re
 
 type Issue={id:string;tone:string;icon:ReactNode;title:string;detail:string;action:ReactNode};
 
-export default function Home({devices,monitoring,history,audit,loading,onAdd,onReviewChanges}:{devices:Device[];monitoring:boolean;history:MonitoringCheck[];audit:AuditEvent[];loading:boolean;onAdd:()=>void;onReviewChanges:(d:Device)=>void}){
+export default function Home({devices,monitoring,history,audit,loading,loadError,onAdd,onReviewChanges}:{devices:Device[];monitoring:boolean;history:MonitoringCheck[];audit:AuditEvent[];loading:boolean;loadError?:string;onAdd:()=>void;onReviewChanges:(d:Device)=>void}){
  const online=devices.filter(d=>d.status==="online").length;
  const offline=devices.filter(d=>d.status==="offline").length;
  const changed=devices.filter(d=>d.config_drift).length;
@@ -28,14 +28,14 @@ export default function Home({devices,monitoring,history,audit,loading,onAdd,onR
  if(!loading&&devices.length===0)return <div className="home-empty"><Tile tone="acc"><Router size={26}/></Tile><h2>Add your first device</h2><p>OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what needs your attention. Adding a device takes one step.</p><button className="primary" onClick={onAdd}><Plus size={16}/> Add device</button></div>;
  return <div className="home">
   <div className="home-counts">
-   <Count tone="acc" icon={<Router size={20}/>} value={loading?"—":devices.length} label={devices.length===1?"device":"devices"}/>
-   <Count tone="ok" icon={<Wifi size={20}/>} value={loading?"—":online} label="online"/>
-   <Count tone="bad" icon={<WifiOff size={20}/>} value={loading?"—":offline} label="offline"/>
-   <Count tone="warn" icon={<GitCompareArrows size={20}/>} value={loading?"—":changed} label="unreviewed changes"/>
+   <Count tone="acc" icon={<Router size={20}/>} value={loading||loadError?"—":devices.length} label={devices.length===1?"device":"devices"}/>
+   <Count tone="ok" icon={<Wifi size={20}/>} value={loading||loadError?"—":online} label="online"/>
+   <Count tone="bad" icon={<WifiOff size={20}/>} value={loading||loadError?"—":offline} label="offline"/>
+   <Count tone="warn" icon={<GitCompareArrows size={20}/>} value={loading||loadError?"—":changed} label="unreviewed changes"/>
   </div>
   <section className="home-card" aria-label="Needs you">
    <h3><TriangleAlert size={18}/> Needs you</h3>
-   {loading?<p className="home-muted">Loading…</p>:issues.length===0?<div className="home-row"><Tile tone="ok"><CircleCheck size={20}/></Tile><div className="home-grow"><b>All clear</b><span>Every device is reachable and nothing changed outside OpenManage.</span></div></div>
+   {loading?<p className="home-muted">Loading…</p>:loadError?<div className="error"><TriangleAlert size={16}/> {loadError}</div>:issues.length===0?<div className="home-row"><Tile tone="ok"><CircleCheck size={20}/></Tile><div className="home-grow"><b>All clear</b><span>Every device is reachable and nothing changed outside OpenManage.</span></div></div>
    :issues.slice(0,6).map(i=><div className="home-row" key={i.id}><Tile tone={i.tone}>{i.icon}</Tile><div className="home-grow"><b>{i.title}</b><span>{i.detail}</span></div>{i.action}</div>)}
    {issues.length>6&&<p className="home-muted">and {issues.length-6} more</p>}
   </section>
