@@ -59,6 +59,8 @@ type app struct {
 	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
 	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
 	autoRuns autoRunTracker
+	// planAutoRuns keeps one address-plan Auto evaluation per router in flight (phase I5).
+	planAutoRuns autoRunTracker
 	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
 	mqtt mqttPublisher
 	// ha remembers what was last published to Home Assistant, in memory only.
@@ -301,6 +303,9 @@ func main() {
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/roles/{name}", a.putPlanRole)
 	mux.HandleFunc("DELETE /api/devices/{id}/ipam-plan/roles/{name}", a.deletePlanRole)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/tags", a.putPlanTag)
+	mux.HandleFunc("GET /api/ipam/plan/auto", a.listPlanAuto)
+	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/auto", a.putPlanAuto)
+	mux.HandleFunc("DELETE /api/ipam/plan/auto-changes/{id}", a.forgetPlanAutoChange)
 	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
 	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)

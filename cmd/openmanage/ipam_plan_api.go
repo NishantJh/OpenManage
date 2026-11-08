@@ -178,6 +178,7 @@ func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the role")
 		return
 	}
+	a.wakePlanAuto(deviceID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -310,5 +311,6 @@ func (a *app) putPlanTag(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the tag")
 		return
 	}
+	a.wakePlanAuto(deviceID)
 	w.WriteHeader(http.StatusNoContent)
 }

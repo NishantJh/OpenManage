@@ -12,7 +12,7 @@ Follow plan.md Section 5 and docs/firmware-upgrades.md. Require recorded physica
 
 ## IPAM writes
 
-Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections on the enrolled OpenWrt DHCP server for the subnets it serves, user-initiated only. Any change that can move a connected client to a new address needs explicit per-change opt-in. Nothing reserves or releases addresses automatically except the I3b conflict rule: opt-in per router, off by default, only adds a reservation for a fixed-IP device or moves a pool edge, never while a live lease holds the address or a client could be affected, same workflow, rate-limited, notified, audited, undoable.
+Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections on the enrolled OpenWrt DHCP server for the subnets it serves, user-initiated by default. Any change that can move a connected client to a new address needs explicit per-change opt-in. Only opt-in rules may act automatically: the I3b conflict rule (opt-in per router, off by default, only adds a reservation for a fixed-IP device or moves a pool edge, never while a live lease holds the address or a client could be affected) and I5 Auto mode (opt-in per router, off by default, only a tagged client's current address already inside its role range, so it can never move a device). Both use the same workflow, are rate-limited, notified, audited and undoable, and a failed or rolled-back automatic change is not retried.
 
 ## CI details
 

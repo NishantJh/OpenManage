@@ -30,17 +30,23 @@ func (a *app) autoNotify(ctx context.Context, rule autoRule, it autoItem, text s
 	if ok, _ := autoChatSends.allow(it.DeviceID, time.Now()); !ok {
 		return
 	}
+	a.notifyChatDestination(ctx, rule.NotifyDestinationID, text)
+}
+
+// notifyChatDestination sends one fixed, secret-free message to a configured chat destination.
+// Sending is best effort: a failure is logged as a fixed line and changes no outcome.
+func (a *app) notifyChatDestination(ctx context.Context, destinationID, text string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), chatSendTimeout+5*time.Second)
 	defer cancel()
 	var kind string
 	var disabled bool
 	var ciphertext []byte
-	err := a.db.QueryRow(ctx, `SELECT kind, disabled, secret_ciphertext FROM chat_destinations WHERE id=$1`, rule.NotifyDestinationID).
+	err := a.db.QueryRow(ctx, `SELECT kind, disabled, secret_ciphertext FROM chat_destinations WHERE id=$1`, destinationID).
 		Scan(&kind, &disabled, &ciphertext)
 	if err != nil || disabled {
 		return
 	}
-	secret, err := openChatSecret(rule.NotifyDestinationID, ciphertext)
+	secret, err := openChatSecret(destinationID, ciphertext)
 	if err != nil {
 		log.Printf("ipam auto: could not open the notification destination")
 		return
