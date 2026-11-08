@@ -366,6 +366,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   gap: 6px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
+  padding-bottom: 1px;
+  overflow-y: hidden;
 }
 .section-tabs a {
   border-radius: 9px 9px 0 0;
@@ -519,6 +521,13 @@ a { color: var(--accent); }
   font-weight: 700;
 }
 .firmware-step + .firmware-step { border-left: 1px solid var(--line-soft); padding-left: 14px; }
+
+/* A notice directly under a card header must not ride up over the header or its button. */
+.table-card > .table-meta + .notice,
+.table-card > .table-meta + .error,
+.table-card > .table-meta + .warning {
+  margin-top: 12px !important;
+}
 
 /* Review fixes: one type scale, custom selects, inset panels ---------- */
 
