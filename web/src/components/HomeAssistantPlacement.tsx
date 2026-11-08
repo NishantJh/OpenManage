@@ -14,7 +14,7 @@ const path="/api/home-assistant/api";
 export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void}){
  const [s,setS]=useState<HAPlacement|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(""),[notice,setNotice]=useState("");
  const [form,setForm]=useState({enabled:false,url:"",ca_pem:"",token:"",clear:false});
- function fill(v:HAPlacement){setS(v);setForm({enabled:v.enabled,url:v.url,ca_pem:v.ca_pem,token:"",clear:false})}
+ function fill(v:HAPlacement){setS(v);setForm({enabled:!!v.enabled,url:v.url??"",ca_pem:v.ca_pem??"",token:"",clear:false})}
  async function run(key:string,fn:()=>Promise<HAPlacement>,ok:string,fallback:string,keepDraft=false){
   setBusy(key);setError("");setNotice("");
   try{const v=await fn();if(keepDraft)setS(v);else fill(v);if(ok)setNotice(ok);onChanged()}catch(e){setError(e instanceof Error?e.message:fallback);if(!keepDraft)setForm(f=>({...f,token:""}))}finally{setBusy("")}
@@ -48,12 +48,12 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   <div className="row-actions"><button type="submit" disabled={busy!==""}>Save</button>
    <button type="button" className="secondary" disabled={busy!==""||!s?.url||!s?.token_set} onClick={sync}><RefreshCw size={14}/> Read areas now</button></div>
   <p className="field-help">Create the token in Home Assistant under your profile, Security, Long-lived access tokens. It must belong to an administrator, because only administrators can list areas and devices. Areas and devices are read again about every hour.</p>
-  {s&&s.areas.length>0&&<><span className="fp-image-title">Match Home Assistant areas to floor plan rooms</span>
-   {s.rooms.length===0&&<small>Add rooms to the floor plan first.</small>}
-   <ul className="fp-cal-list">{s.areas.map(a=><li key={a.area_id}><span>{a.name}</span><small>{a.devices} device{a.devices===1?"":"s"}</small>
-    <select className="secondary" aria-label={"Room for "+a.name} disabled={busy!==""} value={a.room_id??""} onChange={e=>mapArea(a.area_id,e.target.value)}><option value="">Not used</option>{s.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></li>)}</ul></>}
-  {s&&s.anchors.length>0&&<><span className="fp-image-title">Devices used to train rooms</span>
+  {s&&(s.areas??[]).length>0&&<><span className="fp-image-title">Match Home Assistant areas to floor plan rooms</span>
+   {(s.rooms??[]).length===0&&<small>Add rooms to the floor plan first.</small>}
+   <ul className="fp-cal-list">{(s.areas??[]).map(a=><li key={a.area_id}><span>{a.name}</span><small>{a.devices} device{a.devices===1?"":"s"}</small>
+    <select className="secondary" aria-label={"Room for "+a.name} disabled={busy!==""} value={a.room_id??""} onChange={e=>mapArea(a.area_id,e.target.value)}><option value="">Not used</option>{(s.rooms??[]).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></li>)}</ul></>}
+  {s&&(s.anchors??[]).length>0&&<><span className="fp-image-title">Devices used to train rooms</span>
    <small>Only devices that OpenManage also sees on Wi-Fi are used. Untick a device that moves around, such as a phone or a laptop.</small>
-   <ul className="fp-cal-list">{s.anchors.map(n=><li key={n.id}><label><input type="checkbox" disabled={busy!==""} checked={!n.excluded} onChange={e=>exclude(n.id,!e.target.checked)}/> {n.name}</label><small>{areaName.get(n.area_id)??""}{n.matched?"":" · not seen on Wi-Fi"}</small></li>)}</ul></>}
+   <ul className="fp-cal-list">{(s.anchors??[]).map(n=><li key={n.id}><label><input type="checkbox" disabled={busy!==""} checked={!n.excluded} onChange={e=>exclude(n.id,!e.target.checked)}/> {n.name}</label><small>{areaName.get(n.area_id)??""}{n.matched?"":" · not seen on Wi-Fi"}</small></li>)}</ul></>}
  </form>;
 }
