@@ -55,8 +55,9 @@ func pskOperation(name, label, command string) operation {
 
 // Parameters arrive on stdin: line 1 path, then (per step) interface and seconds; the write
 // step takes the file content after the path line. restore snippet: put the backup back, or
-// remove the file if there was none before.
-const pskRestoreShell = `if [ -f "$p` + pskBackupSuffix + `" ]; then mv "$p` + pskBackupSuffix + `" "$p"; else rm -f "$p"; fi`
+// remove the file if there was none before. The file must stay readable by hostapd, which runs
+// as the "network" user under ujail on 25.x, so both the restore and the write use mode 0644.
+const pskRestoreShell = `if [ -f "$p` + pskBackupSuffix + `" ]; then mv "$p` + pskBackupSuffix + `" "$p"; chmod 644 "$p"; else rm -f "$p"; fi`
 
 var (
 	opPSKRead = pskOperation("psk_file_read", "Read guest key file",
@@ -67,7 +68,7 @@ var (
 			`( sleep "$n"; `+pskRestoreShell+`; hostapd_cli -i "$i" reload_wpa_psk ) </dev/null >/dev/null 2>&1 &`+"\n"+
 			`echo $! > "/tmp/om-psk-$b.pid"`)
 	opPSKWrite = pskOperation("psk_file_write", "Write guest key file",
-		`read -r p && umask 077 && t="$p`+pskTempSuffix+`" && { cat > "$t" && mv "$t" "$p"; } || { rm -f "$t"; exit 1; }`)
+		`read -r p && umask 022 && case "$p" in /etc/hostapd/*) mkdir -p /etc/hostapd && chmod 755 /etc/hostapd;; esac && t="$p`+pskTempSuffix+`" && { cat > "$t" && chmod 644 "$t" && mv "$t" "$p"; } || { rm -f "$t"; exit 1; }`)
 	opPSKReload = pskOperation("psk_file_reload", "Ask hostapd to re-read guest keys",
 		`read -r p && read -r i && hostapd_cli -i "$i" reload_wpa_psk`)
 	opPSKRestore = pskOperation("psk_file_restore", "Restore guest key file",

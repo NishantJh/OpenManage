@@ -61,6 +61,10 @@ type app struct {
 	autoRuns autoRunTracker
 	// planAutoRuns keeps one address-plan Auto evaluation per router in flight (phase I5).
 	planAutoRuns autoRunTracker
+	// guestPassLocks serialises guest key file changes per device (phase E3c).
+	guestPassLocks keyedMutex
+	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
+	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
 	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
 	mqtt mqttPublisher
 	// ha remembers what was last published to Home Assistant, in memory only.
@@ -285,6 +289,10 @@ func main() {
 	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
 	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
 	mux.HandleFunc("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
+	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)
+	mux.HandleFunc("POST /api/devices/{id}/guest-pass-keys", a.createGuestPassKey)
+	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys/{key}", a.getGuestPassKey)
+	mux.HandleFunc("DELETE /api/devices/{id}/guest-pass-keys/{key}", a.removeGuestPassKey)
 	mux.HandleFunc("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
 	mux.HandleFunc("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
 	mux.HandleFunc("GET /api/chat-destinations", a.listChatDestinations)
@@ -392,6 +400,8 @@ func main() {
 	go a.recoverPackageRemovalsAtStartup(ctx)
 	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
+	// Guest pass expiry is a no-op unless OPENMANAGE_GUEST_PASS_KEYS is set.
+	go a.guestPassExpiryLoop(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
 	srv := &http.Server{

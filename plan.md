@@ -30,7 +30,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
-| 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
+| 5 | Guest Wi-Fi | 15 | E1, E2 built; E3c API built behind a flag | AX23 reload test, then UI/E3d, E4 |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
@@ -121,7 +121,7 @@ Done: E0 review; E1 QR for an existing guest network (admin/operator, audited, p
 
 Open:
 
-- [ ] E3: `/guestqr <lifetime>` for allowlisted chat IDs; temporary key in guest `wpa_psk_file`, max 6 h. Design drafted: [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md) (steps E3a file op, E3b opt-in, E3c create/expire, E3d bot). E3a built (`psk_file.go`, fake-device tests; no UI/API yet); lab test of hostapd reload still due before E3c. E3b built as preview only (`guest_pass.go`, `GET /api/devices/{id}/guest-pass`, panel under the QR panel): shows the psk2 / PMF off / key file switch from the latest snapshot, writes nothing; no stored opt-in until E3c can apply. Next: E3c (needs the Saturday AX23 reload test).
+- [ ] E3: `/guestqr <lifetime>` for allowlisted chat IDs; temporary key in guest `wpa_psk_file`, max 6 h. Design drafted: [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md) (steps E3a file op, E3b opt-in, E3c create/expire, E3d bot). E3a built (`psk_file.go`, fake-device tests; no UI/API yet); lab test of hostapd reload still due before enabling the apply path. E3b built as preview only (`guest_pass.go`, `GET /api/devices/{id}/guest-pass`, panel under the QR panel): shows the psk2 / PMF off / key file switch from the latest snapshot, writes nothing. E3c built behind `OPENMANAGE_GUEST_PASS_KEYS` (2026-11-08): create/list/show/remove temporary keys, sealed at rest, expiry job, through `psk_file.update`; API only (no panel yet). AX23 lab gate passed 2026-11-08: hostapd runs as `network` under ujail, the file must be `0644` in `/etc/hostapd` (`0755`), only a full `wifi down; wifi up` re-reads it, and an empty file is fine. Still off until the code path is reviewed; the guest network must already be on psk2 + PMF off + a key file. Next: UI and E3d.
 - [ ] E4: bot command that creates a guest network. Needs Section 9 secret writes and a real guest zone (router only until VLANs). Per-device opt-in, create-only, cap 2 per device, expiry, Section 3 workflow, rate limits, audit, kill switch. Full spec in docs/plan-details.md.
 
 Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
