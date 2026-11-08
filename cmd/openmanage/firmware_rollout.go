@@ -47,6 +47,9 @@ type firmwareRolloutMember struct {
 	PlanDigest                string          `json:"plan_digest,omitempty"`
 	InventoryManifest         json.RawMessage `json:"-"`
 	UpgradeID                 *int64          `json:"upgrade_id,omitempty"`
+	RequeuedCount             int             `json:"requeued_count,omitempty"`
+	FlashSent                 bool            `json:"-"`
+	Guidance                  string          `json:"guidance,omitempty"`
 }
 
 type firmwareRollout struct {
@@ -253,7 +256,8 @@ func loadFirmwareRollout(ctx context.Context, db *pgxpool.Pool, id int64) (firmw
 	}
 	rows, err := db.Query(ctx, `SELECT device_id_snapshot::text,device_name,model,current_release,board_name,target,
 		inventory_id,inventory_digest,inventory_verified_at,desired_package_set_revision,batch_number,position,status,
-		plan,plan_digest,inventory_manifest,upgrade_id
+		plan,plan_digest,inventory_manifest,upgrade_id,requeued_count,
+		COALESCE((SELECT u.flash_sent_at IS NOT NULL FROM firmware_upgrades u WHERE u.id=upgrade_id),false)
 		FROM firmware_rollout_devices WHERE rollout_id=$1 ORDER BY batch_number,position`, id)
 	if err != nil {
 		return out, err
@@ -265,9 +269,10 @@ func loadFirmwareRollout(ctx context.Context, db *pgxpool.Pool, id int64) (firmw
 		if err := rows.Scan(&member.DeviceID, &member.DeviceName, &member.Model, &member.CurrentRelease,
 			&member.BoardName, &member.Target, &member.InventoryID, &member.InventoryDigest,
 			&member.InventoryVerifiedAt, &member.DesiredPackageSetRevision, &member.BatchNumber,
-			&member.Position, &member.Status, &member.Plan, &member.PlanDigest, &member.InventoryManifest, &member.UpgradeID); err != nil {
+			&member.Position, &member.Status, &member.Plan, &member.PlanDigest, &member.InventoryManifest, &member.UpgradeID, &member.RequeuedCount, &member.FlashSent); err != nil {
 			return out, err
 		}
+		member.Guidance = firmwareRolloutRecoveryGuidance(member)
 		out.Devices = append(out.Devices, member)
 	}
 	return out, rows.Err()

@@ -142,7 +142,8 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
   const canStart=Boolean(canAdmin&&selected?.status==="previewed"&&qualification?.qualified);
   const canAdvance=Boolean(canAdmin&&selected?.status==="awaiting_batch");
   const canPause=Boolean(canAdmin&&selected&&activeStatuses.includes(selected.status));
-  const canCancel=Boolean(canAdmin&&selected&&!selected.devices.some(d=>d.upgrade_id)&&selected.status!=="complete"&&selected.status!=="cancelled");
+  const canResume=Boolean(canAdmin&&selected?.status==="paused");
+  const canCancel=Boolean(canAdmin&&selected&&!selected.devices.some(d=>d.upgrade_id||(d.requeued_count??0)>0)&&selected.status!=="complete"&&selected.status!=="cancelled");
   const canPreview=Boolean(canAdmin&&selected?.status==="draft");
   const currentBatchLabel=selected?.current_batch===0?"First device":"Group "+(selected?.current_batch??0);
 
@@ -181,12 +182,13 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
           <div className="table-card rollout-overview">
             <div className="table-meta"><span>● &nbsp; Update plan #{selected.id} · OpenWrt {selected.version}</span><strong className={"rollout-status status-"+selected.status}>{selected.status.replaceAll("_"," ")}</strong></div>
             <div className="rollout-facts"><div><small>CURRENT STEP</small><b>{currentBatchLabel}</b></div><div><small>AT THE SAME TIME</small><b>up to {selected.max_concurrent_flashes}</b></div><div><small>DEVICES</small><b>{selected.devices.length}</b></div><div><small>UPDATED FIRST</small><b>{selected.devices.find(d=>d.device_id===selected.canary_device_id)?.device_name??selected.canary_device_id}</b></div></div>
-            {selected.pause_reason&&<div className="warning backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Inspect the linked device job and use the documented physical recovery path if verification is inconclusive.</p></div>}
+            {selected.pause_reason&&<div className="warning backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Look at the device notes below. Resume works only when no device may have been changed; a device whose update never started goes back to the queue.</p></div>}
             <div className="snapshot-controls">
               {canPreview&&<button className="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Plan checked.")}>Check plan</button>}
               {canStart&&<button className="primary danger" disabled={busy} onClick={()=>void action("/start",undefined,"Plan started. Get the first device ready.")}>Start plan</button>}
               {canAdvance&&<button className="primary" disabled={busy} onClick={()=>void action("/advance",undefined,"Next group is ready.")}>Continue with next group</button>}
               {canPause&&<button className="secondary" disabled={busy} onClick={()=>void action("/pause",{reason:pauseReason})}>Pause plan</button>}
+              {canResume&&<button className="primary" disabled={busy} onClick={()=>void action("/resume",undefined,"Plan resumed.")}>Resume plan</button>}
               {canCancel&&<button className="secondary" disabled={busy} onClick={()=>void action("/cancel",undefined,"Plan cancelled. No device was changed.")}>Cancel plan</button>}
             </div>
             {canPause&&<label className="rollout-pause-reason">Pause reason<input value={pauseReason} maxLength={500} onChange={e=>setPauseReason(e.target.value)}/></label>}
@@ -228,6 +230,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
                 <div><span className="rollout-batch">{member.batch_number===0?"FIRST":"GROUP "+member.batch_number}</span><strong className={"rollout-status status-"+member.status}>{member.status.replaceAll("_"," ")}</strong></div>
               </div>
               {member.plan&&<div className="rollout-plan-summary"><span>Plan fingerprint <code>{short(member.plan_digest??"")}</code></span><span>Inventory <code>{short(member.inventory_digest)}</code></span><span>Package list version <b>{member.desired_package_set_revision}</b></span><span>{member.plan.packages.length} package entries · {member.plan.warnings.length} warnings · {member.plan.blockers.length} blockers</span></div>}
+              {member.guidance&&<p className="warning"><b>What to do:</b> {member.guidance}</p>}
               {member.plan?.blockers.map(item=><p className="error" key={item}>{item}</p>)}
               {member.plan?.warnings.map(item=><p className="warning" key={item}>{item}</p>)}
               {canAdmin&&member.status==="queued"&&member.batch_number===selected.current_batch&&((member.batch_number===0&&selected.status==="awaiting_canary")||(member.batch_number>0&&selected.status==="batch_running"))&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void prepareDevice(member.device_id)}>Get {member.device_name} ready</button></div>}
