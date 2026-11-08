@@ -22,10 +22,10 @@ const pages = [
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Update a device", "Extra packages"], absent: ["All devices", "Monitoring history", "Software on this device"] },
-  { section: "Updates", tab: "Advanced", label: "Advanced", path: "/firmware/advanced", h1: "Updates", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Extra packages"] },
-  { section: "Wi-Fi & people", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Wi-Fi roaming"], absent: ["All devices", "Monitoring history"] },
-  { section: "Wi-Fi & people", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Firmware updates", label: "Firmware updates", path: "/firmware", h1: "Firmware updates", has: ["Update a device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
+  { section: "Firmware updates", tab: "Rollouts & software", label: "Rollouts & software", path: "/firmware/advanced", h1: "Rollouts & software", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Update a device"] },
+  { section: "Wi-Fi", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Roaming check"], absent: ["All devices", "Monitoring history"] },
+  { section: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
@@ -48,7 +48,7 @@ try {
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
-    if (p.tab || p.section === "Devices" || p.section === "Wi-Fi & people") assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    if (p.tab || p.section === "Devices") assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
@@ -80,7 +80,7 @@ try {
   console.log("PASS: mobile page switcher reaches every page");
   // Device page: a device in the list opens its own page with tabs; all four tabs have their own address.
   await page.setViewportSize({ width: 1280, height: 900 });
-  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false }];
+  const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false, wifi_absent: false }];
   await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
   await page.goto(baseUrl + "/devices");
   await page.getByRole("link", { name: "Hall AP" }).first().click();
@@ -88,7 +88,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
   assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
   await page.getByText("Changed outside OpenManage").waitFor();
-  for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Updates", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
+  for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Firmware", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
     await page.locator(".device-page .section-tabs a", { hasText: tab }).click();
     assert.equal(new URL(page.url()).pathname, path, `device tab ${tab}`);
     await page.locator("h1", { hasText: "Hall AP" }).waitFor();
@@ -98,12 +98,12 @@ try {
   await page.getByRole("link", { name: "All devices" }).click();
   await page.locator("h2", { hasText: "All devices" }).waitFor();
   await page.unrouteAll({ behavior: "ignoreErrors" });
-  console.log("PASS: device page with Overview, Settings, Backups and Updates tabs");
+  console.log("PASS: device page with Overview, Settings, Backups and Firmware tabs");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
   // acknowledgement, and preview/apply send only the edited curated field.
   await page.setViewportSize({ width: 1280, height: 900 });
   const settingsDeviceId = "550e8400-e29b-41d4-a716-446655440000";
-  const settingsDevice = { id: settingsDeviceId, name: "Editor AP", address: "192.0.2.10", model: "test-model", firmware: "test-release", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true };
+  const settingsDevice = { id: settingsDeviceId, name: "Editor AP", address: "192.0.2.10", model: "test-model", firmware: "test-release", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true, wifi_absent: false };
   const settingsPages = { pages: [
     { key: "overview", label: "Overview", group: "Status", packages: ["system"], fields: [] },
     { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"], fields: [] },
