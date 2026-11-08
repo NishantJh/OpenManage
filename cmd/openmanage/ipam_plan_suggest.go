@@ -41,13 +41,7 @@ func suggestPlanRole(hostname string, roles []planRole) string {
 		if !matched {
 			continue
 		}
-		for _, r := range roles {
-			name := strings.ToLower(r.Name)
-			if name == hint.token || strings.Contains(name, hint.token) {
-				return r.Name
-			}
-		}
-		return ""
+		return planRoleForTokens([]string{hint.token}, roles)
 	}
 	return ""
 }
