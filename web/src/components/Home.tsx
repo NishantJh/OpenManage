@@ -14,7 +14,7 @@ function Action({to,icon,children,primary}:{to:string;icon:ReactNode;children:Re
 
 type Issue={id:string;tone:string;icon:ReactNode;title:string;detail:string;action:ReactNode};
 
-export default function Home({devices,monitoring,history,audit,loading,onAdd}:{devices:Device[];monitoring:boolean;history:MonitoringCheck[];audit:AuditEvent[];loading:boolean;onAdd:()=>void}){
+export default function Home({devices,monitoring,history,audit,loading,onAdd,onReviewChanges}:{devices:Device[];monitoring:boolean;history:MonitoringCheck[];audit:AuditEvent[];loading:boolean;onAdd:()=>void;onReviewChanges:(d:Device)=>void}){
  const online=devices.filter(d=>d.status==="online").length;
  const offline=devices.filter(d=>d.status==="offline").length;
  const changed=devices.filter(d=>d.config_drift).length;
@@ -22,7 +22,7 @@ export default function Home({devices,monitoring,history,audit,loading,onAdd}:{d
   const out:Issue[]=[];
   if(d.status==="offline")out.push({id:d.id+"o",tone:"bad",icon:<WifiOff size={20}/>,title:d.name+" is offline",detail:d.last_seen_at?"Last seen "+ago(d.last_seen_at):"It has not been reached yet",action:<Action to="/devices" icon={<Stethoscope size={16}/>}>Check device</Action>});
   else if(d.status==="degraded")out.push({id:d.id+"g",tone:"warn",icon:<TriangleAlert size={20}/>,title:d.name+" is responding slowly or partly",detail:"Run a check to see which test failed",action:<Action to="/devices" icon={<Stethoscope size={16}/>}>Check device</Action>});
-  if(d.config_drift)out.push({id:d.id+"d",tone:"warn",icon:<GitCompareArrows size={20}/>,title:d.name+" changed outside OpenManage",detail:"Its settings differ from the last saved copy",action:<Action to="/backups" icon={<Eye size={16}/>} primary>Review changes</Action>});
+  if(d.config_drift)out.push({id:d.id+"d",tone:"warn",icon:<GitCompareArrows size={20}/>,title:d.name+" changed outside OpenManage",detail:"Its settings differ from the last saved copy",action:<button className="primary" onClick={()=>onReviewChanges(d)}><Eye size={16}/> Review changes</button>});
   return out});
  const last=history[0];
  if(!loading&&devices.length===0)return <div className="home-empty"><Tile tone="acc"><Router size={26}/></Tile><h2>Add your first device</h2><p>OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what needs your attention. Adding a device takes one step.</p><button className="primary" onClick={onAdd}><Plus size={16}/> Add device</button></div>;
