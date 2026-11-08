@@ -637,6 +637,12 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 		}
 		if defaults[name] && !requested[name] && !left[name] {
 			left[name] = true
+			// Keep packages needed to reach and manage the device even when the ROM
+			// reports them as removed defaults (for example an ASU-built image).
+			if accessCriticalPackage(name) {
+				plan.Warnings = append(plan.Warnings, name+" is needed to reach and manage the device, so the build keeps it.")
+				continue
+			}
 			plan.RemovedDefaults = append(plan.RemovedDefaults, name)
 		}
 	}
