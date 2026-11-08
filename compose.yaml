@@ -19,6 +19,9 @@ services:
       # address; never forward UDP 1812 from the internet.
       OPENMANAGE_RADIUS_LISTEN: "${OPENMANAGE_RADIUS_LISTEN:-}"
       OPENMANAGE_DNS_SERVER: "${OPENMANAGE_DNS_SERVER:-}"
+      # Temporary guest passes (E3c) are off unless set to 1. Leave off until the hostapd
+      # reload is confirmed on the lab device.
+      OPENMANAGE_GUEST_PASS_KEYS: "${OPENMANAGE_GUEST_PASS_KEYS:-}"
     ports:
       - "${OPENMANAGE_PORT:-127.0.0.1:8080}:8080"
     depends_on:
