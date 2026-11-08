@@ -1,4 +1,4 @@
-import { Antenna, Router, ArrowLeft, LayoutDashboard, SlidersHorizontal, DatabaseBackup, Download, Stethoscope, KeyRound, Trash2, GitCompareArrows, CircleCheck, ChevronRight, Eye } from "lucide-react";
+import { Antenna, Router, ArrowLeft, LayoutDashboard, SlidersHorizontal, DatabaseBackup, Download, Stethoscope, KeyRound, Trash2, GitCompareArrows, CircleCheck, ChevronRight, Eye, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
@@ -21,9 +21,9 @@ const statusTone:Record<Device["status"],string>={online:"ok",offline:"bad",degr
 function go(path:string){return (e:React.MouseEvent)=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(path)}}
 function when(iso:string){const t=new Date(iso).getTime();return Number.isFinite(t)&&t>0?new Date(t).toLocaleString():"Never"}
 
-type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devices:Device[];savedSettings:MonitoringSettings|null;healthBusy:boolean;onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onReviewChanges:(d:Device)=>void;onChanged:()=>void};
+type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devices:Device[];savedSettings:MonitoringSettings|null;healthBusy:boolean;onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onReviewChanges:(d:Device)=>void;onSetWifiAbsent:(d:Device,absent:boolean)=>void;onChanged:()=>void};
 
-export default function DevicePage({device,loading,tab,role,savedSettings,healthBusy,onHealthCheck,onEnroll,onRemove,onReviewChanges,onChanged}:Props){
+export default function DevicePage({device,loading,tab,role,savedSettings,healthBusy,onHealthCheck,onEnroll,onRemove,onReviewChanges,onSetWifiAbsent,onChanged}:Props){
  const back=<a className="device-back" href="/devices" onClick={go("/devices")}><ArrowLeft size={16}/> All devices</a>;
  if(!device)return <div className="device-page">{back}<div className="home-empty"><h2>{loading?"Loading device…":"This device is not in your inventory"}</h2>{!loading&&<p>It may have been removed. Go back to the device list to pick another one.</p>}</div></div>;
  const single=[device];
@@ -41,6 +41,7 @@ export default function DevicePage({device,loading,tab,role,savedSettings,health
   <div role="navigation" className="section-tabs" aria-label="Device pages">{tabs.map(t=><a key={t.key} href={deviceTabPath(device.id,t.key)} className={t.key===tab?"active":""} aria-current={t.key===tab?"page":undefined} onClick={go(deviceTabPath(device.id,t.key))}>{t.icon} {t.label}</a>)}</div>
   {tab==="overview"&&<div className="home">
    {device.config_drift&&<section className="home-card"><div className="home-row"><span className="tile tile-warn"><GitCompareArrows size={20}/></span><div className="home-grow"><b>Changed outside OpenManage</b><span>Its settings differ from the last saved copy.</span></div><button className="primary" onClick={()=>onReviewChanges(device)}><Eye size={16}/> Review changes</button></div></section>}
+   {role==="admin"&&<section className="home-card"><div className="home-row"><span className="tile tile-acc"><Wifi size={20}/></span><div className="home-grow"><b>Wi-Fi radios</b><span>{device.wifi_absent?"No Wi-Fi radios: the Wi-Fi checks and poll warnings skip this device.":"If this device has no Wi-Fi radios, acknowledge it once and stop the Wi-Fi warnings."}</span></div><button className="secondary" onClick={()=>onSetWifiAbsent(device,!device.wifi_absent)}>{device.wifi_absent?"Show Wi-Fi warnings":"This device has no Wi-Fi"}</button></div></section>}
    <section className="home-card"><h3><Router size={18}/> Details</h3><dl className="device-facts"><div><dt>Address</dt><dd>{device.address}</dd></div><div><dt>Model</dt><dd>{device.model||"Not set"}</dd></div><div><dt>Software</dt><dd>{device.firmware||"Not set"}</dd></div><div><dt>Last seen</dt><dd>{device.has_key?when(device.last_seen_at):"Never"}</dd></div><div><dt>Connection</dt><dd>{device.has_key?"Connected by SSH key":"Not connected yet"}</dd></div></dl></section>
    {canWrite&&<MaintenanceCard device={device}/>}
    {device.has_key?<div className="home-pair device-links">

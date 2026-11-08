@@ -296,6 +296,7 @@ func (a *app) loadRoamingDevices(ctx context.Context, key []byte) ([]roamingDevi
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
 			WHERE device_id=d.id ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
+		WHERE NOT d.wifi_absent
 		ORDER BY d.name`)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not load devices"

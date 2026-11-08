@@ -10,7 +10,9 @@ type PollStatus={device_id:string;polled_at:string;ok:boolean;error?:string;clie
 export default function ApPollStatus({devices,tracking}:{devices:Device[];tracking:boolean}){
  const [status,setStatus]=useState<PollStatus[]>([]),[error,setError]=useState("");
  useEffect(()=>{if(!tracking)return;let live=true;const load=async()=>{try{const r=await apiFetch("/api/wifi-clients/status");if(r.ok&&live){setStatus(await r.json());setError("")}else if(live)setError("Could not read the access-point poll status.")}catch{if(live)setError("Could not read the access-point poll status.")}};void load();const t=setInterval(()=>void load(),60000);return()=>{live=false;clearInterval(t)}},[tracking]);
- const bad=status.filter(s=>!s.ok),good=status.filter(s=>s.ok);
+ const absent=new Set(devices.filter(d=>d.wifi_absent).map(d=>d.id));
+ const visible=status.filter(s=>!absent.has(s.device_id));
+ const bad=visible.filter(s=>!s.ok),good=visible.filter(s=>s.ok);
  if(!tracking)return null;
  const name=(id:string)=>devices.find(d=>d.id===id)?.name??"Unknown access point";
  const withU=good.filter(s=>s.usteer&&!s.usteer_truncated),withoutU=good.filter(s=>!s.usteer),cutU=good.filter(s=>s.usteer_truncated);
