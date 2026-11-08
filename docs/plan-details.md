@@ -92,6 +92,14 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - IoT policy: main to IoT allowed; IoT to main only established traffic plus narrow pinholes to Home Assistant (MQTT 1883, ESPHome API, webhooks). mDNS needs a scoped reflector (avahi or umdns) offered with a warning about casting and printer discovery. Cast and print devices stay on main unless moved.
 - Per-passphrase VLANs (`wpa_psk_file` with `vlanid`) need no RADIUS.
 
+## 9. Mobile UI
+
+- Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
+- Compact device page; the firmware flow reads as one step at a time on a phone.
+- Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
+- No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.
+- Only after VLANs (Pillar 8); RADIUS follows.
+
 ## 1. Hardening detail (Section 0)
 
 Atomic audit with state changes, login rate limits, request-size and timeout caps, lockfiles, formatting checks, restore drill (re-run on the production LXC before go-live), loopback default bind.

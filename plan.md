@@ -34,7 +34,8 @@ Section numbers are stable references used by code comments; they do not set the
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
-| 9 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
+| 9 | Mobile UI | 16 | Not started | Design; after VLANs |
+| 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
 **Now (week of 2026-11-02):** debug and validate built features on real devices before new work.
 
@@ -156,7 +157,11 @@ Open:
 
 Idea stage: design doc first; scheduled late for complexity. Phases: V1 topology discovery (read-only), V2 VLAN plan with per-switch port instructions (OpenManage never configures switches), V3 tagged-path test, V4 apply wizard (router first, then APs, stop at first failure). Management stays on the untagged default VLAN. Unsupported devices refused; moving a client needs opt-in. IoT policy and details in docs/plan-details.md.
 
-## 9. RADIUS (Section 7, optional add-on)
+## 9. Mobile UI (Section 16)
+
+After VLANs. The same app, designed phone-first rather than a native app: bottom navigation, card rows instead of wide tables, touch targets of at least 44 px, one-handed primary actions, compact device pages, and a firmware flow that stays readable on a phone. An installable PWA is optional and must never cache authenticated responses or secrets. No second service, backend change or new dependency. Test on a real phone on the LAN over the supported transport (HTTPS).
+
+## 10. RADIUS (Section 7, optional add-on)
 
 Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [docs/radius-design.md](docs/radius-design.md). Parked until pillar 8 is done.
 
