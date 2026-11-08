@@ -1,6 +1,6 @@
 # HTTP API
 
-All routes are under `/api`. Every route except `GET /api/healthz` and `POST /api/auth/login` needs a signed-in session. Login sets an HttpOnly session cookie that expires after 12 hours, and state-changing requests need the CSRF token. Roles are admin, operator and read-only. Routes marked "Admin" are administrator-only; for the rest, each handler checks which roles it allows.
+All routes are under `/api`. Every route except `GET /api/healthz` and `POST /api/auth/login` needs a signed-in session. Login sets an HttpOnly session cookie that expires after 12 hours, and state-changing requests need the CSRF token. Roles are admin, operator and read-only. Routes marked "Admin" are administrator-only; for the rest, each handler checks which roles it allows. Any other request with an expired or missing session returns `401`; the web UI then returns to the sign-in screen with a session-expired message instead of showing the raw error.
 
 ## Health and sessions
 
@@ -17,10 +17,11 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 ## Devices and inventory
 
-- `GET /api/devices` — lists up to 500 inventory records. Each record includes `enrollable` (true when the address is a private IP literal that SSH enrollment accepts) and `config_drift` (true while the device has configuration drift no administrator has acknowledged).
+- `GET /api/devices` - lists up to 500 inventory records. Each record includes `enrollable` (true when the address is a private IP literal that SSH enrollment accepts), `config_drift` (true while the device has configuration drift no administrator has acknowledged) and `wifi_absent` (true when an administrator acknowledged that the device has no Wi-Fi radios).
 - `POST /api/devices` — adds a record with JSON fields `name`, `address`, `model`, `firmware`. The address is inventory metadata until enrollment is completed.
 - `GET /api/devices/{id}`, `DELETE /api/devices/{id}` — read or delete one record. Create and delete are recorded in the audit trail.
-- `PATCH /api/devices/{id}` — sets the device's role. This only changes how OpenManage names Wi-Fi clients; nothing is written to the device. Admin or operator.
+- `PATCH /api/devices/{id}` - sets the device's role. This only changes how OpenManage names Wi-Fi clients; nothing is written to the device. Admin or operator.
+- `PUT /api/devices/{id}/wifi-absent` - body `{"absent": true|false}`. Records that the device deliberately has no Wi-Fi radios, so the roaming check and Wi-Fi poll warnings skip it; `false` shows them again. Audited (`device.wifi_absent`). Admin.
 
 ## Enrollment and the Add device wizard
 
@@ -41,7 +42,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `POST /api/devices/{id}/config-snapshots` — reads the device's `uci export` and stores it encrypted at rest. Returns `first`, `changed` (drift since the previous snapshot) and `change_count`. An unchanged configuration only refreshes `last_verified_at`. The last 100 snapshots per device are kept. Admin.
 - `GET /api/devices/{id}/config-snapshots` — lists snapshot metadata, newest first. Admin.
 - `GET /api/devices/{id}/config-snapshots/{snapshot}/changes` — lists UCI paths added, removed or changed since the previous snapshot. Values of secret-looking options (keys, passwords, secrets, tokens) are redacted, and the raw configuration is never returned. Admin.
-- `POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge` — marks drift up to and including this snapshot as reviewed, so the device no longer reports `config_drift`. Admin.
+- `POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge` - marks drift up to and including this snapshot as reviewed, so the device no longer reports `config_drift`. Admin. The UI shows the exact `PATH`/`BEFORE`/`AFTER` changes and offers **Accept changes** (this endpoint), **Restore a backup** (whole-configuration rollback) and **Edit settings**.
 
 ## Per-device settings
 

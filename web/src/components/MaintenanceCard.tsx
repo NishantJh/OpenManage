@@ -7,9 +7,10 @@ type Op={name:string;label:string;description:string;disruptive:boolean;needs_na
 
 // Named maintenance actions. The server owns the command list; this only picks a name.
 export default function MaintenanceCard({device}:{device:Device}){
- const [ops,setOps]=useState<Op[]>([]),[open,setOpen]=useState(""),[tick,setTick]=useState(false),[typed,setTyped]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState("");
- useEffect(()=>{let live=true;apiJSON<Op[]>("/api/maintenance-ops","GET",undefined,"Could not load maintenance actions").then(o=>{if(live)setOps(o)}).catch(()=>{});return()=>{live=false}},[]);
- if(!device.has_key||ops.length===0)return null;
+ const [ops,setOps]=useState<Op[]>([]),[open,setOpen]=useState(""),[tick,setTick]=useState(false),[typed,setTyped]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[error,setError]=useState(""),[loadError,setLoadError]=useState("");
+ useEffect(()=>{let live=true;apiJSON<Op[]>("/api/maintenance-ops","GET",undefined,"Could not load maintenance actions").then(o=>{if(live)setOps(o)}).catch(e=>{if(live)setLoadError(e instanceof Error?e.message:"Could not load maintenance actions")});return()=>{live=false}},[]);
+ if(!device.has_key)return null;
+ if(ops.length===0)return loadError?<section className="home-card"><h3><Wrench size={18}/> Maintenance</h3><div className="error">{loadError}</div></section>:null;
  const sel=ops.find(o=>o.name===open);
  function pick(n:string){setOpen(open===n?"":n);setTick(false);setTyped("");setMsg("");setError("")}
  async function run(o:Op){setBusy(true);setMsg("");setError("");try{await apiJSON("/api/devices/"+device.id+"/maintenance","POST",{op:o.name,confirm_disruptive:tick,confirm_name:typed},"Action failed");setMsg(o.label+": sent.");setOpen("")}catch(e){setError(e instanceof Error?e.message:"Action failed")}finally{setBusy(false)}}

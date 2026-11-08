@@ -2,9 +2,57 @@ package main
 
 import (
 	"net/http"
+	"strings"
 )
 
 func validDeviceRole(role string) bool { return role == "access_point" || role == "router" }
+
+// setWifiAbsent serves PUT /api/devices/{id}/wifi-absent (administrators). It records that a
+// device deliberately has no Wi-Fi radios, so the roaming check and the Wi-Fi poll warnings
+// skip it. The acknowledgement can be undone with the same endpoint.
+func (a *app) setWifiAbsent(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	id := strings.ToLower(r.PathValue("id"))
+	if !validUUID(id) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in struct {
+		Absent bool `json:"absent"`
+	}
+	if err := decodeJSONBody(w, r, 256, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE devices SET wifi_absent=$2 WHERE id=$1`, id, in.Absent)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if err = insertAuditEvent(ctx, tx, user.ID, "device.wifi_absent", "device", id, map[string]any{"absent": in.Absent}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	if err = tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 // updateDeviceRole sets what an enrolled device is for. It changes only how OpenManage
 // reads names for Wi-Fi clients; nothing is written to the device itself.
@@ -39,7 +87,7 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 	var d device
 	err = tx.QueryRow(r.Context(), `UPDATE devices SET role=COALESCE($2,role), dhcp_host=COALESCE($3,dhcp_host) WHERE id=$1
 		RETURNING `+deviceColumns, id, in.Role, in.DHCPHost).
-		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey)
+		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
 		return

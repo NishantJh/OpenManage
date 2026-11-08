@@ -373,13 +373,13 @@ func (a *app) storeBootstrap(ctx context.Context, userID string, req bootstrapRe
 	defer tx.Rollback(ctx)
 	var d device
 	if req.DeviceID != "" {
-		err = tx.QueryRow(ctx, `UPDATE devices SET status='online', role=$2, dhcp_host=COALESCE($3,dhcp_host), last_seen_at=NOW() WHERE id=$1 RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host`,
+		err = tx.QueryRow(ctx, `UPDATE devices SET status='online', role=$2, dhcp_host=COALESCE($3,dhcp_host), last_seen_at=NOW() WHERE id=$1 RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`,
 			req.DeviceID, req.Role, req.DHCPHost).
-			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost)
+			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
 	} else {
-		err = tx.QueryRow(ctx, `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host,last_seen_at) VALUES($1,$2,'','','online',$3,COALESCE($4,FALSE),NOW()) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host`,
+		err = tx.QueryRow(ctx, `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host,last_seen_at) VALUES($1,$2,'','','online',$3,COALESCE($4,FALSE),NOW()) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`,
 			req.Name, req.Address, req.Role, req.DHCPHost).
-			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost)
+			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
 	}
 	if err == nil {
 		_, err = tx.Exec(ctx,

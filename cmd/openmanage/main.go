@@ -106,12 +106,14 @@ type device struct {
 	DHCPHost bool   `json:"dhcp_host"`
 	// HasKey is true once OpenManage holds an SSH credential for the device.
 	HasKey bool `json:"has_key"`
+	// WifiAbsent is true when an administrator acknowledged that the device has no Wi-Fi radios.
+	WifiAbsent bool `json:"wifi_absent"`
 }
 
 const deviceColumns = `id::text,name,address,model,firmware,status,last_seen_at,created_at,
 	EXISTS (SELECT 1 FROM config_snapshots cs WHERE cs.device_id=devices.id AND cs.drift AND cs.acknowledged_at IS NULL),
 	role,dhcp_host,
-	EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id)`
+	EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id),wifi_absent`
 
 type auditEvent struct {
 	ID           int64           `json:"id"`
@@ -201,6 +203,7 @@ func main() {
 	mux.HandleFunc("GET /api/devices/{id}", a.getDevice)
 	mux.HandleFunc("DELETE /api/devices/{id}", a.deleteDevice)
 	mux.HandleFunc("PATCH /api/devices/{id}", a.updateDeviceRole)
+	mux.HandleFunc("PUT /api/devices/{id}/wifi-absent", a.setWifiAbsent)
 	mux.HandleFunc("POST /api/devices/{id}/enroll", a.enrollDevice)
 	mux.HandleFunc("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	mux.HandleFunc("POST /api/device-bootstrap", a.bootstrapDevice)
@@ -653,7 +656,7 @@ func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
 	out := make([]device, 0)
 	for rows.Next() {
 		var d device
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read devices")
 			return
 		}
@@ -710,8 +713,8 @@ func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var d device
-	err = tx.QueryRow(r.Context(), `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host) VALUES($1,$2,$3,$4,'unknown',$5,$6) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host`, in.Name, in.Address, in.Model, in.Firmware, in.Role, in.DHCPHost).
-		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost)
+	err = tx.QueryRow(r.Context(), `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host) VALUES($1,$2,$3,$4,'unknown',$5,$6) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`, in.Name, in.Address, in.Model, in.Firmware, in.Role, in.DHCPHost).
+		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "device.create", "device", d.ID, map[string]string{"name": d.Name, "address": d.Address})
 	}
@@ -733,7 +736,7 @@ func (a *app) getDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	var d device
 	err := a.db.QueryRow(r.Context(), `SELECT `+deviceColumns+` FROM devices WHERE id=$1`, r.PathValue("id")).
-		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey)
+		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent)
 	if errors.Is(err, pgx.ErrNoRows) || err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
 		return

@@ -74,6 +74,7 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - **Drift is a choice:** "differs from profile" with Adopt (update profile) or Revert (apply again).
 - **Per-device pages** for device-only settings (interfaces, ports, router firewall), grouped like LuCI (System, Network, Wireless, DHCP/DNS, Firewall, Software).
 - **Raw UCI editor** (admin-only), validated by option type.
+- **UI system (built 2026-11-08):** `web/src/theme.css` is a later-loaded visual layer (palette, shell, cards, tables, controls) so pages can be polished without rewriting markup. The Wi-Fi page is tabbed (Overview/Roaming/Channels/Guests/Advanced), People is its own section, Firmware updates is a four-step single-device flow, and drift review offers Accept / Restore a backup / Edit settings. Selects use a custom chevron; a light theme is deferred.
 - **Adopted UI patterns** (ideas only; written fresh, no code taken from untangled, which is GPL):
   - **Rollback-confirm:** the Section 3 apply arms a rollback timer on the device (`uci apply` with rollback, 60 s). The browser shows only the countdown and a Keep button. If the browser, server or SSH link drops, the device reverts by itself. Keep sends `uci confirm` before the timer ends. The UI never runs the timer.
   - **Install-package cards:** an advanced screen for an optional feature (QoS, VPN) whose package is missing shows an "install package X" card, not an error. The install is a typed, user-started operation that updates the desired set.
@@ -91,6 +92,14 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - Rules: management stays on the untagged default VLAN; DSA and swconfig differ, unsupported devices refused; moving a client needs opt-in.
 - IoT policy: main to IoT allowed; IoT to main only established traffic plus narrow pinholes to Home Assistant (MQTT 1883, ESPHome API, webhooks). mDNS needs a scoped reflector (avahi or umdns) offered with a warning about casting and printer discovery. Cast and print devices stay on main unless moved.
 - Per-passphrase VLANs (`wpa_psk_file` with `vlanid`) need no RADIUS.
+
+## 9. Mobile UI
+
+- Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
+- Compact device page; the firmware flow reads as one step at a time on a phone.
+- Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
+- No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.
+- Only after VLANs (Pillar 8); RADIUS follows.
 
 ## 1. Hardening detail (Section 0)
 

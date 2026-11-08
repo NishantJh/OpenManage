@@ -41,7 +41,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
  },[]);
  useEffect(()=>{
   void loadRuns();
-  apiJSON<RoamingReport>("/api/wifi/roaming-check","GET",undefined,"Could not list networks").then(r=>{const names=r.networks.map(n=>n.ssid);setSsids(names);setSsid(s=>s||names[0]||"")}).catch(()=>{});
+  apiJSON<RoamingReport>("/api/wifi/roaming-check","GET",undefined,"Could not list networks").then(r=>{const names=r.networks.map(n=>n.ssid);setSsids(names);setSsid(s=>s||names[0]||"")}).catch(e=>setError(e instanceof Error?e.message:"Could not list networks"));
  },[loadRuns]);
  const running=runs.find(r=>r.status==="applying"||r.status==="preparing");
  const reading=runs.some(r=>r.status==="previewing"||r.status==="preparing");
