@@ -487,6 +487,39 @@ a { color: var(--accent); }
   opacity: 0.85;
 }
 
+/* Firmware update flow strip. */
+.firmware-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.firmware-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 12px 4px 4px;
+}
+.firmware-step b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.firmware-step + .firmware-step { border-left: 1px solid var(--line-soft); padding-left: 14px; }
+
 /* Review fixes: one type scale, custom selects, inset panels ---------- */
 
 small, .field-help, .muted, td small, .table-meta, .table-meta span, .section-head p, .heading p,

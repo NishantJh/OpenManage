@@ -14,7 +14,7 @@ const tabs:{key:DeviceTab;label:string;icon:ReactNode}[]=[
  {key:"overview",label:"Overview",icon:<LayoutDashboard size={16}/>},
  {key:"settings",label:"Settings",icon:<SlidersHorizontal size={16}/>},
  {key:"backups",label:"Backups",icon:<DatabaseBackup size={16}/>},
- {key:"updates",label:"Updates",icon:<Download size={16}/>},
+ {key:"updates",label:"Firmware",icon:<Download size={16}/>},
 ];
 const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
 const statusTone:Record<Device["status"],string>={online:"ok",offline:"bad",degraded:"warn",unknown:"muted"};

@@ -44,8 +44,8 @@ const headings:Record<PageKey,[string,string]>={
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
- firmware:["Updates","Update a device's software, or add extra packages. Nothing is installed until you confirm."],
- firmwareAdvanced:["Updates","Advanced: update several devices in stages, and see exactly what a device has installed."],
+ firmware:["Firmware updates","Update one device's firmware, with a plan, a backup, a build check and a name confirmation. Nothing is installed until you confirm."],
+ firmwareAdvanced:["Rollouts & software","Staged updates for several devices, third-party package sources, and exactly what a device has installed."],
  settings:["Device settings","See and change a device's settings."],
  device:["Device",""],
 };
@@ -90,8 +90,8 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="floorplan"&&<><FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device was in each room, and how many times it came in. Read-only.</p></div></div><RoomPresence/></div></>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
- {page==="firmware"&&<><DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/></>}
- {page==="firmwareAdvanced"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/></>}
+ {page==="firmware"&&<DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
+ {page==="firmwareAdvanced"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/><DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/></>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
  {page==="configuration"&&role!=="admin"&&<div className="notice">Only administrators can change network configuration.</div>}
