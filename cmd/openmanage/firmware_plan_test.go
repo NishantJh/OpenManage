@@ -311,3 +311,34 @@ func TestPlanPackagesTracksImagePackageRenames(t *testing.T) {
 		t.Fatalf("plan = %+v", plan)
 	}
 }
+
+func TestPlanPackagesKeepsAccessCriticalRemovedDefaults(t *testing.T) {
+	defaults := map[string]bool{
+		"dropbear": true, "kmod-mt7915e": true, "apk-mbedtls": true,
+		"base-files": true, "wpad-basic-mbedtls": true,
+	}
+	available := map[string]bool{}
+	for name := range defaults {
+		available[name] = true
+	}
+	m := firmwareManifest{
+		Packages:        []firmwarePackage{{Name: "wpad-openssl"}},
+		ImagePackages:   []string{"wpad-openssl"},
+		RemovedDefaults: []string{"dropbear", "kmod-mt7915e", "apk-mbedtls", "base-files"},
+		ROMKnown:        true,
+	}
+	var plan firmwarePlan
+	planPackages(m, defaults, available, nil, 0, 500, &plan)
+
+	for _, name := range []string{"dropbear", "kmod-mt7915e", "apk-mbedtls", "base-files"} {
+		if slices.Contains(plan.Packages, "-"+name) || slices.Contains(plan.RemovedDefaults, name) {
+			t.Errorf("%s must be retained in the image: packages=%v removed=%v", name, plan.Packages, plan.RemovedDefaults)
+		}
+	}
+	if !slices.Contains(plan.Packages, "-wpad-basic-mbedtls") {
+		t.Fatalf("a non-critical wpad variant swap should remain possible: %v", plan.Packages)
+	}
+	if len(plan.Warnings) != 4 {
+		t.Fatalf("want one warning for each retained access-critical default, got %v", plan.Warnings)
+	}
+}
