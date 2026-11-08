@@ -427,6 +427,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	a.ipamObs.set(deviceID, buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now()))
 	if dhcpHost {
 		a.wakeAutoRule(deviceID) // phase I3b: a no-op unless an administrator turned the rule on
+		a.wakePlanAuto(deviceID) // phase I5: a no-op unless an administrator turned Auto mode on
 	}
 	if !dhcpHost {
 		leases = nil // only the DHCP host's lease file is trusted for names

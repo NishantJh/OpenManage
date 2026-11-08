@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
-| 3 | IP addresses (IPAM) | 11 | I1-I5 Ask built | I5 Auto mode |
+| 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check, role suggestion |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R5 built | Real-AP check, then calibration |
 | 5 | Guest Wi-Fi | 15 | E1, E2 built | E3, E4 bot commands |
 | 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
@@ -90,9 +90,9 @@ Done: I1 subnets, pools, address list; in-pool addresses no longer flagged (rese
 Open:
 
 - [x] I5 Ask mode: ranges by role, devices tagged with a role, next free address proposed as a reservation (review through the I3 form). Never re-addresses a connected device without the per-change opt-in.
-- [ ] I5 Auto mode and role suggestion from hostname/vendor.
+- [x] I5 Auto mode (2026-11-08): opt-in per router; reserves a tagged client's current address only when it is already inside its role range, so a connected device is never moved; shared daily cap, notify, audit, undo; a failed change is not retried. Not yet validated on a real router. Role suggestion from hostname/vendor still open.
 
-Not yet validated: I3 and I3b on a real router.
+Not yet validated: I3, I3b and I5 Auto on a real router.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 

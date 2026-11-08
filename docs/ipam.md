@@ -95,16 +95,18 @@ Audit events `ipam.note.update` and `ipam.note.delete` carry the address and whe
 
 **Migration 047 (compatibility and rollback).** One additive, re-runnable table (`CREATE TABLE IF NOT EXISTS ipam_notes`). An older app ignores it and shows no notes. Rolling back needs no schema change; dropping the table loses only the notes.
 
-## Address plan, Ask mode (I5)
+## Address plan (I5)
 
-An administrator names address ranges per DHCP host ("servers" .21-.50) and tags live clients with a role (Role column of the address list). For each tagged client without a reservation, OpenManage proposes an address; **Review reservation** opens the normal I3 form, which previews, asks for the client-impact tickbox when the device would move, applies with rollback and audits. Nothing is written to a device by the plan, and Auto mode is not built yet (later phase).
+An administrator names address ranges per DHCP host ("servers" .21-.50) and tags live clients with a role (Role column of the address list). For each tagged client without a reservation, OpenManage proposes an address; **Review reservation** opens the normal I3 form, which previews, asks for the client-impact tickbox when the device would move, applies with rollback and audits. Ask mode is the default and writes nothing to a device.
+
+**Auto mode** is a per-router opt-in, off by default. When on, it may create the reservation without a click, but only when the proposal is the client's **current** address and that address is already inside its role range. A proposal that would move a connected device is never taken automatically; it stays in the Ask list. The change goes through the same I3 workflow (preview, backup, `uci apply` with the 60 second rollback, read-back, confirm), is rate-limited (one per router per check, five per rolling day shared with the I3b rule), notified through an optional chat destination, audited, and can be undone from the reservation history. A failed or rolled-back automatic change is not retried. Turning Auto off stops new changes; it does not remove reservations already made.
 
 - **Ranges.** Same subnet, host addresses only, outside the DHCP pool (a pool address may be leased to anyone), not the router address, no overlap with another role of that router; at most 12 roles per router.
 - **Proposals.** A client already inside its range is proposed at its current address (no move). Otherwise the first free address in the range (the free-address search), never the same address twice; "Moves device" is shown and the I3 opt-in applies. A full range gives a reason instead of an address. A device is never re-addressed without that opt-in.
 - **Tags.** The client is the device live at the chosen address. Its MAC is resolved server-side and stored only as a keyed digest (migration 045, `ipam_plan_tags`); responses and audit events carry a masked MAC hint. At most 500 tags per router. Tags only match while the client is live.
-- **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes). Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`).
-- **Not built:** role suggestion from hostname or vendor, Auto mode.
+- **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes), `GET /api/ipam/plan/auto` and `PUT /api/devices/{id}/ipam-plan/auto`. Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`, `.auto_set`).
+- **Not built:** role suggestion from hostname or vendor.
 
 ## Non-goals in this phase
 
-No automatic change outside the opt-in rule above or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
+No automatic change outside the opt-in rules above (I3b fixed-address conflicts and I5 Auto for a current address already inside its range) or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.

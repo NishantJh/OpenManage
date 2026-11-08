@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
-import type { IpamAddress, IpamPlan, IpamRouter } from "../types";
+import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
 import type { ReservationDraft } from "./IpamReservations";
 
 // Address plan, Ask mode: ranges by role, and proposed reservations for tagged devices.
@@ -49,6 +49,62 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
      <td>{hostname(p.current_ip)||<span className="muted">no name</span>} <code>{p.mac_hint}</code></td><td>{p.role}</td><td><code>{p.current_ip}</code></td>
      <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
      {isAdmin&&<td>{p.ip&&<button className="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</button>}</td>}</tr>)}
+   </tbody></table></div></>}
+  {isAdmin&&<PlanAutoRules routers={routers} onChanged={onChanged}/>}
+ </div>;
+}
+
+// Auto mode (I5): a per-router opt-in that reserves a tagged client's current address when it
+// is already inside the role range. A proposal that would move the client is never taken.
+function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRule;destinations:ChatDestination[];dailyCap:number;onSaved:()=>void}){
+ const [enabled,setEnabled]=useState(rule.enabled),[dest,setDest]=useState(rule.notify_destination_id??""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
+ useEffect(()=>{setEnabled(rule.enabled);setDest(rule.notify_destination_id??"")},[rule]);
+ async function save(){
+  setBusy(true);setError("");setSaved(false);
+  try{await apiJSON(`/api/devices/${rule.device_id}/ipam-plan/auto`,"PUT",{enabled,notify_destination_id:dest||null},"Could not save automatic reservations");setSaved(true);onSaved()}
+  catch(e){setError(e instanceof Error?e.message:"Could not save automatic reservations")}
+  finally{setBusy(false)}
+ }
+ return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
+  <div className="section-head" style={{marginBottom:8}}><div><h3 style={{margin:0}}>{rule.name}</h3><p>{rule.enabled?"Automatic reservations are ON":"Automatic reservations are off"}</p></div></div>
+  <label className="settings-risk-ack" style={{display:"block",marginBottom:10}}><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Reserve a tagged device's current address automatically on this router</label>
+  <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
+   Off by default. Only a tagged device already using an address inside its role range is reserved, so no connected device is moved. A device outside its range still waits for Review. Each change uses the normal 60 second rollback, is logged, and can be undone in the reservation history. At most one change per router per check and {dailyCap} per day, shared with the automatic conflict rule.
+  </div>
+  <div className="ipam-free">
+   <select aria-label="Notify through" value={dest} disabled={busy} onChange={e=>setDest(e.target.value)}>
+    <option value="">Notify in this page only</option>
+    {destinations.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>Also send to {d.label} ({d.kind})</option>)}
+   </select>
+   <button className="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save setting"}</button>
+  </div>
+  {error&&<div className="error">{error}</div>}
+  {saved&&<div className="notice">Saved.</div>}
+ </div>;
+}
+
+const autoStatusLabel:Record<string,string>={applying:"Applying",applied:"Applied",failed:"Failed",rolled_back:"Rolled back"};
+function planAgo(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
+
+function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>void}){
+ const [data,setData]=useState<IpamPlanAuto|null>(null),[dests,setDests]=useState<ChatDestination[]>([]),[error,setError]=useState("");
+ async function load(){
+  setError("");
+  try{setData(await apiJSON<IpamPlanAuto>("/api/ipam/plan/auto","GET",undefined,"Could not load automatic reservations"))}
+  catch(e){setError(e instanceof Error?e.message:"Could not load automatic reservations")}
+  try{setDests(await apiJSON<ChatDestination[]>("/api/chat-destinations","GET",undefined,"Could not load chat destinations"))}catch{setDests([])}
+ }
+ useEffect(()=>{void load()},[]);
+ if(!routers.length)return null;
+ const changed=()=>{void load();onChanged()};
+ return <div className="ipam-plan-auto" style={{marginTop:16}}>
+  <div className="section-head"><div><h2>Automatic reservations</h2><p>Optional and off by default. Reserves a tagged device's current address when it is already inside its role range. Nothing that would move a device is ever done automatically.</p></div></div>
+  {error&&<div className="error">{error}</div>}
+  {data&&data.rules.map(r=><AutoRuleCard key={r.device_id} rule={r} destinations={dests} dailyCap={data.daily_cap} onSaved={changed}/>)}
+  {data&&data.changes.length>0&&<>
+   <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history.</p></div></div>
+   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th></tr></thead><tbody>
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{planAgo(c.created_at)}</td></tr>)}
    </tbody></table></div></>}
  </div>;
 }

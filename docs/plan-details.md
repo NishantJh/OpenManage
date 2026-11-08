@@ -38,7 +38,7 @@ The menu follows the pillars. Every built page stays; some move, each as its own
 
 ## 3. IPAM: I5 address plan
 
-The user defines ranges by role (for example infrastructure .1-.20, servers .21-.50, IoT .100-.150, DHCP pool .200-.250) and tags devices with a role (OpenManage may suggest one from hostname and vendor). For each new or untagged device it proposes the next free address in its range as a reservation. Modes: **Ask** (default, user accepts each) and **Auto** (reserve new devices in range, notify, undo). It never re-addresses a connected device; moving an existing device needs the per-change opt-in.
+The user defines ranges by role (for example infrastructure .1-.20, servers .21-.50, IoT .100-.150, DHCP pool .200-.250) and tags devices with a role (OpenManage may suggest one from hostname and vendor). For each new or untagged device it proposes the next free address in its range as a reservation. Modes: **Ask** (default, user accepts each) and **Auto** (opt-in per router; reserve the client's current address when it is already inside its role range, notify, undo). Auto never moves a connected device: a proposal that would change its address always waits for the Ask review. It never re-addresses a connected device; moving an existing device needs the per-change opt-in.
 
 I2 conflict types: one IP for two MACs, two reservations for one MAC, reservation inside the pool, unrecorded live client, duplicate names, address outside every subnet. I3b only adds a reservation for a fixed-IP device (default) or moves a pool edge, never while a live lease holds the address.
 

@@ -25,7 +25,7 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 - Never put secrets in Git, fixtures, test output, PR text or audit details. Use generated test keys and fake credentials.
 - Treat inventory addresses as untrusted. Bound network operations with timeouts and cancellation, and document the targets a feature can reach.
 - Keep browser-side secrets out of local storage; do not persist private-key material beyond enrollment.
-- IPAM (plan.md Section 11) reservations are typed Section 3 writes, user-initiated only. A change that can move a connected client needs explicit per-change opt-in. Only the opt-in I3b rule may act automatically. Details: docs/agent-details.md.
+- IPAM (plan.md Section 11) reservations are typed Section 3 writes, user-initiated by default. A change that can move a connected client needs explicit per-change opt-in. Only opt-in rules may act automatically: I3b (fixed-address conflict) and I5 Auto (only a tagged client's current address already inside its role range; never a move). Details: docs/agent-details.md.
 
 ## CI and security
 
