@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 )
 
@@ -73,5 +74,26 @@ func TestIPAMPlanAutoEndToEnd(t *testing.T) {
 	}
 	if rec := call(a.putPlanAuto, http.MethodPut, autoURL, `{"enabled":false}`, "admin", "id", router); rec.Code != http.StatusNoContent {
 		t.Fatalf("disable: %d", rec.Code)
+	}
+
+	// A failed item is the no-retry memory; an administrator can clear it to try again.
+	var itemID int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO ipam_plan_auto_changes(device_id,ip,mac_key,mac_hint,role,status)
+		VALUES($1,'192.168.1.25',repeat('a',64),'aa:bb:cc:00:00:xx','servers','failed') RETURNING id`, router).Scan(&itemID); err != nil {
+		t.Fatal(err)
+	}
+	forgetURL := "/api/ipam/plan/auto-changes/" + strconv.FormatInt(itemID, 10)
+	if rec := call(a.forgetPlanAutoChange, http.MethodDelete, forgetURL, "", "operator", "id", strconv.FormatInt(itemID, 10)); rec.Code != http.StatusForbidden {
+		t.Fatalf("operator may not clear the change: %d", rec.Code)
+	}
+	if rec := call(a.forgetPlanAutoChange, http.MethodDelete, forgetURL, "", "admin", "id", strconv.FormatInt(itemID, 10)); rec.Code != http.StatusNoContent {
+		t.Fatalf("clear failed item: %d %s", rec.Code, rec.Body.String())
+	}
+	var left int
+	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM ipam_plan_auto_changes WHERE id=$1`, itemID).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("item left = %d, err = %v", left, err)
+	}
+	if rec := call(a.forgetPlanAutoChange, http.MethodDelete, forgetURL, "", "admin", "id", strconv.FormatInt(itemID, 10)); rec.Code != http.StatusConflict {
+		t.Fatalf("second clear: %d", rec.Code)
 	}
 }

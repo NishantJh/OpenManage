@@ -305,6 +305,7 @@ func main() {
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/tags", a.putPlanTag)
 	mux.HandleFunc("GET /api/ipam/plan/auto", a.listPlanAuto)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/auto", a.putPlanAuto)
+	mux.HandleFunc("DELETE /api/ipam/plan/auto-changes/{id}", a.forgetPlanAutoChange)
 	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
 	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)

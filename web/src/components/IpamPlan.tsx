@@ -97,14 +97,19 @@ function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>v
  useEffect(()=>{void load()},[]);
  if(!routers.length)return null;
  const changed=()=>{void load();onChanged()};
+ async function forget(id:number){
+  setError("");
+  try{const r=await apiFetch(`/api/ipam/plan/auto-changes/${id}`,"DELETE");if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"Could not clear the change");changed()}
+  catch(e){setError(e instanceof Error?e.message:"Could not clear the change")}
+ }
  return <div className="ipam-plan-auto" style={{marginTop:16}}>
   <div className="section-head"><div><h2>Automatic reservations</h2><p>Optional and off by default. Reserves a tagged device's current address when it is already inside its role range. Nothing that would move a device is ever done automatically.</p></div></div>
   {error&&<div className="error">{error}</div>}
   {data&&data.rules.map(r=><AutoRuleCard key={r.device_id} rule={r} destinations={dests} dailyCap={data.daily_cap} onSaved={changed}/>)}
   {data&&data.changes.length>0&&<>
-   <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{planAgo(c.created_at)}</td></tr>)}
+   <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
+   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th></th></tr></thead><tbody>
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{planAgo(c.created_at)}</td><td>{(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={()=>void forget(c.id)}>Retry</button>}</td></tr>)}
    </tbody></table></div></>}
  </div>;
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -179,6 +180,47 @@ func (a *app) putPlanAuto(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// forgetPlanAutoChange serves DELETE /api/ipam/plan/auto-changes/{id} (administrators). A failed
+// or rolled-back item is the no-retry memory; deleting it lets the rule try that device again.
+// Applied items are not deletable: undo the reservation first, then decide.
+func (a *app) forgetPlanAutoChange(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid change ID")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not forget the change")
+		return
+	}
+	defer tx.Rollback(ctx)
+	var deviceID, ip, role, status string
+	err = tx.QueryRow(ctx, `DELETE FROM ipam_plan_auto_changes WHERE id=$1 AND status IN ('failed','rolled_back')
+		RETURNING device_id::text, ip, role, status`, id).Scan(&deviceID, &ip, &role, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusConflict, "this change is applied or in flight; undo or wait for it first")
+		return
+	}
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, user.ID, "ipam.plan.auto_forget", "device", deviceID, map[string]any{
+			"item_id": id, "ip": ip, "role": role, "status": status})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not forget the change")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
