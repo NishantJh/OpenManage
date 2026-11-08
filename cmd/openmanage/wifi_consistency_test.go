@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -115,14 +116,86 @@ func TestRoamingCheckFlagsMixedFastRoamingAndMissingBand(t *testing.T) {
 }
 
 func TestRoamingCheckEndpointIsAdminOnly(t *testing.T) {
-	for _, role := range []string{"operator", "readonly"} {
-		req := httptest.NewRequest(http.MethodGet, "/api/wifi/roaming-check", nil)
-		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
-		rec := httptest.NewRecorder()
-		(&app{}).roamingCheck(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("%s: got %d, want 403", role, rec.Code)
+	handlers := []http.HandlerFunc{(&app{}).roamingCheck, (&app{}).refreshRoamingCheck}
+	for _, h := range handlers {
+		for _, role := range []string{"operator", "readonly"} {
+			req := httptest.NewRequest(http.MethodGet, "/api/wifi/roaming-check", nil)
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
+			rec := httptest.NewRecorder()
+			h(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("%s: got %d, want 403", role, rec.Code)
+			}
 		}
+	}
+}
+
+func TestWirelessExportOperationIsAdminReadOnly(t *testing.T) {
+	op := wirelessExportOperation
+	if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 ||
+		op.allows("operator") || !op.allows("admin") || op.command != "uci export wireless" {
+		t.Fatalf("wireless export operation = %+v", op)
+	}
+}
+
+func TestReadLiveRoamingDevicesFallsBackAndBoundsWorkers(t *testing.T) {
+	snapshot := roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)
+	devices := []roamingDevice{
+		{ID: "1", Name: "live", CapturedAt: time.Now().Add(-time.Hour), Cfg: snapshot},
+		{ID: "2", Name: "offline", CapturedAt: time.Now().Add(-2 * time.Hour), Cfg: snapshot},
+		{ID: "3", Name: "nosnap"},
+	}
+	var active, peak atomic.Int32
+	readSlow := func(context.Context, string) (uciConfig, string) {
+		n := active.Add(1)
+		for {
+			m := peak.Load()
+			if n <= m || peak.CompareAndSwap(m, n) {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+		active.Add(-1)
+		return nil, "offline"
+	}
+	read := func(ctx context.Context, id string) (uciConfig, string) {
+		if id == "1" {
+			return snapshot, ""
+		}
+		return readSlow(ctx, id)
+	}
+	live, stale := readLiveRoamingDevices(context.Background(), devices, read)
+	if !live[0].Live || live[1].Live || live[2].Live {
+		t.Fatalf("live flags = %v %v %v", live[0].Live, live[1].Live, live[2].Live)
+	}
+	if live[1].Cfg == nil || !live[1].CapturedAt.Equal(devices[1].CapturedAt) {
+		t.Fatal("a failed live read must keep the saved snapshot")
+	}
+	if len(stale) != 2 || stale[0].Name != "nosnap" || stale[1].Name != "offline" {
+		t.Fatalf("stale = %+v", stale)
+	}
+	if stale[0].CapturedAt != nil || stale[1].CapturedAt == nil {
+		t.Fatalf("stale snapshot times = %+v", stale)
+	}
+	if peak.Load() > 3 {
+		t.Fatalf("peak concurrency = %d, want at most 3", peak.Load())
+	}
+}
+
+func TestAnalyzeRoamingLiveIgnoresSnapshotAgeAndEmptyLiveDevice(t *testing.T) {
+	key := []byte("01234567890123456789012345678901")
+	now := time.Now()
+	snapshotAt := now.Add(-2 * time.Hour)
+	report := analyzeRoaming([]roamingDevice{
+		{ID: "1", Name: "live", Live: true, CapturedAt: now, Cfg: roamingCfg("Home", "psk2", "p", "5g", nil)},
+		{ID: "2", Name: "stale", CapturedAt: snapshotAt, Cfg: roamingCfg("Home", "psk2", "p", "5g", nil)},
+		{ID: "3", Name: "empty", Live: true},
+	}, key)
+	if report.OldestSnap == nil || !report.OldestSnap.Equal(snapshotAt) {
+		t.Fatalf("oldest snapshot = %v", report.OldestSnap)
+	}
+	if len(report.NoSnapshot) != 0 {
+		t.Fatalf("a live device with no wireless config is not a missing snapshot: %v", report.NoSnapshot)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -47,6 +48,13 @@ type roamingDevice struct {
 	Name       string
 	CapturedAt time.Time
 	Cfg        uciConfig
+	// Live is true when Cfg came from a live read, not a saved snapshot.
+	Live bool
+}
+
+type roamingStaleDevice struct {
+	Name       string     `json:"device_name"`
+	CapturedAt *time.Time `json:"captured_at"`
 }
 
 type roamingReport struct {
@@ -54,6 +62,11 @@ type roamingReport struct {
 	NoSnapshot  []string         `json:"devices_without_snapshot"`
 	OldestSnap  *time.Time       `json:"oldest_snapshot_at"`
 	DeviceCount int              `json:"device_count"`
+	// The live fields are set only by POST /api/wifi/roaming-check/refresh.
+	Live         bool                 `json:"live,omitempty"`
+	CheckedAt    *time.Time           `json:"checked_at,omitempty"`
+	LiveDevices  int                  `json:"live_devices,omitempty"`
+	StaleDevices []roamingStaleDevice `json:"stale_devices,omitempty"`
 }
 
 func analyzeRoaming(devices []roamingDevice, key []byte) roamingReport {
@@ -62,10 +75,13 @@ func analyzeRoaming(devices []roamingDevice, key []byte) roamingReport {
 	apDevices := map[string]string{} // device id -> name, for devices that offer any network
 	for _, d := range devices {
 		if d.Cfg == nil {
+			if d.Live {
+				continue // a live device with no wireless configuration has nothing to compare
+			}
 			report.NoSnapshot = append(report.NoSnapshot, d.Name)
 			continue
 		}
-		if report.OldestSnap == nil || d.CapturedAt.Before(*report.OldestSnap) {
+		if !d.Live && (report.OldestSnap == nil || d.CapturedAt.Before(*report.OldestSnap)) {
 			t := d.CapturedAt
 			report.OldestSnap = &t
 		}
@@ -287,6 +303,127 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, analyzeRoaming(devices, key))
+}
+
+// wirelessExportOperation reads only the wireless package. The roaming check needs the
+// SSIDs, security modes, key digests and roaming flags, not the full configuration. The
+// output can contain passphrases, so it is admin-only and never returned raw.
+var wirelessExportOperation = operation{
+	Name: "uci_export_wireless", Label: "Wi-Fi configuration export",
+	Class: operationRead, Roles: []string{"admin"},
+	Timeout: healthCheckTimeout, OutputLimit: 256 << 10,
+	Audit: auditBestEffort, command: "uci export wireless",
+}
+
+// refreshRoamingCheck serves POST /api/wifi/roaming-check/refresh. It reads the wireless
+// configuration live from every enrolled device, then returns the same comparison as GET.
+// Nothing is stored: no snapshot or drift entry is created. A device that cannot be read
+// keeps its last saved snapshot and is named in stale_devices. Admin-only.
+func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
+	if !requireOperationRoles(w, r, []operation{wirelessExportOperation}) {
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
+		return
+	}
+	devices, status, msg := a.loadRoamingDevices(r.Context(), key)
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	checkedAt := time.Now().UTC()
+	// Leave a few seconds of the request deadline for the response.
+	liveCtx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	live, stale := a.readLiveRoamingDevices(liveCtx, devices)
+	cancel()
+	report := analyzeRoaming(live, key)
+	report.Live = true
+	report.CheckedAt = &checkedAt
+	report.LiveDevices = len(live) - len(stale)
+	if report.LiveDevices < 0 {
+		report.LiveDevices = 0
+	}
+	report.StaleDevices = stale
+	writeJSON(w, http.StatusOK, report)
+}
+
+// readLiveRoamingDevices reads at most three devices at a time. A failed read keeps the
+// snapshot already loaded in devices and adds the device to stale. No database write.
+func (a *app) readLiveRoamingDevices(ctx context.Context, devices []roamingDevice) ([]roamingDevice, []roamingStaleDevice) {
+	return readLiveRoamingDevices(ctx, devices, a.readLiveWireless)
+}
+
+func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read func(context.Context, string) (uciConfig, string)) ([]roamingDevice, []roamingStaleDevice) {
+	out := append([]roamingDevice(nil), devices...)
+	type liveResult struct {
+		cfg uciConfig
+		ok  bool
+		at  time.Time
+	}
+	results := make([]liveResult, len(devices))
+	const workers = 3
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for i := range devices {
+		i := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			cfg, msg := read(ctx, devices[i].ID)
+			results[i] = liveResult{cfg: cfg, ok: msg == "", at: time.Now().UTC()}
+		}()
+	}
+	wg.Wait()
+	stale := []roamingStaleDevice{}
+	for i := range out {
+		if results[i].ok {
+			out[i].Cfg = results[i].cfg
+			out[i].CapturedAt = results[i].at
+			out[i].Live = true
+			continue
+		}
+		out[i].Live = false
+		var captured *time.Time
+		if out[i].Cfg != nil {
+			t := out[i].CapturedAt
+			captured = &t
+		}
+		stale = append(stale, roamingStaleDevice{Name: out[i].Name, CapturedAt: captured})
+	}
+	sort.Slice(stale, func(i, j int) bool { return stale[i].Name < stale[j].Name })
+	return out, stale
+}
+
+// readLiveWireless runs the fixed wireless export over verified SSH and parses it. The
+// returned message is safe to show; the raw output never leaves this function.
+func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig, string) {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		_, msg := targetError(err)
+		return nil, msg
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		return nil, "could not open a verified SSH session"
+	}
+	defer session.Close()
+	res := session.run(wirelessExportOperation)
+	if res.Status != "ok" {
+		return nil, "could not read the Wi-Fi configuration"
+	}
+	cfg, err := parseUCIExport(res.Output)
+	if err != nil {
+		return nil, "the device did not return a readable Wi-Fi configuration"
+	}
+	return cfg, ""
 }
 
 // loadRoamingDevices reads every enrolled device with its latest stored snapshot. A

@@ -137,6 +137,9 @@ func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
 	if b.Status != entryReady || findChange(b, "main", "bss_transition") != nil || b.PackageUpgrade == nil || b.PackageUpgrade.To != "wpad-mbedtls" || len(b.Warnings) == 0 {
 		t.Errorf("basic = %+v", b)
 	}
+	if !strings.Contains(strings.Join(b.Warnings, " "), "wpad-mbedtls") {
+		t.Errorf("basic warning does not name the suggested package: %v", b.Warnings)
+	}
 	for name, want := range map[string]string{"ap-mini": "minimal", "ap-unknown": "firmware inventory", "ap-eap": "security mode", "ap-off": "turned off", "ap-down": "could not be read"} {
 		e := by[name]
 		if name == "ap-down" {
