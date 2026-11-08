@@ -63,6 +63,10 @@ type app struct {
 	mqtt mqttPublisher
 	// ha remembers what was last published to Home Assistant, in memory only.
 	ha homeAssistantState
+	// haAPI reads Home Assistant areas and devices (R7); tests replace it. Nil means the real client.
+	haAPI haRegistryFetcher
+	// haState remembers when the registries were last read, in memory only.
+	haState haAPIState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
 }
@@ -341,6 +345,11 @@ func main() {
 	mux.HandleFunc("GET /api/home-assistant", a.getHomeAssistant)
 	mux.HandleFunc("PUT /api/home-assistant", a.putHomeAssistant)
 	mux.HandleFunc("POST /api/home-assistant/test", a.testHomeAssistant)
+	mux.HandleFunc("GET /api/home-assistant/api", a.getHAAPI)
+	mux.HandleFunc("PUT /api/home-assistant/api", a.putHAAPI)
+	mux.HandleFunc("POST /api/home-assistant/api/sync", a.syncHAAPI)
+	mux.HandleFunc("PUT /api/home-assistant/api/areas/{id}", a.putHAAPIArea)
+	mux.HandleFunc("PUT /api/home-assistant/api/anchors/{id}", a.putHAAPIAnchor)
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)

@@ -392,6 +392,7 @@ func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 		}
 	}
 	runBounded(ctx, due, a.pollWifiClients)
+	a.haAPITick(ctx, time.Now())
 	if len(due) > 0 {
 		a.updatePlacements(ctx, every, time.Now())
 	}
