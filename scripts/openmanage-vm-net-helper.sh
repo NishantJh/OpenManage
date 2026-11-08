@@ -23,6 +23,10 @@ fail() {
 [ "$#" -eq 1 ] || fail "usage: openmanage-vm-net {setup|cleanup}"
 
 cleanup() {
+  # Remove in reverse insertion order. The INPUT accept permits replies to host-initiated
+  # probes (ssh-keyscan/SSH); new connections from the guest to host services are dropped.
+  iptables -D INPUT -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
+  iptables -D INPUT -i "$TAP" -j DROP 2>/dev/null || true
   iptables -D FORWARD -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
   iptables -D FORWARD -i "$TAP" -j DROP 2>/dev/null || true
   iptables -D FORWARD -o "$TAP" -j ACCEPT 2>/dev/null || true
@@ -58,9 +62,18 @@ case "$1" in
     trap cleanup EXIT
 
     ip tuntap add dev "$TAP" mode tap user "$RUNNER_USER"
+    # The VM uses IPv4 only. Disable IPv6 on the host TAP as well so link-local
+    # addressing cannot bypass the IPv4 INPUT/FORWARD isolation rules.
+    sysctl -q -w "net.ipv6.conf.$TAP.disable_ipv6=1" >/dev/null
     ip addr add "$HOST_CIDR" dev "$TAP"
     ip link set "$TAP" up
     sysctl -q -w net.ipv4.ip_forward=1 >/dev/null
+
+    # The guest may answer host-initiated SSH probes, but cannot initiate connections
+    # to services on the runner host itself.
+    iptables -I INPUT -i "$TAP" -j DROP
+    iptables -I INPUT -i "$TAP" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
     # The guest may only answer connections started from the host/containers; it cannot initiate to the LAN.
     # Insert the DROP first, then the ACCEPT above it, so replies pass and anything else from the guest is dropped
     # even when the host's FORWARD policy or later rules would accept it.
