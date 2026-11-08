@@ -103,9 +103,10 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 
 - **Ranges.** Same subnet, host addresses only, outside the DHCP pool (a pool address may be leased to anyone), not the router address, no overlap with another role of that router; at most 12 roles per router.
 - **Proposals.** A client already inside its range is proposed at its current address (no move). Otherwise the first free address in the range (the free-address search), never the same address twice; "Moves device" is shown and the I3 opt-in applies. A full range gives a reason instead of an address. A device is never re-addressed without that opt-in.
+- **Role suggestions.** For an untagged live client, OpenManage may suggest one of the router's roles from its lease hostname (for example `iPhone-13` → `phones`, `nas-01` → `servers`). It appears only as a button in the address list; the tag is saved only when the administrator clicks it, with the normal audit event. No vendor/OUI lookup.
 - **Tags.** The client is the device live at the chosen address. Its MAC is resolved server-side and stored only as a keyed digest (migration 045, `ipam_plan_tags`); responses and audit events carry a masked MAC hint. At most 500 tags per router. Tags only match while the client is live.
 - **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes), `GET /api/ipam/plan/auto` and `PUT /api/devices/{id}/ipam-plan/auto`. Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`, `.auto_set`).
-- **Not built:** role suggestion from hostname or vendor.
+- **Not built:** vendor/OUI lookup for role suggestions.
 
 ## Non-goals in this phase
 
