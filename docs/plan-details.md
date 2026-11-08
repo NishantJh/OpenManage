@@ -74,6 +74,7 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - **Drift is a choice:** "differs from profile" with Adopt (update profile) or Revert (apply again).
 - **Per-device pages** for device-only settings (interfaces, ports, router firewall), grouped like LuCI (System, Network, Wireless, DHCP/DNS, Firewall, Software).
 - **Raw UCI editor** (admin-only), validated by option type.
+- **UI system (built 2026-11-08):** `web/src/theme.css` is a later-loaded visual layer (palette, shell, cards, tables, controls) so pages can be polished without rewriting markup. The Wi-Fi page is tabbed (Overview/Roaming/Channels/Guests/Advanced), People is its own section, Firmware updates is a four-step single-device flow, and drift review offers Accept / Restore a backup / Edit settings. Selects use a custom chevron; a light theme is deferred.
 - **Adopted UI patterns** (ideas only; written fresh, no code taken from untangled, which is GPL):
   - **Rollback-confirm:** the Section 3 apply arms a rollback timer on the device (`uci apply` with rollback, 60 s). The browser shows only the countdown and a Keep button. If the browser, server or SSH link drops, the device reverts by itself. Keep sends `uci confirm` before the timer ends. The UI never runs the timer.
   - **Install-package cards:** an advanced screen for an optional feature (QoS, VPN) whose package is missing shows an "install package X" card, not an error. The install is a typed, user-started operation that updates the desired set.

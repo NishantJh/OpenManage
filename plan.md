@@ -37,7 +37,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
-**Now (week of 2026-11-02):** debug and validate built features on real devices before new work.
+**Now (week of 2026-11-02):** debug and validate built features on real devices before new work. The UI v2 pass is built (theme/shell, tabbed Wi-Fi, focused Firmware updates flow, drift review actions); a light theme is deferred.
 
 User flow, dependencies between pillars and the target UI menu: see docs/plan-details.md. Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (Nishant, 2026-11-04); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -54,7 +54,7 @@ Every device write uses this ("the Section 3 workflow"):
 
 ## 1. Device management (Sections 0-4, 6)
 
-Done: OM-SAF-02 closed, HTTPS documented default (docs/https.md; 2026-11-05); device Activity window (in-memory log of commands run on a device; fixed command text and outcome only, never input or output; 2026-11-05); browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles.
+Done: OM-SAF-02 closed, HTTPS documented default (docs/https.md; 2026-11-05); device Activity window (in-memory log of commands run on a device; fixed command text and outcome only, never input or output; 2026-11-05); browser tab icon (SVG, PNG, ICO, apple-touch, manifest in web/public; 2026-11-05); hardening, enrollment (pinned host key, root password never stored), typed operations and health, encrypted config snapshots with drift detection and batch writes, encrypted backups (retention 1-20, default 5, plus pinned pre-flash; restore needs password), opt-in monitoring, admin/operator/read-only roles; no-Wi-Fi acknowledgement per device (`wifi_absent`, audited; the roaming check and poll warnings skip accepted devices; 2026-11-08).
 
 Open:
 
@@ -135,7 +135,7 @@ Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; dec
 
 Manage settings once for all devices. The current per-device editor is "buggy and not useful" (Nishant, 2026-11-03): Opus review first, then rework; ask Nishant what he uses it for before redesigning. Model (scoped shared settings, fleet preview, Adopt/Revert drift, per-device pages, raw UCI editor, best-practice checks) in docs/plan-details.md.
 
-Done: read-only settings view with secrets redacted; batch writes for curated non-secret fields.
+Done: read-only settings view with secrets redacted; batch writes for curated non-secret fields. UI v2 (2026-11-08): `theme.css` visual system and shell, Wi-Fi split into Overview/Roaming/Channels/Guests/Advanced, People separated, Firmware updates focused flow, drift review with Accept / Restore a backup / Edit settings, custom selects, no tab scrollbars. Light theme deferred.
 
 Open:
 
