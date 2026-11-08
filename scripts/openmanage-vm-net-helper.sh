@@ -19,7 +19,7 @@ fail() {
 }
 
 [ "$(id -u)" -eq 0 ] || fail "must be invoked through sudo"
-[ "\${SUDO_USER:-}" = "$RUNNER_USER" ] || fail "only the '$RUNNER_USER' runner account may invoke this helper"
+[ "${SUDO_USER:-}" = "$RUNNER_USER" ] || fail "only the '$RUNNER_USER' runner account may invoke this helper"
 [ "$#" -eq 1 ] || fail "usage: openmanage-vm-net {setup|cleanup}"
 
 cleanup() {
