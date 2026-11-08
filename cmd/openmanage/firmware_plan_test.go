@@ -321,6 +321,7 @@ func TestPlanPackagesKeepsAccessCriticalRemovedDefaults(t *testing.T) {
 	for name := range defaults {
 		available[name] = true
 	}
+	available["wpad-openssl"] = true
 	m := firmwareManifest{
 		Packages:        []firmwarePackage{{Name: "wpad-openssl"}},
 		ImagePackages:   []string{"wpad-openssl"},
