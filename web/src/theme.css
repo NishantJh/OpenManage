@@ -381,6 +381,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-bottom-color: var(--accent);
   background: linear-gradient(180deg, transparent, rgba(45, 212, 191, 0.07));
 }
+.section-tabs button {
+  border: 0;
+  background: none;
+  padding: 10px 15px;
+  color: var(--muted);
+  font: 500 var(--fs-small) var(--font-ui);
+  border-bottom: 2px solid transparent;
+  border-radius: 9px 9px 0 0;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color var(--ease), background var(--ease), border-color var(--ease);
+}
+.section-tabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.02); }
+.section-tabs button.active {
+  color: #c8fff6;
+  border-bottom-color: var(--accent);
+  background: linear-gradient(180deg, transparent, rgba(45, 212, 191, 0.07));
+}
 
 /* ---------- Home ---------- */
 
@@ -460,3 +478,59 @@ a { color: var(--accent); }
   .heading h1 { font-size: 22px; }
   .sidebar { width: 100%; }
 }
+
+/* Roaming findings: the action line sits under the message, same tone. */
+.wifi-roaming .error .field-help, .wifi-roaming .notice .field-help {
+  display: block;
+  margin-top: 5px;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Review fixes: one type scale, custom selects, inset panels ---------- */
+
+small, .field-help, .muted, td small, .table-meta, .table-meta span, .section-head p, .heading p,
+.home-count span, .home-status, .config-value, .audit-details, .advanced-block .adv-line,
+.device-facts dt, .fp-note, .empty p, .empty small, .cert-card p {
+  font-size: var(--fs-label) !important;
+  line-height: 1.55;
+}
+.status, .pill, .drift-tag, .role-tag, .ipam-source, .adv-tag, .eyebrow {
+  font-size: 11px !important;
+  letter-spacing: 0.04em;
+}
+th { font-size: 11px !important; letter-spacing: 0.08em; }
+label { font-size: var(--fs-small); }
+
+/* Every select gets the same custom chevron; the native arrow is small and misaligned. */
+select, select.secondary, .modal select, .profile-row select, .snapshot-controls select, td select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%238e9db1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  padding-right: 34px !important;
+  height: var(--ctl-h);
+  cursor: pointer;
+}
+select option { background: var(--surface); color: var(--text); }
+
+/* Inset the inner panels so their borders never sit on the card border. */
+.table-card > .roaming-network, .table-card > .fp-cal-list {
+  margin: 10px 14px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.012);
+}
+.table-card > .roaming-network + .roaming-network { margin-top: 8px; }
+.table-card > .section-head { padding: 16px 18px 0; margin-bottom: 10px; }
+.table-card > .section-head p { margin-top: 3px; }
+
+/* Keep the sidebar footer visible without overlapping a long nav. */
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.sidebar nav { padding-bottom: 12px; }
+
+td { font-size: var(--fs-small); }
+td b { font-size: var(--fs-body); }
+td code, .config-value { font-size: var(--fs-label); }

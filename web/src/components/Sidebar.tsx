@@ -1,11 +1,11 @@
 import { navigate, pathOf, sectionOf, sections, usePage } from "../nav";
 import type { SectionKey } from "../nav";
-import { House, Router, MapPinned, Download, Wifi, History } from "lucide-react";
+import { House, Router, MapPinned, Download, Wifi, History, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import SupportLinks from "./SupportLinks";
 
 const roleLabel:Record<string,string>={admin:"Administrator",operator:"Operator",readonly:"Read-only"};
-export const sectionIcons:Record<SectionKey,ReactNode>={home:<House size={18}/>,devices:<Router size={18}/>,map:<MapPinned size={18}/>,updates:<Download size={18}/>,wifi:<Wifi size={18}/>,activity:<History size={18}/>};
+export const sectionIcons:Record<SectionKey,ReactNode>={home:<House size={18}/>,devices:<Router size={18}/>,map:<MapPinned size={18}/>,updates:<Download size={18}/>,wifi:<Wifi size={18}/>,people:<Users size={18}/>,activity:<History size={18}/>};
 
 export default function Sidebar({deviceCount,username,role}:{deviceCount:number;username:string;role:string}){
  const section=sectionOf(usePage());

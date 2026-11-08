@@ -17,14 +17,15 @@ export const pages=[
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
-export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"activity";
+export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"people"|"activity";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
  {key:"home",label:"Home",pages:["overview"]},
  {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","ipam","device"]},
  {key:"map",label:"Map",pages:["floorplan"]},
  {key:"updates",label:"Updates",pages:["firmware","firmwareAdvanced"]},
- {key:"wifi",label:"Wi-Fi & people",pages:["configuration","people"]},
+ {key:"wifi",label:"Wi-Fi",pages:["configuration"]},
+ {key:"people",label:"People",pages:["people"]},
  {key:"activity",label:"Activity",pages:["activity"]},
 ];
 export function sectionOf(page:PageKey){return sections.find(s=>s.pages.includes(page))!}
