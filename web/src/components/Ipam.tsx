@@ -40,6 +40,7 @@ export default function Ipam({role}:{role:Role}){
   finally{setNoteBusy(false)}
  }
  const roleOf=(ip:string)=>plan?.tagged.find(t=>t.ip===ip)?.role??"";
+ const suggestionByIP=useMemo(()=>{const m:Record<string,string>={};for(const s of plan?.suggestions??[])m[s.ip]=s.role;return m},[plan]);
  const roleNames=(deviceID:string)=>[...new Set((plan?.roles??[]).filter(r=>r.device_id===deviceID).map(r=>r.name))];
  async function setRole(a:IpamAddress,role:string){
   setTagError("");
@@ -108,7 +109,7 @@ export default function Ipam({role}:{role:Role}){
     <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?ago(a.last_seen):<span className="muted">not seen live</span>}</td>
     <td>{a.subnet?<code>{a.subnet}</code>:<span className="muted">–</span>}</td>
     <td>{a.in_pool?"In DHCP pool":""}</td>
-    {isAdmin&&<td>{(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<select aria-label={"Role for "+a.ip} value={roleOf(a.ip)} onChange={e=>void setRole(a,e.target.value)}><option value="">No role</option>{roleNames(routerFor(a)).map(n=><option key={n} value={n}>{n}</option>)}</select>:<span className="muted">{roleOf(a.ip)||"–"}</span>}</td>}
+    {isAdmin&&<td>{(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<select aria-label={"Role for "+a.ip} value={roleOf(a.ip)} onChange={e=>void setRole(a,e.target.value)}><option value="">No role</option>{roleNames(routerFor(a)).map(n=><option key={n} value={n}>{n}</option>)}</select>:<span className="muted">{roleOf(a.ip)||"–"}</span>}{!roleOf(a.ip)&&suggestionByIP[a.ip]&&<button className="secondary" title="Guessed from the device hostname. Nothing changes until you click." onClick={()=>void setRole(a,suggestionByIP[a.ip])}>Use {suggestionByIP[a.ip]}</button>}</td>}
     {isAdmin&&<td><button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}}>{a.label||a.note?"Edit note":"Add note"}</button> {reservable(a)&&<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
      {a.reservation_device_id&&<><button className="secondary" onClick={()=>setDraft({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Edit reservation</button> <button className="secondary" onClick={()=>setDraft({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}>Remove reservation</button></>}</td>}</tr>
     {noteEdit&&!noteEdit.isNew&&noteEdit.ip===a.ip&&<tr><td colSpan={isAdmin?11:9}>{noteEditor}</td></tr>}</Fragment>)}

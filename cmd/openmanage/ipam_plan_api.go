@@ -26,6 +26,14 @@ type planTagJSON struct {
 	Role     string `json:"role"`
 }
 
+// planSuggestionJSON is a hostname-based role hint for an untagged live client.
+type planSuggestionJSON struct {
+	DeviceID string `json:"device_id"`
+	IP       string `json:"ip"`
+	MACHint  string `json:"mac_hint"`
+	Role     string `json:"role"`
+}
+
 func (a *app) loadPlanTags(ctx context.Context, deviceID string) (map[string]string, error) {
 	rows, err := a.db.Query(ctx, `SELECT mac_digest, role FROM ipam_plan_tags WHERE device_id=$1`, deviceID)
 	if err != nil {
@@ -62,6 +70,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	v := buildIPAMView(in)
 	roles, tagged, proposals := []planRoleJSON{}, []planTagJSON{}, []planProposal{}
+	suggestions := []planSuggestionJSON{}
 	for _, rt := range in.Routers {
 		pr, err := loadPlanRoles(ctx, a.db, rt.DeviceID)
 		if err != nil {
@@ -74,7 +83,8 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		subnets := routerSubnets(v, rt.DeviceID)
-		clients := planLiveClients(append([]*ipamObservation{rt.Obs}, a.ipamObs.others(rt.DeviceID)...), subnets, tags, key, rt.DeviceID)
+		all := planLiveClientsAll(append([]*ipamObservation{rt.Obs}, a.ipamObs.others(rt.DeviceID)...), subnets, tags, key, rt.DeviceID)
+		clients := planTaggedClients(all)
 		counts := map[string]int{}
 		for _, c := range clients {
 			counts[c.Role]++
@@ -85,6 +95,16 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 		}
 		if user.Role != "admin" && user.Role != "operator" {
 			continue
+		}
+		// Suggest a defined role for untagged clients whose hostname gives a clear hint. It is
+		// only a hint: tagging stays a manual, audited action.
+		for _, c := range all {
+			if c.Role != "" {
+				continue
+			}
+			if role := suggestPlanRole(c.Hostname, pr); role != "" {
+				suggestions = append(suggestions, planSuggestionJSON{DeviceID: rt.DeviceID, IP: c.IP, MACHint: maskMAC(c.MAC), Role: role})
+			}
 		}
 		reserved := map[string]bool{}
 		for _, res := range ipamReservations(rt.Cfg) {
@@ -97,7 +117,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 	if user.Role != "admin" && user.Role != "operator" {
 		tagged = []planTagJSON{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"mode": "ask", "roles": roles, "tagged": tagged, "proposals": proposals})
+	writeJSON(w, http.StatusOK, map[string]any{"mode": "ask", "roles": roles, "tagged": tagged, "proposals": proposals, "suggestions": suggestions})
 }
 
 type planRoleRequest struct {
