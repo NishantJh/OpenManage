@@ -175,6 +175,7 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 
 - PostgreSQL 18 optional, not scheduled (Dependabot #206 stays open).
 - FreeRADIUS container lab (draft #21) superseded.
+- Light theme (light/dark toggle). Not now: the v2 theme is dark-first; revisit after the Mobile UI pillar.
 
 ## Delivery rules
 

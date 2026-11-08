@@ -499,6 +499,30 @@ a { color: var(--accent); }
   opacity: 0.85;
 }
 
+/* Review actions for configuration drift. */
+.config-review-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.config-review-actions b { color: var(--text); }
+.config-review-actions small {
+  display: block;
+  margin-top: 4px;
+  max-width: 620px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.config-review-actions .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .config-review-actions { flex-direction: column; } }
+
 /* Firmware update flow strip. */
 .firmware-flow {
   display: flex;
