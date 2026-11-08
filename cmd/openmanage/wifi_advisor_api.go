@@ -37,8 +37,13 @@ func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput, error) {
+	return a.loadAdvisorInputSince(ctx, now.Add(-advisorWindow))
+}
+
+// loadAdvisorInputSince reads signal summaries and roams from since on. The learned-roaming
+// report (R8) reads further back than the advisor so it can compare before and after.
+func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advisorInput, error) {
 	in := advisorInput{DeviceNames: map[string]string{}, Rooms: map[string]string{}, ClientTypes: map[string]string{}}
-	since := now.Add(-advisorWindow)
 
 	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices`)
 	if err != nil {
