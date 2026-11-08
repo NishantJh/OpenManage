@@ -41,11 +41,13 @@ type chatSecret struct {
 }
 
 type chatDestination struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	Label     string    `json:"label"`
-	Disabled  bool      `json:"disabled"`
-	CreatedAt time.Time `json:"created_at"`
+	ID             string    `json:"id"`
+	Kind           string    `json:"kind"`
+	Label          string    `json:"label"`
+	Disabled       bool      `json:"disabled"`
+	AcceptCommands bool      `json:"accept_commands"`
+	BotKeyText     bool      `json:"bot_key_text"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 func chatDestinationAAD(id string) string { return "openmanage:chat-destination:v1:" + id }
@@ -178,7 +180,8 @@ func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator") {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT id, kind, label, disabled, created_at FROM chat_destinations ORDER BY created_at, id`)
+	rows, err := a.db.Query(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, created_at
+		FROM chat_destinations ORDER BY created_at, id`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not list chat destinations")
 		return
@@ -187,7 +190,7 @@ func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
 	out := []chatDestination{}
 	for rows.Next() {
 		var d chatDestination
-		if err := rows.Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.CreatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.CreatedAt); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not list chat destinations")
 			return
 		}
@@ -202,13 +205,15 @@ func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
 }
 
 type chatDestinationInput struct {
-	Kind       string  `json:"kind"`
-	Label      *string `json:"label"`
-	Disabled   *bool   `json:"disabled"`
-	BotToken   string  `json:"bot_token"`
-	ChatID     string  `json:"chat_id"`
-	WebhookURL string  `json:"webhook_url"`
-	Token      string  `json:"token"`
+	Kind           string  `json:"kind"`
+	Label          *string `json:"label"`
+	Disabled       *bool   `json:"disabled"`
+	AcceptCommands *bool   `json:"accept_commands"`
+	BotKeyText     *bool   `json:"bot_key_text"`
+	BotToken       string  `json:"bot_token"`
+	ChatID         string  `json:"chat_id"`
+	WebhookURL     string  `json:"webhook_url"`
+	Token          string  `json:"token"`
 }
 
 func chatAuditDetails(id, kind, label string) map[string]string {
@@ -235,6 +240,12 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 	secret, msg := validateChatSecret(in.Kind, in.BotToken, in.ChatID, in.WebhookURL, in.Token)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	accept := in.AcceptCommands != nil && *in.AcceptCommands
+	keyText := in.BotKeyText != nil && *in.BotKeyText
+	if (accept || keyText) && in.Kind != chatKindTelegram {
+		writeError(w, http.StatusBadRequest, "only a Telegram destination can accept commands")
 		return
 	}
 	tx, err := a.db.Begin(r.Context())
@@ -269,8 +280,8 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeChatKeyError(w, err)
 		return
 	}
-	if err := tx.QueryRow(r.Context(), `INSERT INTO chat_destinations(id,kind,label,secret_ciphertext,created_by)
-		VALUES($1,$2,$3,$4,$5) RETURNING created_at`, id, in.Kind, *in.Label, ct, user.ID).Scan(&created); err != nil {
+	if err := tx.QueryRow(r.Context(), `INSERT INTO chat_destinations(id,kind,label,secret_ciphertext,created_by,accept_commands,bot_key_text)
+		VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING created_at`, id, in.Kind, *in.Label, ct, user.ID, accept, keyText).Scan(&created); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
 		return
 	}
@@ -282,7 +293,9 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the chat destination")
 		return
 	}
-	writeJSON(w, http.StatusCreated, chatDestination{ID: id, Kind: in.Kind, Label: *in.Label, CreatedAt: created})
+	a.signalGuestBotReload()
+	writeJSON(w, http.StatusCreated, chatDestination{ID: id, Kind: in.Kind, Label: *in.Label,
+		AcceptCommands: accept, BotKeyText: keyText, CreatedAt: created})
 }
 
 // updateChatDestination serves PATCH /api/chat-destinations/{id}: label and/or disabled,
@@ -303,7 +316,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	replacing := in.BotToken != "" || in.ChatID != "" || in.WebhookURL != "" || in.Token != ""
-	if in.Label == nil && in.Disabled == nil && !replacing {
+	if in.Label == nil && in.Disabled == nil && in.AcceptCommands == nil && in.BotKeyText == nil && !replacing {
 		writeError(w, http.StatusBadRequest, "nothing to change")
 		return
 	}
@@ -318,8 +331,9 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var d chatDestination
-	err = tx.QueryRow(r.Context(), `SELECT id, kind, label, disabled, created_at FROM chat_destinations WHERE id=$1 FOR UPDATE`, id).
-		Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.CreatedAt)
+	err = tx.QueryRow(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, created_at
+		FROM chat_destinations WHERE id=$1 FOR UPDATE`, id).
+		Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "chat destination not found")
 		return
@@ -338,6 +352,20 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 	if in.Disabled != nil {
 		d.Disabled = *in.Disabled
 	}
+	if in.AcceptCommands != nil {
+		if *in.AcceptCommands && d.Kind != chatKindTelegram {
+			writeError(w, http.StatusBadRequest, "only a Telegram destination can accept commands")
+			return
+		}
+		d.AcceptCommands = *in.AcceptCommands
+	}
+	if in.BotKeyText != nil {
+		if *in.BotKeyText && d.Kind != chatKindTelegram {
+			writeError(w, http.StatusBadRequest, "only a Telegram destination can send temporary keys as text")
+			return
+		}
+		d.BotKeyText = *in.BotKeyText
+	}
 	if replacing {
 		secret, msg := validateChatSecret(d.Kind, in.BotToken, in.ChatID, in.WebhookURL, in.Token)
 		if msg != "" {
@@ -349,11 +377,11 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 			writeChatKeyError(w, err)
 			return
 		}
-		if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, secret_ciphertext=$4, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled, ct); err != nil {
+		if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, accept_commands=$4, bot_key_text=$5, secret_ciphertext=$6, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled, d.AcceptCommands, d.BotKeyText, ct); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not update the chat destination")
 			return
 		}
-	} else if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled); err != nil {
+	} else if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, accept_commands=$4, bot_key_text=$5, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled, d.AcceptCommands, d.BotKeyText); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update the chat destination")
 		return
 	}
@@ -365,6 +393,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not update the chat destination")
 		return
 	}
+	a.signalGuestBotReload()
 	writeJSON(w, http.StatusOK, d)
 }
 
@@ -403,6 +432,7 @@ func (a *app) deleteChatDestination(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not delete the chat destination")
 		return
 	}
+	a.signalGuestBotReload()
 	w.WriteHeader(http.StatusNoContent)
 }
 

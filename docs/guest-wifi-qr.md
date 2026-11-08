@@ -35,7 +35,7 @@ QR encoding uses `rsc.io/qr` v0.2.0 (BSD-3-Clause, no further dependencies). The
 
 # Send to Telegram or Discord (Phase E2)
 
-An administrator or operator can send the QR for an existing guest network to a chat, one explicit action at a time. There are no bot commands, no listener, and no polling; OpenManage only makes one outbound HTTPS request per send.
+An administrator or operator can send the QR for an existing guest network to a chat, one explicit action at a time. There are no bot commands, no listener, and no polling in this E2 path; OpenManage only makes one outbound HTTPS request per send. (The separate, opt-in inbound `/guestqr` bot is E3d; see [guest-wifi-e3-design.md](guest-wifi-e3-design.md#4-inbound-bot-e3d).)
 
 ## Chat destinations
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Guest pass keys, step E3c (docs/guest-wifi-e3-design.md section 3). A temporary WPA2 passphrase
@@ -124,14 +125,6 @@ func openGuestPassKey(id string, ciphertext []byte) (string, error) {
 		return "", err
 	}
 	return string(blob), nil
-}
-
-func writeGuestPassKeyError(w http.ResponseWriter, err error) {
-	if errors.Is(err, errEncryptionKeyMissing) || errors.Is(err, errEncryptionKeyInvalid) {
-		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
-		return
-	}
-	writeError(w, http.StatusInternalServerError, "could not protect the guest pass")
 }
 
 func parseGuestLifetime(v string) (time.Duration, string) {
@@ -271,6 +264,146 @@ type guestPassCreateRequest struct {
 	Lifetime string `json:"lifetime"`
 }
 
+// guestPassCreated is the result shared by the UI handler and the bot command.
+type guestPassCreated struct {
+	ID        string
+	DeviceID  string
+	Section   string
+	SSID      string
+	Key       string
+	ExpiresAt time.Time
+	Reload    string
+}
+
+// guestLookupStatus maps a snapshot error to the status and fixed message used by the API.
+func guestLookupStatus(err error) (int, string) {
+	switch {
+	case errors.Is(err, errGuestNoDevice):
+		return http.StatusNotFound, "device not found"
+	case errors.Is(err, errEncryptionKeyMissing):
+		return http.StatusServiceUnavailable, "server encryption key is not configured"
+	case errors.Is(err, errSnapshotDecrypt):
+		return http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
+	case errors.Is(err, errSnapshotParse):
+		return http.StatusInternalServerError, "the stored snapshot could not be read"
+	}
+	return http.StatusInternalServerError, "could not load the stored configuration"
+}
+
+// createGuestPass is the E3c create path shared by the UI and the E3d bot. It validates the
+// saved guest network, writes one temporary key through psk_file.update, restarts Wi-Fi,
+// and audits the result. The key is never logged or audited.
+func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lifetime time.Duration, source, chatID, userID string) (guestPassCreated, int, string) {
+	cfg, _, found, err := a.latestSnapshotConfig(ctx, deviceID)
+	if err != nil {
+		status, msg := guestLookupStatus(err)
+		return guestPassCreated{}, status, msg
+	}
+	if !found {
+		return guestPassCreated{}, http.StatusConflict, "no saved configuration for this device yet; capture a snapshot first"
+	}
+	n, ok := findGuestPassNetwork(guestPassNetworks(cfg), section)
+	if !ok {
+		return guestPassCreated{}, http.StatusNotFound, "guest network not found"
+	}
+	if !n.Available || !n.Enabled {
+		reason := n.Reason
+		if reason == "" {
+			reason = "the guest network must already use WPA2-PSK with protected management frames off and a key file; apply the previewed change first"
+		}
+		return guestPassCreated{}, http.StatusConflict, reason
+	}
+	var live int
+	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM guest_pass_keys WHERE device_id=$1 AND removed_at IS NULL AND expires_at > NOW()`, deviceID).Scan(&live); err != nil {
+		return guestPassCreated{}, http.StatusInternalServerError, "could not count guest passes"
+	}
+	if live >= guestPassMaxKeys {
+		return guestPassCreated{}, http.StatusConflict, "this device already has 10 live guest passes; remove one first"
+	}
+	unlock := a.guestPassLocks.lock(deviceID)
+	defer unlock()
+	deps, msg := a.guestPassDepsFor(ctx, deviceID)
+	if msg != "" {
+		return guestPassCreated{}, http.StatusBadGateway, msg
+	}
+	session, err := deps.open()
+	if err != nil {
+		return guestPassCreated{}, http.StatusBadGateway, "could not connect to the device"
+	}
+	path, iface, msg := guestPassTarget(cfg, n, session)
+	var current []byte
+	if msg == "" {
+		current, err = readPSKFile(session, path)
+		if err != nil {
+			msg = "could not read the guest key file"
+		}
+	}
+	session.Close()
+	if msg != "" {
+		return guestPassCreated{}, http.StatusBadGateway, msg
+	}
+	entries, err := parsePSKFile(current)
+	if err != nil {
+		return guestPassCreated{}, http.StatusConflict, "the guest key file contains lines OpenManage cannot preserve; edit it on the device first"
+	}
+	if len(entries) >= pskMaxEntries {
+		return guestPassCreated{}, http.StatusConflict, "the guest key file is full"
+	}
+	key, err := newGuestKey()
+	if err != nil {
+		return guestPassCreated{}, http.StatusInternalServerError, "could not create the guest pass"
+	}
+	var id string
+	if err := a.db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+		return guestPassCreated{}, http.StatusInternalServerError, "could not create the guest pass"
+	}
+	ciphertext, err := sealGuestPassKey(id, key)
+	if err != nil {
+		if errors.Is(err, errEncryptionKeyMissing) || errors.Is(err, errEncryptionKeyInvalid) {
+			return guestPassCreated{}, http.StatusServiceUnavailable, "server encryption key is not configured"
+		}
+		return guestPassCreated{}, http.StatusInternalServerError, "could not protect the guest pass"
+	}
+	expires := time.Now().Add(lifetime).UTC()
+	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,created_by,source,chat_id,expires_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid,$10,$11,$12)`,
+		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, userID, source, chatID, expires); err != nil {
+		return guestPassCreated{}, http.StatusInternalServerError, "could not save the guest pass"
+	}
+	entries = append(entries, pskEntry{Key: key, MAC: "00:00:00:00:00:00", Expires: expires})
+	res := updatePSKFile(deps, pskUpdate{Path: path, Iface: iface, ExpectedHash: pskHash(current), Entries: entries})
+	if res.Status != pskApplied {
+		// Nothing is left on the device for a refusal or a rollback; an unverified change is
+		// restored by the device-side timer. Drop the row so list/expiry never see it.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, _ = a.db.Exec(cleanup, `DELETE FROM guest_pass_keys WHERE id=$1`, id)
+		cancel()
+		return guestPassCreated{}, http.StatusBadGateway, "the device did not keep the guest pass: " + res.Detail
+	}
+	reloadStatus := "ok"
+	if !restartGuestWifi(deps) {
+		reloadStatus = "pending"
+		log.Printf("guest pass: key %s written but Wi-Fi did not restart; retrying on the next change", id)
+	}
+	details := map[string]any{
+		"section": n.Section, "ssid": n.SSID, "lifetime_seconds": int(lifetime.Seconds()), "source": source}
+	if chatID != "" {
+		details["chat_id"] = chatID
+	}
+	tx, err := a.db.Begin(ctx)
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, userID, "guest_pass.create", "device", deviceID, details)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		log.Printf("guest pass: could not record the audit event for %s", id)
+	}
+	return guestPassCreated{ID: id, DeviceID: deviceID, Section: n.Section, SSID: n.SSID,
+		Key: key, ExpiresAt: expires, Reload: reloadStatus}, 0, ""
+}
+
 // createGuestPassKey serves POST /api/devices/{id}/guest-pass-keys.
 func (a *app) createGuestPassKey(w http.ResponseWriter, r *http.Request) {
 	if !guestPassKeysEnabled() {
@@ -296,124 +429,15 @@ func (a *app) createGuestPassKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	ctx := r.Context()
-	cfg, _, found, err := a.latestSnapshotConfig(ctx, deviceID)
-	if err != nil {
-		writeGuestLookupError(w, err)
-		return
-	}
-	if !found {
-		writeError(w, http.StatusConflict, "no saved configuration for this device yet; capture a snapshot first")
-		return
-	}
-	n, ok := findGuestPassNetwork(guestPassNetworks(cfg), strings.ToLower(in.Section))
-	if !ok {
-		writeError(w, http.StatusNotFound, "guest network not found")
-		return
-	}
-	if !n.Available || !n.Enabled {
-		reason := n.Reason
-		if reason == "" {
-			reason = "the guest network must already use WPA2-PSK with protected management frames off and a key file; apply the previewed change first"
-		}
-		writeError(w, http.StatusConflict, reason)
-		return
-	}
-	var live int
-	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM guest_pass_keys WHERE device_id=$1 AND removed_at IS NULL AND expires_at > NOW()`, deviceID).Scan(&live); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not count guest passes")
-		return
-	}
-	if live >= guestPassMaxKeys {
-		writeError(w, http.StatusConflict, "this device already has 10 live guest passes; remove one first")
-		return
-	}
-	unlock := a.guestPassLocks.lock(deviceID)
-	defer unlock()
-	deps, msg := a.guestPassDepsFor(ctx, deviceID)
+	created, status, msg := a.createGuestPass(r.Context(), deviceID, strings.ToLower(in.Section), lifetime, "ui", "", user.ID)
 	if msg != "" {
-		writeError(w, http.StatusBadGateway, msg)
+		writeError(w, status, msg)
 		return
-	}
-	session, err := deps.open()
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "could not connect to the device")
-		return
-	}
-	path, iface, msg := guestPassTarget(cfg, n, session)
-	var current []byte
-	if msg == "" {
-		current, err = readPSKFile(session, path)
-		if err != nil {
-			msg = "could not read the guest key file"
-		}
-	}
-	session.Close()
-	if msg != "" {
-		writeError(w, http.StatusBadGateway, msg)
-		return
-	}
-	entries, err := parsePSKFile(current)
-	if err != nil {
-		writeError(w, http.StatusConflict, "the guest key file contains lines OpenManage cannot preserve; edit it on the device first")
-		return
-	}
-	if len(entries) >= pskMaxEntries {
-		writeError(w, http.StatusConflict, "the guest key file is full")
-		return
-	}
-	key, err := newGuestKey()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not create the guest pass")
-		return
-	}
-	var id string
-	if err := a.db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not create the guest pass")
-		return
-	}
-	ciphertext, err := sealGuestPassKey(id, key)
-	if err != nil {
-		writeGuestPassKeyError(w, err)
-		return
-	}
-	expires := time.Now().Add(lifetime).UTC()
-	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,created_by,source,expires_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid,'ui',$10)`,
-		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, user.ID, expires); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the guest pass")
-		return
-	}
-	entries = append(entries, pskEntry{Key: key, MAC: "00:00:00:00:00:00", Expires: expires})
-	res := updatePSKFile(deps, pskUpdate{Path: path, Iface: iface, ExpectedHash: pskHash(current), Entries: entries})
-	if res.Status != pskApplied {
-		// Nothing is left on the device for a refusal or a rollback; an unverified change is
-		// restored by the device-side timer. Drop the row so list/expiry never see it.
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		_, _ = a.db.Exec(cleanup, `DELETE FROM guest_pass_keys WHERE id=$1`, id)
-		cancel()
-		writeError(w, http.StatusBadGateway, "the device did not keep the guest pass: "+res.Detail)
-		return
-	}
-	reloadStatus := "ok"
-	if !restartGuestWifi(deps) {
-		reloadStatus = "pending"
-		log.Printf("guest pass: key %s written but Wi-Fi did not restart; retrying on the next change", id)
-	}
-	tx, err := a.db.Begin(ctx)
-	if err == nil {
-		err = insertAuditEvent(ctx, tx, user.ID, "guest_pass.create", "device", deviceID, map[string]any{
-			"section": n.Section, "ssid": n.SSID, "lifetime_seconds": int(lifetime.Seconds()), "source": "ui"})
-	}
-	if err == nil {
-		err = tx.Commit(ctx)
-	}
-	if err != nil {
-		log.Printf("guest pass: could not record the audit event for %s", id)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "device_id": deviceID, "section": n.Section, "ssid": n.SSID,
-		"key": key, "expires_at": expires, "reload": reloadStatus})
+	writeJSON(w, http.StatusCreated, map[string]any{"id": created.ID, "device_id": created.DeviceID,
+		"section": created.Section, "ssid": created.SSID, "key": created.Key,
+		"expires_at": created.ExpiresAt, "reload": created.Reload})
 }
 
 // getGuestPassKey serves GET /api/devices/{id}/guest-pass-keys/{key}: the QR can be shown again
@@ -579,11 +603,10 @@ func (a *app) dropGuestKeys(ctx context.Context, deviceID string, keys map[strin
 	return pskApplied, ""
 }
 
-// guestPassExpiryLoop removes due keys once a minute, and sweeps on start.
+// guestPassExpiryLoop removes due keys once a minute, and sweeps on start. It runs even when
+// the E3c flag is off so keys written before the flag was turned off, or by the bot, still
+// disappear. When the bot kill switch is on, every bot-created key is selected too.
 func (a *app) guestPassExpiryLoop(ctx context.Context) {
-	if !guestPassKeysEnabled() {
-		return
-	}
 	a.expireGuestPassKeys(ctx)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -597,13 +620,28 @@ func (a *app) guestPassExpiryLoop(ctx context.Context) {
 	}
 }
 
-// expireGuestPassKeys removes every due key, grouped per device. A device that cannot be
-// reached keeps its rows and is retried on the next pass.
 func (a *app) expireGuestPassKeys(ctx context.Context) {
+	where := "expires_at <= NOW()"
+	var killed bool
+	if err := a.db.QueryRow(ctx, `SELECT killed FROM guest_bot_settings WHERE id=TRUE`).Scan(&killed); err == nil && killed {
+		where = "(expires_at <= NOW() OR source='bot')"
+	}
+	a.expireGuestPassKeysWhere(ctx, where, "")
+}
+
+// expireBotGuestKeys removes every live bot-created key now. It is called by the kill switch
+// and is safe to run again: rows already removed are skipped.
+func (a *app) expireBotGuestKeys(ctx context.Context) int {
+	return a.expireGuestPassKeysWhere(ctx, "source='bot'", "kill_switch")
+}
+
+// expireGuestPassKeysWhere removes every due key selected by where, grouped per device. A
+// device that cannot be reached keeps its rows and is retried on the next pass.
+func (a *app) expireGuestPassKeysWhere(ctx context.Context, where, reason string) int {
 	rows, err := a.db.Query(ctx, `SELECT id::text, device_id::text, key_ciphertext
-		FROM guest_pass_keys WHERE removed_at IS NULL AND expires_at <= NOW() ORDER BY device_id, expires_at LIMIT 40`)
+		FROM guest_pass_keys WHERE removed_at IS NULL AND `+where+` ORDER BY device_id, expires_at LIMIT 40`)
 	if err != nil {
-		return
+		return 0
 	}
 	byDevice := map[string]map[string][]string{} // device -> key value -> ids
 	for rows.Next() {
@@ -622,6 +660,7 @@ func (a *app) expireGuestPassKeys(ctx context.Context) {
 		byDevice[deviceID][key] = append(byDevice[deviceID][key], id)
 	}
 	rows.Close()
+	removed := 0
 	for deviceID, byKey := range byDevice {
 		unlock := a.guestPassLocks.lock(deviceID)
 		keys := map[string]bool{}
@@ -638,19 +677,34 @@ func (a *app) expireGuestPassKeys(ctx context.Context) {
 			for _, id := range ids {
 				tx, err := a.db.Begin(ctx)
 				if err == nil {
-					_, err = tx.Exec(ctx, `UPDATE guest_pass_keys SET removed_at=NOW() WHERE id=$1 AND removed_at IS NULL`, id)
+					var tag pgconn.CommandTag
+					tag, err = tx.Exec(ctx, `UPDATE guest_pass_keys SET removed_at=NOW() WHERE id=$1 AND removed_at IS NULL`, id)
+					if err == nil && tag.RowsAffected() == 0 {
+						_ = tx.Rollback(ctx)
+						continue
+					}
 				}
 				if err == nil {
-					err = insertAuditEvent(ctx, tx, "", "guest_pass.expire", "device", deviceID, map[string]any{"key_id": id})
+					details := map[string]any{"key_id": id}
+					if reason != "" {
+						details["reason"] = reason
+					}
+					err = insertAuditEvent(ctx, tx, "", "guest_pass.expire", "device", deviceID, details)
 				}
 				if err == nil {
 					err = tx.Commit(ctx)
 				}
 				if err != nil {
+					if tx != nil {
+						_ = tx.Rollback(ctx)
+					}
 					log.Printf("guest pass expiry: could not mark %s removed", id)
+					continue
 				}
+				removed++
 			}
 		}
 		unlock()
 	}
+	return removed
 }

@@ -1,6 +1,6 @@
 # Guest Wi-Fi E3: temporary guest key and `/guestqr` bot command (design)
 
-Pillar 5, plan Section 15. Design only; no code in this change. Status: draft for Nishant's review. Builds on E1 (QR) and E2 (chat destinations), see [guest-wifi-qr.md](guest-wifi-qr.md).
+Pillar 5, plan Section 15. Status: E3a-E3c built; E3d built 2026-11-09 (see section 4). Builds on E1 (QR) and E2 (chat destinations), see [guest-wifi-qr.md](guest-wifi-qr.md).
 
 ## Goal
 
@@ -13,7 +13,7 @@ A family member sends `/guestqr 2h` in an allowlisted chat and gets a QR for a k
 | E3a | Typed file operation `psk_file` (this doc, section 1) | Built (`cmd/openmanage/psk_file.go`), tested with a fake SSH device and real shell; lab test before E3c |
 | E3b | Per-device opt-in "guest pass keys" and WPA2-PSK switch preview (section 2) | Preview only; the switch itself is lab-tested |
 | E3c | Temporary key create/expire engine, UI "Create guest pass" | API built behind `OPENMANAGE_GUEST_PASS_KEYS` (2026-11-08); lab test still gates enabling; UI pending |
-| E3d | Inbound bot: `/guestqr` for allowlisted chat IDs (section 4) | No (fake Telegram server in tests) |
+| E3d | Inbound bot: `/guestqr` for allowlisted chat IDs (section 4) | Built (2026-11-09); fake Telegram server in tests |
 
 E3d can ship without E3c only if it returns the existing E1 QR (feature 3 in the handoff, no expiry). Recommended order: a, b, c, d.
 
@@ -60,6 +60,8 @@ Built behaviour (2026-11-08, behind `OPENMANAGE_GUEST_PASS_KEYS`, default off): 
 - Reply: the QR PNG through the existing E2 sender path, with the caption "Guest Wi-Fi: <SSID>. Works for <time>." The key is never sent as text unless the destination already opts in to password text.
 - Audit `guest_bot.command` with chat ID, command name, result. Never message text beyond the command name and lifetime.
 - Bot token is read from the sealed destination at each poll start and never logged.
+
+Built behaviour (2026-11-09): `chat_destinations.accept_commands` is the per-destination opt-in (default off) and `bot_key_text` is the separate opt-in for sending a temporary key as text. `bot_chat_roles` stores the allowlist; the chat ID is sealed with the instance key (AAD bound to the row id) and the API returns only `chat_id_masked`, so an existing chat ID cannot be read back in clear. `guest_bot_settings.killed` is the single-row kill switch, default false. A supervisor starts one poller per enabled Telegram destination, re-reads the token and allowlist every cycle, and reconciles on every setting change and every 30 seconds. Updates are polled with `timeout=25`, message updates only; the offset is in memory and updates older than two minutes are dropped. Only private chats, groups and supergroups are read; channels and unlisted chat IDs get no reply. `/guestqr [<lifetime>] [<ssid>]` (also `@BotName`) is the only command; the lifetime must come before the SSID. With several guest networks, the bot lists them and asks for the name; 2.4/5 GHz sections that share one network are treated as one choice, and a duplicate SSID on two devices is refused as ambiguous because E3 keys are written per device. Five commands per hour per chat ID are counted in memory; a command over the limit is dropped without a reply so the bot cannot be used to amplify messages. Temporary keys go through the E3c create path (including the `OPENMANAGE_GUEST_PASS_KEYS` flag) and are audited as `guest_pass.create` with `source=bot` and the chat ID. Command attempts audit `guest_bot.command` with chat ID, command, result and lifetime; message text and key material are never recorded. The kill switch stops every poller first, then removes all live `source=bot` keys and retries through the minute expiry loop while it stays on. The UI is in Chat destinations: Accept commands, Allowed chats (with Find chat ID), the key-text opt-in and the global kill switch. Discord remains send-only. There is no bot "undo" command: temporary keys expire, or an administrator removes one through the E3c `DELETE` path.
 
 ## Security notes
 

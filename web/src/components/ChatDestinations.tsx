@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, AlertTriangle, Bot, UserPlus } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
-import type { ChatDestination, MonitoringSettings } from "../types";
+import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
 
 type Kind="telegram"|"discord"|"ntfy"|"gotify";
 const KIND_NAME:Record<Kind,string>={telegram:"Telegram",discord:"Discord",ntfy:"ntfy",gotify:"Gotify"};
@@ -23,6 +23,7 @@ function SetupGuide({kind}:{kind:Kind}){
    <li>BotFather replies with a <b>token</b>. Copy it and paste it below. Treat it like a password: anyone with it controls the bot.</li>
    <li>Choose where the QR goes. For a private chat, open your new bot and send it any message, such as <code>/start</code>. For a family group, add the bot to the group, then send any message in the group. A channel needs the bot added as an administrator.</li>
    <li>Paste the token below, then press <b>Find chat ID</b> and pick your chat from the list. (This is safer than opening a web address that contains the token.)</li>
+   <li>To let a chat use <code>/guestqr</code>, turn on <b>Accept commands</b> for this destination afterwards, then add that chat to its allowlist. Only listed chats get an answer.</li>
   </ol>:<ol>
    <li>You need the <b>Manage Webhooks</b> permission on the Discord server.</li>
    <li>Open the server's settings (or the channel's <b>Edit Channel</b>), then <b>Integrations</b>, then <b>Webhooks</b>, then <b>New Webhook</b>. <Ext href="https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks">Official guide</Ext></li>
@@ -34,18 +35,69 @@ function SetupGuide({kind}:{kind:Kind}){
  </details>;
 }
 
+// BotChats manages the allowlist for one Telegram destination. A chat ID is write-only: it
+// is sealed by the server and only ever shown masked. The Find chat ID button reuses the
+// stored bot token, so the token never has to be pasted again.
+function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
+ const [items,setItems]=useState<BotChatRole[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState("");
+ const [chatID,setChatID]=useState(""),[name,setName]=useState(""),[role,setRole]=useState<"qr_only"|"qr_and_create">("qr_and_create");
+ const [found,setFound]=useState<FoundChat[]|null>(null),[findMsg,setFindMsg]=useState("");
+ async function load(){setLoading(true);setError("");try{setItems(await apiJSON<BotChatRole[]>("/api/bot-chats/"+dest.id,"GET",undefined,"Could not load the allowed chats"))}catch(e){setError(e instanceof Error?e.message:"Could not load the allowed chats")}finally{setLoading(false)}}
+ useEffect(()=>{void load()},[dest.id]);
+ async function add(e:FormEvent){
+  e.preventDefault();setBusy("add");setError("");
+  try{await apiJSON<BotChatRole>("/api/bot-chats/"+dest.id,"POST",{chat_id:chatID.trim(),role,label:name.trim()},"Could not add the chat");setChatID("");setName("");setFound(null);onChanged();await load()}
+  catch(err){setError(err instanceof Error?err.message:"Could not add the chat")}
+  finally{setBusy("")}
+ }
+ async function remove(r:BotChatRole){
+  if(!window.confirm("Remove \""+r.label+"\" from the allowlist? It will stop getting replies."))return;
+  setBusy(r.id);setError("");
+  try{const res=await apiFetch("/api/bot-chats/"+dest.id+"/"+r.id,"DELETE");if(!res.ok){let m="Could not remove the chat";try{m=(await res.json()).error||m}catch{/* keep default */}throw Error(m)}onChanged();await load()}
+  catch(err){setError(err instanceof Error?err.message:"Could not remove the chat")}
+  finally{setBusy("")}
+ }
+ async function find(){
+  setBusy("find");setFindMsg("");setFound(null);
+  try{setFound(await apiJSON<FoundChat[]>("/api/chat-destinations/telegram/find-chats","POST",{destination_id:dest.id},"Could not look up chats"))}
+  catch(e){setFindMsg(e instanceof Error?e.message:"Could not look up chats")}
+  finally{setBusy("")}
+ }
+ return <div className="audit-section">
+  <div className="section-head"><div><h3><Bot size={16}/> Allowed chats</h3><p>Only a chat on this list gets a reply. Others are ignored without an answer.</p></div></div>
+  {error&&<div className="error">{error}</div>}
+  {loading?<small>Loading…</small>:items.length===0?<div className="notice">No chats are allowed yet. Add the private chat or small family group that may ask for a guest QR.</div>:
+   <div className="table-scroll"><table><thead><tr><th>Name</th><th>Chat</th><th>Can create keys</th><th></th></tr></thead><tbody>
+    {items.map(r=><tr key={r.id}><td>{r.label}</td><td><code>{r.chat_id_masked}</code></td><td>{r.role==="qr_and_create"?"Yes":"No, QR only"}</td>
+     <td><button className="secondary" disabled={busy===r.id} onClick={()=>void remove(r)} aria-label={"Remove "+r.label}><Trash2 size={14}/> Remove</button></td></tr>)}
+   </tbody></table></div>}
+  <form onSubmit={add} autoComplete="off">
+   <div className="form-row">
+    <label>Chat ID<input type="password" autoComplete="off" required value={chatID} onChange={e=>setChatID(e.target.value)} placeholder="-1001234567890"/><small className="field-help">The numeric ID Telegram reports. Use Find chat ID if you do not know it.</small></label>
+    <label>Name<input required maxLength={60} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Family group"/></label>
+   </div>
+   <label>Permission<select value={role} onChange={e=>setRole(e.target.value as "qr_only"|"qr_and_create")}><option value="qr_only">Guest QR only</option><option value="qr_and_create">Guest QR and temporary keys</option></select><small className="field-help">Temporary keys are removed automatically when they expire.</small></label>
+   <div className="tools"><button type="button" className="secondary" disabled={busy==="find"} onClick={()=>void find()}>{busy==="find"?"Looking…":"Find chat ID"}</button><button className="primary" disabled={busy==="add"}>{busy==="add"?"Saving…":<><UserPlus size={15}/> Allow chat</>}</button></div>
+   {findMsg&&<div className="error">{findMsg}</div>}
+   {found&&<div className="chat-found" role="group" aria-label="Chats found">{found.map(c=><button type="button" key={c.chat_id} className="secondary" onClick={()=>{setChatID(c.chat_id);setFound(null)}}>{c.title||"(no name)"} · {c.type}</button>)}</div>}
+  </form>
+ </div>;
+}
+
 // Administrator-only. Where a guest Wi-Fi QR may be sent. The bot token, chat ID and
 // webhook URL are write-only: they are cleared after saving and never shown again.
 export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
  const [items,setItems]=useState<ChatDestination[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(""),[showAdd,setShowAdd]=useState(false);
+ const [bot,setBot]=useState<GuestBotStatus|null>(null),[openBot,setOpenBot]=useState("");
  const empty={kind:"telegram" as Kind,label:"",bot_token:"",chat_id:"",webhook_url:"",token:""};
  const [form,setForm]=useState(empty);
  const [found,setFound]=useState<FoundChat[]|null>(null),[findMsg,setFindMsg]=useState("");
  async function load(){setLoading(true);setError("");try{setItems(await apiJSON<ChatDestination[]>("/api/chat-destinations","GET",undefined,"Could not load chat destinations"))}catch(e){setError(e instanceof Error?e.message:"Could not load chat destinations")}finally{setLoading(false)}}
  const [mon,setMon]=useState<MonitoringSettings|null>(null),[alertMsg,setAlertMsg]=useState("");
  async function loadMon(){try{setMon(await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not load monitoring settings"))}catch{setMon(null)}}
+ async function loadBot(){try{setBot(await apiJSON<GuestBotStatus>("/api/guest-bot","GET",undefined,"Could not load the bot status"))}catch{setBot(null)}}
  async function setAlertDest(id:string){if(!mon)return;setAlertMsg("");try{setMon(await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:mon.enabled,interval_seconds:mon.interval_seconds,alert_destination_id:id},"Could not save the alert destination"));setAlertMsg(id?"Alerts on.":"Alerts off.")}catch(e){setAlertMsg(e instanceof Error?e.message:"Could not save the alert destination")}}
- useEffect(()=>{void load();void loadMon()},[]);
+ useEffect(()=>{void load();void loadMon();void loadBot()},[]);
  async function add(e:FormEvent){
   e.preventDefault();setBusy("add");setError("");
   const label=form.label.trim();
@@ -61,6 +113,25 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
   finally{setBusy("")}
  }
  async function toggle(d:ChatDestination){setBusy(d.id);setError("");try{await apiJSON("/api/chat-destinations/"+d.id,"PATCH",{disabled:!d.disabled},"Could not update the chat destination");onChanged();await load()}catch(e){setError(e instanceof Error?e.message:"Could not update the chat destination")}finally{setBusy("")}}
+ async function patchDest(d:ChatDestination,body:Record<string,unknown>,fallback:string){
+  setBusy(d.id);setError("");
+  try{await apiJSON("/api/chat-destinations/"+d.id,"PATCH",body,fallback);await loadBot();onChanged();await load()}
+  catch(e){setError(e instanceof Error?e.message:fallback)}
+  finally{setBusy("")}
+ }
+ async function toggleCommands(d:ChatDestination){
+  await patchDest(d,{accept_commands:!d.accept_commands},"Could not change the bot setting");
+  if(!d.accept_commands)setOpenBot(d.id);
+ }
+ async function toggleKeyText(d:ChatDestination){await patchDest(d,{bot_key_text:!d.bot_key_text},"Could not change the bot setting")}
+ async function toggleKill(){
+  if(!bot)return;
+  if(!bot.killed&&!window.confirm("Stop every bot and remove all bot-created guest keys now? People with a live temporary key will lose it."))return;
+  setBusy("kill");setError("");
+  try{await apiJSON<{killed:boolean;expired_bot_keys:number}>("/api/guest-bot","PUT",{killed:!bot.killed},"Could not change the bot setting");await loadBot();await load();onChanged()}
+  catch(e){setError(e instanceof Error?e.message:"Could not change the bot setting")}
+  finally{setBusy("")}
+ }
  async function remove(d:ChatDestination){
   if(!window.confirm("Delete the chat destination \""+d.label+"\"? Its saved token or webhook is erased."))return;
   setBusy(d.id);setError("");
@@ -68,15 +139,23 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
   catch(e){setError(e instanceof Error?e.message:"Could not delete the chat destination")}
   finally{setBusy("")}
  }
+ const botDest=openBot?items.find(d=>d.id===openBot):undefined;
  return <div className="table-card chat-destinations">
-  <div className="table-meta"><span>Telegram and Discord chats a guest Wi-Fi QR can be sent to (nothing is sent until someone chooses Send to chat), and ntfy or Gotify for device alerts.</span><button className="secondary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</button></div>
+  <div className="table-meta"><span>Telegram and Discord chats a guest Wi-Fi QR can be sent to, and ntfy or Gotify for device alerts. A Telegram destination can also answer <code>/guestqr</code> for allowlisted chats.</span><button className="secondary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</button></div>
   {mon&&<label>Send device alerts to<select value={mon.alert_destination_id??""} onChange={e=>void setAlertDest(e.target.value)}><option value="">Nowhere (alerts off)</option>{items.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>{d.label} ({KIND_NAME[d.kind]})</option>)}</select><small className="field-help">One message when a device goes offline or degraded, and one when it recovers. Needs persistent monitoring on. {alertMsg}</small></label>}
+  {bot&&<div className={bot.killed?"error":"notice"}><Bot size={14}/><span>{bot.killed?"Bot commands are stopped.":"Bot commands are allowed."} {bot.running_pollers} of {bot.enabled_destinations} enabled destination{bot.enabled_destinations===1?" is":"s are"} polling; {bot.allowed_chats} chat{bot.allowed_chats===1?" is":"s are"} allowed.</span><button className="secondary" disabled={busy==="kill"} onClick={()=>void toggleKill()}>{bot.killed?"Resume bot commands":"Stop all bot commands"}</button></div>}
   {error&&<div className="error">{error}</div>}
   {loading?<small>Loading...</small>:items.length===0?<div className="notice">No chat destinations yet.</div>:
-   <div className="table-scroll"><table><thead><tr><th>Name</th><th>Service</th><th>Status</th><th></th></tr></thead><tbody>
+   <div className="table-scroll"><table><thead><tr><th>Name</th><th>Service</th><th>Status</th><th>Bot commands</th><th></th></tr></thead><tbody>
     {items.map(d=><tr key={d.id}><td>{d.label}</td><td>{KIND_NAME[d.kind]}</td><td>{d.disabled?"Turned off":"Ready"}</td>
-     <td><button className="secondary" disabled={busy===d.id} onClick={()=>void toggle(d)}>{d.disabled?"Turn on":"Turn off"}</button> <button className="secondary" disabled={busy===d.id} onClick={()=>void remove(d)} aria-label={"Delete "+d.label}><Trash2 size={14}/> Delete</button></td></tr>)}
+     <td>{d.kind==="telegram"?<button className="secondary" disabled={busy===d.id} onClick={()=>void toggleCommands(d)}>{d.accept_commands?"Accepting":"Off"}</button>:<span className="muted">Not available</span>}</td>
+     <td>{d.kind==="telegram"&&<button className="secondary" disabled={busy===d.id} onClick={()=>setOpenBot(openBot===d.id?"":d.id)}>{openBot===d.id?"Hide chats":"Allowed chats"}</button>} <button className="secondary" disabled={busy===d.id} onClick={()=>void toggle(d)}>{d.disabled?"Turn on":"Turn off"}</button> <button className="secondary" disabled={busy===d.id} onClick={()=>void remove(d)} aria-label={"Delete "+d.label}><Trash2 size={14}/> Delete</button></td></tr>)}
    </tbody></table></div>}
+  {botDest&&botDest.kind==="telegram"&&<div className="audit-section">
+   <div className="section-head"><div><h3><Bot size={16}/> {botDest.label} bot</h3><p>{botDest.accept_commands?"Answering /guestqr for the chats below.":"Turn on Accept commands to start answering /guestqr."}</p></div><button className="secondary" disabled={busy===botDest.id} onClick={()=>void toggleKeyText(botDest)}>{botDest.bot_key_text?"Stop sending keys as text":"Also send temporary keys as text"}</button></div>
+   {botDest.bot_key_text&&<div className="notice"><AlertTriangle size={14}/> Temporary keys will also be sent as text. The QR already contains the key; text makes it easier to copy.</div>}
+   <BotChats dest={botDest} onChanged={onChanged}/>
+  </div>}
   {showAdd&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false)}}><form className="modal" onSubmit={add} autoComplete="off">
    <div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>Add a chat destination</h2><p>The token or webhook is stored encrypted and is never shown again.</p></div><button type="button" className="close" onClick={()=>setShowAdd(false)}>×</button></div>
    <label>Service<select value={form.kind} onChange={e=>{setFound(null);setFindMsg("");setForm({...empty,label:form.label,kind:e.target.value as Kind})}}><option value="telegram">Telegram</option><option value="discord">Discord</option><option value="ntfy">ntfy (alerts)</option><option value="gotify">Gotify (alerts)</option></select></label>

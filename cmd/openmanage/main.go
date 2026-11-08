@@ -65,6 +65,8 @@ type app struct {
 	guestPassLocks keyedMutex
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
+	// guestBot owns the inbound /guestqr bot pollers (E3d); nil disables the supervisor.
+	guestBot *guestBotManager
 	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
 	mqtt mqttPublisher
 	// ha remembers what was last published to Home Assistant, in memory only.
@@ -191,7 +193,7 @@ func main() {
 		log.Fatalf("admin bootstrap: %v", err)
 	}
 
-	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true")}
+	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", a.health)
 	mux.HandleFunc("POST /api/auth/login", a.login)
@@ -303,6 +305,11 @@ func main() {
 	mux.HandleFunc("PATCH /api/chat-destinations/{id}", a.updateChatDestination)
 	mux.HandleFunc("DELETE /api/chat-destinations/{id}", a.deleteChatDestination)
 	mux.HandleFunc("POST /api/chat-destinations/telegram/find-chats", a.findTelegramChats)
+	mux.HandleFunc("GET /api/bot-chats/{destination}", a.listBotChatRoles)
+	mux.HandleFunc("POST /api/bot-chats/{destination}", a.createBotChatRole)
+	mux.HandleFunc("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
+	mux.HandleFunc("GET /api/guest-bot", a.getGuestBot)
+	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
@@ -403,8 +410,9 @@ func main() {
 	go a.recoverPackageRemovalsAtStartup(ctx)
 	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
-	// Guest pass expiry is a no-op unless OPENMANAGE_GUEST_PASS_KEYS is set.
+	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.
 	go a.guestPassExpiryLoop(ctx)
+	go a.guestBotLoop(ctx)
 
 	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
 	srv := &http.Server{

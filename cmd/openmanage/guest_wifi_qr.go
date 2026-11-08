@@ -218,18 +218,8 @@ func (a *app) latestSnapshotConfig(ctx context.Context, deviceID string) (cfg uc
 }
 
 func writeGuestLookupError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, errGuestNoDevice):
-		writeError(w, http.StatusNotFound, "device not found")
-	case errors.Is(err, errEncryptionKeyMissing):
-		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
-	case errors.Is(err, errSnapshotDecrypt):
-		writeError(w, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key")
-	case errors.Is(err, errSnapshotParse):
-		writeError(w, http.StatusInternalServerError, "the stored snapshot could not be read")
-	default:
-		writeError(w, http.StatusInternalServerError, "could not load the stored configuration")
-	}
+	status, message := guestLookupStatus(err)
+	writeError(w, status, message)
 }
 
 // listGuestWifi serves GET /api/devices/{id}/guest-wifi. It never returns a passphrase.
