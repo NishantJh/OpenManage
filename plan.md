@@ -32,7 +32,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a built (per-interface counters, hourly rollups, `GET /api/usage`, opt-in) | Run B0 on devices; B1b per-client Wi-Fi bytes; B1c Usage page |
-| 6b | UI redesign | all | Idea; mocks in project files `designs/ui-redesign/` | Right after pillar 6; design pass first |
+| 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); slices U1-U11 | Right after pillar 6 |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
@@ -134,7 +134,7 @@ Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; dec
 
 ## 6b. UI redesign
 
-Nishant, 2026-11-09: unhappy with the current look; wants the aesthetic of two Dribbble dashboards (Salesforce CRM invoice management, HR management dashboard): clean white cards, soft colours, generous spacing, rounded corners, clear type hierarchy, modern sidebar and top bar, soft charts. Supersedes the earlier "UI polish after VLANs" timing; it comes right after pillar 6. Plan: (1) design tokens and shell (sidebar, header, cards, tables, buttons, status chips) in `theme.css`; (2) re-skin pages one by one starting with Home, Devices, Updates, Map; (3) include the Usage page from B1c in the new style; (4) keep the phone layout working (pillar 9 still does the phone-first pass). Starting mocks: project files `designs/ui-redesign/`. No feature removed; light theme question reopens here. Small known nit: Updates plan "Package details" fold-out needs a visible Show/arrow hint.
+Nishant, 2026-11-09: wants the look of two Dribbble dashboards (Salesforce CRM invoice, HR management). Design done 2026-11-09: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md) with HTML mocks (light default + dark toggle, Plus Jakarta Sans, one blue accent, token-only colours). Build: Sonnet slices U1 tokenize, U2 light theme + font, U3 UI kit (incl. Package details "Show" hint), U4 shell, U5 Home, U6 Devices, U7 Device page, U8 Updates, U9 Wi-Fi/Addresses/People/Activity, U10 Map/settings/modals/login, U11 cleanup + phone. Next: U1 after his OK on the design.
 
 ## 7. Central settings (Sections 9, 14)
 

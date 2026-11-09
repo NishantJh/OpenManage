@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Home - OpenManage v2 mock</title><link rel="stylesheet" href="mock.css"></head>
+<body data-on="home"><div id="page">
+<div class="ph"><div><h1>Good morning, Nishant</h1><p>4 devices, 27 clients. Two things need you.</p></div>
+ <div class="actions"><span class="btn"><i data-i="refresh-cw" data-s="16"></i>Check all</span><span class="btn primary"><i data-i="plus" data-s="16"></i>Add device</span></div></div>
+
+<div class="grid g4" style="margin-bottom:20px">
+ <div class="card kpi"><div class="kpi-top"><span class="kpi-label">Devices</span><span class="tile t-blue"><i data-i="router"></i></span></div><span class="kpi-val num">4</span><div class="kpi-foot"><span>1 main, 3 access points</span></div></div>
+ <div class="card kpi"><div class="kpi-top"><span class="kpi-label">Online</span><span class="tile t-green"><i data-i="wifi"></i></span></div><span class="kpi-val num">3<span class="muted" style="font-size:18px;font-weight:600"> / 4</span></span><div class="kpi-foot"><span class="pill p-bad"><i></i>Garage AP offline</span></div></div>
+ <div class="card kpi"><div class="kpi-top"><span class="kpi-label">Wi-Fi clients</span><span class="tile t-violet"><i data-i="users"></i></span></div><span class="kpi-val num">27</span><div class="kpi-foot"><span class="delta up"><i data-i="trending-up" data-s="12"></i>4</span><span>vs. yesterday</span></div></div>
+ <div class="card kpi"><div class="kpi-top"><span class="kpi-label">Data today</span><span class="tile t-teal"><i data-i="chart-column"></i></span></div><span class="kpi-val num">38.4 <span style="font-size:18px">GB</span></span><div class="kpi-foot"><span class="delta down">−8%</span><span>vs. last Monday</span></div></div>
+</div>
+
+<div class="grid g-8-4" style="margin-bottom:20px">
+ <div class="card"><div class="card-h"><div><h2>Network usage</h2><p>All devices, last 24 hours</p></div><div class="tabs"><a class="on">24 h</a><a>7 days</a><a>30 days</a></div></div>
+  <div class="card-b"><svg viewBox="0 0 640 210" width="100%" height="230" role="img" aria-label="Usage chart">
+   <defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b5bfd" stop-opacity=".22"/><stop offset="1" stop-color="#3b5bfd" stop-opacity="0"/></linearGradient></defs>
+   <g stroke="#e7eaf0" stroke-dasharray="3 4"><line x1="40" x2="640" y1="20" y2="20"/><line x1="40" x2="640" y1="70" y2="70"/><line x1="40" x2="640" y1="120" y2="120"/><line x1="40" x2="640" y1="170" y2="170"/></g>
+   <g fill="#98a2b3" font-size="11" font-family="Plus Jakarta Sans"><text x="0" y="24">3 GB</text><text x="0" y="74">2 GB</text><text x="0" y="124">1 GB</text><text x="8" y="174">0</text>
+   <text x="40" y="200">00:00</text><text x="190" y="200">06:00</text><text x="340" y="200">12:00</text><text x="490" y="200">18:00</text><text x="600" y="200">now</text></g>
+   <path d="M40 160 C80 158 110 165 150 162 S220 150 260 120 S330 80 370 95 S440 60 480 50 S560 70 600 40 L640 52 L640 170 L40 170Z" fill="url(#g1)"/>
+   <path d="M40 160 C80 158 110 165 150 162 S220 150 260 120 S330 80 370 95 S440 60 480 50 S560 70 600 40 L640 52" fill="none" stroke="#3b5bfd" stroke-width="2.5"/>
+   <path d="M40 166 C90 165 120 168 160 166 S230 160 270 148 S340 130 380 136 S450 118 490 112 S570 122 640 104" fill="none" stroke="#12b76a" stroke-width="2" stroke-dasharray="0"/>
+   <circle cx="480" cy="50" r="5" fill="#fff" stroke="#3b5bfd" stroke-width="2.5"/>
+   <g transform="translate(400 6)"><rect width="150" height="44" rx="10" fill="#101828"/><text x="12" y="18" fill="#98a2b3" font-size="11" font-family="Plus Jakarta Sans">Today 18:00</text><text x="12" y="35" fill="#fff" font-size="13" font-weight="700" font-family="Plus Jakarta Sans">2.6 GB down · 0.9 up</text></g>
+  </svg>
+  <div class="chips" style="gap:18px;font-size:13px;color:var(--muted)"><span class="pill p-info"><i></i>Download</span><span class="pill p-ok"><i></i>Upload</span></div></div></div>
+
+ <div class="card"><div class="card-h"><div><h2>Needs you <span class="pill p-bad">2</span></h2><p>Fix these first</p></div></div>
+  <div class="card-b">
+   <div class="list-row"><span class="tile t-amber"><i data-i="git-compare"></i></span><div class="grow"><b>Upstairs AP changed</b><small>Settings differ from the last snapshot</small></div><span class="btn sm">Review</span></div>
+   <div class="list-row"><span class="tile t-red"><i data-i="wifi-off"></i></span><div class="grow"><b>Garage AP is offline</b><small>Last seen 3 h ago</small></div><span class="btn sm">Check</span></div>
+   <div class="list-row"><span class="tile t-blue"><i data-i="download"></i></span><div class="grow"><b>Update available</b><small>OpenWrt 24.10.4 for Upstairs AP</small></div><span class="btn sm">View</span></div>
+  </div></div>
+</div>
+
+<div class="grid g-8-4">
+ <div class="card"><div class="card-h"><div><h2>Your devices</h2><p>Click a device to manage it</p></div><a class="link">All devices <i data-i="arrow-up-right" data-s="14"></i></a></div>
+  <div style="margin-top:14px"><table><thead><tr><th>Device</th><th>Status</th><th>Clients</th><th>Load</th><th>Firmware</th><th></th></tr></thead><tbody>
+   <tr><td><div class="who"><span class="dev-ic t-blue"><i data-i="router"></i></span><span><b>Main router</b><small>GL.iNet GL-MT6000</small></span></div></td><td><span class="pill p-ok"><i></i>Online</span></td><td class="num">4</td><td><div class="bar"><span style="width:22%;background:var(--ok)"></span></div></td><td class="mono">24.10.4</td><td><i data-i="chevron-right" data-s="16"></i></td></tr>
+   <tr><td><div class="who"><span class="dev-ic t-violet"><i data-i="wifi"></i></span><span><b>Living room AP</b><small>TP-Link Archer AX23</small></span></div></td><td><span class="pill p-ok"><i></i>Online</span></td><td class="num">14</td><td><div class="bar"><span style="width:48%;background:var(--primary)"></span></div></td><td class="mono">24.10.4</td><td><i data-i="chevron-right" data-s="16"></i></td></tr>
+   <tr><td><div class="who"><span class="dev-ic t-violet"><i data-i="wifi"></i></span><span><b>Upstairs AP</b><small>TP-Link Archer AX23</small></span></div></td><td><span class="pill p-warn"><i></i>Changed</span></td><td class="num">9</td><td><div class="bar"><span style="width:71%;background:var(--warn)"></span></div></td><td class="mono">24.10.2</td><td><i data-i="chevron-right" data-s="16"></i></td></tr>
+   <tr><td><div class="who"><span class="dev-ic t-red"><i data-i="wifi-off"></i></span><span><b>Garage AP</b><small>Netgear WAX206</small></span></div></td><td><span class="pill p-bad"><i></i>Offline</span></td><td class="num muted">—</td><td><div class="bar"></div></td><td class="mono">23.05.5</td><td><i data-i="chevron-right" data-s="16"></i></td></tr>
+  </tbody></table></div></div>
+
+ <div class="card"><div class="card-h"><div><h2>Recent activity</h2><p>Who did what</p></div><a class="link">All</a></div>
+  <div class="card-b feed">
+   <div class="feed-row"><span class="ava t-violet">NJ</span><div><p><b>Nishant</b> saved a backup of <b>Main router</b></p><small>10 min ago</small></div></div>
+   <div class="feed-row"><span class="ava t-teal"><i data-i="shield-check" data-s="15"></i></span><div><p>Check passed on <b>Living room AP</b></p><small>32 min ago</small></div></div>
+   <div class="feed-row"><span class="ava t-amber"><i data-i="git-compare" data-s="15"></i></span><div><p><b>Upstairs AP</b> changed outside OpenManage</p><small>2 h ago</small></div></div>
+   <div class="feed-row"><span class="ava t-red"><i data-i="wifi-off" data-s="15"></i></span><div><p><b>Garage AP</b> went offline</p><small>3 h ago</small></div></div>
+   <div class="feed-row"><span class="ava t-violet">NJ</span><div><p><b>Nishant</b> reserved 192.168.1.40 for <b>NAS</b></p><small>Yesterday</small></div></div>
+  </div></div>
+</div>
+</div><script src="shell.js"></script><script src="icons.js"></script></body></html>
