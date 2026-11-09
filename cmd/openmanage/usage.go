@@ -19,7 +19,7 @@ import (
 // read-only operation, for the byte counters of its network interfaces. The change since the
 // previous read is added to that clock hour's row. A counter that went backwards (reboot) is
 // taken as a reset, so a delta is never negative. Hourly rows are kept 30 days. Per-client
-// Wi-Fi bytes (B1b) and the Usage page (B1c) come later.
+// Wi-Fi bytes (B1b, usage_clients.go) ride on the client poll; the Usage page (B1c) comes later.
 
 const (
 	usageEvery         = 5 * time.Minute
@@ -192,6 +192,8 @@ func (a *app) pruneUsage(parent context.Context) {
 	defer cancel()
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_client_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_client_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
 }
 
 type usagePoint struct {
@@ -285,6 +287,12 @@ func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
 	tag, err := tx.Exec(r.Context(), `DELETE FROM usage_hourly`)
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `DELETE FROM usage_counters`)
+	}
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_client_hourly`)
+	}
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_client_counters`)
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "usage.clear", "usage", "", map[string]any{"rows": tag.RowsAffected()})

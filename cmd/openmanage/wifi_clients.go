@@ -69,6 +69,9 @@ type polledClient struct {
 	Interface string
 	Signal    *int
 	Name      string // DHCP or reverse DNS hostname, empty when none is known
+	// Up and Down are the station's byte counters since it associated (up = sent by the client),
+	// nil when this hostapd does not report them.
+	Up, Down *int64
 }
 
 var leaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -200,6 +203,10 @@ func parseWifiClients(output string) []polledClient {
 			Clients map[string]struct {
 				Assoc  *bool `json:"assoc"`
 				Signal *int  `json:"signal"`
+				Bytes  *struct {
+					RX *int64 `json:"rx"`
+					TX *int64 `json:"tx"`
+				} `json:"bytes"`
 			} `json:"clients"`
 		}
 		if json.Unmarshal([]byte(body), &parsed) != nil {
@@ -219,7 +226,11 @@ func parseWifiClients(output string) []polledClient {
 			if sig != nil && (*sig > 0 || *sig < -127) {
 				sig = nil
 			}
-			out = append(out, polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig})
+			pc := polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig}
+			if b := c.Bytes; b != nil && b.RX != nil && b.TX != nil && *b.RX >= 0 && *b.TX >= 0 {
+				pc.Up, pc.Down = b.RX, b.TX
+			}
+			out = append(out, pc)
 		}
 	}
 	return out
@@ -459,6 +470,8 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		log.Printf("client tracking could not store results for device %s", deviceID)
 	} else if err := a.applySignalPoll(ctx, deviceID, mergeSignalObs(clients, heard), time.Now()); err != nil {
 		log.Printf("client tracking could not store signals for device %s", deviceID)
+	} else if err := a.applyClientUsage(ctx, deviceID, clients, time.Now()); err != nil {
+		log.Printf("usage tracking could not store client bytes for device %s", deviceID)
 	}
 	a.clientPolls.setUsteer(deviceID, usteerPresent, usteerTruncated, len(heard))
 	a.applyLeaseNames(ctx, leases)
