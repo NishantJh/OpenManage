@@ -47,6 +47,101 @@ type guestWifiList struct {
 	Note       string     `json:"note,omitempty"`
 }
 
+// A guest network can span several devices. The group keeps the passphrase private
+// while checking that one QR code really joins every device that carries it.
+type guestGroupDevice struct {
+	DeviceID    string     `json:"device_id"`
+	DeviceName  string     `json:"device_name"`
+	Section     string     `json:"section"`
+	QRSupported bool       `json:"qr_supported"`
+	Reason      string     `json:"qr_unsupported_reason,omitempty"`
+	CapturedAt  *time.Time `json:"snapshot_captured_at,omitempty"`
+}
+
+type guestGroup struct {
+	Key        string             `json:"key"`
+	SSID       string             `json:"ssid"`
+	Network    string             `json:"network"`
+	Security   string             `json:"security"`
+	Hidden     bool               `json:"hidden"`
+	Disabled   bool               `json:"disabled"`
+	Uniform    bool               `json:"uniform"`
+	Note       string             `json:"note,omitempty"`
+	Devices    []guestGroupDevice `json:"devices"`
+	QRDeviceID string             `json:"qr_device_id,omitempty"`
+	QRSection  string             `json:"qr_section,omitempty"`
+}
+
+type guestWifiGroups struct {
+	Groups []guestGroup `json:"groups"`
+	Note   string       `json:"note,omitempty"`
+}
+
+type guestGroupInput struct {
+	DeviceID   string
+	DeviceName string
+	Captured   time.Time
+	APs        []guestAP
+}
+
+// buildGuestGroups merges the same guest network from several devices. Uniform is true
+// only when every member can make a QR code, is enabled, and uses the same passphrase
+// and hidden setting, so one code can join all of them.
+func buildGuestGroups(inputs []guestGroupInput) []guestGroup {
+	type built struct {
+		group       guestGroup
+		passphrases map[string]bool
+		hidden      map[bool]bool
+		supported   bool
+		enabled     bool
+	}
+	groups := map[string]*built{}
+	for _, in := range inputs {
+		captured := in.Captured
+		for _, ap := range in.APs {
+			key := ap.SSID + "|" + ap.Network + "|" + ap.Security
+			b := groups[key]
+			if b == nil {
+				b = &built{group: guestGroup{Key: key, SSID: ap.SSID, Network: ap.Network, Security: ap.Security}, passphrases: map[string]bool{}, hidden: map[bool]bool{}, supported: true, enabled: true}
+				groups[key] = b
+			}
+			b.group.Hidden = b.group.Hidden || ap.Hidden
+			b.group.Disabled = b.group.Disabled || ap.Disabled
+			b.passphrases[ap.passphrase] = true
+			b.hidden[ap.Hidden] = true
+			b.supported = b.supported && ap.QRSupported
+			b.enabled = b.enabled && !ap.Disabled
+			if ap.QRSupported && !ap.Disabled && b.group.QRDeviceID == "" {
+				b.group.QRDeviceID, b.group.QRSection = in.DeviceID, ap.Section
+			}
+			b.group.Devices = append(b.group.Devices, guestGroupDevice{DeviceID: in.DeviceID, DeviceName: in.DeviceName, Section: ap.Section, QRSupported: ap.QRSupported, Reason: ap.Reason, CapturedAt: &captured})
+		}
+	}
+	out := make([]guestGroup, 0, len(groups))
+	for _, b := range groups {
+		b.group.Uniform = b.supported && b.enabled && len(b.passphrases) <= 1 && len(b.hidden) <= 1
+		switch {
+		case !b.supported:
+			b.group.Note = "At least one device cannot make a QR code for this network."
+		case !b.enabled:
+			b.group.Note = "This network is turned off on at least one device."
+		case len(b.passphrases) > 1:
+			b.group.Note = "The guest password differs between devices. Use the same password everywhere first."
+		case len(b.hidden) > 1:
+			b.group.Note = "The hidden setting differs between devices."
+		}
+		sort.Slice(b.group.Devices, func(i, j int) bool { return b.group.Devices[i].DeviceName < b.group.Devices[j].DeviceName })
+		out = append(out, b.group)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].SSID != out[j].SSID {
+			return out[i].SSID < out[j].SSID
+		}
+		return out[i].Network < out[j].Network
+	})
+	return out
+}
+
 // guestNetworkName returns the first guest network name in a wireless "network" option
 // (space separated or a list) whose network section exists in the same snapshot.
 func guestNetworkName(cfg uciConfig, value string) string {
@@ -246,6 +341,46 @@ func (a *app) listGuestWifi(w http.ResponseWriter, r *http.Request) {
 		if len(aps) == 0 {
 			out.Note = "No guest network was found in the latest snapshot. A guest network uses a network named guest (or guest2, ...)."
 		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
+}
+
+// listGuestWifiGroups serves GET /api/guest-wifi. It merges guest networks from every
+// device with a stored snapshot so the UI can show one QR code per guest network.
+func (a *app) listGuestWifiGroups(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT d.id, d.name FROM devices d
+		WHERE EXISTS (SELECT 1 FROM config_snapshots s WHERE s.device_id=d.id) ORDER BY d.name`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not list devices")
+		return
+	}
+	defer rows.Close()
+	var inputs []guestGroupInput
+	skipped := 0
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not list devices")
+			return
+		}
+		cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), id)
+		if err != nil || !found {
+			skipped++
+			continue
+		}
+		inputs = append(inputs, guestGroupInput{DeviceID: id, DeviceName: name, Captured: captured, APs: guestAccessPoints(cfg)})
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not list devices")
+		return
+	}
+	out := guestWifiGroups{Groups: buildGuestGroups(inputs)}
+	if skipped > 0 {
+		out.Note = "Some devices could not be read. Their guest networks are left out."
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)

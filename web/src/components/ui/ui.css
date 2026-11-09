@@ -231,3 +231,46 @@
 .ui-stack{display:grid;gap:16px}
 .ui-card-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ui-avatar{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink);font-size:11px;font-weight:700}
+
+/* Guest Wi-Fi (U10/U12 polish) */
+.guest-wifi-qr{padding-bottom:16px}
+.guest-wifi-qr > label{display:flex;align-items:center;gap:8px;margin:14px 18px 0}
+.guest-wifi-qr > small,.guest-wifi-qr > .notice,.guest-wifi-qr > .error{margin:12px 18px 0}
+.guest-wifi-qr .roaming-network{display:grid;gap:10px;margin:12px 18px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.guest-wifi-qr .roaming-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.guest-wifi-qr .roaming-head small{color:var(--muted);font-size:var(--fs-label)}
+.guest-wifi-qr .roaming-network .notice,.guest-wifi-qr .roaming-network .error{margin:0}
+.guest-wifi-qr img{max-width:100%;height:auto;border-radius:12px;background:#fff;padding:8px}
+
+.guest-pass-preview{margin:16px 18px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.guest-pass-preview>h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:var(--fs-small);color:var(--text)}
+.guest-pass-preview>small{display:block;color:var(--muted);font-size:var(--fs-label);line-height:1.55}
+.guest-pass-preview .roaming-network{margin:10px 0 0;background:var(--surface)}
+.guest-pass-preview ul{margin:6px 0 0;padding-left:18px;color:var(--text-2);font-size:var(--fs-label)}
+
+/* Guest Wi-Fi across the network */
+.guest-wifi-empty{margin:14px 18px;color:var(--muted);font-size:var(--fs-small)}
+.guest-network{display:grid;gap:12px;margin:12px 18px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.guest-network-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.guest-network-head b{display:block;font-size:var(--fs-small);color:var(--text)}
+.guest-network-head small{display:block;margin-top:3px;color:var(--muted);font-size:var(--fs-label)}
+.guest-network-devices{display:flex;gap:6px;flex-wrap:wrap}
+.guest-network-devices button{height:30px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface-2);color:var(--muted);font-size:var(--fs-label);font-weight:600}
+.guest-network-devices button.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+.guest-qr-result{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.guest-qr-result img{border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px}
+.guest-network-from{color:var(--muted);font-size:var(--fs-label);line-height:1.5}
+.guest-network-coverage{margin:0;color:var(--muted);font-size:var(--fs-label);line-height:1.5}
+
+/* Compact status bubbles so they fit their card and filter holders on every page. */
+.ui-pill{height:22px;padding:0 8px}
+.ui-chip{height:30px;padding:0 10px}
+.status{padding:4px 8px;font-size:10px !important}
+.pill{font-size:10px !important;padding:1px 7px}
+.ui-tabs{max-width:100%;flex-wrap:wrap}
+.ui-tabs button{flex:0 1 auto;white-space:nowrap}
+@media(max-width:760px){.ui-tabs{display:flex;width:100%}.ui-tabs button{height:30px;padding:0 10px;font-size:11px}}
+
+/* Map: keep the device list inside its own column so the page below stays visible. */
+.fp-devices{max-height:46vh;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
+@media(max-width:760px){.fp-devices{max-height:none;overflow:visible}}

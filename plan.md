@@ -33,9 +33,9 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
-| 6b | UI redesign | all | Design done; U0-U11 built | U12 login and guest-network polish, then U13 |
+| 6b | UI redesign | all | Design done; U0-U12 built | U13 cleanup, phone and dark pass |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1 built | Opus review, S2, S3, S4 |
-| 8 | VLANs | 10 | Design drafted | Nishant review, then V1 |
+| 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -111,7 +111,7 @@ Rules: usteer and wpad installs are explicit per-device operations; no AP-side s
 
 Guests join by QR code. Ideas only from the read-only fork NishantJh/openwrt-luci-extras: never change the fork, copy no code. Docs: [docs/guest-wifi-qr.md](docs/guest-wifi-qr.md), [docs/guest-wifi-e3-design.md](docs/guest-wifi-e3-design.md).
 
-Built: E1 QR for an existing guest network; E2 send QR to Telegram or Discord; E3a file op; E3b preview; E3c temporary keys behind `OPENMANAGE_GUEST_PASS_KEYS` (AX23 lab gate passed 2026-11-08); E3d opt-in Telegram bot (2026-11-09).
+Built: E1 QR for an existing guest network across every device that carries it (one code per network, 2026-11-10); E2 send QR to Telegram or Discord; E3a file op; E3b preview; E3c temporary keys behind `OPENMANAGE_GUEST_PASS_KEYS` (AX23 lab gate passed 2026-11-08); E3d opt-in Telegram bot (2026-11-09).
 
 Open:
 
@@ -137,7 +137,7 @@ Open:
 
 Design: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md). Light default with dark toggle.
 
-Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity and People.
+Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity and People, U12 login and guest-network polish.
 
 Open:
 
@@ -164,12 +164,7 @@ Open:
 
 ## 8. VLANs (Section 10)
 
-Design: [docs/vlan-design.md](docs/vlan-design.md). Additive only: the existing LAN stays the untagged default everywhere; new VLANs are only added (tagged between devices, new SSID or opt-in port). Presets Guest, IoT, Cameras. OpenManage never configures switches; it gives per-port instructions and tests the path.
-
-- [ ] V1 discovery, V2 plan (both read-only).
-- [ ] V3 tagged-path test.
-- [ ] V4 router apply, V5 AP apply (needs S4), V6 access ports, V7 move SSID (opt-in).
-- [ ] V8 swconfig, V9 IoT extras, V10 AP-local guest zone (wireless backhaul), V11 batman-adv mesh. First VLAN: Guest, then IoT.
+Idea stage; design doc first. Phases: V1 topology discovery (read-only), V2 plan with per-switch port instructions (OpenManage never configures switches), V3 tagged-path test, V4 apply wizard (router first, then APs). Management stays on the untagged default VLAN.
 
 ## 9. Mobile UI (Section 16)
 
