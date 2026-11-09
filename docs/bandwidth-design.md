@@ -67,11 +67,13 @@ Tested so far: the script against stubbed `ubus`/`uci`/`nlbw` (deltas and share 
 
 ### Results
 
+Finding: with software offload on, the virtual `pppoe-wan` counter loses almost all traffic (9 MB vs 496 MB); the physical port under it (`eth0`) and nlbwmon still see it. So OpenManage must read WAN totals from the physical port (`ubus` `device`, not `l3_device`), and only a per-client or per-device split needs nlbwmon. Offload does not hide traffic from nlbwmon here; the offload warning applies to interface-based counters on virtual devices.
+
 | Device / OpenWrt | Offload | WAN bytes | Attributed % |
 |---|---|---|---|
-| NanoPi R5S main router, 25.12.6 (run 1, 2026-11-09) | off (sw 0, hw 0) | pppoe-wan figure invalid (probe bug, fixed); physical WAN eth0 rx+tx = 316 MB | nlbwmon 261.6 MB, about 83% of eth0 (includes PPPoE overhead and router's own traffic; rerun for exact) |
-| main router, offload on | on | pending | pending |
-| AX23 | | pending | pending |
+| NanoPi R5S main router, 25.12.6 (2026-11-09) | off | pppoe-wan 887 MB (physical eth0 919 MB) | nlbwmon 921 MB, 103% |
+| same router | software on | pppoe-wan only 9 MB (virtual device misses offloaded flows); physical eth0 496 MB | nlbwmon 499 MB, about 100% of eth0 |
+| AX23 (AP, 25.12.6) | off | no WAN; per-interface counters work: eth0, br-lan, lan4, phy0-ap0, phy0-ap1, phy1-ap0 | n/a (no nlbwmon); little client traffic in window, ap rx stayed 0 so Wi-Fi uplink bytes need the per-client hostapd counters (B1b) |
 | 24.10 lab | | pending | pending |
 
 ## Decisions (Nishant, 2026-11-05)

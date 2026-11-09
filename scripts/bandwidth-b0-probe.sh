@@ -26,12 +26,18 @@ kv nlbwmon_installed "$(command -v nlbw >/dev/null 2>&1 && echo 1 || echo 0)"
 
 wan="$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null)"
 kv wan_device "${wan:-none}"
+# l3_device can be a virtual device (pppoe-wan); offloaded traffic bypasses it.
+# "device" is the physical port underneath and still counts offloaded bytes.
+phys="$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.device' 2>/dev/null)"
+kv wan_physical_device "${phys:-none}"
 if [ -z "$wan" ]; then
   kv note "no WAN interface (access point?): per-interface counters only"
   wan=""
 fi
 
 devs="$wan $(ls /sys/class/net 2>/dev/null | grep -vx "${wan:-.}")"
+devs="$(echo $devs)"
+case " $devs " in *" $phys "*) ;; *) [ -n "$phys" ] && devs="$devs $phys" ;; esac
 snap() { for d in $devs; do printf '%s %s %s\n' "$d" "$(dev_stat "$d" rx_bytes)" "$(dev_stat "$d" tx_bytes)"; done; }
 
 nlbw_total() { # sum rx+tx bytes over all rows, by column name
@@ -66,6 +72,11 @@ if [ -n "$wan" ]; then
   w0="$(echo "$s0" | grep "^$wan ")"; w1="$(echo "$s1" | grep "^$wan ")"
   wan_bytes=$(( $(num "$(echo "$w1" | cut -d' ' -f2)") - $(num "$(echo "$w0" | cut -d' ' -f2)") + $(num "$(echo "$w1" | cut -d' ' -f3)") - $(num "$(echo "$w0" | cut -d' ' -f3)") ))
   kv wan_bytes "$wan_bytes"
+  if [ -n "$phys" ]; then
+    p0="$(echo "$s0" | grep "^$phys ")"; p1="$(echo "$s1" | grep "^$phys ")"
+    wan_bytes=$(( $(num "$(echo "$p1" | cut -d' ' -f2)") - $(num "$(echo "$p0" | cut -d' ' -f2)") + $(num "$(echo "$p1" | cut -d' ' -f3)") - $(num "$(echo "$p0" | cut -d' ' -f3)") ))
+    kv wan_physical_bytes "$wan_bytes"
+  fi
   if [ "$n0" != na ] && [ "$n1" != na ]; then
     nl=$(( n1 - n0 )); kv nlbwmon_bytes "$nl"
     [ "$wan_bytes" -gt 0 ] && kv attributed_percent "$(( nl * 100 / wan_bytes ))"
