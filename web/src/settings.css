@@ -11,7 +11,7 @@
 .settings-menu button:hover,.settings-menu button.active{background:var(--gray-33);color:var(--violet-20)}
 .settings-content{min-width:0}
 .settings-content-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 14px}
-.settings-content-head h2{margin:3px 0;font:600 18px 'Space Grotesk',sans-serif}
+.settings-content-head h2{margin:3px 0;font:600 18px var(--font)}
 .settings-content-head p{margin:4px 0;color:var(--gray-96);font-size:10px;line-height:1.6}
 .settings-content-head>small{color:var(--gray-88);font-size:9px;white-space:nowrap}
 .settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
