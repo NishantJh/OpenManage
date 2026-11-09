@@ -25,8 +25,8 @@ function Chart({data}:{data:{t:number;rx:number;tx:number}[]}){
  const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
  return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Internet traffic per hour" preserveAspectRatio="none" style={{width:"100%",height:140}}>
   {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{new Date(d.t).toLocaleString()}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
-   <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="#2dd4bf"/>
-   <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="#8d78f5"/></g>})}
+   <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="var(--primary)"/>
+   <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="var(--violet)"/></g>})}
  </svg>;
 }
 
@@ -80,7 +80,7 @@ export default function Usage({role}:{role:Role}){
   {hasWan?<div className="table-card" style={{padding:16}}>
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
    <Chart data={wan}/>
-   <div className="muted" style={{marginTop:6}}><span style={{color:"#2dd4bf"}}>■</span> Download <span style={{color:"#8d78f5",marginLeft:12}}>■</span> Upload (stacked)</div></div>
+   <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>PORT</th><th>TYPE</th><th>DOWN</th><th>UP</th></tr></thead><tbody>
