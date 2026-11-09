@@ -1,8 +1,10 @@
 # OpenManage
 
-> **Disclaimer:** OpenManage was built with AI assistance under human supervision. It has been tested on one real setup: an OpenWrt main router and three OpenWrt access points, each on different hardware. Other hardware and network layouts may behave differently, so test carefully before relying on it.
+> **Disclaimer:** OpenManage was built with AI assistance under human supervision. It has been tested on a real setup: an OpenWrt main router and four OpenWrt access points, each on different hardware. Safety and security hardening were included as major goals right from the start. Do take backups before you use it to make changes. 
 
-**A lightweight, self-hosted control plane for OpenWrt devices.** Manage several routers and access points from one web interface: add devices, check their health, back up and edit their settings, see Wi-Fi clients on a floor plan, and plan firmware upgrades. It is a smaller, single-app alternative to heavier OpenWISP-style deployments: one Go binary, PostgreSQL, and a React interface.
+**A lightweight, self-hosted control plane for OpenWrt devices.** Manage several routers and access points from one web interface: add devices, check their health, back up and edit their settings, see Wi-Fi clients on a floor plan, and plan firmware upgrades. It is a smaller, single-app alternative to heavier OpenWISP-style deployments: one Go binary, PostgreSQL, and a React interface. 
+
+And it adds features that non expert users of openwrt may want: ways to improve wifi coverage including channel suggestions based on your data that it collects from your network and devices (auto channel updates also possible), help manage IP allocations and maintain a clean DHCP list, help create VLANs easily, create temporary guest wifi connections with shareable QR codes, apply common settings to APs and suggest best practices, and more. All of this from a modern graphical interface. Makes Openwrt a real choice for users coming from commercial solutions with nice GUI. 
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
