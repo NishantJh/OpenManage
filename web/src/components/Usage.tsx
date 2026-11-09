@@ -72,7 +72,7 @@ export default function Usage({role}:{role:Role}){
   {notice&&<div className="notice">{notice}</div>}
   <div className="section-head"><div><h2>Tracking</h2><p>{enabled?"On. Each device is read every 5 minutes (counters only, nothing is changed) and hourly totals are kept for 30 days.":"Off. Turn it on to count bytes per port and per Wi-Fi device. Nothing is collected until then."}</p></div>
    <div className="tools">{isAdmin&&<button className={enabled?"secondary":"primary"} disabled={busy||!usage} onClick={()=>void setTracking(!enabled)}>{enabled?"Turn off":"Turn on"}</button>}
-    {isAdmin&&hasData&&<button className="secondary" disabled={busy} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
+    {isAdmin&&<button className="secondary" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per hour. With hardware offload on, counters may read low.</p></div>
