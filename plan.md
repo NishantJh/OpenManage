@@ -32,7 +32,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a built (per-interface counters, hourly rollups, `GET /api/usage`, opt-in) | Run B0 on devices; B1b per-client Wi-Fi bytes; B1c Usage page |
-| 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); slices U0-U13 | Right after pillar 6 |
+| 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); slices U0-U13 | On hold; he assigns slices (handover in docs/ui-v2/HANDOVER.md) |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
@@ -134,7 +134,7 @@ Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; dec
 
 ## 6b. UI redesign
 
-Nishant, 2026-11-09: wants the look of two Dribbble dashboards (Salesforce CRM invoice, HR management). Design done 2026-11-09: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md) with HTML mocks (light default + dark toggle, Plus Jakarta Sans, blue actions + one colour per section, token-only colours). Rev 2 builds on his #272/#273, adds a flow audit (scattered settings, picker pages, Wi-Fi rework, raw activity codes), a Settings page, section colours, and homes for future features. Build: Sonnet slices U0 demo fix, U1 tokenize, U2 light + font, U3 UI kit, U4 shell, U5 Settings page, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity/People, U12 Map/editor/modals/login, U13 cleanup + phone. Next: U0 after his OK.
+Nishant, 2026-11-09: wants the look of two Dribbble dashboards (Salesforce CRM invoice, HR management). Design done 2026-11-09: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md) with HTML mocks (light default + dark toggle, Plus Jakarta Sans, blue actions + one colour per section, token-only colours). Rev 2 builds on his #272/#273, adds a flow audit (scattered settings, picker pages, Wi-Fi rework, raw activity codes), a Settings page, section colours, and homes for future features. Build: Sonnet slices U0 demo fix, U1 tokenize, U2 light + font, U3 UI kit, U4 shell, U5 Settings page, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity/People, U12 Map/editor/modals/login, U13 cleanup + phone. Design merged; implementation ON HOLD until Nishant assigns a slice. Handover: [docs/ui-v2/HANDOVER.md](docs/ui-v2/HANDOVER.md).
 
 ## 7. Central settings (Sections 9, 14)
 
