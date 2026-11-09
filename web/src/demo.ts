@@ -77,7 +77,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
  if(p==="/api/ipam/free")return [200,{ip:null,reason:"No free address in the demo."}];
  if(p==="/api/ipam/plan/auto")return [200,{rules:[],changes:[],daily_cap:5}];
- if(p==="/api/monitoring/settings")return [200,settings];
+ if(p==="/api/monitoring/settings"){if(method==="PUT"){Object.assign(settings,body??{});return [200,settings]}return [200,settings]}
  if(p==="/api/monitoring/history")return [200,history()];
  if(p==="/api/audit")return [200,audit];
  if(p==="/api/users")return [200,users];

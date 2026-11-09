@@ -1,3 +1,4 @@
+import { timeAgo } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
@@ -11,7 +12,6 @@ const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reserva
 
 const severityLabel:Record<string,string>={problem:"Problem",warning:"Warning",note:"Note"};
 
-function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
 
 // Address list (writes are administrators only, see IpamReservations) built from each DHCP host's latest snapshot plus the lease and
 // neighbour tables seen by the last client poll. Nothing here changes a device.
@@ -106,7 +106,7 @@ export default function Ipam({role}:{role:Role}){
     <td>{(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><div key={i}><code>{h}</code></div>)}</td>
     <td>{a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</td>
     <td>{a.seen_on.join(", ")||<span className="muted">–</span>}</td>
-    <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?ago(a.last_seen):<span className="muted">not seen live</span>}</td>
+    <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
     <td>{a.subnet?<code>{a.subnet}</code>:<span className="muted">–</span>}</td>
     <td>{a.in_pool?"In DHCP pool":""}</td>
     {isAdmin&&<td>{(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<select aria-label={"Role for "+a.ip} value={roleOf(a.ip)} onChange={e=>void setRole(a,e.target.value)}><option value="">No role</option>{roleNames(routerFor(a)).map(n=><option key={n} value={n}>{n}</option>)}</select>:<span className="muted">{roleOf(a.ip)||"–"}</span>}{!roleOf(a.ip)&&suggestionByIP[a.ip]&&<button className="secondary" title="Guessed from the device hostname. Nothing changes until you click." onClick={()=>void setRole(a,suggestionByIP[a.ip])}>Use {suggestionByIP[a.ip]}</button>}</td>}

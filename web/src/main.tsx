@@ -7,6 +7,7 @@ import "@fontsource/plus-jakarta-sans/latin-600.css";
 import "@fontsource/plus-jakarta-sans/latin-700.css";
 import "./styles.css";
 import "./theme.css";
+import "./components/ui/ui.css";
 import { installDemo } from "./demo";
 // Light is the default. A saved choice wins; the top-bar toggle writes it.
 try{document.documentElement.dataset.theme=localStorage.getItem("om_theme")==="dark"?"dark":"light"}catch{document.documentElement.dataset.theme="light"}

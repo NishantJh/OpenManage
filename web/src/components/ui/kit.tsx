@@ -1,0 +1,165 @@
+import { useId } from "react";
+import type { ReactNode } from "react";
+
+export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray";
+export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
+
+function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
+
+export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "" }: {
+  children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "md" | "sm";
+  icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string;
+}) {
+  return <button type="button" className={`ui-btn ui-btn-${variant}${size === "sm" ? " ui-btn-sm" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
+    {icon}{busy && <span className="ui-spinner" aria-hidden="true" />}{children}
+  </button>;
+}
+
+export function Card({ icon, title, subtitle, action, tone = "blue", children, className = "" }: {
+  icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; tone?: Tone; children: ReactNode; className?: string;
+}) {
+  return <section className={`ui-card${className ? " " + className : ""}`}>
+    <header className="ui-card-head">
+      {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      <div className="ui-card-title"><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+      {action && <div className="ui-card-action">{action}</div>}
+    </header>
+    <div className="ui-card-body">{children}</div>
+  </section>;
+}
+
+export function PageHeader({ icon, title, subtitle, actions, tone = "blue" }: { icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; tone?: Tone }) {
+  return <div className="ui-page-head">
+    {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+    <div className="ui-page-title"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {actions && <div className="ui-page-actions">{actions}</div>}
+  </div>;
+}
+
+export function KpiTile({ label, value, icon, tone = "blue", footer, hero = false, compact = false }: {
+  label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: Tone; footer?: ReactNode; hero?: boolean; compact?: boolean;
+}) {
+  return <div className={`ui-kpi${hero ? " ui-kpi-hero" : ""}${compact ? " ui-kpi-compact" : ""}`}>
+    <div className="ui-kpi-top"><span className="ui-kpi-label">{label}</span>{icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}</div>
+    <div className="ui-kpi-value num">{value}</div>
+    {footer && <div className="ui-kpi-foot">{footer}</div>}
+  </div>;
+}
+
+export function StatusPill({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) {
+  return <span className={`ui-pill ${toneClass("ui-pill", tone)}`}>{dot && <i aria-hidden="true" />}{children}</span>;
+}
+
+export function Toggle({ label, checked, onChange, disabled = false, stateText }: { label: ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; stateText?: ReactNode }) {
+  return <div className={`ui-switch${checked ? " on" : ""}${disabled ? " disabled" : ""}`}>
+    <button type="button" role="switch" aria-checked={checked} aria-label={typeof label === "string" ? label : undefined} disabled={disabled} onClick={() => onChange(!checked)}><span /></button>
+    <span className="ui-switch-text"><b>{label}</b>{stateText && <small>{stateText}</small>}</span>
+  </div>;
+}
+
+export function Tabs<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; icon?: ReactNode; count?: number }[]; value: T; onChange: (key: T) => void; label?: string }) {
+  return <div className="ui-tabs" role="tablist" aria-label={label}>
+    {items.map(item => <button key={item.key} type="button" role="tab" aria-selected={item.key === value} className={item.key === value ? "on" : ""} onClick={() => onChange(item.key)}>
+      {item.icon}{item.label}{item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}
+    </button>)}
+  </div>;
+}
+
+export function Chips<T extends string>({ items, value, onChange }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (key: T) => void }) {
+  return <div className="ui-chips">{items.map(item => <button key={item.key} type="button" className={`ui-chip${item.key === value ? " on" : ""}`} aria-pressed={item.key === value} onClick={() => onChange(item.key)}>
+    {item.label}{item.count !== undefined && <span className="ui-chip-count">{item.count}</span>}
+  </button>)}</div>;
+}
+
+export function ListRow({ icon, title, subtitle, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; tone?: Tone }) {
+  return <div className="ui-list-row">
+    {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+    <div className="ui-list-grow"><b>{title}</b>{subtitle && <small>{subtitle}</small>}</div>
+    {action}
+  </div>;
+}
+
+export function ActivityFeed({ items }: { items: { id: string | number; icon?: ReactNode; avatar?: ReactNode; text: ReactNode; time: ReactNode }[] }) {
+  return <div className="ui-feed">{items.map(item => <div className="ui-feed-row" key={item.id}>
+    <span className="ui-feed-avatar">{item.avatar ?? item.icon}</span>
+    <div><p>{item.text}</p><small>{item.time}</small></div>
+  </div>)}</div>;
+}
+
+export function Stepper({ steps }: { steps: { label: string; state: "done" | "current" | "next" }[] }) {
+  return <ol className="ui-steps">{steps.map((step, i) => <li key={step.label} className={`ui-step ${step.state}`}>
+    <span className="ui-step-dot">{step.state === "done" ? "✓" : i + 1}</span><span>{step.label}</span>
+  </li>)}</ol>;
+}
+
+export function Disclosure({ title, icon, count, children, open = false }: { title: ReactNode; icon?: ReactNode; count?: number; children: ReactNode; open?: boolean }) {
+  return <details className="ui-disclosure" open={open}>
+    <summary>{icon}<span>{title}</span>{count !== undefined && <span className="ui-disclosure-count">{count}</span>}
+      <span className="ui-disclosure-action"><span className="ui-show">Show ⌄</span><span className="ui-hide">Hide ⌃</span></span>
+    </summary>
+    <div className="ui-disclosure-body">{children}</div>
+  </details>;
+}
+
+export function Callout({ tone = "info", title, icon, children }: { tone?: "info" | "warn"; title?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
+  return <div className={`ui-callout ui-callout-${tone}`}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b>{title}</b>}{children && <span>{children}</span>}</div></div>;
+}
+
+export function EmptyState({ icon, title, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; action?: ReactNode; tone?: Tone }) {
+  return <div className="ui-empty">
+    {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+    <p>{title}</p>{action}
+  </div>;
+}
+
+export function DevicePicker({ devices, onPick }: { devices: { id: string; name: string; status?: string; role?: string }[]; onPick: (id: string) => void }) {
+  return <div className="ui-device-picker">{devices.map(device => <button key={device.id} type="button" className="ui-device-card" onClick={() => onPick(device.id)}>
+    <span className="ui-device-name">{device.name}</span>
+    <span className="ui-device-meta">{device.role === "router" ? "Router" : "Access point"}{device.status && <> · <StatusPill tone={device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"}>{device.status}</StatusPill></>}</span>
+  </button>)}</div>;
+}
+
+export function Modal({ title, subtitle, action, children, onClose, wide = false }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+  return <div className="ui-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}>
+    <div className={`ui-modal${wide ? " ui-modal-wide" : ""}`} role="dialog" aria-modal="true">
+      <header className="ui-modal-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>
+      <div className="ui-modal-body">{children}</div>
+    </div>
+  </div>;
+}
+
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty }: {
+  columns: { key: string; label: string; render?: (row: T) => ReactNode; className?: string }[];
+  rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; footer?: ReactNode; empty?: ReactNode;
+}) {
+  return <div className="ui-table-wrap">
+    <table className="ui-table"><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label}</th>)}</tr></thead>
+      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined}>
+        {columns.map(c => <td key={c.key} className={c.className}>{c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}</td>)}
+      </tr>)}</tbody>
+    </table>
+    {footer && <div className="ui-table-foot">{footer}</div>}
+  </div>;
+}
+
+export function AreaChart({ values, label = "Usage" }: { values: number[]; label?: string }) {
+  const id = useId().replace(/:/g, "");
+  const w = 640, h = 160, max = Math.max(1, ...values);
+  const points = values.length > 1 ? values.map((v, i) => [i / (values.length - 1) * w, h - (v / max) * (h - 16) - 8] as const) : [[0, h] as const];
+  const line = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  return <svg className="ui-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} preserveAspectRatio="none">
+    <defs><linearGradient id={`ui-area-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--primary)" stopOpacity=".22" /><stop offset="1" stopColor="var(--primary)" stopOpacity="0" /></linearGradient></defs>
+    <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#ui-area-${id})`} />
+    <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
+  </svg>;
+}
+
+export function BarStrip({ values, tone = "blue" }: { values: number[]; tone?: Tone }) {
+  const max = Math.max(1, ...values);
+  return <span className={`ui-bar-strip ${toneClass("ui-tone", tone)}`}>{values.map((v, i) => <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} />)}</span>;
+}
+
+export function SplitMeter({ down, up }: { down: number; up: number }) {
+  const total = Math.max(1, down + up);
+  return <span className="ui-split"><i style={{ width: `${down / total * 100}%` }} /><i style={{ width: `${up / total * 100}%` }} /></span>;
+}

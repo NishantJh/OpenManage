@@ -1,3 +1,4 @@
+import { timeAgo } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Radio, Save, Trash2, Upload, Wifi } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
@@ -12,7 +13,6 @@ const toFt=(m:number)=>Math.round(m/FT*100)/100;
 const MIN_SIZE=MIN_FT*FT,MAX_SIZE=MAX_FT*FT;
 const pollChoices:[number,string][]=[[60,"1 min"],[300,"5 min"],[600,"10 min"]];
 const keepChoices:[number,string][]=[[1,"1 day"],[7,"7 days"],[30,"30 days"],[90,"90 days"],[365,"1 year"]];
-const ago=(iso:string)=>{const m=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000));return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" h ago"};
 const STEP=FT/4,snapQ=(v:number)=>Math.round(v/STEP)*STEP;
 // Without radio data an access point is drawn with a typical indoor range of about 30 ft (walls are not modelled).
 const RANGE_M=30*FT;
@@ -213,7 +213,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       <circle cx={x} cy={y} r={P(9)} fill="transparent" className="fp-hit"/></g>)}
      <g className="fp-scale" pointerEvents="none" aria-label={"Scale: "+scaleFt+" ft"}><path d={`M${-PAD+P(12)} ${extentY-P(16)}v${P(6)}h${scaleFt*FT}v${-P(6)}`}/><text x={-PAD+P(12)} y={extentY-P(20)} style={{fontSize:P(10)}}>{scaleFt} ft</text></g>
     </svg>
-    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+ago(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
+    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?"Add a room to start drawing your floor plan.":"No floor plan has been drawn yet."}</div>}
     <p className="fp-note">A device is shown in the room it was calibrated for, else in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
@@ -226,13 +226,13 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
      <i className={"fp-dot "+(c.connected?"on":"off")} title={c.connected?"Connected":"Not connected"}/>
      <div className="fp-device-main">{canEdit?<input aria-label={"Name for "+c.mac_hint} maxLength={60} defaultValue={c.label} placeholder={c.name||"Unknown device"} onBlur={e=>{const v=e.target.value.trim();if(v!==c.label)void patchClient(c,{label:v})}}/>:<b>{c.label||c.name||"Unknown device"}</b>}
       <small>{c.connected?nameOf(c.device_id):"Last on "+nameOf(c.device_id)} · {c.mac_hint}</small></div>
-     <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":ago(c.last_seen)}</small></div>
+     <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":timeAgo(c.last_seen)}</small></div>
      <PlacementDetail c={c}/>
      {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
      {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id??""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
      {canEdit&&<button className="secondary fp-icon" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} title={c.hidden?"Show on map":"Hide from map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}</button>}
     </li>)}</ul>
-    {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{ago(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}
+    {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{timeAgo(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}
    </aside>
   </div>
   {canEdit&&<details ref={editor} className="fp-card fp-edit" open><summary><Radio size={15}/> Edit rooms and access points</summary>

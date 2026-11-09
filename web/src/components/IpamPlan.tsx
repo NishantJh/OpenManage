@@ -1,3 +1,4 @@
+import { timeAgo } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
@@ -84,7 +85,6 @@ function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRul
 }
 
 const autoStatusLabel:Record<string,string>={applying:"Applying",applied:"Applied",failed:"Failed",rolled_back:"Rolled back"};
-function planAgo(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
 
 function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>void}){
  const [data,setData]=useState<IpamPlanAuto|null>(null),[dests,setDests]=useState<ChatDestination[]>([]),[error,setError]=useState("");
@@ -109,7 +109,7 @@ function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>v
   {data&&data.changes.length>0&&<>
    <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
    <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th></th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{planAgo(c.created_at)}</td><td>{(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={()=>void forget(c.id)}>Retry</button>}</td></tr>)}
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={()=>void forget(c.id)}>Retry</button>}</td></tr>)}
    </tbody></table></div></>}
  </div>;
 }
