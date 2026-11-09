@@ -13,7 +13,7 @@ Mocks (open in a browser): [home](home.html) · [devices](devices.html) · [devi
 | D2 | **One font: Plus Jakarta Sans** via `@fontsource/plus-jakarta-sans`. Drop DM Sans and Space Grotesk. | Matches the references. No CDN. |
 | D3 | **Blue `#3b5bfd` for actions, plus one colour per section** (section hue on its nav tile, page icon and card icons). Status colours mean status only. | His ask: more colour and icons, without colour noise on buttons. |
 | D4 | **Every colour is a token.** No hex in components or page CSS. | Needed for D1; today `styles.css` has ~520 hard-coded colours. |
-| D5 | **Keep his structure and labels from #272** (Firmware updates, device tab "Firmware", Wi-Fi tabs, People own entry). Firmware updates is split into **Firmware updates · Rollouts · Software · Extra packages**. Add **Usage** (B1c) and **Settings**. Sidebar groups: Overview (Home, Devices, Map, Usage) · Manage (Firmware updates, Wi-Fi, People, Activity, Settings). | Builds on his work; each firmware job gets its own tab. |
+| D5 | **Keep his structure and labels from #272** (Firmware updates, device tab "Firmware", Wi-Fi tabs, People own entry). Firmware updates is split into **Firmware updates · Rollouts · Software · Extra packages**. Add **Usage** (B1c), **Guest Wi-Fi** and **Settings**. Sidebar groups: Overview (Home, Devices, Map, Usage) · Manage (Firmware updates, Wi-Fi, Guest Wi-Fi, People, Activity, Settings). | Builds on his work; each firmware job gets its own tab and guests get their own page. |
 | D6 | **Top bar = search + theme + "Needs you" bell + account menu** (Password, Sign out). | Frees the bar; reference pattern. |
 | D7 | **Each page answers one job; each setting lives in one place** (see section 2). | Flow audit. |
 | D8 | No feature removed; moving is fine. Safety rules unchanged (typed device name, no forced disconnect, SSIDs and passwords never change silently). | Project rules. |
@@ -42,7 +42,7 @@ Main user journeys, after v2 (each must work in at most 3 clicks from Home):
 2. *Fix a device that changed or went offline:* Needs you item → Review / Check → device page.
 3. *Update firmware:* Firmware updates → 4-step strip, one primary button per step, typed name at the end.
 4. *Restore a backup:* Devices → device → Backups tab → Restore (password).
-5. *Give a guest Wi-Fi:* Wi-Fi → Guests (or Show QR on the guest network card).
+5. *Give a guest Wi-Fi:* Guest Wi-Fi → Show QR (or send it to a chat).
 6. *Fix bad roaming:* Wi-Fi → Suggestions card → Preview fix → confirm.
 7. *Reserve an address:* Devices → Addresses → Reserve.
 8. *Change a schedule or alert:* Settings.
@@ -59,7 +59,7 @@ Light values (dark: today's `theme.css` palette mapped to the same names).
 | Action | `--primary #3b5bfd` · `--primary-hover #2f4be0` · `--primary-soft #eef1ff` |
 | Status (fg / soft) | ok `#12b76a/#e8f8ef` · warn `#f79009/#fff4e5` · bad `#f04438/#feeceb` · info `#2e90fa/#eaf4ff` |
 | Palette (tiles, charts, avatars) | indigo `#6366f1` · violet `#7a5af8` · pink `#ee46bc` · orange `#f97316` · teal `#0e9384` · cyan `#06aed4`, each with a `-soft` tint |
-| Section hues | Home blue · Devices indigo · Map teal · Usage cyan · Firmware updates orange · Wi-Fi violet · People pink · Activity slate `#475467` · Settings grey `#667085` |
+| Section hues | Home blue · Devices indigo · Map teal · Usage cyan · Firmware updates orange · Wi-Fi violet · Guest Wi-Fi amber · People pink · Activity slate `#475467` · Settings grey `#667085` |
 | Shape | `--r-card 16px` · `--r-ctl 10px` · `--r-pill 999px` · `--ctl-h 40px` (32 small) |
 | Shadow | `--shadow-card 0 1px 2px rgba(16,24,40,.04), 0 6px 20px -8px rgba(16,24,40,.08)` · `--shadow-pop 0 20px 48px -12px rgba(16,24,40,.22)` |
 | Spacing | 4 8 12 16 20 24 32. Card padding 20, grid gap 20, page padding 32 (16 phone). |
@@ -113,7 +113,8 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Addresses** | KPIs per subnet (used/free bar), conflicts as Callouts with a button, plan and reservations as tables; empty states with actions. |
 | **Device** | Header card (icon, name, status + role pills, model · IP · release · uptime; Back up now, Run check, ⋯ with Remove). Tabs Overview · Settings · Backups · Firmware. Overview: CPU, Memory, Clients, Signal KPIs; Connected clients; Details; Checks 24h strip; drift Review card when changed. |
 | **Firmware updates** | Tabs **Firmware updates · Rollouts · Software · Extra packages**. Firmware updates: stepper card, plan card with mini stats, Package details Disclosure, warn Callout, Back / Next, device list with Latest / In plan / Waiting pills. Rollouts: plans/dashboard. Software: installed software and desired package set. Extra packages: third-party sources and installs. |
-| **Wi-Fi** | Tabs **Networks · Clients · Roaming · Channels · Guests** (Advanced dissolved, F1/F3). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); guest network card with Show QR / Send to chat; **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type). Channels: auto channel card with a per-radio table. Guests: QR, guest pass preview. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
+| **Wi-Fi** | Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type). Channels: auto channel card with a per-radio table. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
+| **Guest Wi-Fi** | Sidebar page at `/guest-wifi`: QR for an existing guest network, guest-pass preview, send to a chat; one-line link to Settings > Notifications for destinations. E4's create-guest-network card lands here. |
 | **Map** | Canvas stays; tools in card header (Edit map, legend pills); "Who is where" ListRow card. |
 | **Usage (B1c)** | Range tabs, area chart, per-device table with bars, top clients. |
 | **People** | Table with coloured avatars and role pills; Add user primary. |
@@ -154,7 +155,7 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 | Pillar 7 shared settings, S2 drift Adopt/Revert, fleet profiles | **Settings > General** grows into "Shared settings" with a fleet preview; drift Adopt/Revert stays in the Needs you → Review flow. |
 | Section 9 secret writes (SSID/passphrase change) | Wi-Fi > Networks SSID card **Settings** button → edit drawer with the encrypted change path. |
 | Per-device pages, raw UCI editor, Software page | Device page tabs: Settings (with "Raw" toggle for admins), **Software** tab next to Firmware. |
-| Guest Wi-Fi E4 (guest network) | Wi-Fi > Guests: "Create guest network" card (refused on APs until VLANs). |
+| Guest Wi-Fi E4 (guest network) | **Guest Wi-Fi** page: "Create guest network" card (refused on APs until VLANs). |
 | Pillar 8 VLANs | New **Network** sidebar item (Manage group), tabs Topology · VLANs · Ports guide; device page gets a "Ports" card. |
 | Pillar 9 Mobile UI | Built on this system: bottom bar = Home, Devices, Wi-Fi, Firmware, More; tables already become cards. |
 | Pillar 10 RADIUS | Wi-Fi > Networks "Wi-Fi sign-in" card; users on People (tab Wi-Fi users). |

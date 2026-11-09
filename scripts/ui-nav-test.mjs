@@ -28,6 +28,7 @@ const pages = [
   { section: "Firmware updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
   { section: "Firmware updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
   { section: "Wi-Fi", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Roaming check"], absent: ["All devices", "Monitoring history"] },
+  { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
@@ -63,7 +64,7 @@ try {
   for (const p of pages) {
     if (p.direct) await page.goto(baseUrl + p.path);
     else {
-      await page.locator("aside nav a", { hasText: p.section }).click();
+      await page.locator(`aside nav a[data-label="${p.section}"]`).click();
       if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
     }
     await check(p);
@@ -77,11 +78,11 @@ try {
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(!(await page.locator("aside.sidebar").isVisible()), "sidebar hidden on mobile");
   for (const p of pages.filter(p => !p.tab && sectionFirst[p.section] === p)) {
-    await page.locator(".mobile-nav a", { hasText: p.section }).click();
+    await page.locator(`.mobile-nav a[data-label="${p.section}"]`).click();
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal(new URL(page.url()).pathname, p.path, `mobile ${p.label}: URL`);
   }
-  await page.locator(".mobile-nav a", { hasText: "Devices" }).click();
+  await page.locator(`.mobile-nav a[data-label="Devices"]`).click();
   await page.goto(baseUrl + "/backups");
   await page.locator("h1", { hasText: "Backups" }).waitFor();
   console.log("PASS: mobile page switcher reaches every page");
