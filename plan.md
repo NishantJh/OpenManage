@@ -32,7 +32,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
-| 6 | Bandwidth and flow tracking | 13 | B0 done (main router, AX23); B1a-B1c built | B2, B3 |
+| 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U4 built | Nishant assigns U5-U13 |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1 built | Opus review, S2, S3, S4 |
 | 8 | VLANs | 10 | Idea | Design doc |
@@ -129,8 +129,9 @@ Done: B0 probe on the main router (25.12.6): read WAN from the physical port, no
 Open:
 
 - [ ] B1b real-AP check (hostapd `bytes`).
-- [ ] B2 flows.
-- [ ] B3 nlbwmon.
+- [ ] B0 on the 24.10 lab image (design exit criterion; still pending).
+- [ ] B2 nlbwmon: opt-in per-device totals, incl. wired.
+- [ ] B3 conntrack flows (admin, view-only).
 
 ## 6b. UI redesign
 
