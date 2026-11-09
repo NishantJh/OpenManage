@@ -12,19 +12,30 @@ export function bytesText(n:number){
  return v.toFixed(v<10?2:v<100?1:0)+" "+u[i];
 }
 
-// Hourly download/upload of all Internet (WAN) ports together. Missing hours count as zero.
-function wanHours(list:UsageInterface[],hours:number){
+// Download/upload of all Internet (WAN) ports together. A day's range shows hourly
+// buckets; 7 and 30 days show daily buckets, so the bars keep a readable width and
+// cover the whole chart. Missing hours count as zero.
+export function wanHours(list:UsageInterface[],hours:number,now=Date.now()){
  const byHour=new Map<number,{rx:number;tx:number}>();
  for(const i of list)if(i.kind==="wan")for(const p of i.series){const t=Date.parse(p.hour),e=byHour.get(t)??{rx:0,tx:0};e.rx+=p.rx_bytes;e.tx+=p.tx_bytes;byHour.set(t,e)}
- const end=Math.floor(Date.now()/3600000)*3600000,out:{t:number;rx:number;tx:number}[]=[];
- for(let k=hours-1;k>=0;k--){const t=end-k*3600000,e=byHour.get(t);out.push({t,rx:e?.rx??0,tx:e?.tx??0})}
+ const step=hours<=24?1:24;
+ const count=Math.ceil(hours/step);
+ const end=Math.floor(now/3600000)*3600000;
+ const start=end-(hours-1)*3600000;
+ const out:{t:number;rx:number;tx:number}[]=[];
+ for(let i=0;i<count;i++){
+  const from=start+i*step*3600000,to=from+step*3600000;
+  let rx=0,tx=0;
+  for(const [t,v] of byHour)if(t>=from&&t<to){rx+=v.rx;tx+=v.tx}
+  out.push({t:from,rx,tx});
+ }
  return out;
 }
 
-function Chart({data}:{data:{t:number;rx:number;tx:number}[]}){
+function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"day"}){
  const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
- return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Internet traffic per hour" preserveAspectRatio="none" style={{width:"100%",height:140}}>
-  {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{new Date(d.t).toLocaleString()}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
+ return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={"Internet traffic per "+unit} preserveAspectRatio="none" style={{width:"100%",height:140}}>
+  {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{(unit==="day"?new Date(d.t).toLocaleDateString():new Date(d.t).toLocaleString())}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
    <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="var(--primary)"/>
    <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="var(--violet)"/></g>})}
  </svg>;
@@ -75,11 +86,11 @@ export default function Usage({role}:{role:Role}){
     {isAdmin&&<button className="secondary" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per hour. With hardware offload on, counters may read low.</p></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}. With hardware offload on, counters may read low.</p></div>
    <div className="tools" role="group" aria-label="Time range">{ranges.map(r=><button key={r.hours} className={r.hours===hours?"primary":"secondary"} aria-pressed={r.hours===hours} onClick={()=>setHours(r.hours)}>{r.label}</button>)}</div></div>
   {hasWan?<div className="table-card" style={{padding:16}}>
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
-   <Chart data={wan}/>
+   <Chart data={wan} unit={hours<=24?"hour":"day"}/>
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
