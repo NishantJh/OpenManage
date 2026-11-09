@@ -32,13 +32,13 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a-B1c built (interface counters, per-client Wi-Fi bytes, hourly rollups, `GET /api/usage[/clients]`, opt-in, Usage page) | Run B0 on devices; B2, B3 |
-| 6b | UI redesign | all | Idea; mocks in project files `designs/ui-redesign/` | Right after pillar 6; design pass first |
+| 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); slices U0-U13 | On hold; he assigns slices (handover in docs/ui-v2/HANDOVER.md) |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
-**Now (week of 2026-11-02):** debug and validate built features on real devices before new work. The UI v2 pass is built (theme/shell, tabbed Wi-Fi, focused Firmware updates flow, drift review actions); a light theme is deferred.
+**Now (week of 2026-11-02):** debug and validate built features on real devices before new work. The UI v2 pass is built (theme/shell, tabbed Wi-Fi, focused Firmware updates flow, drift review actions); light theme now planned in 6b.
 
 User flow, dependencies between pillars and the target UI menu: see docs/plan-details.md. Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (Nishant, 2026-11-04); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -134,13 +134,13 @@ Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; dec
 
 ## 6b. UI redesign
 
-Nishant, 2026-11-09: unhappy with the current look; wants the aesthetic of two Dribbble dashboards (Salesforce CRM invoice management, HR management dashboard): clean white cards, soft colours, generous spacing, rounded corners, clear type hierarchy, modern sidebar and top bar, soft charts. Supersedes the earlier "UI polish after VLANs" timing; it comes right after pillar 6. Plan: (1) design tokens and shell (sidebar, header, cards, tables, buttons, status chips) in `theme.css`; (2) re-skin pages one by one starting with Home, Devices, Updates, Map; (3) include the Usage page from B1c in the new style; (4) keep the phone layout working (pillar 9 still does the phone-first pass). Starting mocks: project files `designs/ui-redesign/`. No feature removed; light theme question reopens here. Small known nit: Updates plan "Package details" fold-out needs a visible Show/arrow hint.
+Nishant, 2026-11-09: wants the look of two Dribbble dashboards (Salesforce CRM invoice, HR management). Design done 2026-11-09: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md) with HTML mocks (light default + dark toggle, Plus Jakarta Sans, blue actions + one colour per section, token-only colours). Rev 2 builds on his #272/#273, adds a flow audit (scattered settings, picker pages, Wi-Fi rework, raw activity codes), a Settings page, section colours, and homes for future features. Build: Sonnet slices U0 demo fix, U1 tokenize, U2 light + font, U3 UI kit, U4 shell, U5 Settings page, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity/People, U12 Map/editor/modals/login, U13 cleanup + phone. Design merged; implementation ON HOLD until Nishant assigns a slice. Handover: [docs/ui-v2/HANDOVER.md](docs/ui-v2/HANDOVER.md).
 
 ## 7. Central settings (Sections 9, 14)
 
 Manage settings once for all devices. The current per-device editor is "buggy and not useful" (Nishant, 2026-11-03): Opus review first, then rework; ask Nishant what he uses it for before redesigning. Model (scoped shared settings, fleet preview, Adopt/Revert drift, per-device pages, raw UCI editor, best-practice checks) in docs/plan-details.md.
 
-Done: read-only settings view with secrets redacted; batch writes for curated non-secret fields. UI v2 (2026-11-08): `theme.css` visual system and shell, Wi-Fi split into Overview/Roaming/Channels/Guests/Advanced, People separated, Firmware updates focused flow, drift review with Accept / Restore a backup / Edit settings, custom selects, no tab scrollbars. Light theme deferred.
+Done: read-only settings view with secrets redacted; batch writes for curated non-secret fields. UI v2 (2026-11-08): `theme.css` visual system and shell, Wi-Fi split into Overview/Roaming/Channels/Guests/Advanced, People separated, Firmware updates focused flow, drift review with Accept / Restore a backup / Edit settings, custom selects, no tab scrollbars. Light theme: see 6b.
 
 Open:
 
@@ -180,7 +180,6 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 
 - PostgreSQL 18 optional, not scheduled (Dependabot #206 stays open).
 - FreeRADIUS container lab (draft #21) superseded.
-- Light theme (light/dark toggle). Not now: the v2 theme is dark-first; revisit after the Mobile UI pillar.
 
 ## Delivery rules
 
