@@ -67,7 +67,10 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
  const hasUsage=Boolean(usage?.enabled&&wan.some(d=>d.rx>0||d.tx>0));
  const last=history[0];
 
- if(!loading&&devices.length===0)return <div className="home-empty"><span className="ui-tile ui-tile-lg ui-tile-blue"><Router size={26}/></span><h2>Add your first device</h2><p>OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what needs your attention. Adding a device takes one step.</p><Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button></div>;
+ if(!loading&&devices.length===0)return <div>
+  <PageHeader icon={<Router size={22}/>} tone="blue" title={greeting()+", "+username} subtitle="Add your first device to start watching your network." actions={<Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>}/>
+  <div className="home-empty"><span className="ui-tile ui-tile-lg ui-tile-blue"><Router size={26}/></span><h2>Add your first device</h2><p>OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what needs your attention. Adding a device takes one step.</p><Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button></div>
+ </div>;
 
  return <div>
   <PageHeader icon={<Router size={22}/>} tone="blue" title={greeting()+", "+username} subtitle={loading||loadError?"Loading your network.":devices.length+" devices, "+(clientsNow??0)+" Wi-Fi clients."+(issues.length?" "+issues.length+" "+(issues.length===1?"thing needs":"things need")+" you.":" Nothing needs you.")} actions={<>
