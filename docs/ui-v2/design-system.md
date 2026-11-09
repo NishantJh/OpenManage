@@ -17,6 +17,7 @@ Mocks (open in a browser): [home](home.html) · [devices](devices.html) · [devi
 | D6 | **Top bar = search + theme + "Needs you" bell + account menu** (Password, Sign out). | Frees the bar; reference pattern. |
 | D7 | **Each page answers one job; each setting lives in one place** (see section 2). | Flow audit. |
 | D8 | No feature removed; moving is fine. Safety rules unchanged (typed device name, no forced disconnect, SSIDs and passwords never change silently). | Project rules. |
+| D9 | **App Settings lives at `/preferences`.** `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. | F2 keeps those device URLs, so reusing `/settings` for the app page would collide with the device tab and break bookmarks. |
 
 ## 2. Flow audit (demo walk-through of every page, 2026-11-09)
 
@@ -25,7 +26,7 @@ What blocks "anyone can use it":
 | # | Problem today | Fix in v2 |
 |---|---|---|
 | F1 | **Settings are scattered**: check interval on Checks, backup schedule and snapshots on Backups, timezone/NTP and Home Assistant under Wi-Fi > Advanced, device alerts (ntfy/Gotify/Telegram) under Wi-Fi > Guests. | New **Settings** page with tabs: General (timezone, NTP for all devices), Schedules (backups, snapshots, checks), Notifications (alerts and chat destinations), Integrations (Home Assistant). Old places show a one-line link "Change in Settings". |
-| F2 | **Device settings and Backups tabs open with an empty device picker**, duplicating the device page tabs. | Devices section tabs become **Devices · Checks · Addresses**. Settings and Backups live on the device page only. `/settings` and `/backups` open a "Pick a device" card grid (not a dropdown), then go to that device's tab. |
+| F2 | **Device settings and Backups tabs open with an empty device picker**, duplicating the device page tabs. | Devices section tabs become **Devices · Checks · Addresses**. Settings and Backups live on the device page only. `/settings` and `/backups` open a "Pick a device" card grid (not a dropdown), then go to that device's tab. The app-wide Settings page is separate at `/preferences` (D9). |
 | F3 | **Wi-Fi page has no Wi-Fi in its Overview** (shows device counts), and the same "turn on fast roaming" advice appears in three panels (roaming check, learned settings, advisor). Advanced mixes unrelated things. | Wi-Fi rework, section 7. |
 | F4 | **Devices table actions are four unlabeled icons** (check, key, backup, delete) with delete next to them. | Row click opens the device. One labelled "Open" button. Delete moves to the device page ⋯ menu with typed confirm. |
 | F5 | **Activity shows raw codes** (`device.create`, `snapshot.capture`, `{}`, `device d1`). | Plain sentences with names and an icon per kind ("Nishant added **Living room AP**"), grouped by day, filter chips. |
@@ -33,7 +34,7 @@ What blocks "anyone can use it":
 | F7 | **Off switches styled as primary** ("Disable monitoring", "Disable scheduled backups" in the accent colour). | Toggles with a label and state ("Scheduled backups: On"). Primary colour only for the main forward action. |
 | F8 | **Empty states are dead ends** ("No inventory yet", "No router is marked as the DHCP host", "No roles yet"). | Every empty state names the next step and has a button for it ("Read from device", "Mark the DHCP host", "Add a role"). |
 | F9 | **Long paragraphs under every title** and repeated "Nothing is changed". | One line per card. Safety facts move to the confirm step, where they matter. |
-| F10 | **Demo mode crashes** on the device page, Map, Rollouts & software and the device Firmware tab (mock data missing for operations, room calibration and package sources). | U0 fixes the demo data first, so every slice can show before/after screenshots. Demo-only; real API unaffected. |
+| F10 | **Demo mode crashes** on the device page, Map, Rollouts & software and the device Firmware tab (mock data missing for operations, room calibration and package sources). | U0 fixed the demo data (2026-11-09), so every slice can show before/after screenshots. Demo-only; real API unaffected. |
 | F11 | Footer "Early development", Password/Sign out buttons in the bar, page subtitle repeated as card subtitle. | Removed / moved into the account menu. |
 
 Main user journeys, after v2 (each must work in at most 3 clicks from Home):
@@ -100,6 +101,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 - Sidebar 248px white. Each item: 30px tile in its section hue (soft), label, optional count. Active: soft hue background, tile filled with the hue, white icon.
 - Top bar on the canvas: search pill (devices, clients, pages), theme toggle, red bell when Needs you > 0, account pill with menu.
 - Content max 1400px. Breakpoints: ≤1100 KPI 2 columns, 2:1 rows stack; ≤760 existing phone bottom bar, tables become cards.
+- Routes: the app Settings page is `/preferences`; Usage is `/usage`. `/settings` (device picker), `/settings/<id>` (device Settings tab) and `/backups` (device backups) keep their current addresses (D9).
 
 ## 7. Page plan
 
@@ -116,7 +118,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Usage (B1c)** | Range tabs, area chart, per-device table with bars, top clients. |
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
-| **Settings** | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. |
+| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. |
 | **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. |
 
 ## 8. PR slices (Sonnet, in order)
@@ -129,8 +131,8 @@ Each slice: one PR, `npm run build` green, before/after screenshots at 1440 and 
 | U1 | **Tokenize colours** in `styles.css`, `theme.css`, `settings.css`, inline styles; values = today's dark palette. | Screenshots unchanged; hex only in token blocks. |
 | U2 | **Light palette + font + theme toggle.** | Both themes readable; AA spot-checked. |
 | U3 | **UI kit** (section 5) incl. Toggle, DevicePicker, relative time helper. | Kit used by at least one page. |
-| U4 | **Shell**: coloured sidebar, groups, Usage + Settings entries, top bar, PageHeader. | Old URLs work. |
-| U5 | **Settings page** (F1): move schedules, notifications, NTP/timezone, Home Assistant; links left in old places. | Each setting in one place only. |
+| U4 | **Shell**: coloured sidebar, groups, Usage (`/usage`) + Settings (`/preferences`) entries, top bar, PageHeader. | Old URLs work; the `settings` nav key belongs to `/preferences`. |
+| U5 | **Settings page** (F1) at `/preferences`: move schedules, notifications, NTP/timezone, Home Assistant; links left in old places. | Each setting in one place only; `/settings` still picks a device. |
 | U6 | **Home.** | Matches `home.html`. |
 | U7 | **Devices section**: list (F4), Checks, Addresses (F8); `/settings` and `/backups` use DevicePicker (F2). | Matches `devices.html`. |
 | U8 | **Device page.** | Matches `device.html`. |
