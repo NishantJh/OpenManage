@@ -274,3 +274,29 @@
 /* Map: keep the device list inside its own column so the page below stays visible. */
 .fp-devices{max-height:46vh;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
 @media(max-width:760px){.fp-devices{max-height:none;overflow:visible}}
+
+/* U13: focus, phone and dark pass */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 55%,transparent);outline-offset:2px}
+.ui-table-wrap{max-width:100%}
+.ui-chips{flex-wrap:wrap}
+@media(max-width:760px){
+  .ui-home-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .ui-home-split{grid-template-columns:1fr;gap:16px}
+  .ui-home-chart{height:180px}
+  .ui-home-legend>span:last-child{margin-left:0}
+  .ui-device-header{padding:16px;gap:12px}
+  .ui-device-name h1{font-size:21px}
+  .ui-device-title{flex-basis:calc(100% - 60px)}
+  .ui-page-actions{width:100%}
+  .ui-page-actions .ui-btn{flex:1 1 auto}
+  .ui-card-actions{width:100%}
+  .ui-card-actions .ui-btn{flex:1 1 auto}
+  .ui-device-links{grid-template-columns:1fr}
+  .ui-facts>div{flex-direction:column;gap:3px}
+  .ui-facts dd{text-align:left}
+  .guest-network{margin:12px 12px 0;padding:14px}
+  .guest-wifi-qr > label,.guest-wifi-qr > small,.guest-wifi-qr > .notice,.guest-wifi-qr > .error{margin-left:12px;margin-right:12px}
+  .guest-pass-preview{margin:14px 12px 0;padding:12px}
+  .ui-feed-groups{gap:18px}
+  .ui-table th,.ui-table td{padding:10px 12px}
+}
