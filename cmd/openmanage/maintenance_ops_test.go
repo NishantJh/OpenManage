@@ -44,6 +44,39 @@ func TestCheckMaintenanceRequest(t *testing.T) {
 	}
 }
 
+func TestMaintenanceOpsFollowRunningServices(t *testing.T) {
+	services := parseMaintenanceServices("svc firewall up\nsvc wifi up\n")
+	names := map[string]bool{}
+	for _, m := range maintenanceOpsFor("operator", services) {
+		names[m.Name] = true
+	}
+	if names["restart_dnsmasq"] {
+		t.Fatal("an access point without dnsmasq must not offer a DHCP/DNS restart")
+	}
+	for _, want := range []string{"reload_firewall", "restart_wifi"} {
+		if !names[want] {
+			t.Fatalf("missing %s for an operator", want)
+		}
+	}
+	if names["reboot"] {
+		t.Fatal("reboot is administrator-only")
+	}
+	services = parseMaintenanceServices("svc dnsmasq up\nsvc firewall up\n")
+	names = map[string]bool{}
+	for _, m := range maintenanceOpsFor("admin", services) {
+		names[m.Name] = true
+	}
+	if !names["restart_dnsmasq"] {
+		t.Fatal("dnsmasq should be offered when it is running")
+	}
+	if names["restart_wifi"] {
+		t.Fatal("wifi must not be offered when no radio service is running")
+	}
+	if !names["reboot"] {
+		t.Fatal("reboot should be offered to administrators")
+	}
+}
+
 func TestMaintenanceOpRunsFixedCommand(t *testing.T) {
 	m, _ := findMaintenanceOp("reload_firewall")
 	s := testSession(t, context.Background(), map[string]fakeCommand{m.op.command: {output: ""}})

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,7 @@ type maintenanceOp struct {
 	NeedsName   bool   `json:"needs_name"` // reboot: type the device name to confirm
 	DropsLink   bool   `json:"-"`          // may close the SSH link itself; a dropped link counts as sent
 	Admin       bool   `json:"-"`          // admin only; otherwise admin and operator
+	Service     string `json:"-"`          // empty means always available; otherwise the service must be running
 	op          operation
 }
 
@@ -35,18 +37,84 @@ func maintenanceOperation(name, label, command string) operation {
 }
 
 var maintenanceOps = []maintenanceOp{
-	{Name: "restart_dnsmasq", Label: "Restart DHCP and DNS",
+	{Name: "restart_dnsmasq", Label: "Restart DHCP and DNS", Service: "dnsmasq",
 		Description: "Restarts dnsmasq. DHCP and DNS pause for a few seconds; Wi-Fi clients stay connected.",
 		op:          maintenanceOperation("restart_dnsmasq", "Restart DHCP and DNS", "/etc/init.d/dnsmasq restart")},
-	{Name: "reload_firewall", Label: "Reload firewall", Disruptive: true,
+	{Name: "reload_firewall", Label: "Reload firewall", Disruptive: true, Service: "firewall",
 		Description: "Re-applies the firewall rules. Open connections may reset briefly, including this one.",
 		op:          maintenanceOperation("reload_firewall", "Reload firewall", "/etc/init.d/firewall reload")},
-	{Name: "restart_wifi", Label: "Restart Wi-Fi", Disruptive: true, DropsLink: true,
+	{Name: "restart_wifi", Label: "Restart Wi-Fi", Disruptive: true, DropsLink: true, Service: "wifi",
 		Description: "Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",
 		op:          maintenanceOperation("restart_wifi", "Restart Wi-Fi", "wifi reload")},
 	{Name: "reboot", Label: "Reboot device", Disruptive: true, NeedsName: true, Admin: true, DropsLink: true,
 		Description: "Restarts the device. It is offline for a minute or two and all clients disconnect.",
 		op:          maintenanceOperation("reboot", "Reboot device", "(sleep 2; reboot) >/dev/null 2>&1 &")},
+}
+
+// maintenanceServiceOperation is one fixed, read-only probe. It reports only services
+// that are actually enabled and running, so a device without DHCP/DNS does not offer
+// a restart button for a service it does not run.
+var maintenanceServiceOperation = withTimeout(healthDetailTimeout, readOperation("maintenance_services", "Running services",
+	`for s in dnsmasq; do [ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && /etc/init.d/$s running && echo "svc $s up"; done; `+
+		`[ -x /etc/init.d/firewall ] && /etc/init.d/firewall enabled && echo "svc firewall up"; `+
+		`if grep -q '^config wifi-device' /etc/config/wireless 2>/dev/null; then `+
+		`if pidof hostapd >/dev/null 2>&1 || pidof wpad >/dev/null 2>&1; then echo "svc wifi up"; fi; fi; true`))
+
+func parseMaintenanceServices(out string) map[string]bool {
+	services := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && f[0] == "svc" && f[2] == "up" {
+			services[f[1]] = true
+		}
+	}
+	return services
+}
+
+func maintenanceOpsFor(role string, services map[string]bool) []maintenanceOp {
+	out := []maintenanceOp{}
+	for _, m := range maintenanceOps {
+		if m.Admin && role != "admin" {
+			continue
+		}
+		if m.Service != "" && !services[m.Service] {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func (a *app) listDeviceMaintenanceOps(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.PathValue("id")
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
+	defer cancel()
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "could not read the device services over SSH")
+		return
+	}
+	defer session.Close()
+	res := session.run(maintenanceServiceOperation)
+	if res.Status != "ok" {
+		writeError(w, http.StatusBadGateway, "could not read the device services")
+		return
+	}
+	writeJSON(w, http.StatusOK, maintenanceOpsFor(user.Role, parseMaintenanceServices(res.Output)))
 }
 
 func findMaintenanceOp(name string) (maintenanceOp, bool) {
