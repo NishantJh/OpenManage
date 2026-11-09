@@ -1,3 +1,4 @@
+import { timeAgo } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAuto, IpamAutoChange, IpamAutoRule, Role } from "../types";
@@ -6,7 +7,6 @@ const ruleLabel:Record<string,string>={reservation:"Added a reservation",pool_ex
 const statusLabel:Record<string,string>={confirming:"Checking",waiting:"Waiting for you",applying:"Applying",applied:"Applied",rolled_back:"Rolled back",failed:"Failed",undoing:"Undoing",undone:"Undone"};
 const ackText="I understand this can move a connected device to a new address when it renews";
 
-function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
 
 function RuleCard({rule,destinations,isAdmin,dailyCap,onSaved}:{rule:IpamAutoRule;destinations:ChatDestination[];isAdmin:boolean;dailyCap:number;onSaved:()=>void}){
  const [enabled,setEnabled]=useState(rule.enabled),[action,setAction]=useState(rule.action),[dest,setDest]=useState(rule.notify_destination_id??""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
@@ -65,7 +65,7 @@ function ChangeRow({c,isAdmin,onDone}:{c:IpamAutoChange;isAdmin:boolean;onDone:(
   <td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td>
   <td>{ruleLabel[c.rule]??c.rule}</td>
   <td><b>{statusLabel[c.status]??c.status}</b><small>{c.detail}</small></td>
-  <td title={new Date(c.created_at).toLocaleString()}>{ago(c.created_at)}</td>
+  <td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td>
   {isAdmin&&<td>
    {c.can_undo&&<button className="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</button>}
    {c.can_rearm&&<button className="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</button>}

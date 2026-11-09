@@ -1,9 +1,9 @@
+import { timeAgo } from "./ui";
 import type { ReactNode } from "react";
 import { Antenna, Router, Wifi, WifiOff, GitCompareArrows, TriangleAlert, CircleCheck, ChevronRight, Plus, Eye, Stethoscope, History, Activity } from "lucide-react";
 import { navigate } from "../nav";
 import type { AuditEvent, Device, MonitoringCheck } from "../types";
 
-function ago(iso:string){const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);return s<60?"just now":s<3600?Math.floor(s/60)+" min ago":s<86400?Math.floor(s/3600)+" h ago":Math.floor(s/86400)+" d ago"}
 const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
 const statusTone:Record<Device["status"],string>={online:"ok",offline:"bad",degraded:"warn",unknown:"muted"};
 
@@ -20,7 +20,7 @@ export default function Home({devices,monitoring,history,audit,loading,loadError
  const changed=devices.filter(d=>d.config_drift).length;
  const issues:Issue[]=devices.flatMap(d=>{
   const out:Issue[]=[];
-  if(d.status==="offline")out.push({id:d.id+"o",tone:"bad",icon:<WifiOff size={20}/>,title:d.name+" is offline",detail:d.last_seen_at?"Last seen "+ago(d.last_seen_at):"It has not been reached yet",action:<Action to="/devices" icon={<Stethoscope size={16}/>}>Check device</Action>});
+  if(d.status==="offline")out.push({id:d.id+"o",tone:"bad",icon:<WifiOff size={20}/>,title:d.name+" is offline",detail:d.last_seen_at?"Last seen "+timeAgo(d.last_seen_at):"It has not been reached yet",action:<Action to="/devices" icon={<Stethoscope size={16}/>}>Check device</Action>});
   else if(d.status==="degraded")out.push({id:d.id+"g",tone:"warn",icon:<TriangleAlert size={20}/>,title:d.name+" is responding slowly or partly",detail:"Run a check to see which test failed",action:<Action to="/devices" icon={<Stethoscope size={16}/>}>Check device</Action>});
   if(d.config_drift)out.push({id:d.id+"d",tone:"warn",icon:<GitCompareArrows size={20}/>,title:d.name+" changed outside OpenManage",detail:"Its settings differ from the last saved snapshot",action:<button className="primary" onClick={()=>onReviewChanges(d)}><Eye size={16}/> Review changes</button>});
   return out});
@@ -46,12 +46,12 @@ export default function Home({devices,monitoring,history,audit,loading,loadError
   <div className="home-pair">
    <section className="home-card" aria-label="Checks">
     <h3><Activity size={18}/> Checks</h3>
-    <p className="home-muted">{monitoring?"Automatic checks are on.":"Automatic checks are off."} {last?<>Last check: <b>{last.device_name}</b> was {last.status} {ago(last.finished_at)}.</>:"No checks recorded yet."}</p>
+    <p className="home-muted">{monitoring?"Automatic checks are on.":"Automatic checks are off."} {last?<>Last check: <b>{last.device_name}</b> was {last.status} {timeAgo(last.finished_at)}.</>:"No checks recorded yet."}</p>
     <Action to="/monitoring" icon={<Activity size={16}/>}>{monitoring?"See history":"Set up checks"}</Action>
    </section>
    <section className="home-card" aria-label="Recent activity">
     <h3><History size={18}/> Recent activity</h3>
-    {audit.length===0?<p className="home-muted">Nothing to show yet.</p>:<ul>{audit.slice(0,4).map(e=><li key={e.id}><code>{e.action}</code> by {e.username} · {ago(e.created_at)}</li>)}</ul>}
+    {audit.length===0?<p className="home-muted">Nothing to show yet.</p>:<ul>{audit.slice(0,4).map(e=><li key={e.id}><code>{e.action}</code> by {e.username} · {timeAgo(e.created_at)}</li>)}</ul>}
     <Action to="/activity" icon={<History size={16}/>}>Full history</Action>
    </section>
   </div>
