@@ -85,6 +85,8 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 
 ## 8. VLANs
 
+Full design: [vlan-design.md](vlan-design.md).
+
 - V1 topology discovery (read-only): LLDP via opt-in `lldpd`, hints from leases, ARP and MAC vendor, manual marks for unmanaged switches. Shows router to switch port to AP.
 - V2 VLAN plan: user defines a VLAN (for example IoT 20); OpenManage shows what each device needs, including per-port switch instructions ("port 3: VLAN 1 untagged, VLAN 20 tagged"). It does not configure switches.
 - V3 tagged-path test: temporary unused test VLAN between router and each AP, with rollback.
