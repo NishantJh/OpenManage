@@ -82,7 +82,7 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 
 - [ ] **V1 Discovery (read-only).** Per device: version, DSA/swconfig/bridge, ports and link state, existing VLANs and networks, wireless backhaul. Router `bridge fdb` shows which port each AP's MAC is behind (no package needed). Manual mark for switches in between (unmanaged / managed, model). Optional opt-in `lldpd` later.
 - [ ] **V2 Plan (read-only).** Presets, id and subnet suggestion with IPAM clash check, per-device UCI diff, per-switch instructions, blockers list. Nothing written.
-- [ ] **V3 Path test.** Temporary test VLAN (id 4000, link-local addresses) on router and one AP, ping across, remove. Both sides use 60 s rollback, so a stuck test cleans itself up.
+- [ ] **V3 Path test.** Uses the chosen VLAN id itself (so switch settings from V2 are what get tested), before it carries any network: temporary tagged device with link-local addresses on router and one AP, ping across, remove. Both sides use 60 s rollback, so a stuck test cleans itself up.
 - [ ] **V4 Router apply.** Router-only scenario end to end: `bridge-vlan` (VLAN 1 untagged unchanged, new VLAN tagged on AP ports), interface, DHCP, firewall zone from preset, optional new SSID on the router. Undo removes it all.
 - [ ] **V5 AP apply.** Tagged uplink, bridge interface (proto none), new SSID mapped to it. One AP at a time via the runs engine. Needs S4 for the passphrase. Unblocks guest E4 on APs.
 - [ ] **V6 Access ports (opt-in).** Set a chosen free port to VLAN-only untagged. Refused on management and uplink ports.
