@@ -1457,3 +1457,6 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
 .section-tabs a.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
 .section-tabs button { border: 0; border-bottom: 0; margin: 0; border-radius: 8px; height: 32px; padding: 0 12px; color: var(--muted); font: 600 var(--fs-label) var(--font); }
 .section-tabs button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+
+.support-license { display: block; margin-top: 8px; color: var(--muted); font-size: 11px; text-decoration: underline; }
+.support-license:hover { color: var(--primary); }
