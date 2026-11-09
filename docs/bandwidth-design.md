@@ -69,7 +69,10 @@ Tested so far: the script against stubbed `ubus`/`uci`/`nlbw` (deltas and share 
 
 | Device / OpenWrt | Offload | WAN bytes | Attributed % |
 |---|---|---|---|
-| (pending) | | | |
+| NanoPi R5S main router, 25.12.6 (run 1, 2026-11-09) | off (sw 0, hw 0) | pppoe-wan figure invalid (probe bug, fixed); physical WAN eth0 rx+tx = 316 MB | nlbwmon 261.6 MB, about 83% of eth0 (includes PPPoE overhead and router's own traffic; rerun for exact) |
+| main router, offload on | on | pending | pending |
+| AX23 | | pending | pending |
+| 24.10 lab | | pending | pending |
 
 ## Decisions (Nishant, 2026-11-05)
 

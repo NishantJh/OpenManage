@@ -31,7 +31,7 @@ if [ -z "$wan" ]; then
   wan=""
 fi
 
-devs="$wan $(ls /sys/class/net 2>/dev/null)"
+devs="$wan $(ls /sys/class/net 2>/dev/null | grep -vx "${wan:-.}")"
 snap() { for d in $devs; do printf '%s %s %s\n' "$d" "$(dev_stat "$d" rx_bytes)" "$(dev_stat "$d" tx_bytes)"; done; }
 
 nlbw_total() { # sum rx+tx bytes over all rows, by column name
