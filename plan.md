@@ -30,7 +30,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 1 | Device management | 0-4, 6 | Done, except listed items | Real-device check |
 | 2 | Firmware updates | 5 | Single-device path and rollout built | AX23 flash done 2026-11-05; next: LuCI-after-flash fix, recovery drill, rollout |
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
-| 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
+| 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built (R9 #231) | Real-AP checks (R1-R9) |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a-B1c built (interface counters, per-client Wi-Fi bytes, hourly rollups, `GET /api/usage[/clients]`, opt-in, Usage page) | Run B0 on devices; B2, B3 |
 | 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); U0-U4 done 2026-11-09 (demo data, tokens, light/font/toggle, kit, shell); slices U5-U13 | Nishant assigns the next slice (handover in docs/ui-v2/HANDOVER.md) |
@@ -110,7 +110,7 @@ Open:
 - [ ] Validate on real APs (hostapd `get_clients`, usteer, real roam, R1/R1b, R4 with real HA). Configurable roam-history retention built (`roam_history_days`, 1-365, default 30; migration 051; Floor plan tracking panel).
 - [x] R6: per-room calibration (fingerprints, k-nearest rooms) and manual room pin for the not-connected dot; built, not yet checked on real APs (2026-11-05).
 - [x] R7: Home Assistant placement hints: opt-in, read-only HA WebSocket API, sealed token; HA devices with an area and a matching Wi-Fi MAC become anchor fingerprints (2026-11-05, [docs](docs/home-assistant.md)). Built, not checked against real HA or APs. Zigbee presence hints not built.
-- [ ] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe. Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). AX23 25.12.6/apk (2026-11-08): real `iw` and survey parsing works; AP1, AP2 and the AX23 correctly chose to stay (AX23 channel 48, congestion 19.1 vs best other 14.8, not enough gain); AP3 was waiting to confirm channel 157. Still open: observe one applied change with the 60 s rollback and clients rejoining, then a revert.
+- [x] R9: optional hourly auto channel by congestion for 5/6 GHz, off by default, fleet-coordinated, hysteresis, DFS-safe (#231 merged 2026-11-05). Design: [docs/auto-channel-design.md](docs/auto-channel-design.md). Built: planner, `iw` parsers, hourly scheduler, API, revert, and the Auto channel panel on Configuration (confirm box with the drop warning). AX23 25.12.6/apk (2026-11-08): real `iw` and survey parsing works; AP1, AP2 and the AX23 correctly chose to stay (AX23 channel 48, congestion 19.1 vs best other 14.8, not enough gain); AP3 was waiting to confirm channel 157. Still open: observe one applied change with the 60 s rollback and clients rejoining, then a revert.
 - [x] R8: learned roaming settings: waits for enough data, suggests the R1 profile with evidence, before/after comparison. Advice only, no migration. Built; not yet checked on real APs. usteer thresholds and TX power not suggested yet. Details: [docs/roaming-learned.md](docs/roaming-learned.md).
 - [ ] R1b for apk (25.x).
 
