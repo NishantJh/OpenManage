@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { PackageSearch, RefreshCw } from "lucide-react";
+import { Download, PackageSearch, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
+import { Card, Stepper } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 
@@ -31,7 +32,12 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  const [stock,setStock]=useState<FirmwareStockDiff|null>(null),[stockError,setStockError]=useState("");
  useEffect(()=>{setStock(null);setStockError("");if(view!=="advanced"||!inventory||!canRead||!settings?.build_server_enabled)return;const id=deviceId,invID=inventory.id;let live=true;apiJSON<FirmwareStockDiff>("/api/devices/"+id+"/firmware-stock-diff","GET",undefined,"Could not compare with the official image").then(d=>{if(live&&current.current===id&&d.inventory_id===invID)setStock(d)}).catch(e=>{if(live&&current.current===id)setStockError(e instanceof Error?e.message:"Could not compare with the official image")});return()=>{live=false}},[view,inventory?.id,deviceId,settings?.build_server_enabled,canRead]);
  const added=new Set(stock?.added??[]);
- return <div className="device-firmware">{view==="update"&&<div className="firmware-flow" aria-label="Firmware update steps"><span className="firmware-step"><b>1</b> Choose device and release</span><span className="firmware-step"><b>2</b> Review the plan</span><span className="firmware-step"><b>3</b> Prepare the image</span><span className="firmware-step"><b>4</b> Confirm and flash</span></div>}<div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>{canRead&&<button className="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</button>}</div></div>
+ return <div className="device-firmware">{view==="update"&&<Card icon={<Download size={16}/>} tone="orange" title="Update one device" subtitle="Nothing installs until you review the plan and type the device name." className="firmware-stepper-card"><Stepper steps={[
+  {label:"Choose device and release",state:deviceId?"done":"current"},
+  {label:"Review the plan",state:deviceId?"current":"next"},
+  {label:"Prepare the image",state:"next"},
+  {label:"Confirm and flash",state:"next"},
+ ]}/></Card>}<div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>{canRead&&<button className="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</button>}</div></div>
  {message&&<div className={message.tone+" backup-message"}>{message.text}</div>}
  {view==="advanced"&&device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
  {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>

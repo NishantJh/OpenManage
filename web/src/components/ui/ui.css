@@ -240,3 +240,7 @@
 .ui-signal{display:flex;align-items:center;gap:8px;min-width:110px}
 .ui-signal .ui-bar-strip{width:48px;height:18px}
 @media(max-width:760px){.ui-device-header{align-items:flex-start;flex-wrap:wrap}.ui-page-actions{width:100%}}
+
+/* Firmware updates (U9) */
+.firmware-stepper-card{margin-bottom:20px}
+.firmware-stepper-card .ui-steps{margin:2px 0}
