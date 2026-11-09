@@ -17,8 +17,8 @@ const { chromium } = createRequire(process.cwd() + "/")("playwright");
 const pages = [
   { section: "Home", label: "Home", path: "/", h1: /Good (morning|afternoon|evening), /, has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
   { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
-  { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
-  { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
