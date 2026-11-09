@@ -24,7 +24,6 @@ import (
 const (
 	usageEvery         = 5 * time.Minute
 	usageMaxInterfaces = 64
-	usageMaxDevices    = 1000 // far above a home or small-office fleet
 	// usageBatchLimit caps the polls started per scheduler pass, so unreachable devices (up to
 	// ~20 s each, three at a time) cannot hold the monitoring lock for long. Devices wait in
 	// order of their last poll, so every one is reached.
@@ -132,7 +131,7 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
 		JOIN device_credentials dc ON dc.device_id=d.id
-		ORDER BY d.created_at LIMIT $1`, usageMaxDevices)
+		ORDER BY d.created_at`)
 	cancel()
 	if err != nil {
 		log.Printf("usage schedule query failed")
