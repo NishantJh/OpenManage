@@ -14,7 +14,7 @@ export default function DeviceRoleCard({device,onChanged}:{device:Device;onChang
    <button type="button" role="switch" aria-checked={dhcp} aria-label="DHCP host" className={"fp-switch"+(dhcp?" on":"")} disabled={busy} onClick={()=>void save({dhcp_host:!dhcp})}><span/></button>
    <span style={{fontSize:11}}>DHCP host</span>
   </div>
-  <p style={{fontSize:10,color:"#83899a",margin:"8px 0 0"}}>Mark the device that runs DHCP so its lease file names devices on the floor plan. Other devices' lease files are ignored. Devices without a DHCP host are named by reverse DNS when possible.</p>
+  <p style={{fontSize:10,color:"var(--gray-95)",margin:"8px 0 0"}}>Mark the device that runs DHCP so its lease file names devices on the floor plan. Other devices' lease files are ignored. Devices without a DHCP host are named by reverse DNS when possible.</p>
   {error&&<p className="health-error">{error}</p>}
  </div>;
 }
