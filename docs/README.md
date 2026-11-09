@@ -41,3 +41,4 @@ For contributors and maintainers.
 - [AGENTS.md](../AGENTS.md): workflow, project constraints and the rules for coding agents and contributors.
 - [CODEQUALITY.md](../CODEQUALITY.md): the code quality standard.
 - [plan.md](../plan.md): the roadmap, the current priority and the status of each section.
+- [UI v2 design system](ui-v2/design-system.md): tokens, components, page plan and build slices for the light redesign, with HTML mocks.

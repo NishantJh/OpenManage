@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Devices - OpenManage v2 mock</title><link rel="stylesheet" href="mock.css"></head>
+<body data-on="devices"><div id="page">
+<div class="ph"><div class="ph-l"><span class="ph-ic" style="background:var(--c-devices);color:var(--c-devices)"><i data-i="router" data-s="24" style="color:#fff"></i></span><div><h1>Devices</h1><p>Every OpenWrt device OpenManage looks after.</p></div></div>
+ <div class="actions"><span class="btn"><i data-i="hard-drive-download" data-s="16"></i>Back up all</span><span class="btn primary"><i data-i="plus" data-s="16"></i>Add device</span></div></div>
+
+<div class="tabs" style="margin-bottom:20px"><a class="on"><i data-i="router" data-s="16"></i>Devices</a><a><i data-i="activity" data-s="16"></i>Checks</a><a><i data-i="network" data-s="16"></i>Addresses</a></div>
+<div class="grid g4" style="margin-bottom:20px">
+ <div class="card kpi" style="flex-direction:row;align-items:center"><span class="tile t-blue"><i data-i="router"></i></span><div><div class="kpi-label">Total</div><div class="kpi-val num" style="font-size:24px">4</div></div></div>
+ <div class="card kpi" style="flex-direction:row;align-items:center"><span class="tile t-green"><i data-i="circle-check"></i></span><div><div class="kpi-label">Online</div><div class="kpi-val num" style="font-size:24px">3</div></div></div>
+ <div class="card kpi" style="flex-direction:row;align-items:center"><span class="tile t-amber"><i data-i="git-compare"></i></span><div><div class="kpi-label">Changed outside</div><div class="kpi-val num" style="font-size:24px">1</div></div></div>
+ <div class="card kpi" style="flex-direction:row;align-items:center"><span class="tile t-orange"><i data-i="download"></i></span><div><div class="kpi-label">Firmware update</div><div class="kpi-val num" style="font-size:24px">1</div></div></div>
+</div>
+
+<div class="card">
+ <div class="card-h" style="padding-bottom:16px;border-bottom:1px solid var(--line)">
+  <div class="chips"><span class="chip on">All <span class="n">4</span></span><span class="chip">Online <span class="n">3</span></span><span class="chip">Offline <span class="n">1</span></span><span class="chip">Needs you <span class="n">2</span></span></div>
+  <div class="actions"><div class="search" style="width:260px;height:38px;border-radius:10px"><i data-i="search" data-s="16"></i>Search by name, model, IP</div><span class="btn"><i data-i="list-filter" data-s="16"></i>Role</span></div></div>
+ <table><thead><tr><th><input type="checkbox"></th><th>Device</th><th>Role</th><th>Status</th><th>IP address</th><th>Clients</th><th>Firmware</th><th>Last backup</th><th></th></tr></thead><tbody>
+  <tr><td><input type="checkbox"></td><td><div class="who"><span class="dev-ic t-blue"><i data-i="router"></i></span><span><b>Main router</b><small>GL.iNet GL-MT6000</small></span></div></td><td><span class="pill p-info">Main router</span></td><td><span class="pill p-ok"><i></i>Online</span></td><td class="mono">192.168.1.1</td><td class="num">4</td><td class="mono">24.10.4</td><td class="muted">Today 09:10</td><td><span class="btn sm">Open <i data-i="chevron-right" data-s="14"></i></span></td></tr>
+  <tr><td><input type="checkbox"></td><td><div class="who"><span class="dev-ic t-violet"><i data-i="wifi"></i></span><span><b>Living room AP</b><small>TP-Link Archer AX23</small></span></div></td><td><span class="pill p-violet">Access point</span></td><td><span class="pill p-ok"><i></i>Online</span></td><td class="mono">192.168.1.3</td><td class="num">14</td><td class="mono">24.10.4</td><td class="muted">Today 09:10</td><td><span class="btn sm">Open <i data-i="chevron-right" data-s="14"></i></span></td></tr>
+  <tr><td><input type="checkbox"></td><td><div class="who"><span class="dev-ic t-violet"><i data-i="wifi"></i></span><span><b>Upstairs AP</b><small>TP-Link Archer AX23</small></span></div></td><td><span class="pill p-violet">Access point</span></td><td><span class="pill p-warn"><i></i>Changed</span></td><td class="mono">192.168.1.4</td><td class="num">9</td><td><span class="mono">24.10.2</span> <span class="pill" style="margin-left:6px;color:#c4320a;background:var(--orange-soft)">Update</span></td><td class="muted">Yesterday</td><td><span class="btn sm">Open <i data-i="chevron-right" data-s="14"></i></span></td></tr>
+  <tr><td><input type="checkbox"></td><td><div class="who"><span class="dev-ic t-red"><i data-i="wifi-off"></i></span><span><b>Garage AP</b><small>Netgear WAX206</small></span></div></td><td><span class="pill p-violet">Access point</span></td><td><span class="pill p-bad"><i></i>Offline 3 h</span></td><td class="mono">192.168.1.5</td><td class="num muted">—</td><td class="mono">23.05.5</td><td class="muted">3 days ago</td><td><span class="btn sm">Open <i data-i="chevron-right" data-s="14"></i></span></td></tr>
+ </tbody></table>
+ <div class="tfoot"><span>Showing 4 of 4 devices</span><div class="pager"><span>‹</span><span class="on">1</span><span><i data-i="chevron-right" data-s="14"></i></span></div></div>
+</div>
+</div><script src="shell.js"></script><script src="icons.js"></script></body></html>
