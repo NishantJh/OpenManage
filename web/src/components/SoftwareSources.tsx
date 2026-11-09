@@ -38,7 +38,7 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
  const pending=sources.filter(s=>s.status==="pending"&&s.id!==review?.id),confirmed=sources.filter(s=>s.status==="confirmed");
  const fitting=reinstalls.filter(r=>r.source_id!=null),lastBatch=batches[0];
  const reinstallAll=()=>device&&void run(async()=>{await apiJSON("/api/devices/"+device.id+"/package-reinstall-batches","POST",{source_ids:fitting.map(r=>r.source_id),confirm_name:typedName,acknowledge_scripts:scriptsOk},"Could not start the reinstall");setAll(false);setTypedName("");setScriptsOk(false);await loadDevice()},"Could not start the reinstall");
- return <div className="package-sources"><div className="section-head"><div><h2>Extra packages</h2><p>Packages that are not in the official feeds, such as LuCI themes. Nothing is installed until an administrator confirms the file and types the device name.</p></div></div>
+ return <div className="package-sources"><p className="muted">Packages that are not in the official feeds, such as LuCI themes. Nothing is installed until an administrator confirms the file and types the device name.</p>
  {error&&<div className="error backup-message">{error}</div>}{notice&&<div className="notice backup-message">{notice}</div>}
  {admin&&<div className="table-card"><div className="table-meta"><span>● &nbsp; Add a package</span><span>.ipk or .apk, up to 32 MiB</span></div><div className="upgrade-body">
   <div className="snapshot-controls"><input ref={file} type="file" accept=".ipk,.apk" aria-label="Package file"/><button className="secondary" disabled={busy} onClick={upload}><PackagePlus size={15}/> Upload</button></div>

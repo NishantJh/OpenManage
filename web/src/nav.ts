@@ -11,7 +11,9 @@ export const pages=[
  {path:"/preferences",key:"settings",label:"Settings"},
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Firmware updates"},
- {path:"/firmware/advanced",key:"firmwareAdvanced",label:"Rollouts & software"},
+ {path:"/firmware/rollouts",key:"firmwareRollouts",label:"Rollouts"},
+ {path:"/firmware/software",key:"firmwareSoftware",label:"Software"},
+ {path:"/firmware/packages",key:"firmwarePackages",label:"Extra packages"},
  {path:"/configuration",key:"configuration",label:"Wi-Fi"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
@@ -27,7 +29,7 @@ export const sections:{key:SectionKey;label:string;group:SectionGroup;pages:Page
  {key:"devices",label:"Devices",group:"overview",pages:["devices","deviceSettings","backups","monitoring","ipam","device"],tabs:["devices","monitoring","ipam"]},
  {key:"map",label:"Map",group:"overview",pages:["floorplan"]},
  {key:"usage",label:"Usage",group:"overview",pages:["usage"]},
- {key:"updates",label:"Firmware updates",group:"manage",pages:["firmware","firmwareAdvanced"]},
+ {key:"updates",label:"Firmware updates",group:"manage",pages:["firmware","firmwareRollouts","firmwareSoftware","firmwarePackages"]},
  {key:"wifi",label:"Wi-Fi",group:"manage",pages:["configuration"]},
  {key:"people",label:"People",group:"manage",pages:["people"]},
  {key:"activity",label:"Activity",group:"manage",pages:["activity"]},
@@ -39,6 +41,7 @@ export function pathOf(page:PageKey){return pages.find(p=>p.key===page)!.path}
 function currentPage():PageKey{
  if(window.location.pathname.replace(/\/+$/,"")==="/access")return "activity"; // old address of the audit log
  if(window.location.pathname.startsWith("/settings/"))return "deviceSettings";
+ if(window.location.pathname.replace(/\/+$/,"")==="/firmware/advanced")return "firmwareSoftware"; // old combined page
  if(window.location.pathname.startsWith("/devices/"))return "device";
  const p=window.location.pathname.replace(/\/+$/,"")||"/";
  return pages.find(x=>x.path===p)?.key??"overview";
