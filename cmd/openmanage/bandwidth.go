@@ -304,13 +304,6 @@ type usageOverview struct {
 	DeviceID              string                `json:"device_id,omitempty"`
 }
 
-func usageDeviceWhere(alias, deviceID string) (string, []any) {
-	if deviceID == "" {
-		return "", nil
-	}
-	return " AND " + alias + ".device_id=$2", []any{deviceID}
-}
-
 // usageOverview serves GET /api/usage?range=24h|7d|30d[&device=<uuid>]. Totals are for
 // operators and administrators; per-client rows only exist when client tracking is on.
 func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
@@ -347,21 +340,18 @@ func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The first and latest sample overall, so the UI can say "collecting since".
-	args := []any{}
-	where := ""
+	var deviceArg any
 	if deviceID != "" {
-		where = " WHERE device_id=$1"
-		args = append(args, deviceID)
+		deviceArg = deviceID
 	}
-	_ = a.db.QueryRow(r.Context(), `SELECT MIN(ts), MAX(ts), COUNT(*) FROM usage_samples`+where, args...).
+	_ = a.db.QueryRow(r.Context(), `SELECT MIN(ts), MAX(ts), COUNT(*) FROM usage_samples
+		WHERE ($1::uuid IS NULL OR device_id=$1)`, deviceArg).
 		Scan(&out.CollectingSince, &out.LastSampleAt, &out.Samples)
 
-	seriesWhere, seriesArgs := usageDeviceWhere("usage_hourly", deviceID)
-	hWhere, hArgs := usageDeviceWhere("h", deviceID)
 	rows, err := a.db.Query(r.Context(), `SELECT hour, SUM(rx_bytes), SUM(tx_bytes)
-		FROM usage_hourly WHERE hour >= NOW() - $1::interval`+seriesWhere+`
-		GROUP BY hour ORDER BY hour LIMIT $`+strconv.Itoa(len(seriesArgs)+2),
-		append([]any{interval}, append(seriesArgs, usageMaxSeries)...)...)
+		FROM usage_hourly
+		WHERE hour >= NOW() - $1::interval AND ($2::uuid IS NULL OR usage_hourly.device_id=$2)
+		GROUP BY hour ORDER BY hour LIMIT $3`, interval, deviceArg, usageMaxSeries)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load usage")
 		return
@@ -382,17 +372,18 @@ func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := a.db.QueryRow(r.Context(), `SELECT COALESCE(SUM(rx_bytes),0), COALESCE(SUM(tx_bytes),0)
-		FROM usage_hourly WHERE hour >= NOW() - $1::interval`+seriesWhere, append([]any{interval}, seriesArgs...)...).
-		Scan(&out.Totals.RXBytes, &out.Totals.TXBytes); err != nil {
+		FROM usage_hourly
+		WHERE hour >= NOW() - $1::interval AND ($2::uuid IS NULL OR usage_hourly.device_id=$2)`,
+		interval, deviceArg).Scan(&out.Totals.RXBytes, &out.Totals.TXBytes); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read usage totals")
 		return
 	}
 
 	rows, err = a.db.Query(r.Context(), `SELECT h.device_id::text, d.name, SUM(h.rx_bytes), SUM(h.tx_bytes)
 		FROM usage_hourly h JOIN devices d ON d.id=h.device_id
-		WHERE h.hour >= NOW() - $1::interval`+hWhere+`
+		WHERE h.hour >= NOW() - $1::interval AND ($2::uuid IS NULL OR h.device_id=$2)
 		GROUP BY h.device_id, d.name ORDER BY SUM(h.rx_bytes+h.tx_bytes) DESC LIMIT 8`,
-		append([]any{interval}, hArgs...)...)
+		interval, deviceArg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load usage by device")
 		return
@@ -414,9 +405,9 @@ func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
 
 	rows, err = a.db.Query(r.Context(), `SELECT h.device_id::text, d.name, h.iface, SUM(h.rx_bytes), SUM(h.tx_bytes)
 		FROM usage_hourly h JOIN devices d ON d.id=h.device_id
-		WHERE h.hour >= NOW() - $1::interval`+hWhere+`
+		WHERE h.hour >= NOW() - $1::interval AND ($2::uuid IS NULL OR h.device_id=$2)
 		GROUP BY h.device_id, d.name, h.iface ORDER BY SUM(h.rx_bytes+h.tx_bytes) DESC LIMIT 12`,
-		append([]any{interval}, hArgs...)...)
+		interval, deviceArg)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load usage by interface")
 		return
@@ -441,10 +432,10 @@ func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
 				COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), COALESCE(c.mac_hint, ''),
 				SUM(h.rx_bytes), SUM(h.tx_bytes)
 			FROM usage_client_hourly h LEFT JOIN wifi_clients c ON c.client_key=h.client_key
-			WHERE h.hour >= NOW() - $1::interval`+hWhere+`
+			WHERE h.hour >= NOW() - $1::interval AND ($2::uuid IS NULL OR h.device_id=$2)
 			GROUP BY h.client_key, c.label, c.dhcp_name, c.mac_hint
 			ORDER BY SUM(h.rx_bytes+h.tx_bytes) DESC LIMIT 10`,
-			append([]any{interval}, hArgs...)...)
+			interval, deviceArg)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load usage by client")
 			return
@@ -467,15 +458,10 @@ func (a *app) usageOverview(w http.ResponseWriter, r *http.Request) {
 
 	noSampleCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	noSampleQuery := `SELECT d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id
-		WHERE NOT EXISTS (SELECT 1 FROM usage_samples us WHERE us.device_id=d.id)`
-	noSampleArgs := []any{}
-	if deviceID != "" {
-		noSampleQuery += ` AND d.id=$1`
-		noSampleArgs = append(noSampleArgs, deviceID)
-	}
-	noSampleQuery += ` ORDER BY d.name LIMIT 100`
-	rows, err = a.db.Query(noSampleCtx, noSampleQuery, noSampleArgs...)
+	rows, err = a.db.Query(noSampleCtx, `SELECT d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id
+		WHERE NOT EXISTS (SELECT 1 FROM usage_samples us WHERE us.device_id=d.id)
+			AND ($1::uuid IS NULL OR d.id=$1)
+		ORDER BY d.name LIMIT 100`, deviceArg)
 	if err == nil {
 		for rows.Next() {
 			var name string
