@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +24,11 @@ import (
 const (
 	usageEvery         = 5 * time.Minute
 	usageMaxInterfaces = 64
-	usageMaxDevices    = 1000 // far above a home or small-office fleet; bounds one pass
+	usageMaxDevices    = 1000 // far above a home or small-office fleet
+	// usageBatchLimit caps the polls started per scheduler pass, so unreachable devices (up to
+	// ~20 s each, three at a time) cannot hold the monitoring lock for long. Devices wait in
+	// order of their last poll, so every one is reached.
+	usageBatchLimit    = 6
 	usageRetentionDays = 30
 	usageMaxHours      = 24 * usageRetentionDays
 	usageTimeout       = 8 * time.Second
@@ -116,6 +121,13 @@ func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters [
 	return nil
 }
 
+// lastPolled is when the device was last polled (zero if never), for oldest-first ordering.
+func (t *pollTracker) lastPolled(id string) time.Time {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.last[id]
+}
+
 func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
@@ -132,6 +144,10 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 		if a.usagePolls.due(id, now, usageEvery) {
 			due = append(due, id)
 		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return a.usagePolls.lastPolled(due[i]).Before(a.usagePolls.lastPolled(due[j])) })
+	if len(due) > usageBatchLimit {
+		due = due[:usageBatchLimit]
 	}
 	runBounded(ctx, due, a.pollUsage)
 	a.pruneUsage(ctx)

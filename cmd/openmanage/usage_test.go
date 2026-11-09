@@ -113,3 +113,13 @@ func TestUsageStoreAndAPI(t *testing.T) {
 		t.Fatalf("bad=%d readonly=%d", bad.Code, ro.Code)
 	}
 }
+
+func TestUsagePollTrackerOrdersOldestFirst(t *testing.T) {
+	var tr pollTracker
+	now := time.Now()
+	tr.mark("b", now.Add(-time.Minute))
+	tr.mark("c", now.Add(-time.Hour))
+	if !tr.lastPolled("a").IsZero() || !tr.lastPolled("c").Before(tr.lastPolled("b")) {
+		t.Fatal("never-polled must sort first, then oldest")
+	}
+}
