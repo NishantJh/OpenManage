@@ -29,6 +29,10 @@ Mobility domain: if every section being changed already shares one explicit doma
   - unknown, or no inventory stored: skipped, with the reason. Capture a firmware inventory on the Firmware page and preview again.
 - Where a better package would unlock options, the preview entry carries `package_upgrade` (`from`, `to`, `unlocks`), for example `wpad-basic-mbedtls` to `wpad-mbedtls` unlocking `bss_transition`, and the UI says installing it will be offered in a later update. The preview also shows the stored inventory's free flash and available RAM (which backs `/tmp`). The package swap itself is not part of R1; it is a separate staged phase (R1b).
 
+## Roaming check
+
+`GET /api/wifi/roaming-check` compares each device's latest saved snapshot. "Check again" uses `POST /api/wifi/roaming-check/refresh`, which reads `uci export wireless` live from every enrolled device (three at a time, 20 second budget) and stores nothing: no snapshot, drift entry or history. The report says `live: true`, `checked_at`, `live_devices`, and `stale_devices` (`device_name` and `captured_at`, or null when no snapshot exists). A device that cannot be read keeps its last saved snapshot and is named in `stale_devices`, so the page never silently mixes live and saved data. The initial page load and the roaming-profile network picker still use saved snapshots, which is why both views say so.
+
 ## Flow
 
 1. Preview (`POST /api/wifi/roaming-profile/preview`, returns 202): in the background every enrolled device is read over verified SSH (live `uci export`, 4 at a time, 5 minute budget) and membership is decided from the live configuration, so an AP that started offering the SSID after its last snapshot is included. Snapshots only fill the SSID picker. The result is compared, one ordinary settings-batch preview per access point is stored with its own base-version check, plus one run row holding the plan and the backup of every changed option (old value or "absent"). Nothing is changed. The batches are stored unacknowledged. A device that could not be read is listed as `unreadable` with a warning, and Apply is blocked until a new preview reads it.

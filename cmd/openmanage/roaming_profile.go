@@ -336,7 +336,11 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 			continue
 		}
 		if d.Pkg.Variant == variantBasic {
-			e.Warnings = append(e.Warnings, "Network steering (802.11v) needs the full Wi-Fi package, so it is not set on this access point.")
+			warning := "Network steering (802.11v) needs the full Wi-Fi package, so it is not set on this access point."
+			if d.Pkg.Upgrade != nil {
+				warning += " Installing " + d.Pkg.Upgrade.To + " will be offered in a later update."
+			}
+			e.Warnings = append(e.Warnings, warning)
 		}
 		e.Status = entryReady
 		plan.Entries = append(plan.Entries, e)

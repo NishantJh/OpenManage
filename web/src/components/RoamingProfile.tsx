@@ -12,19 +12,30 @@ const val=(v:string|null)=>v===null?"(not set)":v;
 function upgradeNote(e:RoamingEntry){
  const u=e.package_upgrade;
  if(!u)return null;
+ // A basic-package entry already has the same limitation (and the suggested package) in its
+ // warning above; do not repeat it as a second notice.
+ if((e.warnings??[]).some(w=>w.includes("full Wi-Fi package")))return null;
  const steering=u.unlocks.includes("bss_transition");
  return <div className="notice"><Info size={14}/> {steering?"Needs the full Wi-Fi package to enable 802.11v; installing it will be offered in a later update.":"Needs a fuller Wi-Fi package; installing it will be offered in a later update."} <small>Installed: {u.from}. Suggested: {u.to}.</small></div>;
 }
 
+function entryTone(e:RoamingEntry){
+ if(e.status==="applied")return (e.warnings?.length??0)>0?"degraded":"online";
+ if(e.status==="unchanged")return "online";
+ if(e.status==="failed"||e.status==="rolled_back"||e.status==="unreadable")return "offline";
+ return "degraded";
+}
+
 function EntryCard({e}:{e:RoamingEntry}){
+ const label=e.status==="applied"&&(e.warnings?.length??0)>0?"Done with notes":statusText[e.status]??e.status;
  return <div className="roaming-network">
-  <div className="roaming-head"><b>{e.device_name}</b><span className="status"><i/>{statusText[e.status]??e.status}</span>
+  <div className="roaming-head"><b>{e.device_name}</b><span className={"status "+entryTone(e)}><i/>{label}</span>
    <small>{e.package?<>Wi-Fi package: {e.package} ({e.variant})</>:<>Wi-Fi package: unknown</>}{e.space&&<> · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}</>}</small></div>
   {e.reason&&<div className="notice"><Info size={14}/> {e.reason}</div>}
   {e.warnings?.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
   {upgradeNote(e)}
   {e.sections.map(s=><div key={s.section}><small><b>{s.band?bandLabel[s.band]??s.band:s.section}</b> ({s.section})</small>
-   <ul>{s.changes.map(c=><li key={c.option}>{optionName[c.option]??c.option}: <span className="config-value">{val(c.before)}</span> → <span className="config-value">{c.after===null?"removed":c.after}</span></li>)}</ul></div>)}
+   <ul>{s.changes.map(c=><li key={c.option}>{optionName[c.option]??c.option}: <span className="config-value">{val(c.before)}</span> → <span className="config-value">{c.after===null?"removed":c.after}</span>{c.option==="ft_over_ds"&&<small className="field-help">Off uses the over-the-air fast-transition method, which is more widely compatible.</small>}</li>)}</ul></div>)}
   {e.detail&&<small>{e.detail}</small>}
  </div>;
 }
@@ -90,7 +101,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     <select aria-label="Network" className="secondary" value={ssid} onChange={e=>{setSsid(e.target.value);setPreview(null)}} disabled={busy||!!running}>{ssids.length===0&&<option value="">No networks found</option>}{ssids.map(s=><option key={s} value={s}>{s}</option>)}</select>
     <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running||previewId!==null}>{previewId!==null?"Reading access points…":"Preview roaming profile"}</button>
    </div>
-   <small>Preview reads each access point and changes nothing. Access points are changed one at a time, each with an automatic 60 second rollback if it stops responding.</small>
+   <small>The network list comes from saved snapshots. Preview reads each access point live and changes nothing. Access points are changed one at a time, each with an automatic 60 second rollback if it stops responding.</small>
   </div>
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.ssid}</b><small>Mobility domain {preview.mobility_domain}</small></div>
@@ -103,8 +114,12 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
   </div>}
   {runs.length>0&&<div className="roaming-network">
    <b>History</b>
-   {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
-    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
+   {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=>{
+    const notes=r.entries.some(e=>(e.warnings?.length??0)>0);
+    const runLabel=r.status==="applied"&&notes?"Done with notes":statusText[r.status]??r.status;
+    const runTone=r.status==="applied"?(notes?"degraded":"online"):r.status==="applying"?"degraded":"offline";
+    return <div className="roaming-network" key={r.id}>
+    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
     <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
@@ -115,7 +130,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
      <div className="tools"><button className="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</button><button className="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</button></div>
     </div>}
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
-   </div>)}
+   </div>})}
   </div>}
  </div>;
 }
