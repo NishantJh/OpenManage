@@ -123,6 +123,11 @@
 
 .ui-inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .settings-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.settings-page{display:grid;gap:16px}
+.settings-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.settings-stack{display:grid;gap:16px}
+.settings-moved{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;color:var(--muted);font-size:var(--fs-small)}
+.settings-moved a{color:var(--primary);font-weight:600;white-space:nowrap}
 
 .ui-device-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .ui-device-card{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;cursor:pointer;color:var(--text)}
@@ -173,3 +178,19 @@
 }
 
 .ui-tile-gray{box-shadow:inset 0 0 0 1px var(--line)}
+
+/* Settings page forms (Home Assistant, notifications) */
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 16px 4px}
+.form-grid label{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--text-2);font-size:var(--fs-label);font-weight:600}
+.form-grid input,.form-grid select{width:100%;min-width:0}
+.settings-form > label{display:flex;align-items:center;gap:8px;margin:12px 16px 0;color:var(--text-2);font-size:var(--fs-small)}
+.settings-form > label > small{display:block}
+.settings-form > .notice,.settings-form > .error{margin:12px 16px}
+.settings-form > details{margin:10px 16px 0}
+.settings-form > .row-actions{margin:12px 16px 0}
+.settings-form > .field-help{margin:10px 16px 14px}
+.chat-destinations > label{display:flex;flex-direction:column;gap:6px;margin:12px 16px 0;color:var(--text-2);font-size:var(--fs-small)}
+.chat-destinations > .notice,.chat-destinations > .error{margin:12px 16px}
+.chat-destinations .audit-section form{padding:10px 16px 16px}
+.chat-destinations .audit-section form label{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;min-width:0}
+.chat-destinations .audit-section form .tools{margin-top:4px}

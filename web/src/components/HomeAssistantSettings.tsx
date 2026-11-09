@@ -31,7 +31,7 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
   finally{setBusy("")}
  }
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
- return <form className="table-card" onSubmit={e=>void save(e)}>
+ return <form className="table-card settings-form" onSubmit={e=>void save(e)}>
   <div className="table-meta"><span>Sends only a count per room. The one network target is the broker you enter here. Needs device tracking turned on. Save before you press Send test.</span></div>
   {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last attempt worked":"Last attempt failed"}: {s.message} <small>(tried {when(s.last_attempt_at)}, last success {when(s.last_success_at)})</small></div>}
