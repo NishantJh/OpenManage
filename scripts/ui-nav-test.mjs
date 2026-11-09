@@ -15,7 +15,7 @@ const { chromium } = createRequire(process.cwd() + "/")("playwright");
 // Each page: sidebar section, optional tab inside that section, URL path, and an h1 / h2 headings.
 // "absent" lists headings that belong to OTHER pages and must not render here.
 const pages = [
-  { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
+  { section: "Home", label: "Home", path: "/", h1: /Good (morning|afternoon|evening), /, has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
   { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },

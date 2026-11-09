@@ -794,7 +794,8 @@ body {
 }
 .brand-icon svg { color: var(--primary-ink); }
 .brand b { color: var(--text); letter-spacing: -0.5px; }
-.brand small { color: var(--muted); letter-spacing: 1.4px; }
+.brand-link > div:last-child { min-width: 0; overflow: hidden; }
+.brand small { color: var(--muted); font-size: 9px !important; letter-spacing: 0.9px; white-space: nowrap; text-overflow: ellipsis; }
 
 .workspace {
   background: var(--surface);
