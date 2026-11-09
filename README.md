@@ -8,37 +8,38 @@ And it adds features that non expert users of openwrt may want: ways to improve 
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
-> **Early development.** Do not expose OpenManage to the public internet, and do not rely on it for routine device administration until the remaining [safety audit](docs/security-audit.md) items are done. See [Status](#status).
 
 ## What it does
 
 - **Add devices in one step.** Enter a device's IP address, check the SSH host-key fingerprint yourself, and enter its root password once. OpenManage installs a generated SSH key and keeps the private key encrypted at rest. The password is not stored.
-- **Health and monitoring.** A Home page shows what needs attention. Read-only health checks run on demand. Opt-in monitoring keeps 30 days of history.
+- **Health and monitoring.** A Home page shows what needs attention. Read-only health checks (RAM, CPU, temperature, flash, /tmp, services) run on demand. Opt-in monitoring keeps 30 days of history. Named maintenance operations (restart DHCP/DNS, reload firewall, restart Wi-Fi, reboot) are audited. Opt-in alerting (ntfy/Gotify) notifies on offline/degraded and recovery. Devices without Wi-Fi can be acknowledged.
 - **Backups and restore.** Encrypted device backups (`sysupgrade -b`) with administrator-only download and restore. Restore asks for the administrator's password again. Configuration snapshots (`uci export`) show drift with secrets hidden.
-- **Device settings.** A LuCI-like view of each device's settings, with secret-looking values hidden. Administrators can edit a curated set of fields as a batch, with a diff, a backup, a 60-second rollback and a read-back over a fresh connection.
-- **Wi-Fi.** A roaming check compares Wi-Fi settings across access points without changing anything. Administrators and operators can show a QR code that joins an existing guest network (a network named `guest...`), built from the saved configuration. Each view is audited, and the password is never shown as text. Built-in RADIUS (lab stage, off by default) supports EAP-TTLS with PAP for per-person Wi-Fi sign-in.
-- **Addresses (read-only IPAM).** Subnets, DHCP pools, reservations, leases and neighbour-table entries in one list, with masked MACs. It flags conflicts (one IP claimed by two devices, reservations inside the pool, fixed addresses inside the pool, duplicate names) and can suggest a free address outside the pool. It never changes anything.
-- **Floor plan.** Place rooms and access points on a plan. With opt-in client tracking, connected and recently seen clients appear in the room of their access point, with roaming history.
-- **Firmware and packages.** Firmware inventory per device, an upgrade plan for any release the build server offers, a prepared image with a hash check, a pinned pre-flash backup, and a flash you confirm by typing the device name. Third-party packages are registered from a file or release link, checked by hand and confirmed by SHA-256. Installs and removals are started by an administrator, never by a flash.
+- **Device settings.** A read-only view of each device's settings with secret-looking values hidden, plus batch edits of a curated set of fields with a diff, a backup, a 60-second rollback and a read-back over a fresh connection. Best-practice checks with per-device dismissals and one-click fixes (with undo) are included; undo is also available for settings batches and reservation changes. A guarded mesh-on-wired-AP check and fix is included. Fleet settings can apply a small set of safe keys to many devices.
+- **Wi-Fi.** A roaming check compares Wi-Fi settings across access points without changing anything; administrators can apply a roaming profile (802.11r/k/v) with an opt-in reconnect and undo. Administrators and operators can show a QR code that joins an existing guest network (a network named `guest...`), built from the saved configuration; temporary guest keys can be created where enabled. An opt-in, fleet-coordinated auto-channel planner is available for 5/6 GHz. Per-room calibration, Home Assistant placement hints and a roaming advisor are built but not yet validated on real hardware. Built-in RADIUS (lab stage, off by default) supports EAP-TTLS with PAP for per-person Wi-Fi sign-in.
+- **Addresses (IPAM).** Subnets, DHCP pools, reservations, leases and neighbour-table entries in one list, with masked MACs. It flags conflicts, suggests a free address, and (for an enrolled OpenWrt DHCP server) adds, edits and removes reservations through the standard preview/backup/rollback workflow. Opt-in rules can reserve an address automatically. Notes and role-based address ranges are supported. It never re-addresses a connected device without an explicit opt-in.
+- **Floor plan.** Place rooms and access points on a plan. With opt-in client tracking, connected and recently seen clients appear in the room of their access point, with roaming history and room-time/Home Assistant counts.
+- **Bandwidth and usage.** Opt-in interface counters, per-client Wi-Fi byte counts and hourly rollups, with a Usage page (WAN chart, per-port table, top Wi-Fi devices). Off by default; administrators can delete the collected data.
+- **Firmware and packages.** Firmware inventory per device, an upgrade plan for any release the build server offers, a prepared image with a hash check, a pinned pre-flash backup, and a flash you confirm by typing the device name. Staged rollouts (draft, immutable plan preview, canary gating) are available. Third-party packages are registered from a file or release link, checked by hand and confirmed by SHA-256. Installs and removals are started by an administrator, never by a flash.
 - **Users and audit.** Administrator, operator and read-only roles, and an audit trail of key actions.
 
 Every device change is user-started. OpenManage does not flash, install or reconfigure anything on its own. It runs only typed, server-defined operations, never a shell command from the browser.
 
-## Status
+## Current status
+**Built and usable today:** everything above. Some of it is opt-in or behind a flag, and several pieces have only been checked on a VM or lab hardware. Single-device flashing has been tested on an OpenWrt x86-64 VM and once on a physical Archer AX23 (25.12.5 to 25.12.6). The LuCI-after-flash issue from that run is fixed: stock-image packages are now requested in the build. Alert delivery (ntfy/Gotify), best-practice checks with one-click fixes and undo, IPAM reservation writes, usage tracking, fleet settings for a small set of safe keys, and the UI v2 shell are all built.
 
-**Working today:** everything above. Single-device flashing has been tested on an OpenWrt x86-64 VM and once on a physical Archer AX23 (25.12.5 to 25.12.6). Known issue from that flash: LuCI was missing afterwards (stock-image packages not requested in the build); a fix is planned.
+**Not yet available or not yet validated** (see [plan.md](plan.md) for the full roadmap, in priority order):
 
-**Not yet available** (see [plan.md](plan.md) for the full roadmap, in priority order):
-
-- **Firmware:** the LuCI-after-flash fix, a recorded hardware qualification (needs a recovery drill), and resume after pausing a staged rollout. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
-- **Addresses:** notes per address, and an address plan that proposes reservations by device role.
-- **Wi-Fi:** per-room calibration, Home Assistant placement hints, and roaming settings learned from collected data.
-- **Guest Wi-Fi:** chat bot commands for a temporary guest QR or a new guest network.
-- **Bandwidth and flow tracking** per access point and per device.
-- **Central settings:** passphrase editing, one set of settings for many devices, best-practice checks, and a Software page.
-- **VLANs** across the router, switches and access points.
-- RADIUS: MAC authentication, and confirmed client coverage (iPhone test pending; Android and Windows untested).
-- Alert delivery, SSH key rotation, and encryption-key rotation. Direct HTTP is still supported on a trusted LAN.
+- **Firmware:** a recorded hardware qualification (needs a recovery drill) and self-hosted ASU mode. Fleet flashing stays blocked until a single-device upgrade is recorded as qualified on real hardware.
+- **Addresses:** I3/I3b/I5 Auto reservation writes and auto rules are built but not yet validated on a real router.
+- **Wi-Fi:** per-room calibration, Home Assistant placement hints, learned roaming settings and the auto-channel planner are built but not yet validated on real APs. R1b for apk (25.x) is open.
+- **Guest Wi-Fi:** temporary guest keys and Telegram bot commands are built (keys behind `OPENMANAGE_GUEST_PASS_KEYS`) but not yet tested against real Telegram or a real device; the E3c list/remove UI and bot creation of a guest network (E4) are not built.
+- **Bandwidth and flow tracking:** B1 interface counters, per-client Wi-Fi bytes and hourly rollups are built; B0 still needs to run on real devices, and B2 and B3 are not.
+- **Central settings:** Opus review and rework, passphrase (secret) editing, S2 drift Adopt/Revert, S3 Wi-Fi with R1, S4 secrets, whole-device settings (Interfaces/DHCP/DNS/Wireless), fleet settings for a chosen set, new-device templates, a Software page, and the adopted UI patterns.
+- **VLANs** across the router, switches and access points (idea stage).
+- **Mobile UI** (not started).
+- **RADIUS:** MAC authentication, pushing AP RADIUS settings through the Section 3 workflow, dynamic VLAN per user, and confirmed client coverage (iPhone test pending; Android and Windows untested).
+- **SSH key rotation and encryption-key rotation** are later. Direct HTTP is still supported on a trusted LAN.
+- **UI redesign:** slices U0-U4 (demo data, tokens, light theme and toggle, kit, shell) are done; U5-U13 (Settings, Home, Devices, Device page, Firmware, Wi-Fi rework, Activity/People, map/editor/modals/login, cleanup and phone) are pending assignment.
 
 Work in review is listed under [open pull requests](https://github.com/NishantJh/OpenManage/pulls).
 
