@@ -169,7 +169,7 @@ Design: [docs/vlan-design.md](docs/vlan-design.md). Additive only: the existing 
 - [ ] V1 discovery, V2 plan (both read-only).
 - [ ] V3 tagged-path test.
 - [ ] V4 router apply, V5 AP apply (needs S4), V6 access ports, V7 move SSID (opt-in).
-- [ ] V8 swconfig, V9 IoT extras.
+- [ ] V8 swconfig, V9 IoT extras, V10 AP-local guest zone (wireless backhaul), V11 batman-adv mesh. First VLAN: Guest, then IoT.
 
 ## 9. Mobile UI (Section 16)
 
