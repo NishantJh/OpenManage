@@ -1,0 +1,96 @@
+import { useEffect, useState } from "react";
+import { apiJSON } from "../api";
+import type { ClientUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+
+const ranges=[{hours:24,label:"24 hours"},{hours:168,label:"7 days"},{hours:720,label:"30 days"}];
+const kindLabel:Record<string,string>={wan:"Internet (WAN)",wifi:"Wi-Fi",bridge:"Network bridge",port:"Port"};
+
+export function bytesText(n:number){
+ if(n<1000)return n+" B";
+ const u=["KB","MB","GB","TB"];let v=n/1000,i=0;
+ while(v>=1000&&i<u.length-1){v/=1000;i++}
+ return v.toFixed(v<10?2:v<100?1:0)+" "+u[i];
+}
+
+// Hourly download/upload of all Internet (WAN) ports together. Missing hours count as zero.
+function wanHours(list:UsageInterface[],hours:number){
+ const byHour=new Map<number,{rx:number;tx:number}>();
+ for(const i of list)if(i.kind==="wan")for(const p of i.series){const t=Date.parse(p.hour),e=byHour.get(t)??{rx:0,tx:0};e.rx+=p.rx_bytes;e.tx+=p.tx_bytes;byHour.set(t,e)}
+ const end=Math.floor(Date.now()/3600000)*3600000,out:{t:number;rx:number;tx:number}[]=[];
+ for(let k=hours-1;k>=0;k--){const t=end-k*3600000,e=byHour.get(t);out.push({t,rx:e?.rx??0,tx:e?.tx??0})}
+ return out;
+}
+
+function Chart({data}:{data:{t:number;rx:number;tx:number}[]}){
+ const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
+ return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Internet traffic per hour" preserveAspectRatio="none" style={{width:"100%",height:140}}>
+  {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{new Date(d.t).toLocaleString()}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
+   <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="#2dd4bf"/>
+   <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="#8d78f5"/></g>})}
+ </svg>;
+}
+
+// Opt-in traffic totals from the devices' interface counters and per-client Wi-Fi byte counters. View only.
+export default function Usage({role}:{role:Role}){
+ const [hours,setHours]=useState(24),[usage,setUsage]=useState<UsageView|null>(null),[clients,setClients]=useState<ClientUsageView|null>(null);
+ const [error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const isAdmin=role==="admin",canView=role==="admin"||role==="operator";
+ async function load(h=hours){
+  if(!canView){setLoading(false);return}
+  setLoading(true);setError("");
+  try{
+   const [u,c]=await Promise.all([apiJSON<UsageView>("/api/usage?hours="+h,"GET",undefined,"Could not load usage"),apiJSON<ClientUsageView>("/api/usage/clients?hours="+h,"GET",undefined,"Could not load client usage")]);
+   setUsage(u);setClients(c);
+  }catch(e){setError(e instanceof Error?e.message:"Could not load usage")}
+  finally{setLoading(false)}
+ }
+ useEffect(()=>{void load(hours)},[hours,canView]);
+ async function setTracking(on:boolean){
+  setBusy(true);setError("");setNotice("");
+  try{
+   const cur=await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not read settings");
+   await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:cur.enabled,interval_seconds:cur.interval_seconds,usage_tracking_enabled:on},"Could not save the usage setting");
+   setNotice(on?"Usage tracking is on. Numbers appear after the next few readings (every 5 minutes).":"Usage tracking is off. Data already collected stays until it expires after 30 days or you delete it.");
+   await load();
+  }catch(e){setError(e instanceof Error?e.message:"Could not save the usage setting")}
+  finally{setBusy(false)}
+ }
+ async function clearAll(){
+  if(!window.confirm("Delete all stored usage data? This cannot be undone."))return;
+  setBusy(true);setError("");setNotice("");
+  try{await apiJSON("/api/usage","DELETE",undefined,"Could not delete usage data");setNotice("Usage data deleted.");await load()}
+  catch(e){setError(e instanceof Error?e.message:"Could not delete usage data")}
+  finally{setBusy(false)}
+ }
+ if(!canView)return <div className="usage"><div className="notice">Only administrators and operators can see traffic usage.</div></div>;
+ const list=usage?.interfaces??[],enabled=Boolean(usage?.enabled);
+ const wan=wanHours(list,hours),wanRx=wan.reduce((s,d)=>s+d.rx,0),wanTx=wan.reduce((s,d)=>s+d.tx,0);
+ const hasWan=list.some(i=>i.kind==="wan"),hasData=list.length>0;
+ const sorted=[...list].sort((a,b)=>(b.rx_bytes+b.tx_bytes)-(a.rx_bytes+a.tx_bytes));
+ return <div className="usage">
+  {error&&<div className="error">{error}</div>}
+  {notice&&<div className="notice">{notice}</div>}
+  <div className="section-head"><div><h2>Tracking</h2><p>{enabled?"On. Each device is read every 5 minutes (counters only, nothing is changed) and hourly totals are kept for 30 days.":"Off. Turn it on to count bytes per port and per Wi-Fi device. Nothing is collected until then."}</p></div>
+   <div className="tools">{isAdmin&&<button className={enabled?"secondary":"primary"} disabled={busy||!usage} onClick={()=>void setTracking(!enabled)}>{enabled?"Turn off":"Turn on"}</button>}
+    {isAdmin&&hasData&&<button className="secondary" disabled={busy} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
+  {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
+  {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
+  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per hour. With hardware offload on, counters may read low.</p></div>
+   <div className="tools" role="group" aria-label="Time range">{ranges.map(r=><button key={r.hours} className={r.hours===hours?"primary":"secondary"} aria-pressed={r.hours===hours} onClick={()=>setHours(r.hours)}>{r.label}</button>)}</div></div>
+  {hasWan?<div className="table-card" style={{padding:16}}>
+   <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
+   <Chart data={wan}/>
+   <div className="muted" style={{marginTop:6}}><span style={{color:"#2dd4bf"}}>■</span> Download <span style={{color:"#8d78f5",marginLeft:12}}>■</span> Upload (stacked)</div></div>
+   :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
+  <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
+  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>PORT</th><th>TYPE</th><th>DOWN</th><th>UP</th></tr></thead><tbody>
+   {sorted.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td></tr>)}
+   {sorted.length===0&&<tr><td colSpan={5} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  </tbody></table></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
+  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ID</th><th>DOWNLOADED</th><th>UPLOADED</th></tr></thead><tbody>
+   {clients?.clients.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td></tr>)}
+   {clients&&clients.clients.length===0&&<tr><td colSpan={4} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  </tbody></table></div>
+ </div>;
+}

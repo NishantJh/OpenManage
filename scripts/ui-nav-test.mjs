@@ -21,6 +21,7 @@ const pages = [
   { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Firmware updates", label: "Firmware updates", path: "/firmware", h1: "Firmware updates", has: ["Update a device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
   { section: "Firmware updates", tab: "Rollouts & software", label: "Rollouts & software", path: "/firmware/advanced", h1: "Rollouts & software", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Update a device"] },
