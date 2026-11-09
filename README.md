@@ -115,4 +115,4 @@ Keep OpenManage on a trusted LAN, prefer HTTPS, set `OPENMANAGE_COOKIE_SECURE=tr
 
 ## Support and contributions
 
-OpenManage is free and open source, and stays free to use. It has taken a lot of my time, plus real costs for AI tools and the CI machine (a few hundred USD so far). If it is useful to you, contributions toward further development are welcome but never expected: [Ko-fi](https://ko-fi.com/nishant19836) · [PayPal](https://paypal.me/nishantjha1659). Bug reports, testing on other hardware and pull requests help just as much.
+OpenManage is free for personal, non-commercial use under the [license](LICENSE). Commercial use needs a paid license, see [COMMERCIAL.md](COMMERCIAL.md). It has taken a lot of my time, plus real costs for AI tools and the CI machine (a few hundred USD so far). If it is useful to you, donations toward further development are welcome but never expected: [Ko-fi](https://ko-fi.com/nishant19836) · [PayPal](https://paypal.me/nishantjha1659). Bug reports and testing on other hardware help just as much. Donations do not grant commercial rights.
