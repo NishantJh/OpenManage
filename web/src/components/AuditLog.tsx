@@ -1,6 +1,26 @@
-import { RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { History, RefreshCw } from "lucide-react";
 import type { AuditEvent } from "../types";
+import { activityCategoryLabel, activityKind, activityText } from "../activity";
+import type { ActivityKind } from "../activity";
+import { ActivityFeed, Button, Card, Chips, EmptyState, timeAgo } from "./ui";
+
+const kinds:ActivityKind[]=["all","devices","backups","firmware","wifi","people"];
 
 export default function AuditLog({audit,auditLoading,auditError,onRefresh}:{audit:AuditEvent[];auditLoading:boolean;auditError:string;onRefresh:()=>void}){
- return <div className="audit-section"><div className="section-head"><div><h2>Recent activity</h2><p>Who did what, and when.</p></div><button className="secondary" onClick={onRefresh}><RefreshCw size={15}/> Refresh</button></div><div className="table-card"><div className="table-meta"><span>● &nbsp; Audit log &nbsp; <b>{audit.length}</b></span><span>Latest 100 events</span></div><div className="table-scroll"><table><thead><tr><th>ACTOR</th><th>ACTION</th><th>RESOURCE</th><th>DETAILS</th><th>TIME</th></tr></thead><tbody>{auditLoading?<tr><td colSpan={5} className="empty">Loading audit events…</td></tr>:auditError?<tr><td colSpan={5} className="empty">{auditError}</td></tr>:audit.length===0?<tr><td colSpan={5} className="empty">No audit events recorded yet.</td></tr>:audit.map(event=><tr key={event.id}><td><b>{event.username}</b></td><td><code>{event.action}</code></td><td><b>{event.resource_type}</b><small>{event.resource_id}</small></td><td><span className="audit-details">{JSON.stringify(event.details||{})}</span></td><td className="last-seen">{new Date(event.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div></div>;
+ const [kind,setKind]=useState<ActivityKind>("all");
+ const visible=kind==="all"?audit:audit.filter(e=>activityKind(e.action)===kind);
+ const counts=Object.fromEntries(kinds.map(k=>[k,k==="all"?audit.length:audit.filter(e=>activityKind(e.action)===k).length])) as Record<ActivityKind,number>;
+ const groups: {day:string;events:AuditEvent[]}[]=[];
+ for(const e of visible){
+  const day=new Date(e.created_at).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  const last=groups[groups.length-1];
+  if(last&&last.day===day)last.events.push(e);else groups.push({day,events:[e]});
+ }
+ return <Card icon={<History size={16}/>} tone="slate" title="Activity" subtitle="Who did what, and when." action={<Button size="sm" icon={<RefreshCw size={14}/>} onClick={onRefresh}>Refresh</Button>}>
+  <div className="ui-device-filters"><Chips items={kinds.map(k=>({key:k,label:k==="all"?"All":activityCategoryLabel(k),count:counts[k]}))} value={kind} onChange={setKind}/></div>
+  {auditLoading?<p className="muted">Loading activity.</p>:auditError?<div className="error">{auditError}</div>:visible.length===0?<EmptyState icon={<History size={20}/>} tone="slate" title="Nothing here yet."/>:<div className="ui-feed-groups">
+   {groups.map(g=><section key={g.day}><h3 className="ui-feed-day">{g.day}</h3><ActivityFeed items={g.events.map(e=>({id:e.id,avatar:e.username.slice(0,2).toUpperCase(),text:activityText(e),time:timeAgo(e.created_at)}))}/></section>)}
+  </div>}
+ </Card>;
 }

@@ -1,0 +1,37 @@
+import type { AuditEvent } from "./types";
+
+const verbs:Record<string,string>={
+ "device.create":"added","device.enrolled":"enrolled","device.remove":"removed","device.removed":"removed",
+ "backup.create":"saved a backup of","backup.restore":"restored a backup of","snapshot.capture":"captured a snapshot of",
+ "monitoring.check":"checked","settings.batch.apply":"changed settings on","config.apply":"changed settings on",
+ "config.change":"changed settings on","firmware.flash":"flashed","firmware.upgrade":"updated the firmware on",
+ "ipam.reservation.create":"reserved an address for","ipam.reservation.update":"changed a reservation for",
+ "ipam.reservation.remove":"removed a reservation for","radius.auth_accept":"signed in to Wi-Fi",
+ "shared_settings.apply":"applied fleet settings to","wifi.roaming_profile.apply":"turned on roaming helpers for",
+ "wifi.auto_channel.apply":"changed the channel on","device.maintenance.reboot":"rebooted",
+};
+
+export function activityText(e:AuditEvent):string{
+ const detail=e.details??{};
+ const raw=String(detail.name??detail.device_name??detail.ssid??detail.hostname??detail.label??e.resource_id??"").trim();
+ const subject=/^d\d+$/i.test(raw)?e.resource_type:raw;
+ const words=e.action.split(/[._]/).filter(Boolean);
+ const tail=words.slice(1).join(" ").replace(/_/g," ");
+ const verb=verbs[e.action]??(tail||words[0]||"did something");
+ return `${e.username} ${verb}${subject?" "+subject:""}`;
+}
+
+export type ActivityKind="all"|"devices"|"backups"|"firmware"|"wifi"|"people";
+
+export function activityKind(action:string):Exclude<ActivityKind,"all">{
+ if(action.startsWith("backup.")||action.startsWith("snapshot."))return "backups";
+ if(action.startsWith("firmware."))return "firmware";
+ if(action.startsWith("wifi.")||action.startsWith("radius."))return "wifi";
+ if(action.startsWith("user.")||action.startsWith("auth.")||action.startsWith("people."))return "people";
+ if(action.startsWith("device.")||action.startsWith("config.")||action.startsWith("settings.")||action.startsWith("shared_settings."))return "devices";
+ return "devices";
+}
+
+export function activityCategoryLabel(kind:Exclude<ActivityKind,"all">):string{
+ return kind[0].toUpperCase()+kind.slice(1);
+}

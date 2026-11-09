@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, ChartColumn, ChevronRight, CircleCheck, Download, GitCompareArrows, History, Plus, RefreshCw, Router, ShieldCheck, Stethoscope, TriangleAlert, Users, Wifi, WifiOff } from "lucide-react";
 import { apiJSON } from "../api";
+import { activityText } from "../activity";
 import { navigate } from "../nav";
 import type { AuditEvent, Device, MonitoringCheck, Role, UsageView, WifiClient } from "../types";
 import { bytesText, wanHours } from "./Usage";
@@ -14,24 +15,6 @@ type Issue={id:string;tone:"blue"|"green"|"amber"|"red"|"violet"|"teal"|"gray"|"
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"}
 function go(path:string){return (e:React.MouseEvent)=>{e.preventDefault();navigate(path)}}
-
-function activityText(e:AuditEvent){
- const detail=e.details??{};
- const rawSubject=String(detail.name??detail.device_name??detail.ssid??detail.hostname??detail.label??e.resource_id??"").trim();
- const subject=/^d\d+$/i.test(rawSubject)?"":rawSubject;
- const verbs:Record<string,string>={
-  "device.create":"added","device.enrolled":"enrolled","device.remove":"removed","device.removed":"removed",
-  "backup.create":"saved a backup of","backup.restore":"restored a backup of","snapshot.capture":"captured a snapshot of",
-  "monitoring.check":"checked","settings.batch.apply":"changed settings on","config.apply":"changed settings on",
-  "config.change":"changed settings on","firmware.flash":"flashed","firmware.upgrade":"updated the firmware on",
-  "ipam.reservation.create":"reserved an address for","ipam.reservation.update":"changed a reservation for",
-  "ipam.reservation.remove":"removed a reservation for","radius.auth_accept":"signed in to Wi-Fi",
- };
- const words=e.action.split(/[._]/).filter(Boolean);
- const tail=words.slice(1).join(" ").replace(/_/g," ");
- const verb=verbs[e.action]??(tail||words[0]||e.action);
- return <><b>{e.username}</b> {verb}{subject?<> · <b>{subject}</b></>:null}</>;
-}
 
 export default function Home({username,role,devices,monitoring,history,audit,loading,loadError,onAdd,onReviewChanges}:{
  username:string;role:Role;devices:Device[];monitoring:boolean;history:MonitoringCheck[];audit:AuditEvent[];loading:boolean;loadError?:string;onAdd:()=>void;onReviewChanges:(d:Device)=>void;
