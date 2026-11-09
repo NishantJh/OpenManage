@@ -19,5 +19,5 @@ export default function Sidebar({deviceCount}:{deviceCount:number}){
     <span className="side-icon">{sectionIcons[s.key]}</span><span className="side-label">{s.label}</span>{s.key==="devices"&&<span className="count">{deviceCount}</span>}
    </a>})}
   </Fragment>)}</nav>
-  <div className="sidebar-bottom"><div className="support"><small>Free and open source</small><SupportLinks/></div></div></aside>;
+  <div className="sidebar-bottom"><div className="support"><small>Free for personal use</small><SupportLinks/><a className="support-license" href="https://github.com/NishantJh/OpenManage/blob/main/COMMERCIAL.md" target="_blank" rel="noopener noreferrer">Commercial license</a></div></div></aside>;
 }
