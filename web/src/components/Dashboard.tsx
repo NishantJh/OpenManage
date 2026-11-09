@@ -50,7 +50,9 @@ const headings:Record<PageKey,[string,string]>={
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
  firmware:["Firmware updates","Update one device's firmware, with a plan, a backup, a build check and a name confirmation. Nothing is installed until you confirm."],
- firmwareAdvanced:["Rollouts & software","Staged updates for several devices, third-party package sources, and exactly what a device has installed."],
+ firmwareRollouts:["Rollouts","Staged updates for several devices, one batch at a time."],
+ firmwareSoftware:["Software","What a device runs today and the desired package set for future firmware."],
+ firmwarePackages:["Extra packages","Third-party .ipk and .apk sources, confirmed before anything is installed."],
  deviceSettings:["Device settings","See and change a device's settings."],
  settings:["Settings","Schedules, notifications, time and integrations for the whole app."],
  device:["Device",""],
@@ -117,7 +119,9 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
  {page==="firmware"&&<DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
- {page==="firmwareAdvanced"&&<><FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><SoftwareSources devices={devices} role={role as Role}/><DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/></>}
+ {page==="firmwarePackages"&&<SoftwareSources devices={devices} role={role as Role}/>}
+ {page==="firmwareRollouts"&&<FirmwareRollouts devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
+ {page==="firmwareSoftware"&&<DeviceFirmware view="advanced" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<DeviceBackups devices={devices} role={role as Role} settings={savedSettings} onChanged={()=>void loadAudit()}/>}
  {page==="backups"&&<div className="bottom-cards"><BackupSettingsCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/><SnapshotScheduleCard settings={savedSettings} isAdmin={role==="admin"} onSaved={s=>{setSavedSettings(s);void loadAudit()}}/></div>}
  {page==="configuration"&&role!=="admin"&&<div className="notice">Only administrators can change network configuration.</div>}
