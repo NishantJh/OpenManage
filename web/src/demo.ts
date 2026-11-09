@@ -24,6 +24,26 @@ const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",r
  routers:[],conflicts:[{kind:"duplicate",ip:"192.168.1.55",severity:"warning",message:"Two clients claimed 192.168.1.55 (demo data)."}],notes:["Demo data, not a real network."]};
 const roaming={networks:[{ssid:"HomeWiFi",uniform:false,issues:[{level:"problem",code:"ft",text:"Fast roaming is on for Living room AP but off for Upstairs AP."}],members:devices.slice(1,3).map((d,i)=>({device_id:d.id,device_name:d.name,section:"default_radio"+i,band:"5g",channel:i?"44":"36",encryption:"sae-mixed",disabled:false,fast_roaming:i===0,neighbor_reports:true,bss_transition:true,mobility_domain:"4f57"}))}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),device_count:4};
 const audit=Array.from({length:8},(_,i)=>({id:i+1,username:"demo",action:["login","device.create","snapshot.capture","backup.create"][i%4],resource_type:"device",resource_id:"d"+(1+i%4),details:{},created_at:ago(i*47)}));
+const maintenanceOps=[
+ {name:"restart_dnsmasq",label:"Restart DHCP and DNS",description:"Restarts dnsmasq. DHCP and DNS pause for a few seconds; Wi-Fi clients stay connected.",disruptive:false,needs_name:false},
+ {name:"reload_firewall",label:"Reload firewall",description:"Re-applies the firewall rules. Open connections may reset briefly, including this one.",disruptive:true,needs_name:false},
+ {name:"restart_wifi",label:"Restart Wi-Fi",description:"Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",disruptive:true,needs_name:false},
+ {name:"reboot",label:"Reboot device",description:"Restarts the device. It is offline for a minute or two and all clients disconnect.",disruptive:true,needs_name:true},
+];
+const settingFields=[
+ {key:"system.hostname",label:"Hostname",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"The name this device shows in OpenManage and on the network.",config:"system",section:"system",option:"hostname"},
+ {key:"system.timezone",label:"Timezone",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"POSIX timezone string, for example UTC or EST5EDT.",config:"system",section:"system",option:"timezone"},
+ {key:"system.ntp.enabled",label:"NTP client",kind:"bool",editable:true,unlock_required:false,options:["0","1"],secret:false,risk:"safe",help:"Keep the clock right using NTP.",config:"system",section:"ntp",option:"enabled"},
+];
+function deviceSettings(id:string){
+ const d=devices.find(x=>x.id===id);
+ return {device_id:id,captured_at:now(),packages:{
+  system:{version:"1",sections:[
+   {name:"system",type:"system",options:[{name:"hostname",value:d?.name??"OpenWrt",secret:false},{name:"timezone",value:"UTC",secret:false}]},
+   {name:"ntp",type:"ntp",options:[{name:"enabled",value:"1",secret:false},{name:"server",value:"0.openwrt.pool.ntp.org",secret:false}]},
+  ]},
+ },fields:[]};
+}
 
 function route(path:string,method:string,body:any):[number,unknown]|null{
  const p=path.split("?")[0];
@@ -35,9 +55,28 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
   return [200,devices]}
  let m=p.match(/^\/api\/devices\/([^/]+)$/);
  if(m&&method==="DELETE"){devices=devices.filter(d=>d.id!==m![1]);return [200,{ok:true}]}
+ if(m&&method==="PATCH"){const d=devices.find(x=>x.id===m![1]);if(!d)return [404,{error:"Not found"}];Object.assign(d,body??{});return [200,d]}
+ m=p.match(/^\/api\/devices\/([^/]+)\/settings$/);
+ if(m&&method==="GET")return [200,deviceSettings(m[1])];
+ m=p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
+ if(m&&method==="GET")return [200,{device_id:m[1],current_revision:0,revisions:[]}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/activity$/);
+ if(m&&method==="GET")return [200,[]];
+ m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
+ if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
+ if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
  if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
- if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
+ if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
+ if(p==="/api/maintenance-ops")return [200,maintenanceOps];
+ if(p==="/api/config-schema")return [200,{pages:[{key:"system",label:"System",group:"System",packages:["system"],fields:settingFields}]}];
+ if(p==="/api/config-settings")return [200,[]];
+ if(p==="/api/wifi/calibration"&&method==="GET")return [200,[]];
+ if(p==="/api/guest-bot"&&method==="GET")return [200,{killed:false,enabled_destinations:0,allowed_chats:0,running_pollers:0}];
+ if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
+ if(p==="/api/ipam/free")return [200,{ip:null,reason:"No free address in the demo."}];
+ if(p==="/api/ipam/plan/auto")return [200,{rules:[],changes:[],daily_cap:5}];
  if(p==="/api/monitoring/settings")return [200,settings];
  if(p==="/api/monitoring/history")return [200,history()];
  if(p==="/api/audit")return [200,audit];
