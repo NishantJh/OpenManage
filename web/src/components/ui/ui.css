@@ -218,3 +218,25 @@
 /* Devices list (U7) */
 .ui-device-filters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .ui-row-open{display:inline-flex;align-items:center;gap:4px;color:var(--primary);font-size:var(--fs-label);font-weight:600;white-space:nowrap}
+
+/* Device page (U8) */
+.ui-device-header{display:flex;align-items:center;gap:16px;padding:20px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);margin-bottom:18px}
+.ui-device-title{flex:1;min-width:0}
+.ui-device-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ui-device-name h1{margin:0;font-size:24px;letter-spacing:-.4px;color:var(--text)}
+.ui-device-title p{margin:5px 0 0;color:var(--muted);font-size:var(--fs-small)}
+.ui-device-overview{display:grid;gap:20px}
+.ui-facts{display:grid;gap:10px;margin:0}
+.ui-facts>div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line-soft);padding-top:10px}
+.ui-facts>div:first-child{border-top:0;padding-top:0}
+.ui-facts dt{color:var(--muted);font-size:var(--fs-label)}
+.ui-facts dd{margin:0;color:var(--text-2);font-size:var(--fs-small);text-align:right;overflow-wrap:anywhere}
+.ui-device-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ui-device-link{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);color:var(--text);text-decoration:none}
+.ui-device-link:hover{border-color:var(--line-strong)}
+.ui-device-link div{flex:1;min-width:0}
+.ui-device-link b{display:block;font-size:var(--fs-small)}
+.ui-device-link small{display:block;margin-top:2px;color:var(--muted);font-size:var(--fs-label)}
+.ui-signal{display:flex;align-items:center;gap:8px;min-width:110px}
+.ui-signal .ui-bar-strip{width:48px;height:18px}
+@media(max-width:760px){.ui-device-header{align-items:flex-start;flex-wrap:wrap}.ui-page-actions{width:100%}}
