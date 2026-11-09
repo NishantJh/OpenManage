@@ -377,6 +377,8 @@ func main() {
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
+	mux.HandleFunc("GET /api/usage", a.usageOverview)
+	mux.HandleFunc("DELETE /api/usage", a.clearUsage)
 	radiusDone := make(chan struct{})
 	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {
 		key, keyErr := encryptionKey()

@@ -630,3 +630,21 @@ select option { background: var(--surface); color: var(--text); }
 td { font-size: var(--fs-small); }
 td b { font-size: var(--fs-body); }
 td code, .config-value { font-size: var(--fs-label); }
+
+/* Usage (B1): one chart, two bar lists and a per-client table. */
+.usage-chart svg { display: block; width: 100%; height: 190px; margin-top: 10px; }
+.usage-area { fill: rgba(45, 212, 191, 0.12); }
+.usage-line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.usage-line.rx { stroke: var(--accent); }
+.usage-line.tx { stroke: var(--info); }
+.usage-legend { display: flex; gap: 16px; color: var(--muted); font-size: var(--fs-label); }
+.usage-legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.usage-legend .rx { background: var(--accent); }
+.usage-legend .tx { background: var(--info); }
+.usage-axis { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--faint); font-size: var(--fs-label); }
+.usage-bars { display: grid; gap: 10px; margin-top: 8px; }
+.usage-bar-head { display: flex; justify-content: space-between; gap: 10px; color: var(--text-soft); font-size: var(--fs-label); }
+.usage-bar-track { height: 8px; margin-top: 4px; overflow: hidden; border-radius: 5px; background: var(--surface-3); }
+.usage-bar-track i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--info)); }
+.usage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .usage-grid { grid-template-columns: 1fr; } .usage-chart svg { height: 150px; } }

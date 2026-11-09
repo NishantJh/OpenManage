@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 export const pages=[
  {path:"/",key:"overview",label:"Home"},
  {path:"/devices",key:"devices",label:"Devices"},
+ {path:"/usage",key:"usage",label:"Usage"},
  {path:"/settings",key:"settings",label:"Device settings"},
  {path:"/backups",key:"backups",label:"Backups"},
  {path:"/monitoring",key:"monitoring",label:"Checks"},
@@ -17,11 +18,12 @@ export const pages=[
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
-export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"people"|"activity";
+export type SectionKey="home"|"devices"|"usage"|"map"|"updates"|"wifi"|"people"|"activity";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
  {key:"home",label:"Home",pages:["overview"]},
  {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","ipam","device"]},
+ {key:"usage",label:"Usage",pages:["usage"]},
  {key:"map",label:"Map",pages:["floorplan"]},
  {key:"updates",label:"Firmware updates",pages:["firmware","firmwareAdvanced"]},
  {key:"wifi",label:"Wi-Fi",pages:["configuration"]},

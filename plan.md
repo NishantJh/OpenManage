@@ -31,7 +31,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
-| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
+| 6 | Bandwidth and flow tracking | 13 | B1 built; B0 probe built | B0 device runs, B2, B3, Usage polish |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
@@ -129,7 +129,7 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 ## 6. Bandwidth and flow tracking (Section 13)
 
-Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md. B0: `scripts/bandwidth-b0-probe.sh` built and stub-tested; device runs (offload on/off, 24.10 and 25.12) still to do, results go in the design doc.
+Design: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md. B0: `scripts/bandwidth-b0-probe.sh` built and stub-tested; device runs (offload on/off, 24.10 and 25.12) still to do, results go in the design doc. B1 built 2026-11-09: opt-in `usage_enabled`/`usage_interval_seconds`, `/sys/class/net` interface counters plus hostapd per-client bytes, raw deltas kept 7 days, hourly rollups 30 days, `GET /api/usage`, Usage page (chart, top devices/interfaces/clients, admin settings/delete). Per-client data needs client tracking; the first sample and counter resets never produce negative deltas. Not checked on real devices. Next: B0 device runs, then B2 nlbwmon and attributed share, then B3 flows.
 
 ## 7. Central settings (Sections 9, 14)
 

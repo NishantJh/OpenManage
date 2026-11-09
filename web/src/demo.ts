@@ -11,7 +11,7 @@ let devices:any[]=[
  mk("d4","Garage AP","192.168.1.4","Netgear WAX206","OpenWrt 23.05.5","offline","access_point",{last_seen_at:ago(190)}),
 ];
 const users=[{id:"u1",username:"demo",role:"admin",created_at:ago(9000),disabled:false,disabled_at:null}];
-const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30};
+const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,usage_enabled:true,usage_interval_seconds:300,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30};
 const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
@@ -23,6 +23,13 @@ const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",r
   {ip:"192.168.1.120",hostname:"pixel-8",mac_hint:"…:01:ab",sources:["dhcp"],seen_on:["d1"],last_seen:ago(0),subnet:"192.168.1.0/24",in_pool:true,fixed_ip:false}],
  routers:[],conflicts:[{kind:"duplicate",ip:"192.168.1.55",severity:"warning",message:"Two clients claimed 192.168.1.55 (demo data)."}],notes:["Demo data, not a real network."]};
 const roaming={networks:[{ssid:"HomeWiFi",uniform:false,issues:[{level:"problem",code:"ft",text:"Fast roaming is on for Living room AP but off for Upstairs AP."}],members:devices.slice(1,3).map((d,i)=>({device_id:d.id,device_name:d.name,section:"default_radio"+i,band:"5g",channel:i?"44":"36",encryption:"sae-mixed",disabled:false,fast_roaming:i===0,neighbor_reports:true,bss_transition:true,mobility_domain:"4f57"}))}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),device_count:4};
+const usage={enabled:true,interval_seconds:300,client_tracking_enabled:true,collecting_since:ago(1440),last_sample_at:ago(1),samples:288,
+ series:Array.from({length:24},(_,i)=>{const rx=180_000_000+i*40_000_000+(i%5)*25_000_000,tx=28_000_000+(i%7)*7_000_000;return {ts:ago((23-i)*60),rx_bytes:rx,tx_bytes:tx}}),
+ totals:{rx_bytes:5_240_000_000,tx_bytes:860_000_000},
+ devices:[{device_id:"d2",device_name:"Living room AP",rx_bytes:2_400_000_000,tx_bytes:410_000_000},{device_id:"d1",device_name:"Main router",rx_bytes:1_800_000_000,tx_bytes:300_000_000},{device_id:"d3",device_name:"Upstairs AP",rx_bytes:1_040_000_000,tx_bytes:150_000_000}],
+ interfaces:[{device_id:"d2",device_name:"Living room AP",interface:"phy0-ap0",rx_bytes:2_400_000_000,tx_bytes:410_000_000},{device_id:"d2",device_name:"Living room AP",interface:"eth0",rx_bytes:1_800_000_000,tx_bytes:380_000_000},{device_id:"d1",device_name:"Main router",interface:"wan",rx_bytes:1_700_000_000,tx_bytes:300_000_000}],
+ clients:[{client_id:"c1",label:"Pixel 8",name:"Pixel 8",mac_hint:"…:01:ab",rx_bytes:1_200_000_000,tx_bytes:120_000_000},{client_id:"c2",label:"Work laptop",name:"Work laptop",mac_hint:"…:02:ab",rx_bytes:900_000_000,tx_bytes:160_000_000},{client_id:"c3",label:"Smart TV",name:"Smart TV",mac_hint:"…:03:ab",rx_bytes:640_000_000,tx_bytes:40_000_000}],
+ devices_without_samples:["Garage AP"],attribution_note:"Per-device WAN attribution needs nlbwmon (B2)."};
 const audit=Array.from({length:8},(_,i)=>({id:i+1,username:"demo",action:["login","device.create","snapshot.capture","backup.create"][i%4],resource_type:"device",resource_id:"d"+(1+i%4),details:{},created_at:ago(i*47)}));
 
 function route(path:string,method:string,body:any):[number,unknown]|null{
@@ -38,8 +45,9 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
  if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
  if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
- if(p==="/api/monitoring/settings")return [200,settings];
+ if(p==="/api/monitoring/settings"){if(method==="PUT"){Object.assign(settings,body||{});}return [200,settings]}
  if(p==="/api/monitoring/history")return [200,history()];
+ if(p==="/api/usage"){if(method==="DELETE")return [204,null];return [200,usage]}
  if(p==="/api/audit")return [200,audit];
  if(p==="/api/users")return [200,users];
  if(p==="/api/wifi-clients")return [200,clients];

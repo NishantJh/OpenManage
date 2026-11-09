@@ -69,6 +69,9 @@ type polledClient struct {
 	Interface string
 	Signal    *int
 	Name      string // DHCP or reverse DNS hostname, empty when none is known
+	// RXBytes/TXBytes are hostapd's cumulative counters for this association, used by B1.
+	RXBytes uint64
+	TXBytes uint64
 }
 
 var leaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -198,8 +201,10 @@ func parseWifiClients(output string) []polledClient {
 		interfaces++
 		var parsed struct {
 			Clients map[string]struct {
-				Assoc  *bool `json:"assoc"`
-				Signal *int  `json:"signal"`
+				Assoc   *bool           `json:"assoc"`
+				Signal  *int            `json:"signal"`
+				RXBytes json.RawMessage `json:"rx_bytes"`
+				TXBytes json.RawMessage `json:"tx_bytes"`
 			} `json:"clients"`
 		}
 		if json.Unmarshal([]byte(body), &parsed) != nil {
@@ -219,10 +224,28 @@ func parseWifiClients(output string) []polledClient {
 			if sig != nil && (*sig > 0 || *sig < -127) {
 				sig = nil
 			}
-			out = append(out, polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig})
+			out = append(out, polledClient{MAC: mac, Interface: strings.TrimPrefix(name, "hostapd."), Signal: sig,
+				RXBytes: parseHostapdBytes(c.RXBytes), TXBytes: parseHostapdBytes(c.TXBytes)})
 		}
 	}
 	return out
+}
+
+// parseHostapdBytes reads a counter that hostapd may send as a JSON number or string.
+// A missing or malformed value is zero, never an error that drops the whole client.
+func parseHostapdBytes(raw json.RawMessage) uint64 {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return 0
+	}
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+		s = s[1 : len(s)-1]
+	}
+	v, err := strconv.ParseUint(s, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v
 }
 
 func normalizeMAC(raw string) (string, bool) {

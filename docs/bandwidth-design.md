@@ -1,6 +1,6 @@
 # Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Design only; no code in this change. Status: draft for Nishant's review.
+Pillar 6, plan Section 13. Status: B0 probe built and stub-tested; B1 built 2026-11-09. Device runs for B0 (offload on/off, 24.10 and 25.12) and B2/B3 remain.
 
 ## Goal
 
@@ -51,6 +51,15 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 - **B1:** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
 - **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
 - **B3:** conntrack flows (admin). View-only; no alerts.
+
+## B1 built (2026-11-09)
+
+- **Collection:** reuses the monitoring loop. One fixed read per device per `usage_interval_seconds` (60 to 3600, default 300), three devices at a time: `/sys/class/net/<iface>/statistics/{rx,tx}_bytes` plus hostapd `get_clients` (whose `rx_bytes`/`tx_bytes` are already in the existing client read). No device write, service restart or package install.
+- **Storage:** `usage_samples` and `usage_client_samples` keep the raw cumulative counters and the delta since the previous sample, 7 days; `usage_hourly` and `usage_client_hourly` keep the 30-day rollups. The first sample for a counter stores delta 0; a counter reset (reboot, or a client moving AP) stores the new value, never a negative delta. A duplicate timestamp is ignored and does not double-count the rollup.
+- **Privacy:** per-client samples exist only when `client_tracking_enabled` is on; they use the existing keyed client hash, and the API joins `wifi_clients` for the masked MAC and the DHCP/label name. Interface totals need no client tracking. No DNS or URL data. The whole feature is off by default.
+- **API:** `GET /api/usage?range=24h|7d|30d[&device=<uuid>]` (operator or admin; read-only 403) returns the series, totals, top devices/interfaces/clients, collecting/last-sample times and devices without a sample. `DELETE /api/usage` (admin, audited) deletes samples and rollups.
+- **UI:** new Usage section with a range selector, an inline SVG chart, top devices and interfaces, top Wi-Fi clients, honest empty/collecting/off states, and admin controls for the interval, turn-off and delete. Per-device filtering uses the `device` query parameter; a dedicated device page is a later slice.
+- **Not done:** B0 device measurements (offload on/off) and the attributed-share card; B2 nlbwmon per-device/wired totals; B3 conntrack flows.
 
 ## B0 measurement
 

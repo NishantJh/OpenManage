@@ -28,6 +28,7 @@ import SoftwareSources from "./SoftwareSources";
 import UsersSection from "./UsersSection";
 import RoomPresence from "./RoomPresence";
 import WifiPage from "./WifiPage";
+import Usage from "./Usage";
 import Ipam from "./Ipam";
 import Home from "./Home";
 import FloorPlan from "./FloorPlan";
@@ -41,6 +42,7 @@ const headings:Record<PageKey,[string,string]>={
  configuration:["Wi-Fi","Check that phones can move between your access points. Optional sign-in with RADIUS is under Advanced."],
  monitoring:["Checks","Scheduled health checks and their history."],
  ipam:["Addresses","Which IP addresses your network uses, and where each one comes from. Read-only."],
+ usage:["Usage","Who and what is using the bandwidth, on which access point. View-only."],
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
@@ -96,6 +98,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
   {page==="configuration"&&<WifiPage devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="ipam"&&<Ipam role={role as Role}/>}
+ {page==="usage"&&<Usage role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="floorplan"&&<><FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device was in each room, and how many times it came in. Read-only.</p></div></div><RoomPresence/></div></>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
