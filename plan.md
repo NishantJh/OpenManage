@@ -128,8 +128,8 @@ Done: B0 probe on the main router (25.12.6): read WAN from the physical port, no
 
 Open:
 
-- [ ] B1b real-AP check (hostapd `bytes`).
 - [ ] B0 on the 24.10 lab image (design exit criterion; still pending).
+- [ ] B1b real-AP check (hostapd `bytes`).
 - [ ] B2 nlbwmon: opt-in per-device totals, incl. wired.
 - [ ] B3 conntrack flows (admin, view-only).
 

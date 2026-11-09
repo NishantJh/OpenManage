@@ -31,7 +31,7 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
  const exclude=(id:string,excluded:boolean)=>void run("anchor",()=>apiJSON<HAPlacement>(path+"/anchors/"+id,"PUT",{excluded},"Could not save the change"),"","Could not save the change",true);
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  const areaName=new Map((s?.areas??[]).map(a=>[a.area_id,a.name]));
- return <form className="table-card" onSubmit={save}>
+ return <form className="table-card settings-form" onSubmit={save}>
   <div className="table-meta"><span>Read-only: OpenManage reads your Home Assistant areas and devices and never writes to it. A device on Wi-Fi that has an area (a smart plug, a TV) trains that room by itself, so you do not have to walk around. Needs device tracking turned on and rooms on the floor plan.</span></div>
   {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last read worked":"Last read failed"}: {s.message} <small>(last success {when(s.last_sync_at)})</small></div>}
