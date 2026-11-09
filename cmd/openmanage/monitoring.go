@@ -44,14 +44,16 @@ type monitoringSettings struct {
 	RoamHistoryDays int `json:"roam_history_days"`
 	// AlertDestinationID names the chat/push destination for device status alerts; nil means off.
 	AlertDestinationID *string `json:"alert_destination_id"`
+	// UsageTrackingEnabled turns on per-interface byte counting (bandwidth tracking).
+	UsageTrackingEnabled bool `json:"usage_tracking_enabled"`
 }
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
-	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, roam_history_days, alert_destination_id::text`
+	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, roam_history_days, alert_destination_id::text, usage_tracking_enabled`
 
 func scanMonitoringSettings(row pgx.Row, s *monitoringSettings) error {
 	return row.Scan(&s.Enabled, &s.IntervalSeconds, &s.SnapshotsEnabled, &s.SnapshotIntervalSeconds,
-		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.RoamHistoryDays, &s.AlertDestinationID)
+		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.RoamHistoryDays, &s.AlertDestinationID, &s.UsageTrackingEnabled)
 }
 
 type monitoringCheck struct {
@@ -92,6 +94,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		BackupIntervalSeconds     *int  `json:"backup_interval_seconds"`
 		BackupRetention           *int  `json:"backup_retention"`
 		RoamHistoryDays           *int  `json:"roam_history_days"`
+		UsageTrackingEnabled      *bool `json:"usage_tracking_enabled"`
 		// AlertDestinationID: absent keeps the value, "" turns alerts off.
 		AlertDestinationID *string `json:"alert_destination_id"`
 	}
@@ -147,17 +150,19 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 			backups_enabled=COALESCE($7, backups_enabled), backup_interval_seconds=COALESCE($8, backup_interval_seconds),
 			backup_retention=COALESCE($9, backup_retention),
 			roam_history_days=COALESCE($10, roam_history_days),
-			alert_destination_id=CASE WHEN $11::text IS NULL THEN alert_destination_id ELSE NULLIF($11::text,'')::uuid END, updated_at=NOW()
+			alert_destination_id=CASE WHEN $11::text IS NULL THEN alert_destination_id ELSE NULLIF($11::text,'')::uuid END,
+			usage_tracking_enabled=COALESCE($12, usage_tracking_enabled), updated_at=NOW()
 		WHERE id=TRUE
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
-		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID), &settings)
+		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID, in.UsageTrackingEnabled), &settings)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "monitoring.settings.update", "monitoring", "settings",
 			map[string]any{"enabled": settings.Enabled, "interval_seconds": settings.IntervalSeconds,
 				"snapshots_enabled": settings.SnapshotsEnabled, "snapshot_interval_seconds": settings.SnapshotIntervalSeconds,
 				"client_tracking_enabled": settings.ClientTrackingEnabled, "client_poll_interval_seconds": settings.ClientPollIntervalSeconds,
 				"roam_history_days": settings.RoamHistoryDays, "backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
-				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil})
+				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil,
+				"usage_tracking_enabled": settings.UsageTrackingEnabled})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
@@ -276,6 +281,9 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 		a.runBackupBatch(ctx, lockConn, settings)
 	}
 	a.maybeRunAutoChannel(ctx)
+	if settings.UsageTrackingEnabled {
+		a.runUsageBatch(ctx, lockConn)
+	}
 	if settings.ClientTrackingEnabled {
 		a.runClientBatch(ctx, lockConn, settings)
 	} else {

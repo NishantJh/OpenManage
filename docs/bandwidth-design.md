@@ -48,7 +48,8 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 ## Phases
 
 - **B0 (this doc plus measurement probe):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
-- **B1:** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
+- **B1a (built 2026-11-09):** per-interface counters (hourly rollups only, no 5-minute raw table), `GET/DELETE /api/usage`, opt-in setting. **B1b/B1c:** per-client Wi-Fi bytes, Usage page.
+- **B1 (whole):** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
 - **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
 - **B3:** conntrack flows (admin). View-only; no alerts.
 

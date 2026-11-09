@@ -44,6 +44,8 @@ type app struct {
 	backupRetry retryTracker
 	// clientPolls remembers when each AP was last asked for its Wi-Fi clients.
 	clientPolls pollTracker
+	// usagePolls remembers when each device's interface counters were last read.
+	usagePolls pollTracker
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
@@ -377,6 +379,8 @@ func main() {
 	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
+	mux.HandleFunc("GET /api/usage", a.getUsage)
+	mux.HandleFunc("DELETE /api/usage", a.clearUsage)
 	radiusDone := make(chan struct{})
 	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {
 		key, keyErr := encryptionKey()
