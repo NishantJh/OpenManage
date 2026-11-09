@@ -64,6 +64,45 @@ Keep a record of which application version the dump came from, and preserve the 
 
 If the database restore fails, keep the app stopped until the cause is understood. Do not run a partial or unverified restore against the only copy of the data.
 
+## Upgrade PostgreSQL major version
+
+Changing the `db` image to a new PostgreSQL major version does not upgrade the cluster. PostgreSQL 18+ also changed the image layout: the cluster lives in a major-version directory under `/var/lib/postgresql`, so the Compose volume mounts that parent directory instead of `/var/lib/postgresql/data`. The image refuses to start while an older cluster is still in the volume, rather than silently starting with an empty database.
+
+Take a dump first, move the old cluster aside, then restore into the new cluster:
+
+1. Back up the database and keep the matching `OPENMANAGE_ENCRYPTION_KEY` with it, as described above.
+2. Stop the app and take a fresh custom-format dump:
+
+   ```sh
+   docker compose stop app
+   docker compose exec -T db pg_dump -U openmanage -d openmanage --format=custom > backups/pre-upgrade.dump
+   ```
+
+3. Stop the database and move the old cluster out of the way. Find the volume name first with `docker volume ls`; Compose normally prefixes the project directory, for example `openmanage_openmanage_db`:
+
+   ```sh
+   docker compose stop db
+   docker run --rm -v openmanage_openmanage_db:/var/lib/postgresql alpine \
+     sh -c 'mv /var/lib/postgresql/data /var/lib/postgresql/data.17'
+   ```
+
+4. Pull the new image and start only the database so it initializes an empty cluster:
+
+   ```sh
+   docker compose pull db
+   docker compose up -d db
+   ```
+
+5. Restore the dump into that cluster:
+
+   ```sh
+   docker compose exec -T db pg_restore --clean --if-exists --no-owner --no-privileges -U openmanage -d openmanage < backups/pre-upgrade.dump
+   ```
+
+6. Start the app, then verify login, inventory, audit history and a stored device credential.
+
+To roll back, stop the stack, move `data.17` back to `data`, and run the previous image and Compose file. Changes made after the upgrade are lost unless they were dumped. Do not delete `data.17` or the volume until the upgraded instance has been verified.
+
 ## Recovery drill
 
 `scripts/restore-drill.sh` proves the procedure above on disposable stacks. It needs Docker Compose, `curl`, `python3`, `openssl`, and Go (the credential check runs the app's own encrypt/decrypt code via two skipped-by-default tests in `cmd/openmanage/restore_drill_test.go`). It uses a generated encryption key and fake credentials only.
