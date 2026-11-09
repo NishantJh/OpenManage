@@ -73,7 +73,7 @@ Finding: with software offload on, the virtual `pppoe-wan` counter loses almost 
 |---|---|---|---|
 | NanoPi R5S main router, 25.12.6 (2026-11-09) | off | pppoe-wan 887 MB (physical eth0 919 MB) | nlbwmon 921 MB, 103% |
 | same router | software on | pppoe-wan only 9 MB (virtual device misses offloaded flows); physical eth0 496 MB | nlbwmon 499 MB, about 100% of eth0 |
-| AX23 | | pending | pending |
+| AX23 (AP, 25.12.6) | off | no WAN; per-interface counters work: eth0, br-lan, lan4, phy0-ap0, phy0-ap1, phy1-ap0 | n/a (no nlbwmon); little client traffic in window, ap rx stayed 0 so Wi-Fi uplink bytes need the per-client hostapd counters (B1b) |
 | 24.10 lab | | pending | pending |
 
 ## Decisions (Nishant, 2026-11-05)
