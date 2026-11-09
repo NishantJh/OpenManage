@@ -6,11 +6,11 @@ export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 
 function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
 
-export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "" }: {
+export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button" }: {
   children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "md" | "sm";
-  icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string;
+  icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string; type?: "button" | "submit";
 }) {
-  return <button type="button" className={`ui-btn ui-btn-${variant}${size === "sm" ? " ui-btn-sm" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
+  return <button type={type} className={`ui-btn ui-btn-${variant}${size === "sm" ? " ui-btn-sm" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined}>
     {icon}{busy && <span className="ui-spinner" aria-hidden="true" />}{children}
   </button>;
 }
