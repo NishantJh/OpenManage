@@ -380,6 +380,7 @@ func main() {
 	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
 	mux.HandleFunc("GET /api/usage", a.getUsage)
+	mux.HandleFunc("GET /api/usage/clients", a.getClientUsage)
 	mux.HandleFunc("DELETE /api/usage", a.clearUsage)
 	radiusDone := make(chan struct{})
 	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {

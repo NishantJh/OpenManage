@@ -283,6 +283,8 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	a.maybeRunAutoChannel(ctx)
 	if settings.UsageTrackingEnabled {
 		a.runUsageBatch(ctx, lockConn)
+	} else {
+		a.pruneUsage(ctx) // stored data still expires while collection is off
 	}
 	if settings.ClientTrackingEnabled {
 		a.runClientBatch(ctx, lockConn, settings)
