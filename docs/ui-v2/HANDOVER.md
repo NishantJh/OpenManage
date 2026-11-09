@@ -25,7 +25,8 @@ Open the HTML in a browser. The font loads from `docs/ui-v2/fonts/pjs-{400,500,6
 > Build UI v2 slice U<n> (<name>) for OpenManage. Read docs/ui-v2/HANDOVER.md and design-system.md section 8 row U<n>, plus the matching mock. Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
 
 ## Known facts
+- App Settings route is `/preferences` (D9). `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. Use the `settings` nav key for `/preferences` and rename the existing `/settings` page key (for example `deviceSettings`) in `nav.ts`; `useDeviceRoute` keeps `/settings/<id>`.
 - Today: dark theme in `web/src/theme.css` (loaded after `styles.css`), ~520 hard-coded colours in `styles.css`. Fonts DM Sans + Space Grotesk (to be replaced in U2).
-- Demo mode crashes on the device page, Map, Rollouts & software and the device Firmware tab (missing mocks for operations, room calibration, package sources): U0.
+- Demo mode renders every page and tab (U0 merged 2026-11-09). The crash came from the desired package set (`/api/devices/{id}/package-set`), not package sources.
 - Nav source: `web/src/nav.ts` (sections) and `components/Sidebar.tsx`. Device tabs: `components/DevicePage.tsx`. Wi-Fi tabs: `components/WifiPage.tsx`.
 - Package details already uses an expandable section with a hint (#273); the kit Disclosure (U3) should reuse that behaviour.
