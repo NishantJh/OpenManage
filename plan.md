@@ -31,7 +31,8 @@ Section numbers are stable references used by code comments; they do not set the
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R8 built; R9 built, unvalidated | R9 change/revert check, real-AP check, calibration |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
-| 6 | Bandwidth and flow tracking | 13 | Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) | B0 probe script built; run it on devices, record results |
+| 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a built (per-interface counters, hourly rollups, `GET /api/usage`, opt-in) | Run B0 on devices; B1b per-client Wi-Fi bytes; B1c Usage page |
+| 6b | UI redesign | all | Idea; mocks in project files `designs/ui-redesign/` | Right after pillar 6; design pass first |
 | 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss and C1c fixes and C1d mesh-off check built | Opus review, secret writes, fleet profiles |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
@@ -129,7 +130,11 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 ## 6. Bandwidth and flow tracking (Section 13)
 
-Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md. B0: `scripts/bandwidth-b0-probe.sh` built and stub-tested; device runs (offload on/off, 24.10 and 25.12) still to do, results go in the design doc.
+Design draft: [docs/bandwidth-design.md](docs/bandwidth-design.md) (PR #215; decisions recorded: B1 and B2 both needed, 30-day hourly retention, view-only). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. Show offload accuracy against the WAN counter. 30-day rollups in PostgreSQL, off by default, destinations admin-only. Phases B0-B3 in docs/plan-details.md. B0: `scripts/bandwidth-b0-probe.sh` built and stub-tested; device runs (offload on/off, 24.10 and 25.12) still to do, results go in the design doc. B1a built (2026-11-09): setting `usage_tracking_enabled` (off), typed read-only op `interface_counters` every 5 min per device, hourly rows in `usage_hourly` (30 days, migration 056), `GET /api/usage?hours=` (operator+), `DELETE /api/usage` (admin, audited). No UI yet and no 5-minute raw table (hourly only). Next: B1b per-client Wi-Fi bytes, B1c Usage page with the settings toggle, then B2 and B3.
+
+## 6b. UI redesign
+
+Nishant, 2026-11-09: unhappy with the current look; wants the aesthetic of two Dribbble dashboards (Salesforce CRM invoice management, HR management dashboard): clean white cards, soft colours, generous spacing, rounded corners, clear type hierarchy, modern sidebar and top bar, soft charts. Supersedes the earlier "UI polish after VLANs" timing; it comes right after pillar 6. Plan: (1) design tokens and shell (sidebar, header, cards, tables, buttons, status chips) in `theme.css`; (2) re-skin pages one by one starting with Home, Devices, Updates, Map; (3) include the Usage page from B1c in the new style; (4) keep the phone layout working (pillar 9 still does the phone-first pass). Starting mocks: project files `designs/ui-redesign/`. No feature removed; light theme question reopens here. Small known nit: Updates plan "Package details" fold-out needs a visible Show/arrow hint.
 
 ## 7. Central settings (Sections 9, 14)
 

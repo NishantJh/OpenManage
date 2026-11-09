@@ -1,0 +1,285 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Bandwidth tracking, phase B1a (plan.md Section 13, docs/bandwidth-design.md). Opt-in, run
+// from the monitoring loop under its advisory lock. Each device is asked, over one typed
+// read-only operation, for the byte counters of its network interfaces. The change since the
+// previous read is added to that clock hour's row. A counter that went backwards (reboot) is
+// taken as a reset, so a delta is never negative. Hourly rows are kept 30 days. Per-client
+// Wi-Fi bytes (B1b) and the Usage page (B1c) come later.
+
+const (
+	usageEvery         = 5 * time.Minute
+	usageMaxInterfaces = 64
+	usageRetentionDays = 30
+	usageMaxHours      = 24 * usageRetentionDays
+	usageTimeout       = 8 * time.Second
+)
+
+// usageOperation prints "wan NAME" when a WAN interface is up, then "if NAME RX TX" per
+// interface. Read-only: it only reads sysfs counters and one ubus status.
+var usageOperation = withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
+	`w=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); `+
+		`[ -n "$w" ] && echo "wan $w"; `+
+		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
+		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; true`))
+
+var usageIfaceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,32}$`)
+
+type ifaceCounter struct {
+	Name   string
+	RX, TX int64
+}
+
+// parseUsage reads the operation's output: the WAN device name ("" if none) and the counters.
+// Malformed lines, odd names and counters beyond the cap are skipped.
+func parseUsage(output string) (wan string, counters []ifaceCounter) {
+	for _, line := range strings.Split(output, "\n") {
+		f := strings.Fields(line)
+		switch {
+		case len(f) == 2 && f[0] == "wan" && usageIfaceName.MatchString(f[1]):
+			wan = f[1]
+		case len(f) == 4 && f[0] == "if" && usageIfaceName.MatchString(f[1]) && len(counters) < usageMaxInterfaces:
+			rx, err1 := strconv.ParseInt(f[2], 10, 64)
+			tx, err2 := strconv.ParseInt(f[3], 10, 64)
+			if err1 == nil && err2 == nil && rx >= 0 && tx >= 0 {
+				counters = append(counters, ifaceCounter{f[1], rx, tx})
+			}
+		}
+	}
+	return wan, counters
+}
+
+// counterDelta is the bytes moved since the last read. A lower value than before means the
+// counter restarted from zero, so the new value is the traffic since then.
+func counterDelta(last, cur int64) int64 {
+	if cur >= last {
+		return cur - last
+	}
+	return cur
+}
+
+// usageKind labels an interface for display: the WAN device, Wi-Fi, bridge or other port.
+func usageKind(name string, isWAN bool) string {
+	switch {
+	case isWAN:
+		return "wan"
+	case strings.HasPrefix(name, "phy") && strings.Contains(name, "-ap"), strings.HasPrefix(name, "wlan"):
+		return "wifi"
+	case strings.HasPrefix(name, "br-"):
+		return "bridge"
+	}
+	return "port"
+}
+
+// applyUsage stores one read for a device in one transaction. The first read of an interface
+// only sets its baseline.
+func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters []ifaceCounter, now time.Time) error {
+	hour := now.UTC().Truncate(time.Hour)
+	for _, c := range counters {
+		var lastRX, lastTX int64
+		err := tx.QueryRow(ctx, `SELECT rx_bytes, tx_bytes FROM usage_counters WHERE device_id=$1 AND iface=$2`,
+			deviceID, c.Name).Scan(&lastRX, &lastTX)
+		if err == nil {
+			rx, tx2 := counterDelta(lastRX, c.RX), counterDelta(lastTX, c.TX)
+			if rx > 0 || tx2 > 0 {
+				if _, err := tx.Exec(ctx, `INSERT INTO usage_hourly(device_id,iface,hour,rx_bytes,tx_bytes) VALUES($1,$2,$3,$4,$5)
+					ON CONFLICT (device_id,iface,hour) DO UPDATE SET
+						rx_bytes=usage_hourly.rx_bytes+EXCLUDED.rx_bytes, tx_bytes=usage_hourly.tx_bytes+EXCLUDED.tx_bytes`,
+					deviceID, c.Name, hour, rx, tx2); err != nil {
+					return err
+				}
+			}
+		} else if err != pgx.ErrNoRows {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO usage_counters(device_id,iface,rx_bytes,tx_bytes,read_at,is_wan) VALUES($1,$2,$3,$4,$5,$6)
+			ON CONFLICT (device_id,iface) DO UPDATE SET rx_bytes=EXCLUDED.rx_bytes, tx_bytes=EXCLUDED.tx_bytes,
+				read_at=EXCLUDED.read_at, is_wan=EXCLUDED.is_wan`,
+			deviceID, c.Name, c.RX, c.TX, now, wan != "" && c.Name == wan); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
+	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
+		JOIN device_credentials dc ON dc.device_id=d.id
+		WHERE COALESCE((SELECT status FROM monitoring_checks mc WHERE mc.device_id=d.id
+			ORDER BY mc.finished_at DESC, mc.id DESC LIMIT 1), '') <> 'offline'
+		ORDER BY d.created_at LIMIT 50`)
+	cancel()
+	if err != nil {
+		log.Printf("usage schedule query failed")
+		return
+	}
+	now := time.Now()
+	var due []string
+	for _, id := range ids {
+		if a.usagePolls.due(id, now, usageEvery) {
+			due = append(due, id)
+		}
+	}
+	runBounded(ctx, due, a.pollUsage)
+	a.pruneUsage(ctx)
+}
+
+func (a *app) pollUsage(parent context.Context, deviceID string) {
+	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+usageTimeout)
+	defer cancel()
+	a.usagePolls.mark(deviceID, time.Now()) // failures wait a full interval too
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		return
+	}
+	result := session.run(usageOperation)
+	session.Close()
+	if result.Status != "ok" {
+		return
+	}
+	wan, counters := parseUsage(result.Output)
+	if len(counters) == 0 {
+		return
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback(ctx)
+	if err := applyUsage(ctx, tx, deviceID, wan, counters, time.Now()); err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		log.Printf("usage tracking could not store counters for device %s", deviceID)
+	}
+}
+
+func (a *app) pruneUsage(parent context.Context) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
+}
+
+type usagePoint struct {
+	Hour time.Time `json:"hour"`
+	RX   int64     `json:"rx_bytes"`
+	TX   int64     `json:"tx_bytes"`
+}
+
+type usageInterface struct {
+	DeviceID   string       `json:"device_id"`
+	DeviceName string       `json:"device_name"`
+	Name       string       `json:"name"`
+	Kind       string       `json:"kind"`
+	RX         int64        `json:"rx_bytes"`
+	TX         int64        `json:"tx_bytes"`
+	Series     []usagePoint `json:"series"`
+}
+
+type usageView struct {
+	Enabled    bool             `json:"enabled"`
+	Hours      int              `json:"hours"`
+	Interfaces []usageInterface `json:"interfaces"`
+}
+
+// getUsage returns per-interface totals and hourly series for the last ?hours= (1 to 720,
+// default 24). Operator and admin; readonly users do not see traffic.
+func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin", "operator") {
+		return
+	}
+	hours := 24
+	if v := r.URL.Query().Get("hours"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > usageMaxHours {
+			writeError(w, http.StatusBadRequest, "hours must be between 1 and 720")
+			return
+		}
+		hours = n
+	}
+	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
+	if err := a.db.QueryRow(r.Context(), `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read usage")
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE)
+		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
+		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
+		WHERE u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'
+		ORDER BY d.name, u.device_id, u.iface, u.hour`, hours)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read usage")
+		return
+	}
+	defer rows.Close()
+	var cur *usageInterface
+	for rows.Next() {
+		var id, name, iface string
+		var p usagePoint
+		var isWAN bool
+		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read usage")
+			return
+		}
+		if cur == nil || cur.DeviceID != id || cur.Name != iface {
+			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN), Series: []usagePoint{}})
+			cur = &out.Interfaces[len(out.Interfaces)-1]
+		}
+		cur.RX += p.RX
+		cur.TX += p.TX
+		cur.Series = append(cur.Series, p)
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read usage")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// clearUsage deletes all stored usage data (admin, audited).
+func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	actor := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete usage data")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	tag, err := tx.Exec(r.Context(), `DELETE FROM usage_hourly`)
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_counters`)
+	}
+	if err == nil {
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "usage.clear", "usage", "", map[string]any{"rows": tag.RowsAffected()})
+	}
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete usage data")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
