@@ -1,6 +1,6 @@
 # Instructions for coding agents and contributors
 
-Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before any change: it is the quality standard, including its Section 18 completion report. This file is the repository-specific guide and the Section 20 enforcement for it; where they overlap, this file wins. Long-form rules, CI details and check commands: [docs/agent-details.md](docs/agent-details.md).
+Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before any change: it is the short quality standard (think first, simplicity, surgical changes, verified goals). This file is the repository-specific guide; where they overlap, this file wins. Long-form rules, CI details and check commands: [docs/agent-details.md](docs/agent-details.md).
 
 ## Workflow
 
@@ -38,6 +38,10 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 ## Checks
 
 Frontend `cd web && npm ci && npm run build`; backend `go test ./...`, `go vet ./...`, `staticcheck ./...`; `gofmt -l cmd/openmanage/*.go`; `docker build -t openmanage:local .`. PostgreSQL tests need OPENMANAGE_TEST_DATABASE_URL. Full list: docs/agent-details.md.
+
+## Completion report
+
+End every task with a short report: what changed (files), checks run with exact commands and results, CI run URL and result for the exact PR head, assumptions and tradeoffs, and anything skipped or not verified. Never claim a check passed without its run.
 
 ## Documentation discipline
 
