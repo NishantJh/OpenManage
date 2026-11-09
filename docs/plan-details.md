@@ -31,7 +31,7 @@ The menu follows the pillars. Every built page stays; some move, each as its own
 - **Updates:** firmware and packages; Advanced keeps plans for many devices, package sets, inventory, rollouts.
 - **Addresses:** IPAM, moved out of Devices.
 - **Map:** floor plan at `/floor-plan`.
-- **Wi-Fi:** roaming check, profile, advisor, guest QR. People and RADIUS in a collapsed Advanced block.
+- **Wi-Fi:** roaming check, profile, advisor, channels. **Guest Wi-Fi:** guest QR, temporary keys and chat delivery. People and RADIUS in a collapsed Advanced block.
 - **Usage:** new, pillar 6.
 - **Settings:** fleet settings and best-practice checks, plus app settings (users, chat destinations, Home Assistant).
 - **Activity:** audit log.

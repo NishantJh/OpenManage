@@ -6,18 +6,16 @@ import WifiAdvisor from "./WifiAdvisor";
 import RoamingProfile from "./RoamingProfile";
 import LearnedRoaming from "./LearnedRoaming";
 import AutoChannel from "./AutoChannel";
-import GuestWifiQR from "./GuestWifiQR";
 import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
 import SettingsLink from "./SettingsLink";
 
-type Tab = "overview" | "roaming" | "channels" | "guests" | "advanced";
+type Tab = "overview" | "roaming" | "channels" | "advanced";
 
 const tabs: { key: Tab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "roaming", label: "Roaming" },
   { key: "channels", label: "Channels" },
-  { key: "guests", label: "Guests" },
   { key: "advanced", label: "Advanced" },
 ];
 
@@ -29,7 +27,8 @@ function Section({ title, desc, children }: { title: string; desc: string; child
 }
 
 // One page for the Wi-Fi work, split by job. The long single scroll mixed roaming,
-// channels, guests, Home Assistant, fleet settings and RADIUS; each tab now owns one job.
+// channels, Home Assistant, fleet settings and RADIUS; each tab now owns one job.
+// Guest Wi-Fi has its own sidebar page.
 export default function WifiPage({ devices, role, onChanged }: { devices: Device[]; role: Role; onChanged: () => void }) {
   const [tab, setTab] = useState<Tab>("overview");
   const isAdmin = role === "admin", canWrite = isAdmin || role === "operator";
@@ -69,13 +68,6 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
     {tab === "channels" && <Section title="Auto channel" desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change.">
       <AutoChannel onChanged={onChanged} />
     </Section>}
-
-    {tab === "guests" && <>
-      {canWrite ? <Section title="Guest Wi-Fi QR" desc="Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration.">
-        <GuestWifiQR devices={devices} role={role} />
-      </Section> : <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>}
-      {isAdmin && <SettingsLink tab="notifications">Device alerts and the chat destinations for guest QR codes</SettingsLink>}
-    </>}
 
     {tab === "advanced" && (isAdmin ? <>
       <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
