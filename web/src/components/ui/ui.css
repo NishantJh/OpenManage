@@ -20,7 +20,12 @@
 .ui-tile-red{background:var(--bad-soft);color:var(--bad-ink)}
 .ui-tile-violet{background:var(--violet-soft);color:var(--violet)}
 .ui-tile-teal{background:var(--teal-soft);color:var(--teal)}
-.ui-tile-gray{background:var(--surface-3);color:var(--muted)}
+.ui-tile-gray{background:var(--surface-3);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.ui-tile-indigo{background:var(--indigo-soft);color:var(--indigo)}
+.ui-tile-cyan{background:var(--cyan-soft);color:var(--cyan)}
+.ui-tile-pink{background:var(--pink-soft);color:var(--pink)}
+.ui-tile-orange{background:var(--orange-soft);color:var(--orange)}
+.ui-tile-slate{background:var(--slate-soft);color:var(--slate)}
 
 .ui-card{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card)}
 .ui-card-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 0}
@@ -116,6 +121,9 @@
 .ui-empty{display:grid;justify-items:center;gap:10px;padding:30px 16px;text-align:center;color:var(--muted);font-size:var(--fs-small)}
 .ui-empty p{margin:0;max-width:420px}
 
+.ui-inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.settings-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+
 .ui-device-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .ui-device-card{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;cursor:pointer;color:var(--text)}
 .ui-device-card:hover{border-color:var(--primary);background:var(--surface-2)}
@@ -148,6 +156,11 @@
 .ui-tone-red i{background:var(--bad)}
 .ui-tone-violet i{background:var(--violet)}
 .ui-tone-teal i{background:var(--teal)}
+.ui-tone-indigo i{background:var(--indigo)}
+.ui-tone-cyan i{background:var(--cyan)}
+.ui-tone-pink i{background:var(--pink)}
+.ui-tone-orange i{background:var(--orange)}
+.ui-tone-slate i{background:var(--slate)}
 .ui-split{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--surface-3)}
 .ui-split i:first-child{background:var(--primary)}
 .ui-split i:last-child{background:var(--violet)}
@@ -158,3 +171,5 @@
   .ui-card-head{padding:16px 16px 0}
   .ui-card-body{padding:12px 16px 16px}
 }
+
+.ui-tile-gray{box-shadow:inset 0 0 0 1px var(--line)}

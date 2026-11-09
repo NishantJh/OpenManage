@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 export const pages=[
  {path:"/",key:"overview",label:"Home"},
  {path:"/devices",key:"devices",label:"Devices"},
- {path:"/settings",key:"settings",label:"Device settings"},
+ {path:"/settings",key:"deviceSettings",label:"Device settings"},
  {path:"/backups",key:"backups",label:"Backups"},
  {path:"/monitoring",key:"monitoring",label:"Checks"},
  {path:"/addresses",key:"ipam",label:"Addresses"},
  {path:"/usage",key:"usage",label:"Usage"},
+ {path:"/preferences",key:"settings",label:"Settings"},
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Firmware updates"},
  {path:"/firmware/advanced",key:"firmwareAdvanced",label:"Rollouts & software"},
@@ -18,23 +19,26 @@ export const pages=[
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
-export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"people"|"activity";
+export type SectionKey="home"|"devices"|"map"|"usage"|"updates"|"wifi"|"people"|"activity"|"settings";
+export type SectionGroup="overview"|"manage";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
-export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
- {key:"home",label:"Home",pages:["overview"]},
- {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","ipam","usage","device"]},
- {key:"map",label:"Map",pages:["floorplan"]},
- {key:"updates",label:"Firmware updates",pages:["firmware","firmwareAdvanced"]},
- {key:"wifi",label:"Wi-Fi",pages:["configuration"]},
- {key:"people",label:"People",pages:["people"]},
- {key:"activity",label:"Activity",pages:["activity"]},
+export const sections:{key:SectionKey;label:string;group:SectionGroup;pages:PageKey[];tabs?:PageKey[]}[]=[
+ {key:"home",label:"Home",group:"overview",pages:["overview"]},
+ {key:"devices",label:"Devices",group:"overview",pages:["devices","deviceSettings","backups","monitoring","ipam","device"],tabs:["devices","monitoring","ipam"]},
+ {key:"map",label:"Map",group:"overview",pages:["floorplan"]},
+ {key:"usage",label:"Usage",group:"overview",pages:["usage"]},
+ {key:"updates",label:"Firmware updates",group:"manage",pages:["firmware","firmwareAdvanced"]},
+ {key:"wifi",label:"Wi-Fi",group:"manage",pages:["configuration"]},
+ {key:"people",label:"People",group:"manage",pages:["people"]},
+ {key:"activity",label:"Activity",group:"manage",pages:["activity"]},
+ {key:"settings",label:"Settings",group:"manage",pages:["settings"]},
 ];
 export function sectionOf(page:PageKey){return sections.find(s=>s.pages.includes(page))!}
 export function pathOf(page:PageKey){return pages.find(p=>p.key===page)!.path}
 
 function currentPage():PageKey{
  if(window.location.pathname.replace(/\/+$/,"")==="/access")return "activity"; // old address of the audit log
- if(window.location.pathname.startsWith("/settings/"))return "settings";
+ if(window.location.pathname.startsWith("/settings/"))return "deviceSettings";
  if(window.location.pathname.startsWith("/devices/"))return "device";
  const p=window.location.pathname.replace(/\/+$/,"")||"/";
  return pages.find(x=>x.path===p)?.key??"overview";

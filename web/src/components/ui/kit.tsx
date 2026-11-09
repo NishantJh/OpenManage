@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray";
+export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray" | "indigo" | "cyan" | "pink" | "orange" | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 
 function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
