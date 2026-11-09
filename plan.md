@@ -33,7 +33,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
-| 6b | UI redesign | all | Design done; U0-U6 built | U7 Devices, then U8-U13 |
+| 6b | UI redesign | all | Design done; U0-U7 built | U8 Device page, then U9-U13 |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1 built | Opus review, S2, S3, S4 |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
@@ -137,7 +137,7 @@ Open:
 
 Design: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md). Light default with dark toggle.
 
-Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home.
+Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home, U7 Devices.
 
 Open:
 

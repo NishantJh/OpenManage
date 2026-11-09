@@ -1,8 +1,46 @@
+import { useState } from "react";
+import { ChevronRight, CircleCheck, GitCompareArrows, Plus, Router, Search, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { navigate } from "../nav";
-import { Router, Plus, Activity, Trash2, KeyRound, FileClock } from "lucide-react";
 import type { Device } from "../types";
-import { statusLabel } from "../guidance";
+import { Button, Card, Chips, DataTable, EmptyState, KpiTile, StatusPill, timeAgo } from "./ui";
 
-export default function DeviceTable({devices,filtered,loading,query,role,healthBusy,error,onHealthCheck,onEnroll,onRemove,onAdd,onConfig}:{devices:Device[];filtered:Device[];loading:boolean;query:string;role:string;healthBusy:boolean;error?:string;onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onAdd:()=>void;onConfig:(d:Device)=>void}){
- return <div className="table-card"><div className="table-meta"><span>● &nbsp; All devices &nbsp; <b>{filtered.length}</b></span><span>Inventory records</span></div><div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>ADDRESS</th><th>MODEL / FIRMWARE</th><th>STATUS</th><th>LAST SEEN</th><th></th></tr></thead><tbody>{error?<tr><td colSpan={6} className="empty"><b>Could not load devices</b><p>{error}</p></td></tr>:loading?<tr><td colSpan={6} className="empty">Loading inventory…</td></tr>:filtered.length===0?<tr><td colSpan={6} className="empty"><div className="empty-icon"><Router size={22}/></div><b>{query?"No matching devices":"No devices yet"}</b><p>{query?"Try another search term.":"Add a device to start building your inventory."}</p>{!query&&<button className="secondary" onClick={onAdd}><Plus size={15}/> Add your first device</button>}</td></tr>:filtered.map(d=><tr key={d.id}><td><div className="device"><span className="device-icon"><Router size={18}/></span><div><b><a className="device-link" href={"/devices/"+d.id} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/devices/"+d.id)}}>{d.name}</a>{d.config_drift&&<span className="drift-tag" title="Configuration changed since the last saved snapshot was reviewed">DRIFT</span>}</b><small>{d.role==="router"?"Router":"Access point"}{d.dhcp_host&&<span className="role-tag" title="Client names are read from this device's DHCP leases">DHCP HOST</span>}</small></div></div></td><td><code>{d.address}</code></td><td><b>{d.model||"Model not specified"}</b><small>{d.firmware||"Firmware not specified"}</small></td><td><span className={"status "+d.status}><i/>{statusLabel[d.status]}</span></td><td className="last-seen">{d.status==="unknown"?"Never connected":new Date(d.last_seen_at).toLocaleString()}</td><td><div className="row-actions"><button className="row-action" title="Run read-only health check" aria-label={"Run health check for "+d.name} onClick={()=>onHealthCheck(d)} disabled={healthBusy}><Activity size={15}/></button>{role==="admin"&&<button className="row-action" title={d.enrollable?(d.has_key?"Replace SSH key":"Set up this device (SSH key, optional RADIUS)"):"Enrollment needs a private IP address; remove this record and add the device again with its private IP"} aria-label={"Enroll SSH credentials for "+d.name} onClick={()=>onEnroll(d)} disabled={!d.enrollable}><KeyRound size={15}/></button>}{role==="admin"&&<button className="row-action" title={d.status==="unknown"?"Enroll the device before capturing its configuration":"Configuration snapshots"} aria-label={"Configuration snapshots for "+d.name} onClick={()=>onConfig(d)} disabled={d.status==="unknown"}><FileClock size={15}/></button>}<button className="row-action" title="Remove device" aria-label={"Remove "+d.name} onClick={()=>onRemove(d)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div><div className="table-footer"><div>Showing <b>{filtered.length}</b> of <b>{devices.length}</b> devices</div><span>SSH enrollment verifies access; configuration changes are limited to the hostname for now</span></div></div>;
+type StatusFilter="all"|"online"|"offline"|"needs";
+type RoleFilter="all"|"router"|"access_point";
+const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
+const statusTone:Record<Device["status"],"ok"|"bad"|"warn"|"mute">={online:"ok",offline:"bad",degraded:"warn",unknown:"mute"};
+
+export default function DeviceTable({devices,filtered,loading,query,role,healthBusy,error,onHealthCheck,onEnroll,onRemove,onAdd,onConfig,onQuery}:{
+ devices:Device[];filtered:Device[];loading:boolean;query:string;role:string;healthBusy:boolean;error?:string;
+ onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onAdd:()=>void;onConfig:(d:Device)=>void;onQuery:(query:string)=>void;
+}){
+ const [status,setStatus]=useState<StatusFilter>("all");
+ const [roleFilter,setRoleFilter]=useState<RoleFilter>("all");
+ const needs=(d:Device)=>d.status==="offline"||d.status==="degraded"||d.config_drift;
+ const visible=filtered.filter(d=>status==="all"||(status==="needs"?needs(d):d.status===status)).filter(d=>roleFilter==="all"||d.role===roleFilter);
+ const online=devices.filter(d=>d.status==="online").length,offline=devices.filter(d=>d.status==="offline").length,changed=devices.filter(d=>d.config_drift).length,needsCount=devices.filter(needs).length;
+ return <div>
+  <div className="ui-home-kpis">
+   <KpiTile compact label="Total" value={devices.length} icon={<Router size={16}/>} tone="blue"/>
+   <KpiTile compact label="Online" value={online} icon={<CircleCheck size={16}/>} tone="green" footer={<span>{offline?offline+" offline":"All reachable"}</span>}/>
+   <KpiTile compact label="Changed outside" value={changed} icon={<GitCompareArrows size={16}/>} tone="amber" footer={<span>{changed?"Review before the next change":"Nothing drifted"}</span>}/>
+   <KpiTile compact label="Needs you" value={needsCount} icon={<TriangleAlert size={16}/>} tone={needsCount?"red":"gray"} footer={<span>{needsCount?"Offline, degraded or changed":"All clear"}</span>}/>
+  </div>
+
+  <Card icon={<Router size={16}/>} tone="indigo" title="All devices" subtitle={loading?"Loading inventory.":visible.length+" of "+devices.length+" devices"} action={<div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search by name, model or IP" value={query} onChange={e=>onQuery(e.target.value)}/></div>}>
+   <div className="ui-device-filters">
+    <Chips items={[{key:"all",label:"All",count:devices.length},{key:"online",label:"Online",count:online},{key:"offline",label:"Offline",count:offline},{key:"needs",label:"Needs you",count:needsCount}]} value={status} onChange={setStatus}/>
+    <Chips items={[{key:"all",label:"All roles"},{key:"router",label:"Routers"},{key:"access_point",label:"Access points"}]} value={roleFilter} onChange={setRoleFilter}/>
+   </div>
+   <DataTable rows={visible} rowKey={d=>d.id} onRowClick={d=>navigate("/devices/"+d.id)} columns={[
+    {key:"device",label:"Device",render:d=><div className="ui-home-device"><span className={"ui-tile "+(d.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{d.role==="router"?<Router size={16}/>:<Wifi size={16}/>}</span><span><b>{d.name}</b><small>{d.model||"Model not set"}</small></span></div>},
+    {key:"role",label:"Role",render:d=><StatusPill tone={d.role==="router"?"info":"mute"} dot={false}>{d.role==="router"?"Main router":"Access point"}</StatusPill>},
+    {key:"status",label:"Status",render:d=>d.config_drift?<StatusPill tone="warn">Changed</StatusPill>:d.status==="offline"?<StatusPill tone="bad">Offline{d.last_seen_at?" · "+timeAgo(d.last_seen_at):""}</StatusPill>:<StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>},
+    {key:"address",label:"IP address",className:"mono",render:d=>d.address},
+    {key:"firmware",label:"Firmware",className:"mono",render:d=>d.firmware||"-"},
+    {key:"seen",label:"Last seen",render:d=>d.status==="unknown"?"Never":timeAgo(d.last_seen_at)},
+    {key:"open",label:"",render:()=><span className="ui-row-open">Open <ChevronRight size={14}/></span>},
+   ]} empty={error?<div><b>Could not load devices</b><p>{error}</p></div>:loading?<div>Loading inventory.</div>:<EmptyState icon={<Router size={20}/>} tone="indigo" title={query?"No devices match that search.":"No devices yet. Add your first OpenWrt router or access point."} action={query?undefined:<Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>}/>} footer={<span>Showing <b>{visible.length}</b> of <b>{devices.length}</b> devices</span>}/>
+   {error&&<div className="error">{error}</div>}
+  </Card>
+ </div>;
 }
