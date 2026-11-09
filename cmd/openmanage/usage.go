@@ -164,7 +164,8 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	if err := applyUsage(ctx, tx, deviceID, wan, counters, time.Now()); err == nil {
+	err = applyUsage(ctx, tx, deviceID, wan, counters, time.Now())
+	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
