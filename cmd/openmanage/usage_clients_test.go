@@ -98,3 +98,25 @@ func TestClientUsageStoreAndAPI(t *testing.T) {
 		t.Fatal("usage must cascade with the client")
 	}
 }
+
+func TestPruneUsageRemovesExpiredClientRows(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	up, down := int64(1), int64(1)
+	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{{MAC: "aa:bb:cc:00:00:09", Interface: "phy0-ap0", Up: &up, Down: &down}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO usage_client_hourly(client_key,hour,up_bytes,down_bytes)
+		SELECT client_key, NOW() - INTERVAL '31 days', 1, 1 FROM wifi_clients`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO usage_client_counters(client_key,device_id,up_bytes,down_bytes,read_at)
+		SELECT client_key, $1, 1, 1, NOW() - INTERVAL '8 days' FROM wifi_clients`, ids["AP1"]); err != nil {
+		t.Fatal(err)
+	}
+	a.pruneUsage(ctx)
+	var n int
+	if err := a.db.QueryRow(ctx, `SELECT (SELECT count(*) FROM usage_client_hourly)+(SELECT count(*) FROM usage_client_counters)`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("left=%d err=%v", n, err)
+	}
+}
