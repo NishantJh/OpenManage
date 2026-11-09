@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudDownload } from "lucide-react";
+import { ChevronDown, CloudDownload, Package } from "lucide-react";
 import { apiJSON } from "../api";
 import UpgradeJob from "./UpgradeJob";
 import type { FirmwareInventory, FirmwarePlan, FirmwareRelease, FirmwareSettings, Role } from "../types";
@@ -38,7 +38,10 @@ export default function UpgradePlan({deviceId,deviceName,inventory,role,settings
    </div>
    {plan.blockers.map(b=><div key={b} className="error backup-message">{b}</div>)}
    {plan.warnings.length>0&&<div className="warning plan-warnings"><ul>{plan.warnings.map(w=><li key={w}>{w}</li>)}</ul></div>}
-   {plan.blockers.length===0&&<details className="table-card plan-details"><summary className="table-meta"><span>● &nbsp; Package details</span><span>what is kept, renamed or left out</span></summary><div className="firmware-grid">
+   {plan.blockers.length===0&&<details className="table-card plan-details"><summary className="table-meta">
+    <span className="plan-details-title"><Package size={15}/> Package details</span>
+    <span className="plan-details-hint"><span className="plan-details-copy">What is kept, renamed or left out</span><ChevronDown size={16} className="plan-details-chevron"/></span>
+   </summary><div className="firmware-grid">
     <Names title="Your packages in the new image" items={plan.packages.filter(p=>!p.startsWith("-"))} empty="None besides the release's defaults." note="on top of the defaults"/>
     <Names title="Not in the official feeds" items={plan.unavailable} empty="None. Every package you added is available." note="install again afterwards"/>
     <Names title="Defaults left out" items={plan.removed_defaults} empty="None." note="you removed these"/>

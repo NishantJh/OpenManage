@@ -1,4 +1,4 @@
-import { Antenna, Router, ArrowLeft, LayoutDashboard, SlidersHorizontal, DatabaseBackup, Download, Stethoscope, KeyRound, Trash2, GitCompareArrows, CircleCheck, ChevronRight, Eye, Wifi } from "lucide-react";
+import { Antenna, Router, ArrowLeft, LayoutDashboard, SlidersHorizontal, DatabaseBackup, Download, Stethoscope, KeyRound, Trash2, GitCompareArrows, CircleCheck, ChevronRight, ChevronDown, Package, Eye, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
@@ -50,7 +50,7 @@ export default function DevicePage({device,loading,tab,role,savedSettings,health
   </div>}
   {tab==="settings"&&(role==="admin"?<DeviceSettings devices={single} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
   {tab==="backups"&&<DeviceBackups devices={single} role={role} settings={savedSettings} onChanged={onChanged}/>}
-  {tab==="updates"&&<><DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged}/>{role==="admin"&&device.has_key&&device.role!=="router"&&<WifiPackageUpgrade device={device} onChanged={onChanged}/>}<details className="table-card plan-details"><summary className="table-meta"><span>● &nbsp; Advanced: installed software</span><span>packages, feeds and the desired package set</span></summary><DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged}/></details></>}
+  {tab==="updates"&&<><DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged}/>{role==="admin"&&device.has_key&&device.role!=="router"&&<WifiPackageUpgrade device={device} onChanged={onChanged}/>}<details className="table-card plan-details"><summary className="table-meta"><span className="plan-details-title"><Package size={15}/> Advanced: installed software</span><span className="plan-details-hint"><span className="plan-details-copy">Packages, feeds and the desired package set</span><ChevronDown size={16} className="plan-details-chevron"/></span></summary><DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged}/></details></>}
   <ActivityWindow device={device}/>
  </div>;
 }

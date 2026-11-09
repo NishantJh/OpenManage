@@ -229,6 +229,26 @@ nav a.active svg { color: var(--accent); }
   font-weight: 600;
 }
 
+/* Progressive disclosure: a summary is a control, so it gets a hover, a focus ring, a
+ * lead icon and a chevron that turns. The right-hand hint is hidden on narrow screens. */
+.plan-details > summary {
+  cursor: pointer;
+  list-style: none;
+  gap: 16px;
+  transition: background var(--ease), color var(--ease);
+}
+.plan-details > summary::-webkit-details-marker { display: none; }
+.plan-details > summary:hover { background: var(--surface-2); }
+.plan-details > summary:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.plan-details-title { display: inline-flex; align-items: center; gap: 9px; color: var(--text-soft); font-weight: 600; }
+.plan-details-title svg { color: var(--accent); flex: none; }
+.plan-details-hint { display: inline-flex; align-items: center; gap: 9px; color: var(--faint); }
+.plan-details-chevron { color: var(--faint); transition: transform var(--ease), color var(--ease); flex: none; }
+.plan-details > summary:hover .plan-details-chevron { color: var(--text-soft); }
+.plan-details[open] > summary { border-bottom-color: var(--line); }
+.plan-details[open] .plan-details-chevron { transform: rotate(180deg); color: var(--accent); }
+@media (max-width: 720px) { .plan-details-copy { display: none; } }
+
 /* Tables */
 table { border-collapse: collapse; }
 thead th {
