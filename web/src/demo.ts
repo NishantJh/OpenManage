@@ -62,14 +62,13 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(m&&method==="GET")return [200,{device_id:m[1],current_revision:0,revisions:[]}];
  m=p.match(/^\/api\/devices\/([^/]+)\/activity$/);
  if(m&&method==="GET")return [200,[]];
+ if(p==="/api/guest-wifi")return [200,{groups:[{key:"Home Guest|guest|psk2",ssid:"Home Guest",network:"guest",security:"psk2",hidden:false,disabled:false,uniform:true,devices:[{device_id:"d1",device_name:"Main router",section:"guest",qr_supported:true,snapshot_captured_at:now()},{device_id:"d2",device_name:"Living room AP",section:"guest",qr_supported:true,snapshot_captured_at:now()}],qr_device_id:"d1",qr_section:"guest"}]}];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
- if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
+ if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
  if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
  if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
- m=p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
- if(m&&method==="GET"){const d=devices.find(x=>x.id===m![1]);return [200,maintenanceOps.filter(o=>d?.role==="router"||o.name!=="restart_dnsmasq")]}
  if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
  if(p==="/api/maintenance-ops")return [200,maintenanceOps];
  if(p==="/api/config-schema")return [200,{pages:[{key:"system",label:"System",group:"System",packages:["system"],fields:settingFields}]}];

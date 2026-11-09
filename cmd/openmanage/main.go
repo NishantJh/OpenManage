@@ -296,6 +296,7 @@ func main() {
 	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
 	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
+	mux.HandleFunc("GET /api/guest-wifi", a.listGuestWifiGroups)
 	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
 	mux.HandleFunc("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
 	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)

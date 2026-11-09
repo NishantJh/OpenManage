@@ -42,6 +42,31 @@ func guestCfg(extra map[string]string) uciConfig {
 	return cfg
 }
 
+func TestBuildGuestGroupsAcrossDevices(t *testing.T) {
+	ap := guestAP{Section: "gw0", SSID: "Guest", Network: "guest", Security: "psk2", passphrase: "same-secret", QRSupported: true, wifiType: "WPA"}
+	groups := buildGuestGroups([]guestGroupInput{
+		{DeviceID: "d1", DeviceName: "Router", APs: []guestAP{ap}},
+		{DeviceID: "d2", DeviceName: "Hall AP", APs: []guestAP{ap}},
+	})
+	if len(groups) != 1 {
+		t.Fatalf("got %d groups", len(groups))
+	}
+	g := groups[0]
+	if !g.Uniform || g.QRDeviceID == "" || len(g.Devices) != 2 {
+		t.Fatalf("one uniform code expected, got %#v", g)
+	}
+	// A different passphrase on one device must block the single-code claim.
+	other := ap
+	other.passphrase = "different"
+	groups = buildGuestGroups([]guestGroupInput{
+		{DeviceID: "d1", DeviceName: "Router", APs: []guestAP{ap}},
+		{DeviceID: "d2", DeviceName: "Hall AP", APs: []guestAP{other}},
+	})
+	if groups[0].Uniform || groups[0].Note == "" {
+		t.Fatalf("mismatched passwords must be reported, got %#v", groups[0])
+	}
+}
+
 func TestGuestPayloadEscaping(t *testing.T) {
 	ap := guestAP{SSID: `a;b,c:d"e\f`, passphrase: `p;w,d:"\x`, QRSupported: true, wifiType: "WPA"}
 	got, err := guestWifiPayload(ap)
