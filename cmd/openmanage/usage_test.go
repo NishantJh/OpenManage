@@ -90,7 +90,11 @@ func TestUsageStoreAndAPI(t *testing.T) {
 		t.Fatalf("rows=%d rx=%d tx=%d", n, rx, tx)
 	}
 	// Rows are old relative to NOW(), so shift them into the window for the API read.
-	if _, err := a.db.Exec(ctx, `UPDATE usage_hourly SET hour = hour + (date_trunc('hour', NOW()) - TIMESTAMPTZ '2026-11-09 11:00+00')`); err != nil {
+	// Two steps: a one-hour shift would move a row onto the other row's still-occupied slot.
+	if _, err := a.db.Exec(ctx, `UPDATE usage_hourly SET hour = hour + INTERVAL '1000 days'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE usage_hourly SET hour = hour - INTERVAL '1000 days' + (date_trunc('hour', NOW()) - TIMESTAMPTZ '2026-11-09 11:00+00')`); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
