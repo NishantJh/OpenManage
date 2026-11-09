@@ -8,6 +8,7 @@ One interface for a home or small network with several OpenWrt devices. It must 
 
 - **See everything in one place:** health, clients, addresses, firmware, settings.
 - **Change many devices safely:** one preview, one confirmation, per-device rollback and undo.
+- **Manage without LuCI:** interfaces, DHCP, DNS and Wireless are the LuCI pages used most (Nishant, 2026-11-09). Same flow for one device or a chosen set.
 - **Improve the network:** suggest changes from real data; the user approves each one.
 
 Principles:
@@ -33,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built; E3c/E3d behind the documented opt-ins | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 probe built; B1a-B1c built (interface counters, per-client Wi-Fi bytes, hourly rollups, `GET /api/usage[/clients]`, opt-in, Usage page) | Run B0 on devices; B2, B3 |
 | 6b | UI redesign | all | Design done: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md); slices U0-U13 | On hold; he assigns slices (handover in docs/ui-v2/HANDOVER.md) |
-| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss, C1c fixes, C1d undo, C1e undo everywhere, C1f mesh-off check, S1 fleet safe keys built | Opus review, S2 drift, S3 Wi-Fi + R1, S4 secrets |
+| 7 | Central settings | 9, 14 | Per-device viewer and batch writes built; C1 checks, C1b dismiss, C1c fixes, C1d undo, C1e undo everywhere, C1f mesh-off check, S1 fleet safe keys built | Opus review, S2 drift, S3 Wi-Fi + R1, S4 secrets; then whole-device settings, subset selection, new-device template |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | Design; after VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -154,6 +155,9 @@ Open:
 - [x] C1e Undo everywhere: settings-editor history rows get Undo (`POST /api/devices/{id}/config-change-batches/{change}/undo`, same engine as C1d, refused if changed since); manual IPAM reservation add/edit get Undo (`POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo`: add removed, edit restored; removals are not undoable, unread host options would be lost; normal preview, client-impact tickbox, 60 s rollback; pool and auto-rule changes excluded). 30-day window. Migration 044 `editor_batch` (only editor-made batches get history Undo; later changes to the same setting or section supersede). Guest Wi-Fi has no writes yet; E3c/E3d must ship with Undo. AX23 check Saturday: undo a timezone edit and a reservation add.
 - [x] C1f mesh on wired AP: note `mesh_on_ap:<section>` for APs with an enabled 802.11s mesh or WDS interface. Fix (mesh `disabled=1`, WDS `wds=0`; SSIDs/keys untouched, disruption tickbox) refuses unless a live read-only probe shows the default route is wired, the gateway MAC sits on a wired bridge port, and no mesh/WDS peer is connected. Unclear = left on (peer count must be readable; port lookup tries `bridge fdb` then `brctl`). The same proof is rechecked at apply and also guards the generic batch preview. Only `disabled` is writable on a mesh link. AX23 check Saturday 2026-11-07: wired AP with mesh on (fix works); AP on a wireless link or with a mesh peer (fix refused).
 - [ ] Shared settings and fleet preview; R1 moves into this model. Design: [docs/shared-settings-design.md](docs/shared-settings-design.md) (slices S1 safe keys, S2 drift, S3 Wi-Fi + R1, S4 secrets). S1 built 2026-11-05: `shared_settings.go`, `shared_settings_runs.go`, migration 042, "Fleet settings" panel on Configuration. Keys: timezone, zone name, NTP enabled/servers (domain waits for DNS-service detection). Reuses the roaming run engine; APs first, router last; no tickbox (no Wi-Fi touched). Lab step not run (no Docker in cloud). AX23 check Saturday 2026-11-07: fleet timezone apply, rollback arms, Keep works, clients stay connected, undo restores. Next: S2 drift Adopt/Revert.
+- [ ] Whole-device settings page: Interfaces, DHCP, DNS and Wireless (the LuCI pages Nishant uses most, 2026-11-09). Same Section 3 workflow; management-risk fields need a typed confirm and a reachability check. Wireless rides on S3.
+- [ ] Fleet settings for a chosen set: pick devices with checkboxes, not only all devices; scopes all / role / single device (design in docs/shared-settings-design.md).
+- [ ] New device from template: copy Wi-Fi, interfaces, DHCP and DNS from a source AP to a new OpenWrt device. Skips host keys and passwords; preview, then Section 3 rollback. After S3.
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; installs update the desired set; core packages protected.
 - [ ] Adopted UI patterns (details in docs/plan-details.md, section 7): device-side rollback timer with a UI countdown only, install-package cards instead of errors, plain labels with Advanced disclosures and `?` help, no CDN or telemetry, screen-per-feature layout.
