@@ -23,7 +23,8 @@ The existing LAN is never touched. It stays the untagged default network on ever
 | Router + unmanaged switch + APs | Same. Most unmanaged switches pass tagged frames; the path test (V3) proves it per AP. | Replace switch if the test fails |
 | Router + managed switch (incl. upstream switch 192.168.1.2) | Same, plus a per-switch port list: "port 1 (to router): VLAN 1 untagged, 20 tagged". | Set ports by hand; then run the path test |
 | Non-OpenWrt managed switch | Never configured by OpenManage. Instructions use generic words: trunk = tagged, access = untagged + PVID. Short notes for common UIs (TP-Link Easy Smart, Netgear, UniFi). | Same as above |
-| Wireless backhaul (802.11s mesh, WDS, repeater) | Refused for v1: tagging over Wi-Fi backhaul is unreliable. AP shows "needs a cable" with the reason. Later option: AP-local guest zone. | Cable the AP, or skip it |
+| Wireless backhaul (802.11s mesh, WDS, repeater) | Tagging over plain Wi-Fi backhaul is unreliable, so no tagged VLAN there. Guest still works via an AP-local guest zone (own subnet, NAT, LAN blocked) (V10). Full VLANs over mesh only with batman-adv (V11, advanced). | Cable the AP, or accept guest-only |
+| OpenWrt switch enrolled in OpenManage | Configured like an AP uplink (trunk and access ports via the same flow). | Nothing |
 | AP not managed by OpenManage | Shown as unknown in the path. VLAN SSIDs only on managed APs. | Optional |
 | Wired device on a VLAN (TV, camera) | Opt-in access port: port becomes VLAN-only untagged (V6). Refused on any port carrying management or an uplink. | Tick the opt-in |
 
@@ -33,7 +34,7 @@ The existing LAN is never touched. It stays the untagged default network on ever
 |---|---|---|
 | DSA switch (e.g. AX23, mt7621) on 23.05, 24.10, 25.x | Yes | `bridge-vlan` sections on `br-lan`; VLAN 1 untagged + PVID on every existing port, new VLAN tagged on trunk ports. |
 | Plain multi-NIC bridge (e.g. NanoPi R5S, x86) | Yes | Same `bridge-vlan` model on the Linux bridge. |
-| swconfig (older ath79, ramips mt7620, etc.) | Refused until a lab device exists (V8) | `switch_vlan` with CPU port tagged; different syntax and rollback risk. |
+| swconfig (older devices with a built-in switch chip, e.g. Archer C7, many ath79 and mt7620 boards) | Planned (V8), after a lab device | Same features for the user; only the config underneath differs (`switch_vlan`, CPU port tagged). Until V8 these devices show "VLANs not yet supported"; everything else keeps working. |
 | OpenWrt 22.03 or older | Refused | Upgrade via pillar 2 first. |
 | DSA hardware that cannot filter VLANs | Refused | Detected when V3 test fails. |
 
@@ -89,6 +90,8 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 - [ ] **V7 Move an existing SSID to a VLAN (opt-in).** SSID and passphrase unchanged; clients rejoin and get new addresses, so a tickbox is required.
 - [ ] **V8 swconfig support**, after a swconfig lab device.
 - [ ] **V9 IoT extras:** HA pinholes picker, opt-in mDNS reflector (umdns or avahi).
+- [ ] **V10 AP-local guest zone** for APs on wireless backhaul (guest only; double NAT, no seamless roaming to wired APs' guest).
+- [ ] **V11 batman-adv mesh** carrying VLANs (advanced, opt-in package install).
 - [ ] **Later:** per-passphrase VLAN (`wpa_psk_file` with `vlanid`, no RADIUS); RADIUS dynamic VLAN (pillar 10).
 
 ## Lab and device tests
@@ -98,12 +101,10 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 - AX23 (DSA): V3 and V5 on the real device, through upstream switch 192.168.1.2.
 - Main router (NanoPi R5S, 25.12): V4 only after the AX23 run passes, at Nishant's desk.
 
-## Open questions
+## Decisions (Nishant, 2026-11-09)
 
-Asked 2026-11-09; answers recorded here.
-
-1. Upstream switch 192.168.1.2: model, and managed or unmanaged?
-2. Which network first: IoT, Guest or Cameras?
-3. Any AP on wireless (mesh) backhaul today?
-4. OK to ship v1 for DSA and plain-bridge devices only, swconfig later (V8)?
-5. OK that V5 (SSIDs on APs) waits for S4 secret writes? V1-V4 do not.
+- Switches: both managed and unmanaged must be covered; his 192.168.1.2 is managed. Design is for all users, not only his network.
+- First VLAN: Guest, then IoT.
+- His APs are all wired; other setups (mesh, repeaters) still covered (V10, V11).
+- swconfig: explained; planned as V8 so older devices get the same features later.
+- V5 waits for S4 secret writes: OK for now.
