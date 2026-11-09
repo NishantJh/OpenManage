@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
+import TimezoneInput from "./TimezoneInput";
+import { normalizeTimezone } from "../timezone";
 
 const statusText:Record<string,string>={ready:"Will change",unchanged:"Already matches",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading devices…",preparing:"Reading devices…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
 const val=(v:string|null)=>v===null?"(not set)":v===""?"(empty)":v.replace(/\n/g,", ");
@@ -49,13 +51,14 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  useEffect(()=>{if(wasRunning===undefined)onChanged?.()},[wasRunning]);// eslint-disable-line react-hooks/exhaustive-deps
 
  const info=keys.find(k=>k.key===key);
+ const isTimezone=info?.key==="system.timezone";
  const scopeBody=(s:string)=>s==="all"?{scope_kind:"all",scope_ref:""}:s==="router"||s==="ap"?{scope_kind:"role",scope_ref:s}:{scope_kind:"device",scope_ref:s};
  const scopeName=(e:SharedEntry)=>e.scope_kind==="all"?"All devices":e.scope_kind==="role"?(e.scope_ref==="router"?"Router":"Access points"):(devices.find(d=>d.id===e.scope_ref)?.name??"One device");
  async function call(fn:()=>Promise<unknown>,fallback:string){
   setBusy(true);setError("");
   try{await fn();await load()}catch(e){setError(e instanceof Error?e.message:fallback)}finally{setBusy(false)}
  }
- const save=()=>call(async()=>{await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
+ const save=()=>call(async()=>{let next=value;if(isTimezone){const tz=normalizeTimezone(value);if(tz.error)throw Error(tz.error);next=tz.value}await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value:next},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
  const remove=(e:SharedEntry)=>call(async()=>{await apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the setting");setPreview(null)},"Could not remove the setting");
  const doPreview=()=>call(async()=>{setPreview(null);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{},"Could not preview");setPreviewId(r.id)},"Could not preview");
  const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{},"Could not apply");setPreview(null)},"Could not apply");
@@ -65,6 +68,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const valueInput=!info?null:info.kind==="bool"
   ?<select aria-label="Value" className="secondary" value={value} onChange={e=>setValue(e.target.value)}><option value="">Choose…</option><option value="1">On</option><option value="0">Off</option></select>
   :info.kind==="list"?<textarea aria-label="Value" rows={3} value={value} placeholder="One per line" onChange={e=>setValue(e.target.value)}/>
+  :isTimezone?<TimezoneInput value={value} onChange={setValue} disabled={busy}/>
   :<input aria-label="Value" value={value} onChange={e=>setValue(e.target.value)}/>;
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
@@ -79,7 +83,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
     {valueInput}
     <button className="secondary" onClick={()=>void save()} disabled={busy||!key||value===""}>Save setting</button>
    </div>
-   {info&&<small>{info.help}</small>}
+   {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{keys.find(k=>k.key===e.key)?.label??e.key} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>

@@ -4,6 +4,8 @@ import { Eye, RefreshCw, Router, ShieldCheck, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSchema, SettingField, SettingsPageSchema } from "../types";
 import { navigate } from "../nav";
+import TimezoneInput from "./TimezoneInput";
+import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 
 function deviceFromPath(){
@@ -29,6 +31,7 @@ function rawFieldValue(settings:DeviceSettings,field:SettingField):string|null{
 }
 
 function SettingInput({field,value,disabled,onChange}:{field:SettingField;value:string;disabled:boolean;onChange:(value:string)=>void}){
+ if(field.key==="system.timezone")return <TimezoneInput value={value} onChange={onChange} disabled={disabled}/>;
  if(field.kind==="enum"){
    const options=field.options??[];
   return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
@@ -117,11 +120,17 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
 
  async function doPreview(e:FormEvent){
   e.preventDefault();if(!settings||!changedFields.length)return;
+  const normalized=new Map<string,string>();
+  for(const f of changedFields){
+   let next=drafts[f.key]??"";
+   if(f.key==="system.timezone"){const tz=normalizeTimezone(next);if(tz.error){setMessage({tone:"error",text:tz.error});return}next=tz.value}
+   normalized.set(f.key,next);
+  }
   setBusy(true);setMessage(null);setPreview(null);
   const baseVersions=Object.fromEntries(Object.entries(settings.packages).map(([name,pkg])=>[name,pkg.version]));
   try{
    const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches","POST",{
-    base_versions:baseVersions,changes:changedFields.map(f=>({setting:f.key,value:drafts[f.key],unlock_existing:f.unlock_required&&rawFieldValue(settings,f)!==""?Boolean(unlockedFields[f.key]):false})),acknowledge_disruption:ackDisruption,
+    base_versions:baseVersions,changes:changedFields.map(f=>({setting:f.key,value:normalized.get(f.key)??drafts[f.key],unlock_existing:f.unlock_required&&rawFieldValue(settings,f)!==""?Boolean(unlockedFields[f.key]):false})),acknowledge_disruption:ackDisruption,
    },"Could not preview the settings changes");
    setPreview(data);await loadHistory();
   }catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not preview the settings changes"})}
