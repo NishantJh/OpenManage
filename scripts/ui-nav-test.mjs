@@ -17,11 +17,11 @@ const { chromium } = createRequire(process.cwd() + "/")("playwright");
 const pages = [
   { section: "Home", label: "Home", path: "/", h1: "Home", has: [], absent: ["All devices", "Monitoring history", "Configuration snapshots"] },
   { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
-  { section: "Devices", tab: "Device settings", label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
-  { section: "Devices", tab: "Backups", label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Device settings"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
-  { section: "Devices", tab: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
+  { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Firmware updates", label: "Firmware updates", path: "/firmware", h1: "Firmware updates", has: ["Update a device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
   { section: "Firmware updates", tab: "Rollouts & software", label: "Rollouts & software", path: "/firmware/advanced", h1: "Rollouts & software", has: ["Update several devices", "Software on this device"], absent: ["All devices", "Monitoring history", "Update a device"] },
@@ -30,7 +30,7 @@ const pages = [
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
-const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab).map(p => [p.section, p]));
+const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab && !p.direct).map(p => [p.section, p]));
 
 const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
 const errors = [];
@@ -49,7 +49,7 @@ try {
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
-    if (p.tab || p.section === "Devices") assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
@@ -58,8 +58,11 @@ try {
   };
 
   for (const p of pages) {
-    await page.locator("aside nav a", { hasText: p.section }).click();
-    if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
+    if (p.direct) await page.goto(baseUrl + p.path);
+    else {
+      await page.locator("aside nav a", { hasText: p.section }).click();
+      if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
+    }
     await check(p);
   }
   await page.goBack();
@@ -76,7 +79,7 @@ try {
     assert.equal(new URL(page.url()).pathname, p.path, `mobile ${p.label}: URL`);
   }
   await page.locator(".mobile-nav a", { hasText: "Devices" }).click();
-  await page.locator(".section-tabs a", { hasText: "Backups" }).click();
+  await page.goto(baseUrl + "/backups");
   await page.locator("h1", { hasText: "Backups" }).waitFor();
   console.log("PASS: mobile page switcher reaches every page");
   // Device page: a device in the list opens its own page with tabs; all four tabs have their own address.
