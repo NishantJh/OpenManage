@@ -53,10 +53,13 @@ func TestMaintenanceOpsFollowRunningServices(t *testing.T) {
 	if names["restart_dnsmasq"] {
 		t.Fatal("an access point without dnsmasq must not offer a DHCP/DNS restart")
 	}
-	for _, want := range []string{"reload_firewall", "restart_wifi", "reboot"} {
+	for _, want := range []string{"reload_firewall", "restart_wifi"} {
 		if !names[want] {
 			t.Fatalf("missing %s for an operator", want)
 		}
+	}
+	if names["reboot"] {
+		t.Fatal("reboot is administrator-only")
 	}
 	services = parseMaintenanceServices("svc dnsmasq up\nsvc firewall up\n")
 	names = map[string]bool{}
@@ -68,6 +71,9 @@ func TestMaintenanceOpsFollowRunningServices(t *testing.T) {
 	}
 	if names["restart_wifi"] {
 		t.Fatal("wifi must not be offered when no radio service is running")
+	}
+	if !names["reboot"] {
+		t.Fatal("reboot should be offered to administrators")
 	}
 }
 
