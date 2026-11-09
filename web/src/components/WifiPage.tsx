@@ -7,12 +7,9 @@ import RoamingProfile from "./RoamingProfile";
 import LearnedRoaming from "./LearnedRoaming";
 import AutoChannel from "./AutoChannel";
 import GuestWifiQR from "./GuestWifiQR";
-import ChatDestinations from "./ChatDestinations";
 import BestPractice from "./BestPractice";
-import FleetSettings from "./FleetSettings";
-import HomeAssistantSettings from "./HomeAssistantSettings";
-import HomeAssistantPlacement from "./HomeAssistantPlacement";
 import WifiSection from "./WifiSection";
+import SettingsLink from "./SettingsLink";
 
 type Tab = "overview" | "roaming" | "channels" | "guests" | "advanced";
 
@@ -77,24 +74,15 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
       {canWrite ? <Section title="Guest Wi-Fi QR" desc="Show a code visitors can scan to join your guest Wi-Fi. This only reads the saved configuration.">
         <GuestWifiQR devices={devices} role={role} />
       </Section> : <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>}
-      {isAdmin && <Section title="Chat destinations" desc="Telegram or Discord chats a guest Wi-Fi QR can be sent to. Tokens are stored encrypted and never shown again.">
-        <ChatDestinations onChanged={onChanged} />
-      </Section>}
+      {isAdmin && <SettingsLink tab="notifications">Device alerts and the chat destinations for guest QR codes</SettingsLink>}
     </>}
 
     {tab === "advanced" && (isAdmin ? <>
       <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
         <BestPractice onChanged={onChanged} />
       </Section>
-      <Section title="Fleet settings" desc="Set the time zone and NTP servers once and apply them to every device, with a preview, a backup and one-click undo.">
-        <FleetSettings devices={devices} onChanged={onChanged} />
-      </Section>
-      <Section title="Home Assistant" desc="Optional. Sends how many tracked devices are in each room to Home Assistant over MQTT. Counts only; nothing is written to Home Assistant.">
-        <HomeAssistantSettings onChanged={onChanged} />
-      </Section>
-      <Section title="Home Assistant room hints" desc="Optional and read-only. Home Assistant devices with a room train the room map for you.">
-        <HomeAssistantPlacement onChanged={onChanged} />
-      </Section>
+      <SettingsLink tab="general">Fleet time zone and NTP</SettingsLink>
+      <SettingsLink tab="integrations">Home Assistant and room hints</SettingsLink>
       <Section title="Advanced: Wi-Fi sign-in (RADIUS)" desc="RADIUS gives each person their own Wi-Fi login instead of one shared password. Optional, off by default.">
         <WifiSection devices={devices} onChanged={onChanged} />
       </Section>
