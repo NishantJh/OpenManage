@@ -23,6 +23,7 @@ import (
 const (
 	usageEvery         = 5 * time.Minute
 	usageMaxInterfaces = 64
+	usageMaxDevices    = 1000 // far above a home or small-office fleet; bounds one pass
 	usageRetentionDays = 30
 	usageMaxHours      = 24 * usageRetentionDays
 	usageTimeout       = 8 * time.Second
@@ -119,9 +120,7 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
 		JOIN device_credentials dc ON dc.device_id=d.id
-		WHERE COALESCE((SELECT status FROM monitoring_checks mc WHERE mc.device_id=d.id
-			ORDER BY mc.finished_at DESC, mc.id DESC LIMIT 1), '') <> 'offline'
-		ORDER BY d.created_at LIMIT 50`)
+		ORDER BY d.created_at LIMIT $1`, usageMaxDevices)
 	cancel()
 	if err != nil {
 		log.Printf("usage schedule query failed")
