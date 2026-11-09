@@ -7,6 +7,7 @@ export const pages=[
  {path:"/backups",key:"backups",label:"Backups"},
  {path:"/monitoring",key:"monitoring",label:"Checks"},
  {path:"/addresses",key:"ipam",label:"Addresses"},
+ {path:"/usage",key:"usage",label:"Usage"},
  {path:"/floor-plan",key:"floorplan",label:"Map"},
  {path:"/firmware",key:"firmware",label:"Firmware updates"},
  {path:"/firmware/advanced",key:"firmwareAdvanced",label:"Rollouts & software"},
@@ -21,7 +22,7 @@ export type SectionKey="home"|"devices"|"map"|"updates"|"wifi"|"people"|"activit
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections:{key:SectionKey;label:string;pages:PageKey[]}[]=[
  {key:"home",label:"Home",pages:["overview"]},
- {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","ipam","device"]},
+ {key:"devices",label:"Devices",pages:["devices","settings","backups","monitoring","ipam","usage","device"]},
  {key:"map",label:"Map",pages:["floorplan"]},
  {key:"updates",label:"Firmware updates",pages:["firmware","firmwareAdvanced"]},
  {key:"wifi",label:"Wi-Fi",pages:["configuration"]},
