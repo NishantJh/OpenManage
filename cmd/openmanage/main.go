@@ -214,6 +214,7 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
 	mux.HandleFunc("GET /api/devices/{id}/activity", a.deviceActivity)
 	mux.HandleFunc("GET /api/maintenance-ops", a.listMaintenanceOps)
+	mux.HandleFunc("GET /api/devices/{id}/maintenance-ops", a.listDeviceMaintenanceOps)
 	mux.HandleFunc("POST /api/devices/{id}/maintenance", a.runMaintenanceOp)
 	mux.HandleFunc("POST /api/devices/{id}/config-snapshots", a.captureConfigSnapshot)
 	mux.HandleFunc("GET /api/devices/{id}/config-snapshots", a.listConfigSnapshots)
