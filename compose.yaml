@@ -42,7 +42,11 @@ services:
       POSTGRES_USER: openmanage
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
-      - openmanage_db:/var/lib/postgresql/data
+      # PostgreSQL 18+ keeps the cluster under a major-version directory
+      # (for example /var/lib/postgresql/18/docker), so mount the parent.
+      # Upgrading an existing 17 volume needs a dump and restore; see
+      # docs/backup-recovery.md#upgrade-postgresql-major-version.
+      - openmanage_db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U openmanage -d openmanage"]
       interval: 5s
