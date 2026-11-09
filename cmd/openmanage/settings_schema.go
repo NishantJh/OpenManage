@@ -233,7 +233,7 @@ var settingsPages = []settingsPage{
 		Key: "system", Label: "System", Group: "System", Packages: []string{"system", "dropbear"},
 		Fields: []settingField{
 			hostnameField("system.hostname", "Hostname", "system", "@system[0]", "hostname", riskSafe, "1-63 letters, digits and hyphens; no leading or trailing hyphen."),
-			removable(stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, e.g. UTC or EST5EDT.")),
+			removable(stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.")),
 			removable(stringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", riskSafe, "IANA zone name, e.g. Asia/Kolkata.")),
 			removable(boolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", riskSafe, "Synchronise the clock over the network.")),
 			removable(listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", validNTPServer)),

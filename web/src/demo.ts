@@ -32,7 +32,7 @@ const maintenanceOps=[
 ];
 const settingFields=[
  {key:"system.hostname",label:"Hostname",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"The name this device shows in OpenManage and on the network.",config:"system",section:"system",option:"hostname"},
- {key:"system.timezone",label:"Timezone",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"POSIX timezone string, for example UTC or EST5EDT.",config:"system",section:"system",option:"timezone"},
+ {key:"system.timezone",label:"Timezone",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.",config:"system",section:"system",option:"timezone"},
  {key:"system.ntp.enabled",label:"NTP client",kind:"bool",editable:true,unlock_required:false,options:["0","1"],secret:false,risk:"safe",help:"Keep the clock right using NTP.",config:"system",section:"ntp",option:"enabled"},
 ];
 function deviceSettings(id:string){

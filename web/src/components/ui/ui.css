@@ -194,3 +194,6 @@
 .chat-destinations .audit-section form{padding:10px 16px 16px}
 .chat-destinations .audit-section form label{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;min-width:0}
 .chat-destinations .audit-section form .tools{margin-top:4px}
+.tz-input{display:flex;gap:8px;flex:1 1 340px;min-width:0;flex-wrap:wrap}
+.tz-input select{flex:0 1 180px;min-width:140px}
+.tz-input input{flex:1 1 160px;min-width:0}
