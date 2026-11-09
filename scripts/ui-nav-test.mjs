@@ -91,7 +91,7 @@ try {
   const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false, wifi_absent: false }];
   await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
   await page.goto(baseUrl + "/devices");
-  await page.getByRole("link", { name: "Hall AP" }).first().click();
+  await page.getByText("Hall AP", { exact: true }).first().click();
   await page.locator("h1", { hasText: "Hall AP" }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
   assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
