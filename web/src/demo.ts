@@ -15,11 +15,12 @@ const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot
 const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
-].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",interface_label:"HomeWiFi · 5 GHz",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true}]}));
+].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",interface_label:"HomeWiFi · 5 GHz",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true},...(id==="c1"?[{device_name:"Upstairs AP",smoothed_dbm:-68,connected:false}]:[])]}));
 let autoChannel:any={enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"};
 let roamingApplied=false;
 let networkSwitches:any[]=[{id:"s1",name:"Garage switch",address:"192.168.1.20",port_count:8,notes:"Unmanaged 8-port switch.",created_at:ago(9000),updated_at:ago(9000)}];
 let floor:any={rooms:[{id:"r1",name:"Living room",x:0,y:0,w:6,h:4},{id:"r2",name:"Kitchen",x:6,y:0,w:4,h:4},{id:"r3",name:"Bedroom",x:0,y:4,w:5,h:4}],placements:[{device_id:"d2",x:3,y:2},{device_id:"d3",x:2.5,y:6}]};
+let calibration:any[]=[{room_id:"r1",samples:3,ready:true},{room_id:"r2",samples:1,ready:false},{room_id:"r3",samples:0,ready:false}];
 const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",router_address:"192.168.1.1",cidr:"192.168.1.0/24",pool_start:"192.168.1.100",pool_end:"192.168.1.249"}],
  addresses:[...devices.map((d,i)=>({ip:d.address,hostname:d.name,mac_hint:"…:0"+i+":cd",sources:["inventory"],seen_on:["d1"],last_seen:ago(1),subnet:"192.168.1.0/24",in_pool:false,fixed_ip:true})),
   {ip:"192.168.1.120",hostname:"pixel-8",mac_hint:"…:01:ab",sources:["dhcp"],seen_on:["d1"],last_seen:ago(0),subnet:"192.168.1.0/24",in_pool:true,fixed_ip:false}],
@@ -97,7 +98,11 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/maintenance-ops")return [200,maintenanceOps];
  if(p==="/api/config-schema")return [200,{pages:[{key:"system",label:"System",group:"System",packages:["system"],fields:settingFields}]}];
  if(p==="/api/config-settings")return [200,[]];
- if(p==="/api/wifi/calibration"&&method==="GET")return [200,[]];
+ if(p==="/api/wifi/calibration"){
+  if(method==="GET")return [200,calibration];
+  if(method==="POST"){const id=String(body?.room_id??"");const c=calibration.find(x=>x.room_id===id);if(c){c.samples=Math.min(30,c.samples+1);c.ready=c.samples>=3}else calibration.push({room_id:id,samples:1,ready:false});return [200,{ok:true}]}
+  if(method==="DELETE"){const id=new URLSearchParams(path.split("?")[1]??"").get("room_id");calibration=calibration.filter(x=>x.room_id!==id);return [200,{ok:true}]}
+ }
  if(p==="/api/guest-bot"&&method==="GET")return [200,{killed:false,enabled_destinations:0,allowed_chats:0,running_pollers:0}];
  if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
 
