@@ -325,6 +325,7 @@ func main() {
 	mux.HandleFunc("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
 	mux.HandleFunc("GET /api/guest-bot", a.getGuestBot)
 	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
+	mux.HandleFunc("GET /api/network/topology", a.getNetworkTopology)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)

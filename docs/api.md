@@ -173,6 +173,12 @@ Campaigns are metadata until an administrator starts them. Each device still nee
 - `POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare` — prepares one member's stored plan. Admin.
 - `POST /api/firmware/rollouts/{rollout}/advance`, `.../pause`, `.../cancel` — move to the next batch once every device in the current one is done and acknowledged; pause; or cancel. Cancel is refused once a device job has started, and pausing does not cancel a flash already sent. Admin.
 
+## Network and VLANs
+
+VLAN discovery is read-only (pillar 8, V1). See [vlan-design.md](vlan-design.md).
+
+- `GET /api/network/topology` reads every enrolled device live over its pinned SSH connection and returns the topology page model: `checked_at`, `devices` and `links`. Each device has `status` (`ready`, `unsupported` or `unreadable`), `reason`, `release`, `switch` (`dsa`, `swconfig`, `bridge` or `unknown`), `bridge`, `ports` (name, kind, present, up, speed and VLAN membership), `vlans`, `networks` and `warnings`. Each link says which device and port an access point was seen behind (`kind` is `wired`, `wifi` or `unknown`) with a masked MAC hint; routers have no link. `warnings` calls out a missing router role. Nothing is stored and no device is changed. Devices are read three at a time within a 20 second budget; a device that cannot be read is reported as `unreadable` with a fixed reason, never raw SSH output. Admin only, because the network export can contain WireGuard keys. `uci export network` also carries Wi-Fi keys on setups that use travelmate, so the raw export never leaves the server. No audit event is written; the read appears in the device activity list like other read-only operations.
+
 ## Wi-Fi users and RADIUS
 
 Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS](radius-design.md).

@@ -17,6 +17,7 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Wi-Fi sign-in setup](radius-client-setup.md): turn on built-in RADIUS, switch an access point to it, and test with a phone.
 - [Addresses (read-only IPAM)](ipam.md): subnets, the address list, conflict checks, fixed-IP detection and the free-address hint.
 - [Guest Wi-Fi QR](guest-wifi-qr.md): the guest-network rule, who can show a code, and what is audited.
+- [VLANs (pillar 8)](vlan-design.md): topology discovery, presets, per-switch instructions, the tagged-path test, and apply with rollback. OpenManage never configures switches.
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history and privacy notes.
 - [Shared settings and fleet preview](shared-settings-design.md): design for fleet settings (pillar 7, draft).
 - [Central settings build design](settings-design.md): S4 passphrase writes, whole-device settings page, fleet round two, new device from template (pillar 7, draft).

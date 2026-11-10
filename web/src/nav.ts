@@ -16,13 +16,14 @@ export const pages=[
  {path:"/firmware/packages",key:"firmwarePackages",label:"Extra packages"},
  {path:"/configuration",key:"configuration",label:"Wi-Fi"},
  {path:"/guest-wifi",key:"guestWifi",label:"Guest Wi-Fi"},
+ {path:"/network",key:"network",label:"Network"},
  {path:"/people",key:"people",label:"People"},
  {path:"/activity",key:"activity",label:"Activity"},
  {path:"/devices/:id",key:"device",label:"Device"},
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
-export type SectionKey="home"|"devices"|"map"|"usage"|"updates"|"wifi"|"guests"|"people"|"activity"|"settings";
+export type SectionKey="home"|"devices"|"map"|"usage"|"updates"|"wifi"|"guests"|"network"|"people"|"activity"|"settings";
 export type SectionGroup="overview"|"manage";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections:{key:SectionKey;label:string;group:SectionGroup;pages:PageKey[];tabs?:PageKey[]}[]=[
@@ -33,6 +34,7 @@ export const sections:{key:SectionKey;label:string;group:SectionGroup;pages:Page
  {key:"updates",label:"Firmware updates",group:"manage",pages:["firmware","firmwareRollouts","firmwareSoftware","firmwarePackages"]},
  {key:"wifi",label:"Wi-Fi",group:"manage",pages:["configuration"]},
  {key:"guests",label:"Guest Wi-Fi",group:"manage",pages:["guestWifi"]},
+ {key:"network",label:"Network",group:"manage",pages:["network"]},
  {key:"people",label:"People",group:"manage",pages:["people"]},
  {key:"activity",label:"Activity",group:"manage",pages:["activity"]},
  {key:"settings",label:"Settings",group:"manage",pages:["settings"]},

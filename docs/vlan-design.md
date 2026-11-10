@@ -1,6 +1,6 @@
 # VLANs: design (pillar 8, Section 10)
 
-Status: accepted 2026-11-09 (decisions below). Nothing built yet.
+Status: accepted 2026-11-09 (decisions below). V1 discovery built; V2-V11 open.
 
 ## Goal
 
@@ -114,7 +114,8 @@ New SSIDs need a passphrase write, so V5 Wi-Fi mapping depends on S4 secret writ
 
 Each step is one small PR, tested in the lab first, then on the AX23 and main router.
 
-- [ ] **V1 Discovery (read-only).** Per device: version, DSA/swconfig/bridge, ports and link state, existing VLANs and networks, wireless backhaul. Router `bridge fdb` shows which port each AP's MAC is behind (no package needed). Manual mark for switches in between (unmanaged / managed, model). Optional opt-in `lldpd` later.
+- [x] **V1 Discovery (read-only).** Per device: version, DSA/swconfig/bridge, ports and link state, existing VLANs and networks, wireless backhaul. Router `bridge fdb` shows which port each AP's MAC is behind (no package needed). Manual mark for switches in between (unmanaged / managed, model). Optional opt-in `lldpd` later.
+  Built: the Network page and `GET /api/network/topology`. Each enrolled device is read over one pinned SSH session with two fixed read-only operations: a sysfs/ARP/forwarding-table observation and `uci export network` (admin only; the raw export never leaves the server). It contacts only enrolled devices on port 22 and reads no other target. The page shows each device's readiness (`ready`, `unsupported`, `unreadable`), switch type, ports with link state and speed, VLAN membership, networks, and the VLAN 1 management check; and a connections table with the port each AP was last seen behind (wired or wireless backhaul). Devices with a swconfig switch or OpenWrt 22.03 and older are marked unsupported. Nothing is stored. Not yet: marking managed/unmanaged switches by hand (V2) and `lldpd`.
 - [ ] **V2 Plan (read-only).** Presets, id and subnet suggestion with IPAM clash check, per-device UCI diff, per-switch instructions, blockers list. Nothing written.
 - [ ] **V3 Path test.** Uses the chosen VLAN id itself (so switch settings from V2 are what get tested), before it carries any network: temporary tagged device with link-local addresses on router and one AP, ping across, remove. Both sides use 60 s rollback, so a stuck test cleans itself up.
 - [ ] **V4 Router apply.** Router-only scenario end to end: `bridge-vlan` (VLAN 1 untagged unchanged, new VLAN tagged on AP ports), interface, DHCP, firewall zone from preset, optional new SSID on the router. Undo removes it all.
