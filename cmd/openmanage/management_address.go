@@ -2,19 +2,37 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/ssh"
 )
 
 // Management-address changes (pillar 7, W1). The batch engine writes the new address with
 // the usual 60-second rollback, then reconnects at the new address over the pinned host key.
-// Only a verified read-back is confirmed; the inventory address is updated after that. If
-// the new address cannot be reached, rpcd's timer restores the old configuration and the
-// stored address is left alone.
+// Only a verified read-back is confirmed; the inventory address is updated after that. A
+// pending move row makes the update crash-safe: startup reconciliation adopts the new
+// address when the device answers there, and otherwise keeps the old one.
+
+const addressMoveReconcileWindow = time.Hour
 
 type managementMove struct {
 	From string
 	To   string
+}
+
+// containsAddressValue reports whether a UCI value (an option plus any list lines) contains
+// the address. A management interface can carry aliases as list values.
+func containsAddressValue(value, address string) bool {
+	for _, line := range strings.Split(value, "\n") {
+		if strings.TrimSpace(line) == address {
+			return true
+		}
+	}
+	return false
 }
 
 // batchManagementMove returns the move when a batch changes the ipaddr of the interface
@@ -29,8 +47,7 @@ func batchManagementMove(cfg uciConfig, deviceAddress string, items []configBatc
 		if !ok || f.Config != "network" || f.Option != "ipaddr" {
 			continue
 		}
-		current, exists := readSettingFromConfig(cfg, f)
-		if !exists || current != deviceAddress {
+		if !containsAddressValue(cfg[f.Config+"."+f.Section+"."+f.Option], deviceAddress) {
 			continue
 		}
 		if item.NewValue == "" || item.NewValue == deviceAddress {
@@ -41,10 +58,20 @@ func batchManagementMove(cfg uciConfig, deviceAddress string, items []configBatc
 	return nil
 }
 
-// probeManagementAddress refuses a move when another device already answers at the new
-// address. The same device answering there (multi-homed or already moved) is fine because
-// openDeviceSession checks the pinned host key.
-func (a *app) probeManagementAddress(ctx context.Context, target deviceTarget, address string) string {
+// addressConflict refuses a move when the target address is not a private device address,
+// belongs to another enrolled device, is configured on this server, or is already answering
+// with a different pinned host key. The same device answering there is fine.
+func (a *app) addressConflict(ctx context.Context, target deviceTarget, address string) string {
+	if !isPrivateDeviceIP(address) {
+		return "the management address must be a private IPv4 address"
+	}
+	var taken bool
+	if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM devices WHERE address=$1 AND id<>$2)`, address, target.ID).Scan(&taken); err == nil && taken {
+		return "another device in the inventory already uses " + address
+	}
+	if localAddress(address) {
+		return "the OpenManage server already uses " + address
+	}
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(address, "22"), 2*time.Second)
 	if err != nil {
 		return ""
@@ -60,16 +87,40 @@ func (a *app) probeManagementAddress(ctx context.Context, target deviceTarget, a
 	return ""
 }
 
-// openSessionAtAddress retries while the interface settles. The caller keeps the whole
-// attempt inside the rollback window.
-func openSessionAtAddress(ctx context.Context, target deviceTarget, address string, attempts int) (*deviceSession, error) {
+// localAddress reports whether any interface on this server has the address.
+func localAddress(address string) bool {
+	ip := net.ParseIP(strings.TrimSpace(address))
+	if ip == nil {
+		return false
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, a := range addrs {
+		if network, ok := a.(*net.IPNet); ok && network.IP.Equal(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// openSessionAtAddress retries while the interface settles, bounded by the caller's deadline
+// (inside the rollback window).
+func openSessionAtAddress(ctx context.Context, target deviceTarget, address string, deadline time.Time) (*deviceSession, error) {
 	moved := target
 	moved.Address = address
 	var err error
-	for i := 0; i < attempts; i++ {
+	for {
+		attemptCtx, cancel := context.WithDeadline(ctx, deadline)
 		var session *deviceSession
-		if session, err = openDeviceSession(ctx, moved, changeStepTimeout); err == nil {
+		session, err = openDeviceSession(attemptCtx, moved, changeStepTimeout)
+		cancel()
+		if err == nil {
 			return session, nil
+		}
+		if ctx.Err() != nil || time.Now().After(deadline) {
+			return nil, err
 		}
 		select {
 		case <-ctx.Done():
@@ -77,17 +128,129 @@ func openSessionAtAddress(ctx context.Context, target deviceTarget, address stri
 		case <-time.After(2 * time.Second):
 		}
 	}
-	return nil, err
 }
 
-func (a *app) auditAddressChange(ctx context.Context, userID, deviceID, from, to string) {
-	tx, err := a.db.Begin(ctx)
+// recordAddressMove stores a pending move before the write. Startup reconciliation uses it
+// when the server dies between confirm and the inventory update.
+func (a *app) recordAddressMove(ctx context.Context, deviceID, from, to string) error {
+	_, err := a.db.Exec(ctx, `INSERT INTO device_address_moves (device_id,from_address,to_address,state)
+		VALUES($1,$2,$3,'pending')`, deviceID, from, to)
+	return err
+}
+
+// finishAddressMove updates the inventory and the move row in one transaction, with a fresh
+// context so a cancelled HTTP request cannot leave a confirmed device unrecorded.
+func (a *app) finishAddressMove(ctx context.Context, userID, deviceID, from, to, state string) error {
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	tx, err := a.db.Begin(sctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(sctx)
+	if state == "confirmed" {
+		if _, err = tx.Exec(sctx, `UPDATE devices SET address=$2 WHERE id=$1`, deviceID, to); err != nil {
+			return err
+		}
+	}
+	if _, err = tx.Exec(sctx, `UPDATE device_address_moves SET state=$2, updated_at=NOW()
+		WHERE id=(SELECT id FROM device_address_moves WHERE device_id=$1 AND state='pending' ORDER BY id DESC LIMIT 1)`,
+		deviceID, state); err != nil {
+		return err
+	}
+	if state == "confirmed" {
+		err = insertAuditEvent(sctx, tx, userID, "device.address_change", "device", deviceID,
+			map[string]any{"from": from, "to": to})
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit(sctx)
+}
+
+// reconcileAddressMovesAtStartup adopts a confirmed move whose inventory update was lost, or
+// clears a pending move whose device rolled back. A stale row is only probed for a short
+// window; after that the device may have been addressed by other means.
+func (a *app) reconcileAddressMovesAtStartup(ctx context.Context) {
+	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	rows, err := a.db.Query(sctx, `SELECT id,device_id::text,from_address,to_address,created_at
+		FROM device_address_moves WHERE state='pending' ORDER BY id`)
 	if err != nil {
 		return
 	}
-	defer tx.Rollback(ctx)
-	if insertAuditEvent(ctx, tx, userID, "device.address_change", "device", deviceID,
-		map[string]any{"from": from, "to": to}) == nil {
-		_ = tx.Commit(ctx)
+	type pendingMove struct {
+		id                 int64
+		deviceID, from, to string
+		createdAt          time.Time
 	}
+	moves := []pendingMove{}
+	for rows.Next() {
+		var m pendingMove
+		if err := rows.Scan(&m.id, &m.deviceID, &m.from, &m.to, &m.createdAt); err == nil {
+			moves = append(moves, m)
+		}
+	}
+	rows.Close()
+	for _, m := range moves {
+		state := "failed"
+		if time.Since(m.createdAt) <= addressMoveReconcileWindow && isPrivateDeviceIP(m.to) {
+			target, err := a.loadDeviceTargetAt(sctx, m.deviceID, m.to)
+			if err == nil {
+				if session, err := openDeviceSession(sctx, target, changeStepTimeout); err == nil {
+					session.Close()
+					state = "confirmed"
+				}
+			}
+		}
+		if state == "confirmed" {
+			_, _ = a.db.Exec(sctx, `UPDATE devices SET address=$2 WHERE id=$1`, m.deviceID, m.to)
+		}
+		_, _ = a.db.Exec(sctx, `UPDATE device_address_moves SET state=$2, updated_at=NOW() WHERE id=$1`, m.id, state)
+		if state == "confirmed" {
+			tx, err := a.db.Begin(sctx)
+			if err == nil {
+				_ = insertAuditEvent(sctx, tx, "", "device.address_change.recovered", "device", m.deviceID,
+					map[string]any{"from": m.from, "to": m.to})
+				_ = tx.Commit(sctx)
+			}
+		}
+	}
+}
+
+// loadDeviceTargetAt builds an SSH target for one address without reading devices.address,
+// so reconciliation can probe the new address after a crash.
+func (a *app) loadDeviceTargetAt(ctx context.Context, deviceID, address string) (deviceTarget, error) {
+	target := deviceTarget{ID: deviceID, Address: address}
+	if !isPrivateDeviceIP(address) {
+		return target, errTargetNotPrivate
+	}
+	err := a.db.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&target.Name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return target, errTargetNotFound
+	}
+	if err != nil {
+		return target, err
+	}
+	var ciphertext []byte
+	err = a.db.QueryRow(ctx, `SELECT username,private_key_ciphertext,host_key_fingerprint FROM device_credentials WHERE device_id=$1`, deviceID).
+		Scan(&target.Username, &ciphertext, &target.Fingerprint)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return target, errTargetNotEnrolled
+	}
+	if err != nil {
+		return target, err
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return target, errTargetKeyUnavailable
+	}
+	privateKey, err := decryptSecret(key, ciphertext)
+	if err != nil {
+		return target, errTargetDecrypt
+	}
+	if target.signer, err = ssh.ParsePrivateKey(privateKey); err != nil {
+		return target, errTargetBadCredential
+	}
+	return target, nil
 }

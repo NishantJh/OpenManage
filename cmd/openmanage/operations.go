@@ -138,38 +138,18 @@ type deviceTarget struct {
 // loadDeviceTarget loads a device and its decrypted credential, enforcing the
 // private-address boundary before any credential is read.
 func (a *app) loadDeviceTarget(ctx context.Context, deviceID string) (deviceTarget, error) {
-	target := deviceTarget{ID: deviceID}
-	err := a.db.QueryRow(ctx, "SELECT name,address FROM devices WHERE id=$1", deviceID).Scan(&target.Name, &target.Address)
+	var address string
+	err := a.db.QueryRow(ctx, "SELECT address FROM devices WHERE id=$1", deviceID).Scan(&address)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return target, errTargetNotFound
+		return deviceTarget{ID: deviceID}, errTargetNotFound
 	}
 	if err != nil {
-		return target, err
+		return deviceTarget{ID: deviceID}, err
 	}
-	if !isPrivateDeviceIP(target.Address) {
-		return target, errTargetNotPrivate
+	if !isPrivateDeviceIP(address) {
+		return deviceTarget{ID: deviceID, Address: address}, errTargetNotPrivate
 	}
-	var ciphertext []byte
-	err = a.db.QueryRow(ctx, "SELECT username,private_key_ciphertext,host_key_fingerprint FROM device_credentials WHERE device_id=$1", deviceID).
-		Scan(&target.Username, &ciphertext, &target.Fingerprint)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return target, errTargetNotEnrolled
-	}
-	if err != nil {
-		return target, err
-	}
-	key, err := encryptionKey()
-	if err != nil {
-		return target, errTargetKeyUnavailable
-	}
-	privateKey, err := decryptSecret(key, ciphertext)
-	if err != nil {
-		return target, errTargetDecrypt
-	}
-	if target.signer, err = ssh.ParsePrivateKey(privateKey); err != nil {
-		return target, errTargetBadCredential
-	}
-	return target, nil
+	return a.loadDeviceTargetAt(ctx, deviceID, address)
 }
 
 // deviceSession is one pinned SSH connection used for a sequence of operations.

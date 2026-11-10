@@ -337,15 +337,15 @@ func batchEditableField(f settingField) bool {
 	}
 }
 
-// addressEditableField allows network address fields through the batch engine with the typed
-// device name. Address fields on the management interface are also marked Management, which
-// makes the engine verify a reconnect at the new address and disables the generic undo.
+// addressEditableField allows the address options that can move a device. The engine only
+// accepts them on the interface carrying the management address, and only with the typed
+// device name. Protocol and device changes stay read-only.
 func addressEditableField(f settingField) bool {
 	if f.Config != "network" || f.Risk != riskManagement || f.Secret || f.validate == nil {
 		return false
 	}
 	switch f.Option {
-	case "proto", "ipaddr", "netmask", "gateway", "device":
+	case "ipaddr", "netmask", "gateway":
 		return true
 	}
 	return false
@@ -715,7 +715,7 @@ func interfaceIsManagement(cfg uciConfig, section, managementAddress string) boo
 		return false
 	}
 	path := "network." + section
-	if cfg[path+".ipaddr"] == managementAddress {
+	if containsAddressValue(cfg[path+".ipaddr"], managementAddress) {
 		return true
 	}
 	return section == "lan" && cfg[path+".proto"] == "dhcp"
@@ -745,10 +745,12 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 			}
 		}
 		if management {
-			for _, option := range []string{"ipaddr", "netmask", "gateway"} {
-				if f, ok := networkInterfaceField(section, option); ok {
-					f.Management = true
-					out = append(out, f)
+			if cfg[path+".proto"] == "static" {
+				for _, option := range []string{"ipaddr", "netmask", "gateway"} {
+					if f, ok := networkInterfaceField(section, option); ok {
+						f.Management = true
+						out = append(out, f)
+					}
 				}
 			}
 		} else {

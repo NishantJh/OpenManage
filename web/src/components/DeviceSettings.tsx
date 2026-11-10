@@ -159,7 +159,8 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   setBusy(true);setMessage(null);
   try{
    const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches/"+preview.id+"/apply","POST",{confirm_name:typedName},"Could not apply the settings changes");
-   setPreview(null);setMessage({tone:data.status==="applied"?"notice":"error",text:data.status==="applied"?"Settings were applied, verified over a fresh connection, and confirmed.":(data.status==="rolled_back"?"Rolled back: ":"Not applied: ")+data.detail+"."});
+   const notSaved=data.status==="applied"&&data.detail.includes("inventory address could not be saved");
+   setPreview(null);setMessage({tone:data.status==="applied"&&!notSaved?"notice":"error",text:data.status==="applied"?(notSaved?"The device moved but its inventory address could not be saved: ":"Settings were applied, verified over a fresh connection, and confirmed. ")+data.detail:(data.status==="rolled_back"?"Rolled back: ":"Not applied: ")+data.detail+"."});
    setTypedName("");setAddressChange(false);setManagementChange(false);
    await refreshSettings();
   }catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not apply the settings changes"})}

@@ -215,7 +215,15 @@ func (a *app) templatePlanSettings(plan *templatePlan, sourceRole, targetRole st
 			}
 		}
 	}
-	if sourceRole == targetRole {
+	// An access point always ends with DHCP off, whatever the source does; it never copies
+	// pool allocation. A router copies the pool it actually serves.
+	if targetRole == "access_point" {
+		if f, ok := dhcpField("lan", "ignore"); ok {
+			if cur, exists := readSettingFromConfig(tgtCfg, f); exists && cur != "1" {
+				plan.Settings = append(plan.Settings, templateSetting{Key: f.Key, Group: "DHCP and DNS", Label: f.Label, Before: cur, After: "1", Section: f.Section})
+			}
+		}
+	} else if sourceRole == targetRole {
 		for _, option := range []string{"start", "limit", "leasetime", "ignore"} {
 			srcF, ok := dhcpField("lan", option)
 			if !ok {
@@ -223,10 +231,6 @@ func (a *app) templatePlanSettings(plan *templatePlan, sourceRole, targetRole st
 			}
 			tgtF, ok := dhcpField("lan", option)
 			if !ok {
-				continue
-			}
-			// An access point must not hand out leases, whatever the source does.
-			if targetRole == "access_point" && option != "ignore" {
 				continue
 			}
 			plan.addSetting("DHCP and DNS", tgtF.Label, srcF, tgtF, srcCfg, tgtCfg)

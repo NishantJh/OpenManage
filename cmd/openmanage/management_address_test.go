@@ -54,6 +54,33 @@ func TestInterfaceFieldsExposeManagementAddress(t *testing.T) {
 	}
 }
 
+func TestBatchManagementMoveWithListAddress(t *testing.T) {
+	cfg := managementFixture()
+	cfg["network.lan.ipaddr"] = "192.168.1.2\n10.0.0.2"
+	move := batchManagementMove(cfg, "192.168.1.2", []configBatchItem{
+		{Setting: "network.lan.ipaddr", OldValue: "192.168.1.2\n10.0.0.2", NewValue: "192.168.1.3", AddressChange: true, Management: true},
+	})
+	if move == nil || move.To != "192.168.1.3" {
+		t.Fatalf("a list ipaddr alias must still detect the management move: %+v", move)
+	}
+}
+
+func TestAddressEditableField(t *testing.T) {
+	allowed := []string{"network.lan.ipaddr", "network.lan.netmask", "network.lan.gateway"}
+	for _, key := range allowed {
+		f, ok := settingsField(key)
+		if !ok || !addressEditableField(f) {
+			t.Errorf("%s should be an address-editable field", key)
+		}
+	}
+	for _, key := range []string{"network.lan.proto", "network.lan.dns", "dropbear.port", "wireless.default_radio0.ssid"} {
+		f, ok := settingsField(key)
+		if ok && addressEditableField(f) {
+			t.Errorf("%s must not be address-editable", key)
+		}
+	}
+}
+
 func TestAddressChangeFlags(t *testing.T) {
 	items := []configBatchItem{{Setting: "network.lan.ipaddr", AddressChange: true, Management: true}}
 	if !anyAddressChange(items) || !hasManagementChanges(items) {
