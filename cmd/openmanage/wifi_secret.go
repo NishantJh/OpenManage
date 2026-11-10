@@ -21,9 +21,9 @@ import (
 
 const wifiSecretPassphraseAlphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-const wifiSecretBusySQL = `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`
+const wifiChangeBusySQL = `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`
 
-const wifiSecretBusyMessage = "a Wi-Fi passphrase change is running on this device"
+const wifiChangeBusyMessage = "a Wi-Fi passphrase change is running on this device"
 
 type wifiSecretChange struct {
 	ID        int64      `json:"id"`

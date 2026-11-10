@@ -210,7 +210,7 @@ func packageStepBusySQL(withBatch bool) string {
 	return `CASE
 		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
 		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying') THEN '` + wifiSecretBusyMessage + `'
+		WHEN EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying') THEN '` + wifiChangeBusyMessage + `'
 		WHEN EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1 AND status IN ('preparing','ready','flashing','verifying')) THEN 'a firmware upgrade is open on this device; cancel or finish it first'
 		WHEN ` + other + ` THEN 'a package operation is already running on this device'
 		ELSE '' END`

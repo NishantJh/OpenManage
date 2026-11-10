@@ -367,10 +367,10 @@ func (a *app) claimConfigChange(ctx context.Context, deviceID string, changeID i
 	}
 	var wifiBusy bool
 	if err == nil {
-		err = tx.QueryRow(ctx, wifiSecretBusySQL, deviceID).Scan(&wifiBusy)
+		err = tx.QueryRow(ctx, wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
 	}
 	if err == nil && wifiBusy {
-		return c, http.StatusConflict, wifiSecretBusyMessage
+		return c, http.StatusConflict, wifiChangeBusyMessage
 	}
 	if err == nil {
 		err = scanConfigChange(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=$3

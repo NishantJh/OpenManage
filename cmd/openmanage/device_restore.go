@@ -336,10 +336,10 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	var wifiBusy bool
 	if err == nil {
-		err = tx.QueryRow(r.Context(), wifiSecretBusySQL, deviceID).Scan(&wifiBusy)
+		err = tx.QueryRow(r.Context(), wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
 	}
 	if err == nil && wifiBusy {
-		writeError(w, http.StatusConflict, wifiSecretBusyMessage)
+		writeError(w, http.StatusConflict, wifiChangeBusyMessage)
 		return
 	}
 	if err == nil {
