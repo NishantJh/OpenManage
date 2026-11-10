@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"sort"
@@ -93,6 +94,9 @@ type vlanPathDevicePlan struct {
 	// VLAN1Ports is set when the device has no VLAN 1 yet (a fresh DSA bridge). The test
 	// then adds it untagged/PVID on every bridge port, in the same rolled-back apply.
 	VLAN1Ports string
+	// TogglesFiltering is set when the device has no VLANs yet, so the test switches VLAN
+	// filtering on (and off again on rollback), which briefly rebuilds the whole bridge.
+	TogglesFiltering bool
 	// RollbackSeconds is how long the device keeps the temporary configuration before it
 	// restores the old one by itself if OpenManage stops.
 	RollbackSeconds int
@@ -148,6 +152,13 @@ func uciPackageDigest(cfg uciConfig, pkg string) string {
 type vlanPathRequest struct {
 	VLANID *int   `json:"vlan_id"`
 	APID   string `json:"ap_device_id,omitempty"`
+}
+
+// vlanPathRunRequest is the optional body of the run call. A device with no bridge-vlan
+// sections has VLAN filtering off; the test turns it on and later off again, and each switch
+// rebuilds the LAN bridge for about a minute. The run is refused without this opt-in.
+type vlanPathRunRequest struct {
+	AcceptLANDrop bool `json:"accept_lan_drop"`
 }
 
 // buildVLANPathPreview reads the live inputs and prepares the temporary changes. The
@@ -289,6 +300,16 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		DeviceID: ap.ID, Name: ap.Name, Bridge: ap.Net.Bridge, Port: apPort,
 		IP: vlanPathAPIP, Section: apSection, VLAN1Ports: apVLAN1, Digest: uciPackageDigest(ap.Cfg, "network"),
 		RollbackSeconds: vlanPathAPRollbackSeconds,
+	}
+	plan.Router.TogglesFiltering = !router.Net.HasVLANS
+	plan.AP.TogglesFiltering = !ap.Net.HasVLANS
+	for _, d := range []struct {
+		id, name string
+		on       bool
+	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
+		if d.on {
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and again off at rollback; each switch rebuilds its LAN bridge, so every device behind it can lose network for about a minute. Run it only when that is acceptable.")
+		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
 	plan.AP.Changes = tempVLANChanges(ap.Cfg, plan.AP, vlanID)
@@ -507,6 +528,16 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 	if plan.Router.Digest != stored.routerDigest || plan.AP.Digest != stored.apDigest {
 		writeError(w, http.StatusConflict, "a device config changed since the preview; preview again")
 		return
+	}
+	if plan.Router.TogglesFiltering || plan.AP.TogglesFiltering {
+		var in vlanPathRunRequest
+		if raw, err := io.ReadAll(io.LimitReader(r.Body, vlanPathBodyLimit)); err == nil && len(raw) > 0 {
+			_ = json.Unmarshal(raw, &in)
+		}
+		if !in.AcceptLANDrop {
+			writeError(w, http.StatusConflict, "this test turns VLAN filtering on and off, which can drop the LAN for about a minute each time; confirm that first")
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())

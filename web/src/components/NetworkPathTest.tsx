@@ -58,7 +58,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
     if (!preview || preview.id === 0 || !ack) return;
     setLoading(true); setError(""); setNotice("");
     try {
-      const started = await apiJSON<PathTest>(`/api/network/vlan-path-tests/${preview.id}/run`, "POST", undefined, "Could not start the path test");
+      const started = await apiJSON<PathTest>(`/api/network/vlan-path-tests/${preview.id}/run`, "POST", { accept_lan_drop: ack }, "Could not start the path test");
       setPreview(started); setRunning(true);
       poll.current = window.setInterval(() => { void check(started.id) }, 2000);
       setNotice("Test started. Both devices roll back within two minutes even if this page is closed.");
@@ -84,8 +84,9 @@ export default function NetworkPathTest({ role }: { role: Role }) {
 
   if (!isAdmin) return <div className="notice">Only administrators can run a tagged-path test.</div>;
 
+  const warned = preview?.findings.some(f => f.code === "lan_drop") ?? false;
   const blockers = preview?.findings.filter(f => f.severity === "blocker") ?? [];
-  const notes = preview?.findings.filter(f => f.severity === "note") ?? [];
+  const notes = preview?.findings.filter(f => f.severity === "note" || f.severity === "warning") ?? [];
   return <div className="network-path-test">
     <Card icon={<Cable size={18} />} title="Test a tagged path" tone="green"
       subtitle="OpenManage writes a temporary VLAN interface on the router and one wired access point, pings across, then rolls both back. Nothing else changes.">
@@ -116,7 +117,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && <>
         <div className="network-plan-device"><b>{preview.router_name}</b><ConfigDiff changes={preview.router_changes} /></div>
         <div className="network-plan-device"><b>{preview.ap_name}</b><ConfigDiff changes={preview.ap_changes} /></div>
-        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes.</label>
+        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> {warned ? "I understand VLAN filtering will be switched on and off, which can drop the whole LAN for about a minute each time." : "I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes."}</label>
         <Button variant="primary" icon={<Play size={15} />} disabled={!ack || running} busy={loading} onClick={() => void start()}>Run test</Button>
       </>}
       {preview.status === "running" && <div className="muted">Running. The router is pinging the access point over the test VLAN; both devices roll back automatically.</div>}

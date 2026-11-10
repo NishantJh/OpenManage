@@ -116,6 +116,9 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	if plan.Router.VLAN1Ports == "" || plan.AP.VLAN1Ports == "" {
 		t.Fatalf("VLAN 1 not planned: %#v", plan)
 	}
+	if !plan.Router.TogglesFiltering || !plan.AP.TogglesFiltering || !hasCode(test.Findings, "lan_drop") || hasBlocker(test.Findings) {
+		t.Fatalf("filtering toggle not warned: %#v", test.Findings)
+	}
 	if c, ok := planChange(test.RouterChanges, "network."+vlanPathVLAN1Section); !ok || c.New != "bridge-vlan" {
 		t.Fatalf("router vlan1 %#v", c)
 	}
@@ -133,6 +136,9 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	// A device that already has a complete VLAN 1 gets no extra section.
 	_, plan, _ = buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())
 	// The router fixture has a live Wi-Fi member the config does not name: only it is added.
+	if plan.Router.TogglesFiltering || plan.AP.TogglesFiltering {
+		t.Fatalf("filtering already on, no warning expected: %#v", plan)
+	}
 	if plan.Router.VLAN1Ports != "phy0-ap0:u*" || plan.AP.VLAN1Ports != "" {
 		t.Fatalf("unneeded VLAN 1: %#v", plan)
 	}
