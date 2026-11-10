@@ -379,6 +379,33 @@ func wirelessField(section, option string) (settingField, bool) {
 	case "wds":
 		f = boolField(key, "WDS (wireless bridging)", "wireless", section, option, riskDisruptive, "1 lets other access points link to this one over Wi-Fi.")
 		f.SectionType = "wifi-iface"
+	case "hidden":
+		f = boolField(key, "Hidden network", "wireless", section, option, riskDisruptive, "1 stops the SSID being broadcast.")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "isolate":
+		f = boolField(key, "Client isolation", "wireless", section, option, riskDisruptive, "1 stops clients on this network talking to each other.")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "network":
+		f = stringField(key, "Network", "wireless", section, option, riskDisruptive, "The network interface this Wi-Fi network is attached to.")
+		f.SectionType = "wifi-iface"
+	case "wmm":
+		f = boolField(key, "WMM", "wireless", section, option, riskDisruptive, "1 enables Wi-Fi multimedia quality-of-service.")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "dtim_period":
+		f = intField(key, "DTIM period", "wireless", section, option, 1, 255, riskDisruptive, "Beacon interval multiplier for power-saving clients.")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "max_inactivity":
+		f = intField(key, "Maximum inactivity", "wireless", section, option, 0, 86400, riskDisruptive, "Seconds before an idle client is disconnected; 0 uses the driver default.")
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+	case "txpower":
+		f = intField(key, "Transmit power", "wireless", section, option, 0, 30, riskDisruptive, "Radio transmit power in dBm; 0 uses the driver default.")
+		f.SectionType = "wifi-device"
+		f.Removable = true
 	case "ieee80211w":
 		f = enumField(key, "Management frame protection (802.11w)", "wireless", section, option, riskDisruptive, "0 off, 1 optional (older phones still join), 2 required.", "0", "1", "2")
 		f.SectionType = "wifi-iface"
@@ -723,7 +750,7 @@ func wirelessFields(cfg uciConfig) []settingField {
 	for _, section := range sections {
 		path := "wireless." + section
 		if cfg[path] == "wifi-device" {
-			for _, option := range []string{"channel", "htmode"} {
+			for _, option := range []string{"channel", "htmode", "country", "txpower"} {
 				if f, ok := wirelessField(section, option); ok {
 					out = append(out, f)
 				}
@@ -733,7 +760,7 @@ func wirelessFields(cfg uciConfig) []settingField {
 		if mode := cfg[path+".mode"]; mode != "" && mode != "ap" {
 			continue
 		}
-		for _, option := range []string{"ssid", "encryption", "disabled"} {
+		for _, option := range []string{"ssid", "encryption", "disabled", "hidden", "isolate", "network", "wmm", "dtim_period", "max_inactivity", "ieee80211r", "ieee80211k", "bss_transition"} {
 			if f, ok := wirelessField(section, option); ok {
 				out = append(out, f)
 			}

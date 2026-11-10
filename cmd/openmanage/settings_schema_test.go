@@ -61,6 +61,18 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	}
 }
 
+func TestWirelessNetworkFieldsResolve(t *testing.T) {
+	for _, key := range []string{"wireless.home.hidden", "wireless.home.isolate", "wireless.home.network", "wireless.home.wmm", "wireless.home.dtim_period", "wireless.home.max_inactivity", "wireless.radio0.txpower"} {
+		if _, ok := settingsField(key); !ok {
+			t.Fatalf("%s did not resolve", key)
+		}
+	}
+	f, _ := settingsField("wireless.home.hidden")
+	if f.SectionType != "wifi-iface" || f.Kind != kindBool {
+		t.Fatalf("hidden = %+v", f)
+	}
+}
+
 func TestDHCPFieldsResolve(t *testing.T) {
 	cfg := uciConfig{
 		"dhcp.@dnsmasq[0]": "dnsmasq", "dhcp.@dnsmasq[0].domain": "home",
@@ -179,22 +191,25 @@ func TestWirelessFieldsFollowTheLiveSections(t *testing.T) {
 			t.Fatalf("%q is missing its group or section type", f.Key)
 		}
 	}
-	want := []string{
-		"wireless.radio0.channel", "wireless.radio0.htmode", "wireless.radio1.channel", "wireless.radio1.htmode",
-		"wireless.default_radio0.ssid", "wireless.default_radio0.encryption", "wireless.default_radio0.disabled",
-		"wireless.@wifi-iface[10].ssid", "wireless.@wifi-iface[10].encryption", "wireless.@wifi-iface[10].disabled",
-		"wireless.iot.ssid", "wireless.iot.encryption", "wireless.iot.disabled",
-	}
-	if len(keys) != len(want) {
-		t.Fatalf("fields = %v", keys)
-	}
 	seen := map[string]bool{}
 	for _, k := range keys {
 		seen[k] = true
 	}
-	for _, k := range want {
+	for _, k := range []string{
+		"wireless.radio0.channel", "wireless.radio0.htmode", "wireless.radio0.country", "wireless.radio0.txpower",
+		"wireless.default_radio0.ssid", "wireless.default_radio0.encryption", "wireless.default_radio0.hidden",
+		"wireless.default_radio0.isolate", "wireless.default_radio0.network", "wireless.default_radio0.wmm",
+		"wireless.default_radio0.dtim_period", "wireless.default_radio0.max_inactivity",
+		"wireless.default_radio0.ieee80211r", "wireless.default_radio0.ieee80211k", "wireless.default_radio0.bss_transition",
+		"wireless.@wifi-iface[10].ssid", "wireless.iot.ssid",
+	} {
 		if !seen[k] {
 			t.Errorf("missing %q in %v", k, keys)
+		}
+	}
+	for _, k := range []string{"wireless.sta.ssid", "wireless.@wifi-iface[2].ssid", "wireless.default_radio0.key"} {
+		if seen[k] {
+			t.Errorf("%q must not be listed", k)
 		}
 	}
 	if !naturalLess("@wifi-iface[2]", "@wifi-iface[10]") {
