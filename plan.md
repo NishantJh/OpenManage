@@ -105,6 +105,7 @@ Open:
 - [ ] Real-AP validation of R1-R9 (hostapd `get_clients`, usteer, real roam, R4 with real HA).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert. (2026-11-08 AX23 run: planner correct; nothing applied yet.)
 - [ ] R1b for apk (25.x).
+- [ ] R5 advisor: "Fix automatically" button next to "Open settings". Preview first, 60 s rollback, never disconnect clients without opt-in, SSIDs and passphrases never change. Not built; Codex review when built.
 
 Not built: Zigbee presence hints (R7); usteer thresholds and TX power suggestions (R8).
 
