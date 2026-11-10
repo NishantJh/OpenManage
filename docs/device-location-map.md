@@ -1,6 +1,6 @@
 # Device location map: design
 
-Status: approved 2026-10-23. The floor plan, client tracking, device names, poll status and roaming history are built (plan.md Section 8). The lab test with a real hostapd, the privacy items and the optional room pin are still open. Sections below are the design record; the update at the end and the "as built" notes show what changed.
+Status: approved 2026-10-23. The floor plan, client tracking, device names, poll status and roaming history are built (plan.md Section 8); the page is split into Map, Edit rooms and access points, and Room calibration tabs, with a bounded scrolling roaming history (2026-11-10). The lab test with a real hostapd, the privacy items and the optional room pin are still open. Sections below are the design record; the update at the end and the "as built" notes show what changed.
 
 ## Goal
 On the Wi-Fi floor plan, show each client device as a dot in the room it is in: green = connected now, red = seen in the last 24 h but not connected now, gone after 24 h.

@@ -82,17 +82,12 @@ Rollout safety invariants: [docs/agent-details.md](docs/agent-details.md).
 
 Small address manager. DHCP and DNS stay where they are. Writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP. Details: [docs/ipam.md](docs/ipam.md).
 
-Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table. Conflicts list ignores polls older than 30 min; notes collapsed (fix/ipam-conflicts-clear). Addresses page split into 5 tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`; feat/ipam-page-tabs).
+Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table; "Check my DHCP" guided cleanup; DHCP pool suggestion from current allocations; opt-in stale-reservation auto-remove with undo. Conflicts list ignores polls older than 30 min; notes collapsed; recent reservation changes show the reserved device and the router. Addresses page split into five tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`, #353).
 
 Open:
 
-- [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
-- [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
-- [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review done).
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
-- [x] Recent reservation changes table shows the reserved device (name, MAC hint), router in small text.
-- [x] Opt-in auto-remove of stale reservations (off by default, user sets days, 24 h grace, undo re-adds; Codex review addressed, real-router check pending).
-- [ ] Real-router check: I3, I3b, I5 Auto.
+- [ ] Real-router check: I3, I3b, I5 Auto and the stale-reservation rule.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
@@ -100,7 +95,7 @@ Rules: writes are user-started or opt-in rules; reservations only to an enrolled
 
 Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md), [roaming-learned](docs/roaming-learned.md).
 
-Built: floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade, R2/R3 signal, R4 room time and HA counts, R5 advisor, R6 room calibration, R7 HA placement hints, R8 learned roaming (#260), R9 auto channel by congestion (#231).
+Built: floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade, R2/R3 signal, R4 room time and HA counts, R5 advisor, R6 room calibration, R7 HA placement hints, R8 learned roaming (#260), R9 auto channel by congestion (#231). The Map page is split into Map, Edit rooms and access points, and Room calibration tabs, with the roaming history in a bounded scroll area (#352).
 
 Open:
 
@@ -130,7 +125,7 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 Design: [docs/bandwidth-design.md](docs/bandwidth-design.md). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. 30-day hourly rollups, off by default, view-only.
 
-Done: B0 probe on the main router (25.12.6): read WAN from the physical port, not pppoe-wan; nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet). IPs shown next to devices on the Usage page (latest router leases/neighbours, in memory).
+Done: B0 probe on the main router (25.12.6): read WAN from the physical port, not pppoe-wan; nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet). IPs shown next to devices on the Usage page (latest router leases/neighbours, in memory). Both Usage tables sort by any column, including down, up and total (#351).
 
 Open:
 
@@ -147,7 +142,6 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 
 Open:
 
-- [ ] U5-U13 (Settings, Home, Devices, Device, Firmware updates, Wi-Fi, Activity/People, Map/editor/modals, cleanup and phone). Nishant assigns the next slice. Handover: [docs/ui-v2/HANDOVER.md](docs/ui-v2/HANDOVER.md).
 - [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
 
 ## 7. Central settings (Sections 9, 14)
@@ -162,8 +156,9 @@ Open:
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
 - [ ] S4 lab and AX23 checks, then Codex review. Build design: [docs/settings-design.md](docs/settings-design.md).
 - [ ] W1 management-address changes need a verify connection to the new address before confirm. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
+- [ ] F2 shared Wi-Fi profile (SSID, encryption, sealed passphrase) and F3 secret drift. Design: [docs/settings-design.md](docs/settings-design.md).
 - [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). Design: slice T in [docs/settings-design.md](docs/settings-design.md).
-- [ ] Per-device pages, then raw UCI editor.
+- [ ] Raw UCI writes (the read-only UCI view and per-device sub-pages are built in W4).
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
 - [ ] Fleet previews that touch more than four Wi-Fi UCI sections (for example country plus roaming across 2.4/5/6 GHz and several SSIDs) need one device batch split into several changes; the batch engine still caps a change at four sections.
 
@@ -175,8 +170,6 @@ Built: V1 discovery (Network page, `GET /api/network/topology`): live ports and 
 
 Open:
 
-- [x] V1 discovery (read-only): devices, ports, existing VLANs, switch hints (#350).
-- [x] V2 plan (read-only): presets, id and subnet, per-device diff, per-switch instructions (this PR).
 - [ ] V3 path test: tagged test device, 60 s rollback.
 - [ ] V4 router apply: `bridge-vlan`, interface, DHCP, firewall, optional SSID.
 - [ ] V5 AP apply: tagged uplink, SSID mapped (needs S4 secret writes).

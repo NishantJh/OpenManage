@@ -49,6 +49,20 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `GET /api/config-schema` — returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
 - `GET /api/devices/{id}/settings` — reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
 
+## Shared settings and fleet previews
+
+Admin only; every change is audited and uses the normal preview, per-device backup/rollback and undo. Design: [shared-settings-design.md](shared-settings-design.md) and [settings-design.md](settings-design.md).
+
+- `GET /api/shared-settings` — the profile (`entries`: `key`, `scope_kind` (`all`, `role` or `device`), `scope_ref`, `value`) and the keys that may be shared (`keys`).
+- `GET /api/shared-settings/wifi` — the Wi-Fi networks that can carry shared keys, plus the shared entries.
+- `PUT /api/shared-settings` — set or replace one entry: `key`, `scope_kind`, `scope_ref`, `value`. 400 for an unknown key or invalid value; 200 with `{"ok":true}`. `DELETE` on the same path removes one entry (`key`, `scope_kind`, `scope_ref`); 200 with `{"ok":true}`.
+- `POST /api/shared-settings/adopt` — `device_id`, `key`: copy the device's current value into a device-scoped entry. 200 with `{"ok":true}`.
+- `GET /api/shared-settings/drift` — per-device drift against the profile from the latest snapshot (`devices`: `device_id`, `name`, `status`, `items`, `reason`).
+- `POST /api/shared-settings/preview` — `device_id` for one device or `device_ids` for a chosen set; reads the live devices and creates one ordinary settings-batch preview per device. 202 with a run; poll the runs list. 400 when the profile is empty.
+- `GET /api/shared-settings/runs` — recent preview, apply and undo runs, newest first, with per-device entries, warnings and `can_undo` / `undo_blocked_reason`.
+- `POST /api/shared-settings/runs/{run}/apply` — body `{"acknowledge_disruption":true}` where needed; access points first, router last, one device at a time, stops at the first failure. 202; poll the runs list.
+- `POST /api/shared-settings/runs/{run}/undo` — restores the saved option values (deleting options that were absent) in a new undo run; 409 when the run is not undoable or a newer run is active. 202; poll the runs list.
+
 ## Wi-Fi roaming check
 
 - `POST /api/devices/{id}/wifi-secret` previews a Wi-Fi passphrase change for one AP network. Body: `section`, optional `passphrase` (blank generates one). Reads the live configuration, seals the new and old values at rest, and returns the change plus a generated passphrase once when one was generated (`Cache-Control: no-store`). Admin only; audited without the passphrase.
