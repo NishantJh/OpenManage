@@ -42,7 +42,7 @@ var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("in
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
 		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
 		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
-		portClientsScript+`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; echo; true`)))
+		portClientsScript+`echo "@@ wifi"; ubus call network.wireless status 2>/dev/null | head -c `+strconv.Itoa(wifiStatusCap)+`; echo; true`)))
 
 // withUsageOutput raises the output limit: the bridge forwarding rows (up to 256 per bridge,
 // about 45 bytes each) would exceed the default 8 KiB and fail the whole read.
@@ -89,11 +89,11 @@ func counterDelta(last, cur int64) int64 {
 // parseWifiLabels turns the appended `network.wireless status` JSON into printable labels,
 // so a usage row for phy0-ap0 reads "HomeWiFi · 5 GHz" instead of the raw interface name.
 func parseWifiLabels(output string) map[string]string {
-	idx := strings.Index(output, "@@wifi")
+	idx := strings.Index(output, "@@ wifi")
 	if idx < 0 {
 		return nil
 	}
-	raw := strings.TrimSpace(output[idx+len("@@wifi"):])
+	raw := strings.TrimSpace(output[idx+len("@@ wifi"):])
 	if raw == "" {
 		return nil
 	}

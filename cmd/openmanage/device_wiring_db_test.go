@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -73,7 +74,7 @@ func TestDeviceWiringRoundTrip(t *testing.T) {
 
 func TestParseWifiLabels(t *testing.T) {
 	out := `if eth0 1 2
-@@wifi
+@@ wifi
 {"radio0":{"config":{"band":"5g"},"interfaces":[{"ifname":"phy0-ap0","config":{"ssid":"HomeWiFi"}}]},"radio1":{"config":{"hwmode":"11g"},"interfaces":[{"ifname":"phy1-ap0","config":{"ssid":"HomeWiFi"}},{"ifname":"","config":{}}]}}`
 	labels := parseWifiLabels(out)
 	if labels["phy0-ap0"] != "HomeWiFi · 5 GHz" || labels["phy1-ap0"] != "HomeWiFi · 2.4 GHz" {
@@ -112,6 +113,15 @@ func TestDevicePortLabelRoundTrip(t *testing.T) {
 	if label != "Living room TV" {
 		t.Fatalf("stored note = %q", label)
 	}
+	// The topology read aggregates notes with jsonb_object_agg; pgx must scan it into bytes.
+	var raw []byte
+	if err := db.QueryRow(context.Background(), `SELECT COALESCE((SELECT jsonb_object_agg(port,label) FROM device_port_labels WHERE device_id=$1),'{}'::jsonb)`, deviceID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var labels map[string]string
+	if err := json.Unmarshal(raw, &labels); err != nil || labels["lan1"] != "Living room TV" {
+		t.Fatalf("topology labels = %s (%v)", raw, err)
+	}
 	if rec := call(`{"port":"lan1","label":""}`); rec.Code != http.StatusOK {
 		t.Fatalf("clear note = %d %s", rec.Code, rec.Body.String())
 	}
@@ -121,6 +131,7 @@ func TestDevicePortLabelRoundTrip(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{"port":"bad port","label":"x"}`,
+		`{"port":"` + strings.Repeat("a", 33) + `","label":"x"}`,
 		`{"port":"lan1","label":"` + strings.Repeat("x", 81) + `"}`,
 		`{"port":"lan1","label":"a\nb"}`,
 	} {

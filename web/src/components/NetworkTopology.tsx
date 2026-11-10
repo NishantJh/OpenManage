@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { NetworkPort, NetworkSwitch, NetworkTopology, Role } from "../types";
@@ -11,6 +11,7 @@ const portKindText: Record<string, string> = { ethernet: "Ethernet", wifi: "Wi-F
 const linkText: Record<string, string> = { wired: "Wired cable", wifi: "Wireless backhaul", unknown: "Unknown" };
 
 const emptySwitchForm = { id: "", name: "", address: "", port_count: "0", notes: "" };
+const portNotePattern = /^[A-Za-z0-9_.@:-]{1,32}$/;
 
 function vlanText(vlans?: NetworkPort["vlans"]) {
   if (!vlans?.length) return "—";
@@ -24,6 +25,12 @@ function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: 
   const [text, setText] = useState(label ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) trigger.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   async function save() {
     setBusy(true); setError("");
     try {
@@ -36,16 +43,16 @@ function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: 
       setError(e instanceof Error ? e.message : "Could not save the port note");
     } finally { setBusy(false); }
   }
-  if (!editing) return <button type="button" className="port-note" onClick={() => { setText(label ?? ""); setError(""); setEditing(true); }}
+  if (!editing) return <button ref={trigger} type="button" className="port-note" onClick={() => { setText(label ?? ""); setError(""); setEditing(true); }}
     title={label ? `Edit the note for ${port}` : `Add a note for ${port}`}>
     {label ? <span>{label}</span> : <span className="muted">Add note…</span>}
   </button>;
   return <div className="port-note-edit">
     <input autoFocus aria-label={`Note for ${port}`} value={text} maxLength={80} disabled={busy}
       placeholder="e.g. Living room TV" onChange={e => setText(e.target.value)}
-      onKeyDown={e => { if (e.key === "Escape") { setEditing(false); setError(""); } if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
+      onKeyDown={e => { if (e.key === "Escape" && !busy) { setEditing(false); setError(""); } if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
     <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
-    <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setError(""); }}>Cancel</Button>
+    <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setError(""); }} disabled={busy}>Cancel</Button>
     {error && <small className="error-text">{error}</small>}
   </div>;
 }
@@ -226,7 +233,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         {d.warnings?.map(w => <Callout key={w} tone="warn"><span>{w}</span></Callout>)}
         <DataTable columns={[
           { key: "port", label: "PORT", render: p => <span className="network-port-label">{p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}<code>{p.name}</code></span> },
-          { key: "note", label: "NOTE", render: p => p.kind === "wifi" ? <span className="muted">—</span> : <PortNote deviceID={d.device_id} port={p.name} label={p.label} onSaved={label => setPortLabel(d.device_id, p.name, label)} /> },
+          { key: "note", label: "NOTE", render: p => p.kind === "wifi" || !portNotePattern.test(p.name) ? <span className="muted">—</span> : <PortNote deviceID={d.device_id} port={p.name} label={p.label} onSaved={label => setPortLabel(d.device_id, p.name, label)} /> },
           { key: "kind", label: "TYPE", render: p => portKindText[p.kind] ?? p.kind },
           { key: "state", label: "LINK", render: p => !p.present ? <span className="muted">Not present</span> : <StatusPill tone={p.up ? "ok" : "mute"}>{p.up ? "Up" : "Down"}</StatusPill> },
           { key: "speed", label: "SPEED", render: p => p.speed_mbps ? `${p.speed_mbps} Mb/s` : <span className="muted">—</span> },
