@@ -103,7 +103,7 @@ function PlacementDetail({c}:{c:WifiClient}){
 export default function FloorPlan({devices,role,onChanged,presence}:{devices:Device[];role:Role;onChanged:()=>void;presence?:ReactNode}){
  const canEdit=role!=="readonly",isAdmin=role==="admin";
  const [focusId,setFocusId]=useState(()=>new URLSearchParams(window.location.search).get("device")??"");
- const [planReady,setPlanReady]=useState(false),[clientsReady,setClientsReady]=useState(false);
+ const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [plan,setPlan]=useState<Plan>({rooms:[],placements:[]}),[dirty,setDirty]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(true);
  const [drag,setDrag]=useState<{kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";key:string;dx:number;dy:number;extent:{x:number;y:number}}|null>(null),[pick,setPick]=useState("");
@@ -112,9 +112,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const svg=useRef<SVGSVGElement>(null),editCard=useRef<HTMLDivElement>(null),[focusRoom,setFocusRoom]=useState(""),[hover,setHover]=useState(""),[hoverRoom,setHoverRoom]=useState(""),[width,setWidth]=useState(900);
  const tracking=Boolean(settings?.client_tracking_enabled);
 
- async function loadClients(){try{const [c,e]=await Promise.all([apiFetch("/api/wifi-clients"),apiFetch("/api/wifi-client-events?limit=20")]);if(c.ok)setClients(await c.json());if(e.ok)setEvents(await e.json())}catch{/* the map still works without client data */}finally{setClientsReady(true)}}
+ async function loadClients(){try{const [c,e]=await Promise.all([apiFetch("/api/wifi-clients"),apiFetch("/api/wifi-client-events?limit=20")]);if(c.ok)setClients(await c.json());if(e.ok)setEvents(await e.json());setClientsOk(c.ok)}catch{/* the map still works without client data */}finally{setClientsReady(true)}}
  async function loadSettings(){try{const r=await apiFetch("/api/monitoring/settings");if(r.ok)setSettings(await r.json())}catch{/* shown as tracking off */}}
- useEffect(()=>{(async()=>{try{const r=await apiFetch("/api/floor-plan");if(!r.ok)throw Error();const loaded:Plan=await r.json(),snapped=latch(loaded);setPlan(snapped);if(snapped!==loaded)setDirty(true)}catch{setMessage({tone:"error",text:"Could not load the floor plan."})}finally{setPlanReady(true)}})();void loadSettings();void loadClients();const t=setInterval(()=>void loadClients(),REFRESH_MS);return()=>clearInterval(t)},[]);
+ useEffect(()=>{(async()=>{try{const r=await apiFetch("/api/floor-plan");if(!r.ok)throw Error();const loaded:Plan=await r.json(),snapped=latch(loaded);setPlan(snapped);setPlanOk(true);if(snapped!==loaded)setDirty(true)}catch{setMessage({tone:"error",text:"Could not load the floor plan."})}finally{setPlanReady(true)}})();void loadSettings();void loadClients();const t=setInterval(()=>void loadClients(),REFRESH_MS);return()=>clearInterval(t)},[]);
 
  // Settings are read again just before saving so a monitoring change made elsewhere is not overwritten.
  async function saveTracking(enabled:boolean,interval:number,keepDays?:number){setTrackBusy(true);setMessage(null);try{const cur=await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not read monitoring settings");const data=await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:cur.enabled,interval_seconds:cur.interval_seconds,client_tracking_enabled:keepDays?cur.client_tracking_enabled:enabled,client_poll_interval_seconds:keepDays?cur.client_poll_interval_seconds:interval,...(keepDays?{roam_history_days:keepDays}:{})},"Could not save device tracking");setSettings(data);setMessage({tone:"notice",text:keepDays?"Roam history is kept for "+data.roam_history_days+" days.":data.client_tracking_enabled?(tracking?"Tracking frequency changed. New positions appear after the next poll.":"Device tracking is on. Devices appear after the next poll."):"Device tracking is off. Data already collected stays until it expires or is cleared."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save device tracking"})}finally{setTrackBusy(false)}}
@@ -124,6 +124,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  function clearFocus(){setFocusId("");const u=new URL(window.location.href);u.searchParams.delete("device");window.history.replaceState(null,"",u.pathname+u.search)}
 
  useEffect(()=>{const el=svg.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.getBoundingClientRect().width||900));ro.observe(el);setWidth(el.getBoundingClientRect().width||900);return()=>ro.disconnect()},[]);
+ // The map is reachable as /floor-plan?device=<id>. Follow URL changes (Map nav, back/forward)
+ // so the highlight can never drift from the address bar.
+ useEffect(()=>{const on=()=>setFocusId(new URLSearchParams(window.location.search).get("device")??"");window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
  useEffect(()=>{if(!focusRoom)return;const el=editCard.current?.querySelector<HTMLInputElement>(`input[data-room="${focusRoom}"]`);el?.focus();el?.select();setFocusRoom("")},[focusRoom,tab]);
  const nameOf=(id:string)=>devices.find(d=>d.id===id)?.name??"Unknown access point";
  // The shown part of the picture is `cr` (fractions); the full picture is drawn larger and clipped to it.
@@ -188,7 +191,21 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  // placement or a tracked client dot, and it may not be on the plan yet.
  const focusDot=dots.find(d=>d.c.id===focusId),focusAp=plan.placements.find(a=>a.device_id===focusId),focusClient=clients.find(c=>c.id===focusId);
  const focusName=focusDot?(focusDot.c.label||focusDot.c.name||"Unknown device"):focusAp?nameOf(focusAp.device_id):focusClient?(focusClient.label||focusClient.name||"Unknown device"):devices.find(d=>d.id===focusId)?.name;
- const focusReady=planReady&&clientsReady;
+ // Usage ranges reach back further than the 24 h the map keeps, so an ID can be valid and still
+ // have no dot. Say which case it is instead of implying the plan is wrong.
+ const focusIsClient=/^[0-9a-f]{64}$/.test(focusId);
+ let focusText:ReactNode=null;
+ if(focusId){
+  if(!planReady||!clientsReady)focusText="Finding the device…";
+  else if(!planOk)focusText="Could not read the floor plan.";
+  else if(focusIsClient&&!clientsOk)focusText="Could not read tracked devices.";
+  else if(focusDot||focusAp)focusText=<>Showing <b>{focusName}</b> on the map. It is highlighted in orange.</>;
+  else if(focusClient?.hidden)focusText=<>{focusName||"This device"} is hidden from the map. Use Show on map in the Devices list.</>;
+  else if(focusClient)focusText=<>{focusName} is tracked but has no room on the map yet. Place the access point it uses under Edit rooms and access points.</>;
+  else if(focusIsClient)focusText=<>This device has not been seen in the last 24 hours, so it has no position. Open a shorter Usage range or wait for the next poll.</>;
+  else if(!plan.rooms.length)focusText="Add a room and place an access point to see devices on the map.";
+  else focusText=<>{focusName||"That device"} is not on the floor plan yet. Add it under Edit rooms and access points.</>;
+ }
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
 
@@ -210,8 +227,8 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       {isAdmin&&settings&&tracking&&<label className="fp-track-label" title="How long roam history is kept before it is deleted">Keep roam history <select aria-label="Roam history retention" value={settings.roam_history_days} disabled={trackBusy} onChange={e=>void saveTracking(true,settings.client_poll_interval_seconds,Number(e.target.value))}>{keepChoices.some(([d])=>d===settings.roam_history_days)?null:<option value={settings.roam_history_days}>{settings.roam_history_days} days</option>}{keepChoices.map(([d,l])=><option key={d} value={d}>{l}</option>)}</select></label>}
      </div>
     </div>
-    {focusId&&<div className="fp-focus-note" role="status">
-     {!focusReady?"Finding the device…":focusDot||focusAp?<>Showing <b>{focusName}</b> on the map. The circle pulses around it.</>:focusClient?<>{focusName} has no room on the map yet. Place the access point it uses under Edit rooms and access points.</>:<>{focusName||"That device"} is not on the floor plan yet. Add it under Edit rooms and access points.</>}
+    {focusId&&<div className="fp-focus-note">
+     <span role="status">{focusText}</span>
      <button type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</button>
     </div>}
     <div className="fp-stage">
@@ -221,6 +238,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       <radialGradient id="fp-coverage"><stop offset="0" stopColor="var(--violet-05)" stopOpacity=".16"/><stop offset=".45" stopColor="var(--violet-05)" stopOpacity=".07"/><stop offset="1" stopColor="var(--violet-05)" stopOpacity="0"/></radialGradient>
       <radialGradient id="fp-glow-on"><stop offset="0" stopColor="var(--green-01)" stopOpacity=".6"/><stop offset=".5" stopColor="var(--green-01)" stopOpacity=".18"/><stop offset="1" stopColor="var(--green-01)" stopOpacity="0"/></radialGradient>
       <radialGradient id="fp-glow-off"><stop offset="0" stopColor="var(--red-04)" stopOpacity=".35"/><stop offset="1" stopColor="var(--red-04)" stopOpacity="0"/></radialGradient>
+      <radialGradient id="fp-glow-focus"><stop offset="0" stopColor="var(--orange)" stopOpacity=".55"/><stop offset=".5" stopColor="var(--orange)" stopOpacity=".18"/><stop offset="1" stopColor="var(--orange)" stopOpacity="0"/></radialGradient>
      </defs>
      <rect x={-PAD} y={-PAD} width={extentX+PAD} height={extentY+PAD} fill="url(#fp-grid)"/>
      {img&&<g>
@@ -240,17 +258,13 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       {canEdit&&<rect x={r.x+r.w-P(5)} y={r.y+r.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className={hoverRoom===r.id||drag?.key===r.id?"fp-handle show":"fp-handle"} onPointerDown={e=>start(e,"size",r.id,0,0)}><title>Drag to resize (hold Shift for free sizing)</title></rect>}</g>)}
      {plan.placements.map(a=><g key={a.device_id} className="fp-ap-g" onPointerDown={e=>start(e,"ap",a.device_id,a.x,a.y)} style={{cursor:canEdit?"grab":"default"}}>
       {showRange&&<><circle cx={a.x} cy={a.y} r={RANGE_M} fill="url(#fp-coverage)" pointerEvents="none"/><circle cx={a.x} cy={a.y} r={RANGE_M} className="fp-range-ring" pointerEvents="none"/></>}
-      {a.device_id===focusId&&<circle cx={a.x} cy={a.y} r={P(20)} className="fp-ap-focus" pointerEvents="none"><title>{nameOf(a.device_id)} from Usage</title></circle>}
-      <circle cx={a.x} cy={a.y} r={P(8)} className="fp-ap"/><circle cx={a.x} cy={a.y} r={P(3)} fill="var(--violet)" pointerEvents="none"/>
+      <circle cx={a.x} cy={a.y} r={P(8)} className={"fp-ap"+(a.device_id===focusId?" focus":"")}/>
+      <circle cx={a.x} cy={a.y} r={P(3)} fill={a.device_id===focusId?"var(--white)":"var(--violet)"} pointerEvents="none"/>
       <text x={a.x+P(14)} y={a.y+P(4)} className="fp-ap-name" style={{fontSize:P(12),strokeWidth:P(3)}} pointerEvents="none">{nameOf(a.device_id)}</text></g>)}
      {dots.map(({c,x,y})=><g key={c.id} opacity={confidenceOpacity[c.placement_confidence]??1} onPointerEnter={()=>setHover(c.id)} onPointerLeave={()=>setHover("")}>
-      <circle cx={x} cy={y} r={P(c.connected?9:6)} fill={c.connected?"url(#fp-glow-on)":"url(#fp-glow-off)"} pointerEvents="none"/>
-      <circle cx={x} cy={y} r={P(c.connected?2.6:2.2)} className={c.connected?"fp-client on":"fp-client off"} pointerEvents="none"/>
+      <circle cx={x} cy={y} r={P(c.connected?9:6)} fill={c.id===focusId?"url(#fp-glow-focus)":c.connected?"url(#fp-glow-on)":"url(#fp-glow-off)"} pointerEvents="none"/>
+      <circle cx={x} cy={y} r={P(c.connected?2.6:2.2)} className={(c.connected?"fp-client on":"fp-client off")+(c.id===focusId?" focus":"")} pointerEvents="none"/>
       <circle cx={x} cy={y} r={P(9)} fill="transparent" className="fp-hit"/></g>)}
-     {focusDot&&<g className="fp-focus-mark" pointerEvents="none">
-      <circle cx={focusDot.x} cy={focusDot.y} r={P(18)} className="fp-client-focus"/>
-      <text x={focusDot.x+P(16)} y={focusDot.y+P(4)} className="fp-focus-name" style={{fontSize:P(12),strokeWidth:P(3)}}>{focusDot.c.label||focusDot.c.name||"Device"}</text>
-     </g>}
      <g className="fp-scale" pointerEvents="none" aria-label={"Scale: "+scaleFt+" ft"}><path d={`M${-PAD+P(12)} ${extentY-P(16)}v${P(6)}h${scaleFt*FT}v${-P(6)}`}/><text x={-PAD+P(12)} y={extentY-P(20)} style={{fontSize:P(10)}}>{scaleFt} ft</text></g>
     </svg>
     {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}

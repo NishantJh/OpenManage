@@ -216,6 +216,17 @@ func TestRoomStaysIgnorePinWhileConnected(t *testing.T) {
 	if len(st) != 1 || st[0].Room != "hall" || st[0].Ended != nil {
 		t.Fatalf("a connected device follows its access point, not the pin: %+v", st)
 	}
+	// Once it is not connected, the pin is the room the map shows and the one recorded.
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_client_state SET connected=FALSE`); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.updateRoomStays(ctx, 5*time.Minute, t0.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	st = storedStays(t, a)
+	if len(st) != 2 || st[1].Room != "bed" || st[1].Ended != nil {
+		t.Fatalf("a disconnected device follows the pin: %+v", st)
+	}
 }
 
 // Without floor plan rooms nothing is recorded, and a plan edit that removes the room closes it.
