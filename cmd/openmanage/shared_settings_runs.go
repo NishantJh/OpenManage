@@ -258,7 +258,8 @@ func (a *app) failSharedRun(runID int64, userID, detail string) {
 // the "previewing" state; every enrolled device is read in the background and the run becomes
 // "previewed" (or failed). The browser polls the run list.
 type sharedPreviewRequest struct {
-	DeviceID string `json:"device_id"`
+	DeviceID  string   `json:"device_id"`
+	DeviceIDs []string `json:"device_ids"`
 }
 
 func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
@@ -275,6 +276,12 @@ func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
 	if in.DeviceID != "" && !validUUID(in.DeviceID) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
+	}
+	for _, id := range in.DeviceIDs {
+		if !validUUID(id) {
+			writeError(w, http.StatusBadRequest, "invalid device ID")
+			return
+		}
 	}
 	key, err := encryptionKey()
 	if err != nil {
@@ -296,11 +303,11 @@ func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the shared settings preview")
 		return
 	}
-	go a.buildSharedPreview(run.ID, key, user.ID, profile, in.DeviceID)
+	go a.buildSharedPreview(run.ID, key, user.ID, profile, in.DeviceID, in.DeviceIDs)
 	writeJSON(w, http.StatusAccepted, run)
 }
 
-func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile []sharedSetting, deviceID string) {
+func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile []sharedSetting, deviceID string, deviceIDs []string) {
 	ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
 	defer cancel()
 	devices, err := a.loadSharedDevices(ctx)
@@ -312,16 +319,23 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 		info, _, _ := a.roamingInventoryInfo(ctx, devices[i].ID)
 		devices[i].Variant = info.Variant
 	}
-	if deviceID != "" {
+	if deviceID != "" || len(deviceIDs) > 0 {
+		want := map[string]bool{}
+		if deviceID != "" {
+			want[deviceID] = true
+		}
+		for _, id := range deviceIDs {
+			want[id] = true
+		}
 		filtered := devices[:0]
 		for _, d := range devices {
-			if d.ID == deviceID {
+			if want[d.ID] {
 				filtered = append(filtered, d)
 			}
 		}
 		devices = filtered
 		if len(devices) == 0 {
-			a.failSharedRun(runID, userID, "device not found")
+			a.failSharedRun(runID, userID, "no selected device is enrolled")
 			return
 		}
 	}
