@@ -51,7 +51,7 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
      <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
      {isAdmin&&<td>{p.ip&&<button className="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</button>}</td>}</tr>)}
    </tbody></table></div></>}
-  {isAdmin&&<PlanAutoRules routers={routers} onChanged={onChanged}/>}
+  {isAdmin&&<PlanAutoRules routers={routers} hostname={hostname} onDraft={onDraft} onChanged={onChanged}/>}
  </div>;
 }
 
@@ -86,7 +86,7 @@ function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRul
 
 const autoStatusLabel:Record<string,string>={applying:"Applying",applied:"Applied",failed:"Failed",rolled_back:"Rolled back"};
 
-function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>void}){
+function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:IpamRouter[];hostname:(ip:string)=>string;onDraft:(d:ReservationDraft)=>void;onChanged:()=>void}){
  const [data,setData]=useState<IpamPlanAuto|null>(null),[dests,setDests]=useState<ChatDestination[]>([]),[error,setError]=useState("");
  async function load(){
   setError("");
@@ -109,7 +109,7 @@ function PlanAutoRules({routers,onChanged}:{routers:IpamRouter[];onChanged:()=>v
   {data&&data.changes.length>0&&<>
    <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
    <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th></th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={()=>void forget(c.id)}>Retry</button>}</td></tr>)}
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<button className="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</button>} {(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={()=>void forget(c.id)}>Retry</button>}</td></tr>)}
    </tbody></table></div></>}
  </div>;
 }

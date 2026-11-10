@@ -120,5 +120,6 @@ func (a *app) undoDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.AcknowledgeClientImpact = in.AcknowledgeClientImpact
+	req.AcknowledgeDuplicateName = true // an undo restores what was there
 	a.previewReservation(w, r, deviceID, req, &reservationUndo{OfID: changeID, verify: verify})
 }
