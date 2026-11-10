@@ -145,7 +145,7 @@ Open:
 
 ## 7. Central settings (Sections 9, 14)
 
-Manage settings once for all devices. Model in [docs/plan-details.md](docs/plan-details.md); shared-settings design in [docs/shared-settings-design.md](docs/shared-settings-design.md).
+Manage settings once for all devices. Build design for the remaining items: [docs/settings-design.md](docs/settings-design.md). Model in [docs/plan-details.md](docs/plan-details.md); shared-settings design in [docs/shared-settings-design.md](docs/shared-settings-design.md).
 
 Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set.
 
@@ -153,9 +153,9 @@ Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
-- [ ] S4 secret writes (SSID and passphrase: encrypted, shown once, never logged, lab-tested with rollback).
-- [ ] Whole-device settings page: Interfaces, DHCP, DNS, Wireless. Management-risk fields need typed confirm and reachability check.
-- [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). After S3.
+- [ ] S4 secret writes (passphrase: encrypted, shown once, never logged, lab-tested with rollback). Build design: [docs/settings-design.md](docs/settings-design.md).
+- [ ] Whole-device settings page: Interfaces, DHCP, DNS, Wireless. Management-risk fields need typed confirm and reachability check. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
+- [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). Design: slice T in [docs/settings-design.md](docs/settings-design.md).
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
 
