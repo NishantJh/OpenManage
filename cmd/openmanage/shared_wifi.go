@@ -521,7 +521,7 @@ func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err = tx.Exec(r.Context(), `UPDATE shared_wifi_runs SET status='applying',started_at=NOW() WHERE id=$1`, runID); err != nil {
-		writeError(w, http.StatusConflict, "another shared Wi-Fi run is in progress")
+		writeError(w, http.StatusInternalServerError, "could not start the shared Wi-Fi run")
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "shared_settings.wifi_network.apply", "shared_settings", "",

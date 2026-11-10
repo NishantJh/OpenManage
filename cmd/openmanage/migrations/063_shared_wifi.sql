@@ -20,8 +20,6 @@ CREATE TABLE IF NOT EXISTS shared_wifi_runs (
     finished_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS shared_wifi_runs_created_idx ON shared_wifi_runs (created_at DESC, id DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS shared_wifi_runs_one_applying_idx ON shared_wifi_runs ((TRUE)) WHERE status='applying';
 
 ALTER TABLE wifi_secret_changes ADD COLUMN IF NOT EXISTS new_ssid TEXT;
 ALTER TABLE wifi_secret_changes ADD COLUMN IF NOT EXISTS new_encryption TEXT;
-ALTER TABLE wifi_secret_changes ADD COLUMN IF NOT EXISTS fleet_run_id BIGINT REFERENCES shared_wifi_runs(id) ON DELETE SET NULL;
