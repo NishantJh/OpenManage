@@ -63,14 +63,6 @@ func TestBuildVLANPathPreviewBlockers(t *testing.T) {
 		t.Fatalf("vlan in use: %#v %q", test, msg)
 	}
 
-	noVLAN1 := vlanPlanTestInputs()
-	noVLAN1[1].Cfg = uciConfig{"network.br": "device", "network.br.name": "br-lan", "network.br.type": "bridge", "network.br.ports": "lan1"}
-	noVLAN1[1].Net = parseNetworkConfig(noVLAN1[1].Cfg)
-	noVLAN1[1].Obs = parseVLANObservation("release 24.10.0\nkind br-lan bridge\nlink br-lan up 0\nkind lan1 ethernet\nlink lan1 up 1000\nkind eth0 conduit\nlink eth0 up 1000\nneigh 192.168.1.1 aa:bb:cc:00:00:01\nbrport br-lan lan1 1\nfdb br-lan AA:BB:CC:00:00:01 01 00\n")
-	if test, _, msg := buildVLANPathPreview(noVLAN1, 20, "", time.Now()); msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "ap_vlan1") {
-		t.Fatalf("missing VLAN 1: %#v %q", test, msg)
-	}
-
 	wireless := vlanPlanTestInputs()
 	wireless[1].Obs = parseVLANObservation("release 24.10.0\nkind br-lan bridge\nlink br-lan up 0\nkind phy0-ap0 wifi\nlink phy0-ap0 up 0\nneigh 192.168.1.1 aa:bb:cc:00:00:01\nbrport br-lan phy0-ap0 3\nfdb br-lan AA:BB:CC:00:00:01 03 00\n")
 	if test, _, msg := buildVLANPathPreview(wireless, 20, "", time.Now()); msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "no_wired_ap") {
@@ -86,6 +78,72 @@ func TestBuildVLANPathPreviewBlockers(t *testing.T) {
 
 	if _, _, msg := buildVLANPathPreview(vlanPlanTestInputs(), 5000, "", time.Now()); !strings.Contains(msg, "vlan_id") {
 		t.Fatalf("bad id: %q", msg)
+	}
+}
+
+// A fresh device has no explicit VLAN 1. The test adds it itself (untagged/PVID on every
+// bridge port, additively) instead of blocking, so V3 can pass before V4.
+func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
+	devices := vlanPlanTestInputs()
+	for _, i := range []int{0, 1} {
+		cfg := uciConfig{}
+		for k, v := range devices[i].Cfg {
+			if strings.HasPrefix(k, "network.vlan1") || (strings.HasPrefix(k, "network.@") && strings.Contains(k, "bridge-vlan")) {
+				continue
+			}
+			cfg[k] = v
+		}
+		for _, sec := range uciSections(devices[i].Cfg, "network", "bridge-vlan") {
+			for k := range cfg {
+				if strings.HasPrefix(k, "network."+sec) {
+					delete(cfg, k)
+				}
+			}
+		}
+		devices[i].Cfg = cfg
+		devices[i].Net = parseNetworkConfig(cfg)
+		if vlan1Ready(cfg, devices[i].Net) {
+			t.Fatalf("device %d should start without VLAN 1", i)
+		}
+	}
+	test, plan, msg := buildVLANPathPreview(devices, 20, "", time.Now())
+	if msg != "" || test.Status != "previewed" || hasCode(test.Findings, "router_vlan1") || hasCode(test.Findings, "ap_vlan1") {
+		t.Fatalf("fresh devices: %#v %q", test, msg)
+	}
+	if plan.Router.VLAN1Ports == "" || plan.AP.VLAN1Ports == "" {
+		t.Fatalf("VLAN 1 not planned: %#v", plan)
+	}
+	if c, ok := planChange(test.RouterChanges, "network."+vlanPathVLAN1Section); !ok || c.New != "bridge-vlan" {
+		t.Fatalf("router vlan1 %#v", c)
+	}
+	if c, ok := planChange(test.APChanges, "network."+vlanPathVLAN1Section+".vlan"); !ok || c.New != "1" {
+		t.Fatalf("ap vlan1 %#v", c)
+	}
+	for _, change := range append(append([]configChange{}, test.RouterChanges...), test.APChanges...) {
+		if strings.HasPrefix(change.Path, "network.lan") {
+			t.Fatalf("touched lan: %#v", change)
+		}
+		if !strings.HasPrefix(change.Path, "network.omvtest") && !strings.HasPrefix(change.Path, "firewall.omvtest_zone") {
+			t.Fatalf("unexpected change %#v", change)
+		}
+	}
+	// A device that already has a complete VLAN 1 gets no extra section.
+	_, plan, _ = buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())
+	if plan.Router.VLAN1Ports != "" || plan.AP.VLAN1Ports != "" {
+		t.Fatalf("unneeded VLAN 1: %#v", plan)
+	}
+}
+
+// An existing but incomplete VLAN 1 section is never edited by the test: it stays a blocker.
+func TestBuildVLANPathPreviewKeepsIncompleteVLAN1Blocker(t *testing.T) {
+	devices := vlanPlanTestInputs()
+	sec := uciSections(devices[0].Cfg, "network", "bridge-vlan")[0]
+	delete(devices[0].Cfg, "network."+sec+".ports")
+	devices[0].Cfg["network."+sec+".ports"] = "lan1:t"
+	devices[0].Net = parseNetworkConfig(devices[0].Cfg)
+	test, _, msg := buildVLANPathPreview(devices, 20, "", time.Now())
+	if msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "router_vlan1") {
+		t.Fatalf("incomplete VLAN 1: %#v %q", test, msg)
 	}
 }
 
