@@ -127,7 +127,6 @@ export default function WifiAdvisor({role}:{role:Role}){
   }
  }
  const ready=runs.reduce((n,r)=>n+r.entries.filter(e=>e.status==="ready").length,0);
- const skipped=runs.reduce((n,r)=>n+r.entries.filter(e=>e.status==="skipped").length,0);
  const radioCount=radioPlan?.batches.reduce((n,b)=>n+b.items.length,0)??0;
  const canApply=role==="admin"&&(report?.suggestions.some(s=>s.kind==="setting")??false);
  return <div className="table-card wifi-advisor">
