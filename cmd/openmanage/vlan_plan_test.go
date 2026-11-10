@@ -404,6 +404,31 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 	}
 }
 
+func TestBuildVLANPlanGuestIsInternetOnly(t *testing.T) {
+	no, yes := false, true
+	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", Internet: &no, LANReach: &yes, LANReaches: &yes}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	for _, d := range plan.Devices {
+		if d.Role != "router" {
+			continue
+		}
+		if _, ok := planChange(d.Changes, "firewall.fwd_guest_wan"); !ok {
+			t.Fatal("guest must still reach the Internet")
+		}
+		if _, ok := planChange(d.Changes, "firewall.fwd_lan_guest"); ok {
+			t.Fatal("the LAN must not reach guest")
+		}
+		if _, ok := planChange(d.Changes, "firewall.fwd_guest_lan"); ok {
+			t.Fatal("guest must not reach the LAN")
+		}
+	}
+	if !hasCode(plan.Findings, "guest_locked") {
+		t.Fatalf("expected a guest-locked note: %#v", plan.Findings)
+	}
+}
+
 func TestBuildVLANPlanValidation(t *testing.T) {
 	inputs := vlanPlanTestInputs()
 	cases := []struct {

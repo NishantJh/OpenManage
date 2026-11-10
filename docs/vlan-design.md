@@ -147,6 +147,8 @@ The wizard asks for the Home Assistant address. It never opens the whole LAN.
 
 **Wired ports on a new network:** client isolation is Wi-Fi only. Wired devices on the Guest VLAN can reach each other unless the switch isolates ports. V2's switch checklist says so. Do not promise isolation on wired ports.
 
+**What the wizard asks:** Guest is fixed to Internet only, with no LAN path either way. IoT shows Internet, Home Assistant/target pinholes and "the LAN may reach it" as separate choices (all on by default). Cameras show Internet (off by default), Home Assistant/tracker pinholes and NVR targets (off until chosen), while the LAN reaches cameras by default. Custom starts with all three off and only the locked rows.
+
 **Custom** starts with only the locked rows and the router DNS, DHCP and NTP rows. Every other row is the user's choice, shown with its plain sentence. No default blocks anything the user did not pick.
 
 ### Rule shape (for V4 and the wizard)

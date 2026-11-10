@@ -177,6 +177,10 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	if req.LANReaches != nil {
 		preset.LANReaches = *req.LANReaches
 	}
+	// Guest is deliberately fixed: Internet only, no path in either direction.
+	if preset.Key == "guest" {
+		preset.Internet, preset.LANReach, preset.LANReaches = true, false, false
+	}
 	haIP, msg := parseVLANAddress(req.HomeAssistantIP)
 	if msg != "" {
 		return vlanPlan{}, msg
@@ -202,8 +206,14 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	if preset.Isolation {
 		add("note", "isolation", "", "", "Client isolation is enabled when this network gets its SSID in V4/V5. Wired ports are not isolated; the switch checklist says so.")
 	}
+	if preset.Key == "guest" && (req.Internet != nil || req.LANReach != nil || req.LANReaches != nil) {
+		add("note", "guest_locked", "", "", "Guest is fixed to Internet only: the LAN cannot reach guests and guests cannot reach the LAN.")
+	}
 	if preset.Key == "iot" && preset.LANReach && haIP == "" {
 		add("note", "ha_address", "", "", "Add the Home Assistant address in the plan to get the MQTT, ESPHome and HA pinholes; without it IoT can reach the Internet but not Home Assistant.")
+	}
+	if preset.Key == "cameras" && preset.LANReach && haIP == "" {
+		add("note", "camera_ha_address", "", "", "Add Home Assistant or the tracker address in the plan to let cameras reach it; without it cameras can only reach the NVR/targets you choose.")
 	}
 	if preset.Key == "cameras" && nvrIP == "" {
 		add("note", "nvr_address", "", "", "Add an NVR address if cameras should reach it; no camera-to-LAN pinhole is added by default.")

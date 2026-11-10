@@ -85,7 +85,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
     if (homeAssistantIP.trim()) body.home_assistant_ip = homeAssistantIP.trim();
     if (nvrIP.trim()) body.nvr_ip = nvrIP.trim();
     if (nvrPorts.trim()) body.nvr_ports = nvrPorts.trim();
-    if (preset === "custom") {
+    if (preset !== "guest") {
       body.internet = internet;
       body.lan_reach = lanReach;
       body.lan_reaches = lanReaches;
@@ -201,7 +201,9 @@ export default function NetworkPlan({ role }: { role: Role }) {
           <select value={preset} onChange={e => {
             const next = e.target.value;
             setPreset(next);
-            if (next === "custom") { setInternet(false); setLANReach(false); setLANReaches(false); }
+            if (next === "iot") { setInternet(true); setLANReach(true); setLANReaches(true); }
+            else if (next === "cameras") { setInternet(false); setLANReach(false); setLANReaches(true); }
+            else { setInternet(false); setLANReach(false); setLANReaches(false); }
           }}>
             {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
           </select>
@@ -231,11 +233,12 @@ export default function NetworkPlan({ role }: { role: Role }) {
             <input value={nvrPorts} placeholder="554" onChange={e => setNVRPorts(e.target.value)} />
           </label>
         </div>}
-        {preset === "custom" && <div className="network-plan-checks">
+        {preset !== "guest" && <div className="network-plan-checks">
           <label><input type="checkbox" checked={internet} onChange={e => setInternet(e.target.checked)} /> Internet access</label>
-          <label><input type="checkbox" checked={lanReach} onChange={e => setLANReach(e.target.checked)} /> New network may reach the LAN (Home Assistant pinholes)</label>
-          <label><input type="checkbox" checked={lanReaches} onChange={e => setLANReaches(e.target.checked)} /> The LAN may reach the new network</label>
+          <label><input type="checkbox" checked={lanReach} onChange={e => setLANReach(e.target.checked)} /> This network may reach Home Assistant / chosen targets (pinholes only)</label>
+          <label><input type="checkbox" checked={lanReaches} onChange={e => setLANReaches(e.target.checked)} /> The main LAN may reach this network</label>
         </div>}
+        {preset === "guest" && <p className="muted">Guest is fixed to Internet only: the LAN cannot reach guests and guests cannot reach the LAN.</p>}
         <div><Button variant="primary" icon={<ListChecks size={15} />} busy={loading} onClick={() => void build()}>Build plan</Button></div>
       </div>
     </Card>
