@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
+import { apiJSON } from "../api";
+import type { Device, NetworkPathTest as PathTest, Role } from "../types";
+import { Button, Callout, Card, DataTable, StatusPill, fullTime, timeAgo } from "./ui";
+import ConfigDiff from "./ConfigDiff";
+
+const statusText: Record<string, string> = { previewed: "Previewed", running: "Running", passed: "Passed", failed: "Failed", blocked: "Blocked" };
+
+function statusTone(s: string) {
+  return s === "passed" ? "ok" as const : s === "failed" || s === "blocked" ? "bad" as const : s === "running" ? "info" as const : "mute" as const;
+}
+
+// Tagged-path test, phase V3 (pillar 8). Writes a temporary VLAN interface on the router
+// and one wired AP, pings across, then rolls both back within 60 seconds. Admin only.
+export default function NetworkPathTest({ role }: { role: Role }) {
+  const isAdmin = role === "admin";
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [vlanID, setVLANID] = useState("");
+  const [apID, setAPID] = useState("");
+  const [preview, setPreview] = useState<PathTest | null>(null);
+  const [tests, setTests] = useState<PathTest[]>([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [ack, setAck] = useState(false);
+  const poll = useRef<number | null>(null);
+
+  async function load() {
+    if (!isAdmin) return;
+    try {
+      const [d, list] = await Promise.all([
+        apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices"),
+        apiJSON<PathTest[]>("/api/network/vlan-path-tests", "GET", undefined, "Could not load path tests"),
+      ]);
+      setDevices(d); setTests(list);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load the network state"); }
+  }
+  useEffect(() => { void load() }, [isAdmin]);
+  useEffect(() => () => { if (poll.current) window.clearInterval(poll.current) }, []);
+
+  const aps = devices.filter(d => d.role === "access_point");
+
+  async function buildPreview() {
+    const id = Number(vlanID.trim());
+    if (!Number.isInteger(id) || id < 1 || id > 4094) { setError("Enter the VLAN id to test (1-4094)."); return; }
+    setLoading(true); setError(""); setNotice(""); setAck(false); setPreview(null);
+    try {
+      const body: Record<string, unknown> = { vlan_id: id };
+      if (apID) body.ap_device_id = apID;
+      setPreview(await apiJSON<PathTest>("/api/network/vlan-path-tests/preview", "POST", body, "Could not preview the path test"));
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not preview the path test"); }
+    finally { setLoading(false); }
+  }
+
+  async function start() {
+    if (!preview || preview.id === 0 || !ack) return;
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const started = await apiJSON<PathTest>(`/api/network/vlan-path-tests/${preview.id}/run`, "POST", undefined, "Could not start the path test");
+      setPreview(started); setRunning(true);
+      poll.current = window.setInterval(() => { void check(started.id) }, 2000);
+      setNotice("Test started. Both devices roll back within 60 seconds even if this page is closed.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start the path test"); }
+    finally { setLoading(false); }
+  }
+
+  async function check(id: number) {
+    try {
+      const list = await apiJSON<PathTest[]>("/api/network/vlan-path-tests", "GET", undefined, "Could not load path tests");
+      setTests(list);
+      const row = list.find(t => t.id === id);
+      if (!row) return;
+      setPreview(row);
+      if (row.status === "passed" || row.status === "failed" || row.status === "blocked") {
+        setRunning(false);
+        if (poll.current) { window.clearInterval(poll.current); poll.current = null }
+        setNotice(row.status === "passed" ? "Path works. The temporary configuration was removed." : "Test finished: " + (row.detail || "no tagged path"));
+        void load();
+      }
+    } catch { /* keep polling; the list is retried */ }
+  }
+
+  if (!isAdmin) return <div className="notice">Only administrators can run a tagged-path test.</div>;
+
+  const blockers = preview?.findings.filter(f => f.severity === "blocker") ?? [];
+  const notes = preview?.findings.filter(f => f.severity === "note") ?? [];
+  return <div className="network-path-test">
+    <Card icon={<Cable size={18} />} title="Test a tagged path" tone="green"
+      subtitle="OpenManage writes a temporary VLAN interface on the router and one wired access point, pings across, then rolls both back. Nothing else changes.">
+      <div className="network-plan-form">
+        <div className="network-plan-fields">
+          <label>VLAN id <input value={vlanID} inputMode="numeric" placeholder="for example 20" onChange={e => setVLANID(e.target.value.replace(/\D/g, "").slice(0, 4))} /></label>
+          <label>Access point
+            <select value={apID} onChange={e => setAPID(e.target.value)}>
+              <option value="">First wired access point</option>
+              {aps.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div><Button variant="primary" icon={<Play size={15} />} busy={loading && !running} onClick={() => void buildPreview()}>Preview test</Button></div>
+      </div>
+      {error && <div className="error"><AlertTriangle size={16} />{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+    </Card>
+
+    {preview && <Card icon={<RefreshCw size={18} />} title={`VLAN ${preview.vlan_id} path test`} tone="indigo"
+      subtitle={`${preview.router_name} port ${preview.router_port} → ${preview.ap_name} port ${preview.ap_port}. The preview expires at ${fullTime(preview.expires_at)}.`}>
+      <div className="network-plan-findings">
+        {[...blockers, ...notes].map((f, i) => <div key={f.code + i} className={f.severity === "blocker" ? "error" : "notice"}>
+          {f.severity === "blocker" ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}{f.text}
+        </div>)}
+        {preview.status !== "previewed" && preview.detail && <div className={preview.status === "passed" ? "notice" : "error"}>{preview.detail}</div>}
+      </div>
+      {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && <>
+        <div className="network-plan-device"><b>{preview.router_name}</b><ConfigDiff changes={preview.router_changes} /></div>
+        <div className="network-plan-device"><b>{preview.ap_name}</b><ConfigDiff changes={preview.ap_changes} /></div>
+        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I understand this temporarily writes a VLAN interface on both devices and rolls back within 60 seconds.</label>
+        <Button variant="primary" icon={<Play size={15} />} disabled={!ack || running} busy={loading} onClick={() => void start()}>Run test</Button>
+      </>}
+      {preview.status === "running" && <div className="muted">Running. The router is pinging the access point over the test VLAN; both devices roll back automatically.</div>}
+      {preview.status !== "previewed" && preview.status !== "running" && preview.cleanup && <div className="muted">Cleanup: {preview.cleanup === "verified" ? "verified on both devices" : "the device rollback timer will finish within 60 seconds"}.</div>}
+    </Card>}
+
+    <Card icon={<Cable size={18} />} title="Recent path tests" tone="blue" subtitle="Latest 20. The temporary configuration is always removed.">
+      <DataTable columns={[
+        { key: "id", label: "TEST", render: t => "#" + t.id },
+        { key: "vlan", label: "VLAN", render: t => String(t.vlan_id) },
+        { key: "path", label: "PATH", render: t => <>{t.router_name} port <code>{t.router_port}</code> → {t.ap_name} port <code>{t.ap_port}</code></> },
+        { key: "status", label: "RESULT", render: t => <StatusPill tone={statusTone(t.status)}>{statusText[t.status] ?? t.status}</StatusPill> },
+        { key: "detail", label: "DETAIL", render: t => t.detail || <span className="muted">—</span> },
+        { key: "when", label: "WHEN", render: t => timeAgo(t.finished_at || t.started_at || t.created_at) },
+      ]} rows={tests} rowKey={t => t.id} empty="No path tests yet." />
+    </Card>
+
+    <Callout tone="info" title="Temporary by design.">
+      Both devices get a 60 second rollback before the first change. If OpenManage stops, loses the device or fails the ping, the old configuration comes back on its own.
+    </Callout>
+  </div>;
+}

@@ -69,6 +69,10 @@ type app struct {
 	planAutoRuns autoRunTracker
 	// guestPassLocks serialises guest key file changes per device (phase E3c).
 	guestPassLocks keyedMutex
+	// vlanPathLocks serialises tagged-path tests per router (V3).
+	vlanPathLocks keyedMutex
+	// vlanPathDeps replaces the device-side tagged-path test; tests set it.
+	vlanPathDeps func(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string)
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
 	// guestBot owns the inbound /guestqr bot pollers (E3d); nil disables the supervisor.
@@ -337,6 +341,9 @@ func main() {
 	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
 	mux.HandleFunc("GET /api/network/topology", a.getNetworkTopology)
 	mux.HandleFunc("POST /api/network/vlan-plan", a.postVLANPlan)
+	mux.HandleFunc("POST /api/network/vlan-path-tests/preview", a.previewVLANPathTest)
+	mux.HandleFunc("POST /api/network/vlan-path-tests/{id}/run", a.runVLANPathTest)
+	mux.HandleFunc("GET /api/network/vlan-path-tests", a.listVLANPathTests)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)

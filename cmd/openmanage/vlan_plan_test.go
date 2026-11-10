@@ -60,6 +60,11 @@ config device
 	option type 'bridge'
 	list ports 'lan1'
 
+config bridge-vlan
+	option device 'br-lan'
+	option vlan '1'
+	list ports 'lan1:u*'
+
 config interface 'lan'
 	option device 'br-lan'
 	option proto 'static'
