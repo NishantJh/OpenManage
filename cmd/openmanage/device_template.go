@@ -761,7 +761,9 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 	}
 	versions := settingsVersionMap(cfg, key)
 	request := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: true}
-	if ok, msg := validateConfigBatchLimits(request, templateMaxItems, templateMaxGroups); !ok {
+	// The first result says whether the batch is disruptive, not whether it is valid; a
+	// non-empty message is the only failure signal. Safe-only batches (timezone) return false.
+	if _, msg := validateConfigBatchLimits(request, templateMaxItems, templateMaxGroups); msg != "" {
 		return results, "failed", msg
 	}
 	items, code, msg := buildConfigBatchItems(cfg, changes)

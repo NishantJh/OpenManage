@@ -184,3 +184,16 @@ func TestReleaseTemplateBackup(t *testing.T) {
 		t.Fatalf("second release code %d", c)
 	}
 }
+
+// A safe-only batch is valid even though validateConfigBatchLimits reports no disruption.
+func TestTemplateBatchLimitsAcceptSafeOnlyBatch(t *testing.T) {
+	req := configBatchRequest{
+		BaseVersions:          map[string]string{"system": "v1"},
+		Changes:               []configBatchInput{{Setting: "system.timezone", Value: "UTC"}},
+		AcknowledgeDisruption: true,
+	}
+	disruptive, msg := validateConfigBatchLimits(req, templateMaxItems, templateMaxGroups)
+	if msg != "" || disruptive {
+		t.Fatalf("disruptive=%v msg=%q; a safe timezone batch must be valid", disruptive, msg)
+	}
+}
