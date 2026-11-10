@@ -251,11 +251,11 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
 		}
 	}
-	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net)
+	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net, router.Obs)
 	if !routerOK {
 		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is incomplete on the router; finish the plan first.")
 	}
-	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net)
+	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net, ap.Obs)
 	if !apOK {
 		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is incomplete on this access point; finish the plan first.")
 	}
@@ -309,34 +309,62 @@ func vlan1Ready(cfg uciConfig, netInfo networkConfigInfo) bool {
 	return checkManagementVLAN(netInfo) == ""
 }
 
-// vlanPathVLAN1 returns the VLAN 1 port list the test must add on a bridge that has no
-// VLAN 1 yet (a fresh DSA bridge has no bridge-vlan sections). It is empty when VLAN 1 is
-// already complete. ok is false when VLAN 1 exists but is incomplete or the result would
-// not be complete: the test never edits an existing section, it only adds one.
-func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo) (ports string, ok bool) {
-	if vlan1Ready(cfg, netInfo) {
-		return "", true
+// vlanPathLiveMembers lists the kernel's members of the bridge (wired ports, Wi-Fi
+// interfaces) that the config does not name. Turning on VLAN filtering strips untagged
+// traffic from any member without VLAN 1, so each of them must be in the VLAN 1 section.
+func vlanPathLiveMembers(netInfo networkConfigInfo, obs vlanObservation) []string {
+	var out []string
+	for name, bridge := range obs.MemberBridge {
+		if bridge == netInfo.Bridge && name != netInfo.Bridge && !strings.Contains(name, ".") {
+			out = append(out, name)
+		}
 	}
+	return uniqueSorted(out)
+}
+
+// vlanPathVLAN1 returns the VLAN 1 port list the test must add so that every bridge member,
+// configured or live, stays untagged/PVID once filtering is on. It is empty when VLAN 1
+// already covers them all. ok is false when VLAN 1 exists but is incomplete: the test never
+// edits an existing section, it only adds one.
+func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo, obs vlanObservation) (ports string, ok bool) {
 	if netInfo.Bridge == "" || len(netInfo.BridgePorts) == 0 {
 		return "", false
 	}
-	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
-		if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
-			return "", false
+	ready := vlan1Ready(cfg, netInfo)
+	if !ready {
+		for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+			if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
+				return "", false
+			}
 		}
 	}
-	tokens := make([]string, 0, len(netInfo.BridgePorts))
-	for _, port := range uniqueSorted(netInfo.BridgePorts) {
-		tokens = append(tokens, port+":u*")
+	covered := map[string]bool{}
+	if ready {
+		for _, v := range netInfo.VLANs {
+			if v.ID == 1 && vlanOnBridge(v, netInfo.Bridge) {
+				for _, p := range v.Ports {
+					if !p.Tagged && p.PVID {
+						covered[p.Port] = true
+					}
+				}
+			}
+		}
+	}
+	want := uniqueSorted(append(append([]string(nil), netInfo.BridgePorts...), vlanPathLiveMembers(netInfo, obs)...))
+	tokens := make([]string, 0, len(want))
+	for _, port := range want {
+		if !covered[port] {
+			tokens = append(tokens, port+":u*")
+		}
+	}
+	if len(tokens) == 0 {
+		return "", true
 	}
 	ports = strings.Join(tokens, "\n")
 	after := cloneUCI(cfg)
 	addSection(after, "network", vlanPathVLAN1Section, "bridge-vlan", map[string]string{
 		"device": netInfo.Bridge, "vlan": "1", "ports": ports,
 	})
-	if !vlan1Ready(after, parseNetworkConfig(after)) {
-		return "", false
-	}
 	return ports, true
 }
 

@@ -132,7 +132,8 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	}
 	// A device that already has a complete VLAN 1 gets no extra section.
 	_, plan, _ = buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())
-	if plan.Router.VLAN1Ports != "" || plan.AP.VLAN1Ports != "" {
+	// The router fixture has a live Wi-Fi member the config does not name: only it is added.
+	if plan.Router.VLAN1Ports != "phy0-ap0:u*" || plan.AP.VLAN1Ports != "" {
 		t.Fatalf("unneeded VLAN 1: %#v", plan)
 	}
 }
@@ -342,6 +343,55 @@ func TestVLANPathEvidenceOperationIsReadOnly(t *testing.T) {
 	for _, want := range []string{"vlan_filtering", "bridge vlan show", "ip-bridge", "[!A-Za-z0-9_.-]"} {
 		if !strings.Contains(op.command, want) {
 			t.Errorf("evidence op missing %q", want)
+		}
+	}
+}
+
+// Live bridge members the config never names (Wi-Fi interfaces, extra ports) lose untagged
+// traffic when filtering turns on, so the test's VLAN 1 section must list them too.
+func TestVLANPathVLAN1CoversLiveBridgeMembers(t *testing.T) {
+	in := vlanPlanTestInputs()[1]
+	in.Obs.MemberBridge["phy0-ap0"] = in.Net.Bridge
+	in.Obs.MemberBridge["phy1-ap0"] = in.Net.Bridge
+	in.Obs.MemberBridge["wan9"] = "br-other"
+	in.Obs.MemberBridge[in.Net.Bridge+".20"] = in.Net.Bridge
+
+	// Complete VLAN 1 in the config: only the live extras are added.
+	ports, ok := vlanPathVLAN1(in.Cfg, in.Net, in.Obs)
+	if !ok || ports != "phy0-ap0:u*\nphy1-ap0:u*" {
+		t.Fatalf("existing VLAN 1: ok=%v ports=%q", ok, ports)
+	}
+
+	// Fresh bridge: every configured and live member, all untagged/PVID.
+	fresh := uciConfig{}
+	for k, v := range in.Cfg {
+		fresh[k] = v
+	}
+	for _, sec := range uciSections(in.Cfg, "network", "bridge-vlan") {
+		for k := range fresh {
+			if strings.HasPrefix(k, "network."+sec) {
+				delete(fresh, k)
+			}
+		}
+	}
+	net := parseNetworkConfig(fresh)
+	ports, ok = vlanPathVLAN1(fresh, net, in.Obs)
+	if !ok {
+		t.Fatal("fresh bridge refused")
+	}
+	got := strings.Split(ports, "\n")
+	for _, p := range append(append([]string{}, net.BridgePorts...), "phy0-ap0", "phy1-ap0") {
+		found := false
+		for _, g := range got {
+			found = found || g == p+":u*"
+		}
+		if !found {
+			t.Fatalf("%s missing from %q", p, ports)
+		}
+	}
+	for _, g := range got {
+		if !strings.HasSuffix(g, ":u*") || strings.Contains(g, "wan9") || strings.Contains(g, ".20") {
+			t.Fatalf("bad entry %q", g)
 		}
 	}
 }
