@@ -52,6 +52,7 @@ var vlanObservationOperation = withVLANOutput(withTimeout(vlanOperationTTL, read
 		`st=$(cat "$d/operstate" 2>/dev/null); sp=$(cat "$d/speed" 2>/dev/null); `+
 		`echo "link $n ${st:-unknown} ${sp:-0}"; done; `+
 		`awk 'NR>1 && $4 ~ /:/ && $4 != "00:00:00:00:00:00" {print "neigh", $1, $4}' /proc/net/arp 2>/dev/null; `+
+		`ip -4 route show 2>/dev/null | awk '{print "route", $1}'; `+
 		portClientsScript+`true`)))
 
 // withVLANOutput raises the output limit: the bridge forwarding rows (up to 256 per
@@ -84,6 +85,7 @@ type vlanObservation struct {
 	MemberBridge map[string]string // interface -> the bridge it belongs to
 	Neighbours   map[string]string
 	FDB          map[string]string // MAC -> the bridge port it was learned on
+	Routes       []string          // live IPv4 routes as CIDR, for overlap checks
 }
 
 var (
@@ -123,8 +125,13 @@ func parseVLANObservation(output string) vlanObservation {
 			if mac, ok := normalizeMAC(f[2]); ok && mac != "00:00:00:00:00:00" {
 				obs.Neighbours[f[1]] = mac
 			}
+		case len(f) == 2 && f[0] == "route":
+			if _, n, err := net.ParseCIDR(f[1]); err == nil && n.IP.To4() != nil {
+				obs.Routes = append(obs.Routes, n.String())
+			}
 		}
 	}
+	obs.Routes = uniqueSorted(obs.Routes)
 	// The forwarding table comes from the same rows the Usage page reads. Invert
 	// port -> MACs into MAC -> port, in name order so a moved MAC is deterministic.
 	ports := parsePortClients(output)

@@ -157,3 +157,7 @@ export type NetworkIface={name:string;proto:string;device?:string;disabled:boole
 export type NetworkDevice={device_id:string;device_name:string;address:string;role:"router"|"access_point"|"";status:"ready"|"unsupported"|"unreadable";reason?:string;release?:string;switch:"dsa"|"swconfig"|"bridge"|"unknown";bridge?:string;ports:NetworkPort[];vlans:NetworkVLAN[];networks:NetworkIface[];warnings?:string[]};
 export type NetworkLink={device_id:string;device_name:string;behind_device_id?:string;behind_device_name?:string;port?:string;kind:"wired"|"wifi"|"unknown";mac_hint?:string;note?:string};
 export type NetworkTopology={checked_at:string;devices:NetworkDevice[];links:NetworkLink[];warnings?:string[]};
+export type NetworkPlanFinding={severity:"blocker"|"warning"|"note";code:string;device_id?:string;device_name?:string;text:string};
+export type NetworkPlanDevice={device_id:string;device_name:string;role:string;status:"ready"|"unchanged"|"blocked";reason?:string;summary:string[];changes:ConfigChange[]};
+export type NetworkSwitchInstruction={device_id:string;device_name:string;router_device_id:string;router_name:string;router_port?:string;ap_port?:string;vlan_id:number;steps:string[]};
+export type NetworkPlan={preset:string;name:string;vlan_id:number;subnet:string;gateway:string;auto_id:boolean;auto_subnet:boolean;read_only:boolean;checked_at:string;findings:NetworkPlanFinding[];devices:NetworkPlanDevice[];switches:NetworkSwitchInstruction[]};
