@@ -177,7 +177,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           <span>OpenWrt {d.release || "version unknown"}</span>
           <span>{switchText[d.switch] ?? d.switch}</span>
           {d.bridge && <span>Bridge <code>{d.bridge}</code></span>}
-          <span>Uplink: {d.uplink_kind === "router" ? "Router" : d.uplink_kind === "switch" ? "Switch" + (d.uplink_name ? " · " + d.uplink_name : "") + (d.uplink_port ? " · " + d.uplink_port : "") : "Auto"}</span>
+          <span>Uplink: {d.role === "router" ? (d.uplink_local_port ? "port " + d.uplink_local_port + " (internet)" : "upstream (internet)") : (d.uplink_local_port ? d.uplink_local_port + " → " : "") + (d.uplink_kind === "router" ? "Router" : d.uplink_kind === "switch" ? "Switch" + (d.uplink_name ? " · " + d.uplink_name : "") + (d.uplink_port ? " · " + d.uplink_port : "") : "Auto")}</span>
           <span><code>{d.address}</code></span>
         </div>
         {d.reason && <Callout tone={d.status === "ready" ? "info" : "warn"} title={d.status === "ready" ? undefined : statusText[d.status]}>{d.reason}</Callout>}

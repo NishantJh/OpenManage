@@ -30,27 +30,44 @@ func TestDeviceWiringRoundTrip(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"port_count":0`) {
 		t.Fatalf("default wiring = %d %s", rec.Code, rec.Body.String())
 	}
-	rec = call(http.MethodPut, `{"port_count":8,"uplink_kind":"switch","uplink_name":"Garage","uplink_port":"port 4"}`)
+	rec = call(http.MethodPut, `{"port_count":8,"uplink_kind":"switch","uplink_name":"Garage","uplink_port":"port 4","local_port":"lan1"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("save wiring = %d %s", rec.Code, rec.Body.String())
 	}
 	var count int
-	var kind, name, port string
+	var kind, name, port, localPort string
 	if err := db.QueryRow(context.Background(), `SELECT port_count FROM device_port_counts WHERE device_id=$1`, deviceID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRow(context.Background(), `SELECT kind,name,port FROM device_uplinks WHERE device_id=$1`, deviceID).Scan(&kind, &name, &port); err != nil {
+	if err := db.QueryRow(context.Background(), `SELECT kind,name,port,local_port FROM device_uplinks WHERE device_id=$1`, deviceID).Scan(&kind, &name, &port, &localPort); err != nil {
 		t.Fatal(err)
 	}
-	if count != 8 || kind != "switch" || name != "Garage" || port != "port 4" {
-		t.Fatalf("stored wiring = %d %s %s %s", count, kind, name, port)
+	if count != 8 || kind != "switch" || name != "Garage" || port != "port 4" || localPort != "lan1" {
+		t.Fatalf("stored wiring = %d %s %s %s %s", count, kind, name, port, localPort)
 	}
 	rec = call(http.MethodGet, "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"uplink_kind":"switch"`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"uplink_kind":"switch"`) || !strings.Contains(rec.Body.String(), `"local_port":"lan1"`) {
 		t.Fatalf("read wiring = %d %s", rec.Code, rec.Body.String())
 	}
 	if rec = call(http.MethodPut, `{"port_count":97}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad count = %d, want 400", rec.Code)
+	}
+	// The router is the top of the network: it records only its own upstream port, never a far end.
+	if _, err := db.Exec(context.Background(), `UPDATE devices SET role='router' WHERE id=$1`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	if rec = call(http.MethodPut, `{"port_count":8,"uplink_kind":"switch","local_port":"wan"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("router far-end uplink = %d, want 400", rec.Code)
+	}
+	rec = call(http.MethodPut, `{"port_count":8,"uplink_kind":"auto","local_port":"wan"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("router local port = %d %s", rec.Code, rec.Body.String())
+	}
+	if err := db.QueryRow(context.Background(), `SELECT local_port FROM device_uplinks WHERE device_id=$1`, deviceID).Scan(&localPort); err != nil {
+		t.Fatal(err)
+	}
+	if localPort != "wan" {
+		t.Fatalf("router local port = %q, want wan", localPort)
 	}
 }
 

@@ -54,7 +54,7 @@ function currentPage():PageKey{
 }
 
 export function navigate(path:string){
- if(window.location.pathname!==path)window.history.pushState(null,"",path);
+ if(window.location.pathname+window.location.search+window.location.hash!==path)window.history.pushState(null,"",path);
  window.dispatchEvent(new PopStateEvent("popstate"));
  window.scrollTo(0,0);
 }
@@ -68,10 +68,16 @@ export function usePage():PageKey{
 export type DeviceTab="overview"|"settings"|"backups"|"updates";
 export function deviceTabPath(id:string,tab:DeviceTab){return tab==="settings"?"/settings/"+id:"/devices/"+id+(tab==="overview"?"":"/"+tab)}
 // The device page lives at /devices/<id>[/backups|/updates]; its settings tab keeps the existing /settings/<id> address.
-export function useDeviceRoute():{id:string;tab:DeviceTab}|null{
- usePage();
+function parseDeviceRoute():{id:string;tab:DeviceTab}|null{
  const parts=window.location.pathname.replace(/\/+$/,"").split("/").filter(Boolean).map(decodeURIComponent);
  if(parts[0]==="settings"&&parts.length===2)return {id:parts[1],tab:"settings"};
  if(parts[0]==="devices"&&parts.length>=2){const tab=parts[2]==="backups"||parts[2]==="updates"?parts[2]:"overview";return {id:parts[1],tab}}
  return null;
+}
+export function useDeviceRoute():{id:string;tab:DeviceTab}|null{
+ // Parse in this hook instead of deriving from usePage: every device tab maps to the same
+ // page key, so a same-key navigation would otherwise not re-render the tab.
+ const [route,setRoute]=useState(parseDeviceRoute);
+ useEffect(()=>{const on=()=>setRoute(parseDeviceRoute());window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
+ return route;
 }

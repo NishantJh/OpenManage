@@ -552,3 +552,33 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .settings-illustration{margin-left:auto;display:flex;align-items:flex-end;gap:4px;color:var(--primary);opacity:.55}
 .network-port-label{display:inline-flex;align-items:center;gap:6px}
 .network-port-label svg{color:var(--muted)}
+
+/* Light mode: the port faceplate and bay need a darker layer to read as hardware. */
+:root:not([data-theme="dark"]) .usage-device-card{background:#fff;border-color:#e2e8f0;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06)}
+:root:not([data-theme="dark"]) .usage-bay{background:#eef2f8;border-color:#dbe3ee}
+:root:not([data-theme="dark"]) .usage-port{background:linear-gradient(180deg,#e9eef6,#dfe6f0);border-color:#cfd8e5;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(16,24,40,.08)}
+:root:not([data-theme="dark"]) .usage-port.idle{opacity:.78}
+:root:not([data-theme="dark"]) .usage-port.unknown{background:#f2f5fa;border-color:#cbd5e1;box-shadow:none}
+:root:not([data-theme="dark"]) .usage-rj45{background:linear-gradient(180deg,#f7fafc,#d7dfea);border-color:#bcc8d8}
+:root:not([data-theme="dark"]) .usage-led.idle{background:#a8b3c2}
+:root:not([data-theme="dark"]) .usage-led.unknown{border-color:#98a2b3}
+:root:not([data-theme="dark"]) .usage-bay-badge{border-color:#cfd8e5;color:#64748b}
+:root:not([data-theme="dark"]) .usage-device-stats>div{background:#f4f7fb;border-color:#e2e8f0}
+.usage-port.wifi{width:98px}
+.usage-port em.wifi-name{white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip}
+.applied-fix{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:9px 12px;border:1px solid var(--primary-a0160);border-radius:9px;background:var(--primary-soft);color:var(--text-2);font-size:11px}
+.applied-fix b{color:var(--text)}
+.applied-fix small{color:var(--muted)}
+.applied-fix>button{margin-left:auto}
+.applied-fix .notice{margin:6px 0;width:100%}
+.applied-fix .notice ul{margin:6px 0}
+.wiring-note{grid-column:1 / -1;padding:8px 10px;border:1px dashed var(--line);border-radius:var(--r-ctl);color:var(--muted);font-size:12px;line-height:1.5}
+.advisor-all{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0;padding:12px 14px;border:1px solid var(--primary-a0160);border-radius:var(--r-ctl);background:var(--primary-soft)}
+.advisor-all p{margin:3px 0 0;color:var(--text-2);font-size:12px;line-height:1.55;max-width:720px}
+.advisor-preview{margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2)}
+.advisor-preview ul{margin:6px 0;padding-left:18px;font-size:12px}
+.advisor-preview .check{margin:8px 0}
+/* Child info bubbles stay inset from the card edge and use a stronger tint. */
+.notice{background:var(--primary-a0100);border-color:var(--primary-a0250);color:var(--text-2)}
+.table-card > .notice,.table-card > .error,.audit-section > .notice,.audit-section > .error{margin-left:14px;margin-right:14px}
+.applied-fix{margin-left:14px;margin-right:14px}
