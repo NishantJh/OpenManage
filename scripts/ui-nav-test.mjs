@@ -177,6 +177,7 @@ try {
   // Floor plan rooms: sizes in feet, rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
   await page.locator("h1", { hasText: "Map" }).waitFor();
+  await page.getByRole("tab", { name: /edit rooms/i }).click();
   const box = async () => (await page.locator("svg.fp-svg").getAttribute("viewBox")).split(" ").map(Number);
   await page.getByRole("button", { name: /add room/i }).click();
   await page.locator(".fp-room-size", { hasText: "12 × 10 ft" }).waitFor();
@@ -244,6 +245,7 @@ try {
   await page.getByText("Floor plan saved.").waitFor();
   await page.reload();
   await planImg.waitFor();
+  await page.getByRole("tab", { name: /edit rooms/i }).click();
   const [sx, sy] = await geom();
   assert.ok(sx === 0 && sy === 0, `plan image should snap back to the corner on load, got ${sx},${sy}`);
   await page.getByRole("button", { name: "Crop" }).click();
