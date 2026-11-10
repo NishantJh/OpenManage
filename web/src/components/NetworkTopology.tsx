@@ -169,16 +169,16 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       })}
       {isAdmin && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
         <div className="network-plan-fields">
-          <label>{switchForm.id ? "Edit switch" : "Add a switch"} name
+          <label><span>{switchForm.id ? "Edit switch" : "Add a switch"} name</span>
             <input required value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={e => setSwitchForm({ ...switchForm, name: e.target.value })} />
           </label>
-          <label>Address <span className="muted">(optional)</span>
+          <label><span>Address <span className="muted">(optional)</span></span>
             <input type="text" value={switchForm.address} maxLength={253} placeholder="192.168.1.20" onChange={e => setSwitchForm({ ...switchForm, address: e.target.value })} />
           </label>
-          <label>Ports
+          <label><span>Ports</span>
             <input type="text" inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="0" onChange={e => setSwitchForm({ ...switchForm, port_count: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
           </label>
-          <label>Notes <span className="muted">(optional)</span>
+          <label><span>Notes <span className="muted">(optional)</span></span>
             <input type="text" value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={e => setSwitchForm({ ...switchForm, notes: e.target.value })} />
             <small className="field-help">Do not store passwords or keys here.</small>
           </label>
