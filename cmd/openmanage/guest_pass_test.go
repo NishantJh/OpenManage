@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func guestPassCfg(extra map[string]string) uciConfig {
 	cfg := uciConfig{
@@ -34,6 +37,17 @@ func TestGuestPassAlreadyEnabled(t *testing.T) {
 		"wireless.g1.encryption": "psk2", "wireless.g1.ieee80211w": "0", "wireless.g1.wpa_psk_file": "/etc/hostapd/om-guest.psk"}))
 	if !n[0].Available || !n[0].Enabled || len(n[0].Changes) != 0 {
 		t.Fatalf("unexpected: %+v", n[0])
+	}
+}
+
+func TestGuestKeepWarnings(t *testing.T) {
+	cfg := guestPassCfg(map[string]string{
+		"wireless.g1.encryption": "psk2", "wireless.g1.ieee80211w": "0", "wireless.g1.wpa_psk_file": "/etc/hostapd/om-guest.psk"})
+	if got := guestKeepWarnings(cfg, nil); len(got) != 1 || !strings.Contains(got[0], "sysupgrade keep list") {
+		t.Fatalf("missing keep warning: %v", got)
+	}
+	if got := guestKeepWarnings(cfg, []string{"/etc/hostapd/om-guest.psk"}); len(got) != 0 {
+		t.Fatalf("kept file must not warn: %v", got)
 	}
 }
 

@@ -25,8 +25,9 @@ import (
 //     backup. If the link drops, the device-side timer restores the backup by itself.
 //   - Keys are never logged, audited or returned; steps carry names and statuses only.
 //
-// The reload command (hostapd_cli reload_wpa_psk) is NOT yet confirmed on a device. It is
-// meant not to drop clients; the lab test before E3c decides (design section 1).
+// The reload command (hostapd_cli reload_wpa_psk, with a ubus fallback when hostapd-utils
+// is not installed) is NOT yet confirmed on a device. It is meant not to drop clients; the
+// lab test before E3c decides (design section 1).
 
 const (
 	pskMaxEntries      = 64
@@ -65,24 +66,29 @@ var (
 	opPSKArm = pskOperation("psk_file_arm", "Back up guest key file and arm restore timer",
 		"read -r p && read -r i && read -r n || exit 1\numask 077\nb=\"${p##*/}\"\nrm -f \"$p"+pskBackupSuffix+"\"\n"+
 			`if [ -e "$p" ]; then cp "$p" "$p`+pskBackupSuffix+`" || exit 1; fi`+"\n"+
-			`( sleep "$n"; `+pskRestoreShell+`; hostapd_cli -i "$i" reload_wpa_psk ) </dev/null >/dev/null 2>&1 &`+"\n"+
+			`( sleep "$n"; `+pskRestoreShell+`; `+pskReloadCommand+` ) </dev/null >/dev/null 2>&1 &`+"\n"+
 			`echo $! > "/tmp/om-psk-$b.pid"`)
 	opPSKWrite = pskOperation("psk_file_write", "Write guest key file",
 		`read -r p && umask 022 && case "$p" in /etc/hostapd/*) mkdir -p /etc/hostapd && chmod 755 /etc/hostapd;; esac && t="$p`+pskTempSuffix+`" && { cat > "$t" && chmod 644 "$t" && mv "$t" "$p"; } || { rm -f "$t"; exit 1; }`)
+	opPSKKeep = pskOperation("psk_file_keep", "Keep guest key file across upgrades",
+		`read -r p && { grep -qxF "$p" /etc/sysupgrade.conf 2>/dev/null || printf '%s\n' "$p" >> /etc/sysupgrade.conf; }`)
 	opPSKReload = pskOperation("psk_file_reload", "Ask hostapd to re-read guest keys",
-		`read -r p && read -r i && hostapd_cli -i "$i" reload_wpa_psk`)
+		`read -r p && read -r i && `+pskReloadCommand)
 	opPSKRestore = pskOperation("psk_file_restore", "Restore guest key file",
-		"read -r p && read -r i || exit 1\nb=\"${p##*/}\"\n"+pskDisarmShell+"\n"+pskRestoreShell+"\n"+
-			`hostapd_cli -i "$i" reload_wpa_psk`)
+		"read -r p && read -r i || exit 1\nb=\"${p##*/}\"\n"+pskDisarmShell+"\n"+pskRestoreShell+"\n"+pskReloadCommand)
 	opPSKDisarm = pskOperation("psk_file_disarm", "Cancel restore timer and remove backup",
 		"read -r p || exit 1\nb=\"${p##*/}\"\n"+pskDisarmShell+"\n"+`rm -f "$p`+pskBackupSuffix+`"`)
 )
+
+// pskReloadCommand re-reads the key file without restarting hostapd. hostapd_cli lives in
+// hostapd-utils, which some images lack, so fall back to the ubus object hostapd.<iface>.
+const pskReloadCommand = `if command -v hostapd_cli >/dev/null 2>&1; then hostapd_cli -i "$i" reload_wpa_psk; else ubus call "hostapd.$i" reload_wpa_psk; fi`
 
 // pskDisarmShell stops the device-side timer started by the arm step. The pid file lives in
 // /tmp so a reboot clears it; a non-numeric value is ignored.
 const pskDisarmShell = `if [ -f "/tmp/om-psk-$b.pid" ]; then read -r k < "/tmp/om-psk-$b.pid"; case "$k" in ''|*[!0-9]*) ;; *) kill "$k" 2>/dev/null;; esac; rm -f "/tmp/om-psk-$b.pid"; fi`
 
-var pskOperations = []operation{opPSKRead, opPSKArm, opPSKWrite, opPSKReload, opPSKRestore, opPSKDisarm}
+var pskOperations = []operation{opPSKRead, opPSKArm, opPSKWrite, opPSKKeep, opPSKReload, opPSKRestore, opPSKDisarm}
 
 // pskEntry is one per-key line: `[vlanid=N ]<mac> <key>`, with an optional expiry comment.
 type pskEntry struct {
@@ -226,6 +232,16 @@ func parsePSKFile(data []byte) ([]pskEntry, error) {
 }
 
 func pskInput(lines ...string) []byte { return []byte(strings.Join(lines, "\n") + "\n") }
+
+// keepPSKFile adds the guest key file to sysupgrade.conf so a flash does not drop guest
+// passes. Idempotent; it does not remove the line when a guest pass expires.
+func keepPSKFile(s *deviceSession, path string) error {
+	res := s.execute(opPSKKeep, pskInput(path))
+	if res.Status != "ok" {
+		return errors.New(res.Error)
+	}
+	return nil
+}
 
 // readPSKFile returns the raw file bytes (empty if the file does not exist). Raw, so the hash
 // matches byte for byte.

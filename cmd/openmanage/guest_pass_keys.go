@@ -333,9 +333,13 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	path, iface, msg := guestPassTarget(cfg, n, session)
 	var current []byte
 	if msg == "" {
-		current, err = readPSKFile(session, path)
-		if err != nil {
-			msg = "could not read the guest key file"
+		if err := keepPSKFile(session, path); err != nil {
+			msg = "could not add the guest key file to the sysupgrade keep list"
+		} else {
+			current, err = readPSKFile(session, path)
+			if err != nil {
+				msg = "could not read the guest key file"
+			}
 		}
 	}
 	session.Close()

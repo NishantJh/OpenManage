@@ -46,9 +46,11 @@ echo @@manager; if command -v apk >/dev/null; then echo apk; elif command -v opk
 pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"\t"v"\t-";p=v=""} END{if(p!="")print p"\t"v"\t-"}' "$1/lib/apk/db/installed"; elif [ -f "$1/usr/lib/opkg/status" ]; then awk '/^Package:/{p=$2} /^Version:/{v=$2} /^Status:/{s=($4=="installed")?$3:""} /^$/{if(p!=""&&s!="")print p"\t"v"\t"s;p=v=s=""} END{if(p!=""&&s!="")print p"\t"v"\t"s}' "$1/usr/lib/opkg/status"; fi; }
 echo @@installed; pkgs ""
 echo @@world; cat /etc/apk/world
+echo @@depends; awk '/^Package:/{p=$2} /^Depends:/{d=$0; sub(/^Depends:[[:space:]]*/,"",d); if(p!="")print p"\t"d} /^$/{p="";d=""}' /usr/lib/opkg/status
 if [ -d /rom/etc ]; then echo @@rom; echo @@rom_installed; pkgs /rom; echo @@rom_world; cat /rom/etc/apk/world; fi
 echo @@feeds; grep -hv '^[[:space:]]*#' /etc/opkg/customfeeds.conf /etc/apk/repositories.d/customfeeds.list
 echo @@keep; grep -v '^[[:space:]]*#' /etc/sysupgrade.conf
+echo @@wireless; ubus call network.wireless status
 echo @@fstab; uci -q show fstab
 echo @@df; df -k /overlay || df -k /
 echo @@mem; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo
@@ -86,18 +88,34 @@ type firmwareManifest struct {
 	UserInstalled []string `json:"user_installed"`
 	// ImagePackages are installed packages the owner did not add, such as luci that came
 	// with the stock image. A build request must name them unless the profile defaults
-	// already include them, or the new image leaves them out. apk: world entries; opkg:
-	// every installed package (opkg has no world file, dependencies are harmless to request).
-	ImagePackages   []string `json:"image_packages"`
-	RemovedDefaults []string `json:"removed_defaults"`
-	CustomFeeds     []string `json:"custom_feeds"`
-	KeepList        []string `json:"keep_list"`
+	// already include them, or the new image leaves them out.
+	ImagePackages []string `json:"image_packages"`
+	// World is the top-level package set: /etc/apk/world for apk, and for opkg the
+	// user-flagged packages plus installed packages no other installed package depends on.
+	// A build request names these, never their dependencies.
+	World []string `json:"world,omitempty"`
+	// Truncated means a cap dropped part of the inventory, so it must not be used to plan.
+	Truncated bool `json:"truncated,omitempty"`
+	// Wireless is the radios and SSIDs the device broadcast when this inventory was taken.
+	Wireless        []firmwareRadio `json:"wireless,omitempty"`
+	RemovedDefaults []string        `json:"removed_defaults"`
+	CustomFeeds     []string        `json:"custom_feeds"`
+	KeepList        []string        `json:"keep_list"`
 	// Extroot means an enabled fstab mount targets /overlay. Upgrades refuse such devices.
 	Extroot        bool  `json:"extroot"`
 	OverlayTotalKB int64 `json:"overlay_total_kb"`
 	OverlayFreeKB  int64 `json:"overlay_free_kb"`
 	MemTotalKB     int64 `json:"mem_total_kb"`
 	MemAvailableKB int64 `json:"mem_available_kb"`
+}
+
+// firmwareRadio is one radio from `ubus call network.wireless status`: whether it is up,
+// the SSIDs its interfaces broadcast, and how many stations are associated.
+type firmwareRadio struct {
+	Name    string   `json:"name"`
+	Up      bool     `json:"up"`
+	SSIDs   []string `json:"ssids"`
+	Clients int      `json:"clients"`
 }
 
 var (
@@ -151,6 +169,69 @@ func parsePackageLines(lines []string) map[string]firmwarePackage {
 			}
 		}
 		out[pkg.Name] = pkg
+	}
+	return out
+}
+
+// parseWirelessStatus reads `ubus call network.wireless status`. A missing or malformed
+// answer leaves the list empty; the post-flash check then warns instead of guessing.
+func parseWirelessStatus(lines []string) []firmwareRadio {
+	if len(lines) == 0 {
+		return nil
+	}
+	var raw map[string]struct {
+		Up         bool `json:"up"`
+		Interfaces []struct {
+			Config struct {
+				SSID string `json:"ssid"`
+			} `json:"config"`
+			Stations []json.RawMessage `json:"stations"`
+		} `json:"interfaces"`
+	}
+	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) != nil {
+		return nil
+	}
+	names := make([]string, 0, len(raw))
+	for name := range raw {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]firmwareRadio, 0, len(names))
+	for _, name := range names {
+		r := firmwareRadio{Name: name, Up: raw[name].Up, SSIDs: []string{}}
+		seen := map[string]bool{}
+		for _, iface := range raw[name].Interfaces {
+			r.Clients += len(iface.Stations)
+			ssid := strings.TrimSpace(iface.Config.SSID)
+			if ssid != "" && len(ssid) <= 64 && !seen[ssid] {
+				seen[ssid] = true
+				r.SSIDs = append(r.SSIDs, ssid)
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// dependencyNames reads "package<TAB>Depends" lines and returns every package named in a
+// dependency list. Alternatives and version constraints are reduced to package names.
+func dependencyNames(lines []string) map[string]bool {
+	out := map[string]bool{}
+	for _, line := range lines {
+		_, deps, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		for _, token := range strings.FieldsFunc(deps, func(r rune) bool {
+			return r == ' ' || r == '\t' || r == ',' || r == '|' || r == '(' || r == ')'
+		}) {
+			if i := strings.IndexAny(token, ":<>=~"); i >= 0 {
+				token = token[:i]
+			}
+			if packageNamePattern.MatchString(token) {
+				out[token] = true
+			}
+		}
 	}
 	return out
 }
@@ -348,6 +429,28 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 			}
 		}
 	}
+	// World is the top-level set a build request should name. apk records it exactly;
+	// opkg has no world file, so user-flagged packages plus packages that no other
+	// installed package depends on stand in for it.
+	world := map[string]bool{}
+	if m.PackageManager == "apk" {
+		for name := range worldNames(s["world"]) {
+			if _, ok := installed[name]; ok {
+				world[name] = true
+			}
+		}
+	} else {
+		deps := dependencyNames(s["depends"])
+		for name, pkg := range installed {
+			if pkg.UserInstalled || !deps[name] {
+				world[name] = true
+			}
+		}
+	}
+	m.World = sortedKeys(world)
+	if len(installed) >= firmwareInventoryMaxPackages || len(s["depends"]) >= firmwareInventoryMaxPackages {
+		m.Truncated = true
+	}
 	removed := map[string]bool{}
 	if m.ROMKnown {
 		for name := range romInstalled {
@@ -374,6 +477,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 		m.CustomFeeds = append(m.CustomFeeds, redactFeedLine(line))
 	}
 	m.KeepList = cleanInventoryLines(s["keep"])
+	m.Wireless = parseWirelessStatus(s["wireless"])
 	m.Extroot = fstabHasExtroot(s["fstab"])
 	m.OverlayTotalKB, m.OverlayFreeKB = parseDF(s["df"])
 	m.MemTotalKB, m.MemAvailableKB = parseMeminfo(s["mem"])

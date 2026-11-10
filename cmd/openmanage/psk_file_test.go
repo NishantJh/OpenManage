@@ -1,11 +1,51 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+func TestPSKReloadFallsBackWhenHostapdCLIIsMissing(t *testing.T) {
+	run := func(withCLI bool) string {
+		dir := t.TempDir()
+		bin := filepath.Join(dir, "bin")
+		if err := os.MkdirAll(bin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		marker := filepath.Join(dir, "called")
+		stub := func(name, word string) {
+			body := "#!/bin/sh\necho " + word + " >> " + marker + "\n"
+			if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if withCLI {
+			stub("hostapd_cli", "hostapd_cli")
+		}
+		stub("ubus", "ubus")
+		cmd := exec.Command("sh", "-c", "i=phy0-ap0\n"+pskReloadCommand)
+		cmd.Env = []string{"PATH=" + bin}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("reload (%v): %v %s", withCLI, err, out)
+		}
+		data, err := os.ReadFile(marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if got := run(true); !strings.Contains(got, "hostapd_cli") || strings.Contains(got, "ubus") {
+		t.Fatalf("hostapd_cli branch = %q", got)
+	}
+	if got := run(false); !strings.Contains(got, "ubus") {
+		t.Fatalf("ubus fallback = %q", got)
+	}
+}
 
 // fakePSKDevice models the file, backup and restore timer behind the fixed psk_file commands.
 type fakePSKDevice struct {

@@ -148,9 +148,53 @@ func webUICheck(before, after []firmwarePackage, plan firmwarePlan) upgradeCheck
 	return upgradeCheck{"Web interface", "ok", "every LuCI and uhttpd package from before is installed"}
 }
 
-// packageDiffCheck compares the full installed package lists before and after the flash.
+// packagesCheck fails when any package the plan asked for is missing after the flash. A
+// missing Wi-Fi stack package (wpad, hostapd, usteer or a Wi-Fi kernel module) is called out
+// because it means the device may have no wireless at all.
+func packagesCheck(expected []string, installed []firmwarePackage) upgradeCheck {
+	missing := missingPackages(expected, installed)
+	if len(missing) == 0 {
+		return upgradeCheck{"Packages", "ok", "every package the plan asked for is installed"}
+	}
+	detail := "missing after the upgrade: " + strings.Join(missing, ", ")
+	for _, name := range missing {
+		if name == "wpad" || strings.HasPrefix(name, "wpad-") || name == "hostapd" || strings.HasPrefix(name, "hostapd-") ||
+			name == "usteer" || (strings.HasPrefix(name, "kmod-") && strings.Contains(name, "wifi")) {
+			detail += ". The Wi-Fi stack is incomplete, so check wireless before relying on this device"
+			break
+		}
+	}
+	return upgradeCheck{"Packages", "failed", detail}
+}
+
+// topLevelPackages is the world set of a manifest: the packages a build request should
+// name. Manifests captured before World existed fall back to the owner's packages, then to
+// the full list so an old job is not reported as having no packages.
+func topLevelPackages(m firmwareManifest) []firmwarePackage {
+	names := m.World
+	if len(names) == 0 {
+		names = m.UserInstalled
+	}
+	if len(names) == 0 {
+		return m.Packages
+	}
+	want := map[string]bool{}
+	for _, name := range names {
+		want[name] = true
+	}
+	out := make([]firmwarePackage, 0, len(names))
+	for _, p := range m.Packages {
+		if want[p.Name] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// packageDiffCheck compares top-level packages before and after the flash. Dependency
+// churn (including kmod-* changes for a new kernel) and ABI-date renames are ignored.
 // Removed packages the plan did not drop or rename on purpose are a warning.
-func packageDiffCheck(before, after []firmwarePackage, plan firmwarePlan) upgradeCheck {
+func packageDiffCheck(before, after firmwareManifest, plan firmwarePlan) upgradeCheck {
 	skip := map[string]bool{}
 	for _, n := range plan.Dropped {
 		skip[n] = true
@@ -158,22 +202,23 @@ func packageDiffCheck(before, after []firmwarePackage, plan firmwarePlan) upgrad
 	for _, r := range plan.Renamed {
 		skip[r.From] = true
 	}
+	skipNoise := func(name string) bool { return skip[name] || strings.HasPrefix(name, "kmod-") }
 	have := map[string]bool{}
-	for _, p := range after {
+	for _, p := range topLevelPackages(after) {
 		have[p.Name], have[abiFree(p.Name)] = true, true
 	}
 	known := map[string]bool{}
-	for _, p := range before {
+	for _, p := range topLevelPackages(before) {
 		known[p.Name], known[abiFree(p.Name)] = true, true
 	}
 	var removed, added []string
-	for _, p := range before {
-		if !have[p.Name] && !have[abiFree(p.Name)] && !skip[p.Name] {
+	for _, p := range topLevelPackages(before) {
+		if !have[p.Name] && !have[abiFree(p.Name)] && !skipNoise(p.Name) {
 			removed = append(removed, p.Name)
 		}
 	}
-	for _, p := range after {
-		if !known[p.Name] && !known[abiFree(p.Name)] {
+	for _, p := range topLevelPackages(after) {
+		if !known[p.Name] && !known[abiFree(p.Name)] && !skipNoise(p.Name) {
 			added = append(added, p.Name)
 		}
 	}
@@ -183,11 +228,96 @@ func packageDiffCheck(before, after []firmwarePackage, plan firmwarePlan) upgrad
 		}
 		return strings.Join(names, ", ")
 	}
-	msg := fmt.Sprintf("%d packages before, %d after; %d added, %d removed", len(before), len(after), len(added), len(removed))
+	msg := fmt.Sprintf("%d top-level packages before, %d after; %d added, %d removed", len(topLevelPackages(before)), len(topLevelPackages(after)), len(added), len(removed))
 	if len(removed) > 0 {
 		return upgradeCheck{"Package diff", "warning", msg + ". Removed: " + list(removed)}
 	}
 	return upgradeCheck{"Package diff", "ok", msg + ". Nothing the plan did not intend was removed"}
+}
+
+// removedTopLevel lists the top-level packages a flash removed without the plan asking.
+func removedTopLevel(before, after firmwareManifest, plan firmwarePlan) []string {
+	skip := map[string]bool{}
+	for _, n := range plan.Dropped {
+		skip[n] = true
+	}
+	for _, r := range plan.Renamed {
+		skip[r.From] = true
+	}
+	have := map[string]bool{}
+	for _, p := range topLevelPackages(after) {
+		have[p.Name], have[abiFree(p.Name)] = true, true
+	}
+	var out []string
+	for _, p := range topLevelPackages(before) {
+		if !have[p.Name] && !have[abiFree(p.Name)] && !skip[p.Name] && !strings.HasPrefix(p.Name, "kmod-") {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+// afterFlashChecks covers the web UI and package diff when a pre-flash inventory exists.
+// Without one the checks cannot run, so say that instead of implying everything matched.
+func afterFlashChecks(before, after firmwareManifest, plan firmwarePlan) []upgradeCheck {
+	if before.Release == "" {
+		return []upgradeCheck{{"Before the flash", "warning", "no pre-flash inventory; the web UI and package checks were skipped"}}
+	}
+	return []upgradeCheck{webUICheck(before.Packages, after.Packages, plan), packageDiffCheck(before, after, plan)}
+}
+
+// recoveryNames lists packages a person may need to reinstall after a flash: those the
+// official feeds lacked, image packages the plan left out, and top-level packages the
+// package diff shows as removed. It never installs anything.
+func recoveryNames(plan firmwarePlan, before, after firmwareManifest) []string {
+	out := append([]string{}, plan.Unavailable...)
+	out = append(out, plan.NotIncluded...)
+	out = append(out, removedTopLevel(before, after, plan)...)
+	return out
+}
+
+// postFlashWiFiCheck compares the radios and SSIDs a device broadcast before the flash
+// with those after it. A radio that is down or a missing SSID fails the check.
+func postFlashWiFiCheck(before, after firmwareManifest) upgradeCheck {
+	if len(before.Wireless) == 0 {
+		return upgradeCheck{"Wi-Fi", "warning", "no pre-flash Wi-Fi status; the radio and SSID checks were skipped"}
+	}
+	if len(after.Wireless) == 0 {
+		return upgradeCheck{"Wi-Fi", "failed", "could not read the Wi-Fi status after the upgrade"}
+	}
+	now := map[string]firmwareRadio{}
+	clients := 0
+	for _, r := range after.Wireless {
+		now[r.Name] = r
+		clients += r.Clients
+	}
+	var down, missing []string
+	for _, was := range before.Wireless {
+		if !was.Up {
+			continue // a radio that was already off is not expected to come up
+		}
+		radio, ok := now[was.Name]
+		if !ok || !radio.Up {
+			down = append(down, was.Name)
+			continue
+		}
+		have := map[string]bool{}
+		for _, ssid := range radio.SSIDs {
+			have[ssid] = true
+		}
+		for _, ssid := range was.SSIDs {
+			if !have[ssid] {
+				missing = append(missing, ssid)
+			}
+		}
+	}
+	switch {
+	case len(down) > 0:
+		return upgradeCheck{"Wi-Fi", "failed", "these radios are down: " + strings.Join(down, ", ")}
+	case len(missing) > 0:
+		return upgradeCheck{"Wi-Fi", "failed", "these SSIDs are not broadcasting: " + strings.Join(missing, ", ")}
+	}
+	return upgradeCheck{"Wi-Fi", "ok", fmt.Sprintf("%d radios are up, every SSID is broadcasting, and %d clients are connected", len(after.Wireless), clients)}
 }
 
 // restartVerdict decides whether the device restarted after the flash command. It
@@ -211,24 +341,25 @@ func restartVerdict(bootNow, bootBefore string, reachable, sawDown bool, sinceFl
 }
 
 type upgradeRecord struct {
-	ID              int64
-	DeviceID        string
-	Version         string
-	Status          string
-	Plan            firmwarePlan
-	ImageSHA256     string
-	BootID          string
-	InventoryDigest string
-	FlashSentAt     *time.Time
-	RolloutID       int64
+	ID                 int64
+	DeviceID           string
+	Version            string
+	Status             string
+	Plan               firmwarePlan
+	ImageSHA256        string
+	BootID             string
+	InventoryDigest    string
+	FlashSentAt        *time.Time
+	BaselineSnapshotID *int64
+	RolloutID          int64
 }
 
 func (a *app) loadUpgradeRecord(ctx context.Context, id int64) (upgradeRecord, error) {
 	var r upgradeRecord
 	var plan []byte
 	err := a.db.QueryRow(ctx, `SELECT u.id, u.device_id::text, u.version, u.status, u.plan, u.image_sha256, u.boot_id, u.inventory_digest, u.flash_sent_at,
-		COALESCE(rd.rollout_id,0)
-		FROM firmware_upgrades u LEFT JOIN firmware_rollout_devices rd ON rd.upgrade_id=u.id WHERE u.id=$1`, id).Scan(&r.ID, &r.DeviceID, &r.Version, &r.Status, &plan, &r.ImageSHA256, &r.BootID, &r.InventoryDigest, &r.FlashSentAt, &r.RolloutID)
+		u.baseline_snapshot_id, COALESCE(rd.rollout_id,0)
+		FROM firmware_upgrades u LEFT JOIN firmware_rollout_devices rd ON rd.upgrade_id=u.id WHERE u.id=$1`, id).Scan(&r.ID, &r.DeviceID, &r.Version, &r.Status, &plan, &r.ImageSHA256, &r.BootID, &r.InventoryDigest, &r.FlashSentAt, &r.BaselineSnapshotID, &r.RolloutID)
 	if err != nil {
 		return r, err
 	}
@@ -669,34 +800,34 @@ func (a *app) postFlashChecks(ctx context.Context, rec upgradeRecord) []upgradeC
 		checks = append(checks, upgradeCheck{"Same board", "failed", "reports board " + m.BoardName + ", was " + before.BoardName})
 	}
 	checks = append(checks, a.postFlashHealth(ctx, rec.DeviceID))
-	if missing := missingPackages(expectedPackages(rec.Plan), m.Packages); len(missing) > 0 {
-		checks = append(checks, upgradeCheck{"Packages", "warning", "missing after the upgrade: " + strings.Join(missing, ", ")})
-	} else {
-		checks = append(checks, upgradeCheck{"Packages", "ok", "every package the plan asked for is installed"})
-	}
-	if before.Release != "" {
-		checks = append(checks, webUICheck(before.Packages, m.Packages, rec.Plan), packageDiffCheck(before.Packages, m.Packages, rec.Plan))
-	}
+	checks = append(checks, packagesCheck(expectedPackages(rec.Plan), m.Packages))
+	checks = append(checks, postFlashWiFiCheck(before, m))
+	checks = append(checks, afterFlashChecks(before, m, rec.Plan)...)
 	// Packages the official feeds lack were left out of the image on purpose. Report which
 	// are missing and which confirmed sources could restore them; never install on its own.
-	if len(rec.Plan.Unavailable) > 0 || len(rec.Plan.DesiredSources) > 0 {
-		candidates, err := a.reinstallCandidatesWithDesired(ctx, rec.Plan.Unavailable, rec.Plan.DesiredSources, m)
+	// A top-level package the diff shows as removed is included as well.
+	recoverable := recoveryNames(rec.Plan, before, m)
+	if len(recoverable) > 0 || len(rec.Plan.DesiredSources) > 0 {
+		candidates, err := a.reinstallCandidatesWithDesired(ctx, recoverable, rec.Plan.DesiredSources, m)
 		if err != nil {
 			checks = append(checks, upgradeCheck{"Third-party packages", "warning", "could not look up package sources"})
-		} else {
+		} else if len(candidates) > 0 {
 			checks = append(checks, reinstallCheck(candidates))
 		}
 	}
 	// Release migrations change settings, so differences are for a person to review, not
-	// a failure and never rewritten.
-	snap, sfail := a.captureSnapshot(ctx, rec.DeviceID, "", false)
-	switch {
-	case sfail != nil:
+	// a failure and never rewritten. Compare with the snapshot taken before this flash,
+	// never with whatever snapshot happens to be newest.
+	if rec.BaselineSnapshotID == nil || *rec.BaselineSnapshotID == 0 {
+		checks = append(checks, upgradeCheck{"Settings", "warning", "no pre-flash baseline snapshot; the settings check was skipped"})
+	} else if _, sfail := a.captureSnapshot(ctx, rec.DeviceID, "", false); sfail != nil {
 		checks = append(checks, upgradeCheck{"Settings", "warning", "could not take a configuration snapshot to compare: " + sfail.msg})
-	case snap.Changed:
-		checks = append(checks, upgradeCheck{"Settings", "warning", fmt.Sprintf("%d settings differ from before the upgrade; review them in the device's configuration view", snap.ChangeCount)})
-	default:
-		checks = append(checks, upgradeCheck{"Settings", "ok", "the configuration matches what it was before"})
+	} else if changed, err := a.configDeltaFromSnapshot(ctx, rec.DeviceID, *rec.BaselineSnapshotID); err != nil {
+		checks = append(checks, upgradeCheck{"Settings", "warning", "could not compare the configuration with the pre-flash baseline"})
+	} else if changed > 0 {
+		checks = append(checks, upgradeCheck{"Settings", "warning", fmt.Sprintf("%d settings differ from the pre-flash baseline; review them in the device's configuration view", changed)})
+	} else {
+		checks = append(checks, upgradeCheck{"Settings", "ok", "the configuration matches the pre-flash baseline"})
 	}
 	return checks
 }

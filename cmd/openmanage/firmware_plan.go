@@ -573,10 +573,18 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	}
 	// Packages that came with the stock image but are not profile defaults (luci, themes
 	// the image shipped) would vanish from a build that only names the owner's packages.
-	// Request them when the feeds offer them; one the feeds lack is a dependency or an
-	// image-only extra, so it is skipped without being reported.
-	for _, name := range m.ImagePackages {
-		if drop[name] || defaults[name] || defaults[abiFree(name)] {
+	// Request the top-level world set only, never its dependencies. Packages the feeds
+	// lack are recorded in NotIncluded and warned about below.
+	imageNames := m.ImagePackages
+	if len(m.World) > 0 {
+		imageNames = m.World
+	}
+	owner := map[string]bool{}
+	for _, name := range m.UserInstalled {
+		owner[name] = true
+	}
+	for _, name := range imageNames {
+		if owner[name] || drop[name] || defaults[name] || defaults[abiFree(name)] {
 			continue
 		}
 		if to := rename[name]; to != "" {
@@ -656,6 +664,14 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 	}
 }
 
+// inventoryBlockers lists reasons the captured inventory is too incomplete to plan from.
+func inventoryBlockers(m firmwareManifest) []string {
+	if m.Truncated {
+		return []string{"The package inventory was truncated, so a safe upgrade cannot be planned."}
+	}
+	return nil
+}
+
 // swapFamily names the package families whose variants replace each other, so an
 // installed sibling of a default shows the owner swapped it. Empty for any other package.
 func swapFamily(name string) string {
@@ -693,6 +709,7 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 		plan.PackageManager = "opkg"
 	}
 
+	plan.Blockers = append(plan.Blockers, inventoryBlockers(m)...)
 	if m.Extroot {
 		plan.Blockers = append(plan.Blockers, "Packages live on external storage (extroot); upgrades are not supported for this device.")
 	}
