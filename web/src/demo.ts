@@ -146,6 +146,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/shared-settings/adopt")return [200,{ok:true}];
  if(p==="/api/wifi/auto-channel"){if(method==="PUT"){autoChannel={...autoChannel,enabled:!!body?.enabled,allow_dfs:!!body?.allow_dfs,quiet_enabled:!!body?.quiet_enabled,quiet_start:body?.quiet_start??autoChannel.quiet_start,quiet_end:body?.quiet_end??autoChannel.quiet_end}}return [200,method==="PUT"?autoChannel:{settings:autoChannel,radios:[],changes:[],paused:""}]}
  if(p==="/api/wifi/room-stays")return [200,{from:ago(1440),to:now(),rooms:[{room_id:"r1",room_name:"Living room",entries:4,clients:3,seconds:18000},{room_id:"r3",room_name:"Bedroom",entries:2,clients:1,seconds:9000}],clients:[],timeline:[]}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/wiring\/ports$/);
+ if(m)return [200,{port:body?.port,label:body?.label??""}];
  m=p.match(/^\/api\/devices\/([^/]+)\/wiring$/);
  if(m)return method==="PUT"?[200,body]:[200,{port_count:m[1]==="d1"?8:0,uplink_kind:"auto",uplink_name:"",uplink_port:"",local_port:m[1]==="d1"?"eth1":""}];
  m=p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
@@ -164,7 +166,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
     if(method==="PATCH"){networkSwitches=networkSwitches.map(s=>s.id===m![1]?{...s,...body,port_count:body?.port_count??s.port_count,updated_at:now()}:s);return [200,networkSwitches.find(s=>s.id===m![1])??{}]}
     return [404,{error:"Not available in the demo"}];
   }
- if(p==="/api/network/topology")return [200,{checked_at:now(),devices:[{device_id:"d1",device_name:"Main router",address:"192.168.1.1",role:"router",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1"},{device_id:"d2",device_name:"Living room AP",address:"192.168.1.2",role:"access_point",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:""}],links:[{device_id:"d2",device_name:"Living room AP",behind_device_id:"d1",behind_device_name:"Main router",port:"lan1",kind:"wired"}]}];
+ if(p==="/api/network/topology")return [200,{checked_at:now(),devices:[{device_id:"d1",device_name:"Main router",address:"192.168.1.1",role:"router",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1"},{device_id:"d2",device_name:"Living room AP",address:"192.168.1.2",role:"access_point",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000,label:"Living room TV"}],vlans:[],networks:[],uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:""}],links:[{device_id:"d2",device_name:"Living room AP",behind_device_id:"d1",behind_device_name:"Main router",port:"lan1",kind:"wired"}]}];
  if(method==="GET")return [200,{}];
  return [200,{ok:true,demo:true,error:undefined}];
 }

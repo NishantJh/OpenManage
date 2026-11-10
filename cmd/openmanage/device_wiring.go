@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -111,4 +112,77 @@ func (a *app) putDeviceWiring(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, in)
+}
+
+// portNamePattern matches the interface names the topology reports (lan1, br-lan, phy0-ap0).
+var portNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-]{1,32}$`)
+
+// patchDevicePortLabel sets or clears the optional human note on one port ("Living room TV").
+// The note is display metadata only; it is never sent to a device or used for a plan.
+func (a *app) patchDevicePortLabel(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in struct {
+		Port  string `json:"port"`
+		Label string `json:"label"`
+	}
+	if err := decodeJSONBody(w, r, 1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid port note")
+		return
+	}
+	in.Port = strings.TrimSpace(in.Port)
+	in.Label = strings.TrimSpace(in.Label)
+	if !portNamePattern.MatchString(in.Port) {
+		writeError(w, http.StatusBadRequest, "invalid port name")
+		return
+	}
+	if len([]rune(in.Label)) > 80 ||
+		strings.ContainsFunc(in.Label, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		writeError(w, http.StatusBadRequest, "the note must be at most 80 printable characters")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	var exists bool
+	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM devices WHERE id=$1)`, deviceID).Scan(&exists); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if in.Label == "" {
+		_, err = tx.Exec(r.Context(), `DELETE FROM device_port_labels WHERE device_id=$1 AND port=$2`, deviceID, in.Port)
+	} else {
+		_, err = tx.Exec(r.Context(), `INSERT INTO device_port_labels (device_id,port,label,updated_by) VALUES($1,$2,$3,$4)
+			ON CONFLICT (device_id,port) DO UPDATE SET label=EXCLUDED.label,updated_at=NOW(),updated_by=EXCLUDED.updated_by`,
+			deviceID, in.Port, in.Label, user.ID)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	// The note text itself is not logged: it is free text that could hold anything.
+	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.port_label", "device", deviceID,
+		map[string]any{"port": in.Port, "has_label": in.Label != ""}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"port": in.Port, "label": in.Label})
 }
