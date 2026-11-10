@@ -126,6 +126,32 @@ func (a *app) sharedWifiSecret(ctx context.Context, key string) (string, error) 
 	return string(plain), nil
 }
 
+// sharedWifiWinner returns the narrowest-scope profile entry for one device, so a
+// device- or role-scoped profile only touches the devices it names.
+func sharedWifiWinner(profiles []sharedWifiProfile, key, role, deviceID string) *sharedWifiProfile {
+	best := 0
+	var out *sharedWifiProfile
+	for i := range profiles {
+		p := &profiles[i]
+		if p.Key != key {
+			continue
+		}
+		rank := 0
+		switch {
+		case p.ScopeKind == scopeDevice && p.ScopeRef == deviceID:
+			rank = 3
+		case p.ScopeKind == scopeRole && p.ScopeRef == sharedRoleRef(role):
+			rank = 2
+		case p.ScopeKind == scopeAll:
+			rank = 1
+		}
+		if rank > best {
+			best, out = rank, p
+		}
+	}
+	return out
+}
+
 func (a *app) listSharedWifi(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -293,13 +319,13 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load shared Wi-Fi networks")
 		return
 	}
-	var profile *sharedWifiProfile
+	hasSecret := false
 	for i := range profiles {
-		if profiles[i].Key == in.Key {
-			profile = &profiles[i]
+		if profiles[i].Key == in.Key && profiles[i].HasSecret {
+			hasSecret = true
 		}
 	}
-	if profile == nil || !profile.HasSecret {
+	if !hasSecret {
 		writeError(w, http.StatusBadRequest, "this shared Wi-Fi network has no passphrase yet")
 		return
 	}
@@ -329,6 +355,10 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 	run := sharedWifiRun{Status: "previewing", Entries: []sharedWifiRunEntry{}, Warnings: []string{"Every access point that carries this network restarts its Wi-Fi and its clients disconnect."}}
 	entries := []sharedWifiRunEntry{}
 	for _, l := range live {
+		winner := sharedWifiWinner(profiles, in.Key, roles[l.ID], l.ID)
+		if winner == nil {
+			continue
+		}
 		name := ""
 		for _, d := range devices {
 			if d.ID == l.ID {
@@ -354,7 +384,7 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		sec := matching[0]
-		if strings.SplitN(sec.Encryption, "+", 2)[0] != strings.SplitN(profile.Encryption, "+", 2)[0] {
+		if strings.SplitN(sec.Encryption, "+", 2)[0] != strings.SplitN(winner.Encryption, "+", 2)[0] {
 			entries = append(entries, sharedWifiRunEntry{DeviceID: l.ID, DeviceName: name, Section: sec.Name, Status: "skipped", Reason: "The network uses a different security mode on this device; change it on the device page first."})
 			continue
 		}
@@ -372,7 +402,7 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		var created time.Time
 		err = tx.QueryRow(r.Context(), `INSERT INTO wifi_secret_changes (device_id,section,ssid,options,generated,status,created_by,new_ssid,new_encryption)
 			VALUES($1,$2,$3,$4,false,'previewed',$5,$3,$6) RETURNING id,created_at`,
-			l.ID, sec.Name, ssid, oldOptions, user.ID, profile.Encryption).Scan(&changeID, &created)
+			l.ID, sec.Name, ssid, oldOptions, user.ID, winner.Encryption).Scan(&changeID, &created)
 		if err == nil {
 			newCT, e := sealSecret(key, []byte(newPass), wifiSecretAAD("new", l.ID, changeID))
 			if e != nil {
@@ -469,12 +499,25 @@ func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var status string
-	if err = tx.QueryRow(r.Context(), `SELECT status FROM shared_wifi_runs WHERE id=$1 FOR UPDATE`, runID).Scan(&status); err != nil {
+	var entries []byte
+	if err = tx.QueryRow(r.Context(), `SELECT status,entries FROM shared_wifi_runs WHERE id=$1 FOR UPDATE`, runID).Scan(&status, &entries); err != nil {
 		writeError(w, http.StatusNotFound, "shared Wi-Fi run not found")
 		return
 	}
 	if status != "previewed" {
 		writeError(w, http.StatusConflict, "this preview was already used or expired; preview again")
+		return
+	}
+	var prepared []sharedWifiRunEntry
+	_ = json.Unmarshal(entries, &prepared)
+	ready := false
+	for _, e := range prepared {
+		if e.Status == "ready" && e.ChangeID != 0 {
+			ready = true
+		}
+	}
+	if !ready {
+		writeError(w, http.StatusConflict, "no device needs this change; preview again")
 		return
 	}
 	if _, err = tx.Exec(r.Context(), `UPDATE shared_wifi_runs SET status='applying',started_at=NOW() WHERE id=$1`, runID); err != nil {
@@ -508,6 +551,11 @@ func (a *app) claimFleetWifiChange(ctx context.Context, changeID int64, deviceID
 		detail='interrupted while applying; the device rolled back on its own timer', new_ciphertext=NULL, old_ciphertext=NULL
 		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
 		deviceID, int(staleApplyAfter.Seconds())); err != nil {
+		return http.StatusInternalServerError, "could not start the device change"
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
+		deviceID, int(changePreviewTTL.Seconds())); err != nil {
 		return http.StatusInternalServerError, "could not start the device change"
 	}
 	var busy bool
@@ -619,13 +667,21 @@ func (a *app) sharedWifiDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []sharedWifiDriftItem{}
+	seen := map[string]bool{}
 	for _, p := range profiles {
+		if seen[p.Key] {
+			continue
+		}
+		seen[p.Key] = true
 		profilePass, err := a.sharedWifiSecret(r.Context(), p.Key)
 		if err != nil {
 			continue
 		}
 		want := sharedWifiFingerprint(rawKey, profilePass)
 		for _, d := range devices {
+			if sharedWifiWinner(profiles, p.Key, d.Role, d.ID) == nil {
+				continue
+			}
 			cfg, _, found, err := a.latestSnapshotConfig(r.Context(), d.ID)
 			if err != nil || !found {
 				out = append(out, sharedWifiDriftItem{DeviceID: d.ID, DeviceName: d.Name, Key: p.Key, SSID: p.SSID, Band: p.Band, Status: "no_snapshot", Reason: "No saved snapshot yet."})

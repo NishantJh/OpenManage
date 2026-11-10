@@ -13,6 +13,23 @@ func TestSharedWifiKeyRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSharedWifiWinner(t *testing.T) {
+	profiles := []sharedWifiProfile{
+		{Key: "k", ScopeKind: scopeAll},
+		{Key: "k", ScopeKind: scopeRole, ScopeRef: "ap", Encryption: "sae"},
+		{Key: "k", ScopeKind: scopeRole, ScopeRef: "router"},
+	}
+	if w := sharedWifiWinner(profiles, "k", "ap", "d1"); w == nil || w.ScopeKind != scopeRole || w.Encryption != "sae" {
+		t.Fatalf("role scope must win for an access point: %+v", w)
+	}
+	if w := sharedWifiWinner(profiles, "k", "router", "d1"); w == nil || w.ScopeRef != "router" {
+		t.Fatalf("router role scope must win: %+v", w)
+	}
+	if w := sharedWifiWinner(profiles, "other", "ap", "d1"); w != nil {
+		t.Fatalf("unknown key must not resolve: %+v", w)
+	}
+}
+
 func TestSharedWifiFingerprint(t *testing.T) {
 	key := []byte("01234567890123456789012345678901")
 	a := sharedWifiFingerprint(key, "correct-horse")
