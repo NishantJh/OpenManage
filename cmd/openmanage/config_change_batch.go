@@ -24,6 +24,9 @@ const (
 	// batch, so its batches may be larger than the ones the settings editor accepts.
 	roamingBatchMaxItems  = 48
 	roamingBatchMaxGroups = 8
+	// A management-address move needs the write, the reconnect at the new address inside
+	// the 60 s rollback window, and the response. apiDeadline extends this route to match.
+	configBatchApplyTimeout = 90 * time.Second
 )
 
 type configBatchInput struct {
@@ -39,6 +42,9 @@ type configBatchRequest struct {
 	BaseVersions          map[string]string  `json:"base_versions"`
 	Changes               []configBatchInput `json:"changes"`
 	AcknowledgeDisruption bool               `json:"acknowledge_disruption"`
+	// ConfirmName is the typed device name, required when a change touches the
+	// management address. It is checked again on apply.
+	ConfirmName string `json:"confirm_name,omitempty"`
 }
 
 type configBatchItem struct {
@@ -48,6 +54,11 @@ type configBatchItem struct {
 	NewValue       string `json:"new_value"`
 	UnlockExisting bool   `json:"unlock_existing,omitempty"`
 	Remove         bool   `json:"remove,omitempty"`
+	// AddressChange marks a network address field; the apply request must carry the typed
+	// device name. Management marks the interface that carries the management address, so
+	// the engine verifies a reconnect at the new address and disables the generic undo.
+	AddressChange bool `json:"address_change,omitempty"`
+	Management    bool `json:"management,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -80,7 +91,7 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 		}
 		seen[change.Setting] = true
 		f, ok := settingsField(change.Setting)
-		if !ok || !batchEditableField(f) {
+		if !ok || (!batchEditableField(f) && !addressEditableField(f)) {
 			return false, "one or more selected settings cannot be changed through this workflow"
 		}
 		if change.UnlockExisting && !f.UnlockRequired {
@@ -113,6 +124,26 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 		}
 	}
 	return needsDisruptionAck, ""
+}
+
+// anyAddressChange reports whether the batch needs the typed device name.
+func anyAddressChange(items []configBatchItem) bool {
+	for _, item := range items {
+		if item.AddressChange {
+			return true
+		}
+	}
+	return false
+}
+
+// hasManagementChanges reports whether the batch touches the management address.
+func hasManagementChanges(items []configBatchItem) bool {
+	for _, item := range items {
+		if item.Management {
+			return true
+		}
+	}
+	return false
 }
 
 func settingsVersionsMatch(cfg uciConfig, key []byte, expected map[string]string) bool {
@@ -226,7 +257,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
 	defer cancel()
-	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
+	target, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		status, msg := settingsReadError(err)
 		writeError(w, status, msg)
@@ -241,6 +272,68 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	var role string
+	var dhcpHost bool
+	if err := a.db.QueryRow(ctx, `SELECT role,dhcp_host FROM devices WHERE id=$1`, deviceID).Scan(&role, &dhcpHost); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if msg := settingsGuardMessage(role, dhcpHost, cfg, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	needsName := false
+	for i := range items {
+		f, ok := settingsField(items[i].Setting)
+		if !ok || !addressEditableField(f) {
+			continue
+		}
+		if !interfaceIsManagement(cfg, f.Section, target.Address) {
+			writeError(w, http.StatusBadRequest, "addresses can only be changed on the interface that carries the management address")
+			return
+		}
+		if cfg["network."+f.Section+".proto"] != "static" {
+			writeError(w, http.StatusBadRequest, "the management interface is not static; make it static on the device first")
+			return
+		}
+		if f.Option == "ipaddr" && !isPrivateDeviceIP(items[i].NewValue) {
+			writeError(w, http.StatusBadRequest, "the management address must be a private IPv4 address")
+			return
+		}
+		items[i].AddressChange = true
+		items[i].Management = true
+		needsName = true
+	}
+	if needsName {
+		newAddr, newMask, section := "", "", ""
+		for _, item := range items {
+			f, ok := settingsField(item.Setting)
+			if !ok || !item.Management {
+				continue
+			}
+			section = f.Section
+			if f.Option == "ipaddr" {
+				newAddr = item.NewValue
+			}
+			if f.Option == "netmask" {
+				newMask = item.NewValue
+			}
+		}
+		if newAddr != "" {
+			if newMask == "" {
+				newMask = cfg["network."+section+".netmask"]
+			}
+			if msg := unicastInSubnet(newAddr, newMask); msg != "" {
+				writeError(w, http.StatusBadRequest, msg)
+				return
+			}
+		}
+	}
+	if needsName && in.ConfirmName != target.Name {
+		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		return
+	}
+	management := hasManagementChanges(items)
 	if status, msg := a.meshGateLive(ctx, deviceID, cfg, items); status != 0 {
 		writeError(w, status, msg)
 		return
@@ -253,7 +346,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	record, err := insertConfigBatchPreview(ctx, tx, user.ID, deviceID, items, in.BaseVersions, needsDisruptionAck)
-	if err == nil {
+	if err == nil && !management {
 		_, err = tx.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, record.ID)
 	}
 	if err == nil {
@@ -400,6 +493,21 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(configBatchApplyTimeout + 5*time.Second))
+	var in struct {
+		ConfirmName string `json:"confirm_name"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid confirmation")
+			return
+		}
+	}
+	needsName, deviceName, found := a.batchTypedNameRequirement(r.Context(), deviceID, changeID)
+	if found && needsName && in.ConfirmName != deviceName {
+		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		return
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	batch, status, msg := a.executeConfigChangeBatch(r.Context(), deviceID, changeID, user.ID)
 	if status != 0 {
@@ -407,6 +515,23 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, batch)
+}
+
+// batchTypedNameRequirement reports whether the stored batch touches the management address
+// and returns the device name the administrator must type. found is false when the change
+// does not exist for this device, so the normal claim path reports the error.
+func (a *app) batchTypedNameRequirement(ctx context.Context, deviceID string, changeID int64) (needsName bool, deviceName string, found bool) {
+	var raw []byte
+	err := a.db.QueryRow(ctx, `SELECT d.name, c.batch_changes FROM config_changes c JOIN devices d ON d.id=c.device_id
+		WHERE c.id=$1 AND c.device_id=$2`, changeID, deviceID).Scan(&deviceName, &raw)
+	if err != nil {
+		return false, "", false
+	}
+	var items []configBatchItem
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &items)
+	}
+	return anyAddressChange(items), deviceName, true
 }
 
 // executeConfigChangeBatch claims a previewed batch, applies it with the rollback timer,
@@ -552,7 +677,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	needsDisruptionAck := false
 	for i, item := range batch.Changes {
 		f, ok := settingsField(item.Setting)
-		if !ok || !batchEditableField(f) {
+		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f))) {
 			return "failed", "a setting is no longer allowed; nothing was applied"
 		}
 		needsDisruptionAck = needsDisruptionAck || f.Risk == riskDisruptive
@@ -575,6 +700,14 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	if needsDisruptionAck && !batch.DisruptionAcknowledged {
 		return "failed", "disruptive changes were not acknowledged; nothing was applied"
 	}
+	var role string
+	var dhcpHost bool
+	if err := a.db.QueryRow(ctx, `SELECT role,dhcp_host FROM devices WHERE id=$1`, batch.DeviceID).Scan(&role, &dhcpHost); err != nil {
+		return "failed", "could not read the device role; nothing was applied"
+	}
+	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
 	// Meshing may only be switched off while the cable to the router is proven, and the
 	// preview-time proof can be stale by now, so check again on the live device.
 	if status, msg := a.meshGateLive(ctx, batch.DeviceID, cfg, batch.Changes); status != 0 {
@@ -582,6 +715,19 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	}
 	if _, fail := a.captureSnapshot(ctx, batch.DeviceID, userID, false); fail != nil {
 		return "failed", "could not take a baseline configuration snapshot"
+	}
+	// A management-address change is written like any other batch, but the device is then
+	// reachable only at the new address. Check that address first and reconnect there before
+	// confirming; the normal rollback timer stays armed the whole time.
+	var move *managementMove
+	var storedAddress string
+	if err := a.db.QueryRow(ctx, `SELECT address FROM devices WHERE id=$1`, batch.DeviceID).Scan(&storedAddress); err != nil {
+		return "failed", "could not read the stored device address; nothing was applied"
+	}
+	if move = batchManagementMove(cfg, storedAddress, batch.Changes); move != nil {
+		if msg := a.addressConflict(ctx, target, move.To); msg != "" {
+			return "failed", msg + "; nothing was applied"
+		}
 	}
 	session, err := openDeviceSession(ctx, target, changeStepTimeout)
 	if err != nil {
@@ -595,7 +741,10 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpcSession) != nil || rpcSession.ID == "" {
 		return "failed", "could not open an rpcd session on the device"
 	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpcSession.ID})
+	if move == nil {
+		// After an address move the old connection is gone; rpcd expires the session on its own.
+		defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpcSession.ID})
+	}
 	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpcSession.ID, "scope": "uci", "objects": batchGrantObjects(fields)}); res.Status != "ok" {
 		return "failed", "could not grant access to the selected settings"
 	}
@@ -622,17 +771,43 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	if err != nil || !settingsVersionsMatch(preapplyConfig, key, versions) || !configBatchOldValuesMatch(preapplyConfig, fields, batch.Changes) {
 		return "failed", "device settings changed while preparing; nothing was applied"
 	}
+	if move != nil {
+		// Re-probe just before writing: the target may have been taken while we staged.
+		if msg := a.addressConflict(ctx, target, move.To); msg != "" {
+			return "failed", msg + "; nothing was applied"
+		}
+		if err := a.recordAddressMove(ctx, batch.DeviceID, move.From, move.To); err != nil {
+			return "failed", "could not record the address move; nothing was applied"
+		}
+	}
 	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpcSession.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
+		if move != nil {
+			_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
+		}
 		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
 	}
+	appliedAt := time.Now()
 	rollback := func(reason string) (string, string) {
+		if move != nil {
+			_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
+		}
 		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpcSession.ID}); res.Status != "ok" {
 			return "rolled_back", reason + "; the device rollback timer will restore the previous configuration within " + strconv.Itoa(changeRollbackSeconds) + " seconds"
 		}
 		return "rolled_back", reason + "; the previous configuration was restored"
 	}
-	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
+	var verify *deviceSession
+	if move != nil {
+		// Retry while the new address settles. Leave half the rollback window for the
+		// read-back and the confirm itself.
+		verify, err = openSessionAtAddress(ctx, target, move.To, appliedAt.Add(changeRollbackSeconds*time.Second/2))
+	} else {
+		verify, err = openDeviceSession(ctx, target, changeStepTimeout)
+	}
 	if err != nil {
+		if move != nil {
+			return rollback("OpenManage could not reach the device at the new address")
+		}
 		return rollback("OpenManage could not reconnect after applying")
 	}
 	verifiedConfig, err := exportDeviceConfig(verify)
@@ -647,12 +822,23 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 			return rollback("the new settings did not read back")
 		}
 	}
+	if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
+		verify.Close()
+		return rollback("the rollback window was too close to confirm the address move safely")
+	}
 	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpcSession.ID})
 	verify.Close()
 	if res.Status != "ok" {
 		return rollback("the device did not accept the confirmation")
 	}
 	detail := "settings applied, read back over a fresh connection, and confirmed"
+	if move != nil {
+		if err := a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "confirmed"); err != nil {
+			detail += "; the device moved to " + move.To + " but the inventory address could not be saved"
+		} else {
+			detail += "; the device is now managed at " + move.To
+		}
+	}
 	if _, fail := a.captureSnapshot(ctx, batch.DeviceID, userID, true); fail != nil {
 		detail += "; the follow-up snapshot failed, so the next snapshot may show drift"
 	}

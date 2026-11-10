@@ -117,28 +117,32 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	inv := inventoryFromResults(results)
 	// Manual checks also write devices.status, so they alert too; otherwise the next
-	// scheduled check would read the new status as "unchanged" and stay silent.
+	// scheduled check would read the new status as "unchanged" and stay silent. The device
+	// work has its own timeout; persist with a fresh short context so a slow check still
+	// records the result instead of returning 500.
+	saveCtx, cancelSave := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelSave()
 	var prevStatus string
-	_ = a.db.QueryRow(ctx, `SELECT status FROM devices WHERE id=$1`, r.PathValue("id")).Scan(&prevStatus)
-	tx, err := a.db.Begin(ctx)
+	_ = a.db.QueryRow(saveCtx, `SELECT status FROM devices WHERE id=$1`, r.PathValue("id")).Scan(&prevStatus)
+	tx, err := a.db.Begin(saveCtx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "health check completed but its result could not be persisted")
 		return
 	}
-	defer tx.Rollback(ctx)
+	defer tx.Rollback(saveCtx)
 	if err == nil {
-		_, err = tx.Exec(ctx, `UPDATE devices SET status=$1,last_seen_at=NOW(),updated_at=NOW(),
+		_, err = tx.Exec(saveCtx, `UPDATE devices SET status=$1,last_seen_at=NOW(),updated_at=NOW(),
 			model=COALESCE(NULLIF($3,''),model), firmware=COALESCE(NULLIF($4,''),firmware) WHERE id=$2`,
 			deviceStatus, r.PathValue("id"), inv.Model, inv.Firmware)
 	}
 	if err == nil {
-		err = insertAuditEvent(ctx, tx, r.Context().Value(userContextKey).(authUser).ID, "device.health_check", "device", r.PathValue("id"), map[string]any{
+		err = insertAuditEvent(saveCtx, tx, r.Context().Value(userContextKey).(authUser).ID, "device.health_check", "device", r.PathValue("id"), map[string]any{
 			"device_name": target.Name, "outcome": outcome, "commands_run": len(results), "commands_failed": failures,
 			"inventory_reported": inv.Model != "" || inv.Firmware != "",
 		})
 	}
 	if err == nil {
-		err = tx.Commit(ctx)
+		err = tx.Commit(saveCtx)
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "health check completed but its result could not be persisted")

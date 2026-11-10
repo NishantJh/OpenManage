@@ -464,6 +464,7 @@ func main() {
 	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
 	go a.recoverChangeRunsAtStartup(ctx)
+	go a.reconcileAddressMovesAtStartup(ctx)
 	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.
 	go a.guestPassExpiryLoop(ctx)
 	go a.guestBotLoop(ctx)
@@ -1017,10 +1018,21 @@ func apiDeadline(next http.Handler) http.Handler {
 		if isAutoChannelLong(r) {
 			timeout = acRequestTimeout
 		}
+		if isConfigBatchApply(r) {
+			timeout = configBatchApplyTimeout
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// isConfigBatchApply matches POST /api/devices/{id}/config-change-batches/{change}/apply,
+// which may re-address and then reconnect to the device before it can answer.
+func isConfigBatchApply(r *http.Request) bool {
+	p := r.URL.Path
+	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/devices/") &&
+		strings.HasSuffix(p, "/apply") && strings.Contains(p, "/config-change-batches/") && strings.Count(p, "/") == 6
 }
 
 // isBackupCreate matches POST /api/devices/{id}/backups, the one request that may outlast

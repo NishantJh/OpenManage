@@ -58,6 +58,9 @@ type settingField struct {
 	// Removable means a batch may delete the option (restore "absent"), not only set it.
 	// Only the roaming-profile options are removable, so an undo can restore a missing value.
 	Removable bool `json:"-"`
+	// Management marks address fields on the interface that carries the management path.
+	// Only these need the typed device name and a verified reconnect at the new address.
+	Management bool `json:"management,omitempty"`
 	// PlainOption exempts a field from the secret-name heuristic when its name merely
 	// contains a trigger word (ft_psk_generate_local is a flag, not a passphrase).
 	PlainOption bool   `json:"-"`
@@ -332,6 +335,20 @@ func batchEditableField(f settingField) bool {
 	default:
 		return false
 	}
+}
+
+// addressEditableField allows the address options that can move a device. The engine only
+// accepts them on the interface carrying the management address, and only with the typed
+// device name. Protocol and device changes stay read-only.
+func addressEditableField(f settingField) bool {
+	if f.Config != "network" || f.Risk != riskManagement || f.Secret || f.validate == nil {
+		return false
+	}
+	switch f.Option {
+	case "ipaddr", "netmask", "gateway":
+		return true
+	}
+	return false
 }
 
 func settingsField(key string) (settingField, bool) {
@@ -698,15 +715,17 @@ func interfaceIsManagement(cfg uciConfig, section, managementAddress string) boo
 		return false
 	}
 	path := "network." + section
-	if cfg[path+".ipaddr"] == managementAddress {
+	if containsAddressValue(cfg[path+".ipaddr"], managementAddress) {
 		return true
 	}
 	return section == "lan" && cfg[path+".proto"] == "dhcp"
 }
 
-// interfaceFields builds editable fields for every live network interface. Fields that
-// would change the management address stay out of this list until the apply path can verify
-// the device at the new address; the read-only view still shows them.
+// interfaceFields builds editable fields for every live network interface. Address fields
+// on the management interface are marked Management: the batch engine requires the typed
+// device name and verifies a reconnect at the new address before confirming. The interface
+// protocol and device stay read-only on the management path, because DHCP or a different
+// bridge cannot be verified at a known address.
 func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 	var sections []string
 	for path, typ := range cfg {
@@ -725,7 +744,20 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 				out = append(out, f)
 			}
 		}
-		if !management {
+		if management {
+			// Protocol stays visible but read-only: it cannot be verified at a known address.
+			// Device/bridge is not listed, because it would be batch-editable and could cut
+			// the management path.
+			add("proto")
+			if cfg[path+".proto"] == "static" {
+				for _, option := range []string{"ipaddr", "netmask", "gateway"} {
+					if f, ok := networkInterfaceField(section, option); ok {
+						f.Management = true
+						out = append(out, f)
+					}
+				}
+			}
+		} else {
 			add("proto")
 			add("ipaddr")
 			add("netmask")

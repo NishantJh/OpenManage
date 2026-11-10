@@ -54,6 +54,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
+ const [typedName,setTypedName]=useState(""),[addressChange,setAddressChange]=useState(false),[managementChange,setManagementChange]=useState(false);
  const enrolled=useMemo(()=>devices.filter(d=>d.has_key),[devices]);
 
  useEffect(()=>{
@@ -103,13 +104,15 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   return currentValue!==null&&drafts[f.key]!==undefined&&drafts[f.key]!==currentValue;
  });
  const hasDisruptiveChange=changedFields.some(f=>f.risk==="disruptive");
+ const hasAddressChange=changedFields.some(f=>f.risk==="management");
+ const hasManagementMove=changedFields.some(f=>f.management);
 
  async function refreshSettings(){
   if(!deviceId)return;
   setLoadingSettings(true);setError("");
   try{
    const data=await apiJSON<DeviceSettings>("/api/devices/"+encodeURIComponent(deviceId)+"/settings","GET",undefined,"Could not refresh device settings");
-   setSettings(data);setDrafts({});setUnlockedFields({});setPreview(null);setAckDisruption(false);
+   setSettings(data);setDrafts({});setUnlockedFields({});setPreview(null);setAckDisruption(false);setTypedName("");setAddressChange(false);setManagementChange(false);
   }catch(e){setSettings(null);setError(e instanceof Error?e.message:"Could not refresh device settings")}
   finally{setLoadingSettings(false)}
  }
@@ -131,9 +134,9 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   const baseVersions=Object.fromEntries(Object.entries(settings.packages).map(([name,pkg])=>[name,pkg.version]));
   try{
    const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches","POST",{
-    base_versions:baseVersions,changes:changedFields.map(f=>({setting:f.key,value:normalized.get(f.key)??drafts[f.key],unlock_existing:f.unlock_required&&rawFieldValue(settings,f)!==""?Boolean(unlockedFields[f.key]):false})),acknowledge_disruption:ackDisruption,
+    base_versions:baseVersions,changes:changedFields.map(f=>({setting:f.key,value:normalized.get(f.key)??drafts[f.key],unlock_existing:f.unlock_required&&rawFieldValue(settings,f)!==""?Boolean(unlockedFields[f.key]):false})),acknowledge_disruption:ackDisruption,confirm_name:typedName,
    },"Could not preview the settings changes");
-   setPreview(data);await loadHistory();
+   setPreview(data);setAddressChange(hasAddressChange);setManagementChange(hasManagementMove);await loadHistory();
   }catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not preview the settings changes"})}
   finally{setBusy(false)}
  }
@@ -155,15 +158,17 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   if(!preview)return;
   setBusy(true);setMessage(null);
   try{
-   const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches/"+preview.id+"/apply","POST",undefined,"Could not apply the settings changes");
-   setPreview(null);setMessage({tone:data.status==="applied"?"notice":"error",text:data.status==="applied"?"Settings were applied, verified over a fresh connection, and confirmed.":(data.status==="rolled_back"?"Rolled back: ":"Not applied: ")+data.detail+"."});
+   const data=await apiJSON<ConfigChangeBatchRecord>("/api/devices/"+encodeURIComponent(deviceId)+"/config-change-batches/"+preview.id+"/apply","POST",{confirm_name:typedName},"Could not apply the settings changes");
+   const notSaved=data.status==="applied"&&data.detail.includes("inventory address could not be saved");
+   setPreview(null);setMessage({tone:data.status==="applied"&&!notSaved?"notice":"error",text:data.status==="applied"?(notSaved?"The device moved but its inventory address could not be saved: ":"Settings were applied, verified over a fresh connection, and confirmed. ")+data.detail:(data.status==="rolled_back"?"Rolled back: ":"Not applied: ")+data.detail+"."});
+   setTypedName("");setAddressChange(false);setManagementChange(false);
    await refreshSettings();
   }catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not apply the settings changes"})}
   finally{setBusy(false);await loadHistory()}
  }
 
  function selectDevice(id:string){
-  setDrafts({});setUnlockedFields({});setPreview(null);setMessage(null);setAckDisruption(false);
+  setDrafts({});setUnlockedFields({});setPreview(null);setMessage(null);setAckDisruption(false);setTypedName("");setAddressChange(false);setManagementChange(false);
   setDeviceId(id);
   navigate(id?"/settings/"+encodeURIComponent(id):"/settings");
  }
@@ -191,12 +196,13 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
       return <Fragment key={f.key}>{f.group&&f.group!==pageFields[i-1]?.group&&<div className="settings-field-group"><b>{f.group}</b></div>}<div className="settings-field"><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div></Fragment>;
      })}</div>}
      {role==="admin"&&pageEditableFields.length>0&&<form className="settings-batch-editor" onSubmit={doPreview}>
-      <div><b>Edit curated settings</b><p>Only changed fields are sent. OpenManage checks this full-page settings version again before preview and apply. Secrets and management-access settings remain locked.</p></div>
+      <div><b>Edit curated settings</b><p>Only changed fields are sent. OpenManage checks this full-page settings version again before preview and apply. Address changes on the management interface need the typed device name and a verified reconnect at the new address; secrets stay locked.</p></div>
       {hasDisruptiveChange&&<label className="settings-risk-ack"><input type="checkbox" checked={ackDisruption} onChange={e=>setAckDisruption(e.target.checked)}/> I understand these changes can disconnect wireless clients or interrupt network access while the device applies them.</label>}
-      <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)}><Eye size={15}/> Preview {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
+      {(hasAddressChange||addressChange)&&<label className="settings-risk-ack">Type <code>{selectedDevice?.name||"the device name"}</code> to confirm the network address change<input aria-label="Type the device name" autoComplete="off" value={typedName} onChange={e=>setTypedName(e.target.value)}/></label>}
+      <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Preview {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
-     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small></div><button className="primary" type="button" disabled={busy} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
+     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><button className="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
      {packageNames.map(name=>{
       const pkg=settings.packages[name];if(!pkg)return null;
       return <div className="table-card settings-package" key={name}><div className="table-meta"><span>{name} configuration</span><code title="Keyed HMAC token for stale-view detection; it does not reveal package values">{pkg.version.slice(0,12)}…</code></div>
