@@ -213,7 +213,7 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 
 - Container lab: V1-V4 with two OpenWrt containers (router and AP) on a Docker bridge; plain-bridge path only.
 - OpenWrt VM: rollback after a deliberately broken router apply.
-- AX23 (DSA): V3 and V5 on the real device, through upstream switch 192.168.1.2.
+- AX23 (DSA): the core V1-V5b chain through upstream switch 192.168.1.2. Step-by-step sequence and expected results are in plan.md section 8, "AX23 core live test".
 - Main router (NanoPi R5S, 25.12): V4 only after the AX23 run passes, at Nishant's desk.
 
 ## Decisions (Nishant, 2026-11-09)
