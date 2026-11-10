@@ -5,7 +5,7 @@ import type { Device, SharedEntry, WifiSharedNetwork } from "../types";
 import { Card } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
-const optionLabel:Record<string,string>={ieee80211w:"802.11w",country:"Country code",htmode:"Channel width"};
+const optionLabel:Record<string,string>={ieee80211w:"802.11w",country:"Country code",htmode:"Channel width",roaming:"Roaming helpers"};
 const pmfLabel:Record<string,string>={"0":"Off","1":"Optional","2":"Required"};
 const widths=["HT20","HT40","VHT20","VHT40","VHT80","HE20","HE40","HE80"];
 
@@ -36,16 +36,17 @@ export default function WifiFleetSettings({devices,onChanged}:{devices:Device[];
  async function call(fn:()=>Promise<unknown>,fallback:string){setBusy(true);setError("");try{await fn();await load();onChanged?.()}catch(e){setError(e instanceof Error?e.message:fallback)}finally{setBusy(false)}}
  const save=()=>call(()=>apiJSON("/api/shared-settings","PUT",{key:selectedKey,...scopeBody(scope),value},"Could not save the Wi-Fi setting"),"Could not save the Wi-Fi setting");
  const remove=(e:SharedEntry)=>call(()=>apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the Wi-Fi setting"),"Could not remove the Wi-Fi setting");
- function changeOption(next:string){setOption(next);setValue(next==="ieee80211w"?"1":next==="country"?"US":widths[0])}
- return <Card icon={<Wifi size={16}/>} tone="violet" title="Wi-Fi shared settings" subtitle="802.11w, country code or channel width for one network and band, mapped to each device's own radio sections.">
+ function changeOption(next:string){setOption(next);setValue(next==="ieee80211w"?"1":next==="country"?"US":next==="roaming"?"1":widths[0])}
+ return <Card icon={<Wifi size={16}/>} tone="violet" title="Wi-Fi shared settings" subtitle="802.11w, country code, channel width or roaming helpers for one network and band, mapped to each device's own radio sections.">
   {error&&<div className="error">{error}</div>}
   {networks.length===0?<p className="muted">No Wi-Fi network is known from the saved snapshots yet. Capture a device snapshot first.</p>:<>
    <div className="tools" style={{flexWrap:"wrap"}}>
     <select aria-label="Wi-Fi network" className="secondary" value={key} onChange={e=>setKey(e.target.value)} disabled={busy}>{networks.map(n=><option key={n.key} value={n.key}>{n.ssid} ({bandLabel[n.band]??n.band})</option>)}</select>
-    <select aria-label="Wi-Fi setting" className="secondary" value={option} onChange={e=>changeOption(e.target.value)} disabled={busy}><option value="ieee80211w">802.11w</option><option value="country">Country code</option><option value="htmode">Channel width</option></select>
+    <select aria-label="Wi-Fi setting" className="secondary" value={option} onChange={e=>changeOption(e.target.value)} disabled={busy}><option value="ieee80211w">802.11w</option><option value="country">Country code</option><option value="htmode">Channel width</option><option value="roaming">Roaming helpers</option></select>
     <select aria-label="Applies to" className="secondary" value={scope} onChange={e=>setScope(e.target.value)} disabled={busy}><option value="all">All devices</option><option value="router">Router only</option><option value="ap">Access points only</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name} only</option>)}</select>
     {option==="ieee80211w"?<select aria-label="802.11w" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}><option value="0">Off</option><option value="1">Optional</option><option value="2">Required</option></select>
      :option==="country"?<input aria-label="Country code" maxLength={2} value={value} onChange={e=>setValue(e.target.value.toUpperCase())} disabled={busy} style={{width:80}}/>
+     :option==="roaming"?<select aria-label="Roaming helpers" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}><option value="1">On</option><option value="0">Off</option></select>
      :<select aria-label="Channel width" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}>{widths.map(w=><option key={w} value={w}>{w}</option>)}</select>}
     <button className="secondary" onClick={()=>void save()} disabled={busy||!network}>Save Wi-Fi setting</button>
    </div>

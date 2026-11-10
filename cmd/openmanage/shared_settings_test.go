@@ -160,6 +160,29 @@ func TestWifiSharedCountryAndWidthPlan(t *testing.T) {
 	}
 }
 
+func TestWifiSharedRoamingPlan(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+		"wireless.default_radio0.encryption": "psk2",
+	}
+	profile := []sharedSetting{{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "roaming"), ScopeKind: scopeAll, Value: "1"}}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point", Variant: variantFull}, cfg, profile)
+	if e.Status != entryReady || len(e.Items) < 4 {
+		t.Fatalf("entry = %+v", e)
+	}
+	got := map[string]bool{}
+	for _, it := range e.Items {
+		got[it.Setting] = true
+	}
+	for _, want := range []string{"wireless.default_radio0.ieee80211r", "wireless.default_radio0.ieee80211k", "wireless.default_radio0.mobility_domain", "wireless.default_radio0.bss_transition"} {
+		if !got[want] {
+			t.Fatalf("missing %s in %+v", want, e.Items)
+		}
+	}
+}
+
 func TestPlanSharedDrift(t *testing.T) {
 	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}

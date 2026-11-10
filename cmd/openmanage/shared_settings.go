@@ -318,7 +318,7 @@ func parseWifiSharedKey(key string) (wifiSharedKey, bool) {
 		return wifiSharedKey{}, false
 	}
 	switch parts[3] {
-	case "ieee80211w", "country", "htmode":
+	case "ieee80211w", "country", "htmode", "roaming":
 	default:
 		return wifiSharedKey{}, false
 	}
@@ -345,6 +345,10 @@ func validateSharedSetting(s sharedSetting) string {
 			f, _ := settingsField("wireless.radio0.htmode")
 			if msg := f.validate(s.Value); msg != "" {
 				return msg
+			}
+		case "roaming":
+			if s.Value != "0" && s.Value != "1" {
+				return "roaming helpers must be 0 or 1"
 			}
 		}
 		return validateSharedScope(s.ScopeKind, s.ScopeRef)
@@ -420,9 +424,10 @@ func resolveShared(profile []sharedSetting, key, role, deviceID string) (string,
 }
 
 type sharedDevice struct {
-	ID   string
-	Name string
-	Role string
+	ID      string
+	Name    string
+	Role    string
+	Variant hostapdVariant
 }
 
 // planSharedDevice compares the resolved profile with one device's live configuration.
@@ -486,6 +491,50 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 			matched++
 			if sec.Disabled {
 				skipped = append(skipped, "The network is turned off on one radio, so it is left unchanged.")
+				continue
+			}
+			if wk.Option == "roaming" {
+				psk := false
+				if ok, p := roamingEncryptionOK(sec.Encryption); ok {
+					psk = p
+				} else {
+					skipped = append(skipped, "The roaming helpers need a WPA2/WPA3 personal passphrase network.")
+					continue
+				}
+				if d.Variant == variantMini || d.Variant == variantUnknown {
+					skipped = append(skipped, "Fast roaming needs a full Wi-Fi package and a stored firmware inventory for this device.")
+					continue
+				}
+				domain := defaultMobilityDomain(wk.SSID)
+				if want == "1" {
+					for _, opt := range desiredRoamingOptions(psk, d.Variant, domain) {
+						f, ok := settingsField("wireless." + sec.Name + "." + opt.Option)
+						if !ok {
+							continue
+						}
+						cur, present := readSettingFromConfig(cfg, f)
+						if present && roamingValueEqual(opt.Option, cur, opt.Value) {
+							continue
+						}
+						item := sharedItem{Setting: "wireless." + sec.Name + "." + opt.Option, Label: wk.SSID + " (" + wk.Band + ") " + opt.Option, After: strPtr(opt.Value)}
+						if present {
+							item.Before = strPtr(cur)
+						}
+						e.Items = append(e.Items, item)
+					}
+				} else {
+					for _, opt := range []string{"ieee80211r", "mobility_domain", "ft_over_ds", "ft_psk_generate_local", "ieee80211k", "bss_transition"} {
+						f, ok := settingsField("wireless." + sec.Name + "." + opt)
+						if !ok {
+							continue
+						}
+						cur, present := readSettingFromConfig(cfg, f)
+						if !present {
+							continue
+						}
+						e.Items = append(e.Items, sharedItem{Setting: "wireless." + sec.Name + "." + opt, Label: wk.SSID + " (" + wk.Band + ") " + opt, Before: strPtr(cur)})
+					}
+				}
 				continue
 			}
 			section, label := sec.Name, wk.SSID+" ("+wk.Band+") management frame protection"
