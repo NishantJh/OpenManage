@@ -13,6 +13,7 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
  const usable=tracked.filter(c=>(c.signals?.length??0)>=2);
  const picked=tracked.find(c=>c.id===client);
  const pickedSignals=picked?.signals?.length??0;
+ const heardBy=[...new Set((picked?.signals??[]).map(s=>s.device_name))].join(", ");
  const apText=(n:number)=>n+" AP"+(n===1?"":"s");
  async function load(){try{const r=await apiFetch("/api/wifi/calibration");if(r.ok)setCal(await r.json())}catch{/* shown as empty */}}
  useEffect(()=>{void load()},[rooms.length]);
@@ -26,7 +27,7 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
    <select className="secondary" aria-label="Device to calibrate with" value={client} onChange={e=>setClient(e.target.value)}><option value="">Device in your hand…</option>{tracked.map(c=><option key={c.id} value={c.id}>{(c.label||c.name||c.mac_hint)+" · "+apText(c.signals?.length??0)}</option>)}</select>
    <select className="secondary" aria-label="Room you are in" value={room} onChange={e=>setRoom(e.target.value)}><option value="">Room you are in…</option>{rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
    <button className="secondary" disabled={busy||dirty||!picked||pickedSignals<2||!room} title={dirty?"Save the floor plan first":picked&&pickedSignals<2?"Calibration needs two access points":""} onClick={()=>void add()}>Calibrate</button></div>
-  {tracked.length===0?<small>No connected device is tracked right now. Turn on device tracking on the Map tab and wait for the next poll.</small>:picked&&pickedSignals<2?<small>{(picked.label||picked.name||"This device")+" is heard by "+apText(pickedSignals)+". Calibration needs two; install usteer on your access points and wait for the next poll."}</small>:usable.length===0?<small>No connected device is heard by two access points right now. Install usteer on your access points and wait for the next poll.</small>:null}
+  {tracked.length===0?<small>No connected device is tracked right now. Turn on device tracking on the Map tab and wait for the next poll.</small>:picked&&pickedSignals<2?<small>{(picked.label||picked.name||"This device")+" is heard by "+apText(pickedSignals)+(heardBy?" ("+heardBy+")":"")+". Calibration needs two; another access point must report it. Check the usteer line on the Map tab."}</small>:usable.length===0?<small>No connected device is heard by two access points right now. Another access point must report it; the usteer line on the Map tab says which APs share data.</small>:null}
   {msg&&<small role="status">{msg}</small>}
   <ul className="fp-cal-list">{rooms.filter(r=>known.has(r.id)).map(r=>{const c=byId.get(r.id);return <li key={r.id}><span>{r.name}</span><small>{c?c.samples+" sample"+(c.samples===1?"":"s")+(c.ready?" · active":" · needs 3"):"not calibrated"}</small>{c&&<button className="secondary" disabled={busy} onClick={()=>void reset(r.id,r.name)}>Reset</button>}</li>})}</ul>
  </div>
