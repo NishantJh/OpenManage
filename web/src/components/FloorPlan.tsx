@@ -186,7 +186,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
  const tabs:{key:MapTab;label:string}[]=[{key:"map",label:"Map"},{key:"edit",label:"Edit rooms and access points"},{key:"calibration",label:"Room calibration"}];
  return <section className={"audit-section fp fp-tab-"+tab}>
   <div className="section-head"><div><h2>Floor plan</h2><p>{desc}</p></div>
-   {canEdit&&dirty&&<div className="tools"><span className="muted">Unsaved changes</span><button className="primary" disabled={saving} onClick={()=>void save()}><Save size={15}/> {saving?"Saving…":"Save"}</button></div>}</div>
+   {canEdit&&(dirty||tab==="edit")&&<div className="tools">{dirty&&<span className="muted">Unsaved changes</span>}<button className="primary" disabled={!dirty||saving} onClick={()=>void save()}><Save size={15}/> {saving?"Saving…":"Save"}</button></div>}</div>
   {message&&<div className={message.tone}>{message.text}<button onClick={()=>setMessage(null)}>Dismiss</button></div>}
   {canEdit&&<div className="fp-tabs"><Tabs items={tabs} value={tab} onChange={setTab} label="Floor plan sections"/></div>}
   <div className="fp-grid">
