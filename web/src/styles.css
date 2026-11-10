@@ -95,7 +95,6 @@ tr.selected td{background:var(--gray-23)}
 .fp-side-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
 .fp-side small{display:block;margin-top:3px;font-size:10px;color:var(--gray-94)}
 .fp-sub{margin-top:18px!important;padding-top:14px;border-top:1px solid var(--gray-39)}
-.fp-icon{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;padding:0}
 .fp-map-toggle{flex:none;margin-left:auto;min-height:28px;padding:0 9px;font-size:10px}
 .fp-blank{display:grid;justify-items:center;gap:8px;padding:22px 8px;text-align:center;color:var(--gray-89)}
 .fp-blank p{margin:0;max-width:240px;font-size:11px;line-height:1.55}
@@ -123,14 +122,16 @@ tr.selected td{background:var(--gray-23)}
 .fp-edit-top h3{margin:0;font-size:13px;font-weight:600;color:var(--gray-144)}
 .fp-edit-top small{display:block;margin-top:4px;font-size:10px;color:var(--gray-94)}
 .fp-edit-grid{display:grid;gap:8px;padding:14px 16px 16px}
-.fp-edit-head,.fp-edit-row{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr 30px;align-items:center;gap:10px}
+.fp-edit-head,.fp-edit-row{display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr 170px;align-items:center;gap:10px}
 .fp-edit-head{font-size:10px;color:var(--gray-89);text-transform:uppercase;letter-spacing:.06em}
 .fp-edit-row input{width:100%;height:34px;padding:0 10px;border:1px solid var(--gray-60);border-radius:8px;background:var(--gray-03);color:var(--gray-144);outline:0}
 .fp-edit-row input:focus{border-color:var(--violet)}
+.fp-edit-row .fp-remove{justify-self:end;min-height:var(--ctl-h);height:var(--ctl-h);padding:0 12px}
 .fp-edit-ap{font-size:12px;color:var(--gray-119)}.fp-edit-ap .fp-dot{margin-right:4px}.fp-edit-ap b{color:var(--gray-144)}
 .fp-place{display:flex;gap:8px;margin-top:4px}.fp-place select{flex:1;height:34px}
 @media(max-width:900px){.fp-grid{grid-template-columns:1fr}}
-@media(max-width:560px){.fp-edit-head{display:none}.fp-edit-row{grid-template-columns:1fr 1fr 30px}.fp-edit-row input:first-child{grid-column:1/-1}.fp-edit-row .fp-icon{grid-column:3}.fp-toolbar{padding:11px 12px}}
+@media(max-width:760px){.fp-edit-head{display:none}.fp-edit-row{grid-template-columns:1fr 1fr}.fp-edit-row input:first-child{grid-column:1/-1}.fp-edit-row .fp-remove{grid-column:1/-1;justify-self:start}.fp-edit-ap>span:nth-child(2),.fp-edit-ap>span:nth-child(3){display:none}}
+@media(max-width:560px){.fp-toolbar{padding:11px 12px}}
 
 .mobile-nav{display:none}@media(max-width:760px){.mobile-nav{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--gray-50)}.mobile-nav a{flex:none;padding:7px 12px;border-radius:8px;color:var(--gray-117);text-decoration:none;font-size:13px}.mobile-nav a.active{background:var(--gray-48);color:var(--white)}}
 .attention-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}.attention-grid .info-card{margin:0}.attention ul,.attention-grid ul{list-style:none;margin:8px 0 10px;padding:0;font-size:12px;line-height:1.7;color:var(--gray-117)}.attention li.bad b{color:var(--red-12)}.attention li.warn b{color:var(--orange-12)}.attention .ok{display:flex;gap:6px;align-items:center;color:var(--green-09)}.attention-grid a{font-size:10px;letter-spacing:.08em;color:var(--violet-11);text-decoration:none}.attention-grid code{font-size:11px}@media(max-width:1100px){.attention-grid{grid-template-columns:1fr}}
@@ -449,8 +450,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-device-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);overflow:hidden}
 .usage-device-head{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--line-soft)}
 .usage-device-title{min-width:0;display:grid;gap:2px}
-.usage-device-name{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:14.5px;color:var(--text);text-align:left;cursor:pointer}
-.usage-device-name:hover{color:var(--primary)}
+.usage-device-name{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:14.5px;color:var(--text);text-align:left}
 .usage-device-meta{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usage-device-head .ui-pill{margin-left:auto;flex:none}
 .usage-device-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px 0}
@@ -492,9 +492,13 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wiring-field small{color:var(--muted);font-size:11px}
 @media(max-width:640px){.wiring-grid{grid-template-columns:1fr}}
 
-/* Map focus from Usage */
-.fp-ap-focus{fill:none;stroke:var(--primary);stroke-width:2.2;opacity:.95;animation:fp-focus-pulse 1.8s ease-in-out infinite}
-@keyframes fp-focus-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+/* Map focus from Usage. The SVG is white in both themes, so use fixed map colours.
+   Only a Wi-Fi client dot is recoloured; no AP marker, ring or label is added. */
+.fp-client.focus{fill:var(--orange)}
+.fp-focus-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 16px;border-bottom:1px solid var(--line);background:var(--accent-soft);color:var(--text-soft);font-size:12px}
+.fp-focus-note b{color:var(--text)}
+.fp-focus-clear{margin-left:auto;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--primary);cursor:pointer}
+.fp-focus-clear:hover{text-decoration:underline}
 .fp-image-row{flex-wrap:wrap}
 .fp-file{cursor:pointer}
 

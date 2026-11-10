@@ -278,6 +278,12 @@ func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval
 		}
 		p.ID = hexString(p.Key)
 		p.Connected = connected && now.Sub(p.LastSeen) <= 2*pollInterval
+		// The map only uses the "Usually in" pin for a device that is not connected; a connected
+		// device is placed by calibration, its name or its access point. Room stays must agree
+		// with the dot, so ignore the pin while the device is connected.
+		if p.Connected {
+			pinnedRoom = ""
+		}
 		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc, calRoom, pinnedRoom, name)
 		out = append(out, p)
 	}

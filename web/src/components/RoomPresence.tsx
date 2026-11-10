@@ -24,14 +24,14 @@ export default function RoomPresence(){
  useEffect(()=>{void load()},[range,client]);
  const picked=data?.clients.find(c=>c.id===client);
  return <div className="table-card room-presence">
-  <div className="table-meta"><span>Time spent in each room, from where the floor plan places each device. History is kept 30 days.</span>
+  <div className="table-meta"><span>Time spent in each room, from where the floor plan places each device. Times add up across devices, so a room can exceed the range. History is kept 30 days.</span>
    <label>Range <select aria-label="Range" value={range} onChange={e=>setRange(e.target.value)}>{RANGES.map(r=><option key={r[0]} value={r[0]}>{r[1]}</option>)}</select></label>
    <button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
   {error&&<div className="error">{error}</div>}
   {data&&data.rooms.length===0&&!loading&&<div className="notice"><Clock size={14}/> No room history in this range yet. Turn on device tracking and draw rooms with access points on the floor plan.</div>}
-  {data&&data.rooms.length>0&&<table aria-label="Time spent per room"><thead><tr><th>Room</th><th>Time</th><th>Entries</th><th>Devices</th></tr></thead>
+  {data&&data.rooms.length>0&&<table aria-label="Time spent per room"><thead><tr><th>Room</th><th>Time (all devices)</th><th>Visits</th><th>Devices</th></tr></thead>
    <tbody>{data.rooms.map(r=><tr key={r.room_id}><td>{r.room_name}</td><td>{dur(r.seconds)}</td><td>{r.entries}</td><td>{r.clients}</td></tr>)}</tbody></table>}
-  {data&&data.clients.length>0&&<table aria-label="Time spent per device"><thead><tr><th>Device</th><th>Rooms</th><th>Time</th><th>Entries</th><th/></tr></thead>
+  {data&&data.clients.length>0&&<table aria-label="Time spent per device"><thead><tr><th>Device</th><th>Rooms</th><th>Time</th><th>Visits</th><th/></tr></thead>
    <tbody>{data.clients.map(c=><tr key={c.id}><td>{c.label||"Unknown device"} <small>{c.mac_hint}</small></td><td>{c.rooms.map(r=>r.room_name+" "+dur(r.seconds)).join(", ")}</td><td>{dur(c.seconds)}</td><td>{c.entries}</td>
     <td><button className="secondary" aria-pressed={client===c.id} onClick={()=>setClient(client===c.id?"":c.id)}>{client===c.id?"Hide timeline":"Timeline"}</button></td></tr>)}</tbody></table>}
   {client&&data&&<div className="room-timeline"><b>Timeline{picked?": "+(picked.label||"Unknown device"):""}</b>
