@@ -1,6 +1,6 @@
 # VLANs: design (pillar 8, Section 10)
 
-Status: draft for Nishant's review, 2026-11-09. Nothing built yet.
+Status: accepted 2026-11-09 (decisions below). Nothing built yet.
 
 ## Goal
 
