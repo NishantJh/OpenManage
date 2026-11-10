@@ -11,7 +11,8 @@ import "../settings.css";
 
 function deviceFromPath(){
  const match=window.location.pathname.match(/^\/settings\/([^/]+)\/?$/);
- return match?.[1]??"";
+ if(!match)return "";
+ try{return decodeURIComponent(match[1])}catch{return match[1]}
 }
 
 function fieldValue(settings:DeviceSettings|null,field:SettingField){

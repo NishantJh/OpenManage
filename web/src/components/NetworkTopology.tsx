@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Cable, RefreshCw, Wifi } from "lucide-react";
+import { AlertTriangle, Cable, Network, RefreshCw, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { NetworkPort, NetworkTopology, Role } from "../types";
 import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo } from "./ui";
@@ -38,6 +38,16 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const devices = topology?.devices ?? [];
   const links = topology?.links ?? [];
   const ready = devices.filter(d => d.status === "ready").length;
+  const switchGroups = new Map<string, { name: string; devices: typeof devices }>();
+  for (const d of devices) {
+    if (d.uplink_kind !== "switch") continue;
+    const name = (d.uplink_name || "Unnamed switch").trim();
+    const key = name.toLowerCase();
+    const group = switchGroups.get(key) ?? { name, devices: [] };
+    group.devices.push(d);
+    switchGroups.set(key, group);
+  }
+  const switchList = [...switchGroups.values()].sort((a, b) => a.name.localeCompare(b.name));
   return <div className="network-topology">
     {error && <div className="error"><AlertTriangle size={17} />{error}</div>}
     <Card icon={<Cable size={18} />} title="Topology" tone="green"
@@ -51,6 +61,17 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         Management stays on the untagged default VLAN; a new VLAN is only added.
       </p>}
     </Card>
+
+    {topology && devices.length > 0 && <Card icon={<Network size={18} />} title="Switches" tone="violet"
+      subtitle="Switches declared on each device's Wiring card. Managed and unmanaged switches look the same here; OpenManage never configures them.">
+      {switchList.length === 0 && <p className="muted">No access point declares a switch uplink yet. If an AP goes through a switch, set the uplink to Switch on its device page.</p>}
+      {switchList.map(group => <div className="network-switch-row" key={group.name}>
+        <span className="ui-tile ui-tile-violet"><Network size={16} /></span>
+        <div><b>{group.name}</b><small>{group.devices.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ")}</small></div>
+        <StatusPill tone="info">{group.devices.length} AP{group.devices.length === 1 ? "" : "s"}</StatusPill>
+      </div>)}
+      {devices.some(d => d.uplink_kind === "router") && <p className="muted">Some access points connect directly to the router. Change that on their Wiring card if a switch sits in between.</p>}
+    </Card>}
 
     {topology && links.length > 0 && <Card icon={<Wifi size={18} />} title="Connections" tone="blue"
       subtitle="Which port each device was last seen behind. Routers have no uplink.">
@@ -70,12 +91,13 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           <span>OpenWrt {d.release || "version unknown"}</span>
           <span>{switchText[d.switch] ?? d.switch}</span>
           {d.bridge && <span>Bridge <code>{d.bridge}</code></span>}
+          <span>Uplink: {d.uplink_kind === "router" ? "Router" : d.uplink_kind === "switch" ? "Switch" + (d.uplink_name ? " · " + d.uplink_name : "") + (d.uplink_port ? " · " + d.uplink_port : "") : "Auto"}</span>
           <span><code>{d.address}</code></span>
         </div>
         {d.reason && <Callout tone={d.status === "ready" ? "info" : "warn"} title={d.status === "ready" ? undefined : statusText[d.status]}>{d.reason}</Callout>}
         {d.warnings?.map(w => <Callout key={w} tone="warn"><span>{w}</span></Callout>)}
         <DataTable columns={[
-          { key: "port", label: "PORT", render: p => <code>{p.name}</code> },
+          { key: "port", label: "PORT", render: p => <span className="network-port-label">{p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}<code>{p.name}</code></span> },
           { key: "kind", label: "TYPE", render: p => portKindText[p.kind] ?? p.kind },
           { key: "state", label: "LINK", render: p => !p.present ? <span className="muted">Not present</span> : <StatusPill tone={p.up ? "ok" : "mute"}>{p.up ? "Up" : "Down"}</StatusPill> },
           { key: "speed", label: "SPEED", render: p => p.speed_mbps ? `${p.speed_mbps} Mb/s` : <span className="muted">—</span> },
@@ -91,8 +113,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       </Disclosure>)}
     </Card>}
 
-    <Callout tone="info" title="Read-only.">
-      VLAN planning, per-switch instructions and apply with rollback come next (V2-V4 in the design). OpenManage will never configure a switch.
+    <Callout tone="info" title="Read-only discovery.">
+      Ports and VLANs are read from each device. VLAN plans and applies are on the Network page's other tabs; OpenManage never configures a switch.
     </Callout>
   </div>;
 }

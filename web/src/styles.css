@@ -443,3 +443,112 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .network-plan-device{margin-bottom:14px}
 .network-plan-device>b{display:block;margin-bottom:6px;font-size:12px}
 .network-path-ack{display:flex;align-items:flex-start;gap:8px;margin:12px 0;font-size:12px;color:var(--gray-118)}
+
+/* Usage device cards (ports in one faceplate per device) */
+.usage-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
+.usage-device-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);overflow:hidden}
+.usage-device-head{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--line-soft)}
+.usage-device-title{min-width:0;display:grid;gap:2px}
+.usage-device-name{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:14.5px;color:var(--text);text-align:left;cursor:pointer}
+.usage-device-name:hover{color:var(--primary)}
+.usage-device-meta{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage-device-head .ui-pill{margin-left:auto;flex:none}
+.usage-device-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 16px 0}
+.usage-device-stats>div{background:var(--surface-3);border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px}
+.usage-device-stats b{display:block;font-size:15px}
+.usage-device-stats span{font-size:10.5px;color:var(--muted)}
+.usage-bay{margin:14px 16px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px}
+.usage-bay-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.usage-bay-head>span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.usage-bay-badge{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.usage-bay-badge b{color:var(--text-2);font-weight:600}
+.usage-ports{display:flex;gap:8px;flex-wrap:wrap}
+.usage-port{position:relative;width:78px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
+.usage-port.wan{border-color:rgba(34,211,238,.35)}
+.usage-port.wifi{border-color:rgba(167,139,250,.35)}
+.usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint)}
+.usage-port.idle{opacity:.72}
+.usage-port small{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.04em;margin-top:4px}
+.usage-port em{display:block;font-style:normal;font-size:10px;color:var(--text-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage-port.unknown em{color:var(--faint)}
+.usage-rj45{display:block;width:26px;height:18px;margin:0 auto;border:1px solid var(--line);border-radius:4px;background:linear-gradient(180deg,var(--surface-2),var(--surface-3))}
+.usage-led{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%}
+.usage-led.on{background:var(--ok);box-shadow:0 0 7px var(--ok)}
+.usage-led.idle{background:var(--faint)}
+.usage-led.unknown{background:transparent;border:1px dashed var(--muted)}
+.usage-bay-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:10.5px;color:var(--faint)}
+.usage-link{background:none;border:0;padding:0;font:inherit;color:var(--primary);cursor:pointer}
+.usage-link:hover{text-decoration:underline}
+.usage-meter{display:flex;align-items:center;gap:10px;padding:12px 16px 14px}
+.usage-meter-bar{flex:1;height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.usage-meter-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--cyan))}
+.usage-meter span{font-size:10.5px;color:var(--muted);white-space:nowrap}
+@media(max-width:620px){.usage-devices{grid-template-columns:1fr}.usage-device-stats{grid-template-columns:repeat(3,1fr)}}
+
+/* Device wiring card */
+.wiring-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.wiring-field{display:grid;gap:5px;font-size:12px;color:var(--text-2)}
+.wiring-field input,.wiring-field select{min-height:var(--ctl-h);padding:7px 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text);font:inherit}
+.wiring-field small{color:var(--muted);font-size:11px}
+@media(max-width:640px){.wiring-grid{grid-template-columns:1fr}}
+
+/* Map focus from Usage */
+.fp-ap-focus{fill:none;stroke:var(--primary);stroke-width:2.2;opacity:.95;animation:fp-focus-pulse 1.8s ease-in-out infinite}
+@keyframes fp-focus-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.fp-image-row{flex-wrap:wrap}
+.fp-file{cursor:pointer}
+
+/* UI polish: Wi-Fi page spacing and feedback */
+.wifi-page{display:grid;gap:18px;align-items:start}
+.wifi-page .audit-section{margin-top:0}
+.wifi-page .tools,.wifi-page .roaming-head{flex-wrap:wrap}
+.wifi-page .notice,.wifi-page .error{margin:0 0 12px}
+.wifi-page .wifi-advisor .advisor-item .notice{flex-wrap:wrap}
+.spin{animation:om-spin 1s linear infinite}
+@keyframes om-spin{to{transform:rotate(360deg)}}
+.adv-tag{font-size:10px;letter-spacing:.04em;color:var(--violet);background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.25);border-radius:999px;padding:2px 8px}
+.usage-port-sub{display:block;font-size:10px;color:var(--cyan);margin-top:2px}
+
+/* UI polish: settings, notifications, integrations, activity, remove confirm */
+.settings-page .audit-section{margin-top:0}
+.settings-general-intro{display:flex;gap:14px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px}
+.settings-general-intro b{display:block;font-size:14px;margin-bottom:2px}
+.settings-general-intro p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+.settings-lead{display:flex;gap:12px;align-items:center;min-width:0}
+.settings-lead h2{margin:0}
+.settings-lead p{margin:3px 0 0}
+.ha-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.ha-head b{display:block;font-size:14px}
+.ha-head small{color:var(--muted);font-size:12px}
+.ha-guide{margin:8px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2)}
+.ha-guide summary{cursor:pointer;font-weight:600;font-size:12.5px}
+.ha-guide ol{margin:8px 0;padding-left:20px;color:var(--text-2);font-size:12.5px;line-height:1.7}
+.ha-guide li{margin:3px 0}
+.ha-guide small{color:var(--muted);font-size:11.5px}
+.chat-empty{display:grid;justify-items:center;gap:8px;padding:26px 16px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
+.chat-empty b{color:var(--text)}
+.chat-empty p{margin:0;max-width:460px;font-size:12.5px;line-height:1.6}
+.chat-kind{display:inline-flex;align-items:center;gap:5px;font-size:11px;border-radius:999px;padding:3px 8px;border:1px solid var(--line);background:var(--surface-2)}
+.chat-kind.kind-telegram{color:#2aabee;border-color:rgba(42,171,238,.35);background:rgba(42,171,238,.1)}
+.chat-kind.kind-discord{color:#8993ff;border-color:rgba(137,147,255,.35);background:rgba(137,147,255,.1)}
+.chat-kind.kind-ntfy{color:var(--teal);border-color:rgba(45,212,191,.35);background:rgba(45,212,191,.1)}
+.chat-kind.kind-gotify{color:var(--warn);border-color:rgba(247,144,9,.35);background:rgba(247,144,9,.1)}
+.ui-feed-row.tone-devices .ui-feed-avatar{background:rgba(110,168,254,.15);color:var(--primary)}
+.ui-feed-row.tone-backups .ui-feed-avatar{background:rgba(129,140,248,.15);color:var(--indigo)}
+.ui-feed-row.tone-firmware .ui-feed-avatar{background:rgba(167,139,250,.15);color:var(--violet)}
+.ui-feed-row.tone-wifi .ui-feed-avatar{background:rgba(45,212,191,.15);color:var(--teal)}
+.ui-feed-row.tone-people .ui-feed-avatar{background:rgba(247,144,9,.15);color:var(--warn)}
+.danger-confirm{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:12px 0;padding:14px 16px;border:1px solid rgba(249,112,102,.4);background:rgba(249,112,102,.08);border-radius:12px}
+.danger-confirm b{color:var(--bad)}
+.danger-confirm p{margin:4px 0 0;color:var(--muted);font-size:12.5px;line-height:1.55}
+.network-switch-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line-soft)}
+.network-switch-row:first-of-type{border-top:0}
+.network-switch-row b{display:block;font-size:13px}
+.network-switch-row small{color:var(--muted);font-size:11.5px}
+.network-switch-row .ui-pill{margin-left:auto;flex:none}
+.advisor-item.adv-warn{border-left:3px solid var(--warn);padding-left:12px}
+.advisor-item.adv-note{border-left:3px solid var(--primary);padding-left:12px}
+.advisor-item .tools{flex-wrap:wrap}
+.settings-illustration{margin-left:auto;display:flex;align-items:flex-end;gap:4px;color:var(--primary);opacity:.55}
+.network-port-label{display:inline-flex;align-items:center;gap:6px}
+.network-port-label svg{color:var(--muted)}

@@ -395,6 +395,9 @@ type vlanTopologyDevice struct {
 	Release    string             `json:"release,omitempty"`
 	Switch     string             `json:"switch"` // dsa, swconfig, bridge, unknown
 	Bridge     string             `json:"bridge,omitempty"`
+	UplinkKind string             `json:"uplink_kind"`
+	UplinkName string             `json:"uplink_name"`
+	UplinkPort string             `json:"uplink_port"`
 	Ports      []vlanTopologyPort `json:"ports"`
 	VLANs      []deviceVLAN       `json:"vlans"`
 	Networks   []vlanNetwork      `json:"networks"`
@@ -422,14 +425,17 @@ type vlanTopology struct {
 // vlanDeviceInput is one device's read: the fixed observation and, when reachable, its
 // parsed network configuration. Reason is a fixed string, never a raw SSH error.
 type vlanDeviceInput struct {
-	ID        string
-	Name      string
-	Address   string
-	Role      string
-	Reachable bool
-	Reason    string
-	Obs       vlanObservation
-	Cfg       networkConfigInfo
+	ID         string
+	Name       string
+	Address    string
+	Role       string
+	UplinkKind string
+	UplinkName string
+	UplinkPort string
+	Reachable  bool
+	Reason     string
+	Obs        vlanObservation
+	Cfg        networkConfigInfo
 }
 
 // buildVLANTopology turns the per-device reads into the page model. Pure: tests call it
@@ -521,6 +527,7 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 func buildVLANTopologyDevice(in vlanDeviceInput) vlanTopologyDevice {
 	d := vlanTopologyDevice{
 		DeviceID: in.ID, DeviceName: in.Name, Address: in.Address, Role: in.Role,
+		UplinkKind: in.UplinkKind, UplinkName: in.UplinkName, UplinkPort: in.UplinkPort,
 		Release: in.Obs.Release, Ports: []vlanTopologyPort{}, VLANs: []deviceVLAN{}, Networks: []vlanNetwork{},
 	}
 	if !in.Reachable {
@@ -694,8 +701,10 @@ func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, networkExportOperation}) {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role
+	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role,
+			COALESCE(ul.kind,'auto'), COALESCE(ul.name,''), COALESCE(ul.port,'')
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
+		LEFT JOIN device_uplinks ul ON ul.device_id=d.id
 		ORDER BY d.name`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load devices")
@@ -705,7 +714,7 @@ func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 	var devices []vlanDeviceInput
 	for rows.Next() {
 		var d vlanDeviceInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.UplinkKind, &d.UplinkName, &d.UplinkPort); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read devices")
 			return
 		}

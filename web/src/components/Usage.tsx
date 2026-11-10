@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Cable, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import type { ClientUsage, ClientUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+import { navigate } from "../nav";
+import type { ClientUsage, ClientUsageView, Device, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 
 const ranges=[{hours:24,label:"24 hours"},{hours:168,label:"7 days"},{hours:720,label:"30 days"}];
 const kindLabel:Record<string,string>={wan:"Internet (WAN)",wifi:"Wi-Fi",bridge:"Network bridge",port:"Port"};
@@ -104,12 +106,74 @@ function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"d
  </svg>;
 }
 
+const uplinkLabel=(kind:string,name:string)=>kind==="router"?"Router":kind==="switch"?(name?"Switch · "+name:"Switch"):"Uplink";
+
+const friendlyIface=(row:UsageInterface)=>{
+ if(row.label)return row.label;
+ if(row.kind==="wifi")return "Wi-Fi";
+ if(row.kind==="wan")return "Internet (WAN)";
+ if(row.kind==="bridge")return row.name==="br-lan"?"LAN bridge":row.name.startsWith("br-")?row.name.slice(3)+" bridge":row.name;
+ return row.name;
+};
+
+function PortTile({row}:{row:UsageInterface}){
+ const live=(row.clients?.length??0)>0||row.rx_bytes+row.tx_bytes>0;
+ const label=row.kind==="wifi"?"Wi-Fi":row.kind==="wan"?"WAN":"Port";
+ const name=friendlyIface(row);
+ const sub=row.kind==="wifi"?((row.clients?.length??0)+" clients"):row.clients?.length?row.clients.length+(row.clients.length===1?" client":" clients"):bytesText(row.rx_bytes+row.tx_bytes);
+ return <div className={"usage-port"+(row.kind==="wan"?" wan":"")+(row.kind==="wifi"?" wifi":"")+(live?"":" idle")} title={row.name}>
+  <span className={"usage-led "+(live?"on":"idle")}/>
+  {row.kind==="wifi"?<Wifi size={18}/>:row.kind==="wan"?<Cable size={18}/>:<span className="usage-rj45"/>}
+  <small>{label}</small><em>{name}</em><span className="usage-port-sub">{sub}</span>
+ </div>;
+}
+
+function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onOpen:()=>void;onWiring:()=>void;fleetPeak:number}){
+ const physical=rows.filter(r=>r.kind!=="wifi");
+ const radios=rows.filter(r=>r.kind==="wifi");
+ const wan=rows.filter(r=>r.kind==="wan");
+ const portCount=rows[0]?.port_count??0;
+ const unknown=Math.max(0,portCount-physical.length);
+ const rx=rows.reduce((s,r)=>s+r.rx_bytes,0),tx=rows.reduce((s,r)=>s+r.tx_bytes,0);
+ const clientKeys=new Set(rows.flatMap(r=>(r.clients??[]).map(c=>c.mac_hint))).size;
+ const uplink=rows[0];
+ return <section className="usage-device-card">
+  <header className="usage-device-head">
+   <span className={"ui-tile "+(device?.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{device?.role==="router"?<RouterIcon size={20}/>:<Wifi size={20}/>}</span>
+   <div className="usage-device-title">
+    <button type="button" className="usage-device-name" onClick={onOpen} title="Show on the map">{rows[0]?.device_name??device?.name??"Device"}</button>
+    <span className="usage-device-meta">{device?.address||""}{device?.model?" · "+device.model:""}{device?.role?" · "+(device.role==="router"?"router":"access point"):""}</span>
+   </div>
+   <span className={"ui-pill "+(device?.status==="online"?"ui-pill-ok":"ui-pill-mute")}>{device?.status==="online"?"Online":device?.status??"Unknown"}</span>
+  </header>
+  <div className="usage-device-stats">
+   <div><b>{bytesText(rx)}</b><span>Downloaded</span></div>
+   <div><b>{bytesText(tx)}</b><span>Uploaded</span></div>
+   <div><b>{clientKeys}</b><span>Clients</span></div>
+  </div>
+  <div className="usage-bay">
+   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{rows.length+(wan.length===0?1:0)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
+   <div className="usage-ports">
+    {[...wan,...physical,...radios].map(r=><PortTile key={r.name} row={r}/>)}
+    {wan.length===0&&<div className="usage-port uplink"><span className={"usage-led "+(uplink?.uplink_kind!=="auto"?"on":"idle")}/><Cable size={18}/><small>UPLINK</small><em>{uplink?uplinkLabel(uplink.uplink_kind,uplink.uplink_name):"Not set"}</em></div>}
+    {Array.from({length:Math.min(unknown,12)}).map((_,i)=><div className="usage-port unknown" key={"u"+i}><span className="usage-led unknown"/><span className="usage-rj45"/><small>PORT</small><em>not read</em></div>)}
+   </div>
+   <div className="usage-bay-foot">
+    <span>{portCount?`${physical.length} of ${portCount} ports readable.`:"Only readable ports are shown."}</span>
+    <button type="button" className="usage-link" onClick={onWiring}>Edit wiring</button>
+   </div>
+  </div>
+  <div className="usage-meter"><div className="usage-meter-bar"><i style={{width:Math.max(2,Math.round((rx+tx)/Math.max(1,fleetPeak)*100))+"%"}}/></div><span>{Math.round((rx+tx)/Math.max(1,fleetPeak)*100)}% of the busiest device</span></div>
+ </section>;
+}
+
 // Opt-in traffic totals from the devices' interface counters and per-client Wi-Fi byte counters. View only.
-export default function Usage({role}:{role:Role}){
+export default function Usage({role,devices}:{role:Role;devices:Device[]}){
  const [hours,setHours]=useState(24),[usage,setUsage]=useState<UsageView|null>(null),[clients,setClients]=useState<ClientUsageView|null>(null);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [portSort,setPortSort]=useState<SortState<PortKey>>({key:"total",dir:"desc"});
  const [clientSort,setClientSort]=useState<SortState<ClientKey>>({key:"total",dir:"desc"});
+ const [view,setView]=useState<"cards"|"table">("cards");
  const isAdmin=role==="admin",canView=role==="admin"||role==="operator";
  async function load(h=hours){
   if(!canView){setLoading(false);return}
@@ -146,6 +210,13 @@ export default function Usage({role}:{role:Role}){
  const clientRows=sortRows(clients?.clients??[],clientSort,clientValue,c=>(c.name||"")+"\u0000"+c.mac_hint);
  const portSortBy=(k:PortKey,n:boolean)=>setPortSort(s=>nextSort(s,k,n));
  const clientSortBy=(k:ClientKey,n:boolean)=>setClientSort(s=>nextSort(s,k,n));
+ const deviceMap=new Map(devices.map(d=>[d.id,d]));
+ const grouped=new Map<string,UsageInterface[]>();
+ for(const i of portRows)grouped.set(i.device_id,[...(grouped.get(i.device_id)??[]),i]);
+ const cards=[...grouped.entries()].map(([id,rows])=>({id,rows,device:deviceMap.get(id)})).sort((a,b)=>(a.rows[0]?.device_name??"").localeCompare(b.rows[0]?.device_name??""));
+ const fleetPeak=Math.max(1,...cards.map(c=>c.rows.reduce((s,r)=>s+r.rx_bytes+r.tx_bytes,0)));
+ const openMap=(id:string)=>navigate("/floor-plan?device="+encodeURIComponent(id));
+ const openWiring=(id:string)=>navigate("/devices/"+encodeURIComponent(id));
  return <div className="usage">
   {error&&<div className="error">{error}</div>}
   {notice&&<div className="notice">{notice}</div>}
@@ -161,8 +232,12 @@ export default function Usage({role}:{role:Role}){
    <Chart data={wan} unit={hours<=24?"hour":"day"}/>
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr>
+  <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period. Click a device name to show it on the map.</p></div>
+   <div className="tools" role="group" aria-label="Usage view"><button className={view==="cards"?"primary":"secondary"} aria-pressed={view==="cards"} onClick={()=>setView("cards")}>Cards</button><button className={view==="table"?"primary":"secondary"} aria-pressed={view==="table"} onClick={()=>setView("table")}>Table</button></div></div>
+  {view==="cards"?<div className="usage-devices">
+   {cards.map(c=><DeviceUsageCard key={c.id} rows={c.rows} device={c.device} fleetPeak={fleetPeak} onOpen={()=>openMap(c.id)} onWiring={()=>openWiring(c.id)}/>)}
+   {cards.length===0&&<div className="muted">{loading?"Loading...":"No data."}</div>}
+  </div>:<div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="device" sort={portSort} onSort={portSortBy} numeric={false}/>
    <SortTh label="Port" k="port" sort={portSort} onSort={portSortBy} numeric={false}/>
    <SortTh label="Type" k="type" sort={portSort} onSort={portSortBy} numeric={false}/>
@@ -171,9 +246,9 @@ export default function Usage({role}:{role:Role}){
    <SortTh label="Up" k="up" sort={portSort} onSort={portSortBy} numeric/>
    <SortTh label="Total" k="total" sort={portSort} onSort={portSortBy} numeric/>
   </tr></thead><tbody>
-   {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
+   {portRows.map(i=><tr key={i.device_id+i.name}><td><button type="button" className="usage-link" onClick={()=>openMap(i.device_id)}>{i.device_name}</button></td><td title={i.name}>{i.label||i.name}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
-  </tbody></table></div>
+  </tbody></table></div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="name" sort={clientSort} onSort={clientSortBy} numeric={false}/>

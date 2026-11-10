@@ -220,6 +220,8 @@ func main() {
 	mux.HandleFunc("DELETE /api/devices/{id}", a.deleteDevice)
 	mux.HandleFunc("PATCH /api/devices/{id}", a.updateDeviceRole)
 	mux.HandleFunc("PUT /api/devices/{id}/wifi-absent", a.setWifiAbsent)
+	mux.HandleFunc("GET /api/devices/{id}/wiring", a.getDeviceWiring)
+	mux.HandleFunc("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
 	mux.HandleFunc("POST /api/devices/{id}/enroll", a.enrollDevice)
 	mux.HandleFunc("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	mux.HandleFunc("POST /api/device-bootstrap", a.bootstrapDevice)

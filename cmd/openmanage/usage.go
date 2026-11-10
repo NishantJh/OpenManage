@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"regexp"
@@ -41,6 +42,7 @@ var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("in
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
 		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
 		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
+		`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; echo; `+
 		portClientsScript+`true`)))
 
 // withUsageOutput raises the output limit: the bridge forwarding rows (up to 256 per bridge,
@@ -85,6 +87,63 @@ func counterDelta(last, cur int64) int64 {
 	return cur
 }
 
+// parseWifiLabels turns the appended `network.wireless status` JSON into printable labels,
+// so a usage row for phy0-ap0 reads "HomeWiFi · 5 GHz" instead of the raw interface name.
+func parseWifiLabels(output string) map[string]string {
+	idx := strings.Index(output, "@@wifi")
+	if idx < 0 {
+		return nil
+	}
+	raw := strings.TrimSpace(output[idx+len("@@wifi"):])
+	if raw == "" {
+		return nil
+	}
+	var radios map[string]struct {
+		Config struct {
+			Band   string `json:"band"`
+			Hwmode string `json:"hwmode"`
+		} `json:"config"`
+		Interfaces []struct {
+			Ifname string `json:"ifname"`
+			Config struct {
+				SSID string `json:"ssid"`
+			} `json:"config"`
+		} `json:"interfaces"`
+	}
+	if json.Unmarshal([]byte(raw), &radios) != nil {
+		return nil
+	}
+	labels := map[string]string{}
+	for _, radio := range radios {
+		band := wifiBandLabel(radio.Config.Band, radio.Config.Hwmode)
+		for _, iface := range radio.Interfaces {
+			if !usageIfaceName.MatchString(iface.Ifname) || iface.Config.SSID == "" {
+				continue
+			}
+			label := iface.Config.SSID
+			if band != "" {
+				label += " · " + band
+			}
+			labels[iface.Ifname] = label
+		}
+	}
+	return labels
+}
+
+func wifiBandLabel(band, hwmode string) string {
+	switch band {
+	case "2g", "5g", "6g":
+		return bandName(band)
+	}
+	switch hwmode {
+	case "11a":
+		return "5 GHz"
+	case "11g", "11b":
+		return "2.4 GHz"
+	}
+	return ""
+}
+
 // usageKind labels an interface for display: the WAN device, Wi-Fi, bridge or other port.
 func usageKind(name string, isWAN bool) string {
 	switch {
@@ -99,8 +158,8 @@ func usageKind(name string, isWAN bool) string {
 }
 
 // applyUsage stores one read for a device in one transaction. The first read of an interface
-// only sets its baseline.
-func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters []ifaceCounter, now time.Time) error {
+// only sets its baseline. labels carries human-readable names for Wi-Fi interfaces.
+func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters []ifaceCounter, labels map[string]string, now time.Time) error {
 	hour := now.UTC().Truncate(time.Hour)
 	for _, c := range counters {
 		var lastRX, lastTX int64
@@ -119,10 +178,10 @@ func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters [
 		} else if err != pgx.ErrNoRows {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO usage_counters(device_id,iface,rx_bytes,tx_bytes,read_at,is_wan) VALUES($1,$2,$3,$4,$5,$6)
+		if _, err := tx.Exec(ctx, `INSERT INTO usage_counters(device_id,iface,rx_bytes,tx_bytes,read_at,is_wan,label) VALUES($1,$2,$3,$4,$5,$6,$7)
 			ON CONFLICT (device_id,iface) DO UPDATE SET rx_bytes=EXCLUDED.rx_bytes, tx_bytes=EXCLUDED.tx_bytes,
-				read_at=EXCLUDED.read_at, is_wan=EXCLUDED.is_wan`,
-			deviceID, c.Name, c.RX, c.TX, now, wan != "" && c.Name == wan); err != nil {
+				read_at=EXCLUDED.read_at, is_wan=EXCLUDED.is_wan, label=EXCLUDED.label`,
+			deviceID, c.Name, c.RX, c.TX, now, wan != "" && c.Name == wan, labels[c.Name]); err != nil {
 			return err
 		}
 	}
@@ -192,7 +251,7 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	err = applyUsage(ctx, tx, deviceID, wan, counters, time.Now())
+	err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
 	for name := range conduits {
 		if err == nil && name != wan {
 			err = deleteUsageIface(ctx, tx, deviceID, name)
@@ -222,13 +281,21 @@ type usagePoint struct {
 }
 
 type usageInterface struct {
-	DeviceID   string       `json:"device_id"`
-	DeviceName string       `json:"device_name"`
-	Name       string       `json:"name"`
-	Kind       string       `json:"kind"`
-	RX         int64        `json:"rx_bytes"`
-	TX         int64        `json:"tx_bytes"`
-	Series     []usagePoint `json:"series"`
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	RX         int64  `json:"rx_bytes"`
+	TX         int64  `json:"tx_bytes"`
+	// PortCount is the optional physical port count set on the device page (0 means auto).
+	PortCount int `json:"port_count"`
+	// UplinkKind/Name/Port describe where this device's uplink goes when set on its page.
+	UplinkKind string `json:"uplink_kind"`
+	UplinkName string `json:"uplink_name"`
+	UplinkPort string `json:"uplink_port"`
+	// Label is a human-readable name for the interface, for example "HomeWiFi · 5 GHz".
+	Label  string       `json:"label"`
+	Series []usagePoint `json:"series"`
 	// Clients are the devices last seen behind this wired port (empty for Wi-Fi and the like).
 	Clients []portClientView `json:"clients"`
 }
@@ -259,9 +326,12 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE)
+	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
+			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
 		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
+		LEFT JOIN device_port_counts pc ON pc.device_id=u.device_id
+		LEFT JOIN device_uplinks ul ON ul.device_id=u.device_id
 		WHERE u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'
 		ORDER BY d.name, u.device_id, u.iface, u.hour`, hours)
 	if err != nil {
@@ -274,12 +344,15 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		var id, name, iface string
 		var p usagePoint
 		var isWAN bool
-		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN); err != nil {
+		var portCount int
+		var uplinkKind, uplinkName, uplinkPort, label string
+		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN, &portCount, &uplinkKind, &uplinkName, &uplinkPort, &label); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read usage")
 			return
 		}
 		if cur == nil || cur.DeviceID != id || cur.Name != iface {
-			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN), Series: []usagePoint{}, Clients: []portClientView{}})
+			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN),
+				PortCount: portCount, UplinkKind: uplinkKind, UplinkName: uplinkName, UplinkPort: uplinkPort, Label: label, Series: []usagePoint{}, Clients: []portClientView{}})
 			cur = &out.Interfaces[len(out.Interfaces)-1]
 		}
 		cur.RX += p.RX

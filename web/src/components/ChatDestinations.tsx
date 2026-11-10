@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, Trash2, AlertTriangle, Bot, UserPlus } from "lucide-react";
+import { Plus, Trash2, AlertTriangle, Bell, Bot, MessageCircle, Send, UserPlus } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
 
 type Kind="telegram"|"discord"|"ntfy"|"gotify";
 const KIND_NAME:Record<Kind,string>={telegram:"Telegram",discord:"Discord",ntfy:"ntfy",gotify:"Gotify"};
+const KIND_ICON:Record<Kind,React.ReactNode>={telegram:<Send size={13}/>,discord:<MessageCircle size={13}/>,ntfy:<Bell size={13}/>,gotify:<Bell size={13}/>};
 
 type FoundChat={chat_id:string;type:string;title:string};
 const LAST_CHECKED="2026-11-03";
@@ -145,9 +146,9 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
   {mon&&<label>Send device alerts to<select value={mon.alert_destination_id??""} onChange={e=>void setAlertDest(e.target.value)}><option value="">Nowhere (alerts off)</option>{items.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>{d.label} ({KIND_NAME[d.kind]})</option>)}</select><small className="field-help">One message when a device goes offline or degraded, and one when it recovers. Needs persistent monitoring on. {alertMsg}</small></label>}
   {bot&&<div className={bot.killed?"error":"notice"}><Bot size={14}/><span>{bot.killed?"Bot commands are stopped.":"Bot commands are allowed."} {bot.running_pollers} of {bot.enabled_destinations} enabled destination{bot.enabled_destinations===1?" is":"s are"} polling; {bot.allowed_chats} chat{bot.allowed_chats===1?" is":"s are"} allowed.</span><button className="secondary" disabled={busy==="kill"} onClick={()=>void toggleKill()}>{bot.killed?"Resume bot commands":"Stop all bot commands"}</button></div>}
   {error&&<div className="error">{error}</div>}
-  {loading?<small>Loading...</small>:items.length===0?<div className="notice">No chat destinations yet.</div>:
+  {loading?<small>Loading...</small>:items.length===0?<div className="chat-empty"><Bell size={20}/><b>No notification destinations yet</b><p>Add Telegram, Discord, ntfy or Gotify to receive guest QR codes and device alerts.</p><button className="primary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</button></div>:
    <div className="table-scroll"><table><thead><tr><th>Name</th><th>Service</th><th>Status</th><th>Bot commands</th><th></th></tr></thead><tbody>
-    {items.map(d=><tr key={d.id}><td>{d.label}</td><td>{KIND_NAME[d.kind]}</td><td>{d.disabled?"Turned off":"Ready"}</td>
+    {items.map(d=><tr key={d.id}><td>{d.label}</td><td><span className={"chat-kind kind-"+d.kind}>{KIND_ICON[d.kind]}{KIND_NAME[d.kind]}</span></td><td>{d.disabled?<span className="ui-pill ui-pill-mute">Turned off</span>:<span className="ui-pill ui-pill-ok">Ready</span>}</td>
      <td>{d.kind==="telegram"?<button className="secondary" disabled={busy===d.id} onClick={()=>void toggleCommands(d)}>{d.accept_commands?"Accepting":"Off"}</button>:<span className="muted">Not available</span>}</td>
      <td>{d.kind==="telegram"&&<button className="secondary" disabled={busy===d.id} onClick={()=>setOpenBot(openBot===d.id?"":d.id)}>{openBot===d.id?"Hide chats":"Allowed chats"}</button>} <button className="secondary" disabled={busy===d.id} onClick={()=>void toggle(d)}>{d.disabled?"Turn on":"Turn off"}</button> <button className="secondary" disabled={busy===d.id} onClick={()=>void remove(d)} aria-label={"Delete "+d.label}><Trash2 size={14}/> Delete</button></td></tr>)}
    </tbody></table></div>}
