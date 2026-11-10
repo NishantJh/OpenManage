@@ -282,4 +282,8 @@ func TestPostFlashWiFiCheck(t *testing.T) {
 	if c := postFlashWiFiCheck(before, firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home"}}}}); c.Status != "failed" {
 		t.Fatalf("missing SSID = %+v", c)
 	}
+	off := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio1", Up: false}}}
+	if c := postFlashWiFiCheck(off, off); c.Status != "ok" {
+		t.Fatalf("an already-disabled radio must not fail: %+v", c)
+	}
 }

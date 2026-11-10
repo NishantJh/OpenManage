@@ -293,6 +293,9 @@ func postFlashWiFiCheck(before, after firmwareManifest) upgradeCheck {
 	}
 	var down, missing []string
 	for _, was := range before.Wireless {
+		if !was.Up {
+			continue // a radio that was already off is not expected to come up
+		}
 		radio, ok := now[was.Name]
 		if !ok || !radio.Up {
 			down = append(down, was.Name)
