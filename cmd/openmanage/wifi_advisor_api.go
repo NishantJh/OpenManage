@@ -159,6 +159,7 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 	// undecryptable snapshot, that one rule is skipped rather than failing the advisor.
 	if key, err := encryptionKey(); err == nil {
 		if devices, status, _ := a.loadRoamingDevices(ctx, key); status == 0 {
+			in.Devices = devices
 			in.Radios = advisorRadios(devices, key)
 		}
 	}

@@ -105,7 +105,7 @@ Replaces "room of the connected AP" with "room of the AP that hears the client b
 
 ## Update: roaming advisor (plan.md Section 12, R5)
 
-Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any signed-in role) computes suggestions from three stored sources: the hourly signal summaries, the roaming history (`wifi_client_events`) and the latest config snapshots (channel numbers only, decrypted in memory).
+Read-only advice; computing suggestions never contacts or changes a device. `GET /api/wifi/advisor` (any signed-in role) computes suggestions from three stored sources: the hourly signal summaries, the roaming history (`wifi_client_events`) and the latest config snapshots (channel numbers only, decrypted in memory). A separate admin-only `GET /api/wifi/advisor/radio-plan` builds the combined radio plan from those same snapshots; it also writes nothing.
 
 **Hourly summaries.** Migration 036 adds `wifi_signal_hourly`: one row per tracked client (keyed hash, no MAC), AP and UTC hour with sample count, associated-sample count, exact min and max, and a 61-bucket histogram (2 dB buckets, -120..0 dBm). Each poll that stores a signal (`applySignalPoll`) adds one sample in the same transaction, only for clients already in `wifi_clients`. The median is read from the histogram (middle of its bucket, at most 1 dB off, clamped to min and max), so a row has constant size at any poll rate and hours merge by adding counts. Rows older than 30 days are deleted with the roaming history in `pruneWifiClients`; clearing client data removes them by foreign key. Rolling back the app loses only this evidence.
 
@@ -118,7 +118,9 @@ Read-only; it never contacts or changes a device. `GET /api/wifi/advisor` (any s
 
 - Device type (R5 gap): `wifi_client_types.go` guesses phone, tablet, laptop, TV/streamer, smart home or other from the device's label, else its DHCP hostname (word list, nothing stored, no vendor lookup; renaming fixes a guess). The report adds `types`: per type the device count, roams, back-and-forth roams and "clinging" hours (same test as sticky clients) out of connected hours. A note `type_sticky` is raised for a type with 2+ devices and 10+ connected hours that clings in 25% or more of them and at least twice as often as all other types together (setting: 802.11k/v, usteer; never a forced disconnect). The Wi-Fi page shows the table under "Roaming by device type".
 
-Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Setting suggestions only describe the setting; the Wi-Fi page points to the settings preview (the roaming profile, PR #196, is not on main yet). Physical suggestions have no controls.
+Each suggestion lists its time range, affected client count with up to 10 masked hints (keyed ID, label, masked MAC) and the signal figures. Physical suggestions have no controls. Setting suggestions are applied by the one "Apply all suggestions" action described next.
+
+**Apply all.** Admin-only. The preview combines one roaming-profile run per SSID (802.11r/k/v, where the installed package supports them) with a radio plan from the latest snapshots: transmit power drops 3 dB on the AP named by a sticky-client or overlap suggestion, clamped at 6 dBm, and a radio on automatic power is skipped because there is no known value to lower. For a channel clash the later AP moves to the lowest allowed channel whose whole width (from `htmode`) is free of every other fleet radio in that band; DFS and weather-radar channels are not chosen. A value the field validator rejects, a missing snapshot or a band with no free channel is listed as skipped with its reason. Apply runs the roaming runs and then one settings batch per device, APs before the router, sequentially and stops at the first failure. Each roaming run and each batch keeps its own backup and undo.
 
 ## Update: room stays (plan.md Section 12, R4)
 

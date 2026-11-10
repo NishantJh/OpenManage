@@ -102,9 +102,9 @@ Open:
 - [ ] Real-AP validation of R1-R9 (hostapd `get_clients`, usteer, real roam, R4 with real HA).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert. (2026-11-08 AX23 run: planner correct; nothing applied yet.)
 - [ ] R1b for apk (25.x).
-- [ ] R5 advisor: "Fix automatically" button next to "Open settings". Preview first, 60 s rollback, never disconnect clients without opt-in, SSIDs and passphrases never change. Not built; independent review when built.
+- [x] R5 advisor: one "Apply all suggestions" action. Preview combines the roaming profile for every SSID, a 3 dB transmit-power reduction on the APs the advisor flags (never below 6 dBm) and a free width-aware channel for a clash (DFS and weather channels avoided). One confirmation, then sequential apply, APs before router, stopping at the first failure; each device keeps its own backup and undo. Built 2026-11-10; demo and unit tests pass, real-AP validation is the item above.
 
-Not built: Zigbee presence hints (R7); usteer thresholds and TX power suggestions (R8).
+Not built: Zigbee presence hints (R7); usteer threshold changes.
 
 Rules: usteer and wpad installs are explicit per-device operations; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 

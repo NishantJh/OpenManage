@@ -84,6 +84,7 @@ type advisorRoam struct {
 
 type advisorRadio struct {
 	DeviceID   string
+	Radio      string
 	Band       string
 	Channel    int
 	CapturedAt time.Time
@@ -93,6 +94,7 @@ type advisorInput struct {
 	Hours       []advisorHour
 	Roams       []advisorRoam
 	Radios      []advisorRadio
+	Devices     []roamingDevice // latest stored snapshots, for the combined apply plan
 	DeviceNames map[string]string
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
 	ClientTypes map[string]string // client ID -> device type (see classifyClientType); missing means unknown
@@ -130,7 +132,14 @@ type advisorSuggestion struct {
 	Evidence advisorEvidence `json:"evidence"`
 
 	clientIDs []string
+	// deviceIDs and the radio pair are filled by the rules for the combined apply plan; they
+	// are never serialised, so a client cannot pick a different target.
+	deviceIDs []string
+	radioPair *advisorRadioPair
 }
+
+// advisorRadioPair is the two radios a channel-clash suggestion is about.
+type advisorRadioPair struct{ A, B advisorRadio }
 
 type advisorReport struct {
 	GeneratedAt time.Time           `json:"generated_at"`
@@ -378,6 +387,8 @@ func stickyClients(in advisorInput, idx advisorIndex) []advisorSuggestion {
 				in.name(dev), in.name(topOther), advisorStickyMarginDB),
 			Setting: fmt.Sprintf("Turn on 802.11v (BSS transition) on all access points, and usteer steering where it is installed. Or lower the transmit power slightly on %s so it lets go of far-away devices sooner.", in.name(dev)),
 			Devices: in.names(dev, topOther),
+			// Only the AP clients cling to is too loud; the stronger one must keep its power.
+			deviceIDs: []string{dev},
 		}
 		n := float64(g.hours)
 		setEvidence(&s, timeSpan{g.span.from, g.span.to.Add(time.Hour)}, g.clients,
@@ -507,8 +518,9 @@ func apOverlap(in advisorInput, idx advisorIndex) []advisorSuggestion {
 			Title: fmt.Sprintf("%s and %s cover the same space", in.name(p.a), in.name(p.b)),
 			Detail: fmt.Sprintf("Both hear the same devices strongly (above %.0f dBm, within %.0f dB of each other) in %d of %d shared hours. Some overlap is needed for roaming; this much usually means one access point is not needed here or is too loud.",
 				advisorOverlapStrongDBM, advisorOverlapSpreadDB, a.heavy, a.shared),
-			Setting: fmt.Sprintf("Lower the transmit power on %s or %s a little (for example by 3 dB), or move one of them.", in.name(p.a), in.name(p.b)),
-			Devices: in.names(p.a, p.b),
+			Setting:   fmt.Sprintf("Lower the transmit power on %s or %s a little (for example by 3 dB), or move one of them.", in.name(p.a), in.name(p.b)),
+			Devices:   in.names(p.a, p.b),
+			deviceIDs: []string{p.a, p.b},
 		}
 		n := float64(a.heavy)
 		setEvidence(&s, timeSpan{a.span.from, a.span.to.Add(time.Hour)}, a.clients,
@@ -686,8 +698,10 @@ func channelClashes(in advisorInput, idx advisorIndex) []advisorSuggestion {
 				Title: fmt.Sprintf("%s and %s share %s on %s", in.name(a.DeviceID), in.name(b.DeviceID), what, bandName(a.Band)),
 				Detail: fmt.Sprintf("%s uses channel %d and %s uses channel %d. Access points that can hear each other on one channel share its airtime, which slows both.",
 					in.name(a.DeviceID), a.Channel, in.name(b.DeviceID), b.Channel),
-				Setting: channelAdvice(a.Band),
-				Devices: in.names(a.DeviceID, b.DeviceID),
+				Setting:   channelAdvice(a.Band),
+				Devices:   in.names(a.DeviceID, b.DeviceID),
+				deviceIDs: []string{a.DeviceID, b.DeviceID},
+				radioPair: &advisorRadioPair{A: a, B: b},
 			}
 			from, to := a.CapturedAt, b.CapturedAt
 			if to.Before(from) {
@@ -740,7 +754,7 @@ func advisorRadios(devices []roamingDevice, key []byte) []advisorRadio {
 				continue
 			}
 			seen[k] = true
-			out = append(out, advisorRadio{DeviceID: d.ID, Band: m.Band, Channel: ch, CapturedAt: d.CapturedAt})
+			out = append(out, advisorRadio{DeviceID: d.ID, Radio: d.Cfg["wireless."+m.Section+".device"], Band: m.Band, Channel: ch, CapturedAt: d.CapturedAt})
 		}
 	}
 	return out

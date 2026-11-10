@@ -578,6 +578,14 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .advisor-preview{margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2)}
 .advisor-preview ul{margin:6px 0;padding-left:18px;font-size:12px}
 .advisor-preview .check{margin:8px 0}
+.advisor-preview h4,.advisor-results h4{margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.advisor-results{margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2)}
+.advisor-results ul{margin:6px 0;padding-left:18px;font-size:12px}
+.advisor-results li{display:flex;align-items:center;gap:5px;margin:4px 0}
+.advisor-results li.applied b{color:var(--ok)}
+.advisor-results li.failed b{color:var(--bad)}
+.advisor-results li.failed svg{color:var(--bad)}
+.advisor-results li.applied svg{color:var(--ok)}
 /* Child info bubbles stay inset from the card edge and use a stronger tint. */
 .notice{background:var(--primary-a0100);border-color:var(--primary-a0250);color:var(--text-2)}
 .table-card > .notice,.table-card > .error,.audit-section > .notice,.audit-section > .error{margin-left:14px;margin-right:14px}
