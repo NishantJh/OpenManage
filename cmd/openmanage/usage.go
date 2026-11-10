@@ -357,9 +357,10 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
-			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(c.label, '')
+			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(NULLIF(pl.label, ''), c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
 		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
+		LEFT JOIN device_port_labels pl ON pl.device_id=u.device_id AND pl.port=u.iface
 		LEFT JOIN device_port_counts pc ON pc.device_id=u.device_id
 		LEFT JOIN device_uplinks ul ON ul.device_id=u.device_id
 		WHERE u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'

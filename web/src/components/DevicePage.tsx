@@ -30,6 +30,7 @@ type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devi
 export default function DevicePage({device,loading,tab,role,devices,savedSettings,healthBusy,onHealthCheck,onEnroll,onRemove,onReviewChanges,onSetWifiAbsent,onChanged}:Props){
  const [clients,setClients]=useState<WifiClient[]>([]);
  const [checks,setChecks]=useState<MonitoringCheck[]>([]);
+ const [portsRefresh,setPortsRefresh]=useState(0);
  const [confirmRemove,setConfirmRemove]=useState(false);
  useEffect(()=>{
   if(!device)return;
@@ -109,8 +110,8 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
 
    {canWrite&&<MaintenanceCard device={device}/>}
-   {(role==="admin"||role==="operator")&&<DevicePortsCard device={device} role={role}/>}
-   {role==="admin"&&<DeviceWiringCard device={device}/>}
+   {(role==="admin"||role==="operator")&&<DevicePortsCard device={device} role={role} refreshKey={portsRefresh}/>}
+   {role==="admin"&&<DeviceWiringCard device={device} onSaved={()=>setPortsRefresh(n=>n+1)}/>}
    {device.has_key?<div className="ui-device-links">
     {tabs.filter(t=>t.key!=="overview").map(t=><a key={t.key} className="ui-device-link" href={deviceTabPath(device.id,t.key)} onClick={go(deviceTabPath(device.id,t.key))}><span className="ui-tile ui-tile-blue">{t.icon}</span><div><b>{t.label}</b><small>{t.key==="settings"?"View and change this device's settings.":t.key==="backups"?"Back up and restore its configuration.":"See its software and plan an update."}</small></div><ChevronRight size={16}/></a>)}
    </div>:<Card icon={<CircleCheck size={16}/>} tone="green" title="Connect this device to manage it" subtitle="Once connected you can see its settings, back it up and update it."><Button variant="primary" icon={<KeyRound size={16}/>} onClick={()=>onEnroll(device)}>Connect device</Button></Card>}

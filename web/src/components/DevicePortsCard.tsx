@@ -9,7 +9,7 @@ import { Button, Card, EmptyState } from "./ui";
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
 // edit here appears there too. Port notes are display metadata; nothing is sent to the device.
-export default function DevicePortsCard({ device, role }: { device: Device; role: Role }) {
+export default function DevicePortsCard({ device, role, refreshKey = 0 }: { device: Device; role: Role; refreshKey?: number }) {
   const [rows, setRows] = useState<UsageInterface[]>([]);
   const [enabled, setEnabled] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -32,7 +32,7 @@ export default function DevicePortsCard({ device, role }: { device: Device; role
       .catch(e => { if (live) setError(e instanceof Error ? e.message : "Could not read the device's ports") })
       .finally(() => { if (live) setLoaded(true) });
     return () => { live = false };
-  }, [device.id]);
+  }, [device.id, refreshKey]);
 
   function beginEdit(row: UsageInterface) {
     setEditing(row); setText(row.label ?? ""); setError(""); setNotice("");

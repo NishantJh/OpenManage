@@ -40,9 +40,9 @@ export function PortTile({ row, localPort, uplink, uplinkName, uplinkSub, onEdit
   const number = row.kind === "wan" ? portNumber(localPort || row.name) : row.kind === "port" ? portNumber(row.name) : undefined;
   const name = uplink ? (uplinkName || friendlyIface(row)) : wifi ? parts!.band : row.kind === "wan" && localPort ? localPort : friendlyIface(row);
   const sub = uplink ? (uplinkSub || "not seen") : wifi || row.clients?.length ? clientsText(row) : bytesText(row.rx_bytes + row.tx_bytes);
-  const label = uplink ? "UPLINK" : wifi ? parts!.ssid : row.kind === "wan" ? "WAN" : "PORT";
+  const label = uplink ? "UPLINK" : row.kind === "wan" ? "WAN" : wifi ? (row.label ? parts!.ssid : "") : "";
   const title = [row.name, row.label].filter(Boolean).join(" · ");
-  const className = "usage-port" + (row.kind === "wan" ? " wan" : "") + (wifi ? " wifi" : "") + (uplink ? " uplink" : "") + (live ? "" : " idle") + (onEdit ? " editable" : "");
+  const className = "usage-port" + (row.kind === "wan" ? " wan" : "") + (wifi ? " wifi" : "") + (uplink ? " uplink" : "") + (live ? "" : " idle") + (onEdit ? " editable" : "") + (label ? "" : " no-label");
   return <div className={className} title={onEdit ? `Edit the note for ${row.name}` : title}
     {...(onEdit ? {
       role: "button", tabIndex: 0, "aria-label": `Edit the note for ${row.name}`,
@@ -52,7 +52,7 @@ export function PortTile({ row, localPort, uplink, uplinkName, uplinkSub, onEdit
     <span className={"usage-led " + (live ? "on" : "idle")} />
     {number && <span className="usage-port-no" aria-hidden="true">{number}</span>}
     {wifi ? <Wifi size={18} /> : row.kind === "wan" ? <Cable size={18} /> : <EthernetPort size={18} />}
-    <small>{label}</small>
+    {label && <small>{label}</small>}
     <em>{name}</em>
     <span className="usage-port-sub">{sub}</span>
   </div>;
@@ -137,10 +137,9 @@ export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEdit
         localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
         onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} />)}
       {uplink}
-      {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown" key={"u" + i}>
+      {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown no-label" key={"u" + i}>
         <span className="usage-led unknown" />
         <EthernetPort size={18} />
-        <small>PORT</small>
         <em>not read</em>
       </div>)}
     </div>}
