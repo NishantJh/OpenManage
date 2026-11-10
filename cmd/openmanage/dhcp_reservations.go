@@ -54,6 +54,11 @@ type dhcpReservationRequest struct {
 	FromIP                  string   `json:"from_ip"`
 	IP                      string   `json:"ip"`
 	AcknowledgeClientImpact bool     `json:"acknowledge_client_impact"`
+	// Interface, PoolStart and PoolLimit are used only by op "pool": set the interface's DHCP
+	// pool to start/limit (offsets from the network address).
+	Interface string `json:"interface"`
+	PoolStart int    `json:"pool_start"`
+	PoolLimit int    `json:"pool_limit"`
 	// AcknowledgeDuplicateName lets a name that another reservation already uses through.
 	AcknowledgeDuplicateName bool `json:"acknowledge_duplicate_name"`
 }
@@ -111,9 +116,14 @@ func normalizeReservationMACs(raw []string) ([]string, string) {
 func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationRequest, string) {
 	in.Name = strings.TrimSpace(in.Name)
 	switch in.Op {
+	case reservationOpPool:
+		if !uciSectionIDPattern.MatchString(in.Interface) || in.PoolStart < 1 || in.PoolStart > 65535 || in.PoolLimit < autoPoolMinSize || in.PoolLimit > 65535 {
+			return in, "a pool change needs an interface, a start of at least 1 and at least 16 addresses"
+		}
+		return in, ""
 	case reservationOpAdd, reservationOpEdit, reservationOpRemove:
 	default:
-		return in, "op must be add, edit or remove"
+		return in, "op must be add, edit, remove or pool"
 	}
 	if in.Name != "" && !leaseNamePattern.MatchString(in.Name) {
 		return in, "the name must be a plain hostname (letters, digits, dot, hyphen, underscore; up to 60 characters)"

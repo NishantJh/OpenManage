@@ -253,8 +253,19 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 	if herr == nil {
 		cfg, herr = exportDeviceConfig(session)
 	}
+	var pools []dhcpPoolSection
+	if herr == nil && req.Op == reservationOpPool {
+		var perr error
+		if pools, perr = readDHCPPools(session); perr != nil {
+			herr = perr
+		}
+	}
 	session.Close()
 	if herr != nil {
+		if req.Op == reservationOpPool {
+			writeError(w, http.StatusBadGateway, "could not read the current DHCP pool settings from the device")
+			return
+		}
 		writeError(w, http.StatusBadGateway, "could not read the current reservations from the device")
 		return
 	}
@@ -275,7 +286,17 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 	if o, ok := a.ipamObs.get(deviceID); ok {
 		obs = &o
 	}
-	plan, perr := planReservation(req, hosts, ipamSubnets(cfg), obs, newSection, a.ipamObs.others(deviceID)...)
+	var plan reservationPlan
+	var perr *reservationPlanError
+	if req.Op == reservationOpPool {
+		var msg string
+		plan, msg = planPoolSet(cfg, pools, req.Interface, req.PoolStart, req.PoolLimit, obs)
+		if msg != "" {
+			perr = &reservationPlanError{Status: http.StatusUnprocessableEntity, Message: msg}
+		}
+	} else {
+		plan, perr = planReservation(req, hosts, ipamSubnets(cfg), obs, newSection, a.ipamObs.others(deviceID)...)
+	}
 	if perr != nil {
 		if perr.Code != "" {
 			writeJSON(w, perr.Status, map[string]any{"error": perr.Message, "code": perr.Code})

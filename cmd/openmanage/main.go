@@ -325,6 +325,7 @@ func main() {
 	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
+	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
 	mux.HandleFunc("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
 	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
 	mux.HandleFunc("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
