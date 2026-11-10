@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -18,15 +19,40 @@ func (a *app) firmwarePlanForDevice(ctx context.Context, serverURL, deviceID str
 	if err != nil {
 		return plan, err
 	}
-	if set.Current == nil {
-		return plan, nil
+	if set.Current != nil {
+		plan.DesiredSources, err = a.resolveDesiredPackageSources(ctx, set.Current.Sources, &plan)
+		if err != nil {
+			return plan, err
+		}
+		applyDesiredPackageSet(&plan, *set.Current)
 	}
-	plan.DesiredSources, err = a.resolveDesiredPackageSources(ctx, set.Current.Sources, &plan)
-	if err != nil {
-		return plan, err
-	}
-	applyDesiredPackageSet(&plan, *set.Current)
+	a.addGuestKeepWarning(ctx, deviceID, manifest, &plan)
 	return plan, nil
+}
+
+// addGuestKeepWarning warns when an enabled guest network's key file is not in the
+// sysupgrade keep list, because a flash would then drop every guest pass.
+func (a *app) addGuestKeepWarning(ctx context.Context, deviceID string, manifest firmwareManifest, plan *firmwarePlan) {
+	cfg, _, found, err := a.latestSnapshotConfig(ctx, deviceID)
+	if err != nil || !found {
+		return
+	}
+	plan.Warnings = append(plan.Warnings, guestKeepWarnings(cfg, manifest.KeepList)...)
+}
+
+func guestKeepWarnings(cfg uciConfig, keep []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, n := range guestPassNetworks(cfg) {
+		if !n.Enabled || n.File == "" || seen[n.File] {
+			continue
+		}
+		seen[n.File] = true
+		if !slices.Contains(keep, n.File) {
+			out = append(out, "Guest Wi-Fi key file "+n.File+" is not in the sysupgrade keep list, so guest passes would be lost after the upgrade.")
+		}
+	}
+	return out
 }
 
 // Resolve latest-tracked sources once, at plan creation, and persist the selected id/version
