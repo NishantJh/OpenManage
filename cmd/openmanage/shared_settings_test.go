@@ -103,6 +103,34 @@ func TestPlanSharedDevice(t *testing.T) {
 	}
 }
 
+func TestWifiSharedKeyAnd80211wPlan(t *testing.T) {
+	key := wifiSharedKeyFor("Home Wi-Fi", "5g", "ieee80211w")
+	wk, ok := parseWifiSharedKey(key)
+	if !ok || wk.SSID != "Home Wi-Fi" || wk.Band != "5g" || wk.Option != "ieee80211w" {
+		t.Fatalf("parsed %+v ok=%v", wk, ok)
+	}
+	if _, ok := parseWifiSharedKey("wifi:bad:9g:ieee80211w"); ok {
+		t.Fatal("invalid band must be rejected")
+	}
+	if !sharedKeyAllowed(key) {
+		t.Fatal("wifi key must be shareable")
+	}
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+		"wireless.default_radio0.ieee80211w": "0",
+	}
+	profile := []sharedSetting{{Key: key, ScopeKind: scopeAll, Value: "1"}}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}, cfg, profile)
+	if e.Status != entryReady || len(e.Items) != 1 {
+		t.Fatalf("entry = %+v", e)
+	}
+	if e.Items[0].Setting != "wireless.default_radio0.ieee80211w" || e.Items[0].Before == nil || *e.Items[0].Before != "0" || e.Items[0].After == nil || *e.Items[0].After != "1" {
+		t.Fatalf("item = %+v", e.Items[0])
+	}
+}
+
 func TestPlanSharedDrift(t *testing.T) {
 	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}

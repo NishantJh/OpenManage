@@ -28,10 +28,10 @@ func TestSharedPreviewStoresPlanAndApplyClaimsOnce(t *testing.T) {
 	if run.Summary != "1 device changes, 0 already match" {
 		t.Errorf("summary = %q", run.Summary)
 	}
-	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != 0 {
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != 0 {
 		t.Fatalf("claim = %d", status)
 	}
-	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != http.StatusConflict {
 		t.Errorf("second claim = %d, want 409", status)
 	}
 	var audits int
@@ -70,7 +70,7 @@ func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
 	if run.Entries[0].DeviceName != "ap-down" {
 		t.Errorf("access points must come before the router: %+v", run.Entries)
 	}
-	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != http.StatusConflict {
 		t.Errorf("claim with an unreadable device = %d, want 409", status)
 	}
 }
@@ -93,7 +93,7 @@ func TestSharedApplyBlockedWhileUndoPreparing(t *testing.T) {
 	if _, err := a.newSharedRun(ctx, "undo", "preparing", userID, &src); err != nil {
 		t.Fatal(err)
 	}
-	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID); status != http.StatusConflict {
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != http.StatusConflict {
 		t.Errorf("claim while an undo is preparing = %d, want 409", status)
 	}
 }

@@ -38,6 +38,18 @@ type sharedRun struct {
 	Undone      bool           `json:"undone"`
 	CanUndo     bool           `json:"can_undo"`
 	UndoBlocked string         `json:"undo_blocked_reason,omitempty"`
+	Disruptive  bool           `json:"disruptive"`
+}
+
+func (r sharedRun) hasWifiChanges() bool {
+	for _, e := range r.Entries {
+		for _, it := range e.Items {
+			if strings.HasPrefix(it.Setting, "wireless.") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const sharedRunColumns = `id, kind, status, source_run_id, entries, warnings, detail, created_at, started_at, finished_at`
@@ -55,6 +67,7 @@ func scanSharedRun(row pgx.Row, r *sharedRun) error {
 		return err
 	}
 	r.Summary = sharedSummary(r.Entries)
+	r.Disruptive = r.hasWifiChanges()
 	return nil
 }
 
@@ -404,8 +417,17 @@ func (a *app) applySharedSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid shared settings request")
 		return
 	}
+	var in struct {
+		AcknowledgeDisruption bool `json:"acknowledge_disruption"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid shared settings request")
+			return
+		}
+	}
 	user := r.Context().Value(userContextKey).(authUser)
-	run, status, msg := a.claimSharedRun(r.Context(), runID, user.ID)
+	run, status, msg := a.claimSharedRun(r.Context(), runID, user.ID, in.AcknowledgeDisruption)
 	if status != 0 {
 		writeError(w, status, msg)
 		return
@@ -414,7 +436,7 @@ func (a *app) applySharedSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, run)
 }
 
-func (a *app) claimSharedRun(ctx context.Context, runID int64, userID string) (sharedRun, int, string) {
+func (a *app) claimSharedRun(ctx context.Context, runID int64, userID string, acknowledgeDisruption bool) (sharedRun, int, string) {
 	var run sharedRun
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -459,6 +481,14 @@ func (a *app) claimSharedRun(ctx context.Context, runID int64, userID string) (s
 	}
 	if live != len(ids) {
 		return run, http.StatusConflict, "a per-device preview has expired; preview again"
+	}
+	if run.Disruptive && !acknowledgeDisruption {
+		return run, http.StatusBadRequest, "this Wi-Fi change restarts the radios and disconnects clients; tick the confirmation box"
+	}
+	if acknowledgeDisruption && len(ids) > 0 {
+		if _, err = tx.Exec(ctx, `UPDATE config_changes SET disruption_acknowledged=TRUE WHERE id=ANY($1)`, ids); err != nil {
+			return run, http.StatusInternalServerError, "could not start the shared settings run"
+		}
 	}
 	if err = insertAuditEvent(ctx, tx, userID, "shared_settings.apply", "shared_settings", "",
 		map[string]any{"run_id": run.ID, "phase": "started", "devices": run.deviceIDs()}); err != nil {

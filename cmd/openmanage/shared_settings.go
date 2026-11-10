@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"sort"
@@ -47,6 +48,51 @@ type sharedKeyInfo struct {
 	Label string `json:"label"`
 	Kind  string `json:"kind"`
 	Help  string `json:"help"`
+}
+
+type wifiSharedNetwork struct {
+	Key         string   `json:"key"`
+	SSID        string   `json:"ssid"`
+	Band        string   `json:"band"`
+	DeviceNames []string `json:"device_names"`
+}
+
+// wifiNetworkIdentities lists the SSID and band of every access-point interface in a
+// configuration. The identity is stable across devices; the section name is not.
+func wifiNetworkIdentities(cfg uciConfig) []wifiSharedNetwork {
+	seen := map[string]*wifiSharedNetwork{}
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+			continue
+		}
+		if mode := cfg[path+".mode"]; mode != "" && mode != "ap" {
+			continue
+		}
+		ssid := cfg[path+".ssid"]
+		if ssid == "" {
+			continue
+		}
+		band := radioBand(cfg, "wireless."+cfg[path+".device"])
+		key := wifiSharedKeyFor(ssid, band, "ieee80211w")
+		if _, ok := parseWifiSharedKey(key); !ok {
+			continue
+		}
+		if seen[key] == nil {
+			seen[key] = &wifiSharedNetwork{Key: key, SSID: ssid, Band: band}
+		}
+	}
+	out := make([]wifiSharedNetwork, 0, len(seen))
+	for _, n := range seen {
+		out = append(out, *n)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].SSID != out[j].SSID {
+			return out[i].SSID < out[j].SSID
+		}
+		return out[i].Band < out[j].Band
+	})
+	return out
 }
 
 type sharedDriftItem struct {
@@ -127,6 +173,55 @@ func (a *app) sharedSettingsDrift(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"devices": out})
 }
 
+// listWifiSharedSettings serves GET /api/shared-settings/wifi: the networks that can carry
+// a Wi-Fi shared key and the Wi-Fi entries already in the profile.
+func (a *app) listWifiSharedSettings(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	profile, err := a.loadSharedProfile(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load shared settings")
+		return
+	}
+	devices, err := a.loadSharedDevices(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return
+	}
+	byKey := map[string]*wifiSharedNetwork{}
+	for _, d := range devices {
+		cfg, _, found, err := a.latestSnapshotConfig(r.Context(), d.ID)
+		if err != nil || !found {
+			continue
+		}
+		for _, n := range wifiNetworkIdentities(cfg) {
+			if byKey[n.Key] == nil {
+				byKey[n.Key] = &wifiSharedNetwork{Key: n.Key, SSID: n.SSID, Band: n.Band}
+			}
+			byKey[n.Key].DeviceNames = append(byKey[n.Key].DeviceNames, d.Name)
+		}
+	}
+	networks := make([]wifiSharedNetwork, 0, len(byKey))
+	for _, n := range byKey {
+		sort.Strings(n.DeviceNames)
+		networks = append(networks, *n)
+	}
+	sort.Slice(networks, func(i, j int) bool {
+		if networks[i].SSID != networks[j].SSID {
+			return networks[i].SSID < networks[j].SSID
+		}
+		return networks[i].Band < networks[j].Band
+	})
+	entries := []sharedSetting{}
+	for _, s := range profile {
+		if _, ok := parseWifiSharedKey(s.Key); ok {
+			entries = append(entries, s)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"networks": networks, "entries": entries})
+}
+
 type sharedAdoptRequest struct {
 	DeviceID string `json:"device_id"`
 	Key      string `json:"key"`
@@ -197,7 +292,35 @@ func sharedKeyAllowed(key string) bool {
 			return true
 		}
 	}
-	return false
+	_, ok := parseWifiSharedKey(key)
+	return ok
+}
+
+// Wi-Fi keys are addressed by the stable network identity (SSID plus band), not by a
+// device-specific UCI section. Each device maps the key to its own wifi-iface sections.
+type wifiSharedKey struct {
+	SSID   string
+	Band   string
+	Option string
+}
+
+func wifiSharedKeyFor(ssid, band, option string) string {
+	return "wifi:" + base64.RawURLEncoding.EncodeToString([]byte(ssid)) + ":" + band + ":" + option
+}
+
+func parseWifiSharedKey(key string) (wifiSharedKey, bool) {
+	parts := strings.Split(key, ":")
+	if len(parts) != 4 || parts[0] != "wifi" || (parts[2] != "2g" && parts[2] != "5g" && parts[2] != "6g") {
+		return wifiSharedKey{}, false
+	}
+	ssid, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || len(ssid) == 0 || len(ssid) > 32 {
+		return wifiSharedKey{}, false
+	}
+	if parts[3] != "ieee80211w" {
+		return wifiSharedKey{}, false
+	}
+	return wifiSharedKey{SSID: string(ssid), Band: parts[2], Option: parts[3]}, true
 }
 
 // validateSharedSetting checks a profile entry against the allowed keys, the field's own
@@ -205,6 +328,12 @@ func sharedKeyAllowed(key string) bool {
 func validateSharedSetting(s sharedSetting) string {
 	if !sharedKeyAllowed(s.Key) {
 		return "this setting cannot be shared"
+	}
+	if _, ok := parseWifiSharedKey(s.Key); ok {
+		if s.Value != "0" && s.Value != "1" && s.Value != "2" {
+			return "management frame protection must be 0, 1 or 2"
+		}
+		return validateSharedScope(s.ScopeKind, s.ScopeRef)
 	}
 	f, ok := settingsField(s.Key)
 	if !ok {
@@ -316,6 +445,52 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 			item.Before = strPtr(cur)
 		}
 		e.Items = append(e.Items, item)
+	}
+	wifiKeys := map[string]wifiSharedKey{}
+	for _, s := range profile {
+		if wk, ok := parseWifiSharedKey(s.Key); ok {
+			if _, found := resolveShared(profile, s.Key, d.Role, d.ID); found {
+				wifiKeys[s.Key] = wk
+			}
+		}
+	}
+	keys := make([]string, 0, len(wifiKeys))
+	for k := range wifiKeys {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		wk := wifiKeys[key]
+		want, _ := resolveShared(profile, key, d.Role, d.ID)
+		resolved++
+		matched := 0
+		for _, sec := range apSectionsFor(cfg, wk.SSID) {
+			if sec.Band != wk.Band {
+				continue
+			}
+			matched++
+			if sec.Disabled {
+				skipped = append(skipped, "The network is turned off on one radio, so it is left unchanged.")
+				continue
+			}
+			f, ok := settingsField("wireless." + sec.Name + ".ieee80211w")
+			if !ok {
+				skipped = append(skipped, "Management frame protection is not available for "+wk.SSID+".")
+				continue
+			}
+			cur, present := readSettingFromConfig(cfg, f)
+			if (!present && want == "0") || (present && cur == want) {
+				continue
+			}
+			item := sharedItem{Setting: "wireless." + sec.Name + ".ieee80211w", Label: wk.SSID + " (" + wk.Band + ") management frame protection", After: strPtr(want)}
+			if present {
+				item.Before = strPtr(cur)
+			}
+			e.Items = append(e.Items, item)
+		}
+		if matched == 0 {
+			skipped = append(skipped, "This device does not offer "+wk.SSID+" on "+wk.Band+".")
+		}
 	}
 	switch {
 	case len(e.Items) > 0:
