@@ -255,8 +255,15 @@ func (a *app) deleteSharedWifi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var remaining bool
-	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM shared_settings WHERE key=$1)`, in.Key).Scan(&remaining); err == nil && !remaining {
-		_, err = tx.Exec(r.Context(), `DELETE FROM shared_wifi_secrets WHERE profile_key=$1`, in.Key)
+	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM shared_settings WHERE key=$1)`, in.Key).Scan(&remaining); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the shared Wi-Fi network")
+		return
+	}
+	if !remaining {
+		if _, err = tx.Exec(r.Context(), `DELETE FROM shared_wifi_secrets WHERE profile_key=$1`, in.Key); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not remove the shared Wi-Fi network")
+			return
+		}
 	}
 	_ = insertAuditEvent(r.Context(), tx, user.ID, "shared_settings.wifi_network.remove", "shared_settings", in.Key,
 		map[string]any{"scope_kind": in.ScopeKind, "scope_ref": in.ScopeRef})
