@@ -67,8 +67,34 @@ func TestBuildVLANPathPreviewBlockers(t *testing.T) {
 	noVLAN1[1].Cfg = uciConfig{"network.br": "device", "network.br.name": "br-lan", "network.br.type": "bridge", "network.br.ports": "lan1"}
 	noVLAN1[1].Net = parseNetworkConfig(noVLAN1[1].Cfg)
 	noVLAN1[1].Obs = parseVLANObservation("release 24.10.0\nkind br-lan bridge\nlink br-lan up 0\nkind lan1 ethernet\nlink lan1 up 1000\nkind eth0 conduit\nlink eth0 up 1000\nneigh 192.168.1.1 aa:bb:cc:00:00:01\nbrport br-lan lan1 1\nfdb br-lan AA:BB:CC:00:00:01 01 00\n")
-	if test, _, msg := buildVLANPathPreview(noVLAN1, 20, "", time.Now()); msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "ap_vlan1") {
-		t.Fatalf("missing VLAN 1: %#v %q", test, msg)
+	// A bridge with no VLAN 1 section is no longer a blocker: the test adds a temporary one.
+	test, plan, msg := buildVLANPathPreview(noVLAN1, 20, "", time.Now())
+	if msg != "" || test.Status != "previewed" || plan.AP.VLAN1Ports != "lan1:u*" || plan.Router.VLAN1Ports != "" {
+		t.Fatalf("missing VLAN 1: %#v %#v %q", test, plan, msg)
+	}
+	var sawVLAN1 bool
+	for _, c := range test.APChanges {
+		if strings.HasPrefix(c.Path, "network."+vlanPathVLAN1Section) {
+			sawVLAN1 = true
+		}
+	}
+	if !sawVLAN1 {
+		t.Fatalf("temporary VLAN 1 not in the AP diff: %#v", test.APChanges)
+	}
+
+	partial := vlanPlanTestInputs()
+	for k := range partial[1].Cfg {
+		if strings.HasPrefix(k, "network.@bridge-vlan") || strings.HasPrefix(k, "network.cfg") {
+			delete(partial[1].Cfg, k)
+		}
+	}
+	partial[1].Cfg["network.vlan1"] = "bridge-vlan"
+	partial[1].Cfg["network.vlan1.device"] = "br-lan"
+	partial[1].Cfg["network.vlan1.vlan"] = "1"
+	partial[1].Cfg["network.vlan1.ports"] = "lan1:t"
+	partial[1].Net = parseNetworkConfig(partial[1].Cfg)
+	if test, _, msg := buildVLANPathPreview(partial, 20, "", time.Now()); msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "ap_vlan1") {
+		t.Fatalf("partial VLAN 1: %#v %q", test, msg)
 	}
 
 	wireless := vlanPlanTestInputs()

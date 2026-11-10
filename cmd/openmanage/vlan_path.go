@@ -77,7 +77,13 @@ type vlanPathDevicePlan struct {
 	Section  string
 	Digest   string
 	Changes  []configChange
+	// VLAN1Ports is set when the bridge has no explicit VLAN 1 yet: the test then adds a
+	// temporary VLAN 1 section (every bridge port untagged/PVID) so filtering cannot cut
+	// management, and removes it with the same rollback.
+	VLAN1Ports string
 }
+
+const vlanPathVLAN1Section = "omvtest_vlan1"
 
 const vlanPathTestColumns = `id,vlan_id,router_device_id::text,ap_device_id::text,router_name,ap_name,
 	router_port,ap_port,status,cleanup,detail,findings,router_changes,ap_changes,
@@ -231,21 +237,25 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
 		}
 	}
-	if !vlan1Ready(router.Cfg, router.Net) {
-		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is not complete on the router; finish the plan first.")
-	}
-	if !vlan1Ready(ap.Cfg, ap.Net) {
-		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is not complete on this access point; finish the plan first.")
+	for _, d := range []struct {
+		in   *vlanPlanInput
+		code string
+	}{{router, "router_vlan1"}, {ap, "ap_vlan1"}} {
+		if !vlan1Ready(d.in.Cfg, d.in.Net) && hasVLAN1Section(d.in.Cfg, d.in.Net.Bridge) {
+			add("blocker", d.code, d.in.ID, d.in.Name, "VLAN 1 exists but is not untagged on every port; finish the plan first.")
+		}
 	}
 	routerSection, apSection := "omvtest_"+strconv.Itoa(vlanID), "omvtest_"+strconv.Itoa(vlanID)
 	if router.Net.Bridge == "" || ap.Net.Bridge == "" {
 		add("blocker", "no_bridge", "", "", "A LAN bridge is missing on the router or the access point.")
 	}
 	if sectionExists(router.Cfg, "network", vlanPathIface) || sectionExists(router.Cfg, "network", routerSection) ||
+		sectionExists(router.Cfg, "network", vlanPathVLAN1Section) ||
 		sectionExists(router.Cfg, "firewall", "omvtest_zone") {
 		add("blocker", "temp_section", router.ID, router.Name, "A temporary test section already exists on the router. Remove it or wait for the rollback.")
 	}
 	if sectionExists(ap.Cfg, "network", vlanPathIface) || sectionExists(ap.Cfg, "network", apSection) ||
+		sectionExists(ap.Cfg, "network", vlanPathVLAN1Section) ||
 		sectionExists(ap.Cfg, "firewall", "omvtest_zone") {
 		add("blocker", "temp_section", ap.ID, ap.Name, "A temporary test section already exists on this access point. Remove it or wait for the rollback.")
 	}
@@ -261,10 +271,12 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	plan.Router = vlanPathDevicePlan{
 		DeviceID: router.ID, Name: router.Name, Bridge: router.Net.Bridge, Port: routerPort,
 		IP: vlanPathRouterIP, Section: routerSection, Digest: uciPackageDigest(router.Cfg, "network"),
+		VLAN1Ports: pathVLAN1Ports(router.Cfg, router.Net),
 	}
 	plan.AP = vlanPathDevicePlan{
 		DeviceID: ap.ID, Name: ap.Name, Bridge: ap.Net.Bridge, Port: apPort,
 		IP: vlanPathAPIP, Section: apSection, Digest: uciPackageDigest(ap.Cfg, "network"),
+		VLAN1Ports: pathVLAN1Ports(ap.Cfg, ap.Net),
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
 	plan.AP.Changes = tempVLANChanges(ap.Cfg, plan.AP, vlanID)
@@ -292,8 +304,38 @@ func vlanPortModesCompatible(netInfo networkConfigInfo) bool {
 	return netInfo.Bridge != "" && !netInfo.Swconfig && len(netInfo.BridgePorts) > 0
 }
 
+// hasVLAN1Section reports whether the bridge already has an explicit VLAN 1 section.
+func hasVLAN1Section(cfg uciConfig, bridge string) bool {
+	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+		if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == bridge {
+			return true
+		}
+	}
+	return false
+}
+
+// pathVLAN1Ports returns the ports value of a temporary VLAN 1 section for a bridge with
+// no VLAN 1 yet, or "" when VLAN 1 is already complete (or exists but incomplete, which
+// is a blocker).
+func pathVLAN1Ports(cfg uciConfig, netInfo networkConfigInfo) string {
+	if vlan1Ready(cfg, netInfo) || hasVLAN1Section(cfg, netInfo.Bridge) {
+		return ""
+	}
+	ports := append([]string(nil), netInfo.BridgePorts...)
+	sort.Strings(ports)
+	for i := range ports {
+		ports[i] += ":u*"
+	}
+	return strings.Join(ports, "\n")
+}
+
 func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configChange {
 	after := cloneUCI(cfg)
+	if d.VLAN1Ports != "" {
+		addSection(after, "network", vlanPathVLAN1Section, "bridge-vlan", map[string]string{
+			"device": d.Bridge, "vlan": "1", "ports": d.VLAN1Ports,
+		})
+	}
 	addSection(after, "network", d.Section, "bridge-vlan", map[string]string{
 		"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t",
 	})
@@ -618,18 +660,22 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 		"objects": [][]string{{"network", "read"}, {"network", "write"}, {"firewall", "read"}, {"firewall", "write"}}}); res.Status != "ok" {
 		return fail("could not grant network access on " + d.Name)
 	}
-	for _, section := range []struct {
-		config string
-		typ    string
-		name   string
-		values map[string]string
-	}{
-		{"network", "bridge-vlan", d.Section, map[string]string{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
-		{"network", "interface", vlanPathIface, map[string]string{"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
+	type stagedSection struct {
+		config, typ, name string
+		values            map[string]any
+	}
+	sections := []stagedSection{
+		{"network", "bridge-vlan", d.Section, map[string]any{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
+		{"network", "interface", vlanPathIface, map[string]any{"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
 			"ipaddr": d.IP, "netmask": vlanPathNetmask}},
-		{"firewall", "zone", "omvtest_zone", map[string]string{"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT",
+		{"firewall", "zone", "omvtest_zone", map[string]any{"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT",
 			"forward": "REJECT", "network": vlanPathIface}},
-	} {
+	}
+	if d.VLAN1Ports != "" {
+		sections = append([]stagedSection{{"network", "bridge-vlan", vlanPathVLAN1Section,
+			map[string]any{"device": d.Bridge, "vlan": "1", "ports": strings.Split(d.VLAN1Ports, "\n")}}}, sections...)
+	}
+	for _, section := range sections {
 		if res = session.runWrite(opUCIAdd, map[string]any{"ubus_rpc_session": rpc.ID, "config": section.config,
 			"type": section.typ, "name": section.name, "values": section.values}); res.Status != "ok" {
 			return fail("could not stage the temporary configuration on " + d.Name)
@@ -687,7 +733,7 @@ func (a *app) vlanPathClean(ctx context.Context, plan vlanPathPlan) bool {
 		if err != nil {
 			return false
 		}
-		if sectionExists(cfg, "network", vlanPathIface) || sectionExists(cfg, "network", d.Section) ||
+		if sectionExists(cfg, "network", vlanPathIface) || sectionExists(cfg, "network", d.Section) || sectionExists(cfg, "network", vlanPathVLAN1Section) ||
 			sectionExists(cfg, "firewall", "omvtest_zone") {
 			return false
 		}
