@@ -61,6 +61,18 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	}
 }
 
+func TestWirelessNetworkFieldsResolve(t *testing.T) {
+	for _, key := range []string{"wireless.home.hidden", "wireless.home.isolate", "wireless.home.network", "wireless.home.wmm", "wireless.home.dtim_period", "wireless.home.max_inactivity", "wireless.radio0.txpower"} {
+		if _, ok := settingsField(key); !ok {
+			t.Fatalf("%s did not resolve", key)
+		}
+	}
+	f, _ := settingsField("wireless.home.hidden")
+	if f.SectionType != "wifi-iface" || f.Kind != kindBool {
+		t.Fatalf("hidden = %+v", f)
+	}
+}
+
 func TestDHCPFieldsResolve(t *testing.T) {
 	cfg := uciConfig{
 		"dhcp.@dnsmasq[0]": "dnsmasq", "dhcp.@dnsmasq[0].domain": "home",
