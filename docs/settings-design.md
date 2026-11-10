@@ -1,6 +1,6 @@
 # Central settings: build design (pillar 7)
 
-Status: design for implementation, 2026-11-10. Nothing in this file is built yet. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
+Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W, F and T remain. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
 
 ## Goal
 

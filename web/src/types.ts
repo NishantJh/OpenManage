@@ -129,6 +129,7 @@ export type SharedItem={setting:string;label:string;before:string|null;after:str
 export type SharedRunEntry=Omit<RoamingEntry,"items">&{items?:SharedItem[]};
 export type SharedRun={id:number;kind:"apply"|"undo";status:string;entries:SharedRunEntry[];warnings:string[];detail:string;summary?:string;created_at:string;started_at:string|null;finished_at:string|null;undone:boolean;can_undo:boolean;undo_blocked_reason?:string;disruptive?:boolean};
 export type WifiSharedNetwork={key:string;ssid:string;band:string;device_names:string[]};
+export type WifiSecretChange={id:number;device_id:string;section:string;ssid:string;options:string[];generated:boolean;status:"previewed"|"applying"|"applied"|"rolled_back"|"failed"|"expired";detail:string;created_at:string;finished_at?:string|null};
 export type SharedDriftItem={key:string;label:string;profile:string;current:string|null};
 export type SharedDriftEntry={device_id:string;device_name:string;role:string;status:"in_sync"|"drifted"|"no_snapshot"|"no_profile";reason?:string;snapshot_at?:string|null;items:SharedDriftItem[]};
 export type AutoChannelSettings={enabled:boolean;allow_dfs:boolean;quiet_enabled:boolean;quiet_start:string;quiet_end:string;acknowledged_at?:string;last_run_at?:string};
