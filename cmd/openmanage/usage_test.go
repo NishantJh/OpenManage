@@ -71,7 +71,7 @@ func TestUsageStoreAndAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx0.Rollback(ctx)
-		if err := applyUsage(ctx, tx0, id, "eth1", []ifaceCounter{{"eth1", rx, tx}}, at); err != nil {
+		if err := applyUsage(ctx, tx0, id, "eth1", []ifaceCounter{{"eth1", rx, tx}}, nil, at); err != nil {
 			t.Fatal(err)
 		}
 		if err := tx0.Commit(ctx); err != nil {

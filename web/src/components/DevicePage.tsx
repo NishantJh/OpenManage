@@ -10,6 +10,7 @@ import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
 import DeviceSettings from "./DeviceSettings";
 import MaintenanceCard from "./MaintenanceCard";
+import DeviceWiringCard from "./DeviceWiringCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo } from "./ui";
 
@@ -28,6 +29,7 @@ type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devi
 export default function DevicePage({device,loading,tab,role,devices,savedSettings,healthBusy,onHealthCheck,onEnroll,onRemove,onReviewChanges,onSetWifiAbsent,onChanged}:Props){
  const [clients,setClients]=useState<WifiClient[]>([]);
  const [checks,setChecks]=useState<MonitoringCheck[]>([]);
+ const [confirmRemove,setConfirmRemove]=useState(false);
  useEffect(()=>{
   if(!device)return;
   let live=true;
@@ -53,9 +55,14 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    <div className="ui-page-actions">
     {device.has_key?<Button icon={<Stethoscope size={16}/>} disabled={healthBusy} onClick={()=>onHealthCheck(device)}>Run check</Button>:<Button variant="primary" icon={<KeyRound size={16}/>} disabled={!device.enrollable||!canWrite} onClick={()=>onEnroll(device)}>Connect device</Button>}
     {device.has_key&&<Button icon={<DatabaseBackup size={16}/>} onClick={()=>navigate(deviceTabPath(device.id,"backups"))}>Back up now</Button>}
-    {role==="admin"&&<Button variant="ghost" icon={<Trash2 size={16}/>} onClick={()=>onRemove(device)}>Remove</Button>}
+    {role==="admin"&&<Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>setConfirmRemove(true)}>Remove</Button>}
    </div>
   </div>
+
+  {confirmRemove&&<div className="danger-confirm" role="alertdialog" aria-label="Confirm device removal">
+   <div><b>Remove {device.name}?</b><p>This deletes the device, its stored credentials, configuration backups and snapshots. It does not change the router itself. This cannot be undone.</p></div>
+   <div className="tools"><Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>{setConfirmRemove(false);onRemove(device)}}>Remove permanently</Button><Button variant="ghost" onClick={()=>setConfirmRemove(false)}>Cancel</Button></div>
+  </div>}
 
   <div role="navigation" className="section-tabs" aria-label="Device pages">{tabs.map(t=><a key={t.key} href={deviceTabPath(device.id,t.key)} className={t.key===tab?"active":""} aria-current={t.key===tab?"page":undefined} onClick={go(deviceTabPath(device.id,t.key))}>{t.icon} {t.label}</a>)}</div>
 
@@ -101,6 +108,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
 
    {canWrite&&<MaintenanceCard device={device}/>}
+   {role==="admin"&&<DeviceWiringCard device={device}/>}
    {device.has_key?<div className="ui-device-links">
     {tabs.filter(t=>t.key!=="overview").map(t=><a key={t.key} className="ui-device-link" href={deviceTabPath(device.id,t.key)} onClick={go(deviceTabPath(device.id,t.key))}><span className="ui-tile ui-tile-blue">{t.icon}</span><div><b>{t.label}</b><small>{t.key==="settings"?"View and change this device's settings.":t.key==="backups"?"Back up and restore its configuration.":"See its software and plan an update."}</small></div><ChevronRight size={16}/></a>)}
    </div>:<Card icon={<CircleCheck size={16}/>} tone="green" title="Connect this device to manage it" subtitle="Once connected you can see its settings, back it up and update it."><Button variant="primary" icon={<KeyRound size={16}/>} onClick={()=>onEnroll(device)}>Connect device</Button></Card>}

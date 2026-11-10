@@ -20,7 +20,7 @@ export default function AuditLog({audit,auditLoading,auditError,onRefresh}:{audi
  return <Card icon={<History size={16}/>} tone="slate" title="Activity" subtitle="Who did what, and when." action={<Button size="sm" icon={<RefreshCw size={14}/>} onClick={onRefresh}>Refresh</Button>}>
   <div className="ui-device-filters"><Chips items={kinds.map(k=>({key:k,label:k==="all"?"All":activityCategoryLabel(k),count:counts[k]}))} value={kind} onChange={setKind}/></div>
   {auditLoading?<p className="muted">Loading activity.</p>:auditError?<div className="error">{auditError}</div>:visible.length===0?<EmptyState icon={<History size={20}/>} tone="slate" title="Nothing here yet."/>:<div className="ui-feed-groups">
-   {groups.map(g=><section key={g.day}><h3 className="ui-feed-day">{g.day}</h3><ActivityFeed items={g.events.map(e=>({id:e.id,avatar:e.username.slice(0,2).toUpperCase(),text:activityText(e),time:timeAgo(e.created_at)}))}/></section>)}
+   {groups.map(g=><section key={g.day}><h3 className="ui-feed-day">{g.day}</h3><ActivityFeed items={g.events.map(e=>({id:e.id,avatar:e.username.slice(0,2).toUpperCase(),text:activityText(e),time:timeAgo(e.created_at),tone:activityKind(e.action)}))}/></section>)}
   </div>}
  </Card>;
 }

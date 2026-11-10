@@ -52,7 +52,7 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Optional, off by default. Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when another channel is clearly better, moves the radio to it. Access points that can hear each other are given different channels. The main router's own Wi-Fi radios are included, always after the access points; every change has the same 60 second automatic rollback.</span></div>
   {error&&<div className="error">{error}</div>}
-  <div className="notice"><AlertTriangle size={14}/> {DROP_WARNING}</div>
+  <div className="warning"><AlertTriangle size={14}/> {DROP_WARNING}</div>
   {st.paused&&on&&<div className="notice"><Info size={14}/> {st.paused}</div>}
   <div className="roaming-network">
    <label className="check"><input type="checkbox" checked={dfs} onChange={e=>setDfs(e.target.checked)} disabled={busy}/> Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)</label>
@@ -65,7 +65,7 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
    {on&&<small>On. Last check {st.settings.last_run_at?new Date(st.settings.last_run_at).toLocaleString():"not yet"}. Turning it off keeps the channels as they are; you can undo any change below.</small>}
   </div>
   {confirming&&!on&&<div className="roaming-network" role="alertdialog" aria-label="Confirm auto channel">
-   <div className="notice"><AlertTriangle size={14}/> <b>Devices will briefly disconnect.</b> {DROP_WARNING} Checking also makes each radio look away from its channel for a moment.</div>
+   <div className="warning"><AlertTriangle size={14}/> <b>Devices will briefly disconnect.</b> {DROP_WARNING} Checking also makes each radio look away from its channel for a moment.</div>
    <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand devices will briefly disconnect.</label>
    <div className="tools"><button className="primary" onClick={()=>void save(true,ack)} disabled={!ack||busy}>Turn on auto channel</button><button className="secondary" onClick={()=>setConfirming(false)} disabled={busy}>Cancel</button></div>
   </div>}

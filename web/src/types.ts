@@ -156,7 +156,7 @@ export type DeviceActivity={seq:number;time:string;label:string;class:"read"|"wr
 
 export type HAPlacement={enabled:boolean;url:string;ca_pem:string;token_set:boolean;status:""|"ok"|"error";message:string;last_sync_at:string|null;areas:{area_id:string;name:string;room_id:string|null;devices:number}[];anchors:{id:string;name:string;area_id:string;excluded:boolean;matched:boolean}[];rooms:{id:string;name:string}[]};
 export type UsagePoint={hour:string;rx_bytes:number;tx_bytes:number};
-export type UsageInterface={device_id:string;device_name:string;name:string;kind:"wan"|"wifi"|"bridge"|"port";rx_bytes:number;tx_bytes:number;series:UsagePoint[];clients:{name:string;mac_hint:string;ip?:string}[]};
+export type UsageInterface={device_id:string;device_name:string;name:string;kind:"wan"|"wifi"|"bridge"|"port";rx_bytes:number;tx_bytes:number;port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;label:string;series:UsagePoint[];clients:{name:string;mac_hint:string;ip?:string}[]};
 export type UsageView={enabled:boolean;hours:number;interfaces:UsageInterface[]};
 export type ClientUsage={id:string;name:string;mac_hint:string;ip?:string;up_bytes:number;down_bytes:number};
 export type ClientUsageView={enabled:boolean;hours:number;clients:ClientUsage[]};
@@ -164,7 +164,7 @@ export type NetworkPortVLAN={id:number;tagged:boolean;pvid:boolean};
 export type NetworkPort={name:string;kind:string;present:boolean;up:boolean;speed_mbps?:number;vlans?:NetworkPortVLAN[]};
 export type NetworkVLAN={id:number;device?:string;ports:{port:string;tagged:boolean;pvid:boolean}[]};
 export type NetworkIface={name:string;proto:string;device?:string;disabled:boolean};
-export type NetworkDevice={device_id:string;device_name:string;address:string;role:"router"|"access_point"|"";status:"ready"|"unsupported"|"unreadable";reason?:string;release?:string;switch:"dsa"|"swconfig"|"bridge"|"unknown";bridge?:string;ports:NetworkPort[];vlans:NetworkVLAN[];networks:NetworkIface[];warnings?:string[]};
+export type NetworkDevice={device_id:string;device_name:string;address:string;role:"router"|"access_point"|"";status:"ready"|"unsupported"|"unreadable";reason?:string;release?:string;switch:"dsa"|"swconfig"|"bridge"|"unknown";bridge?:string;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;ports:NetworkPort[];vlans:NetworkVLAN[];networks:NetworkIface[];warnings?:string[]};
 export type NetworkLink={device_id:string;device_name:string;behind_device_id?:string;behind_device_name?:string;port?:string;kind:"wired"|"wifi"|"unknown";mac_hint?:string;note?:string};
 export type NetworkTopology={checked_at:string;devices:NetworkDevice[];links:NetworkLink[];warnings?:string[]};
 export type NetworkPlanFinding={severity:"blocker"|"warning"|"note";code:string;device_id?:string;device_name?:string;text:string};

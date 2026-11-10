@@ -1,10 +1,11 @@
 import { timeAgo } from "./ui";
 import { useEffect, useRef, useState } from "react";
-import { Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Save, Trash2, Upload, Wifi } from "lucide-react";
+import { Check, Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Save, Trash2, Upload, Wifi } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import ApPollStatus from "./ApPollStatus";
 import RoomCalibration from "./RoomCalibration";
 import { Tabs } from "./ui";
+import type { ReactNode } from "react";
 import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, WifiClient, WifiClientEvent } from "../types";
 
 // Plans are stored and drawn in metres; people see and type feet, snapped to quarter feet (hold Shift while dragging for no snapping).
@@ -99,8 +100,9 @@ function PlacementDetail({c}:{c:WifiClient}){
 
 // Rooms and AP positions (kept in metres, shown in feet). Markers are drawn at a fixed pixel size so they stay small at any zoom, with the devices connected to each AP drawn on top.
 // Drawing only: nothing here touches a router.
-export default function FloorPlan({devices,role,onChanged}:{devices:Device[];role:Role;onChanged:()=>void}){
+export default function FloorPlan({devices,role,onChanged,presence}:{devices:Device[];role:Role;onChanged:()=>void;presence?:ReactNode}){
  const canEdit=role!=="readonly",isAdmin=role==="admin";
+ const focusId=new URLSearchParams(window.location.search).get("device")??"";
  const [plan,setPlan]=useState<Plan>({rooms:[],placements:[]}),[dirty,setDirty]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(true);
  const [drag,setDrag]=useState<{kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";key:string;dx:number;dy:number;extent:{x:number;y:number}}|null>(null),[pick,setPick]=useState("");
@@ -114,7 +116,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
  useEffect(()=>{(async()=>{try{const r=await apiFetch("/api/floor-plan");if(!r.ok)throw Error();const loaded:Plan=await r.json(),snapped=latch(loaded);setPlan(snapped);if(snapped!==loaded)setDirty(true)}catch{setMessage({tone:"error",text:"Could not load the floor plan."})}})();void loadSettings();void loadClients();const t=setInterval(()=>void loadClients(),REFRESH_MS);return()=>clearInterval(t)},[]);
 
  // Settings are read again just before saving so a monitoring change made elsewhere is not overwritten.
- async function saveTracking(enabled:boolean,interval:number,keepDays?:number){setTrackBusy(true);setMessage(null);try{const cur=await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not read monitoring settings");const data=await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:cur.enabled,interval_seconds:cur.interval_seconds,client_tracking_enabled:keepDays?cur.client_tracking_enabled:enabled,client_poll_interval_seconds:keepDays?cur.client_poll_interval_seconds:interval,...(keepDays?{roam_history_days:keepDays}:{})},"Could not save device tracking");setSettings(data);setMessage({tone:"notice",text:keepDays?"Roam history is kept for "+data.roam_history_days+" days.":data.client_tracking_enabled?"Device tracking is on. Devices appear after the next poll.":"Device tracking is off. Data already collected stays until it expires or is cleared."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save device tracking"})}finally{setTrackBusy(false)}}
+ async function saveTracking(enabled:boolean,interval:number,keepDays?:number){setTrackBusy(true);setMessage(null);try{const cur=await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not read monitoring settings");const data=await apiJSON<MonitoringSettings>("/api/monitoring/settings","PUT",{enabled:cur.enabled,interval_seconds:cur.interval_seconds,client_tracking_enabled:keepDays?cur.client_tracking_enabled:enabled,client_poll_interval_seconds:keepDays?cur.client_poll_interval_seconds:interval,...(keepDays?{roam_history_days:keepDays}:{})},"Could not save device tracking");setSettings(data);setMessage({tone:"notice",text:keepDays?"Roam history is kept for "+data.roam_history_days+" days.":data.client_tracking_enabled?(tracking?"Tracking frequency changed. New positions appear after the next poll.":"Device tracking is on. Devices appear after the next poll."):"Device tracking is off. Data already collected stays until it expires or is cleared."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save device tracking"})}finally{setTrackBusy(false)}}
  async function patchClient(c:WifiClient,change:{label?:string;hidden?:boolean;pinned_room_id?:string}){setMessage(null);try{const r=await apiFetch("/api/wifi-clients/"+c.id,"PATCH",change);if(!r.ok)throw Error();setClients(prev=>prev.map(x=>x.id===c.id?{...x,...change}:x));if(change.pinned_room_id!==undefined)void loadClients()}catch{setMessage({tone:"error",text:"Could not update the device."})}}
  async function clearClients(){if(!window.confirm("Delete every tracked device, its last location and its roaming history?"))return;try{const r=await apiFetch("/api/wifi-clients","DELETE");if(!r.ok)throw Error();setClients([]);setEvents([]);setMessage({tone:"notice",text:"Device data cleared."});onChanged()}catch{setMessage({tone:"error",text:"Could not clear device data."})}}
 
@@ -226,6 +228,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       {canEdit&&<rect x={r.x+r.w-P(5)} y={r.y+r.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className={hoverRoom===r.id||drag?.key===r.id?"fp-handle show":"fp-handle"} onPointerDown={e=>start(e,"size",r.id,0,0)}><title>Drag to resize (hold Shift for free sizing)</title></rect>}</g>)}
      {plan.placements.map(a=><g key={a.device_id} className="fp-ap-g" onPointerDown={e=>start(e,"ap",a.device_id,a.x,a.y)} style={{cursor:canEdit?"grab":"default"}}>
       {showRange&&<><circle cx={a.x} cy={a.y} r={RANGE_M} fill="url(#fp-coverage)" pointerEvents="none"/><circle cx={a.x} cy={a.y} r={RANGE_M} className="fp-range-ring" pointerEvents="none"/></>}
+      {a.device_id===focusId&&<circle cx={a.x} cy={a.y} r={P(20)} className="fp-ap-focus" pointerEvents="none"><title>{nameOf(a.device_id)} from Usage</title></circle>}
       <circle cx={a.x} cy={a.y} r={P(8)} className="fp-ap"/><circle cx={a.x} cy={a.y} r={P(3)} fill="var(--violet)" pointerEvents="none"/>
       <text x={a.x+P(14)} y={a.y+P(4)} className="fp-ap-name" style={{fontSize:P(12),strokeWidth:P(3)}} pointerEvents="none">{nameOf(a.device_id)}</text></g>)}
      {dots.map(({c,x,y})=><g key={c.id} opacity={confidenceOpacity[c.placement_confidence]??1} onPointerEnter={()=>setHover(c.id)} onPointerLeave={()=>setHover("")}>
@@ -262,8 +265,8 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
    <div className="fp-edit-grid">
     <div className="fp-image-row">
      <span className="fp-image-title"><ImageIcon size={14}/> Plan image</span>
-     <label className={"secondary fp-file"+(imgBusy?" disabled":"")}><Upload size={14}/> {plan.image?"Replace":"Upload"}<input type="file" accept="image/png,image/jpeg" disabled={imgBusy} aria-label="Upload plan image" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void uploadImage(f)}}/></label>
-     {plan.image&&<>{cropping?<><button onClick={applyCrop}>Apply crop</button><button className="secondary" onClick={()=>setDraft(null)}>Cancel</button></>:canEdit&&<><button className="secondary" onClick={startCrop}><Crop size={14}/> Crop</button><button className="secondary" onClick={()=>change(latch({...plan}))} title="Move the picture, rooms and access points to the top-left corner of the canvas">Snap to corner</button></>}
+     <label className={"secondary fp-file"+(imgBusy?" disabled":"")}><Upload size={14}/> {plan.image?"Replace image":"Upload image"}<input type="file" accept="image/png,image/jpeg" disabled={imgBusy} aria-label="Upload plan image" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void uploadImage(f)}}/></label>
+     {plan.image&&<>{cropping?<><button className="primary" onClick={applyCrop}><Check size={14}/> Apply crop</button><button className="secondary" onClick={()=>setDraft(null)}>Cancel crop</button></>:canEdit&&<><button className="secondary" onClick={startCrop}><Crop size={14}/> Crop image</button><button className="secondary" onClick={()=>change(latch({...plan}))} title="Move the picture, rooms and access points to the top-left corner of the canvas">Snap to corner</button></>}
       <button className={"secondary"+(adjust?" on":"")} aria-pressed={adjust} disabled={cropping} onClick={()=>setAdjust(!adjust)}><Move size={14}/> {adjust?"Done adjusting":"Move and scale"}</button>
       <span className="fp-image-width">Width (ft)<SizeInput label="Plan image width" minFt={3.3} value={plan.image.width_m} onCommit={w=>change({...plan,image:{...plan.image!,width_m:w}})}/></span>
       <button className="secondary" aria-label="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</button></>}
@@ -274,5 +277,6 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
     <div className="fp-place"><select className="secondary" aria-label="Device to place" value={pick} onChange={e=>setPick(e.target.value)}><option value="">Place a device on the plan…</option>{unplaced.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
    </div></div>}
    {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button></div>)}
+   {tab==="map"&&presence}
  </section>;
 }

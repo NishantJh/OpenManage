@@ -100,7 +100,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  function closeEnrollment(){setEnrollingDevice(null);setEnrollError(null);setEnrollForm({username:"root",private_key:"",expected_fingerprint:""})}
  async function enroll(e:FormEvent){e.preventDefault();if(!enrollingDevice)return;setEnrollSaving(true);setNotice("");setEnrollError(null);try{const r=await apiFetch("/api/devices/"+enrollingDevice.id+"/enroll","POST",enrollForm);const data=await r.json().catch(()=>({}));if(!r.ok){setEnrollError({message:data.error||"SSH enrollment failed",code:data.code});return}setDevices(prev=>prev.map(d=>d.id===enrollingDevice.id?{...d,status:"online",last_seen_at:data.updated_at,has_key:true}:d));setNotice("SSH authentication verified and credential stored for "+enrollingDevice.name+".");closeEnrollment();void loadAudit()}catch{setEnrollError({message:"Could not reach the OpenManage API. Check that the server is running."})}finally{setEnrollSaving(false);setEnrollForm(prev=>({...prev,private_key:""}))}}
  async function runHealthCheck(d:Device){setHealthDevice(d);setHealthResult(null);setHealthBusy(true);setNotice("");try{const data=await apiJSON<HealthResponse>("/api/devices/"+d.id+"/health-check","POST",undefined,"Health check failed");setHealthResult(data);setDevices(prev=>prev.map(item=>item.id===d.id?{...item,status:data.status as Device["status"],last_seen_at:data.checked_at}:item));void load(true);void loadAudit()}catch(e){setNotice(e instanceof Error?e.message:"Health check failed");setHealthDevice(null)}finally{setHealthBusy(false)}}
- async function remove(d:Device){if(!window.confirm("Remove "+d.name+" from inventory? Its stored configuration backups and snapshots are deleted with it."))return;const r=await apiFetch("/api/devices/"+d.id,"DELETE");if(r.ok){setDevices(prev=>prev.filter(x=>x.id!==d.id));setNotice("Device removed.");void loadAudit()}else setNotice("Could not remove device.")}
+ async function remove(d:Device){const r=await apiFetch("/api/devices/"+d.id,"DELETE");if(r.ok){setDevices(prev=>prev.filter(x=>x.id!==d.id));setNotice("Device removed.");if(deviceRoute?.id===d.id)navigate("/devices");void loadAudit()}else setNotice("Could not remove device.")}
  const online=devices.filter(d=>d.status==="online").length,offline=devices.filter(d=>d.status==="offline").length,drifted=devices.filter(d=>d.config_drift).length;
  const needsYou=devices.reduce((n,d)=>n+(d.status==="offline"?1:0)+(d.status==="degraded"?1:0)+(d.config_drift?1:0),0);
  const initials=username.slice(0,2).toUpperCase();
@@ -121,11 +121,11 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="configuration"&&<WifiPage devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
   {page==="guestWifi"&&<GuestWifiPage devices={devices} role={role as Role}/>}
  {page==="ipam"&&<Ipam role={role as Role}/>}
- {page==="usage"&&<Usage role={role as Role}/>}
+ {page==="usage"&&<Usage role={role as Role} devices={devices}/>}
  {page==="network"&&<NetworkTopology role={role as Role}/>}
  {page==="networkPlan"&&<NetworkPlan role={role as Role}/>}
  {page==="networkPathTest"&&<NetworkPathTest role={role as Role}/>}
- {page==="floorplan"&&<><FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device was in each room, and how many times it came in. Read-only.</p></div></div><RoomPresence/></div></>}
+ {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()} presence={<div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device stayed in each room over the selected period, from its room calibration and the access points that heard it. Read-only.</p></div></div><RoomPresence/></div>}/>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home username={username} role={role as Role} devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
  {page==="firmware"&&<DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}

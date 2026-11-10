@@ -79,8 +79,8 @@ export function ListRow({ icon, title, subtitle, action, tone = "blue" }: { icon
   </div>;
 }
 
-export function ActivityFeed({ items }: { items: { id: string | number; icon?: ReactNode; avatar?: ReactNode; text: ReactNode; time: ReactNode }[] }) {
-  return <div className="ui-feed">{items.map(item => <div className="ui-feed-row" key={item.id}>
+export function ActivityFeed({ items }: { items: { id: string | number; icon?: ReactNode; avatar?: ReactNode; text: ReactNode; time: ReactNode; tone?: string }[] }) {
+  return <div className="ui-feed">{items.map(item => <div className={"ui-feed-row" + (item.tone ? " tone-" + item.tone : "")} key={item.id}>
     <span className="ui-feed-avatar">{item.avatar ?? item.icon}</span>
     <div><p>{item.text}</p><small>{item.time}</small></div>
   </div>)}</div>;

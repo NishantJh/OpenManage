@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Plug, SlidersHorizontal } from "lucide-react";
+import { Antenna, Bell, Clock, Plug, Router, SlidersHorizontal, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { Tabs } from "./ui";
@@ -34,17 +34,20 @@ export default function AppSettings({role,devices,settings,onSaved,onChanged}:{r
  if(role!=="admin")return <div className="notice">Only administrators can change app settings.</div>;
  return <div className="settings-page">
   <Tabs items={tabs} value={tab} onChange={setTab} label="Settings sections"/>
-  {tab==="general"&&<section className="audit-section"><div className="section-head"><div><h2>Fleet time and NTP</h2><p>Set a safe key once for every device. The narrowest scope wins.</p></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>}
-  {tab==="general"&&<section className="audit-section"><div className="section-head"><div><h2>Shared Wi-Fi network</h2><p>One SSID and passphrase across every device that carries it. The passphrase is sealed and never returned.</p></div></div><SharedWifiSettings devices={devices} onChanged={onChanged}/></section>}
+  {tab==="general"&&<>
+   <div className="settings-general-intro"><span className="ui-tile ui-tile-blue"><SlidersHorizontal size={18}/></span><div><b>Fleet defaults</b><p>Set a safe value once for every device; device and role scopes override it. The shared Wi-Fi network keeps one sealed passphrase per SSID and band.</p></div><span className="settings-illustration" aria-hidden="true"><Router size={26}/><Wifi size={22}/><Antenna size={20}/></span></div>
+   <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-violet"><Clock size={16}/></span><div><h2>Fleet time and NTP</h2><p>Set a safe key once for every device. The narrowest scope wins.</p></div></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>
+   <section className="audit-section"><SharedWifiSettings devices={devices} onChanged={onChanged}/></section>
+  </>}
   {tab==="schedules"&&<div className="settings-grid">
    <MonitoringScheduleCard settings={settings} isAdmin onSaved={onSaved}/>
    <BackupSettingsCard settings={settings} isAdmin onSaved={onSaved}/>
    <SnapshotScheduleCard settings={settings} isAdmin onSaved={onSaved}/>
   </div>}
-  {tab==="notifications"&&<section className="audit-section"><div className="section-head"><div><h2>Notifications</h2><p>Device alerts and the chats a guest Wi-Fi QR can be sent to.</p></div></div><ChatDestinations onChanged={onChanged}/></section>}
+  {tab==="notifications"&&<section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-amber"><Bell size={16}/></span><div><h2>Notifications</h2><p>Device alerts and the chats a guest Wi-Fi QR can be sent to.</p></div></div></div><ChatDestinations onChanged={onChanged}/></section>}
   {tab==="integrations"&&<div className="settings-stack">
-   <section className="audit-section"><div className="section-head"><div><h2>Home Assistant</h2><p>Publish room counts over MQTT. Counts only; nothing is written to Home Assistant.</p></div></div><HomeAssistantSettings onChanged={onChanged}/></section>
-   <section className="audit-section"><div className="section-head"><div><h2>Home Assistant room hints</h2><p>Read-only. Home Assistant devices with a room train the room map.</p></div></div><HomeAssistantPlacement onChanged={onChanged}/></section>
+   <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-blue"><Plug size={16}/></span><div><h2>Home Assistant</h2><p>Publish room counts over MQTT. Counts only; nothing is written to Home Assistant.</p></div></div></div><HomeAssistantSettings onChanged={onChanged}/></section>
+   <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-teal"><SlidersHorizontal size={16}/></span><div><h2>Home Assistant room hints</h2><p>Read-only. Home Assistant devices with a room train the room map.</p></div></div></div><HomeAssistantPlacement onChanged={onChanged}/></section>
   </div>}
  </div>;
 }

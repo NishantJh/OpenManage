@@ -32,6 +32,16 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
  }
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  return <form className="table-card settings-form" onSubmit={e=>void save(e)}>
+  <details className="ha-guide" open={!s?.host}>
+   <summary>How to set up MQTT in Home Assistant (4 steps)</summary>
+   <ol>
+    <li>In Home Assistant, open <b>Settings → Add-ons → Add-on Store</b>, install <b>Mosquitto broker</b>, and start it.</li>
+    <li>In Home Assistant, open <b>Settings → People → Users</b>, add a user for OpenManage (for example <code>openmanage</code>) with a strong password.</li>
+    <li>Enter the Home Assistant address as the broker host, port <code>8883</code> with TLS (or <code>1883</code> without), and that user's username and password. Save.</li>
+    <li>Press <b>Send test</b>; a test notification appears in Home Assistant. Room counts are discovered automatically.</li>
+   </ol>
+   <small>The MQTT user must be allowed to connect to the broker. If you use the Mosquitto add-on, its default configuration accepts Home Assistant users.</small>
+  </details>
   <div className="table-meta"><span>Sends only a count per room. The one network target is the broker you enter here. Needs device tracking turned on. Save before you press Send test.</span></div>
   {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last attempt worked":"Last attempt failed"}: {s.message} <small>(tried {when(s.last_attempt_at)}, last success {when(s.last_success_at)})</small></div>}

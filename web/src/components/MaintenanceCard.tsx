@@ -13,7 +13,7 @@ export default function MaintenanceCard({device}:{device:Device}){
   // the next device's actions are loading.
   setOps([]);setOpen("");setTick(false);setTyped("");setMsg("");setError("");setLoadError("");
   let live=true;
-  apiJSON<Op[]>("/api/devices/"+device.id+"/maintenance-ops","GET",undefined,"Could not load maintenance actions").then(o=>{if(live)setOps(o)}).catch(e=>{if(live)setLoadError(e instanceof Error?e.message:"Could not load maintenance actions")});
+  apiJSON<Op[]>("/api/devices/"+device.id+"/maintenance-ops","GET",undefined,"Could not load maintenance actions").then(o=>{if(live)setOps(Array.isArray(o)?o:[])}).catch(e=>{if(live)setLoadError(e instanceof Error?e.message:"Could not load maintenance actions")});
   return()=>{live=false}
  },[device.id]);
  if(!device.has_key)return null;

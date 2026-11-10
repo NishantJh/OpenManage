@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Home } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HAPlacement } from "../types";
 
@@ -32,6 +32,16 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  const areaName=new Map((s?.areas??[]).map(a=>[a.area_id,a.name]));
  return <form className="table-card settings-form" onSubmit={save}>
+  <div className="ha-head"><span className="ui-tile ui-tile-blue"><Home size={18}/></span><div><b>Home Assistant room hints</b><small>Optional. Read-only, so OpenManage never changes your smart home.</small></div></div>
+  <details className="ha-guide" open={!s?.token_set}>
+   <summary>How to connect Home Assistant (3 steps)</summary>
+   <ol>
+    <li>In Home Assistant, click your profile picture, then <b>Security</b>, then <b>Long-lived access tokens</b>, and create a token named <code>OpenManage</code>.</li>
+    <li>Copy it immediately (Home Assistant shows it once). Paste it below with your Home Assistant address, then press <b>Save</b>.</li>
+    <li>Press <b>Read areas now</b>, then match each Home Assistant area to a room on your floor plan.</li>
+   </ol>
+   <small>The token belongs to the user who created it. Use an administrator account so OpenManage can list areas and devices. Need help? <a href="https://www.home-assistant.io/docs/authentication/" target="_blank" rel="noopener noreferrer">Home Assistant authentication guide</a>.</small>
+  </details>
   <div className="table-meta"><span>Read-only: OpenManage reads your Home Assistant areas and devices and never writes to it. A device on Wi-Fi that has an area (a smart plug, a TV) trains that room by itself, so you do not have to walk around. Needs device tracking turned on and rooms on the floor plan.</span></div>
   {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last read worked":"Last read failed"}: {s.message} <small>(last success {when(s.last_sync_at)})</small></div>}
