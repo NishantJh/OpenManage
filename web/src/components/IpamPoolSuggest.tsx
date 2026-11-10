@@ -38,7 +38,7 @@ function Card({s,isAdmin,onDone}:{s:PoolSuggestion;isAdmin:boolean;onDone:()=>vo
  if(s.status==="ok")return <div className="notice">Your DHCP pool{where} looks fine. No change needed.</div>;
  if(s.status==="none"||!sg)return <div className="notice">DHCP pool{where}: {s.reason||"no suggestion."}</div>;
  const needsAck=impact.length>0;
- return <div className="notice" style={{display:"block",margin:"8px 0"}}>
+ return <div className="notice" style={{display:"block",margin:"8px 14px"}}>
   <div><b>Use .{last(sg.start)} to .{last(sg.end)} for new devices?</b>{where}. Now it is .{last(s.current.start)} to .{last(s.current.end)}.</div>
   {s.conflicts.length>0&&<ul>{s.conflicts.map(c=><li key={c}>{c}</li>)}</ul>}
   {why&&<div className="muted" style={{margin:"6px 0"}}><ul>{s.why.map(w=><li key={w}>{w}</li>)}<li>{s.fixed} fixed address(es) are kept out of the pool.</li>
