@@ -1,6 +1,6 @@
 # Central settings: build design (pillar 7)
 
-Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys, F2 shared Wi-Fi network, F3 passphrase drift, F4 scope explanation and T new device from template built. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
+Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys, F2 shared Wi-Fi network, F3 passphrase drift, F4 scope explanation and T new device from template built. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
 
 ## Goal
 
@@ -111,9 +111,9 @@ Per the U10 design, the Wi-Fi > Networks SSID card gets a **Settings** button op
 - Lab (`openwrt-lab-test.sh`): change a passphrase on the lab AP, confirm the read-back, force a failed read-back and confirm the rollback restores the old one; grep the DB dump and the app log for the new passphrase and expect no hits (same method as the add-AP wizard test).
 - AX23: change one passphrase on the test AP, reconnect a phone with the new one, then do a deliberate rollback by not confirming.
 
-### Codex review
+### Independent review
 
-Needed (secrets, device writes, migration). Ask it to check: no plaintext anywhere, claim race, wipe on every path, AAD binding.
+Needed (secrets, device writes, migration). A read-only review subagent checks: no plaintext anywhere, claim race, wipe on every path, AAD binding.
 
 ## Slice W: whole-device settings page
 
@@ -159,7 +159,7 @@ Each of W1-W3: schema unit tests (every field validates good and bad input, risk
 S1-S3 and the chosen device set are built. Extend, do not replace.
 
 - **F1 more safe keys.** `dhcp.dnsmasq.domain` (needs `detectDNSService`), `dhcp.lan.leasetime`, upstream DNS list, `system.log_*` where present. Keys are added to `sharedSettingKeys` plus a renderer entry; the scope resolver and run engine are unchanged.
-- **F2 shared Wi-Fi network (SSID and passphrase).** One entry type `wifi_network` keyed by SSID plus band group (as S3), holding `ssid`, `encryption`, and a **sealed** passphrase stored in a new table `shared_wifi_secrets(profile_key, ciphertext, updated_at)` (AAD bound to the key). Never returned by the API; the UI shows "set" or "not set" and a Replace button that follows the S4 show-once rule. The profile ciphertext is durable in `shared_wifi_secrets`; only the per-run working copies expire (on run completion or after 10 minutes), so a later preview can reuse the profile without asking for the passphrase again. The entry is scoped like other shared keys: a device- or role-scoped profile only previews and drifts the devices it names, and the narrowest scope wins. Fleet preview shows which devices will change and that clients on the old passphrase will be disconnected; apply requires the disconnect tickbox, runs APs first and the router last, one device at a time, and stops at the first rollback. Per-device writes reuse S4's apply sequence, extracted into a shared function that takes the passphrase from a closure, not from a struct that gets logged.
+- **F2 shared Wi-Fi network (SSID and passphrase).** One entry type `wifi_network` keyed by SSID plus band group (as S3), holding `ssid`, `encryption`, and a **sealed** passphrase stored in a new table `shared_wifi_secrets(profile_key, ciphertext, updated_at)` (AAD bound to the key). Never returned by the API; the UI shows "set" or "not set" and a Replace button that follows the S4 show-once rule. The profile ciphertext is durable in `shared_wifi_secrets`; only the per-run working copies expire (on run completion or after 10 minutes), so a later preview can reuse the profile without asking for the passphrase again. The entry is scoped like other shared keys: a device- or role-scoped profile only previews and drifts the devices it names, and the narrowest scope wins. The sealed passphrase belongs to the SSID+band, not to one scope: a scoped entry reuses it (blank passphrase) and cannot silently rotate it, so changing the passphrase is an all-devices action. Fleet preview reads the devices in the background (the run starts as `previewing` under its own 5-minute budget) and stores all per-device changes in one transaction, so a slow or failed read leaves no half-preview. Fleet preview shows which devices will change and that clients on the old passphrase will be disconnected; apply requires the disconnect tickbox, runs APs first and the router last, one device at a time, and stops at the first rollback. Per-device writes reuse S4's apply sequence, extracted into a shared function that takes the passphrase from a closure, not from a struct that gets logged.
 - **F3 drift for secrets.** Drift compares a keyed hash of the device passphrase with the profile's (HMAC with the server key), never the plaintext. Adopt for a passphrase is not offered (it would copy a secret into the profile); Revert goes through F2.
 - **F4 role scoping UI.** Show for each key which scope wins on each device, and a "why" line. Data already exists in the resolver.
 
@@ -208,7 +208,7 @@ Never copied: host keys, root password, `dropbear` authorized keys, hostname, MA
 
 ### Tests
 
-Fixture-based plan building (AX23 to a second AX23 fixture, router to AP, band mismatch), the never-copied list (a test that feeds every secret-looking option and asserts none reach the plan or the audit), apply on the lab VM pair, then AX23 to a spare device if one exists. Codex review needed.
+Fixture-based plan building (AX23 to a second AX23 fixture, router to AP, band mismatch), the never-copied list (a test that feeds every secret-looking option and asserts none reach the plan or the audit), apply on the lab VM pair, then AX23 to a spare device if one exists. Independent review needed.
 
 ## Cross-cutting
 

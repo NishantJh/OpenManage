@@ -103,29 +103,6 @@ func templateAPSections(cfg uciConfig) []apSection {
 	return out
 }
 
-// templateSectionFor maps a canonical field section to the live section when the device
-// uses a differently named one (system and ntp sections vary between builds).
-func templateSectionFor(cfg uciConfig, f settingField) (settingField, bool) {
-	if _, ok := cfg[f.Config+"."+f.Section]; ok {
-		return f, true
-	}
-	if f.Config != "system" {
-		return f, false
-	}
-	want := "system"
-	if f.Section == "ntp" {
-		want = "ntp"
-	}
-	for path, typ := range cfg {
-		parts := strings.Split(path, ".")
-		if len(parts) == 2 && parts[0] == "system" && typ == want {
-			f.Section = parts[1]
-			return f, true
-		}
-	}
-	return f, false
-}
-
 func (p *templatePlan) addSkip(label, reason string) {
 	p.Skipped = append(p.Skipped, templateSkip{Label: label, Reason: reason})
 }
@@ -203,23 +180,23 @@ func (a *app) buildTemplatePlan(ctx context.Context, sourceID, targetID string) 
 }
 
 func (a *app) templatePlanSettings(plan *templatePlan, sourceRole, targetRole string, srcCfg, tgtCfg uciConfig) {
-	// System and NTP.
+	// System and NTP. The batch engine resolves these keys to their canonical sections, so
+	// only copy them when both live configs use those sections. A named section is skipped
+	// instead of producing a plan that the batch would reject halfway through.
 	for _, key := range []string{"system.timezone", "system.zonename", "system.ntp.enabled", "system.ntp.server"} {
 		f, ok := settingsField(key)
 		if !ok {
 			continue
 		}
-		srcF, ok := templateSectionFor(srcCfg, f)
-		if !ok {
+		if _, ok := srcCfg[f.Config+"."+f.Section]; !ok {
 			plan.addSkip(f.Label, "Not available on the source device.")
 			continue
 		}
-		tgtF, ok := templateSectionFor(tgtCfg, f)
-		if !ok {
-			plan.addSkip(f.Label, "Not available on the target device.")
+		if _, ok := tgtCfg[f.Config+"."+f.Section]; !ok {
+			plan.addSkip(f.Label, "Not available on the target device (non-standard section name).")
 			continue
 		}
-		plan.addSetting("System", f.Label, srcF, tgtF, srcCfg, tgtCfg)
+		plan.addSetting("System", f.Label, f, f, srcCfg, tgtCfg)
 	}
 
 	// DHCP and DNS.
@@ -573,7 +550,15 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 	defer cancel()
 	results := []templateResult{}
+	settle := func() {
+		for i := range results {
+			if results[i].Status == "pending" {
+				results[i].Status = "not_attempted"
+			}
+		}
+	}
 	failRun := func(detail string) {
+		settle()
 		plan.Results = results
 		data, _ := json.Marshal(plan)
 		_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed',detail=$2,plan=$3,finished_at=NOW() WHERE id=$1`, runID, detail, data)
@@ -599,6 +584,7 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 
 	results, status, detail := a.runTemplateBatch(ctx, plan.TargetID, userID, plan.Settings, results)
 	if status != "applied" {
+		settle()
 		plan.Results = results
 		data, _ := json.Marshal(plan)
 		_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed',detail=$2,plan=$3,backup_id=$4,finished_at=NOW() WHERE id=$1`,
@@ -607,6 +593,7 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 		return
 	}
 	results, status, detail = a.runTemplatePassphrases(ctx, plan, userID, results)
+	settle()
 	plan.Results = results
 	data, _ := json.Marshal(plan)
 	_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status=$2,detail=$3,plan=$4,backup_id=$5,finished_at=NOW() WHERE id=$1`,
@@ -804,6 +791,8 @@ func (a *app) runTemplatePassphrases(ctx context.Context, plan templatePlan, use
 			return results, "partial", "the settings were applied but the passphrase change could not be prepared"
 		}
 		if code, msg := a.claimFleetWifiChange(ctx, changeID, plan.TargetID, userID); code != 0 {
+			_, _ = a.db.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(),
+				new_ciphertext=NULL, old_ciphertext=NULL WHERE id=$1`, changeID)
 			mark(item.Key, "failed", msg)
 			return results, "partial", "the settings were applied but the passphrase change was refused"
 		}
