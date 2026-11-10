@@ -42,7 +42,11 @@ function deviceSettings(id:string){
    {name:"system",type:"system",options:[{name:"hostname",value:d?.name??"OpenWrt",secret:false},{name:"timezone",value:"UTC",secret:false}]},
    {name:"ntp",type:"ntp",options:[{name:"enabled",value:"1",secret:false},{name:"server",value:"0.openwrt.pool.ntp.org",secret:false}]},
   ]},
- },fields:[]};
+ },fields:[],interface_fields:[
+  {key:"network.lan.proto",label:"lan protocol",kind:"enum",editable:true,secret:false,unlock_required:false,risk:"management",help:"How this interface gets its address.",config:"network",section:"lan",option:"proto",options:["static","dhcp","pppoe","none"]},
+  {key:"network.lan.device",label:"lan device",kind:"string",editable:true,secret:false,unlock_required:false,risk:"management",help:"Kernel interface or bridge this network uses.",config:"network",section:"lan",option:"device"},
+  {key:"network.guest.ipaddr",label:"guest IPv4 address",kind:"ipv4",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Static IPv4 address of this interface.",config:"network",section:"guest",option:"ipaddr"},
+ ]};
 }
 
 function route(path:string,method:string,body:any):[number,unknown]|null{
