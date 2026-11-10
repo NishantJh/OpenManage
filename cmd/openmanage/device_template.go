@@ -516,6 +516,11 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "target device not found")
 		return
 	}
+	if _, err = tx.Exec(r.Context(), `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+		WHERE target_id=$1 AND status='applying' AND started_at < NOW() - INTERVAL '1 hour'`, targetID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the template run")
+		return
+	}
 	var busy bool
 	checks := []string{
 		`SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`,
@@ -646,6 +651,7 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 		return results, "failed", "the server encryption key is not configured"
 	}
 	var changes []configBatchInput
+	sent := map[string]bool{}
 	for _, item := range settings {
 		f, ok := settingsField(item.Key)
 		if !ok {
@@ -669,6 +675,7 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 			return results, "failed", "a target value cannot be replaced safely"
 		}
 		changes = append(changes, configBatchInput{Setting: f.Key, Value: item.After, UnlockExisting: requiresExistingValueUnlock(f, cur)})
+		sent[item.Key] = true
 	}
 	if len(changes) == 0 {
 		return results, "applied", "the target already matched every selected setting"
@@ -700,12 +707,16 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 	}
 	if batch.Status != "applied" {
 		for _, item := range settings {
-			mark(item.Key, "failed", batch.Detail)
+			if sent[item.Key] {
+				mark(item.Key, "failed", batch.Detail)
+			}
 		}
 		return results, "failed", "the settings batch ended as " + batch.Status + ": " + batch.Detail
 	}
 	for _, item := range settings {
-		mark(item.Key, "applied", "")
+		if sent[item.Key] {
+			mark(item.Key, "applied", "")
+		}
 	}
 	return results, "applied", ""
 }
