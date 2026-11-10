@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -219,6 +220,43 @@ func TestFirmwareInventoryListsOnlyInstalledOpkgPackages(t *testing.T) {
 	}
 	if got := string(out); got != "busybox\t1.36\tok\nluci-theme-fluent\t3\tuser\n" {
 		t.Fatalf("listing = %q", got)
+	}
+}
+
+func TestParseFirmwareInventoryWorldAndWireless(t *testing.T) {
+	out := strings.Join([]string{
+		"@@board", `{"board_name":"x","release":{"version":"24.10.4","target":"t/s"}}`,
+		"@@manager", "opkg",
+		"@@installed", "busybox\t1\tok", "libc\t1\tok", "luci\t1\tok", "opkg\t1\tok", "luci-app-opkg\t1\tuser",
+		"@@depends", "busybox\tlibc", "opkg\tlibc", "luci-app-opkg\topkg",
+		"@@wireless", `{"radio0":{"up":true,"interfaces":[{"config":{"ssid":"Home"},"stations":[{},{}]},{"config":{"ssid":"Guest"},"stations":[]}]}}`,
+	}, "\n")
+	m, err := parseFirmwareInventory(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.World, []string{"busybox", "luci", "luci-app-opkg"}) {
+		t.Fatalf("world = %v", m.World)
+	}
+	if len(m.Wireless) != 1 || !m.Wireless[0].Up || m.Wireless[0].Clients != 2 || !slices.Equal(m.Wireless[0].SSIDs, []string{"Home", "Guest"}) {
+		t.Fatalf("wireless = %+v", m.Wireless)
+	}
+}
+
+func TestParseFirmwareInventoryMarksTruncation(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("@@board\n")
+	b.WriteString(`{"board_name":"x","release":{"version":"24.10.4","target":"t/s"}}` + "\n")
+	b.WriteString("@@manager\nopkg\n@@installed\n")
+	for i := 0; i < firmwareInventoryMaxPackages; i++ {
+		b.WriteString("pkg" + strconv.Itoa(i) + "\t1\t-\n")
+	}
+	m, err := parseFirmwareInventory(b.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Truncated {
+		t.Fatal("a capped inventory must be marked truncated")
 	}
 }
 

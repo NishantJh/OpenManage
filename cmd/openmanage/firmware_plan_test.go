@@ -260,6 +260,37 @@ func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
 	}
 }
 
+func TestPlanPackagesUsesWorldNotDependencies(t *testing.T) {
+	m := firmwareManifest{
+		PackageManager: "opkg",
+		World:          []string{"busybox", "luci", "tcpdump"},
+		// ImagePackages still lists every non-user package, including dependencies.
+		ImagePackages: []string{"busybox", "luci", "libfoo", "opkg", "kmod-x"},
+	}
+	defaults := map[string]bool{"busybox": true}
+	available := map[string]bool{"luci": true, "tcpdump": true, "libfoo": true, "opkg": true, "kmod-x": true}
+	var plan firmwarePlan
+	planPackages(m, defaults, available, nil, 0, 500, &plan)
+	if !slices.Contains(plan.Packages, "luci") || !slices.Contains(plan.Packages, "tcpdump") {
+		t.Fatalf("world packages missing: %v", plan.Packages)
+	}
+	for _, dep := range []string{"libfoo", "opkg", "kmod-x"} {
+		if slices.Contains(plan.Packages, dep) {
+			t.Fatalf("dependency %s must not be requested: %v", dep, plan.Packages)
+		}
+	}
+}
+
+func TestInventoryTruncationBlocksPlanning(t *testing.T) {
+	blockers := inventoryBlockers(firmwareManifest{Truncated: true})
+	if len(blockers) != 1 || !strings.Contains(blockers[0], "truncated") {
+		t.Fatalf("blockers = %v", blockers)
+	}
+	if len(inventoryBlockers(firmwareManifest{})) != 0 {
+		t.Fatal("a complete inventory must not block")
+	}
+}
+
 // The AX23 case: its image was built by ASU/owut, so every extra sits in the ROM world.
 func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
 	extras := []string{"bmx7", "bmx7-uci-config", "usteer", "luci-app-usteer", "watchcat", "luci-app-watchcat", "owut",
