@@ -167,7 +167,9 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
  const apFor=(c:WifiClient)=>apOf(placedAt(c))??apOf(c.device_id);
  // A calibrated match or a pin forces the room (R6); the dot then needs no access point on the plan.
  // Otherwise the device name can suggest a room before falling back to the room of its access point.
- const pinnedRoom=(c:WifiClient)=>c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
+ // "Usually in" is for devices that are not currently connected. A connected client is
+ // placed by calibration, a name guess, or its access point, not forced into a pin.
+ const pinnedRoom=(c:WifiClient)=>!c.connected&&c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
  const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):pinnedRoom(c);
  const namedRoom=(c:WifiClient)=>forcedRoom(c)?undefined:guessedRoom(c,plan.rooms);
  const roomFor=(c:WifiClient)=>forcedRoom(c)??namedRoom(c);
