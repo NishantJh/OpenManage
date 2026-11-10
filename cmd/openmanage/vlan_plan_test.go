@@ -396,6 +396,28 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 	if _, ok := planChange(custom.Devices[0].Changes, "firewall.custom_ntp"); !ok {
 		t.Fatal("every network gets NTP to the router")
 	}
+	services, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest",
+		DNSServers:  []vlanServiceTarget{{Address: "192.168.1.10", Port: 53}, {Address: "192.168.1.10", Port: 5353}},
+		DHCPServers: []vlanServiceTarget{{Address: "10.0.0.54"}},
+	}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(services.Devices[0].Changes, "firewall.guest_dns_1.dest_port"); !ok {
+		t.Fatal("the second DNS port must get its own rule")
+	}
+	if c, ok := planChange(services.Devices[0].Changes, "firewall.guest_dns_1.dest_port"); ok && c.New != "5353" {
+		t.Fatalf("second DNS port %#v", c)
+	}
+	if !hasCode(services.Findings, "dhcp_relay") {
+		t.Fatal("an external DHCP server must warn about a relay")
+	}
+	if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", DNSServers: []vlanServiceTarget{{Address: "8.8.8.8"}}}, time.Now()); !strings.Contains(msg, "private") {
+		t.Fatalf("public DNS address: %q", msg)
+	}
+	if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", DNSServers: []vlanServiceTarget{{Address: "192.168.1.10", Port: 70000}}}, time.Now()); !strings.Contains(msg, "ports") {
+		t.Fatalf("bad DNS port: %q", msg)
+	}
 	if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot", HomeAssistantIP: "8.8.8.8"}, time.Now()); !strings.Contains(msg, "private") {
 		t.Fatalf("public pinhole address: %q", msg)
 	}
