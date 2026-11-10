@@ -264,7 +264,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    {portRows.map(i=><tr key={i.device_id+i.name}><td><button type="button" className="usage-link" onClick={()=>openMap(i.device_id)}>{i.device_name}</button></td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="name" sort={clientSort} onSort={clientSortBy} numeric={false}/>
    <SortTh label="IP" k="ip" sort={clientSort} onSort={clientSortBy} numeric={false}/>
@@ -273,7 +273,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <SortTh label="Uploaded" k="up" sort={clientSort} onSort={clientSortBy} numeric/>
    <SortTh label="Total" k="total" sort={clientSort} onSort={clientSortBy} numeric/>
   </tr></thead><tbody>
-   {clientRows.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
+   {clientRows.map(c=><tr key={c.id}><td><button type="button" className="usage-link" onClick={()=>openMap(c.id)} title="Show on the map">{c.name||"Unnamed device"}</button></td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
    {clientRows.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
  </div>;
