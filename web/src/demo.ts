@@ -167,6 +167,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
     return [404,{error:"Not available in the demo"}];
   }
  if(p==="/api/network/topology")return [200,{checked_at:now(),devices:[{device_id:"d1",device_name:"Main router",address:"192.168.1.1",role:"router",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1"},{device_id:"d2",device_name:"Living room AP",address:"192.168.1.2",role:"access_point",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000,label:"Living room TV"}],vlans:[],networks:[],uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:""}],links:[{device_id:"d2",device_name:"Living room AP",behind_device_id:"d1",behind_device_name:"Main router",port:"lan1",kind:"wired"}]}];
+ if(p==="/api/network/vlan-applies"||p==="/api/network/vlan-ap-applies"||p==="/api/network/vlan-ssid-applies"||p==="/api/network/vlan-path-tests")return [200,[]];
+ if(p==="/api/network/vlan-plan")return [200,{request:body,generated_at:now(),findings:[],devices:[],warnings:[],notes:[]}];
  if(method==="GET")return [200,{}];
  return [200,{ok:true,demo:true,error:undefined}];
 }

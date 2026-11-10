@@ -32,5 +32,6 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 - Format: `gofmt -w cmd/openmanage/*.go; gofmt -l cmd/openmanage/*.go`
 - Container: `docker build -t openmanage:local .`
 - Browser navigation: `scripts/ui-nav-test.mjs` (run by `scripts/smoke-test.sh`; needs Node and Chromium).
+- Scripted click audit: `node scripts/ui-click-audit.mjs <base-url> [username] [password]` walks every page, internal link and tab, and fails when a URL changes but the content does not. Needs Playwright and Chromium.
 - Restore drill: `scripts/restore-drill.sh`. Lab UI checks: `scripts/ui-add-ap-test.mjs`, `scripts/ui-backups-test.mjs`, run by `scripts/openwrt-lab-test.sh` against a disposable OpenWrt container with throwaway credentials.
 - CI prepares embedded frontend assets before Go tests and Docker build; a standalone local Docker build failure is not an app defect until those assets are prepared.
