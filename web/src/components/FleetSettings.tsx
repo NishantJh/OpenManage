@@ -3,6 +3,7 @@ import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
 import TimezoneInput from "./TimezoneInput";
+import WifiFleetSettings from "./WifiFleetSettings";
 import { normalizeTimezone } from "../timezone";
 
 const statusText:Record<string,string>={ready:"Will change",unchanged:"Already matches",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading devices…",preparing:"Reading devices…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
@@ -24,7 +25,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]),[drift,setDrift]=useState<SharedDriftEntry[]>([]);
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false);
  const load=useCallback(async()=>{
   try{
    const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
@@ -56,24 +57,25 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const isTimezone=info?.key==="system.timezone";
  const scopeBody=(s:string)=>s==="all"?{scope_kind:"all",scope_ref:""}:s==="router"||s==="ap"?{scope_kind:"role",scope_ref:s}:{scope_kind:"device",scope_ref:s};
  const scopeName=(e:SharedEntry)=>e.scope_kind==="all"?"All devices":e.scope_kind==="role"?(e.scope_ref==="router"?"Router":"Access points"):(devices.find(d=>d.id===e.scope_ref)?.name??"One device");
+ const entryLabel=(e:SharedEntry)=>e.key.startsWith("wifi:")?"Wi-Fi management frame protection (802.11w)":(keys.find(k=>k.key===e.key)?.label??e.key);
  async function call(fn:()=>Promise<unknown>,fallback:string){
   setBusy(true);setError("");
   try{await fn();await load()}catch(e){setError(e instanceof Error?e.message:fallback)}finally{setBusy(false)}
  }
  const save=()=>call(async()=>{let next=value;if(isTimezone){const tz=normalizeTimezone(value);if(tz.error)throw Error(tz.error);next=tz.value}await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value:next},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
  const remove=(e:SharedEntry)=>call(async()=>{await apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the setting");setPreview(null)},"Could not remove the setting");
- const doPreview=(deviceID?:string)=>call(async()=>{setPreview(null);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{device_id:deviceID??""},"Could not preview");setPreviewId(r.id)},"Could not preview");
+ const doPreview=(deviceID?:string)=>call(async()=>{setPreview(null);setAck(false);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{device_id:deviceID??""},"Could not preview");setPreviewId(r.id)},"Could not preview");
  const doAdopt=(deviceID:string,key:string)=>call(async()=>{await apiJSON("/api/shared-settings/adopt","POST",{device_id:deviceID,key},"Could not adopt the device value");setPreview(null)},"Could not adopt the device value");
- const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{},"Could not apply");setPreview(null)},"Could not apply");
+ const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{acknowledge_disruption:ack},"Could not apply");setPreview(null);setAck(false)},"Could not apply");
  const doUndo=(id:number)=>call(()=>apiJSON(`/api/shared-settings/runs/${id}/undo`,"POST",{},"Could not undo"),"Could not undo");
  const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
- const canApply=!!preview&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
+ const canApply=!!preview&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready")&&(!preview.disruptive||ack);
  const valueInput=!info?null:info.kind==="bool"
   ?<select aria-label="Value" className="secondary" value={value} onChange={e=>setValue(e.target.value)}><option value="">Choose…</option><option value="1">On</option><option value="0">Off</option></select>
   :info.kind==="list"?<textarea aria-label="Value" rows={3} value={value} placeholder="One per line" onChange={e=>setValue(e.target.value)}/>
   :isTimezone?<TimezoneInput value={value} onChange={setValue} disabled={busy}/>
   :<input aria-label="Value" value={value} onChange={e=>setValue(e.target.value)}/>;
- return <div className="table-card wifi-roaming">
+ return <div className="ui-stack"><div className="table-card wifi-roaming">
   <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
   {error&&<div className="error">{error}</div>}
   {drift.length>0&&<div className="roaming-network">
@@ -99,7 +101,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
-   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{keys.find(k=>k.key===e.key)?.label??e.key} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
+   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
    <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null}>{previewId!==null?"Reading devices…":"Preview on all devices"}</button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>
   </div>}
@@ -107,6 +109,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    <div className="roaming-head"><b>{preview.summary}</b></div>
    {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
+   {preview.disruptive&&<label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand the Wi-Fi radios restart briefly and clients reconnect.</label>}
    {canApply?<div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy}>Apply to devices</button></div>
     :<div className="notice"><Info size={14}/> {blocked?"Some devices could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
   </div>}
@@ -121,5 +124,5 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
    </div>)}
   </div>}
- </div>;
+ </div><WifiFleetSettings devices={devices} onChanged={onChanged}/></div>;
 }
