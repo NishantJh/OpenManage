@@ -46,6 +46,8 @@ type deviceSettings struct {
 	Fields []settingField `json:"fields"`
 	// InterfaceFields are the live network interfaces, with management-address edits held back.
 	InterfaceFields []settingField `json:"interface_fields"`
+	// DHCPFields are the live dnsmasq and DHCP pool fields.
+	DHCPFields []settingField `json:"dhcp_fields"`
 }
 
 // getDeviceSettings exports the device's live UCI configuration, groups it by
@@ -98,8 +100,12 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	for i := range interfaces {
 		interfaces[i].Editable = user.Role == "admin" && batchEditableField(interfaces[i])
 	}
+	dhcp := dhcpFields(cfg)
+	for i := range dhcp {
+		dhcp[i].Editable = user.Role == "admin" && batchEditableField(dhcp[i])
+	}
 	writeJSON(w, http.StatusOK, deviceSettings{
-		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces,
+		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp,
 	})
 }
 
