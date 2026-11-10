@@ -38,18 +38,16 @@ services:
     # and restrict access with the host/router firewall. Use HTTPS for credentials/sessions.
 
   db:
-    image: postgres:18-alpine
+    # Stay on 17 until a tested 17 -> 18 dump/restore path is run on the host;
+    # 18 will not start on an existing 17 volume. See docs/backup-recovery.md.
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: openmanage
       POSTGRES_USER: openmanage
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
-      # PostgreSQL 18+ keeps the cluster under a major-version directory
-      # (for example /var/lib/postgresql/18/docker), so mount the parent.
-      # Upgrading an existing 17 volume needs a dump and restore; see
-      # docs/backup-recovery.md#upgrade-postgresql-major-version.
-      - openmanage_db:/var/lib/postgresql
+      - openmanage_db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U openmanage -d openmanage"]
       interval: 5s
