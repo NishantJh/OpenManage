@@ -73,6 +73,8 @@ type app struct {
 	vlanPathLocks keyedMutex
 	// vlanApplyLocks serialises router applies and undos per router (V4).
 	vlanApplyLocks keyedMutex
+	// vlanAPApplyLocks serialises access-point applies and undos (V5).
+	vlanAPApplyLocks keyedMutex
 	// vlanPathDeps replaces the device-side tagged-path test; tests set it.
 	vlanPathDeps func(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string)
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
@@ -350,6 +352,10 @@ func main() {
 	mux.HandleFunc("POST /api/network/vlan-applies/{id}/apply", a.applyVLANApply)
 	mux.HandleFunc("POST /api/network/vlan-applies/{id}/undo", a.undoVLANApply)
 	mux.HandleFunc("GET /api/network/vlan-applies", a.listVLANApplies)
+	mux.HandleFunc("POST /api/network/vlan-ap-applies/preview", a.previewVLANAPApply)
+	mux.HandleFunc("POST /api/network/vlan-ap-applies/{id}/apply", a.applyVLANAPApply)
+	mux.HandleFunc("POST /api/network/vlan-ap-applies/{id}/undo", a.undoVLANAPApply)
+	mux.HandleFunc("GET /api/network/vlan-ap-applies", a.listVLANAPApplies)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)

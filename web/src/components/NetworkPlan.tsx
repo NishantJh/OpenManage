@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, ListChecks, Network, Play, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { NetworkPlan as Plan, NetworkPlanFinding, Role, VlanApplyRun } from "../types";
+import type { Device, NetworkPlan as Plan, NetworkPlanFinding, Role, VlanAPApplyRun, VlanApplyRun } from "../types";
 import { Button, Callout, Card, DataTable, Disclosure, StatusPill, timeAgo } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 
@@ -41,20 +41,42 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [applyAck, setApplyAck] = useState(false);
   const [undoAck, setUndoAck] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [apTarget, setAPTarget] = useState("");
+  const [routerRunID, setRouterRunID] = useState("");
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [apApply, setAPApply] = useState<VlanAPApplyRun | null>(null);
+  const [apApplies, setAPApplies] = useState<VlanAPApplyRun[]>([]);
+  const [apAck, setAPAck] = useState(false);
+  const [apUndoAck, setAPUndoAck] = useState(false);
+  const [apApplying, setAPApplying] = useState(false);
+  const [apNotice, setAPNotice] = useState("");
+  const apPoll = useRef<number | null>(null);
   const [applyNotice, setApplyNotice] = useState("");
   const poll = useRef<number | null>(null);
 
   async function loadApplies() {
     if (!isAdmin) return;
-    try { setApplies(await apiJSON<VlanApplyRun[]>("/api/network/vlan-applies", "GET", undefined, "Could not load applies")); }
+    try {
+      const [router, ap, devs] = await Promise.all([
+        apiJSON<VlanApplyRun[]>("/api/network/vlan-applies", "GET", undefined, "Could not load applies"),
+        apiJSON<VlanAPApplyRun[]>("/api/network/vlan-ap-applies", "GET", undefined, "Could not load AP applies"),
+        apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices"),
+      ]);
+      setApplies(router); setAPApplies(ap); setDevices(devs);
+    }
     catch { /* the page still works without history */ }
   }
   useEffect(() => { void loadApplies() }, [isAdmin]);
-  useEffect(() => () => { if (poll.current) window.clearInterval(poll.current) }, []);
+  useEffect(() => () => {
+    if (poll.current) window.clearInterval(poll.current);
+    if (apPoll.current) window.clearInterval(apPoll.current);
+  }, []);
 
   async function build() {
     if (poll.current) { window.clearInterval(poll.current); poll.current = null }
-    setApplying(false);
+    if (apPoll.current) { window.clearInterval(apPoll.current); apPoll.current = null }
+    setApplying(false); setAPApplying(false);
+    setAPApply(null); setAPNotice(""); setAPAck(false); setAPUndoAck(false);
     setLoading(true); setError(""); setPlan(null); setApplyPreview(null); setApplyAck(false); setUndoAck(false); setApplyNotice("");
     const body: Record<string, unknown> = { preset };
     if (name.trim()) body.name = name.trim();
@@ -92,6 +114,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
         setApplying(false);
         if (poll.current) { window.clearInterval(poll.current); poll.current = null }
         setApplyNotice(row.status === "applied" ? "Applied on the router, read back and confirmed." : row.status === "undone" ? "Undone: the previous router configuration was restored." : "Apply finished: " + (row.detail || row.status));
+        if (row.status === "applied") setRouterRunID(String(row.id));
       }
     } catch { /* retry */ }
   }
@@ -119,6 +142,51 @@ export default function NetworkPlan({ role }: { role: Role }) {
   }
 
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
+
+  const apDevices = devices.filter(d => d.role === "access_point");
+  const appliedRouterRuns = applies.filter(a => a.status === "applied");
+  async function prepareAPApply() {
+    if (!routerRunID || !apTarget) return;
+    setLoading(true); setError(""); setAPNotice("");
+    try {
+      setAPApply(await apiJSON<VlanAPApplyRun>("/api/network/vlan-ap-applies/preview", "POST", { router_run_id: Number(routerRunID), ap_device_id: apTarget }, "Could not preview the AP apply"));
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not preview the AP apply"); }
+    finally { setLoading(false) }
+  }
+  async function checkAPApply(id: number) {
+    try {
+      const list = await apiJSON<VlanAPApplyRun[]>("/api/network/vlan-ap-applies", "GET", undefined, "Could not load AP applies");
+      setAPApplies(list);
+      const row = list.find(x => x.id === id);
+      if (!row) return;
+      setAPApply(row);
+      if (["applied", "failed", "rolled_back", "undone"].includes(row.status)) {
+        setAPApplying(false);
+        if (apPoll.current) { window.clearInterval(apPoll.current); apPoll.current = null }
+        setAPNotice(row.status === "applied" ? "Applied on the access point, read back and confirmed." : row.status === "undone" ? "Undone: the previous AP configuration was restored." : "AP apply finished: " + (row.detail || row.status));
+      }
+    } catch { /* retry */ }
+  }
+  async function startAPApply() {
+    if (!apApply || !apAck) return;
+    setLoading(true); setError(""); setAPNotice("");
+    try {
+      const started = await apiJSON<VlanAPApplyRun>(`/api/network/vlan-ap-applies/${apApply.id}/apply`, "POST", undefined, "Could not start the AP apply");
+      setAPApply(started); setAPApplying(true);
+      apPoll.current = window.setInterval(() => { void checkAPApply(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start the AP apply"); }
+    finally { setLoading(false) }
+  }
+  async function undoAPApply() {
+    if (!apApply || !apUndoAck) return;
+    setLoading(true); setError(""); setAPNotice("");
+    try {
+      const started = await apiJSON<VlanAPApplyRun>(`/api/network/vlan-ap-applies/${apApply.id}/undo`, "POST", undefined, "Could not undo the AP apply");
+      setAPApply(started); setAPApplying(true);
+      apPoll.current = window.setInterval(() => { void checkAPApply(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not undo the AP apply"); }
+    finally { setLoading(false) }
+  }
 
   const blockers = plan?.findings.filter(f => f.severity === "blocker") ?? [];
   const warnings = plan?.findings.filter(f => f.severity === "warning") ?? [];
@@ -234,12 +302,61 @@ export default function NetworkPlan({ role }: { role: Role }) {
             { key: "name", label: "NETWORK", render: a => a.name },
             { key: "status", label: "RESULT", render: a => <StatusPill tone={a.status === "applied" ? "ok" : a.status === "failed" || a.status === "rolled_back" ? "bad" : "mute"}>{a.status}</StatusPill> },
             { key: "when", label: "WHEN", render: a => timeAgo(a.finished_at || a.started_at || a.created_at) },
-          ]} rows={applies} rowKey={a => a.id} empty="No applies yet." onRowClick={a => { setApplyPreview(a); setUndoAck(false); setApplyAck(false); setApplyNotice("") }} />
+          ]} rows={applies} rowKey={a => a.id} empty="No applies yet." onRowClick={a => { setApplyPreview(a); setUndoAck(false); setApplyAck(false); setApplyNotice(""); if (a.status === "applied") setRouterRunID(String(a.id)) }} />
+        </details>}
+      </Card>}
+
+      {apDevices.length > 0 && <Card icon={<Network size={18} />} title="Apply on an access point" tone="green"
+        subtitle="Extends a router VLAN that is already applied. This tags one AP's trunk/uplink and adds the address-less interface; an SSID attaches in a later slice.">
+        {apNotice && <div className="notice">{apNotice}</div>}
+        {appliedRouterRuns.length === 0 && <div className="notice">Apply the router first; the access-point step extends an applied router VLAN.</div>}
+        {!apApply && appliedRouterRuns.length > 0 && <>
+          <div className="network-plan-fields">
+            <label>Applied router run
+              <select value={routerRunID} onChange={e => setRouterRunID(e.target.value)}>
+                <option value="">Choose an applied router run</option>
+                {appliedRouterRuns.map(a => <option key={a.id} value={a.id}>#{a.id} · {a.name} · VLAN {a.vlan_id}</option>)}
+              </select>
+            </label>
+            <label>Access point
+              <select value={apTarget} onChange={e => { setAPTarget(e.target.value); setAPAck(false) }}>
+                <option value="">Choose an access point</option>
+                {apDevices.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <Button variant="secondary" icon={<Play size={15} />} disabled={!apTarget || !routerRunID} busy={loading} onClick={() => void prepareAPApply()}>Preview AP apply</Button>
+        </>}
+        {apApply && !["applying", "undoing"].includes(apApply.status) && <Button variant="secondary" onClick={() => { setAPApply(null); setAPNotice("") }}>Preview another AP</Button>}
+        {apApply && apApply.status === "previewed" && <>
+          <p className="muted">Access point: <b>{apApply.ap_name}</b> · {apApply.name} · VLAN {apApply.vlan_id}. {apApply.changes.length} configuration change{apApply.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.</p>
+          <ConfigDiff changes={apApply.changes} />
+          <label className="network-path-ack"><input type="checkbox" checked={apAck} onChange={e => setAPAck(e.target.checked)} /> I understand this writes the access point network configuration now, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Button variant="primary" icon={<Play size={15} />} disabled={!apAck || apApplying} busy={loading} onClick={() => void startAPApply()}>Apply on this AP</Button>
+        </>}
+        {apApply && (apApply.status === "applying" || apApply.status === "undoing") && <div className="muted">{apApply.status === "undoing" ? "Undoing the AP change…" : "Applying on the access point…"}</div>}
+        {apApply && apApply.status === "applied" && <>
+          <div className="notice"><CheckCircle2 size={15} />{apApply.detail || "Applied."}</div>
+          <label className="network-path-ack"><input type="checkbox" checked={apUndoAck} onChange={e => setAPUndoAck(e.target.checked)} /> I understand undo restores the previous access point configuration, with a 60 second automatic rollback too.</label>
+          <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!apUndoAck || apApplying} busy={loading} onClick={() => void undoAPApply()}>Undo on this AP</Button>
+        </>}
+        {apApply && ["failed", "rolled_back", "undone"].includes(apApply.status) && <div className={apApply.status === "undone" ? "notice" : "error"}>
+          {apApply.status === "undone" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}{apApply.detail || apApply.status}
+        </div>}
+        {apApplies.length > 0 && <details className="network-plan-notes"><summary>Recent AP applies ({apApplies.length})</summary>
+          <p className="muted">Select an applied AP run to undo it.</p>
+          <DataTable columns={[
+            { key: "id", label: "RUN", render: a => "#" + a.id },
+            { key: "vlan", label: "VLAN", render: a => String(a.vlan_id) },
+            { key: "ap", label: "ACCESS POINT", render: a => a.ap_name },
+            { key: "status", label: "RESULT", render: a => <StatusPill tone={a.status === "applied" ? "ok" : a.status === "failed" || a.status === "rolled_back" ? "bad" : "mute"}>{a.status}</StatusPill> },
+            { key: "when", label: "WHEN", render: a => timeAgo(a.finished_at || a.started_at || a.created_at) },
+          ]} rows={apApplies} rowKey={a => a.id} empty="No AP applies yet." onRowClick={a => { setAPApply(a); setAPUndoAck(false); setAPAck(false); setAPNotice("") }} />
         </details>}
       </Card>}
 
       <Callout tone="info" title="Read-only plan.">
-        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Router apply and undo use the normal 60 second rollback; access-point apply arrives in V5.
+        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Router and AP apply/undo use the normal 60 second rollback; SSID mapping stays with the next Wi-Fi slice.
       </Callout>
     </>}
   </div>;
