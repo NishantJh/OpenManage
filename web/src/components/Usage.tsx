@@ -32,6 +32,14 @@ export function wanHours(list:UsageInterface[],hours:number,now=Date.now()){
  return out;
 }
 
+// Devices last seen behind a wired port: names first, then the count of the rest.
+export function portClients(i:UsageInterface){
+ const c=i.clients??[];
+ if(c.length===0)return "";
+ const shown=c.slice(0,3).map(x=>x.name||x.mac_hint).join(", ");
+ return c.length>3?shown+" +"+(c.length-3)+" more":shown;
+}
+
 function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"day"}){
  const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
  return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={"Internet traffic per "+unit} preserveAspectRatio="none" style={{width:"100%",height:140}}>
@@ -94,9 +102,9 @@ export default function Usage({role}:{role:Role}){
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>PORT</th><th>TYPE</th><th>DOWN</th><th>UP</th></tr></thead><tbody>
-   {sorted.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td></tr>)}
-   {sorted.length===0&&<tr><td colSpan={5} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>PORT</th><th>TYPE</th><th>CONNECTED</th><th>DOWN</th><th>UP</th></tr></thead><tbody>
+   {sorted.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td></tr>)}
+   {sorted.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ID</th><th>DOWNLOADED</th><th>UPLOADED</th></tr></thead><tbody>
