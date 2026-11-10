@@ -326,6 +326,7 @@ func main() {
 	mux.HandleFunc("GET /api/guest-bot", a.getGuestBot)
 	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
 	mux.HandleFunc("GET /api/network/topology", a.getNetworkTopology)
+	mux.HandleFunc("POST /api/network/vlan-plan", a.postVLANPlan)
 	mux.HandleFunc("GET /api/ipam", a.listIPAM)
 	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)

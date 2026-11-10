@@ -56,6 +56,10 @@ link eth0 up 1000
 neigh 192.168.1.10 aa:bb:cc:00:00:10
 neigh 2001:db8::1 aa:bb:cc:00:00:11
 neigh 192.168.1.99 00:00:00:00:00:00
+route 192.168.1.0/24
+route 10.8.0.0/24
+route default
+route not-a-cidr
 brport br-lan lan1 1
 brport br-lan lan2 2
 brport br-lan phy0-ap0 3
@@ -89,6 +93,9 @@ func TestParseVLANObservation(t *testing.T) {
 	}
 	if obs.FDB["aa:bb:cc:00:00:10"] != "lan2" {
 		t.Fatalf("fdb %#v", obs.FDB)
+	}
+	if strings.Join(obs.Routes, ",") != "10.8.0.0/24,192.168.1.0/24" {
+		t.Fatalf("routes %#v", obs.Routes)
 	}
 	if _, ok := obs.FDB["01:00:5e:00:00:01"]; ok {
 		t.Fatal("multicast MACs must be skipped")

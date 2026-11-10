@@ -35,7 +35,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1 extra safe keys and F4 scope view built | Codex/lab checks, W1 management verify, Opus review, F2-F3, T |
-| 8 | VLANs | 10 | Design done (#306); V1 discovery built | V2 plan |
+| 8 | VLANs | 10 | Design done (#306); V1-V2 built | V3 path test |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -171,12 +171,12 @@ Open:
 
 Design done: [docs/vlan-design.md](docs/vlan-design.md) (#306). Additive only: the LAN is never touched; new VLANs are added. OpenManage never configures switches; it prints instructions for them. Guest first, then IoT.
 
-Built: V1 discovery (Network page, `GET /api/network/topology`): live ports and link state, DSA/swconfig/bridge detection, existing VLANs and networks, a VLAN 1 management check, and which port each AP is behind (wired or wireless backhaul). Read-only, admin only, nothing stored.
+Built: V1 discovery (Network page, `GET /api/network/topology`): live ports and link state, DSA/swconfig/bridge detection, existing VLANs and networks, a VLAN 1 management check, and which port each AP is behind (wired or wireless backhaul). Read-only, admin only, nothing stored. V2 plan (VLAN plan tab, `POST /api/network/vlan-plan`): presets (Guest, IoT, Cameras, Custom), VLAN id and subnet suggestion with IPAM and live-route clash checks, per-device UCI diff (VLAN 1 repair, tagged trunks, interface, DHCP pool, firewall zone and rules), blockers, and a generic per-AP switch checklist. Read-only; no switch is configured and manual switch marking is still open.
 
 Open:
 
-- [x] V1 discovery (read-only): devices, ports, existing VLANs, switch hints (this PR).
-- [ ] V2 plan (read-only): presets, id and subnet, per-device diff, per-switch instructions.
+- [x] V1 discovery (read-only): devices, ports, existing VLANs, switch hints (#350).
+- [x] V2 plan (read-only): presets, id and subnet, per-device diff, per-switch instructions (this PR).
 - [ ] V3 path test: tagged test device, 60 s rollback.
 - [ ] V4 router apply: `bridge-vlan`, interface, DHCP, firewall, optional SSID.
 - [ ] V5 AP apply: tagged uplink, SSID mapped (needs S4 secret writes).

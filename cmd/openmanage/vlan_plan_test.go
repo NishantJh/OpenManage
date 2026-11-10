@@ -1,0 +1,442 @@
+package main
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+const vlanPlanRouterConfig = `package network
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+	list ports 'lan2'
+
+config bridge-vlan
+	option device 'br-lan'
+	option vlan '1'
+	list ports 'lan1:u*'
+	list ports 'lan2:u*'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+config interface 'wan'
+	option device 'eth1'
+	option proto 'dhcp'
+
+package firewall
+
+config zone
+	option name 'lan'
+	list network 'lan'
+
+config zone
+	option name 'wan'
+	list network 'wan'
+
+config forwarding
+	option src 'lan'
+	option dest 'wan'
+`
+
+const vlanPlanAPConfig = `package network
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.10'
+	option netmask '255.255.255.0'
+`
+
+const vlanPlanAPObservation = `release 24.10.0
+kind br-lan bridge
+link br-lan up 0
+kind lan1 ethernet
+link lan1 up 1000
+kind eth0 conduit
+link eth0 up 1000
+neigh 192.168.1.1 aa:bb:cc:00:00:01
+brport br-lan lan1 1
+fdb br-lan AA:BB:CC:00:00:01 01 00
+route 192.168.1.0/24
+`
+
+func vlanPlanTestInputs() []vlanPlanInput {
+	routerCfg, err := parseUCIExport(vlanPlanRouterConfig)
+	if err != nil {
+		panic(err)
+	}
+	apCfg, err := parseUCIExport(vlanPlanAPConfig)
+	if err != nil {
+		panic(err)
+	}
+	return []vlanPlanInput{
+		{
+			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router", Reachable: true,
+			Obs: parseVLANObservation(vlanRouterOutput), Cfg: routerCfg,
+			Net: parseNetworkConfig(routerCfg), Firewall: parseFirewallConfig(routerCfg),
+		},
+		{
+			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point", Reachable: true,
+			Obs: parseVLANObservation(vlanPlanAPObservation), Cfg: apCfg,
+			Net: parseNetworkConfig(apCfg), Firewall: parseFirewallConfig(apCfg),
+		},
+	}
+}
+
+func planChange(changes []configChange, path string) (configChange, bool) {
+	for _, c := range changes {
+		if c.Path == path {
+			return c, true
+		}
+	}
+	return configChange{}, false
+}
+
+func TestBuildVLANPlanGuestRouterAndAP(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest"}, now)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if plan.Name != "guest" || plan.VLANID != 20 || plan.Subnet != "192.168.20.0/24" || plan.Gateway != "192.168.20.1" {
+		t.Fatalf("plan %#v", plan)
+	}
+	if !plan.AutoID || !plan.AutoNet || !plan.ReadOnly {
+		t.Fatalf("flags %#v", plan)
+	}
+	if hasBlocker(plan.Findings) {
+		t.Fatalf("unexpected blockers: %#v", plan.Findings)
+	}
+	if len(plan.Devices) != 2 || len(plan.Switches) != 1 {
+		t.Fatalf("devices=%d switches=%d", len(plan.Devices), len(plan.Switches))
+	}
+	router := plan.Devices[0]
+	if router.Role != "router" || router.Status != "ready" {
+		t.Fatalf("router plan %#v", router)
+	}
+	checks := map[string]string{
+		"network.vlan20":         "bridge-vlan",
+		"network.vlan20.ports":   "lan2:t",
+		"network.guest":          "interface",
+		"network.guest.device":   "br-lan.20",
+		"network.guest.ipaddr":   "192.168.20.1",
+		"dhcp.guest":             "dhcp",
+		"dhcp.guest.interface":   "guest",
+		"firewall.guest":         "zone",
+		"firewall.guest.name":    "guest",
+		"firewall.fwd_guest_wan": "forwarding",
+		"firewall.guest_dhcp":    "rule",
+		"firewall.guest_dns":     "rule",
+	}
+	for path, want := range checks {
+		c, ok := planChange(router.Changes, path)
+		if !ok || c.New != want {
+			t.Fatalf("router change %s = %#v (found %v), want %q", path, c, ok, want)
+		}
+	}
+	ap := plan.Devices[1]
+	if ap.Role != "access_point" || ap.Status != "ready" {
+		t.Fatalf("ap plan %#v", ap)
+	}
+	if c, ok := planChange(ap.Changes, "network.vlan20.ports"); !ok || c.New != "lan1:t" {
+		t.Fatalf("ap trunk %#v", c)
+	}
+	if c, ok := planChange(ap.Changes, "network.guest.device"); !ok || c.New != "br-lan.20" {
+		t.Fatalf("ap interface %#v", c)
+	}
+	if c, ok := planChange(ap.Changes, "network.guest.proto"); !ok || c.New != "none" {
+		t.Fatalf("ap proto %#v", c)
+	}
+	sw := plan.Switches[0]
+	if sw.RouterPort != "lan2" || sw.APPort != "lan1" || sw.VLANID != 20 || len(sw.Steps) == 0 {
+		t.Fatalf("switch instructions %#v", sw)
+	}
+	// The LAN, its DHCP and the management address are untouched.
+	for _, path := range []string{"network.lan", "network.lan.ipaddr", "dhcp.lan"} {
+		if _, ok := planChange(router.Changes, path); ok {
+			t.Fatalf("plan must not change %s", path)
+		}
+	}
+}
+
+func TestBuildVLANPlanSkipsUsedIDAndSubnet(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	// Add an existing VLAN 20 on the router and a route that covers the next candidate.
+	inputs[0].Cfg["network.vlan20"] = "bridge-vlan"
+	inputs[0].Cfg["network.vlan20.device"] = "br-lan"
+	inputs[0].Cfg["network.vlan20.vlan"] = "20"
+	inputs[0].Cfg["network.vlan20.ports"] = "lan2:t"
+	inputs[0].Net = parseNetworkConfig(inputs[0].Cfg)
+	inputs[0].Obs.Routes = append(inputs[0].Obs.Routes, "192.168.30.0/24")
+
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if plan.VLANID != 40 || plan.Subnet != "192.168.40.0/24" {
+		t.Fatalf("id suggestion %d %s", plan.VLANID, plan.Subnet)
+	}
+
+	used := 20
+	blocked, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest", VLANID: &used}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	found := false
+	for _, f := range blocked.Findings {
+		if f.Code == "vlan_in_use" && f.Severity == "blocker" {
+			found = true
+		}
+	}
+	if !found || len(blocked.Devices) != 0 {
+		t.Fatalf("expected a VLAN-in-use blocker: %#v", blocked)
+	}
+}
+
+func TestBuildVLANPlanSubnetClash(t *testing.T) {
+	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", Subnet: "192.168.1.0/24"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	found := false
+	for _, f := range plan.Findings {
+		if f.Code == "subnet_clash" && f.Severity == "blocker" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected a subnet clash: %#v", plan.Findings)
+	}
+}
+
+func TestBuildVLANPlanNameSuffixAndGuestNote(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	inputs[0].Cfg["network.guest"] = "interface"
+	inputs[0].Cfg["network.guest.proto"] = "static"
+	inputs[0].Net = parseNetworkConfig(inputs[0].Cfg)
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if plan.Name != "guest2" {
+		t.Fatalf("name %q", plan.Name)
+	}
+	found := false
+	for _, f := range plan.Findings {
+		if f.Code == "existing_guest" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected an existing-guest note: %#v", plan.Findings)
+	}
+}
+
+func TestBuildVLANPlanRouterOnly(t *testing.T) {
+	inputs := vlanPlanTestInputs()[:1]
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if len(plan.Devices) != 1 || len(plan.Switches) != 0 {
+		t.Fatalf("plan %#v", plan)
+	}
+	router := plan.Devices[0]
+	if c, ok := planChange(router.Changes, "network.dev_guest"); !ok || c.New != "device" {
+		t.Fatalf("separate bridge %#v", c)
+	}
+	if c, ok := planChange(router.Changes, "network.guest.device"); !ok || c.New != "br-guest" {
+		t.Fatalf("interface device %#v", c)
+	}
+	if _, ok := planChange(router.Changes, "network.vlan20"); ok {
+		t.Fatal("router-only plan must not add a tagged VLAN")
+	}
+	found := false
+	for _, f := range plan.Findings {
+		if f.Code == "router_only" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected a router-only note: %#v", plan.Findings)
+	}
+}
+
+func TestBuildVLANPlanWirelessBackhaulBlocks(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	inputs[1].Obs = parseVLANObservation(`release 24.10.0
+kind br-lan bridge
+link br-lan up 0
+kind phy0-ap0 wifi
+link phy0-ap0 up 0
+neigh 192.168.1.1 aa:bb:cc:00:00:01
+brport br-lan phy0-ap0 3
+fdb br-lan AA:BB:CC:00:00:01 03 00
+`)
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	found := false
+	for _, f := range plan.Findings {
+		if f.Code == "wireless_backhaul" && f.Severity == "blocker" {
+			found = true
+		}
+	}
+	if !found || len(plan.Switches) != 0 {
+		t.Fatalf("expected a wireless-backhaul blocker: %#v", plan)
+	}
+}
+
+func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	inputs[0].Cfg["firewall.guest_zone"] = "zone"
+	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
+	inputs[0].Cfg["firewall.guest_zone.network"] = "guest"
+	inputs[0].Firewall = parseFirewallConfig(inputs[0].Cfg)
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(plan.Devices[0].Changes, "firewall.guest_zone"); ok {
+		t.Fatal("an existing zone with the right network must be reused")
+	}
+}
+
+func TestBuildVLANPlanRejectsZoneNameConflict(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	inputs[0].Cfg["firewall.guest_zone"] = "zone"
+	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
+	inputs[0].Cfg["firewall.guest_zone.network"] = "iot"
+	inputs[0].Firewall = parseFirewallConfig(inputs[0].Cfg)
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if !hasBlocker(plan.Findings) {
+		t.Fatalf("expected a zone-name blocker: %#v", plan.Findings)
+	}
+}
+
+func TestBuildVLANPlanPresetFirewall(t *testing.T) {
+	iot, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if c, ok := planChange(iot.Devices[0].Changes, "firewall.iot_to_lan_mqtt.dest_port"); !ok || c.New != "1883" {
+		t.Fatalf("iot pinhole %#v", c)
+	}
+	if _, ok := planChange(iot.Devices[0].Changes, "firewall.fwd_lan_iot"); !ok {
+		t.Fatal("IoT must let the LAN reach it")
+	}
+	if _, ok := planChange(iot.Devices[0].Changes, "firewall.fwd_iot_wan"); !ok {
+		t.Fatal("IoT must reach the Internet")
+	}
+
+	cam, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "cameras"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(cam.Devices[0].Changes, "firewall.fwd_cameras_wan"); ok {
+		t.Fatal("cameras must not get an Internet forwarding")
+	}
+	if _, ok := planChange(cam.Devices[0].Changes, "firewall.cameras_ntp"); !ok {
+		t.Fatal("cameras need NTP from the router")
+	}
+}
+
+func TestBuildVLANPlanValidation(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	cases := []struct {
+		req vlanPlanRequest
+		msg string
+	}{
+		{vlanPlanRequest{Preset: "nope"}, "preset"},
+		{vlanPlanRequest{Preset: "guest", Name: "LAN"}, "name"},
+		{vlanPlanRequest{Preset: "guest", Name: "bad name"}, "name"},
+		{vlanPlanRequest{Preset: "guest", Subnet: "8.8.8.0/24"}, "private"},
+		{vlanPlanRequest{Preset: "guest", Subnet: "192.168.20.0/31"}, "prefix"},
+		{vlanPlanRequest{Preset: "guest", Subnet: "not-a-subnet"}, "CIDR"},
+	}
+	for _, c := range cases {
+		_, msg := buildVLANPlan(inputs, c.req, time.Now())
+		if !strings.Contains(msg, c.msg) {
+			t.Errorf("%+v: msg %q does not contain %q", c.req, msg, c.msg)
+		}
+	}
+	bad := 5000
+	if _, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest", VLANID: &bad}, time.Now()); !strings.Contains(msg, "vlan_id") {
+		t.Errorf("bad vlan id: %q", msg)
+	}
+}
+
+func TestVLANPlanPresetsAndPools(t *testing.T) {
+	if len(vlanPresets) != 4 {
+		t.Fatalf("presets %#v", vlanPresets)
+	}
+	_, n20, _ := net.ParseCIDR("192.168.20.0/24")
+	if start, limit := dhcpPool(n20); start != 100 || limit != 100 {
+		t.Fatalf("pool /24 %d %d", start, limit)
+	}
+	_, n28, _ := net.ParseCIDR("192.168.20.0/28")
+	if start, limit := dhcpPool(n28); start < 2 || limit < 1 || start+limit > 14 {
+		t.Fatalf("pool /28 %d %d", start, limit)
+	}
+	if vlanSubnetForID(300).String() != "10.1.44.0/24" {
+		t.Fatalf("subnet for 300: %s", vlanSubnetForID(300))
+	}
+	if firstHost(n20) != "192.168.20.1" {
+		t.Fatalf("gateway %s", firstHost(n20))
+	}
+}
+
+func TestParseFirewallConfig(t *testing.T) {
+	cfg, err := parseUCIExport(vlanPlanRouterConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fw := parseFirewallConfig(cfg)
+	if len(fw.Zones) != 2 || fw.Zones[0].Name != "lan" || fw.Zones[0].Networks[0] != "lan" {
+		t.Fatalf("zones %#v", fw.Zones)
+	}
+	if !fw.Forwardings["lan\x00wan"] {
+		t.Fatalf("forwardings %#v", fw.Forwardings)
+	}
+}
+
+func TestVLANPlanIsAdminOnly(t *testing.T) {
+	for _, role := range []string{"operator", "readonly"} {
+		req := httptest.NewRequest("POST", "/api/network/vlan-plan", strings.NewReader(`{"preset":"guest"}`))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
+		rec := httptest.NewRecorder()
+		(&app{}).postVLANPlan(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s: status %d", role, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	(&app{}).postVLANPlan(rec, httptest.NewRequest("POST", "/api/network/vlan-plan", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous: status %d", rec.Code)
+	}
+}
