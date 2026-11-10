@@ -85,6 +85,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/wifi/calibration"&&method==="GET")return [200,[]];
  if(p==="/api/guest-bot"&&method==="GET")return [200,{killed:false,enabled_destinations:0,allowed_chats:0,running_pollers:0}];
  if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
+
+ if(p==="/api/ipam/pool-suggestions")return [200,{suggestions:[{device_id:"d1",device_name:"Main router",interface:"lan",cidr:"192.168.1.0/24",status:"suggest",current:{start:"192.168.1.100",end:"192.168.1.249",size:150},suggested:{start:"192.168.1.100",end:"192.168.1.119",size:20},start_offset:100,limit:20,leases:3,fixed:4,why:["3 devices have a lease now. The pool has room for 20, so there are spare addresses."],conflicts:[],impact:[]}]}];
  if(p==="/api/ipam/free")return [200,{ip:null,reason:"No free address in the demo."}];
  if(p==="/api/ipam/plan/auto")return [200,{rules:[],changes:[],daily_cap:5}];
  if(p==="/api/monitoring/settings"){if(method==="PUT"){Object.assign(settings,body??{});return [200,settings]}return [200,settings]}

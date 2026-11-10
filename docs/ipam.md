@@ -110,6 +110,12 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 - **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes), `GET /api/ipam/plan/auto` and `PUT /api/devices/{id}/ipam-plan/auto`. Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`, `.auto_set`).
 - **Not built:** the full IEEE OUI registry (only a curated common-vendor table is bundled).
 
+## DHCP pool suggestion
+
+`GET /api/ipam/pool-suggestions` (every role, read-only) proposes one contiguous pool per router network from the saved snapshot and last client poll. Kept out of the pool: reservations, managed devices, notes, fixed-address guesses, the router and address-plan role ranges. Size = live leases (those without a reservation) + headroom (the larger of 16 and the lease count), rounded up to 10, never under 16. The block starts at offset 100 or above when the network is large enough (smaller networks: a third of the way in), preferring starts on a multiple of 10, so the low addresses stay free for fixed devices. Status `ok` (current pool already clear of fixed addresses, holds every lease and has 16 spare) shows "looks fine"; `none` gives a reason. Conflicts (fixed addresses or role ranges inside the current pool) are listed in plain words; "Why?" shows the numbers.
+
+Applying uses the normal reservation workflow: `POST /api/devices/{id}/dhcp-reservations/preview` with `op: "pool"`, `interface`, `pool_start`, `pool_limit` (offsets from the network address), then the usual apply (60 second rollback, read-back, backup). The live router is re-read at preview: unusual pools (ignored, `netmask` option, several sections), a pool under 16, one off the network or covering the router address are refused. A live lease outside the new pool, or no live data, needs the client-impact tickbox. A fixed address inside the new pool is only a warning. No manual undo yet; apply the previous range from the history to restore it.
+
 ## Non-goals in this phase
 
 No automatic change outside the opt-in rules above (I3b fixed-address conflicts and I5 Auto for a current address already inside its range) or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
