@@ -62,11 +62,38 @@ func TestRoomForAP(t *testing.T) {
 		t.Fatalf("shared wall should spread clients: %v", seen)
 	}
 	// The estimate wins; an estimate that is not placed falls back to the associated AP.
-	if r, ok := roomForClient(l, "c", "ap-bed", "ap-hall", ""); !ok || r.ID != "bed" {
+	if r, ok := roomForClient(l, "c", "ap-bed", "ap-hall", "", "", ""); !ok || r.ID != "bed" {
 		t.Fatalf("%+v", r)
 	}
-	if r, ok := roomForClient(l, "c", "gone", "ap-hall", ""); !ok || r.ID != "hall" {
+	if r, ok := roomForClient(l, "c", "gone", "ap-hall", "", "", ""); !ok || r.ID != "hall" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestRoomForClientUsesPinAndName(t *testing.T) {
+	l := floorLayout{
+		Rooms: []floorRoom{
+			{ID: "hall", Name: "Hall", X: 0, Y: 0, W: 5, H: 5},
+			{ID: "b1", Name: "Bedroom 1", X: 6, Y: 0, W: 5, H: 5},
+			{ID: "b2", Name: "BR2", X: 12, Y: 0, W: 5, H: 5},
+		},
+		Placements: []floorPlacement{{DeviceID: "ap", X: 2, Y: 2}},
+	}
+	// A pin corrects the automatic room.
+	if r, ok := roomForClient(l, "c", "ap", "ap", "", "b1", ""); !ok || r.ID != "b1" {
+		t.Fatalf("pinned room: %+v %v", r, ok)
+	}
+	// A name that starts or ends with br1/br2 suggests the matching bedroom.
+	if r, ok := roomForClient(l, "c", "ap", "ap", "", "", "br2-speaker"); !ok || r.ID != "b2" {
+		t.Fatalf("name guess: %+v %v", r, ok)
+	}
+	// Calibration still wins over a pin and a name.
+	if r, ok := roomForClient(l, "c", "ap", "ap", "b1", "b2", "br2-speaker"); !ok || r.ID != "b1" {
+		t.Fatalf("calibration must win: %+v %v", r, ok)
+	}
+	// Without a pin or matching name, the access point decides.
+	if r, ok := roomForClient(l, "c", "ap", "ap", "", "", "kitchen-radio"); !ok || r.ID != "hall" {
+		t.Fatalf("AP fallback: %+v %v", r, ok)
 	}
 }
 
@@ -167,7 +194,7 @@ func TestStaysFollowPlacementHysteresis(t *testing.T) {
 			readings = append(readings, apReading{DeviceID: "ap-hall2", Smoothed: hall2, Source: "usteer", ObservedAt: now})
 		}
 		prev = estimatePlacement(prev, "ap-hall", true, readings, now, window)
-		room, ok := roomForClient(l, clientID, prev.Device, "ap-hall", "")
+		room, ok := roomForClient(l, clientID, prev.Device, "ap-hall", "", "", "")
 		step := advanceStay(stay, &stayObs{Room: room, HaveRoom: ok, LastSeen: now}, now, roomStayUnseenTimeout)
 		if step.Close {
 			closed++

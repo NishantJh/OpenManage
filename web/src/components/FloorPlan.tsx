@@ -24,6 +24,16 @@ const isFree=(r:FloorRoom,rooms:FloorRoom[])=>!rooms.some(o=>o.id!==r.id&&overla
 const inRoom=(r:FloorRoom,x:number,y:number,e=0)=>x>=r.x-e&&x<=r.x+r.w+e&&y>=r.y-e&&y<=r.y+r.h+e;
 // The AP whose room holds the dot: the strongest-signal estimate, else the AP the device is on.
 const placedAt=(c:WifiClient)=>c.estimated_device_id||c.device_id;
+// A device whose name starts or ends with "br1" is assumed to live in Bedroom 1 (and "br2" in
+// Bedroom 2), matching either "Bedroom 1" or "BR1" room names. A pin or calibration wins.
+const nameRoomToken=(name:string)=>name.match(/(?:^|[^a-z0-9])br(\d+)(?![0-9a-z])/i)?.[1];
+const roomKey=(name:string)=>name.toLowerCase().replace(/[^a-z0-9]/g,"");
+const guessedRoom=(c:WifiClient,rooms:FloorRoom[])=>{
+ const n=nameRoomToken(c.label||c.name||"");
+ if(!n||!rooms.length)return undefined;
+ const keys=new Set(["bedroom"+n,"br"+n]);
+ return rooms.find(r=>keys.has(roomKey(r.name)));
+};
 const confidenceOpacity:Record<string,number>={high:1,medium:.8,low:.55,"associated-only":.9};
 const confidenceText:Record<string,string>={high:"High confidence",medium:"Medium confidence",low:"Low confidence","associated-only":"Room of the connected access point"};
 const bars=(dbm:number|null)=>dbm===null?0:dbm>-55?4:dbm>-65?3:dbm>-75?2:1;
@@ -82,7 +92,7 @@ export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:numb
 function PlacementDetail({c}:{c:WifiClient}){
  const signals=c.signals??[],multi=c.placement_confidence!==undefined&&c.placement_confidence!=="associated-only"&&signals.length>1,lo=-90,hi=-35,pct=(d:number)=>Math.max(4,Math.min(100,Math.round((d-lo)/(hi-lo)*100)));
  if(!multi&&signals.length===0)return null;
- return <details className="fp-place"><summary>{multi?"Placed by strongest signal across "+signals.length+" access points":"Room of the connected access point (install usteer on your access points for better placement)"}</summary>
+ return <details className="fp-placement"><summary>{multi?"Placed by strongest signal across "+signals.length+" access points":"Room of the connected access point (install usteer on your access points for better placement)"}</summary>
   <ul aria-label="Signal at each access point">{signals.map(s=><li key={s.device_name}><span>{s.device_name}</span><span className={"bar"+(s.connected?"":" off")} title={s.smoothed_dbm+" dBm"}><i style={{width:pct(s.smoothed_dbm)+"%"}}/></span><span>{s.smoothed_dbm} dBm</span></li>)}</ul></details>
 }
 
@@ -156,10 +166,14 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
  const apOf=(id:string)=>plan.placements.find(a=>a.device_id===id);
  const apFor=(c:WifiClient)=>apOf(placedAt(c))??apOf(c.device_id);
  // A calibrated match or a pin forces the room (R6); the dot then needs no access point on the plan.
- const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):undefined;
- const dotAnchor=(c:WifiClient)=>apFor(c)??(forcedRoom(c)?{x:forcedRoom(c)!.x+forcedRoom(c)!.w/2,y:forcedRoom(c)!.y+forcedRoom(c)!.h/2}:undefined);
+ // Otherwise the device name can suggest a room before falling back to the room of its access point.
+ const pinnedRoom=(c:WifiClient)=>c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
+ const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):pinnedRoom(c);
+ const namedRoom=(c:WifiClient)=>forcedRoom(c)?undefined:guessedRoom(c,plan.rooms);
+ const roomFor=(c:WifiClient)=>forcedRoom(c)??namedRoom(c);
+ const dotAnchor=(c:WifiClient)=>apFor(c)??(roomFor(c)?{x:roomFor(c)!.x+roomFor(c)!.w/2,y:roomFor(c)!.y+roomFor(c)!.h/2}:undefined);
  const onMap=clients.filter(c=>!c.hidden&&dotAnchor(c));
- const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:forcedRoom(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
+ const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:roomFor(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
  const unplaced=devices.filter(d=>!plan.placements.some(a=>a.device_id===d.id));
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
@@ -216,7 +230,7 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
     {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?"Add a room to start drawing your floor plan.":"No floor plan has been drawn yet."}</div>}
-    <p className="fp-note">A device is shown in the room it was calibrated for, else in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
+    <p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
    </div>
    <aside className="fp-card fp-side">
     <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<button className="secondary fp-icon" aria-label="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={15}/></button>}</div>
@@ -229,8 +243,9 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
      <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":timeAgo(c.last_seen)}</small></div>
      <PlacementDetail c={c}/>
      {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
-     {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id??""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-     {canEdit&&<button className="secondary fp-icon" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} title={c.hidden?"Show on map":"Hide from map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}</button>}
+     {namedRoom(c)&&<small className="fp-room-src">Room guessed from its name</small>}
+     {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id||namedRoom(c)?.id||""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
+     {canEdit&&<button className="secondary fp-map-toggle" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}{c.hidden?"Show on map":"Hide from map"}</button>}
     </li>)}</ul>
     {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{timeAgo(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}
    </aside>
@@ -246,10 +261,10 @@ export default function FloorPlan({devices,role,onChanged}:{devices:Device[];rol
       <button className="secondary" aria-label="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</button></>}
      <small>PNG or JPEG, up to 5 MB. Set the width of the whole picture in feet (or drag its corner) so it matches your real rooms.</small></div>
     {plan.rooms.length>0&&<div className="fp-edit-head"><span>Room</span><span>Width (ft)</span><span>Height (ft)</span><span/></div>}
-    {plan.rooms.length>0&&<RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/>}
     {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><input aria-label="Room name" data-room={r.id} maxLength={60} value={r.name} onChange={e=>patchRoom(r.id,{name:e.target.value})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><button className="secondary fp-icon" aria-label={"Remove "+r.name} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/></button></div>)}
     {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><button className="secondary fp-icon" aria-label={"Unplace "+nameOf(a.device_id)} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/></button></div>)}
     <div className="fp-place"><select className="secondary" aria-label="Device to place" value={pick} onChange={e=>setPick(e.target.value)}><option value="">Place a device on the plan…</option>{unplaced.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
    </div></details>}
+   {canEdit&&plan.rooms.length>0&&<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/></div>}
  </section>;
 }
