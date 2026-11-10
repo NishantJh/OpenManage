@@ -164,6 +164,7 @@ export type NetworkPortVLAN={id:number;tagged:boolean;pvid:boolean};
 export type NetworkPort={name:string;kind:string;present:boolean;up:boolean;speed_mbps?:number;vlans?:NetworkPortVLAN[]};
 export type NetworkVLAN={id:number;device?:string;ports:{port:string;tagged:boolean;pvid:boolean}[]};
 export type NetworkIface={name:string;proto:string;device?:string;disabled:boolean};
+export type NetworkSwitch={id:string;name:string;address:string;port_count:number;notes:string;created_at:string;updated_at:string};
 export type NetworkDevice={device_id:string;device_name:string;address:string;role:"router"|"access_point"|"";status:"ready"|"unsupported"|"unreadable";reason?:string;release?:string;switch:"dsa"|"swconfig"|"bridge"|"unknown";bridge?:string;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;ports:NetworkPort[];vlans:NetworkVLAN[];networks:NetworkIface[];warnings?:string[]};
 export type NetworkLink={device_id:string;device_name:string;behind_device_id?:string;behind_device_name?:string;port?:string;kind:"wired"|"wifi"|"unknown";mac_hint?:string;note?:string};
 export type NetworkTopology={checked_at:string;devices:NetworkDevice[];links:NetworkLink[];warnings?:string[]};
