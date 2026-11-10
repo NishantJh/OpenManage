@@ -1,6 +1,6 @@
 # VLANs: design (pillar 8, Section 10)
 
-Status: accepted 2026-11-09 (decisions below). V1 discovery, V2 plan and V3 path test built; V4-V11 open.
+Status: accepted 2026-11-09 (decisions below). V1 discovery, V2 plan and V3 path test built; V4-V11 open. Firewall rules per preset added 2026-11-10 (section "Firewall rules per preset").
 
 ## Goal
 
@@ -84,6 +84,7 @@ Detection is read-only from the live `uci export network` and `ubus call network
 7. RADIUS stays off. Dynamic VLANs per user are out of scope until pillar 10.
 8. Typed operations only (`vlan.plan`, `vlan.path_test`, `vlan.apply_router`, `vlan.apply_ap`, `vlan.remove`). No raw UCI from the browser.
 9. Switches are never configured by OpenManage.
+10. Firewall: nothing is blocked without the user's answer. Every rule that stops a device from doing something it may use is a question in the wizard. The router settings page is never reachable from a new network, and no preset can unlock it.
 
 ## Presets
 
@@ -99,6 +100,75 @@ The user picks a preset and an optional name. VLAN id and subnet are suggested (
 Existing pillar 5 guest network: if a `guest*` network already exists on the router, the wizard offers "extend this guest network to APs" instead of creating a second one. Its SSID and passphrase stay unchanged.
 
 New SSIDs need a passphrase write, so V5 Wi-Fi mapping depends on S4 secret writes (pillar 7). The same SSID and VLAN go on every chosen AP so clients roam within one subnet.
+
+## Firewall rules per preset
+
+Plain words first. Each new network gets its own firewall zone, and each rule below is one direction only.
+
+- **Allowed** means the device may start that connection.
+- **Blocked** means it may not start it.
+- **Replies always pass.** If a device asked for something and the answer comes back, the answer is always let through. Without this nothing works.
+- **Locked** means no preset or user choice can change it.
+- **Ask** means the wizard shows it as a yes/no question and blocks nothing until the user answers.
+
+### Rules every new network gets
+
+| Rule | Plain meaning | Setting |
+|---|---|---|
+| Replies pass | Answers to allowed requests come back | Locked, allowed |
+| Router settings page and SSH | Nobody on the new network can open the router's admin pages, OpenManage web, or SSH | Locked, blocked |
+| DNS to router (port 53) | Names like `example.com` can be looked up | Allowed |
+| DHCP to router (ports 67-68) | Devices can get an address | Allowed |
+| Time to router (NTP, port 123) | Clocks stay right (TLS needs this) | Allowed |
+| Everything else to router | Any other port on the router | Blocked by default; Ask |
+| IPv6 | Off in v1: the router sends no IPv6 address on these networks, so devices use IPv4 only | Off; Ask to turn on later |
+| mDNS (device finding for casting and printing) | Off by default; V9 adds an opt-in reflector | Off |
+
+Why IPv6 off: a new network with IPv6 but no firewall rules for it would leak around every row below. Turning it on is a later step with its own rules.
+
+### Per preset
+
+| Direction | Guest | IoT | Cameras | Custom |
+|---|---|---|---|---|
+| New network to internet | Allowed | Allowed | Blocked; Ask "allow cloud access for cameras?" (default no) | User chooses |
+| Main LAN starts connections to the new network | Blocked | Allowed | Allowed (NVR, Home Assistant) | User chooses |
+| New network starts connections to main LAN | Blocked | Blocked, except pinholes below | Blocked | User chooses |
+| Devices on the new network reach each other | Blocked (Wi-Fi client isolation) | Allowed | Allowed | User chooses |
+| Router settings, DNS, DHCP, NTP | As in "rules every new network gets" | Same | Same, and only DNS, DHCP and NTP are allowed | Locked rows only; user adds the rest |
+
+**IoT pinholes** (the only way IoT reaches the main LAN): to the Home Assistant address only, and only these ports:
+- MQTT 1883
+- ESPHome 6053
+- Home Assistant 8123 (webhooks)
+
+The wizard asks for the Home Assistant address. It never opens the whole LAN.
+
+**Cameras pinhole** (none by default): the wizard can add one pinhole to the NVR address. The user picks the address and the ports; RTSP 554 is the usual one to suggest. Ask before adding it.
+
+**Wired ports on a new network:** client isolation is Wi-Fi only. Wired devices on the Guest VLAN can reach each other unless the switch isolates ports. V2's switch checklist says so. Do not promise isolation on wired ports.
+
+**Custom** starts with only the locked rows and the router DNS, DHCP and NTP rows. Every other row is the user's choice, shown with its plain sentence. No default blocks anything the user did not pick.
+
+### Rule shape (for V4 and the wizard)
+
+Each rule row has the same fields, so the wizard, the preview and the apply path read the same data:
+
+| Field | Example |
+|---|---|
+| name | "Guest to main LAN" |
+| from | zone of the new network, or `lan` |
+| to | zone, host address, or "router" |
+| port and protocol | `1883/tcp`, `53/udp+tcp`, or any |
+| action | allow or block |
+| locked | yes or no |
+| asked | yes or no: the wizard asks before it is applied |
+| plain text | the sentence the user reads |
+
+V4 writes these as `firewall` zone, forwarding and rule sections. The exact UCI shape is set in the V4 change.
+
+### V10 (AP-local guest zone)
+
+Same as the Guest row above: internet allowed, router settings blocked and locked, DNS, DHCP and NTP to the router only, no path to the main LAN, Wi-Fi client isolation on. The AP's own NAT is the only way out, so this zone is never bridged to the LAN.
 
 ## User flow (wizard)
 
@@ -144,3 +214,7 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 - His APs are all wired; other setups (mesh, repeaters) still covered (V10, V11).
 - swconfig: explained; planned as V8 so older devices get the same features later.
 - V5 waits for S4 secret writes: OK for now.
+
+## Decisions (Nishant, 2026-11-10)
+
+- Firewall rules: a per-preset table is required before V4. Plain-words explanations, and nothing is blocked without first asking the user (safety rule 10).
