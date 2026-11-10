@@ -336,6 +336,44 @@ func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
 	}
 }
 
+func TestZoneBlocksValue(t *testing.T) {
+	for _, v := range []string{"", "REJECT", "reject", " DROP ", "drop"} {
+		if !zoneBlocksValue(v) {
+			t.Errorf("%q must block", v)
+		}
+	}
+	for _, v := range []string{"ACCEPT", "accept", "pass"} {
+		if zoneBlocksValue(v) {
+			t.Errorf("%q must not block", v)
+		}
+	}
+}
+
+// An existing zone that leaves input/forward unset uses the OpenWrt default REJECT; DROP
+// is equally safe. Both must stay reusable instead of producing a false blocker.
+func TestBuildVLANPlanAcceptsDefaultAndDropZonePolicies(t *testing.T) {
+	for _, policies := range [][2]string{{"", ""}, {"DROP", "DROP"}} {
+		inputs := vlanPlanTestInputs()
+		inputs[0].Cfg["firewall.guest_zone"] = "zone"
+		inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
+		inputs[0].Cfg["firewall.guest_zone.network"] = "guest"
+		if policies[0] != "" {
+			inputs[0].Cfg["firewall.guest_zone.input"] = policies[0]
+		}
+		if policies[1] != "" {
+			inputs[0].Cfg["firewall.guest_zone.forward"] = policies[1]
+		}
+		inputs[0].Firewall = parseFirewallConfig(inputs[0].Cfg)
+		plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+		if msg != "" {
+			t.Fatal(msg)
+		}
+		if hasBlocker(plan.Findings) {
+			t.Fatalf("policies %q/%q must be safe: %#v", policies[0], policies[1], plan.Findings)
+		}
+	}
+}
+
 // Reusing a zone that does not reject input would expose the router admin pages to the
 // new network. The plan must stop instead of silently accepting it.
 func TestBuildVLANPlanRejectsUnsafeExistingZone(t *testing.T) {

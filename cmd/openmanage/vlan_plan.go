@@ -730,6 +730,16 @@ func dhcpPool(n *net.IPNet) (start, limit int) {
 	return start, limit
 }
 
+// zoneBlocksValue reports whether a zone input/forward policy blocks new connections.
+// An empty value uses the OpenWrt default (REJECT); REJECT and DROP are both safe.
+func zoneBlocksValue(v string) bool {
+	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case "", "REJECT", "DROP":
+		return true
+	}
+	return false
+}
+
 func containsToken(values []string, want string) bool {
 	for _, v := range values {
 		if v == want {
@@ -810,11 +820,11 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	if z := zoneForNetwork(router.Firewall, name); z != nil && !containsToken(z.Networks, name) {
 		return block(fmt.Sprintf("A firewall zone named %q already exists for another network.", name))
 	} else if z != nil {
-		// Reusing a zone is only safe when it still locks the router settings. A zone with
-		// input ACCEPT would let this network reach the router's admin pages and SSH.
+		// Reusing a zone is only safe when it still locks the router settings. An omitted
+		// input/forward uses the OpenWrt default (REJECT); REJECT and DROP both block.
 		sec := z.Section
-		if router.Cfg["firewall."+sec+".input"] != "REJECT" || router.Cfg["firewall."+sec+".forward"] != "REJECT" {
-			return block(fmt.Sprintf("The existing firewall zone %q does not reject input and forwarding; change it before adding this network.", name))
+		if !zoneBlocksValue(router.Cfg["firewall."+sec+".input"]) || !zoneBlocksValue(router.Cfg["firewall."+sec+".forward"]) {
+			return block(fmt.Sprintf("The existing firewall zone %q does not block input and forwarding; change it before adding this network.", name))
 		}
 	}
 	start, limit := dhcpPool(subnet)

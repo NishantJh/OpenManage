@@ -123,11 +123,11 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       {preview.status !== "previewed" && preview.status !== "running" && preview.cleanup && <div className="muted">Cleanup: {preview.cleanup === "verified" ? "verified on both devices" : "the device rollback timer will finish within two minutes"}.</div>}
     </Card>}
 
-    <Callout tone="info" title="Managed switch?">
-      Set VLAN {preview?.vlan_id ?? "20"} <b>tagged</b> on both switch ports and keep VLAN 1 <b>untagged</b>. On switches
+    {preview && <Callout tone="info" title="Managed switch?">
+      Set VLAN {preview.vlan_id} <b>tagged</b> on both switch ports and keep VLAN 1 <b>untagged</b>. On switches
       with Access, Trunk and Hybrid modes, use Hybrid, or a trunk that keeps VLAN 1 as its native VLAN. A Trunk mode that
       tags VLAN 1 cuts management.
-    </Callout>
+    </Callout>}
 
     <Card icon={<Cable size={18} />} title="Recent path tests" tone="blue" subtitle="Latest 20. The temporary configuration is always removed.">
       <DataTable columns={[

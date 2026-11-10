@@ -390,7 +390,8 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 			return
 		}
 		if msg := a.vlanSSIDAPReady(r.Context(), run); msg != "" {
-			a.wipeVLANSSIDSecret(r.Context(), id)
+			// Transient: the AP may be unreachable now. Keep the sealed passphrase so a
+			// retry does not generate a different one that was already shared.
 			writeError(w, http.StatusConflict, msg)
 			return
 		}
@@ -426,7 +427,6 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		}
 		var ciphertext []byte
 		if err := a.db.QueryRow(r.Context(), `SELECT secret_ciphertext FROM vlan_ssid_runs WHERE id=$1`, id).Scan(&ciphertext); err != nil || len(ciphertext) == 0 {
-			a.wipeVLANSSIDSecret(r.Context(), id)
 			writeError(w, http.StatusConflict, "the sealed passphrase is missing; preview again")
 			return
 		}

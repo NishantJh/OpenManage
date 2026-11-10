@@ -187,6 +187,53 @@ func TestVLANPathRollbackWindows(t *testing.T) {
 	}
 }
 
+func TestVLANPathPingDeadline(t *testing.T) {
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	if got := vlanPathPingDeadline(now, now); !got.Equal(now.Add(vlanPathPingWindow)) {
+		t.Fatalf("normal deadline %v", got)
+	}
+	// A slow AP leaves less than the ping window: stop vlanPathCleanupMargin before the
+	// router timer so the management check and rollback still fit.
+	start := now.Add(-60 * time.Second)
+	got := vlanPathPingDeadline(now, start)
+	want := start.Add(time.Duration(vlanPathRouterRollbackSeconds)*time.Second - vlanPathCleanupMargin)
+	if !got.Equal(want) || !got.After(now) {
+		t.Fatalf("clamped deadline %v, want future %v", got, want)
+	}
+	// If the margin is already gone, the deadline is in the past and the runner refuses to
+	// start the ping phase rather than letting the router revert mid-test.
+	late := now.Add(-100 * time.Second)
+	if got := vlanPathPingDeadline(now, late); !got.Before(now) {
+		t.Fatalf("expired deadline must be in the past: %v", got)
+	}
+}
+
+func TestVLANChangeBusySeesRunningPathTest(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	if _, err := a.db.Exec(ctx, `INSERT INTO vlan_path_tests
+		(vlan_id,router_device_id,ap_device_id,router_name,ap_name,status,expires_at,started_at)
+		VALUES (20,$1,$2,'Router','Attic AP','running',NOW()+INTERVAL '10 minutes',NOW())`,
+		ids["AP1"], ids["AP2"]); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	var busy bool
+	if err := tx.QueryRow(ctx, vlanChangeBusySQL, ids["AP2"]).Scan(&busy); err != nil {
+		t.Fatal(err)
+	}
+	if !busy {
+		t.Fatal("a running path test must make the device busy")
+	}
+	if msg, err := vlanDeviceBusy(ctx, tx, ids["AP2"]); err != nil || !strings.Contains(msg, "tagged-path test") {
+		t.Fatalf("busy message %q, err %v", msg, err)
+	}
+}
+
 func TestUCIpackageDigest(t *testing.T) {
 	a := uciConfig{"network.lan": "interface", "network.lan.proto": "static", "firewall.z": "zone"}
 	b := uciConfig{"firewall.z": "zone", "network.lan.proto": "static", "network.lan": "interface"}

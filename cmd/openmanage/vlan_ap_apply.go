@@ -167,7 +167,7 @@ func (a *app) previewVLANAPApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if deviceHasVLAN(ap.Net, routerRun.VLANID) {
-		writeError(w, http.StatusConflict, "the access point already carries this VLAN; remove it first or choose another VLAN")
+		writeError(w, http.StatusConflict, "the access point already carries this VLAN; undo that AP run first or choose another VLAN")
 		return
 	}
 	ports := taggedPortsForAP(devices, ap, router)

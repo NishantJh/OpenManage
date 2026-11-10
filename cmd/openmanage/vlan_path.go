@@ -43,9 +43,11 @@ const (
 	// correct path fail when the AP took more than about 20 s to come back.
 	vlanPathRouterRollbackSeconds = 2 * changeRollbackSeconds
 	vlanPathAPRollbackSeconds     = changeRollbackSeconds + changeRollbackSeconds/2
-	// The ping runs after the AP apply and is bounded by the router timer above.
-	vlanPathPingWindow = 40 * time.Second
-	vlanPathPingGap    = 3 * time.Second
+	// The ping runs after the AP apply and is bounded by the router timer above. Keep a
+	// margin for the management check and the explicit rollback.
+	vlanPathPingWindow    = 40 * time.Second
+	vlanPathPingGap       = 3 * time.Second
+	vlanPathCleanupMargin = 30 * time.Second
 )
 
 type vlanPathTest struct {
@@ -607,6 +609,7 @@ func (a *app) listVLANPathTests(w http.ResponseWriter, r *http.Request) {
 // runVLANPathDevices applies the temporary sections, pings across and rolls both devices
 // back. Status is passed/failed; cleanup is verified or timer.
 func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string) {
+	routerStart := time.Now()
 	routerHandle, msg := a.applyVLANPathDevice(ctx, plan.Router, plan.VLANID, userID)
 	if msg != "" {
 		return "failed", msg, ""
@@ -630,17 +633,24 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 		}
 		return "verified"
 	}
+	routerExpiry := routerStart.Add(time.Duration(vlanPathRouterRollbackSeconds) * time.Second)
+
+	// The ping window starts after the AP apply, but it must never run past the router's
+	// rollback timer. routerStart is taken before the router apply, so this deadline is
+	// conservative; the margin covers the management check and the explicit rollback. A
+	// slow AP previously let the router revert mid-test, which looked like a VLAN failure.
+	deadline := vlanPathPingDeadline(time.Now(), routerStart)
+	if !time.Now().Before(deadline) {
+		return "failed", "the access point apply took longer than the router's temporary VLAN window; retry when the device is idle", rollbackAll()
+	}
 
 	// The test turns on VLAN filtering. The management check runs after the ping window, once
 	// netifd has settled: a switch that drops VLAN 1 must fail here even when the test VLAN
 	// itself carries traffic.
 	//
-	// The ping window starts after the AP apply. The router keeps its temporary VLAN for
-	// longer (vlanPathRouterRollbackSeconds), so a slow AP cannot make the router revert
-	// first. Reconnect for each attempt: netifd and the Wi-Fi driver can take 20 seconds or
-	// more to rebuild the bridge.
+	// Reconnect for each attempt: netifd and the Wi-Fi driver can take 20 seconds or more to
+	// rebuild the bridge.
 	pinged, lastPing := false, ""
-	deadline := time.Now().Add(vlanPathPingWindow)
 	for first := true; !pinged && ctx.Err() == nil && (first || time.Now().Before(deadline)); first = false {
 		if !first {
 			time.Sleep(vlanPathPingGap)
@@ -663,8 +673,22 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 			lastPing = firstNonEmpty(res.Error, "ping failed") + ": " + truncate(res.Output, 200)
 		}
 	}
-	if lost := a.vlanPathManagementLost(ctx, plan); lost != "" {
-		return "failed", fmt.Sprintf("the management address of %s stopped answering during the test; %s", lost, vlanPathSwitchHint(plan)), rollbackAll()
+	if !time.Now().Before(routerExpiry) {
+		// The timer may already have restored the router; never report a switch fault or a
+		// management pass from a test that outlived its window.
+		return "failed", "the router's temporary VLAN window ran out before the test finished; retry when the devices are idle", rollbackAll()
+	}
+	if ctx.Err() != nil {
+		return "failed", "the path test ran out of time before the management check; the device rollback timers will clean up", rollbackAll()
+	}
+	if lost, why := a.vlanPathManagementLost(ctx, plan); lost != "" {
+		message := fmt.Sprintf("the management address of %s stopped answering during the test", lost)
+		if why != "" {
+			message = fmt.Sprintf("the management address of %s could not be checked: %s", lost, why)
+		} else {
+			message += "; " + vlanPathSwitchHint(plan)
+		}
+		return "failed", message, rollbackAll()
 	}
 	if !pinged {
 		// Read the evidence while the temporary configuration still exists.
@@ -679,6 +703,17 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 	return "passed", detail, cleanup
 }
 
+// vlanPathPingDeadline clamps the ping window so it ends before the router's rollback
+// timer, leaving vlanPathCleanupMargin for the management check and rollback.
+func vlanPathPingDeadline(now, routerStart time.Time) time.Time {
+	deadline := now.Add(vlanPathPingWindow)
+	routerLimit := routerStart.Add(time.Duration(vlanPathRouterRollbackSeconds)*time.Second - vlanPathCleanupMargin)
+	if deadline.After(routerLimit) {
+		return routerLimit
+	}
+	return deadline
+}
+
 // vlanPathSwitchHint names the external setting that most often breaks the test. The
 // switch is never configured by OpenManage, so the failure must say what to set by hand.
 func vlanPathSwitchHint(plan vlanPathPlan) string {
@@ -688,44 +723,52 @@ func vlanPathSwitchHint(plan vlanPathPlan) string {
 
 // vlanPathManagementLost opens a fresh SSH session to each device after the temporary
 // configuration is live. It returns the device name whose management address stopped
-// answering, or "" when both still answer. Three attempts cover the short gap while
-// netifd rebuilds the bridge; a real VLAN 1 cut stays lost.
-func (a *app) vlanPathManagementLost(ctx context.Context, plan vlanPathPlan) string {
+// answering, plus a reason when the failure was not a network dial (a credential or
+// host-key problem must not be blamed on the switch). Three attempts cover the short gap
+// while netifd rebuilds the bridge; a real VLAN 1 cut stays lost.
+func (a *app) vlanPathManagementLost(ctx context.Context, plan vlanPathPlan) (string, string) {
 	mctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	lost := ""
+	device, reason := "", ""
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
 			select {
 			case <-mctx.Done():
-				return lost
+				return device, reason
 			case <-time.After(2 * time.Second):
 			}
 		}
-		if lost = a.vlanPathManagementLostOnce(mctx, plan); lost == "" {
-			return ""
+		if device, reason = a.vlanPathManagementLostOnce(mctx, plan); device == "" {
+			return "", ""
+		}
+		if mctx.Err() != nil {
+			return device, "the management check ran out of time"
 		}
 	}
-	return lost
+	return device, reason
 }
 
-func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan) string {
+func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan) (string, string) {
 	for _, d := range []vlanPathDevicePlan{plan.Router, plan.AP} {
 		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		target, err := a.loadDeviceTarget(cctx, d.DeviceID)
 		if err != nil {
 			cancel()
-			return d.Name
+			return d.Name, "the device credential could not be loaded"
 		}
 		session, err := openDeviceSession(cctx, target, 8*time.Second)
 		if err != nil {
 			cancel()
-			return d.Name
+			var dialErr *sshDialError
+			if errors.As(err, &dialErr) {
+				return d.Name, ""
+			}
+			return d.Name, "SSH authentication or the pinned host key failed"
 		}
 		session.Close()
 		cancel()
 	}
-	return ""
+	return "", ""
 }
 
 type vlanPathHandle struct {
