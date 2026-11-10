@@ -25,7 +25,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]),[drift,setDrift]=useState<SharedDriftEntry[]>([]);
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false),[selected,setSelected]=useState<string[]>([]);
  const load=useCallback(async()=>{
   try{
    const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
@@ -36,6 +36,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   }catch(e){setError(e instanceof Error?e.message:"Could not load shared settings")}
  },[]);
  useEffect(()=>{void load()},[load]);
+ useEffect(()=>{setSelected(devices.map(d=>d.id))},[devices.map(d=>d.id).join()]);
  const running=runs.find(r=>r.status==="applying"||r.status==="preparing");
  const reading=runs.some(r=>r.status==="previewing"||r.status==="preparing");
  useEffect(()=>{
@@ -64,7 +65,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  }
  const save=()=>call(async()=>{let next=value;if(isTimezone){const tz=normalizeTimezone(value);if(tz.error)throw Error(tz.error);next=tz.value}await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value:next},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
  const remove=(e:SharedEntry)=>call(async()=>{await apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the setting");setPreview(null)},"Could not remove the setting");
- const doPreview=(deviceID?:string)=>call(async()=>{setPreview(null);setAck(false);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{device_id:deviceID??""},"Could not preview");setPreviewId(r.id)},"Could not preview");
+ const doPreview=(deviceID?:string)=>call(async()=>{setPreview(null);setAck(false);const ids=deviceID?[]:selected.length===devices.length?[]:selected;const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{device_id:deviceID??"",device_ids:ids},"Could not preview");setPreviewId(r.id)},"Could not preview");
  const doAdopt=(deviceID:string,key:string)=>call(async()=>{await apiJSON("/api/shared-settings/adopt","POST",{device_id:deviceID,key},"Could not adopt the device value");setPreview(null)},"Could not adopt the device value");
  const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{acknowledge_disruption:ack},"Could not apply");setPreview(null);setAck(false)},"Could not apply");
  const doUndo=(id:number)=>call(()=>apiJSON(`/api/shared-settings/runs/${id}/undo`,"POST",{},"Could not undo"),"Could not undo");
@@ -102,7 +103,11 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
-   <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null}>{previewId!==null?"Reading devices…":"Preview on all devices"}</button></div>
+   <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
+    <label><input type="checkbox" checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
+    {devices.map(d=><label key={d.id}><input type="checkbox" checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
+   </details>
+   <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>
   </div>}
   {preview&&<div className="roaming-network">
