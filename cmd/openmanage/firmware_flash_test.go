@@ -272,7 +272,7 @@ func TestAfterFlashChecksWarnsWithoutBaseline(t *testing.T) {
 
 func TestPostFlashWiFiCheck(t *testing.T) {
 	before := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home", "Guest"}}}}
-	good := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home", "Guest"}, Clients: 2}}}
+	good := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home", "Guest"}}}}
 	if c := postFlashWiFiCheck(before, good); c.Status != "ok" {
 		t.Fatalf("healthy Wi-Fi = %+v", c)
 	}
@@ -285,5 +285,8 @@ func TestPostFlashWiFiCheck(t *testing.T) {
 	off := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio1", Up: false}}}
 	if c := postFlashWiFiCheck(off, off); c.Status != "ok" {
 		t.Fatalf("an already-disabled radio must not fail: %+v", c)
+	}
+	if c := postFlashWiFiCheck(firmwareManifest{}, firmwareManifest{}); c.Status != "warning" {
+		t.Fatalf("a wired device without Wi-Fi must warn, not fail: %+v", c)
 	}
 }
