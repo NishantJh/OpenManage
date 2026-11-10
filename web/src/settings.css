@@ -53,3 +53,9 @@
 @media(max-width:560px){.settings-fields,.settings-section dl{grid-template-columns:1fr}.settings-device-banner{align-items:flex-start;flex-wrap:wrap}.read-only-tag{margin-left:0}.settings-content-head{flex-direction:column}}
 
 .settings-field-group{padding:10px 0 2px;font-size:12px;letter-spacing:.04em;opacity:.75}
+
+.template-group{margin-top:10px}
+.template-group h3{margin:0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--gray-103)}
+.template-items{display:grid;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.template-items code{font:10px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
+.template-items label.check{align-items:flex-start;line-height:1.55}
