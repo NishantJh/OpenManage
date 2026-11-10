@@ -3,7 +3,7 @@ import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
-import { PortsGrid, portTileCount } from "./PortTiles";
+import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
 import { wifiLabel } from "./ui";
 
@@ -110,7 +110,7 @@ const wifiName=(row:UsageInterface)=>{
 };
 
 function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onWiring:()=>void;fleetPeak:number}){
- const physical=rows.filter(r=>r.kind!=="wifi"&&r.kind!=="wan"&&r.kind!=="bridge");
+ const physical=physicalPorts(rows);
  const radios=rows.filter(r=>r.kind==="wifi");
  const portCount=rows[0]?.port_count??0;
  const rx=rows.reduce((s,r)=>s+r.rx_bytes,0),tx=rows.reduce((s,r)=>s+r.tx_bytes,0);

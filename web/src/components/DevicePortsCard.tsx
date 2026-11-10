@@ -3,7 +3,7 @@ import { Cable, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
-import { PortsGrid, portTileCount } from "./PortTiles";
+import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
 import { Button, Card, EmptyState } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
@@ -53,7 +53,7 @@ export default function DevicePortsCard({ device, role }: { device: Device; role
     } finally { setBusy(false) }
   }
 
-  const physical = rows.filter(r => r.kind !== "wifi" && r.kind !== "wan" && r.kind !== "bridge");
+  const physical = physicalPorts(rows);
   const portCount = rows[0]?.port_count ?? 0;
   return <Card icon={<Cable size={16}/>} tone="indigo" title="Ports"
     subtitle="The same tiles as Usage. Notes are shared with Network → Devices and ports.">

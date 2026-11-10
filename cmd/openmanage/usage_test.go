@@ -59,6 +59,32 @@ func TestUsageKind(t *testing.T) {
 	}
 }
 
+// Virtual interfaces (PPPoE, IFB, tunnels) repeat traffic that a physical port already reports.
+// The WAN device itself is kept even when it is a PPPoE interface.
+func TestParseUsageSkipsVirtualInterfaces(t *testing.T) {
+	_, counters := parseUsage(`wan pppoe-wan
+if pppoe-wan 100 200
+if ifb4pppoe-100 10 20
+if eth0 1 2
+if br-lan 3 4
+if wg0 5 6
+if docker0 7 8`)
+	got := map[string]bool{}
+	for _, c := range counters {
+		got[c.Name] = true
+	}
+	for _, want := range []string{"pppoe-wan", "eth0", "br-lan"} {
+		if !got[want] {
+			t.Errorf("missing %s: %+v", want, counters)
+		}
+	}
+	for _, bad := range []string{"ifb4pppoe-100", "wg0", "docker0"} {
+		if got[bad] {
+			t.Errorf("virtual interface %s was kept: %+v", bad, counters)
+		}
+	}
+}
+
 func TestUsageStoreAndAPI(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()

@@ -37,7 +37,7 @@ export function PortTile({ row, localPort, uplink, uplinkName, uplinkSub, onEdit
   const live = (row.clients?.length ?? 0) > 0 || row.rx_bytes + row.tx_bytes > 0;
   const wifi = row.kind === "wifi";
   const parts = wifi ? wifiParts(row.label) : null;
-  const number = row.kind === "port" ? portNumber(row.name) : undefined;
+  const number = row.kind === "wan" ? portNumber(localPort || row.name) : row.kind === "port" ? portNumber(row.name) : undefined;
   const name = uplink ? (uplinkName || friendlyIface(row)) : wifi ? parts!.band : row.kind === "wan" && localPort ? localPort : friendlyIface(row);
   const sub = uplink ? (uplinkSub || "not seen") : wifi || row.clients?.length ? clientsText(row) : bytesText(row.rx_bytes + row.tx_bytes);
   const label = uplink ? "UPLINK" : wifi ? parts!.ssid : row.kind === "wan" ? "WAN" : "PORT";
@@ -81,12 +81,27 @@ function UplinkTile({ meta, bridge }: { meta?: UsageInterface; bridge?: UsageInt
 }
 
 // How many tiles the bay draws: every readable interface once, plus the stand-in uplink tile when
-// an access point has no readable uplink row at all.
+// an access point has no readable uplink row at all. A router's bridge row is not a port and is
+// not counted; the physical row carrying the WAN is shown once, as the WAN tile.
+// Older rows may still hold virtual interfaces until the next poll cleans them; never draw them
+// as physical ports.
+const virtualPort = /^(ifb|pppoe|ppp|tun|tap|wg|veth|docker|dummy|macvlan|ipvlan|sit|gre|ip6tnl|ip6gre|6in4|6to4|he-|ip6)/;
+
+// Physical Ethernet rows: no radios, no WAN (its own tile), no bridge and no virtual interface.
+export function physicalPorts(rows: UsageInterface[]): UsageInterface[] {
+  return rows.filter(r => r.kind !== "wifi" && r.kind !== "wan" && r.kind !== "bridge" && !virtualPort.test(r.name));
+}
+
 export function portTileCount(rows: UsageInterface[]): number {
   if (rows.length === 0) return 0;
   const meta = rows[0];
   const isAP = !rows.some(r => r.kind === "wan");
-  if (!isAP) return rows.length;
+  if (!isAP) {
+    const wanPorts = new Set(rows.filter(r => r.kind === "wan").map(r => meta.uplink_local_port || r.name));
+    let n = rows.filter(r => r.kind !== "bridge" && !(r.kind === "port" && virtualPort.test(r.name))).length;
+    for (const r of rows) if (r.kind === "port" && !virtualPort.test(r.name) && wanPorts.has(r.name)) n--;
+    return n;
+  }
   const hasUplinkRow = rows.some(r => (Boolean(meta.uplink_local_port) && r.name === meta.uplink_local_port) || r.kind === "bridge");
   return rows.length + (hasUplinkRow ? 0 : 1);
 }
@@ -96,23 +111,26 @@ export function portTileCount(rows: UsageInterface[]): number {
 // uplink is one of the Ethernet ports (or its bridge), so that row is labelled UPLINK in place
 // instead of appearing twice.
 export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEditPort?: (row: UsageInterface) => void }) {
-  const physical = rows.filter(r => r.kind !== "wifi" && r.kind !== "wan" && r.kind !== "bridge");
+  const physical = physicalPorts(rows);
   const radios = rows.filter(r => r.kind === "wifi");
   const wan = rows.filter(r => r.kind === "wan");
   const isAP = wan.length === 0;
   const bridge = rows.find(r => r.kind === "bridge");
-  const bridgeTiles = isAP ? [] : rows.filter(r => r.kind === "bridge");
   const meta = rows[0];
   const portCount = meta?.port_count ?? 0;
   const unknown = Math.max(0, portCount - physical.length);
   const uplinkRow = isAP ? rows.find(r => Boolean(meta?.uplink_local_port) && r.name === meta!.uplink_local_port) ?? bridge : undefined;
-  const rest = physical.filter(r => r.name !== uplinkRow?.name);
+  // A router's bridge row is not a physical port; the counters on the port rows already carry
+  // its traffic. The WAN tile stands for the Ethernet port that carries it, so that port is not
+  // drawn a second time.
+  const wanPorts = new Set(wan.map(r => meta?.uplink_local_port || r.name));
+  const rest = physical.filter(r => r.name !== uplinkRow?.name && !(!isAP && wanPorts.has(r.name)));
   const uplink = uplinkRow
     ? <PortTile key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
       uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined}
       onEdit={onEditPort && uplinkRow.kind === "port" ? () => onEditPort(uplinkRow) : undefined} />
     : isAP ? <UplinkTile meta={meta} bridge={bridge} /> : null;
-  const ethernet = [...wan, ...bridgeTiles, ...rest];
+  const ethernet = [...wan, ...rest];
   return <div className="usage-port-rows">
     {(ethernet.length > 0 || uplink || unknown > 0) && <div className="usage-ports">
       {ethernet.map(r => <PortTile key={r.name} row={r}
