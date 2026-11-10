@@ -163,6 +163,20 @@ func TestVLANSSIDRunStoredAndWiped(t *testing.T) {
 	if len(secret) != 0 {
 		t.Fatal("the sealed passphrase must be wiped after a terminal state")
 	}
+	var previewID int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO vlan_ssid_runs
+		(ap_apply_id,ap_device_id,ap_name,vlan_id,name,ssid,generated,status,secret_ciphertext,expires_at)
+		VALUES ($1,$2,'Attic AP',20,'guest','Guest Two',TRUE,'previewed',$3,NOW()+INTERVAL '10 minutes') RETURNING id`,
+		apRun, ids["AP1"], []byte{2}).Scan(&previewID); err != nil {
+		t.Fatal(err)
+	}
+	a.wipeVLANSSIDSecret(ctx, previewID)
+	if err := a.db.QueryRow(ctx, `SELECT secret_ciphertext FROM vlan_ssid_runs WHERE id=$1`, previewID).Scan(&secret); err != nil {
+		t.Fatal(err)
+	}
+	if len(secret) != 0 {
+		t.Fatal("a stale preview must not keep its sealed passphrase")
+	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/api/network/vlan-ssid-applies", nil)
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))

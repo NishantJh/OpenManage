@@ -44,6 +44,23 @@ func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 	}
 }
 
+func TestVLANAPApplyRefusesExistingVLAN(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	router := &inputs[0]
+	ap := &inputs[1]
+	ap.Cfg["network.vlan20"] = "bridge-vlan"
+	ap.Cfg["network.vlan20.device"] = "br-lan"
+	ap.Cfg["network.vlan20.vlan"] = "20"
+	ap.Cfg["network.vlan20.ports"] = "lan1:t"
+	ap.Net = parseNetworkConfig(ap.Cfg)
+	ports := taggedPortsForAP(inputs, ap, router)
+	var findings []vlanPlanFinding
+	plan := planAPVLAN(ap, "guest", 20, ports, &findings)
+	if plan.Status != "blocked" || !hasCode(findings, "ap_plan") {
+		t.Fatalf("existing VLAN must be refused: %#v %#v", plan, findings)
+	}
+}
+
 func TestVLANAPApplyAdminOnly(t *testing.T) {
 	for _, role := range []string{"operator", "readonly"} {
 		for name, handler := range map[string]http.HandlerFunc{

@@ -61,7 +61,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       const started = await apiJSON<PathTest>(`/api/network/vlan-path-tests/${preview.id}/run`, "POST", undefined, "Could not start the path test");
       setPreview(started); setRunning(true);
       poll.current = window.setInterval(() => { void check(started.id) }, 2000);
-      setNotice("Test started. Both devices roll back within 60 seconds even if this page is closed.");
+      setNotice("Test started. Both devices roll back within two minutes even if this page is closed.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not start the path test"); }
     finally { setLoading(false); }
   }
@@ -116,12 +116,18 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && <>
         <div className="network-plan-device"><b>{preview.router_name}</b><ConfigDiff changes={preview.router_changes} /></div>
         <div className="network-plan-device"><b>{preview.ap_name}</b><ConfigDiff changes={preview.ap_changes} /></div>
-        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I understand this temporarily writes a VLAN interface on both devices and rolls back within 60 seconds.</label>
+        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes.</label>
         <Button variant="primary" icon={<Play size={15} />} disabled={!ack || running} busy={loading} onClick={() => void start()}>Run test</Button>
       </>}
       {preview.status === "running" && <div className="muted">Running. The router is pinging the access point over the test VLAN; both devices roll back automatically.</div>}
-      {preview.status !== "previewed" && preview.status !== "running" && preview.cleanup && <div className="muted">Cleanup: {preview.cleanup === "verified" ? "verified on both devices" : "the device rollback timer will finish within 60 seconds"}.</div>}
+      {preview.status !== "previewed" && preview.status !== "running" && preview.cleanup && <div className="muted">Cleanup: {preview.cleanup === "verified" ? "verified on both devices" : "the device rollback timer will finish within two minutes"}.</div>}
     </Card>}
+
+    {preview && <Callout tone="info" title="Managed switch?">
+      Set VLAN {preview.vlan_id} <b>tagged</b> on both switch ports and keep VLAN 1 <b>untagged</b>. On switches
+      with Access, Trunk and Hybrid modes, use Hybrid, or a trunk that keeps VLAN 1 as its native VLAN. A Trunk mode that
+      tags VLAN 1 cuts management.
+    </Callout>}
 
     <Card icon={<Cable size={18} />} title="Recent path tests" tone="blue" subtitle="Latest 20. The temporary configuration is always removed.">
       <DataTable columns={[
@@ -135,7 +141,8 @@ export default function NetworkPathTest({ role }: { role: Role }) {
     </Card>
 
     <Callout tone="info" title="Temporary by design.">
-      Both devices get a 60 second rollback before the first change. If OpenManage stops, loses the device or fails the ping, the old configuration comes back on its own.
+      Both devices get a rollback timer before the first change. If OpenManage stops, loses the device or fails the ping,
+      the old configuration comes back on its own within two minutes.
     </Callout>
   </div>;
 }

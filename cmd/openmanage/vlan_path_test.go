@@ -24,6 +24,9 @@ func TestBuildVLANPathPreview(t *testing.T) {
 	if plan.Router.IP != vlanPathRouterIP || plan.AP.IP != vlanPathAPIP {
 		t.Fatalf("addresses %#v", plan)
 	}
+	if plan.Router.RollbackSeconds != vlanPathRouterRollbackSeconds || plan.AP.RollbackSeconds != vlanPathAPRollbackSeconds {
+		t.Fatalf("rollback windows router=%d ap=%d", plan.Router.RollbackSeconds, plan.AP.RollbackSeconds)
+	}
 	if c, ok := planChange(test.RouterChanges, "network.omvtest_20"); !ok || c.New != "bridge-vlan" {
 		t.Fatalf("router vlan change %#v", c)
 	}
@@ -154,6 +157,87 @@ func hasCode(findings []vlanPlanFinding, code string) bool {
 		}
 	}
 	return false
+}
+
+// The router keeps its temporary VLAN longer than the AP: a slow AP apply and the ping
+// loop must never race the router's rollback timer. This was the cause of a real false
+// "no traffic over VLAN" failure in the lab when the router used the same 60 s timer.
+func TestVLANPathRollbackWindows(t *testing.T) {
+	if vlanPathRouterRollbackSeconds <= vlanPathAPRollbackSeconds {
+		t.Fatalf("router window %d must exceed AP window %d", vlanPathRouterRollbackSeconds, vlanPathAPRollbackSeconds)
+	}
+	if vlanPathPingWindow >= time.Duration(vlanPathAPRollbackSeconds)*time.Second {
+		t.Fatalf("ping window %v must end before the AP rollback", vlanPathPingWindow)
+	}
+	if vlanPathRunBudget <= time.Duration(vlanPathRouterRollbackSeconds)*time.Second {
+		t.Fatalf("run budget %v must exceed the router rollback", vlanPathRunBudget)
+	}
+	if vlanPathStaleAfter <= vlanPathRunBudget {
+		t.Fatalf("stale cutoff %v must exceed the run budget", vlanPathStaleAfter)
+	}
+	_, plan, msg := buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	hint := vlanPathSwitchHint(plan)
+	for _, want := range []string{"VLAN 20", "tagged", "VLAN 1", "Hybrid", "Trunk"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("switch hint missing %q: %s", want, hint)
+		}
+	}
+}
+
+func TestVLANPathPingDeadline(t *testing.T) {
+	if vlanPathMinimumPingWindow >= vlanPathPingWindow {
+		t.Fatalf("minimum ping window %v must be below the full window", vlanPathMinimumPingWindow)
+	}
+	if vlanPathCleanupMargin <= vlanPathMinimumPingWindow {
+		t.Fatalf("cleanup margin %v must exceed the minimum ping window", vlanPathCleanupMargin)
+	}
+	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	if got := vlanPathPingDeadline(now, now); !got.Equal(now.Add(vlanPathPingWindow)) {
+		t.Fatalf("normal deadline %v", got)
+	}
+	// A slow AP leaves less than the ping window: stop vlanPathCleanupMargin before the
+	// router timer so the management check and rollback still fit.
+	start := now.Add(-60 * time.Second)
+	got := vlanPathPingDeadline(now, start)
+	want := start.Add(time.Duration(vlanPathRouterRollbackSeconds)*time.Second - vlanPathCleanupMargin)
+	if !got.Equal(want) || !got.After(now) {
+		t.Fatalf("clamped deadline %v, want future %v", got, want)
+	}
+	// If the margin is already gone, the deadline is in the past and the runner refuses to
+	// start the ping phase rather than letting the router revert mid-test.
+	late := now.Add(-100 * time.Second)
+	if got := vlanPathPingDeadline(now, late); !got.Before(now) {
+		t.Fatalf("expired deadline must be in the past: %v", got)
+	}
+}
+
+func TestVLANChangeBusySeesRunningPathTest(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	if _, err := a.db.Exec(ctx, `INSERT INTO vlan_path_tests
+		(vlan_id,router_device_id,ap_device_id,router_name,ap_name,status,expires_at,started_at)
+		VALUES (20,$1,$2,'Router','Attic AP','running',NOW()+INTERVAL '10 minutes',NOW())`,
+		ids["AP1"], ids["AP2"]); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	var busy bool
+	if err := tx.QueryRow(ctx, vlanChangeBusySQL, ids["AP2"]).Scan(&busy); err != nil {
+		t.Fatal(err)
+	}
+	if !busy {
+		t.Fatal("a running path test must make the device busy")
+	}
+	if msg, err := vlanDeviceBusy(ctx, tx, ids["AP2"]); err != nil || !strings.Contains(msg, "tagged-path test") {
+		t.Fatalf("busy message %q, err %v", msg, err)
+	}
 }
 
 func TestUCIpackageDigest(t *testing.T) {

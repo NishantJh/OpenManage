@@ -311,9 +311,20 @@ func (a *app) vlanSSIDAPReady(ctx context.Context, run vlanSSIDRun) string {
 	return ""
 }
 
-// vlanSSIDDeviceBusy reports another write that must not overlap with a Wi-Fi config
-// change on the same device.
-func vlanSSIDDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string, error) {
+// vlanChangeBusySQL reports any in-flight VLAN write on a device. It is also checked by
+// the shared configuration-change paths, so a settings batch cannot start under an
+// apply or a tagged-path test.
+const vlanChangeBusySQL = `SELECT
+	EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))
+	OR EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))
+	OR EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))
+	OR EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`
+
+const vlanChangeBusyMessage = "a VLAN change is running on this device"
+
+// vlanDeviceBusy reports another write that must not overlap with a VLAN change on this
+// device. It covers the shared Section 3 writes, Wi-Fi changes and both VLAN scopes.
+func vlanDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string, error) {
 	queries := []struct {
 		sql string
 		msg string
@@ -323,8 +334,10 @@ func vlanSSIDDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string
 		{`SELECT ` + packageInstallRunningSQL, packageInstallBusyMessage},
 		{wifiChangeBusySQL, wifiChangeBusyMessage},
 		{`SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, "another configuration change is running on this device"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))`, "a router VLAN apply is running"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "an access-point VLAN apply is running"},
+		{`SELECT EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))`, "a router VLAN apply is running on this device"},
+		{`SELECT EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "an access-point VLAN apply is running on this device"},
+		{`SELECT EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "a Wi-Fi mapping change is running on this device"},
+		{`SELECT EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`, "a tagged-path test is running on this device"},
 	}
 	for _, q := range queries {
 		var busy bool
@@ -372,10 +385,13 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 			return
 		}
 		if time.Now().After(run.ExpiresAt) {
+			a.wipeVLANSSIDSecret(r.Context(), id)
 			writeError(w, http.StatusConflict, "this preview expired; preview again")
 			return
 		}
 		if msg := a.vlanSSIDAPReady(r.Context(), run); msg != "" {
+			// Transient: the AP may be unreachable now. Keep the sealed passphrase so a
+			// retry does not generate a different one that was already shared.
 			writeError(w, http.StatusConflict, msg)
 			return
 		}
@@ -390,6 +406,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		return
 	}
 	if !undo && !vlanApplyGuardsMatch(cfg, run.guards) {
+		a.wipeVLANSSIDSecret(r.Context(), id)
 		writeError(w, http.StatusConflict, "the access point configuration changed since this preview; preview again")
 		return
 	}
@@ -434,7 +451,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
 		return
 	}
-	if msg, err := vlanSSIDDeviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+	if msg, err := vlanDeviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
 		return
 	} else if msg != "" {
@@ -496,6 +513,15 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		a.finishVLANSSID(id, run.VLANID, run.APDeviceID, final, detail, guards, undo, user.ID)
 	}()
 	writeJSON(w, http.StatusAccepted, run)
+}
+
+// wipeVLANSSIDSecret clears the sealed passphrase when a preview can no longer be
+// applied. It is best effort: the preview row stays for history, and the next list call
+// also clears expired previews.
+func (a *app) wipeVLANSSIDSecret(ctx context.Context, id int64) {
+	if _, err := a.db.Exec(ctx, `UPDATE vlan_ssid_runs SET secret_ciphertext=NULL WHERE id=$1 AND status='previewed'`, id); err != nil {
+		log.Printf("vlan SSID run %d: could not clear the sealed passphrase: %v", id, err)
+	}
 }
 
 func (a *app) finishVLANSSID(id int64, vlanID int, deviceID, status, detail string, guards map[string]string, undo bool, userID string) {
