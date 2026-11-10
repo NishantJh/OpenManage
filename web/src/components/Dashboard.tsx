@@ -31,6 +31,7 @@ import WifiPage from "./WifiPage";
 import GuestWifiPage from "./GuestWifiPage";
 import Ipam from "./Ipam";
 import Usage from "./Usage";
+import NetworkTopology from "./NetworkTopology";
 import Home from "./Home";
 import FloorPlan from "./FloorPlan";
 import PasswordModal from "./PasswordModal";
@@ -48,6 +49,7 @@ const headings:Record<PageKey,[string,string]>={
  monitoring:["Checks","Scheduled health checks and their history."],
  ipam:["Addresses","Which IP addresses your network uses, and where each one comes from. Read-only."],
  usage:["Usage","How much data your devices send and receive. Off until you turn it on; view only."],
+ network:["Network","Ports, VLANs and how your devices are connected. Read-only."],
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
@@ -116,6 +118,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="guestWifi"&&<GuestWifiPage devices={devices} role={role as Role}/>}
  {page==="ipam"&&<Ipam role={role as Role}/>}
  {page==="usage"&&<Usage role={role as Role}/>}
+ {page==="network"&&<NetworkTopology role={role as Role}/>}
  {page==="floorplan"&&<><FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/><div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device was in each room, and how many times it came in. Read-only.</p></div></div><RoomPresence/></div></>}
  {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home username={username} role={role as Role} devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
