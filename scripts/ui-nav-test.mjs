@@ -20,7 +20,7 @@ const pages = [
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
-  { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Subnets"], absent: ["All devices", "Monitoring history"] },
+  { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Firmware updates", label: "Firmware updates", path: "/firmware", h1: "Firmware updates", has: ["Update a device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
