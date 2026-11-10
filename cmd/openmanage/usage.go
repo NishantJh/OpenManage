@@ -35,13 +35,20 @@ const (
 
 // usageOperation prints "wan NAME" when a WAN interface is up, then "if NAME RX TX" per
 // interface. Read-only: it only reads sysfs counters and one ubus status.
-var usageOperation = withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
+var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
 	`w=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); `+
 		`[ -n "$w" ] && echo "wan $w"; `+
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
 		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
 		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
-		portClientsScript+`true`))
+		portClientsScript+`true`)))
+
+// withUsageOutput raises the output limit: the bridge forwarding rows (up to 256 per bridge,
+// about 45 bytes each) would exceed the default 8 KiB and fail the whole read.
+func withUsageOutput(op operation) operation {
+	op.OutputLimit = 64 << 10
+	return op
+}
 
 var usageIfaceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,32}$`)
 

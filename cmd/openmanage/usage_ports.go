@@ -27,7 +27,7 @@ import (
 // per learned (non-local) MAC; LO/HI are the hex bytes of the port number. Read-only, capped.
 const portClientsScript = `for b in /sys/class/net/br-*; do [ -d "$b/brif" ] || continue; bn=${b##*/}; ` +
 	`for p in $b/brif/*; do [ -e "$p/port_no" ] && echo "brport $bn ${p##*/} $(($(cat $p/port_no)))"; done; ` +
-	`hexdump -v -e '16/1 "%02x " "\n"' $b/brforward 2>/dev/null | head -n 512 | ` +
+	`hexdump -v -e '16/1 "%02x " "\n"' $b/brforward 2>/dev/null | head -n 256 | ` +
 	`awk -v b="$bn" '$8=="00" {printf "fdb %s %s:%s:%s:%s:%s:%s %s %s\n", b,$1,$2,$3,$4,$5,$6,$7,$13}'; done; `
 
 const (

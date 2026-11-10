@@ -166,3 +166,9 @@ func TestPortClientsScriptReadOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageOutputFitsForwardingRows(t *testing.T) {
+	if usageOperation.OutputLimit < 32<<10 {
+		t.Fatalf("limit %d too small for forwarding rows", usageOperation.OutputLimit)
+	}
+}
