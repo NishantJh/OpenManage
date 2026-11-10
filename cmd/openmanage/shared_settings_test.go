@@ -60,6 +60,16 @@ func TestResolveSharedDetailExplainsScope(t *testing.T) {
 	}
 }
 
+func TestSharedScopeLabelIncludesWifiKeys(t *testing.T) {
+	key := wifiSharedKeyFor("Home", "5g", "ieee80211w")
+	if got := sharedScopeLabel(key); got != "Home (5g) ieee80211w" {
+		t.Fatalf("label = %q", got)
+	}
+	if got := sharedScopeLabel("system.timezone"); got == "" {
+		t.Fatal("fixed key has no label")
+	}
+}
+
 func TestValidateSharedSetting(t *testing.T) {
 	ok := sharedSetting{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"}
 	if msg := validateSharedSetting(ok); msg != "" {
