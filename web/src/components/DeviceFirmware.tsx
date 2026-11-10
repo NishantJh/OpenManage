@@ -44,7 +44,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
   {view==="update"?<>
    <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {new Date(inventory!.captured_at).toLocaleString()}.</p>
    {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
-   <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
+   <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} deviceRole={device?.role} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
   </>:<>
   <div className="firmware-facts table-card">
    <div><small>RELEASE</small><b>OpenWrt {m.release}</b><span>{m.revision}</span></div>
