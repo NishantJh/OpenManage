@@ -42,6 +42,17 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	if _, ok := settingsField("network.guest.unknown_option"); ok {
 		t.Fatal("unknown network option must not resolve")
 	}
+	device, ok := settingsField("network.guest.device")
+	if !ok || !batchEditableField(device) {
+		t.Fatalf("a generated interface device field must be editable: %+v", device)
+	}
+	if _, msg := validateConfigBatch(configBatchRequest{
+		BaseVersions:          map[string]string{"network": "v"},
+		Changes:               []configBatchInput{{Setting: "network.guest.device", Value: "br-guest"}},
+		AcknowledgeDisruption: true,
+	}); msg != "" {
+		t.Fatalf("generated interface field preview rejected: %s", msg)
+	}
 }
 
 func TestSettingsFieldValidators(t *testing.T) {

@@ -119,8 +119,11 @@ try {
   const settingsJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   let ssidValue = "old-network", settingsVersion = "version-one", previewRequest;
   const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), fields: [
+    { key: "system.timezone", label: "Timezone", kind: "string", editable: true, unlock_required: false, secret: false, risk: "safe", help: "POSIX timezone", config: "system", section: "@system[0]", option: "timezone", group: "@system[0]" },
     { key: "wireless.@wifi-iface[0].ssid", label: "SSID", kind: "string", editable: true, unlock_required: true, secret: false, risk: "disruptive", help: "Network name", config: "wireless", section: "@wifi-iface[0]", option: "ssid", group: "@wifi-iface[0]" },
-  ], packages: { wireless: { version: settingsVersion, sections: [
+  ], packages: { system: { version: "tz-one", sections: [
+    { name: "@system[0]", type: "system", options: [{ name: "timezone", value: "UTC-5:30", secret: false }] },
+  ] }, wireless: { version: settingsVersion, sections: [
     { name: "radio0", type: "wifi-device", options: [] },
     { name: "@wifi-iface[0]", type: "wifi-iface", options: [
       { name: "ssid", value: ssidValue, secret: false }, { name: "key", secret: true },
@@ -143,6 +146,14 @@ try {
     return r.fulfill(settingsJson(batchRecord("applied")));
   });
   await page.goto(baseUrl + "/settings/" + settingsDeviceId);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  const timezone = page.getByLabel("Value");
+  await timezone.fill("UTC+5:30");
+  await timezone.press("Tab");
+  assert.equal(await timezone.inputValue(), "UTC-5:30", "typed UTC+5:30 stores the POSIX UTC-5:30");
+  await timezone.focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await timezone.inputValue(), "UTC-5:30", "an unchanged POSIX value keeps its sign on blur");
   await page.getByRole("button", { name: "Wireless", exact: true }).click();
   const ssidInput = page.getByRole("textbox", { name: "SSID", exact: true });
   assert.ok(await ssidInput.isDisabled(), "existing SSID stays locked until explicit unlock");

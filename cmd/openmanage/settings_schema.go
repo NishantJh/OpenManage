@@ -466,8 +466,9 @@ func networkInterfaceFieldByKey(key string) (settingField, bool) {
 }
 
 // networkInterfaceField builds one field for a live network interface. Management-risk
-// semantics are conservative: proto, addressing and device changes always need the typed
-// device name, even when the section is not the management address.
+// semantics are conservative: proto and addressing changes always need the typed device
+// name, even when the section is not the management address. A different device or bridge
+// is disruptive and needs the disruption acknowledgement.
 func networkInterfaceField(section, option string) (settingField, bool) {
 	key := "network." + section + "." + option
 	var f settingField
@@ -481,7 +482,9 @@ func networkInterfaceField(section, option string) (settingField, bool) {
 	case "gateway":
 		f = ipv4Field(key, section+" gateway", "network", section, "gateway", riskManagement, "Default gateway for this interface.")
 	case "device":
-		f = stringField(key, section+" device", "network", section, "device", riskManagement, "Kernel interface or bridge this network uses.")
+		// A different bridge or kernel interface is disruptive, but it is not the address
+		// management uses. Address fields stay read-only; this one needs the disruption ack.
+		f = stringField(key, section+" device", "network", section, "device", riskDisruptive, "Kernel interface or bridge this network uses.")
 	case "dns":
 		f = listField(key, section+" DNS servers", "network", section, "dns", riskDisruptive, "One IPv4 address per line.", func(v string) string {
 			ip := net.ParseIP(v)

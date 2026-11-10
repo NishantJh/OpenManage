@@ -125,6 +125,7 @@ Today `settingsPages` has System, Interfaces, Wireless, DHCP and DNS, Firewall, 
 - Fields generated from the live config the way `wirelessFields` does, keyed by section name, with `SectionType` checks.
 - Risk: any change to `proto`, `ipaddr`, `netmask`, `gateway` on the interface that carries the management address is `riskManagement`. Compute this server-side by comparing the section's address with the address OpenManage uses for the device (`devices.address`). Other interfaces are `riskDisruptive`.
 - Management-risk changes require: typed device name, reachability preflight, and a **verify step from a second path**: after apply, OpenManage must reach the device at the new address before confirm. If the address changed, the confirm connects to the new one; if that fails the rollback timer restores it. This needs a small change to the batch engine (accept a new target address for the verify connection); do it in W1, behind the management-risk flag only.
+- On confirm, persist the verified management address in `devices.address`; `loadDeviceTarget` reads that column, so later SSH checks must use the new address. A rollback restores both the UCI value and the stored address. Until that path exists, management-address edits stay read-only.
 - Not in W1: bridge ports/VLANs (pillar 8), switch config, firewall zones assignment.
 
 ### W2 DHCP and DNS

@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 | # | Pillar | Sections | Status | Next |
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Built | Real-device check |
-| 2 | Firmware updates | 5 | Built; first AX23 flash done | LuCI-after-flash fix, recovery drill |
+| 2 | Firmware updates | 5 | Built; first AX23 flash done | Recovery drill |
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
@@ -66,13 +66,12 @@ Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
 Per-device image keeping installed packages. Design: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). Always user-started.
 
-Built: inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance.
+Built: inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance. Stock-image extras, including LuCI and its theme packages, are requested in the build so they survive the flash.
 
 Done on hardware: AX23 flash 25.12.5 to 25.12.6 (2026-11-05); 25.x apk test; VM flash test (#149).
 
 Open:
 
-- [ ] LuCI missing after the AX23 flash (stock-image extras not in build request); theme install fails without luci-base. Fix.
 - [ ] Recovery drill on real hardware, then record hardware qualification (docs/firmware-upgrades.md §6c).
 
 Later: self-hosted ASU mode.
