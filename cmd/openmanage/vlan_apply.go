@@ -301,11 +301,11 @@ func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp) bool {
 func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApplyOp, userID string) (string, map[string]string) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
-		return "could not load the router credential", nil
+		return "could not load the device credential", nil
 	}
 	session, err := openDeviceSession(ctx, target, changeStepTimeout)
 	if err != nil {
-		return "could not open a verified SSH session to the router", nil
+		return "could not open a verified SSH session to the device", nil
 	}
 	defer session.Close()
 	if _, fail := a.captureSnapshot(ctx, deviceID, userID, false); fail != nil {
@@ -316,7 +316,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 		ID string `json:"ubus_rpc_session"`
 	}
 	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpc) != nil || rpc.ID == "" {
-		return "could not open an rpcd session on the router", nil
+		return "could not open an rpcd session on the device", nil
 	}
 	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
 	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpc.ID, "scope": "uci",
@@ -327,7 +327,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 		return msg + "; nothing was applied", nil
 	}
 	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return "the router did not confirm the apply; its 60 second rollback timer will restore the old configuration if it was applied", nil
+		return "the device did not confirm the apply; its 60 second rollback timer will restore the old configuration if it was applied", nil
 	}
 	rollback := func(reason string) (string, map[string]string) {
 		res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpc.ID})
@@ -342,7 +342,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 			rcancel()
 		}
 		if res.Status != "ok" {
-			return "the rollback could not be started; the 60 second timer will restore the old configuration — do not change the router now", nil
+			return "the rollback could not be started; the 60 second timer will restore the old configuration — do not change the device now", nil
 		}
 		return reason + "; the previous configuration was restored", nil
 	}
@@ -368,7 +368,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 			check.Close()
 		}
 		rcancel()
-		return rollback("the router did not confirm the apply")
+		return rollback("the device did not confirm the apply")
 	}
 	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
 	if err != nil {
@@ -392,7 +392,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 	}
 	verify.Close()
 	if res.Status != "ok" {
-		return rollback("the router did not accept the confirmation")
+		return rollback("the device did not accept the confirmation")
 	}
 	digests := vlanApplyGuards(cfg, ops)
 	if _, fail := a.captureSnapshot(ctx, deviceID, userID, true); fail != nil {
@@ -405,20 +405,20 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 func (a *app) readVLANApplyConfig(ctx context.Context, deviceID string) (uciConfig, string) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
-		return nil, "could not load the router credential"
+		return nil, "could not load the device credential"
 	}
 	session, err := openDeviceSession(ctx, target, changeStepTimeout)
 	if err != nil {
-		return nil, "could not open a verified SSH session to the router"
+		return nil, "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
 	res := session.run(withTimeout(10*time.Second, settingsExportOperation))
 	if res.Status != "ok" {
-		return nil, "could not read the router settings"
+		return nil, "could not read the device settings"
 	}
 	cfg, err := parseUCIExport(res.Output)
 	if err != nil {
-		return nil, "the router did not return a UCI configuration export"
+		return nil, "the device did not return a UCI configuration export"
 	}
 	return cfg, ""
 }
