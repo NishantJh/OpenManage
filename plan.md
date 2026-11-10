@@ -35,7 +35,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1 interfaces, W2 DHCP/DNS built | Codex/lab checks, W1 management verify, W3-W4, Opus review |
-| 8 | VLANs | 10 | Idea | Design doc |
+| 8 | VLANs | 10 | Design done (#306); V1-V11 open, nothing built | V1 discovery |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -168,7 +168,23 @@ Open:
 
 ## 8. VLANs (Section 10)
 
-Idea stage; design doc first. Phases: V1 topology discovery (read-only), V2 plan with per-switch port instructions (OpenManage never configures switches), V3 tagged-path test, V4 apply wizard (router first, then APs). Management stays on the untagged default VLAN.
+Design done: [docs/vlan-design.md](docs/vlan-design.md) (#306). Additive only: the LAN is never touched; new VLANs are added. OpenManage never configures switches; it prints instructions for them. Guest first, then IoT.
+
+Open:
+
+- [ ] V1 discovery (read-only): devices, ports, existing VLANs, switch hints.
+- [ ] V2 plan (read-only): presets, id and subnet, per-device diff, per-switch instructions.
+- [ ] V3 path test: tagged test device, 60 s rollback.
+- [ ] V4 router apply: `bridge-vlan`, interface, DHCP, firewall, optional SSID.
+- [ ] V5 AP apply: tagged uplink, SSID mapped (needs S4 secret writes).
+- [ ] V6 access ports (opt-in).
+- [ ] V7 move an existing SSID to a VLAN (opt-in).
+- [ ] V8 swconfig support (after a swconfig lab device).
+- [ ] V9 IoT extras: Home Assistant pinholes, opt-in mDNS reflector.
+- [ ] V10 AP-local guest zone for wireless-backhaul APs.
+- [ ] V11 batman-adv mesh carrying VLANs (advanced, opt-in).
+
+Later: per-passphrase VLAN (`wpa_psk_file` with `vlanid`); RADIUS dynamic VLAN (pillar 10).
 
 ## 9. Mobile UI (Section 16)
 
