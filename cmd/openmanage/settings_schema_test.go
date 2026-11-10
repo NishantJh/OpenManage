@@ -42,6 +42,23 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	if _, ok := settingsField("network.guest.unknown_option"); ok {
 		t.Fatal("unknown network option must not resolve")
 	}
+	device, ok := settingsField("network.guest.device")
+	if !ok || !batchEditableField(device) {
+		t.Fatalf("a generated interface device field must be editable: %+v", device)
+	}
+	if _, msg := validateConfigBatch(configBatchRequest{
+		BaseVersions:          map[string]string{"network": "v"},
+		Changes:               []configBatchInput{{Setting: "network.guest.device", Value: "br-guest"}},
+		AcknowledgeDisruption: true,
+	}); msg != "" {
+		t.Fatalf("generated interface field preview rejected: %s", msg)
+	}
+	dhcp := uciConfig{"network.lan": "interface", "network.lan.proto": "dhcp", "network.lan.device": "br-lan"}
+	for _, f := range interfaceFields(dhcp, "192.168.1.1") {
+		if f.Key == "network.lan.device" {
+			t.Fatal("a DHCP LAN interface's device must stay read-only: it carries the management path")
+		}
+	}
 }
 
 func TestSettingsFieldValidators(t *testing.T) {
