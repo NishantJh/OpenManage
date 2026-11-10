@@ -48,6 +48,62 @@ func TestFindStaleCandidates(t *testing.T) {
 	}
 }
 
+func TestStaleCandidateMACsAreSorted(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	now := time.Now()
+	cfg, err := parseUCIExport(`package network
+
+config interface 'lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+package dhcp
+
+config dhcp 'lan'
+	option interface 'lan'
+
+config host
+	option mac 'de:ad:be:ef:00:02 aa:bb:cc:00:00:01'
+	option ip '192.168.1.20'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracked := now.Add(-200 * 24 * time.Hour)
+	got := findStaleCandidates(ipamRouterInput{DeviceID: "r", Cfg: cfg}, nil, key, nil, &tracked, 60, now)
+	if len(got) != 1 {
+		t.Fatalf("candidates = %+v", got)
+	}
+	if !sameStrings(got[0].Res.MACs, []string{"aa:bb:cc:00:00:01", "de:ad:be:ef:00:02"}) {
+		t.Fatalf("candidate MACs are not sorted: %v", got[0].Res.MACs)
+	}
+}
+
+func TestSideTablesTruncated(t *testing.T) {
+	lease := "##leases\n" + strings.Repeat("aa:bb:cc:00:00:01 host\n", ipamObsMax)
+	if !sideTablesTruncated(lease) {
+		t.Fatal("a lease list at the cap must count as truncated")
+	}
+	neigh := "##leaseips\naa:bb:cc:00:00:01 192.168.1.10\n##neigh\n" +
+		strings.Repeat("aa:bb:cc:00:00:02 192.168.1.11\n", ipamObsMax)
+	if !sideTablesTruncated(neigh) {
+		t.Fatal("a neighbour list at the cap must count as truncated")
+	}
+	if sideTablesTruncated("##leases\naa b\n##leaseips\naa 192.168.1.10\n##neigh\naa 192.168.1.11\n") {
+		t.Fatal("a short poll must not count as truncated")
+	}
+}
+
+func TestObservationsTruncated(t *testing.T) {
+	if observationsTruncated([]ipamObsInput{{Obs: ipamObservation{Leases: make([]ipamLease, ipamObsMax-1)}}}) {
+		t.Fatal("a short observation must not count as truncated")
+	}
+	if !observationsTruncated([]ipamObsInput{{Obs: ipamObservation{Neigh: make([]ipamNeighbour, ipamObsMax)}}}) {
+		t.Fatal("a neighbour list at the cap must count as truncated")
+	}
+}
+
 func TestUndoPlanForRemoveReAdds(t *testing.T) {
 	old := dhcpHostValues{Name: "printer", IP: staleIP, MACs: []string{staleMAC}}
 	plan, ok := undoPlanFor(reservationStored{Op: reservationOpRemove, Section: "s1"}, reservationSecret{Old: &old})
@@ -145,6 +201,42 @@ func TestStaleRuleRemovesAfterGraceAndUndoRestores(t *testing.T) {
 	}
 }
 
+func TestStaleUndoNeedsClientImpactAck(t *testing.T) {
+	e := newAutoEnv(t)
+	adminID := e.adminUser()
+	e.setStaleRule(true, 60)
+	e.track(90 * 24 * time.Hour)
+	e.poll(nil, nil)
+	e.evalStale()
+	if _, err := e.a.db.Exec(context.Background(), `UPDATE ipam_auto_changes SET created_at=NOW()-INTERVAL '2 days'`); err != nil {
+		t.Fatal(err)
+	}
+	e.poll(nil, nil)
+	e.evalStale()
+	it := e.item(staleIP)
+	if it.Status != autoStatusApplied {
+		t.Fatalf("item = %+v", it)
+	}
+	// The device came back at another address, so re-adding the old reservation could move it.
+	e.poll(map[string]string{staleMAC: "192.168.1.30"}, map[string]string{staleMAC: "192.168.1.30"})
+	undo := func(body string) *httptest.ResponseRecorder {
+		req := asRole(adminReq(http.MethodPost, "/x", body, fmt.Sprint(it.ID)), "admin")
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: adminID, Role: "admin"}))
+		rr := httptest.NewRecorder()
+		e.a.undoAutoChange(rr, req)
+		return rr
+	}
+	if rr := undo("{}"); rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), reservationAckCode) {
+		t.Fatalf("unacknowledged undo: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := undo(`{"acknowledge_client_impact":true}`); rr.Code != http.StatusOK {
+		t.Fatalf("acknowledged undo: %d %s", rr.Code, rr.Body.String())
+	}
+	if h := e.hostFor(staleMAC); h == nil || h.IP != staleIP {
+		t.Fatalf("not restored: %+v", readFake(t, e.f))
+	}
+}
+
 func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
@@ -159,6 +251,33 @@ func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
 	e.evalStale()
 	if len(e.items()) != 0 || e.callCount() != 0 {
 		t.Fatalf("returning device kept: %+v", e.items())
+	}
+}
+
+func TestStaleRuleSettlesWhenTheLiveReservationIsGone(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setStaleRule(true, 60)
+	e.track(90 * 24 * time.Hour)
+	e.poll(nil, nil)
+	e.evalStale()
+	if _, err := e.a.db.Exec(context.Background(), `UPDATE ipam_auto_changes SET created_at=NOW()-INTERVAL '2 days'`); err != nil {
+		t.Fatal(err)
+	}
+	// The snapshot still lists the reservation, but someone removed it on the router by hand.
+	e.f.mu.Lock()
+	delete(e.f.hosts, "cfg0a1b2c")
+	e.f.mu.Unlock()
+	e.poll(nil, nil)
+	e.evalStale()
+	it := e.item(staleIP)
+	if it.Status != autoStatusFailed || !strings.Contains(it.Detail, "no longer on the router") {
+		t.Fatalf("item = %+v", it)
+	}
+	calls := e.callCount()
+	e.poll(nil, nil)
+	e.evalStale()
+	if e.callCount() != calls {
+		t.Fatal("a settled item was attempted again")
 	}
 }
 

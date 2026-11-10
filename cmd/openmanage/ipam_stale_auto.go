@@ -97,6 +97,7 @@ func findStaleCandidates(rt ipamRouterInput, obs []ipamObsInput, key []byte, see
 		}
 		macs := append([]string(nil), r.MACs...)
 		sortStrings(macs)
+		r.MACs = macs // sorted, so the live comparison later is order-insensitive
 		out = append(out, staleCandidate{Res: r, Digest: keyedDigest(key, staleLabel, r.IP+"|"+strings.Join(macs, ","))})
 	}
 	return out
@@ -108,6 +109,41 @@ func sortStrings(s []string) {
 			s[j], s[j-1] = s[j-1], s[j]
 		}
 	}
+}
+
+// observationsTruncated reports whether any cached poll hit a table cap. A device beyond the
+// cap is missing from the data, so "unseen" would be a guess and the stale rule must not act.
+func observationsTruncated(obs []ipamObsInput) bool {
+	for _, o := range obs {
+		if len(o.Obs.Leases) >= ipamObsMax || len(o.Obs.Neigh) >= ipamObsMax {
+			return true
+		}
+	}
+	return false
+}
+
+// sideTablesTruncated reports whether any lease or neighbour list of the client-poll output
+// reached the per-list line cap (wifiClientsOperation prints at most ipamObsMax lines of each),
+// so a live device may be missing from the fresh check.
+func sideTablesTruncated(preamble string) bool {
+	section, n := "", 0
+	check := func() bool {
+		return (section == "##leases" || section == "##leaseips" || section == "##neigh") && n >= ipamObsMax
+	}
+	for _, line := range strings.Split(preamble, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "##") {
+			if check() {
+				return true
+			}
+			section, n = line, 0
+			continue
+		}
+		if line != "" {
+			n++
+		}
+	}
+	return check()
 }
 
 // staleTrackingAlive reports whether last-seen tracking recorded something recently, so that
@@ -142,7 +178,7 @@ func (a *app) evaluateStaleRule(ctx context.Context, deviceID string, now time.T
 	if rt == nil || rt.Cfg == nil || rt.Obs == nil || !otherDHCPHostsFresh(in.Routers, deviceID, now) {
 		return
 	}
-	if now.Sub(rt.Obs.ObservedAt) > autoObsMaxAge || rt.Obs.ObservedAt.After(now.Add(time.Minute)) || len(rt.Obs.Leases) >= ipamObsMax {
+	if now.Sub(rt.Obs.ObservedAt) > autoObsMaxAge || rt.Obs.ObservedAt.After(now.Add(time.Minute)) || observationsTruncated(in.Observations) {
 		return // unknown, so do nothing
 	}
 	if !a.staleTrackingAlive(ctx, now) {
@@ -211,7 +247,7 @@ func (a *app) removeStaleReservation(ctx context.Context, key []byte, rule stale
 	poll := session.run(wifiClientsOperation)
 	hosts, herr := readDHCPHosts(session)
 	session.Close()
-	if poll.Status != "ok" || herr != nil || leaseTablesTruncated(leaseSection(poll.Output)) {
+	if poll.Status != "ok" || herr != nil || sideTablesTruncated(leaseSection(poll.Output)) {
 		a.autoRetryLater(ctx, claimed)
 		return false
 	}
@@ -239,7 +275,11 @@ func (a *app) removeStaleReservation(ctx context.Context, key []byte, rule stale
 		}
 	}
 	if cur == nil {
-		a.autoRetryLater(ctx, claimed)
+		// The snapshot still lists a reservation the live router no longer has. Settle the item
+		// so every poll does not open a session for a change that cannot happen; a later
+		// snapshot will either drop it or propose a fresh candidate.
+		_, _ = a.autoUpdate(ctx, claimed.ID, []string{autoStatusApplying}, autoStatusFailed,
+			"the reservation is no longer on the router, so nothing was removed", "ipam.auto.failed", "", "")
 		return false
 	}
 	plan, perr := planReservation(dhcpReservationRequest{Op: reservationOpRemove, Section: cur.Section}, hosts, nil, &fresh, "")

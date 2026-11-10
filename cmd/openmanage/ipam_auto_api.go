@@ -266,9 +266,9 @@ func (a *app) loadAutoItem(ctx context.Context, id int64) (autoItem, string, err
 }
 
 // undoAutoChange serves POST /api/ipam/auto-changes/{id}/undo (administrators). The undo is a
-// normal I3 change that reverses the automatic one: removing the reservation it added, or
-// restoring the DHCP pool values. It is refused when the router no longer matches what the
-// automatic change left behind.
+// normal I3 change that reverses the automatic one: removing the reservation it added, restoring
+// the DHCP pool values, or re-adding a reservation the stale rule removed. It is refused when
+// the router no longer matches what the automatic change left behind.
 func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -319,12 +319,12 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this change cannot be undone automatically")
 		return
 	}
-	if plan.Op == reservationOpRemove {
+	if plan.Op == reservationOpRemove || plan.Op == reservationOpAdd {
 		var obs *ipamObservation
 		if o, have := a.ipamObs.get(it.DeviceID); have {
 			obs = &o
 		}
-		plan.ClientImpact = reservationClientImpact(reservationOpRemove, plan.Old, nil, obs)
+		plan.ClientImpact = reservationClientImpact(plan.Op, plan.Old, plan.New, obs)
 		if len(plan.ClientImpact) > 0 && !in.AcknowledgeClientImpact {
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"error":         "this undo can move a connected device to a new address; acknowledge it to continue",
