@@ -107,8 +107,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
    <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
-    <label><input type="checkbox" checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
-    {devices.map(d=><label key={d.id}><input type="checkbox" checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
+    <label><input type="checkbox" disabled={busy} checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
+    {devices.map(d=><label key={d.id}><input type="checkbox" disabled={busy} checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
    </details>
    <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>

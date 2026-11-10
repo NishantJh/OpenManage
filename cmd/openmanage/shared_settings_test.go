@@ -211,17 +211,33 @@ func TestSharedRadioWideSettingIsDeduplicated(t *testing.T) {
 	}
 	profile := []sharedSetting{
 		{Key: wifiSharedKeyFor("One", "5g", "country"), ScopeKind: scopeAll, Value: "US"},
-		{Key: wifiSharedKeyFor("Two", "5g", "country"), ScopeKind: scopeAll, Value: "US"},
+		{Key: wifiSharedKeyFor("Two", "5g", "country"), ScopeKind: scopeAll, Value: "CA"},
 	}
 	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}, cfg, profile)
-	n := 0
+	n, conflict := 0, false
 	for _, it := range e.Items {
 		if it.Setting == "wireless.radio0.country" {
 			n++
 		}
 	}
-	if n != 1 {
-		t.Fatalf("country added %d times: %+v", n, e.Items)
+	for _, w := range e.Warnings {
+		if strings.Contains(w, "both") {
+			conflict = true
+		}
+	}
+	if n != 1 || !conflict {
+		t.Fatalf("country added %d times, conflict=%v: %+v %v", n, conflict, e.Items, e.Warnings)
+	}
+}
+
+func TestSharedMobilityDomainsPicksOneForThePreview(t *testing.T) {
+	byID := map[string]roamingLive{
+		"a": {ID: "a", Cfg: uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.a.mobility_domain": "aaaa"}},
+		"b": {ID: "b", Cfg: uciConfig{"wireless.b": "wifi-iface", "wireless.b.ssid": "Home", "wireless.b.mobility_domain": "aaaa"}},
+		"c": {ID: "c", Cfg: uciConfig{"wireless.c": "wifi-iface", "wireless.c.ssid": "Home", "wireless.c.mobility_domain": "bbbb"}},
+	}
+	if got := sharedMobilityDomains(byID)["Home"]; got != "aaaa" {
+		t.Fatalf("domain = %q, want the most common existing domain", got)
 	}
 }
 

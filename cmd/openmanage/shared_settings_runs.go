@@ -359,6 +359,7 @@ func (a *app) completeSharedPreview(ctx context.Context, key []byte, userID stri
 		byID[l.ID] = l
 	}
 	roles := map[string]string{}
+	domains := sharedMobilityDomains(byID)
 	type staged struct {
 		entry    int
 		items    []configBatchItem
@@ -372,7 +373,7 @@ func (a *app) completeSharedPreview(ctx context.Context, key []byte, userID stri
 			run.Entries = append(run.Entries, roamingEntry{DeviceID: d.ID, DeviceName: d.Name, Variant: variantUnknown, Status: entryUnreadable, Reason: l.ReadErr, Sections: []roamingSectionPlan{}})
 			continue
 		}
-		run.Entries = append(run.Entries, planSharedDevice(d, l.Cfg, profile))
+		run.Entries = append(run.Entries, planSharedDeviceWithDomains(d, l.Cfg, profile, domains))
 	}
 	sortSharedEntries(run.Entries, roles)
 	for i, e := range run.Entries {
