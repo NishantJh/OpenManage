@@ -19,6 +19,7 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Guest Wi-Fi QR](guest-wifi-qr.md): the guest-network rule, who can show a code, and what is audited.
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history and privacy notes.
 - [Shared settings and fleet preview](shared-settings-design.md): design for fleet settings (pillar 7, draft).
+- [Central settings build design](settings-design.md): S4 passphrase writes, whole-device settings page, fleet round two, new device from template (pillar 7, draft).
 - [Bandwidth and flow tracking](bandwidth-design.md): design for the Usage page (pillar 6, draft).
 - [Wi-Fi roaming profile](roaming-profile.md): what the one-click roaming profile sets, which access points qualify, undo and risks.
 - [Auto channel by congestion](auto-channel-design.md): design for the optional hourly 5/6 GHz channel picker (draft).
