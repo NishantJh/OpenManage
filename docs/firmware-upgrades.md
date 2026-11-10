@@ -60,7 +60,7 @@ Decided with Nishant 2026-10-29: every release the build server offers is listed
 
 ### Preparing an upgrade (as built)
 
-Step 3, part 1. Approved by Nishant 2026-10-29: confirmation is typing the device name (no password), settings are always kept (the flash command can never carry `-n` or `-F`), only the same release family or the next one the build server lists is allowed (never a downgrade or a snapshot), and the first flash test is an OpenWrt x86-64 VM before his spare TP-Link Archer AX23.
+Step 3, part 1. Approved by Nishant 2026-10-29: confirmation is typing the device name (no password), settings are always kept (the flash command can never carry `-n` or `-F`), a newer release must be in the same release family or the next one the build server lists (never a snapshot); downgrades are allowed for single-device updates with a warning that must be ticked before the flash (staged rollouts still refuse) (changed by Nishant 2026-11-10: never refuse, only warn), and the first flash test is an OpenWrt x86-64 VM before his spare TP-Link Archer AX23.
 
 Preparing never flashes and never touches clients; its only device write is one file under `/tmp`.
 
@@ -414,4 +414,4 @@ The UI reports campaign, canary, batch, and per-device states and the exact reas
 
 ### Explicit non-goals
 
-No unattended fleet-wide flash, no single campaign action that silently approves all devices, no forced sysupgrade flags, no downgrade/snapshot/release skipping, no automatic package install/removal or reinstall, no retry after an ambiguous flash, and no claim of automatic rollback on single-partition hardware. The rollout controller must reuse the existing single-device prepare/flash/verify/acknowledge flow.
+No unattended fleet-wide flash, no single campaign action that silently approves all devices, no forced sysupgrade flags, no snapshot/release skipping (a downgrade is refused in rollouts; single-device only with the ticked warning), no automatic package install/removal or reinstall, no retry after an ambiguous flash, and no claim of automatic rollback on single-partition hardware. The rollout controller must reuse the existing single-device prepare/flash/verify/acknowledge flow.

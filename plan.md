@@ -64,7 +64,7 @@ Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
 ## 2. Firmware updates (Section 5)
 
-Per-device image keeping installed packages. Design: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). Always user-started.
+Per-device image keeping installed packages. Design: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). Always user-started. Downgrades: single-device only, warn + tick (2026-11-10); rollouts refuse.
 
 Built: inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance. Stock-image extras, including LuCI and its theme packages, are requested in the build so they survive the flash.
 

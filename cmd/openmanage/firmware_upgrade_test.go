@@ -24,17 +24,24 @@ func TestUpgradePathProblem(t *testing.T) {
 		"same family newer":      {"24.10.0", "24.10.4", false},
 		"next family":            {"24.10.4", "25.12.2", false},
 		"skips a family":         {"23.05.5", "25.12.2", true},
-		"downgrade":              {"25.12.2", "24.10.4", true},
-		"downgrade in family":    {"24.10.4", "24.10.0", true},
+		"downgrade":              {"25.12.2", "24.10.4", false},
+		"downgrade in family":    {"24.10.4", "24.10.0", false},
+		"downgrade two families": {"25.12.2", "23.05.5", false},
 		"snapshot target":        {"24.10.4", "SNAPSHOT", true},
 		"branch snapshot target": {"24.10.4", "25.12-SNAPSHOT", true},
 		"snapshot device":        {"SNAPSHOT", "25.12.2", true},
 		"device family unlisted": {"22.03.7", "23.05.5", true},
 		"garbage":                {"x", "25.12.2", true},
 	} {
-		if got := upgradePathProblem(tc.from, tc.to, branches); (got != "") != tc.problem {
+		if got := upgradePathProblem(tc.from, tc.to, branches, true); (got != "") != tc.problem {
 			t.Errorf("%s: problem = %q, want problem=%v", name, got, tc.problem)
 		}
+	}
+}
+
+func TestUpgradePathProblemRolloutRefusesDowngrade(t *testing.T) {
+	if upgradePathProblem("25.12.2", "24.10.4", []string{"24.10", "25.12"}, false) == "" {
+		t.Error("a rollout must refuse a downgrade")
 	}
 }
 

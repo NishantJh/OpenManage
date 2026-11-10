@@ -132,9 +132,9 @@ func scanFirmwareUpgrade(row pgx.Row, u *firmwareUpgrade) error {
 
 // upgradePathProblem says why an upgrade from one release to another is not allowed in
 // this step, or "" when it is: the same release family or the next one only, never a
-// downgrade, never a snapshot. branches lists the release branches the build server
+// snapshot. Downgrades are allowed for single-device jobs only (allowDowngrade; the plan warns). branches lists the release branches the build server
 // offers, so "next" means the next one it knows.
-func upgradePathProblem(from, to string, branches []string) string {
+func upgradePathProblem(from, to string, branches []string, allowDowngrade bool) string {
 	rvFrom, okFrom := parseReleaseVersion(from)
 	rvTo, okTo := parseReleaseVersion(to)
 	if !okFrom || !okTo {
@@ -147,7 +147,12 @@ func upgradePathProblem(from, to string, branches []string) string {
 		return "this device runs a snapshot, which OpenManage does not upgrade yet"
 	}
 	if compareReleases(to, from) < 0 {
-		return "downgrades are not supported"
+		// Single-device jobs only: the plan warns and the flash needs that warning
+		// ticked. Staged rollouts still refuse.
+		if allowDowngrade {
+			return ""
+		}
+		return "downgrades are not supported in a staged rollout"
 	}
 	fromBranch, toBranch := releaseBranch(from), releaseBranch(to)
 	if fromBranch == toBranch {
@@ -489,7 +494,7 @@ func (j *upgradeJob) run(ctx context.Context) {
 		fail(err.Error())
 		return
 	}
-	if problem := upgradePathProblem(manifest.Release, j.version, branches); problem != "" {
+	if problem := upgradePathProblem(manifest.Release, j.version, branches, j.rolloutID == 0); problem != "" {
 		fail(problem)
 		return
 	}
