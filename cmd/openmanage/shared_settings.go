@@ -106,7 +106,7 @@ type sharedDriftEntry struct {
 	DeviceID   string            `json:"device_id"`
 	DeviceName string            `json:"device_name"`
 	Role       string            `json:"role"`
-	Status     string            `json:"status"` // in_sync, drifted, no_snapshot, no_profile
+	Status     string            `json:"status"` // in_sync, drifted, no_snapshot, no_profile, unreadable
 	Reason     string            `json:"reason,omitempty"`
 	SnapshotAt *time.Time        `json:"snapshot_at,omitempty"`
 	Items      []sharedDriftItem `json:"items"`
@@ -162,7 +162,11 @@ func (a *app) sharedSettingsDrift(w http.ResponseWriter, r *http.Request) {
 	out := []sharedDriftEntry{}
 	for _, d := range devices {
 		cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), d.ID)
-		if err != nil || !found {
+		if err != nil {
+			out = append(out, sharedDriftEntry{DeviceID: d.ID, DeviceName: d.Name, Role: d.Role, Status: "unreadable", Reason: "The latest configuration snapshot could not be read.", Items: []sharedDriftItem{}})
+			continue
+		}
+		if !found {
 			out = append(out, sharedDriftEntry{DeviceID: d.ID, DeviceName: d.Name, Role: d.Role, Status: "no_snapshot", Reason: "No configuration snapshot is stored for this device yet.", Items: []sharedDriftItem{}})
 			continue
 		}
@@ -434,6 +438,12 @@ type sharedDevice struct {
 // Values that already match are dropped (the batch code rejects a no-op), options the device
 // does not have are reported as skipped.
 func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) roamingEntry {
+	return planSharedDeviceWithDomains(d, cfg, profile, nil)
+}
+
+// planSharedDeviceWithDomains takes the mobility domain chosen for the whole preview so
+// every participating access point enables 802.11r under the same domain.
+func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []sharedSetting, domains map[string]string) roamingEntry {
 	e := roamingEntry{DeviceID: d.ID, DeviceName: d.Name, Variant: variantUnknown, Items: []sharedItem{}, Sections: []roamingSectionPlan{}}
 	var skipped []string
 	resolved := 0
@@ -478,6 +488,9 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	// Radio-wide settings (country, channel width) belong to one radio, so several
+	// networks on that band must not add the same option more than once.
+	seenSettings := map[string]string{}
 	for _, key := range keys {
 		wk := wifiKeys[key]
 		want, _ := resolveShared(profile, key, d.Role, d.ID)
@@ -501,12 +514,22 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 					skipped = append(skipped, "The roaming helpers need a WPA2/WPA3 personal passphrase network.")
 					continue
 				}
-				if d.Variant == variantMini || d.Variant == variantUnknown {
-					skipped = append(skipped, "Fast roaming needs a full Wi-Fi package and a stored firmware inventory for this device.")
-					continue
+				domain := ""
+				if domains != nil {
+					domain = domains[wk.SSID]
 				}
-				domain := defaultMobilityDomain(wk.SSID)
+				if domain == "" {
+					domain = commonMobilityDomain(cfg, wk.SSID, wk.Band)
+				}
+				if domain == "" {
+					domain = defaultMobilityDomain(wk.SSID)
+				}
 				if want == "1" {
+					if d.Variant == variantMini || d.Variant == variantUnknown {
+						skipped = append(skipped, "Fast roaming needs a full Wi-Fi package and a stored firmware inventory for this device.")
+						continue
+					}
+					skipped = append(skipped, iotWarning)
 					for _, opt := range desiredRoamingOptions(psk, d.Variant, domain) {
 						f, ok := settingsField("wireless." + sec.Name + "." + opt.Option)
 						if !ok {
@@ -516,7 +539,15 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 						if present && roamingValueEqual(opt.Option, cur, opt.Value) {
 							continue
 						}
-						item := sharedItem{Setting: "wireless." + sec.Name + "." + opt.Option, Label: wk.SSID + " (" + wk.Band + ") " + opt.Option, After: strPtr(opt.Value)}
+						setting := "wireless." + sec.Name + "." + opt.Option
+						if prev, ok := seenSettings[setting]; ok {
+							if prev != opt.Value {
+								skipped = append(skipped, "the profile sets "+setting+" to both "+prev+" and "+opt.Value+"; the first value is used")
+							}
+							continue
+						}
+						seenSettings[setting] = opt.Value
+						item := sharedItem{Setting: setting, Label: wk.SSID + " (" + wk.Band + ") " + opt.Option, After: strPtr(opt.Value)}
 						if present {
 							item.Before = strPtr(cur)
 						}
@@ -532,7 +563,12 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 						if !present {
 							continue
 						}
-						e.Items = append(e.Items, sharedItem{Setting: "wireless." + sec.Name + "." + opt, Label: wk.SSID + " (" + wk.Band + ") " + opt, Before: strPtr(cur)})
+						setting := "wireless." + sec.Name + "." + opt
+						if _, ok := seenSettings[setting]; ok {
+							continue
+						}
+						seenSettings[setting] = ""
+						e.Items = append(e.Items, sharedItem{Setting: setting, Label: wk.SSID + " (" + wk.Band + ") " + opt, Before: strPtr(cur)})
 					}
 				}
 				continue
@@ -560,7 +596,15 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 			if (!present && want == "0") || (present && cur == want) {
 				continue
 			}
-			item := sharedItem{Setting: "wireless." + section + "." + wk.Option, Label: label, After: strPtr(want)}
+			setting := "wireless." + section + "." + wk.Option
+			if prev, ok := seenSettings[setting]; ok {
+				if prev != want {
+					skipped = append(skipped, "the profile sets "+setting+" to both "+prev+" and "+want+"; the first value is used")
+				}
+				continue
+			}
+			seenSettings[setting] = want
+			item := sharedItem{Setting: setting, Label: label, After: strPtr(want)}
 			if present {
 				item.Before = strPtr(cur)
 			}
@@ -584,6 +628,63 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 		e.Status = entryUnchanged
 	}
 	return e
+}
+
+// sharedMobilityDomains picks one mobility domain per SSID across the whole preview. When
+// devices disagree, the most common existing domain wins (ties lexicographic) so enabling
+// roaming does not leave access points on different domains.
+func sharedMobilityDomains(byID map[string]roamingLive) map[string]string {
+	counts := map[string]map[string]int{}
+	for _, l := range byID {
+		for path, typ := range l.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+				continue
+			}
+			ssid, domain := l.Cfg[path+".ssid"], l.Cfg[path+".mobility_domain"]
+			if ssid == "" || domain == "" {
+				continue
+			}
+			if counts[ssid] == nil {
+				counts[ssid] = map[string]int{}
+			}
+			counts[ssid][domain]++
+		}
+	}
+	out := map[string]string{}
+	for ssid, domains := range counts {
+		best, bestN := "", 0
+		for domain, n := range domains {
+			if n > bestN || (n == bestN && domain < best) {
+				best, bestN = domain, n
+			}
+		}
+		if best != "" {
+			out[ssid] = best
+		}
+	}
+	return out
+}
+
+// commonMobilityDomain returns the mobility domain every matching section already shares,
+// so enabling roaming keeps a domain the access points were already using.
+func commonMobilityDomain(cfg uciConfig, ssid, band string) string {
+	domain := ""
+	for _, sec := range apSectionsFor(cfg, ssid) {
+		if sec.Band != band {
+			continue
+		}
+		d := cfg["wireless."+sec.Name+".mobility_domain"]
+		if d == "" {
+			continue
+		}
+		if domain == "" {
+			domain = d
+		} else if domain != d {
+			return ""
+		}
+	}
+	return domain
 }
 
 // planSharedUndo restores the backed-up values of one applied entry against the live

@@ -146,6 +146,7 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 Open:
 
 - [ ] U5-U13 (Settings, Home, Devices, Device, Firmware updates, Wi-Fi, Activity/People, Map/editor/modals, cleanup and phone). Nishant assigns the next slice. Handover: [docs/ui-v2/HANDOVER.md](docs/ui-v2/HANDOVER.md).
+- [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
 
 ## 7. Central settings (Sections 9, 14)
 
@@ -162,6 +163,7 @@ Open:
 - [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). Design: slice T in [docs/settings-design.md](docs/settings-design.md).
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
+- [ ] Fleet previews that touch more than four Wi-Fi UCI sections (for example country plus roaming across 2.4/5/6 GHz and several SSIDs) need one device batch split into several changes; the batch engine still caps a change at four sections.
 
 ## 8. VLANs (Section 10)
 
