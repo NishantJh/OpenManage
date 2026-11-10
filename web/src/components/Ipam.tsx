@@ -92,30 +92,31 @@ export default function Ipam({role}:{role:Role}){
  const untagged=(plan?.suggestions??[]).filter(s=>!roleOf(s.ip));
  const hostOf=(ip:string)=>view?.addresses.find(a=>a.ip===ip)?.hostname??"";
  return <div className="ipam">
-  <Tabs items={shown} value={tab} onChange={changeTab} label="Address sections"/>
+  <div style={{marginBottom:20}}><Tabs items={shown} value={tab} onChange={changeTab} label="Address sections"/></div>
   {error&&<div className="error">{error}</div>}
   {tagError&&<div className="error">{tagError}</div>}
 
   {tab==="overview"&&<>
-   <div className="section-head"><div><h2>Networks</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(260px,1fr))",gap:12}}>
-    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;return <div className="table-card" style={{padding:16}} key={s.device_id+s.interface+s.cidr}>
-     <strong><code>{s.cidr}</code></strong> <span className="muted">{s.device_name} · {s.interface}</span>
-     <div className="muted" style={{marginTop:6}}>Router <code>{s.router_address}</code></div>
-     <div className="muted">DHCP pool {s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:"none"}</div>
-     <div role="img" aria-label={`${n} of ${sz} addresses in use`} style={{height:8,borderRadius:4,background:"var(--border, #ddd)",margin:"10px 0 4px",overflow:"hidden"}}><div style={{width:pct+"%",height:"100%",background:"var(--accent, #4f46e5)"}}/></div>
-     <div className="muted">{n} in use · {Math.max(0,sz-n)} free</div></div>})}
+   <div className="section-head" style={{marginTop:16}}><div><h2>Networks</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
+   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14}}>
+    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;const kv=(k:string,v:React.ReactNode)=><div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"6px 0",borderTop:"1px solid var(--border, #e5e7eb)"}}><span className="muted">{k}</span><span style={{textAlign:"right"}}>{v}</span></div>;return <div className="table-card" style={{padding:18}} key={s.device_id+s.interface+s.cidr}>
+     <div style={{fontSize:18,fontWeight:700}}>{s.cidr}</div>
+     <div className="muted" style={{marginBottom:12}}>{s.device_name} · {s.interface}</div>
+     {kv("Router",<code>{s.router_address}</code>)}
+     {kv("DHCP pool",s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>)}
+     <div role="img" aria-label={`${n} of ${sz} addresses in use`} style={{height:10,borderRadius:5,background:"var(--border, #e5e7eb)",margin:"14px 0 6px",overflow:"hidden"}}><div style={{width:Math.max(pct,n?3:0)+"%",height:"100%",borderRadius:5,background:"var(--accent, #4f46e5)"}}/></div>
+     <div style={{display:"flex",justifyContent:"space-between"}}><span><strong>{n}</strong> <span className="muted">in use</span></span><span><strong>{Math.max(0,sz-n)}</strong> <span className="muted">free</span></span></div></div>})}
     {view&&view.subnets.length===0&&!loading&&<div className="muted">No subnets found yet.</div>}
    </div>
-   <div className="section-head" style={{marginTop:24}}><div><h2>Needs attention</h2><p>Checked from the saved snapshot and recent client polls (older than 30 minutes is ignored). Nothing is changed automatically.</p></div></div>
+   <div className="section-head" style={{marginTop:24}}><div><h2>Needs attention{attention>0&&<span className="ipam-source" style={{marginLeft:8}}>{attention}</span>}</h2><p>Checked from the saved snapshot and recent client polls. Nothing is changed automatically.</p></div></div>
    {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
-   <div className="ipam-conflicts">
+   <div className="ipam-conflicts" style={{display:"grid",gap:10,margin:"8px 0 16px"}}>
     {view?.conflicts.filter(c=>c.severity!=="note").map((c,i)=>conflictRow(c,i))}
     {view&&view.conflicts.some(c=>c.severity==="note")&&<details><summary className="muted">{view.conflicts.filter(c=>c.severity==="note").length} notes (nothing to fix)</summary>{view.conflicts.filter(c=>c.severity==="note").map((c,i)=>conflictRow(c,i))}</details>}
    </div>
    <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={()=>void load()}/>
    {isAdmin&&routers.length>0&&<DhcpCheck routers={routers} onDone={()=>void load()}/>}
-   {view&&!loading&&attention===0&&<div className="muted">All good. No conflicts found.</div>}
+   {view&&!loading&&attention===0&&<div className="notice">All good. No conflicts found.</div>}
   </>}
 
   {tab==="addresses"&&<>
