@@ -98,7 +98,7 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	interfaces := interfaceFields(cfg, target.Address)
 	for i := range interfaces {
-		interfaces[i].Editable = user.Role == "admin" && batchEditableField(interfaces[i])
+		interfaces[i].Editable = user.Role == "admin" && (batchEditableField(interfaces[i]) || addressEditableField(interfaces[i]))
 	}
 	dhcp := dhcpFields(cfg)
 	for i := range dhcp {
