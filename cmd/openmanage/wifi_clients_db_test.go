@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // newWifiTestApp gives a PostgreSQL-backed app with tracking on and three APs: AP1 and AP2
@@ -122,6 +123,68 @@ func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
 	if s, ok := byID[ids["AP3"]]; !ok || s.OK || s.Error != noKeyPollError {
 		t.Fatalf("AP3 without a key must be reported, got %+v", got)
 	}
+}
+
+// A Home Assistant area mapped to a room is the administrator's manual choice: the map and the
+// room counts use it ahead of calibration and the pin while the Home Assistant link is enabled.
+func TestWifiClientRoomFromHomeAssistant(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	p := phone(6)
+	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{p}); err != nil {
+		t.Fatal(err)
+	}
+	var key []byte
+	if err := a.db.QueryRow(ctx, `SELECT client_key FROM wifi_clients WHERE mac_hint=$1`, maskMAC(p.MAC)).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	mustExec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := a.db.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustExec(`UPDATE wifi_client_state SET est_room_id='hall'`)
+	mustExec(`UPDATE wifi_clients SET pinned_room_id='bed'`)
+	mustExec(`INSERT INTO ha_areas(area_id,name,room_id) VALUES('living','Living room','living')`)
+	mustExec(`INSERT INTO ha_anchors(mac_key,area_id,name) VALUES($1,'living','TV')`, key)
+	mustExec(`UPDATE ha_api_settings SET enabled=TRUE`)
+	mustExec(`UPDATE floor_plan SET layout='{"rooms":[{"id":"living","name":"Living room","x":0,"y":0,"w":5,"h":5},{"id":"hall","name":"Hall","x":6,"y":0,"w":5,"h":5},{"id":"bed","name":"Bedroom","x":0,"y":6,"w":5,"h":5}],"placements":[]}'`)
+
+	want := func(room, source string) {
+		t.Helper()
+		c := wifiClientsByMAC(t, a)[maskMAC(p.MAC)]
+		if c.RoomID != room || c.RoomSource != source {
+			t.Fatalf("map room: want %s/%s, got %+v", room, source, c)
+		}
+		layout, err := a.loadFloorLayout(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list, err := a.loadPresence(ctx, layout, 5*time.Minute, time.Hour, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, pc := range list {
+			if hexString(pc.Key) == hexString(key) {
+				if !pc.HaveRoom || pc.Room.ID != room {
+					t.Fatalf("presence room: want %s, got %+v", room, pc)
+				}
+				return
+			}
+		}
+		t.Fatal("client missing from presence")
+	}
+	want("living", "home_assistant")
+
+	// Turning the Home Assistant link off returns the calibrated room.
+	mustExec(`UPDATE ha_api_settings SET enabled=FALSE`)
+	want("hall", "calibrated")
+
+	// An excluded anchor does not force a room, even with the link on.
+	mustExec(`UPDATE ha_api_settings SET enabled=TRUE`)
+	mustExec(`UPDATE ha_anchors SET excluded=TRUE`)
+	want("hall", "calibrated")
 }
 
 // Roam history is deleted by the configured retention, not a fixed 30 days.

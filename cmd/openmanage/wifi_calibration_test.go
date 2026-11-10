@@ -135,7 +135,7 @@ func TestCalibrationEndToEnd(t *testing.T) {
 		t.Fatalf("expected the calibrated bedroom: %+v", got[0])
 	}
 	l, _ := a.loadFloorLayout(ctx)
-	if r, _ := roomForClient(l, id, ids["AP1"], ids["AP1"], "bed", "", ""); r.ID != "bed" {
+	if r, _ := roomForClient(l, id, "", ids["AP1"], ids["AP1"], "bed", "", ""); r.ID != "bed" {
 		t.Fatalf("stays must follow the calibrated room: %+v", r)
 	}
 	// Pin: ignored while connected.
