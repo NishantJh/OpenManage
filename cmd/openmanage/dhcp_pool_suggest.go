@@ -91,10 +91,7 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 		}
 		switch {
 		case static:
-			occupied[v] = a.IP
-			if a.Hostname != "" {
-				occupied[v] = a.IP + " (" + a.Hostname + ")"
-			}
+			occupied[v] = a.IP // address only: hostnames are hidden from read-only users
 		default:
 			for _, s := range a.Sources {
 				if s == ipamSourceLease {

@@ -49,7 +49,7 @@ func TestSuggestPoolFixedInsideAndRoleRange(t *testing.T) {
 	sub := poolTestSubnet(t, "100", "150")
 	roles := []planRole{{Name: "servers", lo: ipv4(t, "192.168.1.130"), hi: ipv4(t, "192.168.1.140")}}
 	s := suggestPool(sub, []ipamAddress{{IP: "192.168.1.110", Sources: []string{ipamSourceReservation}, Hostname: "nas"}}, roles)
-	if s.Status != "suggest" || len(s.Conflicts) != 2 || !strings.Contains(s.Conflicts[0], "nas") || !strings.Contains(s.Conflicts[1], "servers") {
+	if s.Status != "suggest" || len(s.Conflicts) != 2 || !strings.Contains(s.Conflicts[0], "192.168.1.110") || strings.Contains(s.Conflicts[0], "nas") || !strings.Contains(s.Conflicts[1], "servers") {
 		t.Fatalf("conflicts: %+v", s)
 	}
 	// first free 20-block at a multiple of 10 from .100: .141 is not aligned, .150 is.
