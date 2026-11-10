@@ -275,6 +275,9 @@ try {
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
+  const mapToggle = mocked.getByRole("button", { name: "Hide Phone 0 on the map" });
+  await mapToggle.waitFor();
+  assert.match(await mapToggle.innerText(), /Hide from map/, "the map toggle explains what it does");
   const perRoom = await mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = [0, 0];
@@ -308,6 +311,34 @@ try {
   assert.ok(moved, `dragging AP-Two into Office moves its clients with it, got ${await split()}`);
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
+  // A device name can suggest a room (br1 -> Bedroom 1, a name ending in br2 -> Bedroom 2) until the
+  // administrator pins another room (API answers are mocked).
+  const namedClients = [
+    { id: "n1", label: "", name: "br1-clock", mac_hint: "aa:11", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
+    { id: "n2", label: "", name: "speaker-br2", mac_hint: "aa:12", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
+    { id: "n3", label: "", name: "kitchen-radio", mac_hint: "aa:13", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
+  ];
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
+  await mocked.route("**/api/floor-plan", r => r.fulfill(json({
+    rooms: [{ id: "living", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b1", name: "Bedroom 1", x: 6, y: 0, w: 4, h: 5 }, { id: "b2", name: "Bedroom 2", x: 10, y: 0, w: 4, h: 5 }],
+    placements: [{ device_id: "1", x: 3, y: 2.5 }] })));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json(namedClients)));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.goto(baseUrl + "/floor-plan");
+  await mocked.locator("circle.fp-client").first().waitFor();
+  assert.equal(await mocked.getByLabel("Usual room for br1-clock").inputValue(), "b1", "br1 defaults to Bedroom 1");
+  assert.equal(await mocked.getByLabel("Usual room for speaker-br2").inputValue(), "b2", "a name ending in br2 defaults to Bedroom 2");
+  assert.equal(await mocked.getByLabel("Usual room for kitchen-radio").inputValue(), "", "an unrelated name has no guessed room");
+  const roomDots = await mocked.evaluate(() => {
+    const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
+    const n = rooms.map(() => 0);
+    document.querySelectorAll("circle.fp-client").forEach(c => { const x = Number(c.getAttribute("cx")), y = Number(c.getAttribute("cy")); rooms.forEach(([rx, ry, rw, rh], i) => { if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) n[i]++; }); });
+    return n;
+  });
+  assert.deepEqual(roomDots.slice(1), [1, 1], `br1 and br2 clients land in their bedrooms, got ${roomDots}`);
+  await mocked.getByText("Room guessed from its name").first().waitFor();
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: device names suggest a bedroom until the user pins a room");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

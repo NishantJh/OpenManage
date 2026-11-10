@@ -134,6 +134,14 @@
 .ui-device-card:hover{border-color:var(--primary);background:var(--surface-2)}
 .ui-device-name{font-weight:600;font-size:var(--fs-small)}
 .ui-device-meta{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-label)}
+.ui-device-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.ui-device-link{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);text-decoration:none;transition:border-color var(--ease),background var(--ease)}
+.ui-device-link:hover{border-color:var(--primary);background:var(--surface-2)}
+.ui-device-link>div{display:grid;gap:3px;flex:1;min-width:0}
+.ui-device-link b{font-size:var(--fs-small);font-weight:600;color:var(--text)}
+.ui-device-link small{color:var(--muted);font-size:var(--fs-label);line-height:1.45}
+.ui-device-link>svg{flex:none;color:var(--muted)}
+.ui-device-link:hover>svg{color:var(--primary)}
 
 .ui-modal-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:var(--rgba-4-8-13-a0720);backdrop-filter:blur(6px)}
 .ui-modal{width:min(560px,100%);max-height:calc(100vh - 36px);overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow-pop)}
@@ -272,8 +280,8 @@
 @media(max-width:760px){.ui-tabs{display:flex;width:100%}.ui-tabs button{height:30px;padding:0 10px;font-size:11px}}
 
 /* Map: keep the device list inside its own column so the page below stays visible. */
-.fp-devices{max-height:46vh;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
-@media(max-width:760px){.fp-devices{max-height:none;overflow:visible}}
+.fp-devices{max-height:46vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}
+@media(max-width:760px){.fp-devices,.fp-timeline{max-height:none;overflow:visible}}
 
 /* U13: focus, phone and dark pass */
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 55%,transparent);outline-offset:2px}
