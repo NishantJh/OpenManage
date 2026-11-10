@@ -304,6 +304,31 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		items[i].Management = true
 		needsName = true
 	}
+	if needsName {
+		newAddr, newMask, section := "", "", ""
+		for _, item := range items {
+			f, ok := settingsField(item.Setting)
+			if !ok || !item.Management {
+				continue
+			}
+			section = f.Section
+			if f.Option == "ipaddr" {
+				newAddr = item.NewValue
+			}
+			if f.Option == "netmask" {
+				newMask = item.NewValue
+			}
+		}
+		if newAddr != "" {
+			if newMask == "" {
+				newMask = cfg["network."+section+".netmask"]
+			}
+			if msg := unicastInSubnet(newAddr, newMask); msg != "" {
+				writeError(w, http.StatusBadRequest, msg)
+				return
+			}
+		}
+	}
 	if needsName && in.ConfirmName != target.Name {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
 		return
@@ -761,6 +786,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 		}
 		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
 	}
+	appliedAt := time.Now()
 	rollback := func(reason string) (string, string) {
 		if move != nil {
 			_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
@@ -772,8 +798,9 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	}
 	var verify *deviceSession
 	if move != nil {
-		// Retry while the new address settles, inside the 60 s rollback window.
-		verify, err = openSessionAtAddress(ctx, target, move.To, time.Now().Add(45*time.Second))
+		// Retry while the new address settles. Leave half the rollback window for the
+		// read-back and the confirm itself.
+		verify, err = openSessionAtAddress(ctx, target, move.To, appliedAt.Add(changeRollbackSeconds*time.Second/2))
 	} else {
 		verify, err = openDeviceSession(ctx, target, changeStepTimeout)
 	}
@@ -794,6 +821,10 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 			verify.Close()
 			return rollback("the new settings did not read back")
 		}
+	}
+	if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
+		verify.Close()
+		return rollback("the rollback window was too close to confirm the address move safely")
 	}
 	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpcSession.ID})
 	verify.Close()

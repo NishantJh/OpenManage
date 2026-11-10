@@ -19,8 +19,29 @@ func TestAPDHCPGuard(t *testing.T) {
 	if apDHCPGuard("access_point", false, []configBatchItem{{Setting: "dhcp.lan.ignore", NewValue: "0"}}) == "" {
 		t.Fatal("an AP must not switch its DHCP server on")
 	}
+	if apDHCPGuard("access_point", false, []configBatchItem{{Setting: "dhcp.lan.ignore", Remove: true}}) == "" {
+		t.Fatal("removing ignore must not enable DHCP on an AP")
+	}
 	if apDHCPGuard("access_point", true, []configBatchItem{{Setting: "dhcp.lan.ignore", NewValue: "0"}}) != "" {
 		t.Fatal("the DHCP host may switch its server on")
+	}
+	if apDHCPGuard("access_point", false, []configBatchItem{{Setting: "dhcp.lan.leasetime", NewValue: "12h"}}) != "" {
+		t.Fatal("a lease time does not allocate addresses and must stay allowed")
+	}
+}
+
+func TestUnicastInSubnet(t *testing.T) {
+	if unicastInSubnet("192.168.1.2", "255.255.255.0") != "" {
+		t.Fatal("a normal host address was rejected")
+	}
+	if unicastInSubnet("192.168.1.0", "255.255.255.0") == "" {
+		t.Fatal("the network address was accepted")
+	}
+	if unicastInSubnet("192.168.1.255", "255.255.255.0") == "" {
+		t.Fatal("the broadcast address was accepted")
+	}
+	if unicastInSubnet("192.168.1.2", "") != "" {
+		t.Fatal("a missing mask must skip the check rather than guess")
 	}
 }
 

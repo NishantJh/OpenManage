@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"net"
 	"strings"
@@ -33,6 +34,40 @@ func containsAddressValue(value, address string) bool {
 		}
 	}
 	return false
+}
+
+// firstAddressValue returns the first line of a UCI value, for the places that need one
+// address rather than an alias list.
+func firstAddressValue(value string) string {
+	return strings.TrimSpace(strings.Split(value, "\n")[0])
+}
+
+// unicastInSubnet rejects the network and broadcast addresses of an interface mask. An empty
+// or unusable mask skips the check rather than guessing.
+func unicastInSubnet(ipValue, maskValue string) string {
+	ip := net.ParseIP(strings.TrimSpace(ipValue)).To4()
+	maskIP := net.ParseIP(firstAddressValue(maskValue)).To4()
+	if ip == nil || maskIP == nil {
+		return ""
+	}
+	mask := net.IPMask(maskIP)
+	ones, bits := mask.Size()
+	if bits == 0 {
+		return ""
+	}
+	network := ip.Mask(mask)
+	if ip.Equal(network) {
+		return "the management address must not be the network address"
+	}
+	if ones >= 31 {
+		return ""
+	}
+	broadcast := make(net.IP, 4)
+	binary.BigEndian.PutUint32(broadcast, binary.BigEndian.Uint32(network)+(1<<uint(32-ones))-1)
+	if ip.Equal(broadcast) {
+		return "the management address must not be the broadcast address"
+	}
+	return ""
 }
 
 // batchManagementMove returns the move when a batch changes the ipaddr of the interface
@@ -106,16 +141,15 @@ func localAddress(address string) bool {
 }
 
 // openSessionAtAddress retries while the interface settles, bounded by the caller's deadline
-// (inside the rollback window).
+// (inside the rollback window). The successful session stays tied to ctx: cancelling a
+// per-attempt context would close the SSH client through watchDeviceSession.
 func openSessionAtAddress(ctx context.Context, target deviceTarget, address string, deadline time.Time) (*deviceSession, error) {
 	moved := target
 	moved.Address = address
 	var err error
 	for {
-		attemptCtx, cancel := context.WithDeadline(ctx, deadline)
 		var session *deviceSession
-		session, err = openDeviceSession(attemptCtx, moved, changeStepTimeout)
-		cancel()
+		session, err = openDeviceSession(ctx, moved, changeStepTimeout)
 		if err == nil {
 			return session, nil
 		}
@@ -194,6 +228,7 @@ func (a *app) reconcileAddressMovesAtStartup(ctx context.Context) {
 	rows.Close()
 	for _, m := range moves {
 		state := "failed"
+		pending := false
 		if time.Since(m.createdAt) <= addressMoveReconcileWindow && isPrivateDeviceIP(m.to) {
 			target, err := a.loadDeviceTargetAt(sctx, m.deviceID, m.to)
 			if err == nil {
@@ -202,18 +237,28 @@ func (a *app) reconcileAddressMovesAtStartup(ctx context.Context) {
 					state = "confirmed"
 				}
 			}
+			if state != "confirmed" {
+				// The device may still be booting or the interface may not have settled.
+				// Keep the row pending and try again on the next start inside the window.
+				pending = true
+			}
+		}
+		if pending {
+			continue
 		}
 		if state == "confirmed" {
 			_, _ = a.db.Exec(sctx, `UPDATE devices SET address=$2 WHERE id=$1`, m.deviceID, m.to)
 		}
 		_, _ = a.db.Exec(sctx, `UPDATE device_address_moves SET state=$2, updated_at=NOW() WHERE id=$1`, m.id, state)
-		if state == "confirmed" {
-			tx, err := a.db.Begin(sctx)
-			if err == nil {
-				_ = insertAuditEvent(sctx, tx, "", "device.address_change.recovered", "device", m.deviceID,
-					map[string]any{"from": m.from, "to": m.to})
-				_ = tx.Commit(sctx)
-			}
+		action := "device.address_change.recovered"
+		if state == "failed" {
+			action = "device.address_change.unconfirmed"
+		}
+		tx, err := a.db.Begin(sctx)
+		if err == nil {
+			_ = insertAuditEvent(sctx, tx, "", action, "device", m.deviceID,
+				map[string]any{"from": m.from, "to": m.to})
+			_ = tx.Commit(sctx)
 		}
 	}
 }

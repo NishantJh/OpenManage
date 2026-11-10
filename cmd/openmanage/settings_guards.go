@@ -20,10 +20,10 @@ func apDHCPGuard(role string, dhcpHost bool, items []configBatchItem) string {
 			continue
 		}
 		switch f.Option {
-		case "start", "limit", "leasetime", "dhcp_option":
+		case "start", "limit", "dhcp_option":
 			return "this device is an access point and does not hand out leases; change DHCP pools on the router"
 		case "ignore":
-			if item.NewValue == "0" {
+			if item.NewValue == "0" || item.Remove {
 				return "this device is an access point and must keep its DHCP server off; enable DHCP on the router"
 			}
 		}
@@ -41,7 +41,9 @@ func dhcpPoolRangeGuard(cfg uciConfig, items []configBatchItem) string {
 		hasLimit       bool
 	}
 	pools := map[string]*pool{}
+	changed := map[string]string{}
 	for _, item := range items {
+		changed[item.Setting] = item.NewValue
 		f, ok := settingsField(item.Setting)
 		if !ok || f.Config != "dhcp" {
 			continue
@@ -68,8 +70,16 @@ func dhcpPoolRangeGuard(cfg uciConfig, items []configBatchItem) string {
 		if p.iface == "" {
 			continue
 		}
-		ip := net.ParseIP(cfg["network."+p.iface+".ipaddr"]).To4()
-		maskIP := net.ParseIP(cfg["network."+p.iface+".netmask"]).To4()
+		ipValue := cfg["network."+p.iface+".ipaddr"]
+		maskValue := cfg["network."+p.iface+".netmask"]
+		if v, ok := changed["network."+p.iface+".ipaddr"]; ok {
+			ipValue = v
+		}
+		if v, ok := changed["network."+p.iface+".netmask"]; ok {
+			maskValue = v
+		}
+		ip := net.ParseIP(firstAddressValue(ipValue)).To4()
+		maskIP := net.ParseIP(firstAddressValue(maskValue)).To4()
 		if ip == nil || maskIP == nil {
 			continue
 		}

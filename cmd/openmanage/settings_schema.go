@@ -745,6 +745,10 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 			}
 		}
 		if management {
+			// Protocol stays visible but read-only: it cannot be verified at a known address.
+			// Device/bridge is not listed, because it would be batch-editable and could cut
+			// the management path.
+			add("proto")
 			if cfg[path+".proto"] == "static" {
 				for _, option := range []string{"ipaddr", "netmask", "gateway"} {
 					if f, ok := networkInterfaceField(section, option); ok {
