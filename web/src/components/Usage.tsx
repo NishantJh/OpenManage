@@ -1,9 +1,64 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
-import type { ClientUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+import type { ClientUsage, ClientUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 
 const ranges=[{hours:24,label:"24 hours"},{hours:168,label:"7 days"},{hours:720,label:"30 days"}];
 const kindLabel:Record<string,string>={wan:"Internet (WAN)",wifi:"Wi-Fi",bridge:"Network bridge",port:"Port"};
+
+type SortDir="asc"|"desc";
+type SortState<K extends string>={key:K;dir:SortDir};
+type PortKey="device"|"port"|"type"|"connected"|"down"|"up"|"total";
+type ClientKey="name"|"ip"|"id"|"down"|"up"|"total";
+
+// A header that sorts its column. The first click sorts descending for numbers (biggest
+// first) and ascending for text; clicking the active column flips the direction.
+function SortTh<K extends string>({label,k,sort,onSort,numeric}:{label:string;k:K;sort:SortState<K>;onSort:(k:K,numeric:boolean)=>void;numeric:boolean}){
+ const active=sort.key===k,dir=sort.dir;
+ return <th scope="col" aria-sort={active?(dir==="asc"?"ascending":"descending"):"none"}>
+  <button type="button" className={"th-sort"+(active?" on":"")} onClick={()=>onSort(k,numeric)} title={"Sort by "+label.toLowerCase()}>
+   {label}<span aria-hidden="true">{active?(dir==="asc"?"▲":"▼"):"↕"}</span>
+  </button>
+ </th>;
+}
+
+function nextSort<K extends string>(s:SortState<K>,k:K,numeric:boolean):SortState<K>{
+ return s.key===k?{key:k,dir:s.dir==="asc"?"desc":"asc"}:{key:k,dir:numeric?"desc":"asc"};
+}
+
+function compareValues(a:string|number,b:string|number){
+ if(typeof a==="number"&&typeof b==="number")return a-b;
+ return String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:"base"});
+}
+
+function sortRows<T,K extends string>(rows:T[],sort:SortState<K>,value:(row:T,k:K)=>string|number,tie:(row:T)=>string){
+ const dir=sort.dir==="asc"?1:-1;
+ return [...rows].sort((a,b)=>compareValues(value(a,sort.key),value(b,sort.key))*dir||tie(a).localeCompare(tie(b),undefined,{numeric:true,sensitivity:"base"}));
+}
+
+function portValue(i:UsageInterface,k:PortKey):string|number{
+ switch(k){
+  case "device":return i.device_name;
+  case "port":return i.name;
+  case "type":return kindLabel[i.kind]??i.kind;
+  case "connected":return i.clients?.length??0;
+  case "down":return i.rx_bytes;
+  case "up":return i.tx_bytes;
+  case "total":return i.rx_bytes+i.tx_bytes;
+ }
+ return "";
+}
+
+function clientValue(c:ClientUsage,k:ClientKey):string|number{
+ switch(k){
+  case "name":return c.name||"Unnamed device";
+  case "ip":return c.ip??"";
+  case "id":return c.mac_hint;
+  case "down":return c.down_bytes;
+  case "up":return c.up_bytes;
+  case "total":return c.down_bytes+c.up_bytes;
+ }
+ return "";
+}
 
 export function bytesText(n:number){
  if(n<1000)return n+" B";
@@ -53,6 +108,8 @@ function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"d
 export default function Usage({role}:{role:Role}){
  const [hours,setHours]=useState(24),[usage,setUsage]=useState<UsageView|null>(null),[clients,setClients]=useState<ClientUsageView|null>(null);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const [portSort,setPortSort]=useState<SortState<PortKey>>({key:"total",dir:"desc"});
+ const [clientSort,setClientSort]=useState<SortState<ClientKey>>({key:"total",dir:"desc"});
  const isAdmin=role==="admin",canView=role==="admin"||role==="operator";
  async function load(h=hours){
   if(!canView){setLoading(false);return}
@@ -85,7 +142,10 @@ export default function Usage({role}:{role:Role}){
  const list=usage?.interfaces??[],enabled=Boolean(usage?.enabled);
  const wan=wanHours(list,hours),wanRx=wan.reduce((s,d)=>s+d.rx,0),wanTx=wan.reduce((s,d)=>s+d.tx,0);
  const hasWan=list.some(i=>i.kind==="wan"),hasData=list.length>0;
- const sorted=[...list].sort((a,b)=>(b.rx_bytes+b.tx_bytes)-(a.rx_bytes+a.tx_bytes));
+ const portRows=sortRows(list,portSort,portValue,i=>i.device_name+"\u0000"+i.name);
+ const clientRows=sortRows(clients?.clients??[],clientSort,clientValue,c=>(c.name||"")+"\u0000"+c.mac_hint);
+ const portSortBy=(k:PortKey,n:boolean)=>setPortSort(s=>nextSort(s,k,n));
+ const clientSortBy=(k:ClientKey,n:boolean)=>setClientSort(s=>nextSort(s,k,n));
  return <div className="usage">
   {error&&<div className="error">{error}</div>}
   {notice&&<div className="notice">{notice}</div>}
@@ -102,14 +162,29 @@ export default function Usage({role}:{role:Role}){
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By port</h2><p>Bytes received (down) and sent (up) by each device port over the same period.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>PORT</th><th>TYPE</th><th>CONNECTED</th><th>DOWN</th><th>UP</th></tr></thead><tbody>
-   {sorted.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td></tr>)}
-   {sorted.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  <div className="table-card table-scroll"><table><thead><tr>
+   <SortTh label="Device" k="device" sort={portSort} onSort={portSortBy} numeric={false}/>
+   <SortTh label="Port" k="port" sort={portSort} onSort={portSortBy} numeric={false}/>
+   <SortTh label="Type" k="type" sort={portSort} onSort={portSortBy} numeric={false}/>
+   <SortTh label="Connected" k="connected" sort={portSort} onSort={portSortBy} numeric/>
+   <SortTh label="Down" k="down" sort={portSort} onSort={portSortBy} numeric/>
+   <SortTh label="Up" k="up" sort={portSort} onSort={portSortBy} numeric/>
+   <SortTh label="Total" k="total" sort={portSort} onSort={portSortBy} numeric/>
+  </tr></thead><tbody>
+   {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td><code>{i.name}</code></td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
+   {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>IP</th><th>ID</th><th>DOWNLOADED</th><th>UPLOADED</th></tr></thead><tbody>
-   {clients?.clients.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td></tr>)}
-   {clients&&clients.clients.length===0&&<tr><td colSpan={5} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  <div className="table-card table-scroll"><table><thead><tr>
+   <SortTh label="Device" k="name" sort={clientSort} onSort={clientSortBy} numeric={false}/>
+   <SortTh label="IP" k="ip" sort={clientSort} onSort={clientSortBy} numeric={false}/>
+   <SortTh label="ID" k="id" sort={clientSort} onSort={clientSortBy} numeric={false}/>
+   <SortTh label="Downloaded" k="down" sort={clientSort} onSort={clientSortBy} numeric/>
+   <SortTh label="Uploaded" k="up" sort={clientSort} onSort={clientSortBy} numeric/>
+   <SortTh label="Total" k="total" sort={clientSort} onSort={clientSortBy} numeric/>
+  </tr></thead><tbody>
+   {clientRows.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
+   {clientRows.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
  </div>;
 }
