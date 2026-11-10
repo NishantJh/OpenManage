@@ -46,6 +46,10 @@ function deviceSettings(id:string){
   {key:"network.lan.proto",label:"lan protocol",kind:"enum",editable:true,secret:false,unlock_required:false,risk:"management",help:"How this interface gets its address.",config:"network",section:"lan",option:"proto",options:["static","dhcp","pppoe","none"]},
   {key:"network.lan.device",label:"lan device",kind:"string",editable:true,secret:false,unlock_required:false,risk:"management",help:"Kernel interface or bridge this network uses.",config:"network",section:"lan",option:"device"},
   {key:"network.guest.ipaddr",label:"guest IPv4 address",kind:"ipv4",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Static IPv4 address of this interface.",config:"network",section:"guest",option:"ipaddr"},
+ ],dhcp_fields:[
+  {key:"dhcp.dnsmasq.domain",label:"Domain",kind:"string",editable:true,secret:false,unlock_required:false,risk:"safe",help:"DNS search domain handed out by dnsmasq.",config:"dhcp",section:"dnsmasq",option:"domain"},
+  {key:"dhcp.lan.start",label:"DHCP pool start",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"First address of the DHCP pool.",config:"dhcp",section:"lan",option:"start",min:0,max:254},
+  {key:"dhcp.lan.limit",label:"DHCP pool size",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Number of addresses in the DHCP pool.",config:"dhcp",section:"lan",option:"limit",min:1,max:254},
  ]};
 }
 

@@ -343,7 +343,10 @@ func settingsField(key string) (settingField, bool) {
 	if f, ok := wirelessFieldByKey(key); ok {
 		return f, true
 	}
-	return networkInterfaceFieldByKey(key)
+	if f, ok := networkInterfaceFieldByKey(key); ok {
+		return f, true
+	}
+	return dhcpFieldByKey(key)
 }
 
 // Wi-Fi settings belong to named or anonymous sections that differ per device, so the
@@ -453,6 +456,135 @@ func uciBoolValue(v string) (bool, bool) {
 		return false, true
 	}
 	return false, false
+}
+
+// detectDNSService reports which local DNS/DHCP services the configuration runs.
+func detectDNSService(cfg uciConfig) (dnsmasq, odhcpd bool) {
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 || parts[0] != "dhcp" {
+			continue
+		}
+		if typ == "dnsmasq" || parts[1] == "dnsmasq" {
+			dnsmasq = true
+		}
+		if typ == "odhcpd" || parts[1] == "odhcpd" {
+			odhcpd = true
+		}
+	}
+	return dnsmasq, odhcpd
+}
+
+var dhcpKeyPattern = regexp.MustCompile(`^dhcp\.([A-Za-z0-9_-]{1,48})\.([a-z0-9_]{1,24})$`)
+
+func dhcpFieldByKey(key string) (settingField, bool) {
+	m := dhcpKeyPattern.FindStringSubmatch(key)
+	if m == nil {
+		return settingField{}, false
+	}
+	return dhcpField(m[1], m[2])
+}
+
+func validDNSOption(v string) string {
+	parts := strings.SplitN(v, ",", 2)
+	if len(parts) != 2 || parts[1] == "" {
+		return "use code,value, e.g. 6,192.168.1.10"
+	}
+	switch parts[0] {
+	case "3":
+		if ip := net.ParseIP(parts[1]); ip == nil || ip.To4() == nil {
+			return "DHCP option 3 needs an IPv4 router address"
+		}
+	case "6":
+		for _, server := range strings.Split(parts[1], ",") {
+			if ip := net.ParseIP(strings.TrimSpace(server)); ip == nil {
+				return "DHCP option 6 needs DNS server addresses"
+			}
+		}
+	case "15":
+		if strings.ContainsAny(parts[1], " \t/") {
+			return "DHCP option 15 needs a domain name"
+		}
+	default:
+		return "only DHCP options 3 (router), 6 (DNS) and 15 (domain) can be shared"
+	}
+	return ""
+}
+
+func dhcpField(section, option string) (settingField, bool) {
+	key := "dhcp." + section + "." + option
+	var f settingField
+	if section == "dnsmasq" {
+		switch option {
+		case "domain":
+			f = stringField(key, "Domain", "dhcp", section, option, riskSafe, "DNS search domain handed out by dnsmasq.")
+		case "local":
+			f = stringField(key, "Local domain", "dhcp", section, option, riskSafe, "Local domain served by dnsmasq.")
+		case "rebind_protection":
+			f = boolField(key, "Rebind protection", "dhcp", section, option, riskDisruptive, "Reject upstream DNS answers that point into the local network.")
+		case "server":
+			f = listField(key, "Upstream DNS servers", "dhcp", section, option, riskDisruptive, "One server per line, optionally with /domain/.", func(v string) string {
+				host := strings.SplitN(v, "/", 2)[0]
+				if net.ParseIP(host) == nil {
+					return "upstream DNS servers must be IP addresses"
+				}
+				return ""
+			})
+		case "cachesize":
+			f = intField(key, "DNS cache size", "dhcp", section, option, 0, 1000000, riskSafe, "Number of DNS answers dnsmasq caches.")
+		default:
+			return settingField{}, false
+		}
+	} else {
+		switch option {
+		case "start":
+			f = intField(key, "DHCP pool start", "dhcp", section, option, 0, 254, riskDisruptive, "First address of the DHCP pool.")
+		case "limit":
+			f = intField(key, "DHCP pool size", "dhcp", section, option, 1, 254, riskDisruptive, "Number of addresses in the DHCP pool.")
+		case "leasetime":
+			f = stringField(key, "Lease time", "dhcp", section, option, riskDisruptive, "Lease duration, e.g. 12h.")
+		case "ignore":
+			f = boolField(key, "DHCP server off", "dhcp", section, option, riskDisruptive, "1 stops this device handing out addresses on this pool.")
+			f.Removable = true
+		case "dhcp_option":
+			f = listField(key, "DHCP options", "dhcp", section, option, riskDisruptive, "One code,value per line: 3 router, 6 DNS, 15 domain.", validDNSOption)
+			f.Removable = true
+		default:
+			return settingField{}, false
+		}
+	}
+	f.Group = section
+	f.SectionType = "dhcp"
+	return f, true
+}
+
+// dhcpFields lists dnsmasq and pool fields from the live configuration.
+func dhcpFields(cfg uciConfig) []settingField {
+	dnsmasq, _ := detectDNSService(cfg)
+	var out []settingField
+	if dnsmasq {
+		for _, option := range []string{"domain", "local", "rebind_protection", "server", "cachesize"} {
+			if f, ok := dhcpField("dnsmasq", option); ok {
+				out = append(out, f)
+			}
+		}
+	}
+	var pools []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "dhcp" && typ == "dhcp" {
+			pools = append(pools, parts[1])
+		}
+	}
+	sort.Strings(pools)
+	for _, pool := range pools {
+		for _, option := range []string{"start", "limit", "leasetime", "ignore", "dhcp_option"} {
+			if f, ok := dhcpField(pool, option); ok {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
 }
 
 var networkInterfaceKeyPattern = regexp.MustCompile(`^network\.([A-Za-z0-9_-]{1,48})\.([a-z0-9_]{1,24})$`)

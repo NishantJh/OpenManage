@@ -44,6 +44,37 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	}
 }
 
+func TestDHCPFieldsResolve(t *testing.T) {
+	cfg := uciConfig{
+		"dhcp.dnsmasq": "dnsmasq", "dhcp.dnsmasq.domain": "home",
+		"dhcp.lan": "dhcp", "dhcp.lan.start": "100", "dhcp.lan.limit": "50",
+		"dhcp.guest": "dhcp", "dhcp.guest.start": "20",
+	}
+	dnsmasq, odhcpd := detectDNSService(cfg)
+	if !dnsmasq || odhcpd {
+		t.Fatalf("detect = %v %v", dnsmasq, odhcpd)
+	}
+	fields := dhcpFields(cfg)
+	if len(fields) < 8 {
+		t.Fatalf("got %d fields", len(fields))
+	}
+	for _, key := range []string{"dhcp.guest.start", "dhcp.guest.limit", "dhcp.dnsmasq.server", "dhcp.dnsmasq.cachesize"} {
+		if _, ok := settingsField(key); !ok {
+			t.Fatalf("%s did not resolve", key)
+		}
+	}
+	for _, bad := range []string{"2,1.1.1.1", "6,not-an-ip", "3,2606:4700::1", "15,bad domain"} {
+		if validDNSOption(bad) == "" {
+			t.Fatalf("accepted DHCP option %q", bad)
+		}
+	}
+	for _, ok := range []string{"6,192.168.1.10", "6,1.1.1.1,9.9.9.9", "3,192.168.1.1", "15,home.lan"} {
+		if msg := validDNSOption(ok); msg != "" {
+			t.Fatalf("rejected %q: %s", ok, msg)
+		}
+	}
+}
+
 func TestSettingsFieldValidators(t *testing.T) {
 	cases := []struct {
 		key, value string
