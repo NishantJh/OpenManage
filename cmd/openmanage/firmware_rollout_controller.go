@@ -152,7 +152,7 @@ func (a *app) startFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, member := range rollout.Devices {
-		if problem := upgradePathProblem(member.CurrentRelease, rollout.Version, branches); problem != "" {
+		if problem := upgradePathProblem(member.CurrentRelease, rollout.Version, branches, false); problem != "" {
 			writeError(w, http.StatusConflict, "device "+member.DeviceName+": "+problem)
 			return
 		}
@@ -324,7 +324,7 @@ func (a *app) prepareFirmwareRolloutDevice(w http.ResponseWriter, r *http.Reques
 		buildServerError(w, err)
 		return
 	}
-	if problem := upgradePathProblem(member.CurrentRelease, rollout.Version, branches); problem != "" {
+	if problem := upgradePathProblem(member.CurrentRelease, rollout.Version, branches, false); problem != "" {
 		a.setFirmwareRolloutPaused(ctx, rolloutID, "unsupported release path: "+problem, r.Context().Value(userContextKey).(authUser).ID)
 		writeError(w, http.StatusConflict, problem)
 		return

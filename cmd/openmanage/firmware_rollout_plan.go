@@ -147,7 +147,7 @@ func (a *app) firmwarePlanForRolloutMember(ctx context.Context, serverURL string
 		}
 	}
 	sort.Strings(branches)
-	if problem := upgradePathProblem(manifest.Release, rollout.Version, branches); problem != "" {
+	if problem := upgradePathProblem(manifest.Release, rollout.Version, branches, false); problem != "" {
 		return firmwarePlan{}, firmwareRolloutUnsupportedPathError{reason: problem}
 	}
 	plan, err := firmwarePlanFor(ctx, serverURL, manifest, rollout.Version)

@@ -60,7 +60,7 @@ Decided with Nishant 2026-10-29: every release the build server offers is listed
 
 ### Preparing an upgrade (as built)
 
-Step 3, part 1. Approved by Nishant 2026-10-29: confirmation is typing the device name (no password), settings are always kept (the flash command can never carry `-n` or `-F`), only the same release family or the next one the build server lists is allowed (never a downgrade or a snapshot), and the first flash test is an OpenWrt x86-64 VM before his spare TP-Link Archer AX23.
+Step 3, part 1. Approved by Nishant 2026-10-29: confirmation is typing the device name (no password), settings are always kept (the flash command can never carry `-n` or `-F`), only the same release family or the next one the build server lists is allowed (never a snapshot). Updated by Nishant 2026-11-10: a single-device job may downgrade (the plan warns that settings can be lost and the flash needs the acknowledged warning); staged rollouts still never downgrade, and the first flash test is an OpenWrt x86-64 VM before his spare TP-Link Archer AX23.
 
 Preparing never flashes and never touches clients; its only device write is one file under `/tmp`.
 

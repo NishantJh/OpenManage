@@ -32,8 +32,13 @@ func TestUpgradePathProblem(t *testing.T) {
 		"device family unlisted": {"22.03.7", "23.05.5", true},
 		"garbage":                {"x", "25.12.2", true},
 	} {
-		if got := upgradePathProblem(tc.from, tc.to, branches); (got != "") != tc.problem {
+		if got := upgradePathProblem(tc.from, tc.to, branches, false); (got != "") != tc.problem {
 			t.Errorf("%s: problem = %q, want problem=%v", name, got, tc.problem)
+		}
+		if tc.problem && strings.Contains(name, "downgrade") {
+			if got := upgradePathProblem(tc.from, tc.to, branches, true); got != "" {
+				t.Errorf("%s: single-device downgrade refused: %q", name, got)
+			}
 		}
 	}
 }
