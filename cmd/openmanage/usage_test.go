@@ -127,3 +127,48 @@ func TestUsagePollTrackerOrdersOldestFirst(t *testing.T) {
 		t.Fatal("never-polled must sort first, then oldest")
 	}
 }
+
+func TestDropConduits(t *testing.T) {
+	out := "conduit eth0\nif eth0 9 9\nif lan4 5 6\nif phy1-ap0 1 2\nconduit bad name\n"
+	_, c := parseUsage(out)
+	cond := parseConduits(out)
+	if len(cond) != 1 || !cond["eth0"] {
+		t.Fatalf("conduits=%v", cond)
+	}
+	got := dropConduits(c, cond, "")
+	if len(got) != 2 || got[0].Name != "lan4" {
+		t.Fatalf("conduit not dropped: %#v", got)
+	}
+	// The Internet port is kept even if it is a conduit.
+	if got := dropConduits(c, cond, "eth0"); len(got) != 3 {
+		t.Fatalf("wan conduit dropped: %#v", got)
+	}
+}
+
+func TestParsePortClients(t *testing.T) {
+	out := "brport br-lan lan4 1\nbrport br-lan phy1-ap0 5\n" +
+		"fdb br-lan aa:bb:cc:00:00:01 01 00\n" + // port 1 -> lan4
+		"fdb br-lan aa:bb:cc:00:00:01 01 00\n" + // duplicate
+		"fdb br-lan aa:bb:cc:00:00:02 05 00\n" + // wifi port
+		"fdb br-lan 01:00:5e:00:00:01 01 00\n" + // multicast skipped
+		"fdb br-lan aa:bb:cc:00:00:03 09 00\n" + // unknown port skipped
+		"fdb br-lan nonsense 01 00\n"
+	m := parsePortClients(out)
+	if len(m["lan4"]) != 1 || m["lan4"][0] != "aa:bb:cc:00:00:01" || len(m["phy1-ap0"]) != 1 || len(m) != 2 {
+		t.Fatalf("got %#v", m)
+	}
+}
+
+func TestPortClientsScriptReadOnly(t *testing.T) {
+	for _, bad := range []string{"rm ", "reboot", "uci set", "> /"} {
+		if strings.Contains(portClientsScript, bad) {
+			t.Errorf("script must stay read-only, found %q", bad)
+		}
+	}
+}
+
+func TestUsageOutputFitsForwardingRows(t *testing.T) {
+	if usageOperation.OutputLimit < 32<<10 {
+		t.Fatalf("limit %d too small for forwarding rows", usageOperation.OutputLimit)
+	}
+}

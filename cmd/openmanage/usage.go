@@ -35,11 +35,20 @@ const (
 
 // usageOperation prints "wan NAME" when a WAN interface is up, then "if NAME RX TX" per
 // interface. Read-only: it only reads sysfs counters and one ubus status.
-var usageOperation = withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
+var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
 	`w=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); `+
 		`[ -n "$w" ] && echo "wan $w"; `+
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
-		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; true`))
+		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
+		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
+		portClientsScript+`true`)))
+
+// withUsageOutput raises the output limit: the bridge forwarding rows (up to 256 per bridge,
+// about 45 bytes each) would exceed the default 8 KiB and fail the whole read.
+func withUsageOutput(op operation) operation {
+	op.OutputLimit = 64 << 10
+	return op
+}
 
 var usageIfaceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,32}$`)
 
@@ -173,12 +182,22 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	if len(counters) == 0 {
 		return
 	}
+	// On a DSA switch the CPU port (eth0) carries every user port's traffic, so it would show
+	// each byte twice. Hide it, unless it is the Internet port itself.
+	conduits := parseConduits(result.Output)
+	counters = dropConduits(counters, conduits, wan)
+	a.portClients.set(deviceID, parsePortClients(result.Output))
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return
 	}
 	defer tx.Rollback(ctx)
 	err = applyUsage(ctx, tx, deviceID, wan, counters, time.Now())
+	for name := range conduits {
+		if err == nil && name != wan {
+			err = deleteUsageIface(ctx, tx, deviceID, name)
+		}
+	}
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
@@ -210,6 +229,8 @@ type usageInterface struct {
 	RX         int64        `json:"rx_bytes"`
 	TX         int64        `json:"tx_bytes"`
 	Series     []usagePoint `json:"series"`
+	// Clients are the devices last seen behind this wired port (empty for Wi-Fi and the like).
+	Clients []portClientView `json:"clients"`
 }
 
 type usageView struct {
@@ -258,7 +279,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if cur == nil || cur.DeviceID != id || cur.Name != iface {
-			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN), Series: []usagePoint{}})
+			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN), Series: []usagePoint{}, Clients: []portClientView{}})
 			cur = &out.Interfaces[len(out.Interfaces)-1]
 		}
 		cur.RX += p.RX
@@ -269,6 +290,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
 	}
+	a.fillPortClients(r.Context(), out.Interfaces)
 	writeJSON(w, http.StatusOK, out)
 }
 

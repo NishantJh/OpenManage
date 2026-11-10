@@ -46,6 +46,8 @@ type app struct {
 	clientPolls pollTracker
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
+	// portClients holds the MACs each wired port last saw (in memory only).
+	portClients portClientCache
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
