@@ -244,3 +244,20 @@ func TestVLANPathResultStored(t *testing.T) {
 		t.Fatalf("stale run %#v", test)
 	}
 }
+
+func TestVLANPathEvidenceOperationIsReadOnly(t *testing.T) {
+	op := vlanPathEvidenceOperation
+	if op.Class != operationRead || op.Timeout <= 0 || op.OutputLimit <= 0 {
+		t.Fatalf("bad operation %#v", op)
+	}
+	for _, bad := range []string{"uci set", "uci apply", "reboot", "rm ", "> /", "ip link set", "bridge vlan add", "bridge vlan del"} {
+		if strings.Contains(op.command, bad) {
+			t.Errorf("evidence op must stay read-only, found %q", bad)
+		}
+	}
+	for _, want := range []string{"vlan_filtering", "bridge vlan show", "ip-bridge", "[!A-Za-z0-9_.-]"} {
+		if !strings.Contains(op.command, want) {
+			t.Errorf("evidence op missing %q", want)
+		}
+	}
+}
