@@ -383,6 +383,17 @@ func wirelessField(section, option string) (settingField, bool) {
 	case "htmode":
 		f = enumField(key, "HT mode", "wireless", section, option, riskDisruptive, "802.11 mode of the radio.", "HT20", "HT40", "VHT20", "VHT40", "VHT80", "HE20", "HE40", "HE80")
 		f.SectionType = "wifi-device"
+		f.Removable = true
+	case "country":
+		f = field(key, "Country code", "wireless", section, option, kindString, riskDisruptive,
+			"Two-letter ISO country code for the radio.", func(v string) string {
+				if len(v) != 2 || v[0] < 'A' || v[0] > 'Z' || v[1] < 'A' || v[1] > 'Z' {
+					return "country must be a two-letter uppercase code"
+				}
+				return ""
+			})
+		f.SectionType = "wifi-device"
+		f.Removable = true
 	case "ieee80211r", "ieee80211k", "bss_transition", "ft_over_ds", "ft_psk_generate_local":
 		f = roamingBoolField(key, option, section)
 	case "mobility_domain":
