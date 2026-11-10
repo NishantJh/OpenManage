@@ -94,7 +94,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const current=pages.find(p=>p.key===pageKey)??pages[0];
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
- const pageFields=current?.key==="wireless"?(settings?.fields??[]):(current?.fields??[]);
+ const pageFields=current?.key==="wireless"?(settings?.fields??[]):current?.key==="interfaces"?(settings?.interface_fields??[]):(current?.fields??[]);
  const pageEditableFields=pageFields.filter(f=>f.editable);
  const changedFields=pageEditableFields.filter(f=>{
   if(!settings)return false;

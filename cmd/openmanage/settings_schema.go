@@ -452,6 +452,52 @@ func uciBoolValue(v string) (bool, bool) {
 	return false, false
 }
 
+// interfaceFields builds editable fields for every live network interface. Fields that
+// would change the management address stay out of this list until the apply path can verify
+// the device at the new address; the read-only view still shows them.
+func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
+	var sections []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "network" && typ == "interface" {
+			sections = append(sections, parts[1])
+		}
+	}
+	sort.Strings(sections)
+	var out []settingField
+	for _, section := range sections {
+		path := "network." + section
+		management := managementAddress != "" && cfg[path+".ipaddr"] == managementAddress
+		risk := riskDisruptive
+		if management {
+			risk = riskManagement
+		}
+		key := func(option string) string { return "network." + section + "." + option }
+		add := func(f settingField) { f.Group = section; f.SectionType = "interface"; out = append(out, f) }
+		add(enumField(key("proto"), section+" protocol", "network", section, "proto", risk, "How this interface gets its address.", "static", "dhcp", "pppoe", "none"))
+		if !management {
+			add(ipv4Field(key("ipaddr"), section+" IPv4 address", "network", section, "ipaddr", risk, "Static IPv4 address of this interface."))
+			add(ipv4Field(key("netmask"), section+" netmask", "network", section, "netmask", risk, "Netmask of this interface."))
+			add(ipv4Field(key("gateway"), section+" gateway", "network", section, "gateway", risk, "Default gateway for this interface."))
+		}
+		add(stringField(key("device"), section+" device", "network", section, "device", risk, "Kernel interface or bridge this network uses."))
+		add(listField(key("dns"), section+" DNS servers", "network", section, "dns", riskDisruptive, "One IPv4 address per line.", func(v string) string {
+			ip := net.ParseIP(v)
+			if ip == nil || ip.To4() == nil {
+				return "DNS servers must be IPv4 addresses"
+			}
+			return ""
+		}))
+		add(intField(key("mtu"), section+" MTU", "network", section, "mtu", 576, 9000, riskDisruptive, "Largest packet this interface sends."))
+		add(boolField(key("peerdns"), section+" use peer DNS", "network", section, "peerdns", riskDisruptive, "Accept DNS servers from the peer."))
+		add(boolField(key("ipv6"), section+" IPv6", "network", section, "ipv6", riskDisruptive, "Enable IPv6 on this interface."))
+		if cfg[path+".proto"] == "pppoe" {
+			add(stringField(key("username"), section+" PPPoE username", "network", section, "username", riskDisruptive, "PPPoE account name. The password is not shown or changed here."))
+		}
+	}
+	return out
+}
+
 // wirelessFields lists the Wi-Fi fields present on one device: radio settings for every
 // wifi-device and network settings for every access-point wifi-iface.
 func wirelessFields(cfg uciConfig) []settingField {
