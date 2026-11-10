@@ -110,6 +110,12 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 - **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes), `GET /api/ipam/plan/auto` and `PUT /api/devices/{id}/ipam-plan/auto`. Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`, `.auto_set`).
 - **Not built:** the full IEEE OUI registry (only a curated common-vendor table is bundled).
 
+## Automatic removal of stale reservations (opt-in)
+
+Per DHCP host, off by default, set by an administrator on the Addresses page (`PUT /api/devices/{id}/ipam-stale-rule`, `GET /api/ipam/stale-rules`; days 7 to 730; table `ipam_stale_rules`, migration 061). It is the automatic twin of the "not seen N days" card. A reservation is removed only when: no device of it is live, none has been seen for N days (same `ipam_mac_seen` data), tracking itself is at least N days old and recorded something in the last hour, nothing uses its address in any poll, the router's poll and the other DHCP hosts' polls are fresh, and it has stayed unseen across two separate polls and a further 24 hours (so an OpenManage outage cannot cause a removal). Just before the write a fresh lease and neighbour read must still show the device and address unused, the reservation on the router must still match, and the I3 client-impact check must be empty. One removal per router per pass and the shared five-per-day cap. The change is a normal I3 remove (baseline snapshot, `uci apply` with 60 s rollback, read-back, confirm), logged in `ipam_auto_changes` with rule `stale_removal`, audited as `ipam.auto.*` and notified through the optional chat destination. Removing a reservation never disconnects anyone; the device just gets a pool address when it returns.
+
+**Undo (administrators)** adds the reservation back with its old name, address and MACs (an I3 add, checked against the live list). A failed, rolled-back or undone item is not retried until an administrator re-enables it. Rollback of the migration: delete rows with `rule='stale_removal'` before restoring the old CHECK; older apps ignore `ipam_stale_rules`.
+
 ## Check my DHCP (guided cleanup)
 
 `GET /api/devices/{id}/dhcp-check?stale_days=N` (administrators; N is 0 = off, or 7 to 730, default 60) reviews one DHCP host's saved reservations and returns cards, one per problem, with plain-word text and recommended fixes. Read-only. The page shows one card at a time; a fix is a normal reservation preview (by UCI `section`, MACs kept), then Apply with the 60 second rollback, client-impact and duplicate-name opt-ins. Skip and Later change nothing; there is no apply-all. Cards carry the section and IP, never a MAC.
@@ -120,4 +126,4 @@ Not-seen data: table `ipam_mac_seen` (migration 060) keeps a keyed hash of each 
 
 ## Non-goals in this phase
 
-No automatic change outside the opt-in rules above (I3b fixed-address conflicts and I5 Auto for a current address already inside its range) or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.
+No automatic change outside the opt-in rules above (I3b fixed-address conflicts, I5 Auto for a current address already inside its range, and stale-reservation removal) or the plan's review step, no IPv6, no WAN addresses, no DHCP-server logic in OpenManage.

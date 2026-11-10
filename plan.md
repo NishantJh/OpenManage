@@ -88,6 +88,7 @@ Open:
 
 - [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
 - [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
+- [x] Opt-in auto-remove of stale reservations (off by default, user sets days, 24 h grace, undo re-adds). Needs Codex review and a real-router check.
 - [ ] Opt-in auto-remove of devices not seen for N days (off by default, new automatic writer: Codex review, cap, undo). Own PR.
 - [ ] Pool suggestion from current allocations (own thread).
 - [ ] Real-router check: I3, I3b, I5 Auto.
