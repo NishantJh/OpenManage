@@ -281,6 +281,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
      <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":timeAgo(c.last_seen)}</small></div>
      <PlacementDetail c={c}/>
      {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
+     {c.room_source==="home_assistant"&&<small className="fp-room-src">Room set in Home Assistant</small>}
      {namedRoom(c)&&<small className="fp-room-src">Room guessed from its name</small>}
      {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id||namedRoom(c)?.id||""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
      {canEdit&&<button className="secondary fp-map-toggle" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}{c.hidden?"Show on map":"Hide from map"}</button>}
