@@ -65,8 +65,10 @@ func TestValidateSharedSetting(t *testing.T) {
 			t.Errorf("accepted %+v", s)
 		}
 	}
-	if sharedKeyAllowed("dhcp.dnsmasq.domain") {
-		t.Error("domain key must wait for DNS-service detection")
+	for _, key := range []string{"dhcp.dnsmasq.domain", "dhcp.dnsmasq.server", "dhcp.lan.leasetime"} {
+		if !sharedKeyAllowed(key) {
+			t.Errorf("%s must be shareable", key)
+		}
 	}
 }
 
@@ -261,6 +263,42 @@ func TestWifiSharedRoamingPlan(t *testing.T) {
 		if !got[want] {
 			t.Fatalf("missing %s in %+v", want, e.Items)
 		}
+	}
+}
+
+func TestSharedDNSKeysMapAnonymousSection(t *testing.T) {
+	cfg := uciConfig{
+		"dhcp.@dnsmasq[0]":        "dnsmasq",
+		"dhcp.@dnsmasq[0].domain": "old.lan",
+		"dhcp.lan":                "dhcp",
+		"dhcp.lan.leasetime":      "12h",
+	}
+	profile := []sharedSetting{
+		{Key: "dhcp.dnsmasq.domain", ScopeKind: scopeAll, Value: "home.lan"},
+		{Key: "dhcp.lan.leasetime", ScopeKind: scopeAll, Value: "24h"},
+	}
+	for _, s := range profile {
+		if msg := validateSharedSetting(s); msg != "" {
+			t.Fatalf("%s: %s", s.Key, msg)
+		}
+	}
+	e := planSharedDevice(sharedDevice{ID: "d1", Name: "router", Role: "router"}, cfg, profile)
+	if e.Status != entryReady || len(e.Items) != 2 {
+		t.Fatalf("entry = %+v", e)
+	}
+	got := map[string]string{}
+	for _, it := range e.Items {
+		got[it.Setting] = *it.After
+	}
+	if got["dhcp.@dnsmasq[0].domain"] != "home.lan" || got["dhcp.lan.leasetime"] != "24h" {
+		t.Fatalf("items = %+v", e.Items)
+	}
+	drift := planSharedDrift(sharedDevice{ID: "d1", Name: "router", Role: "router"}, cfg, profile)
+	if drift.Status != "drifted" {
+		t.Fatalf("drift = %+v", drift)
+	}
+	if f, ok := sharedDeviceField("dhcp.dnsmasq.server", cfg); !ok || f.Section != "@dnsmasq[0]" {
+		t.Fatalf("server field = %+v ok=%v", f, ok)
 	}
 }
 

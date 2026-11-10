@@ -122,7 +122,10 @@ func planSharedDrift(d sharedDevice, cfg uciConfig, profile []sharedSetting) sha
 		if !ok {
 			continue
 		}
-		f, _ := settingsField(key)
+		f, ok := sharedDeviceField(key, cfg)
+		if !ok {
+			continue
+		}
 		cur, exists := readSettingFromConfig(cfg, f)
 		item := sharedDriftItem{Key: key, Label: f.Label, Profile: want}
 		if exists {
@@ -246,14 +249,14 @@ func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or setting")
 		return
 	}
-	f, ok := settingsField(in.Key)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "this setting cannot be shared")
-		return
-	}
 	cfg, _, found, err := a.latestSnapshotConfig(r.Context(), in.DeviceID)
 	if err != nil || !found {
 		writeError(w, http.StatusBadRequest, "no configuration snapshot is stored for this device yet")
+		return
+	}
+	f, ok := sharedDeviceField(in.Key, cfg)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "this setting cannot be shared")
 		return
 	}
 	value, exists := readSettingFromConfig(cfg, f)
@@ -439,6 +442,19 @@ type sharedDevice struct {
 // planSharedDevice compares the resolved profile with one device's live configuration.
 // Values that already match are dropped (the batch code rejects a no-op), options the device
 // does not have are reported as skipped.
+// sharedDeviceField resolves a profile key against the live configuration. The dnsmasq
+// section is anonymous on many devices, so those keys map to the discovered section.
+func sharedDeviceField(key string, cfg uciConfig) (settingField, bool) {
+	if key == "dhcp.dnsmasq.domain" || key == "dhcp.dnsmasq.server" {
+		section, _ := detectDNSService(cfg)
+		if section == "" {
+			return settingField{}, false
+		}
+		return dhcpField(section, strings.TrimPrefix(key, "dhcp.dnsmasq."))
+	}
+	return settingsField(key)
+}
+
 func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) roamingEntry {
 	return planSharedDeviceWithDomains(d, cfg, profile, nil)
 }
@@ -455,7 +471,11 @@ func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []shared
 			continue
 		}
 		resolved++
-		f, _ := settingsField(key)
+		f, ok := sharedDeviceField(key, cfg)
+		if !ok {
+			skipped = append(skipped, "this setting is not available on this device.")
+			continue
+		}
 		cur, exists := readSettingFromConfig(cfg, f)
 		if !exists {
 			skipped = append(skipped, f.Label+" is not available on this device.")
@@ -471,7 +491,7 @@ func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []shared
 			skipped = append(skipped, f.Label+" has a value that cannot be restored by undo; change it on the device page.")
 			continue
 		}
-		item := sharedItem{Setting: key, Label: f.Label, After: strPtr(want)}
+		item := sharedItem{Setting: f.Key, Label: f.Label, After: strPtr(want)}
 		if present {
 			item.Before = strPtr(cur)
 		}

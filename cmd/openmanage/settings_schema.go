@@ -223,7 +223,7 @@ func validNTPServer(v string) string {
 
 // sharedSettingKeys are the safe keys the fleet profile (plan.md Section 14, S1) may carry.
 // They are removable so an undo can restore an option that was absent before the profile.
-var sharedSettingKeys = []string{"system.timezone", "system.zonename", "system.ntp.enabled", "system.ntp.server"}
+var sharedSettingKeys = []string{"system.timezone", "system.zonename", "system.ntp.enabled", "system.ntp.server", "dhcp.dnsmasq.domain", "dhcp.dnsmasq.server", "dhcp.lan.leasetime"}
 
 // settingsPages is the LuCI-like menu. Each page lists the UCI packages it shows and
 // the curated fields OpenManage understands; the read-only view also shows every
@@ -250,6 +250,7 @@ var settingsPages = []settingsPage{
 		Key: "dhcp", Label: "DHCP and DNS", Group: "Network", Packages: []string{"dhcp"},
 		Fields: []settingField{
 			stringField("dhcp.dnsmasq.domain", "Domain", "dhcp", "dnsmasq", "domain", riskSafe, "DNS search domain handed out by dnsmasq."),
+			removable(listField("dhcp.dnsmasq.server", "Upstream DNS servers", "dhcp", "dnsmasq", "server", riskDisruptive, "One server per line, optionally with /domain/.", validUpstreamDNSServer)),
 			stringField("dhcp.lan.interface", "DHCP interface", "dhcp", "lan", "interface", riskDisruptive, "Interface the LAN DHCP pool serves."),
 			intField("dhcp.lan.start", "Start", "dhcp", "lan", "start", 0, 254, riskDisruptive, "First address of the DHCP pool."),
 			intField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, riskDisruptive, "Number of addresses in the DHCP pool."),
@@ -325,8 +326,9 @@ func batchEditableField(f settingField) bool {
 	case kindString, kindEnum, kindBool, kindInt, kindHostname, kindIPv4:
 		return true
 	case kindList:
-		// Only lists that cannot affect clients or management paths (NTP servers).
-		return f.Risk == riskSafe
+		// NTP lists cannot affect clients; the upstream DNS list is allowed only with its
+		// strict IP/domain validator and the disruption acknowledgement.
+		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server")
 	default:
 		return false
 	}
@@ -538,6 +540,28 @@ func validDNSOption(v string) string {
 	return ""
 }
 
+func validUpstreamDNSServer(v string) string {
+	value := strings.TrimSpace(v)
+	host := value
+	if strings.HasPrefix(value, "/") {
+		parts := strings.Split(value, "/")
+		if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
+			return "use /domain/server, e.g. /example.com/192.0.2.53"
+		}
+		host = parts[2]
+	} else if strings.Contains(value, "/") {
+		parts := strings.SplitN(value, "/", 2)
+		if parts[0] == "" || parts[1] == "" {
+			return "use domain/server, e.g. example.com/192.0.2.53"
+		}
+		host = parts[0]
+	}
+	if net.ParseIP(host) == nil {
+		return "upstream DNS servers must be IP addresses"
+	}
+	return ""
+}
+
 func dhcpField(section, option string) (settingField, bool) {
 	key := "dhcp." + section + "." + option
 	var f settingField
@@ -550,27 +574,7 @@ func dhcpField(section, option string) (settingField, bool) {
 		case "rebind_protection":
 			f = boolField(key, "Rebind protection", "dhcp", section, option, riskDisruptive, "Reject upstream DNS answers that point into the local network.")
 		case "server":
-			f = listField(key, "Upstream DNS servers", "dhcp", section, option, riskDisruptive, "One server per line, optionally with /domain/.", func(v string) string {
-				value := strings.TrimSpace(v)
-				host := value
-				if strings.HasPrefix(value, "/") {
-					parts := strings.Split(value, "/")
-					if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
-						return "use /domain/server, e.g. /example.com/192.0.2.53"
-					}
-					host = parts[2]
-				} else if strings.Contains(value, "/") {
-					parts := strings.SplitN(value, "/", 2)
-					if parts[0] == "" || parts[1] == "" {
-						return "use domain/server, e.g. example.com/192.0.2.53"
-					}
-					host = parts[0]
-				}
-				if net.ParseIP(host) == nil {
-					return "upstream DNS servers must be IP addresses"
-				}
-				return ""
-			})
+			f = listField(key, "Upstream DNS servers", "dhcp", section, option, riskDisruptive, "One server per line, optionally with /domain/.", validUpstreamDNSServer)
 		case "cachesize":
 			f = intField(key, "DNS cache size", "dhcp", section, option, 0, 1000000, riskSafe, "Number of DNS answers dnsmasq caches.")
 		default:
@@ -595,7 +599,11 @@ func dhcpField(section, option string) (settingField, bool) {
 		}
 	}
 	f.Group = section
-	f.SectionType = "dhcp"
+	if strings.Contains(section, "dnsmasq") {
+		f.SectionType = "dnsmasq"
+	} else {
+		f.SectionType = "dhcp"
+	}
 	return f, true
 }
 

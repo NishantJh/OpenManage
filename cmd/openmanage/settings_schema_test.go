@@ -111,6 +111,16 @@ func TestDHCPFieldsResolve(t *testing.T) {
 	}
 }
 
+func TestUpstreamDNSListIsBatchEditable(t *testing.T) {
+	f, ok := settingsField("dhcp.dnsmasq.server")
+	if !ok || !batchEditableField(f) {
+		t.Fatalf("upstream DNS list must be editable: %+v ok=%v", f, ok)
+	}
+	if f.Risk != riskDisruptive {
+		t.Fatalf("upstream DNS must need the disruption acknowledgement: %+v", f)
+	}
+}
+
 func TestSettingsFieldValidators(t *testing.T) {
 	cases := []struct {
 		key, value string
