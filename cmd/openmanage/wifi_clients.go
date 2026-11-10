@@ -439,8 +439,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	a.ipamObs.set(deviceID, obs)
 	a.recordMACsSeen(ctx, obs)
 	if dhcpHost {
-		a.wakeAutoRule(deviceID) // phase I3b: a no-op unless an administrator turned the rule on
-		a.wakePlanAuto(deviceID) // phase I5: a no-op unless an administrator turned Auto mode on
+		a.wakeAutoRule(deviceID)  // phase I3b: a no-op unless an administrator turned the rule on
+		a.wakeStaleRule(deviceID) // opt-in stale-reservation removal: a no-op unless turned on
+		a.wakePlanAuto(deviceID)  // phase I5: a no-op unless an administrator turned Auto mode on
 	}
 	if !dhcpHost {
 		leases = nil // only the DHCP host's lease file is trusted for names

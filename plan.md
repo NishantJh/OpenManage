@@ -90,7 +90,7 @@ Open:
 - [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
 - [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review done).
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
-- [ ] Opt-in auto-remove of devices not seen for N days (off by default, new automatic writer: Codex review, cap, undo). Own PR.
+- [x] Opt-in auto-remove of stale reservations (off by default, user sets days, 24 h grace, undo re-adds; Codex review addressed, real-router check pending).
 - [ ] Real-router check: I3, I3b, I5 Auto.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.

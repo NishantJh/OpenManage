@@ -224,6 +224,13 @@ func undoPlanFor(st reservationStored, sec reservationSecret) (reservationPlan, 
 		}
 		old := *sec.New
 		return reservationPlan{Op: reservationOpRemove, Section: st.Section, Old: &old}, true
+	case reservationOpRemove:
+		// The stale-reservation rule removed it: put the reservation back as it was.
+		if sec.Old == nil {
+			return reservationPlan{}, false
+		}
+		nu := *sec.Old
+		return reservationPlan{Op: reservationOpAdd, Section: st.Section, New: &nu}, true
 	case reservationOpPool:
 		if st.Pool == nil {
 			return reservationPlan{}, false
@@ -259,9 +266,9 @@ func (a *app) loadAutoItem(ctx context.Context, id int64) (autoItem, string, err
 }
 
 // undoAutoChange serves POST /api/ipam/auto-changes/{id}/undo (administrators). The undo is a
-// normal I3 change that reverses the automatic one: removing the reservation it added, or
-// restoring the DHCP pool values. It is refused when the router no longer matches what the
-// automatic change left behind.
+// normal I3 change that reverses the automatic one: removing the reservation it added, restoring
+// the DHCP pool values, or re-adding a reservation the stale rule removed. It is refused when
+// the router no longer matches what the automatic change left behind.
 func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -312,12 +319,12 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this change cannot be undone automatically")
 		return
 	}
-	if plan.Op == reservationOpRemove {
+	if plan.Op == reservationOpRemove || plan.Op == reservationOpAdd {
 		var obs *ipamObservation
 		if o, have := a.ipamObs.get(it.DeviceID); have {
 			obs = &o
 		}
-		plan.ClientImpact = reservationClientImpact(reservationOpRemove, plan.Old, nil, obs)
+		plan.ClientImpact = reservationClientImpact(plan.Op, plan.Old, plan.New, obs)
 		if len(plan.ClientImpact) > 0 && !in.AcknowledgeClientImpact {
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"error":         "this undo can move a connected device to a new address; acknowledge it to continue",
@@ -327,13 +334,23 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	digest := ""
+	if plan.Op == reservationOpAdd {
+		// Putting a removed reservation back is an add: it is checked against the live list.
+		d, msg := a.liveHostListDigest(ctx, key, it.DeviceID)
+		if msg != "" {
+			writeError(w, http.StatusBadGateway, msg)
+			return
+		}
+		digest = d
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	if _, ok := a.autoUpdate(ctx, id, []string{autoStatusApplied}, autoStatusUndoing, "undoing", "", "", ""); !ok {
 		writeError(w, http.StatusConflict, "this change is already being undone")
 		return
 	}
 	extra := map[string]any{"automatic": false, "undo_of_auto_item": id}
-	rec, outcome, detail, status, msg := a.execReservationPlan(ctx, key, it.DeviceID, user.ID, plan, "", in.AcknowledgeClientImpact, extra)
+	rec, outcome, detail, status, msg := a.execReservationPlan(ctx, key, it.DeviceID, user.ID, plan, digest, in.AcknowledgeClientImpact, extra)
 	if outcome == "" {
 		// Never started: nothing was staged, so the item stays applied.
 		_, _ = a.autoUpdate(ctx, id, []string{autoStatusUndoing}, autoStatusApplied, it.Detail, "", "", "")
@@ -397,4 +414,23 @@ func (a *app) rearmAutoChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rearmed": true})
+}
+
+// liveHostListDigest reads the router's reservations and returns their digest, which an add
+// plan is checked against when it runs.
+func (a *app) liveHostListDigest(ctx context.Context, key []byte, deviceID string) (string, string) {
+	deps, msg := a.reservationDepsFor(ctx, deviceID, "")
+	if msg != "" {
+		return "", msg
+	}
+	session, err := deps.open()
+	if err != nil {
+		return "", "could not open a verified SSH session to the device"
+	}
+	defer session.Close()
+	hosts, err := readDHCPHosts(session)
+	if err != nil {
+		return "", "could not read the current reservations"
+	}
+	return dhcpHostListDigest(key, hosts), ""
 }

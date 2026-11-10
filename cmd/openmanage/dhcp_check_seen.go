@@ -41,7 +41,7 @@ func (a *app) recordMACsSeen(ctx context.Context, obs ipamObservation) {
 	if len(keys) > 0 {
 		_, _ = a.db.Exec(ctx, `INSERT INTO ipam_mac_seen (mac_key, first_seen, last_seen)
 			SELECT k, $2, $2 FROM unnest($1::text[]) AS k
-			ON CONFLICT (mac_key) DO UPDATE SET last_seen=EXCLUDED.last_seen`, keys, obs.ObservedAt)
+			ON CONFLICT (mac_key) DO UPDATE SET last_seen=GREATEST(ipam_mac_seen.last_seen, EXCLUDED.last_seen)`, keys, obs.ObservedAt)
 	}
 	_, _ = a.db.Exec(ctx, `DELETE FROM ipam_mac_seen WHERE last_seen < $1`, obs.ObservedAt.Add(-macSeenRetention))
 }

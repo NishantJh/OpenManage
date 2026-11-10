@@ -9,3 +9,5 @@ coverage/
 *.log
 *.tsbuildinfo
 __pycache__/
+/openmanage
+/cmd/openmanage/openmanage

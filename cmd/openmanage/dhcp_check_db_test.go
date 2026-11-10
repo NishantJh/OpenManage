@@ -16,6 +16,8 @@ func TestMACsSeenRecordAndLoad(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	a.recordMACsSeen(ctx, ipamObservation{ObservedAt: now.Add(-48 * time.Hour), Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.5"}}})
 	a.recordMACsSeen(ctx, ipamObservation{ObservedAt: now, Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.5"}, {MAC: "aa:bb:cc:00:00:02", IP: "192.168.1.6"}}})
+	// A later, older observation (a slow or repeated poll) must not move last_seen backwards.
+	a.recordMACsSeen(ctx, ipamObservation{ObservedAt: now.Add(-72 * time.Hour), Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.5"}}})
 	key, _ := encryptionKey()
 	seen, start, err := a.loadMACsSeen(ctx)
 	if err != nil {
