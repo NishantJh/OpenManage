@@ -162,7 +162,7 @@ function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInte
    <div><b>{clientKeys}</b><span>Clients</span></div>
   </div>
   <div className="usage-bay">
-   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{physical.length+wan.length+radios.length+(isAP?1:0)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
+   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{physical.length+wan.length+radios.length+(isAP?1:bridgeTiles.length)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
    <div className="usage-ports">
     {[...wan,...bridgeTiles,...physical,...radios].map(r=><PortTile key={r.name} row={r} localPort={r.kind==="wan"?meta?.uplink_local_port:undefined}/>)}
     {isAP&&<div className="usage-port uplink">
