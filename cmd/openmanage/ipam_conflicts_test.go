@@ -275,3 +275,13 @@ func TestIPAMFreeAddressFullAndLarge(t *testing.T) {
 		t.Errorf("scan limit: %q %q", ip, reason)
 	}
 }
+
+func TestIpamObsStale(t *testing.T) {
+	now := time.Now()
+	if ipamObsStale(ipamObservation{ObservedAt: now.Add(-10 * time.Minute)}, now) {
+		t.Fatal("recent poll must be kept")
+	}
+	if !ipamObsStale(ipamObservation{ObservedAt: now.Add(-time.Hour)}, now) {
+		t.Fatal("old poll must be dropped")
+	}
+}

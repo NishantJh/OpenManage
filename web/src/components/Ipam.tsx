@@ -2,7 +2,7 @@ import { timeAgo } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
-import type { IpamAddress, IpamFree, IpamPlan, IpamView, Role } from "../types";
+import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel from "./IpamPlan";
@@ -60,6 +60,7 @@ export default function Ipam({role}:{role:Role}){
   catch(e){setFreeError(e instanceof Error?e.message:"Could not suggest an address")}
   finally{setFreeBusy(false)}
  }
+ const conflictRow=(c:IpamConflict,i:number)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>;
  const reservable=(a:IpamAddress)=>isAdmin&&routers.length>0&&!a.reservation_device_id&&(a.sources.includes("lease")||a.sources.includes("neighbour"));
  const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
@@ -76,10 +77,11 @@ export default function Ipam({role}:{role:Role}){
   {error&&<div className="error">{error}</div>}
   {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
   {tagError&&<div className="error">{tagError}</div>}
-  <div className="section-head"><div><h2>Conflicts</h2><p>Checked from the saved snapshot and the last client poll. Nothing is changed automatically.</p></div></div>
+  <div className="section-head"><div><h2>Conflicts</h2><p>Checked from the saved snapshot and recent client polls (older than 30 minutes is ignored). Nothing is changed automatically.</p></div></div>
   <div className="ipam-conflicts">
    {view&&view.conflicts.length===0&&!loading&&<div className="muted">No conflicts found.</div>}
-   {view?.conflicts.map((c,i)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>)}
+   {view?.conflicts.filter(c=>c.severity!=="note").map((c,i)=>conflictRow(c,i))}
+   {view&&view.conflicts.some(c=>c.severity==="note")&&<details><summary className="muted">{view.conflicts.filter(c=>c.severity==="note").length} notes (nothing to fix)</summary>{view.conflicts.filter(c=>c.severity==="note").map((c,i)=>conflictRow(c,i))}</details>}
   </div>
   <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={()=>void load()}/>
   {isAdmin&&routers.length>0&&<DhcpCheck routers={routers} onDone={()=>void load()}/>}

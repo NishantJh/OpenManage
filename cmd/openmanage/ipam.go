@@ -247,6 +247,14 @@ func buildObservation(t sideTables, dhcpHost bool, now time.Time) ipamObservatio
 	return obs
 }
 
+// ipamObsMaxAge: polls run every 1 to 10 minutes, so a poll older than this is from a device
+// that stopped answering. Its leases and neighbours are no longer trusted for the view.
+const ipamObsMaxAge = 30 * time.Minute
+
+func ipamObsStale(o ipamObservation, now time.Time) bool {
+	return now.Sub(o.ObservedAt) > ipamObsMaxAge
+}
+
 // ipamObservations is the in-memory cache, per device ID. It is lost on restart.
 type ipamObservations struct {
 	mu   sync.Mutex
@@ -630,6 +638,9 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		}
 		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: id, Name: name, Address: address})
 		obs, hasObs := a.ipamObs.get(id)
+		if hasObs && ipamObsStale(obs, time.Now()) {
+			hasObs = false // an old poll must not keep showing conflicts that are already fixed
+		}
 		if hasObs {
 			in.Observations = append(in.Observations, ipamObsInput{DeviceID: id, Name: name, Obs: obs})
 		}
