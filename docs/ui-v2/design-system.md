@@ -1,6 +1,6 @@
 # OpenManage UI v2: design system and build plan
 
-Status: plan for Nishant's approval (plan.md step 6b). Revision 2, 2026-11-09: builds on his own UI work on main (#272 shell, tabbed Wi-Fi, Firmware updates; #273 Package details), adds a flow audit, a Wi-Fi rework, a Settings page and more colour.
+Status: approved and implemented. U0-U13 are built (2026-11-10); a real-device UI check remains. Revision 2, 2026-11-09: builds on his own UI work on main (#272 shell, tabbed Wi-Fi, Firmware updates; #273 Package details), adds a flow audit, a Wi-Fi rework, a Settings page and more colour.
 Target look: the two Dribbble shots he picked (Salesforce CRM invoice management, HR management dashboard): light canvas, white rounded cards, soft shadows, a strong blue accent, colourful icon tiles, pill status chips, roomy tables, soft charts. Dribbble is blocked from our network, so this follows that style family, not pixel copies.
 
 Mocks (open in a browser): [home](home.html) · [devices](devices.html) · [device](device.html) · [firmware](firmware.html) · [wifi](wifi.html). Tokens live in [mock.css](mock.css). PNGs: project files `designs/ui-v2/`.

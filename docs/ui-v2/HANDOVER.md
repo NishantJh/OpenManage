@@ -1,6 +1,6 @@
 # UI v2 handover (for the agent that builds a slice)
 
-Status: design approved and merged 2026-11-09. **Implementation on hold until Nishant assigns a slice.** Do not start one on your own.
+Status: design approved and merged 2026-11-09. U0-U13 are built (2026-11-10). Remaining: a real-device UI check and a public `COMMERCIAL.md` for the sidebar link. The slice process below is for future UI work; do not start a new slice without Nishant assigning it.
 
 ## Read first
 1. [design-system.md](design-system.md): decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes, slices U0-U13.

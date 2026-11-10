@@ -1,6 +1,6 @@
 # Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Design only; no code in this change. Status: draft for Nishant's review.
+Pillar 6, plan Section 13. Status: B1a-B1c are built; B2 and B3 remain. B0 still needs the 24.10 lab run. Design notes below cover the remaining phases.
 
 ## Goal
 
@@ -48,7 +48,7 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 ## Phases
 
 - **B0 (this doc plus measurement probe):** confirm counters and offload behaviour on 24.10 and 25.12 in the lab and on the AX23/main router; record results here. Exit: numbers for attributed share with offload on and off.
-- **B1a (built 2026-11-09):** per-interface counters (hourly rollups only, no 5-minute raw table), `GET/DELETE /api/usage`, opt-in setting. **B1b/B1c:** per-client Wi-Fi bytes, Usage page.
+- **B1a (built 2026-11-09):** per-interface counters (hourly rollups only, no 5-minute raw table), `GET/DELETE /api/usage`, opt-in setting. **B1b/B1c (built 2026-11-10):** per-client Wi-Fi bytes and the Usage page, with device IPs and sortable tables.
 - **B1 (whole):** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
 - **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
 - **B3:** conntrack flows (admin). View-only; no alerts.
