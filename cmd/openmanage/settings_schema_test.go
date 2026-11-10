@@ -32,6 +32,18 @@ func TestSettingsSchemaWellFormed(t *testing.T) {
 	}
 }
 
+func TestNetworkInterfaceFieldsResolve(t *testing.T) {
+	for _, key := range []string{"network.guest.proto", "network.guest.device", "network.guest.ipaddr", "network.guest.mtu"} {
+		f, ok := settingsField(key)
+		if !ok || f.SectionType != "interface" || f.Group != "guest" {
+			t.Fatalf("%s did not resolve: %+v ok=%v", key, f, ok)
+		}
+	}
+	if _, ok := settingsField("network.guest.unknown_option"); ok {
+		t.Fatal("unknown network option must not resolve")
+	}
+}
+
 func TestSettingsFieldValidators(t *testing.T) {
 	cases := []struct {
 		key, value string

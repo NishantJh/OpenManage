@@ -340,7 +340,10 @@ func settingsField(key string) (settingField, bool) {
 			}
 		}
 	}
-	return wirelessFieldByKey(key)
+	if f, ok := wirelessFieldByKey(key); ok {
+		return f, true
+	}
+	return networkInterfaceFieldByKey(key)
 }
 
 // Wi-Fi settings belong to named or anonymous sections that differ per device, so the
@@ -452,6 +455,57 @@ func uciBoolValue(v string) (bool, bool) {
 	return false, false
 }
 
+var networkInterfaceKeyPattern = regexp.MustCompile(`^network\.([A-Za-z0-9_-]{1,48})\.([a-z0-9_]{1,24})$`)
+
+func networkInterfaceFieldByKey(key string) (settingField, bool) {
+	m := networkInterfaceKeyPattern.FindStringSubmatch(key)
+	if m == nil {
+		return settingField{}, false
+	}
+	return networkInterfaceField(m[1], m[2])
+}
+
+// networkInterfaceField builds one field for a live network interface. Management-risk
+// semantics are conservative: proto, addressing and device changes always need the typed
+// device name, even when the section is not the management address.
+func networkInterfaceField(section, option string) (settingField, bool) {
+	key := "network." + section + "." + option
+	var f settingField
+	switch option {
+	case "proto":
+		f = enumField(key, section+" protocol", "network", section, "proto", riskManagement, "How this interface gets its address.", "static", "dhcp", "pppoe", "none")
+	case "ipaddr":
+		f = ipv4Field(key, section+" IPv4 address", "network", section, "ipaddr", riskManagement, "Static IPv4 address of this interface.")
+	case "netmask":
+		f = ipv4Field(key, section+" netmask", "network", section, "netmask", riskManagement, "Netmask of this interface.")
+	case "gateway":
+		f = ipv4Field(key, section+" gateway", "network", section, "gateway", riskManagement, "Default gateway for this interface.")
+	case "device":
+		f = stringField(key, section+" device", "network", section, "device", riskManagement, "Kernel interface or bridge this network uses.")
+	case "dns":
+		f = listField(key, section+" DNS servers", "network", section, "dns", riskDisruptive, "One IPv4 address per line.", func(v string) string {
+			ip := net.ParseIP(v)
+			if ip == nil || ip.To4() == nil {
+				return "DNS servers must be IPv4 addresses"
+			}
+			return ""
+		})
+	case "mtu":
+		f = intField(key, section+" MTU", "network", section, "mtu", 576, 9000, riskDisruptive, "Largest packet this interface sends.")
+	case "peerdns":
+		f = boolField(key, section+" use peer DNS", "network", section, "peerdns", riskDisruptive, "Accept DNS servers from the peer.")
+	case "ipv6":
+		f = boolField(key, section+" IPv6", "network", section, "ipv6", riskDisruptive, "Enable IPv6 on this interface.")
+	case "username":
+		f = stringField(key, section+" PPPoE username", "network", section, "username", riskDisruptive, "PPPoE account name. The password is not shown or changed here.")
+	default:
+		return settingField{}, false
+	}
+	f.Group = section
+	f.SectionType = "interface"
+	return f, true
+}
+
 // interfaceFields builds editable fields for every live network interface. Fields that
 // would change the management address stay out of this list until the apply path can verify
 // the device at the new address; the read-only view still shows them.
@@ -468,31 +522,24 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 	for _, section := range sections {
 		path := "network." + section
 		management := managementAddress != "" && cfg[path+".ipaddr"] == managementAddress
-		risk := riskDisruptive
-		if management {
-			risk = riskManagement
-		}
-		key := func(option string) string { return "network." + section + "." + option }
-		add := func(f settingField) { f.Group = section; f.SectionType = "interface"; out = append(out, f) }
-		add(enumField(key("proto"), section+" protocol", "network", section, "proto", risk, "How this interface gets its address.", "static", "dhcp", "pppoe", "none"))
-		if !management {
-			add(ipv4Field(key("ipaddr"), section+" IPv4 address", "network", section, "ipaddr", risk, "Static IPv4 address of this interface."))
-			add(ipv4Field(key("netmask"), section+" netmask", "network", section, "netmask", risk, "Netmask of this interface."))
-			add(ipv4Field(key("gateway"), section+" gateway", "network", section, "gateway", risk, "Default gateway for this interface."))
-		}
-		add(stringField(key("device"), section+" device", "network", section, "device", risk, "Kernel interface or bridge this network uses."))
-		add(listField(key("dns"), section+" DNS servers", "network", section, "dns", riskDisruptive, "One IPv4 address per line.", func(v string) string {
-			ip := net.ParseIP(v)
-			if ip == nil || ip.To4() == nil {
-				return "DNS servers must be IPv4 addresses"
+		add := func(option string) {
+			if f, ok := networkInterfaceField(section, option); ok {
+				out = append(out, f)
 			}
-			return ""
-		}))
-		add(intField(key("mtu"), section+" MTU", "network", section, "mtu", 576, 9000, riskDisruptive, "Largest packet this interface sends."))
-		add(boolField(key("peerdns"), section+" use peer DNS", "network", section, "peerdns", riskDisruptive, "Accept DNS servers from the peer."))
-		add(boolField(key("ipv6"), section+" IPv6", "network", section, "ipv6", riskDisruptive, "Enable IPv6 on this interface."))
+		}
+		add("proto")
+		if !management {
+			add("ipaddr")
+			add("netmask")
+			add("gateway")
+		}
+		add("device")
+		add("dns")
+		add("mtu")
+		add("peerdns")
+		add("ipv6")
 		if cfg[path+".proto"] == "pppoe" {
-			add(stringField(key("username"), section+" PPPoE username", "network", section, "username", riskDisruptive, "PPPoE account name. The password is not shown or changed here."))
+			add("username")
 		}
 	}
 	return out
