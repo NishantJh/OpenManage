@@ -90,6 +90,7 @@ Open:
 - [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
 - [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review done).
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
+- [x] Recent reservation changes table shows the reserved device (name, MAC hint), router in small text.
 - [x] Opt-in auto-remove of stale reservations (off by default, user sets days, 24 h grace, undo re-adds; Codex review addressed, real-router check pending).
 - [ ] Real-router check: I3, I3b, I5 Auto.
 
