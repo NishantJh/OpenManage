@@ -331,6 +331,7 @@ func main() {
 	mux.HandleFunc("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
 	mux.HandleFunc("POST /api/devices/{id}/template", a.applyDeviceTemplate)
 	mux.HandleFunc("GET /api/devices/{id}/template/runs", a.listDeviceTemplateRuns)
+	mux.HandleFunc("POST /api/devices/{id}/template/runs/{run}/release-backup", a.releaseTemplateBackup)
 	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
 	mux.HandleFunc("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
 	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)
