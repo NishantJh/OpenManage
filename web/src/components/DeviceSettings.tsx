@@ -49,7 +49,7 @@ const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewe
 
 export default function DeviceSettings({devices,role}:{devices:Device[];role:string}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
- const [pageKey,setPageKey]=useState("system"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
+ const [pageKey,setPageKey]=useState("interfaces"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
@@ -179,7 +179,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
      {pages.map(p=><button type="button" key={p.key} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>{setPageKey(p.key);setPreview(null);setUnlockedFields({});setAckDisruption(false);setMessage(null)}}>{p.label}</button>)}
    </nav>
    <section className="settings-content" aria-label={current?.label??"Settings"}>
-     <div className="settings-content-head"><div><div className="eyebrow">{current?.group.toUpperCase()}</div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"Advanced configuration is displayed read-only; editing is not available yet.":"Values are read live. Secret values stay hidden; passphrase editing is not enabled yet."}</p></div>{settings&&<small>Read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
+     <div className="settings-content-head"><div><div className="eyebrow">{current?.group.toUpperCase()}</div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"Advanced configuration is displayed read-only; editing is not available yet.":"Values are read live. Secret values stay hidden; passphrase changes are on Wi-Fi > Networks."}</p></div>{settings&&<small>Read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
     {!deviceId?<div className="settings-empty"><Router size={24}/><b>Select an enrolled device</b><p>Choose a device above to read its current UCI settings.</p></div>:null}
     {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Open Firmware to inspect inventory and manage packages.</p><button className="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</button></div>}
     {deviceId&&settings&&current?.key!=="software"&&<>
