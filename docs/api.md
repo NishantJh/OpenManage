@@ -65,6 +65,7 @@ Admin only; every change is audited and uses the normal preview, per-device back
 
 ## Wi-Fi roaming check
 
+- `GET/PUT/DELETE /api/shared-wifi` manages fleet-shared Wi-Fi networks (SSID, band, encryption, sealed passphrase, scope). The passphrase is never returned. `POST /api/shared-wifi/preview` builds one per-device passphrase change for every device carrying the network; `POST /api/shared-wifi/runs/{run}/apply` applies them APs first with the disconnect acknowledgement. `GET /api/shared-wifi/drift` compares keyed passphrase fingerprints. Admin only; audits `shared_settings.wifi_network.*` carry no passphrase.
 - `POST /api/devices/{id}/wifi-secret` previews a Wi-Fi passphrase change for one AP network. Body: `section`, optional `passphrase` (blank generates one). Reads the live configuration, seals the new and old values at rest, and returns the change plus a generated passphrase once when one was generated (`Cache-Control: no-store`). Admin only; audited without the passphrase.
 - `POST /api/devices/{id}/wifi-secret/{change}/apply` starts the change after the stale check, baseline snapshot, staged UCI write, 60 second rollback, fresh-connection read-back and confirm. Body must include `acknowledge_disconnect: true`. Both sealed values are wiped when the change ends. Admin only.
 - `GET /api/devices/{id}/wifi-secret` lists up to 50 passphrase changes without secrets. Admin only.
