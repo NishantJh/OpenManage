@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
 import { Card } from "./ui";
 
-const runStatus:Record<string,string>={applying:"Copying",applied:"Copied",partial:"Partly copied",failed:"Failed",pending:"Waiting",unchanged:"Already matched",skipped:"Skipped"};
+const runStatus:Record<string,string>={applying:"Copying",applied:"Copied",partial:"Partly copied",failed:"Failed",pending:"Waiting",not_attempted:"Not tried",unchanged:"Already matched",skipped:"Skipped"};
 
 export default function TemplateCopy({device,devices,onChanged}:{device:Device;devices:Device[];onChanged?:()=>void}){
  const [source,setSource]=useState(""),[plan,setPlan]=useState<TemplatePlan|null>(null),[runs,setRuns]=useState<TemplateRun[]>([]);
@@ -31,6 +31,11 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
    setKeys(next);
   }catch(e){setError(e instanceof Error?e.message:"Could not read the source setup")}
   finally{setBusy(false)}
+ }
+ async function releaseBackup(id:number){
+  setError("");
+  try{await apiJSON("/api/devices/"+encodeURIComponent(device.id)+"/template/runs/"+id+"/release-backup","POST",{},"Could not release the backup");await loadRuns()}
+  catch(e){setError(e instanceof Error?e.message:"Could not release the backup")}
  }
  async function doApply(){
   if(!plan||selected.length===0)return;
@@ -75,7 +80,8 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
    <ul>{runs.slice(0,5).map(r=><li key={r.id}>
     #{r.id} · {runStatus[r.status]??r.status} · {new Date(r.created_at).toLocaleString()}{r.detail?" — "+r.detail:""}
     {r.plan?.results&&r.plan.results.length>0&&<ul>{r.plan.results.map(x=><li key={x.key}>{x.key}: {runStatus[x.status]??x.status}{x.detail?" — "+x.detail:""}</li>)}</ul>}
-    {r.backup_id&&<small> Pre-apply backup {r.backup_id.slice(0,8)} is pinned in Backups.</small>}
+    {r.backup_id&&<small> Pre-apply backup {r.backup_id.slice(0,8)} is {r.backup_released_at?"released":"pinned"} in Backups.</small>}
+    {r.backup_id&&!r.backup_released_at&&(r.status==="failed"||r.status==="partial")&&<> <button onClick={()=>void releaseBackup(r.id)}>I have seen this, release the backup</button></>}
    </li>)}</ul>
   </details>}
  </Card>;

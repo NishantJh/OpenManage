@@ -1,7 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -109,5 +113,87 @@ func TestTemplateRadiosMapsBandOnce(t *testing.T) {
 	}
 	if radios["2g"] != "radio2" {
 		t.Fatalf("expected radio2 on 2.4 GHz: %+v", radios)
+	}
+}
+
+func TestFinishTemplateResultsAlwaysGivesReasons(t *testing.T) {
+	got := finishTemplateResults([]templateResult{
+		{Key: "a", Status: "failed"},
+		{Key: "b", Status: "pending"},
+		{Key: "c", Status: "applied"},
+	}, "failed", "boom")
+	if got[0].Detail != "boom" {
+		t.Fatalf("failed item detail = %q", got[0].Detail)
+	}
+	if got[1].Status != "not_attempted" || got[1].Detail == "" {
+		t.Fatalf("pending item = %+v", got[1])
+	}
+	if got[2].Status != "applied" || got[2].Detail != "" {
+		t.Fatalf("applied item = %+v", got[2])
+	}
+	if templateReason("  ") != templateFailureFallback || templateReason("x") != "x" {
+		t.Fatal("templateReason must replace blank text only")
+	}
+}
+
+func TestReleaseTemplateBackup(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	deviceID, userID := seedDeviceAndUser(t, db)
+	var backupID string
+	if err := db.QueryRow(ctx, `INSERT INTO device_backups(id,device_id,digest,size_bytes,file_count,board_name,target,release,hardware_id,hostkey_fingerprint,key_version,ciphertext,pinned)
+		VALUES(gen_random_uuid(),$1,'d',1,1,'b','t','24.10.4','','fp',1,'\x00',TRUE) RETURNING id::text`, deviceID).Scan(&backupID); err != nil {
+		t.Fatal(err)
+	}
+	newRun := func(status string) int64 {
+		var id int64
+		if err := db.QueryRow(ctx, `INSERT INTO template_runs(source_id,target_id,status,backup_id,created_by) VALUES($1,$1,$2,$3,$4) RETURNING id`,
+			deviceID, status, backupID, userID).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	release := func(run int64, role string) int {
+		req := httptest.NewRequest(http.MethodPost, "/x", nil)
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: role}))
+		req.SetPathValue("id", deviceID)
+		req.SetPathValue("run", fmt.Sprint(run))
+		rec := httptest.NewRecorder()
+		a.releaseTemplateBackup(rec, req)
+		return rec.Code
+	}
+	pinned := func() bool {
+		var p bool
+		if err := db.QueryRow(ctx, `SELECT pinned FROM device_backups WHERE id=$1`, backupID).Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	failed, applied := newRun("failed"), newRun("applied")
+	if c := release(failed, "viewer"); c != http.StatusForbidden || !pinned() {
+		t.Fatalf("viewer: code %d pinned %v", c, pinned())
+	}
+	if c := release(applied, "admin"); c != http.StatusConflict || !pinned() {
+		t.Fatalf("applied run: code %d pinned %v", c, pinned())
+	}
+	if c := release(failed, "admin"); c != http.StatusOK || pinned() {
+		t.Fatalf("failed run: code %d pinned %v", c, pinned())
+	}
+	if c := release(failed, "admin"); c != http.StatusConflict {
+		t.Fatalf("second release code %d", c)
+	}
+}
+
+// A safe-only batch is valid even though validateConfigBatchLimits reports no disruption.
+func TestTemplateBatchLimitsAcceptSafeOnlyBatch(t *testing.T) {
+	req := configBatchRequest{
+		BaseVersions:          map[string]string{"system": "v1"},
+		Changes:               []configBatchInput{{Setting: "system.timezone", Value: "UTC"}},
+		AcknowledgeDisruption: true,
+	}
+	disruptive, msg := validateConfigBatchLimits(req, templateMaxItems, templateMaxGroups)
+	if msg != "" || disruptive {
+		t.Fatalf("disruptive=%v msg=%q; a safe timezone batch must be valid", disruptive, msg)
 	}
 }

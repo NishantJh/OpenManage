@@ -4,10 +4,15 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // New device from template (pillar 7, T). A plan is built on demand from two live reads:
@@ -67,14 +72,16 @@ type templatePlan struct {
 }
 
 type templateRun struct {
-	ID        int64        `json:"id"`
-	Status    string       `json:"status"`
-	Detail    string       `json:"detail"`
-	BackupID  *string      `json:"backup_id"`
-	CreatedAt time.Time    `json:"created_at"`
-	StartedAt *time.Time   `json:"started_at"`
-	Finished  *time.Time   `json:"finished_at"`
-	Plan      templatePlan `json:"plan"`
+	ID        int64      `json:"id"`
+	Status    string     `json:"status"`
+	Detail    string     `json:"detail"`
+	BackupID  *string    `json:"backup_id"`
+	CreatedAt time.Time  `json:"created_at"`
+	StartedAt *time.Time `json:"started_at"`
+	Finished  *time.Time `json:"finished_at"`
+	// BackupReleased is set once a person released the pinned backup of a failed run.
+	BackupReleased *time.Time   `json:"backup_released_at"`
+	Plan           templatePlan `json:"plan"`
 }
 
 // templateAPSections lists access-point networks with their band, in a stable order.
@@ -549,25 +556,60 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"id": runID, "status": "applying"})
 }
 
+// templateFailureFallback is recorded when a failed step gave no reason of its own.
+const templateFailureFallback = "the copy stopped without a reason; check the server log"
+
+// finishTemplateResults settles a run's per-item results. Items still pending become
+// not_attempted, and every item that failed or was not attempted gets a reason, so a
+// failed run never shows a bare status.
+func finishTemplateResults(results []templateResult, runStatus, runDetail string) []templateResult {
+	for i := range results {
+		switch results[i].Status {
+		case "pending":
+			results[i].Status = "not_attempted"
+			if results[i].Detail == "" && runStatus != "applied" {
+				results[i].Detail = "not tried because the copy stopped: " + runDetail
+			}
+		case "failed":
+			if results[i].Detail == "" {
+				results[i].Detail = runDetail
+			}
+		}
+	}
+	return results
+}
+
 // runDeviceTemplate backs up, applies the settings batch, then copies passphrases.
 func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 	defer cancel()
 	results := []templateResult{}
-	settle := func() {
-		for i := range results {
-			if results[i].Status == "pending" {
-				results[i].Status = "not_attempted"
-			}
+	var backupID *string
+	done := false
+	finish := func(status, detail string) {
+		done = true
+		if status != "applied" && strings.TrimSpace(detail) == "" {
+			detail = templateFailureFallback
 		}
-	}
-	failRun := func(detail string) {
-		settle()
-		plan.Results = results
+		plan.Results = finishTemplateResults(results, status, detail)
 		data, _ := json.Marshal(plan)
-		_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed',detail=$2,plan=$3,finished_at=NOW() WHERE id=$1`, runID, detail, data)
-		a.auditTemplate(ctx, userID, plan.TargetID, runID, "failed", detail)
+		// A fresh short context: the run context may be what ran out.
+		saveCtx, saveCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer saveCancel()
+		if _, err := a.db.Exec(saveCtx, `UPDATE template_runs SET status=$2,detail=$3,plan=$4,backup_id=$5,finished_at=NOW() WHERE id=$1`,
+			runID, status, detail, data, backupID); err != nil {
+			log.Printf("template run %d: could not record its result: %v", runID, err)
+		}
+		a.auditTemplate(saveCtx, userID, plan.TargetID, runID, status, detail)
 	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			log.Printf("template run %d: panic: %v", runID, rec)
+			finish("failed", "internal error while copying; check the server log")
+		} else if !done {
+			finish("failed", "the copy ended without recording a result")
+		}
+	}()
 	for _, item := range plan.Settings {
 		results = append(results, templateResult{Key: item.Key, Status: "pending"})
 	}
@@ -577,32 +619,78 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 
 	backup, failure := a.captureBackup(ctx, plan.TargetID, userID)
 	if failure != nil {
-		failRun("could not back up the target before copying: " + failure.msg)
+		finish("failed", "could not back up the target before copying: "+failure.msg)
 		return
 	}
-	backupID := backup.Backup.ID
-	if _, err := a.db.Exec(ctx, `UPDATE device_backups SET pinned=TRUE WHERE id=$1 AND device_id=$2`, backupID, plan.TargetID); err != nil {
-		failRun("could not pin the pre-apply backup")
+	id := backup.Backup.ID
+	backupID = &id
+	if _, err := a.db.Exec(ctx, `UPDATE device_backups SET pinned=TRUE WHERE id=$1 AND device_id=$2`, id, plan.TargetID); err != nil {
+		finish("failed", "could not pin the pre-apply backup")
 		return
 	}
 
 	results, status, detail := a.runTemplateBatch(ctx, plan.TargetID, userID, plan.Settings, results)
 	if status != "applied" {
-		settle()
-		plan.Results = results
-		data, _ := json.Marshal(plan)
-		_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed',detail=$2,plan=$3,backup_id=$4,finished_at=NOW() WHERE id=$1`,
-			runID, detail, data, backupID)
-		a.auditTemplate(ctx, userID, plan.TargetID, runID, "failed", detail)
+		finish("failed", detail)
 		return
 	}
 	results, status, detail = a.runTemplatePassphrases(ctx, plan, userID, results)
-	settle()
-	plan.Results = results
-	data, _ := json.Marshal(plan)
-	_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status=$2,detail=$3,plan=$4,backup_id=$5,finished_at=NOW() WHERE id=$1`,
-		runID, status, detail, data, backupID)
-	a.auditTemplate(ctx, userID, plan.TargetID, runID, status, detail)
+	finish(status, detail)
+}
+
+// releaseTemplateBackup lets a person acknowledge a failed or partly copied run, which
+// unpins the pre-apply backup that run left behind. Admin only; once per run.
+func (a *app) releaseTemplateBackup(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	targetID := strings.ToLower(r.PathValue("id"))
+	var runID int64
+	if _, err := fmt.Sscanf(r.PathValue("run"), "%d", &runID); err != nil || !validUUID(targetID) || runID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid device or copy run")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not release the backup")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	var backupID *string
+	err = tx.QueryRow(r.Context(), `UPDATE template_runs SET backup_released_at=NOW(), backup_released_by=$3
+		WHERE id=$1 AND target_id=$2 AND status IN ('failed','partial') AND backup_id IS NOT NULL AND backup_released_at IS NULL
+		RETURNING backup_id::text`, runID, targetID, user.ID).Scan(&backupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusConflict, "this run has no pinned backup to release, or it was already released")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not release the backup")
+		return
+	}
+	// Keep the pin while the same backup is still held by an unacknowledged firmware upgrade or another unreleased run.
+	if _, err = tx.Exec(r.Context(), `UPDATE device_backups SET pinned=FALSE WHERE id=$1 AND device_id=$2
+		AND NOT EXISTS (SELECT 1 FROM firmware_upgrades WHERE backup_id=$1 AND backup_pinned_by_job AND acknowledged_at IS NULL)
+		AND NOT EXISTS (SELECT 1 FROM template_runs WHERE backup_id=$1 AND id<>$3 AND status IN ('failed','partial','applying') AND backup_released_at IS NULL)`,
+		*backupID, targetID, runID); err == nil {
+		err = insertAuditEvent(r.Context(), tx, user.ID, "device.template.release_backup", "device", targetID, map[string]any{"run_id": runID})
+	}
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not release the backup")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"released": true})
+}
+
+// templateReason never returns an empty string.
+func templateReason(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return templateFailureFallback
+	}
+	return s
 }
 
 func (a *app) auditTemplate(ctx context.Context, userID, targetID string, runID int64, status, detail string) {
@@ -673,7 +761,9 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 	}
 	versions := settingsVersionMap(cfg, key)
 	request := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: true}
-	if ok, msg := validateConfigBatchLimits(request, templateMaxItems, templateMaxGroups); !ok {
+	// The first result says whether the batch is disruptive, not whether it is valid; a
+	// non-empty message is the only failure signal. Safe-only batches (timezone) return false.
+	if _, msg := validateConfigBatchLimits(request, templateMaxItems, templateMaxGroups); msg != "" {
 		return results, "failed", msg
 	}
 	items, code, msg := buildConfigBatchItems(cfg, changes)
@@ -694,15 +784,15 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 	}
 	batch, status, msg := a.executeConfigChangeBatch(ctx, targetID, record.ID, userID)
 	if status != 0 {
-		return results, "failed", msg
+		return results, "failed", templateReason(msg)
 	}
 	if batch.Status != "applied" {
 		for _, item := range settings {
 			if sent[item.Key] {
-				mark(item.Key, "failed", batch.Detail)
+				mark(item.Key, "failed", templateReason(batch.Detail))
 			}
 		}
-		return results, "failed", "the settings batch ended as " + batch.Status + ": " + batch.Detail
+		return results, "failed", "the settings batch ended as " + batch.Status + ": " + templateReason(batch.Detail)
 	}
 	for _, item := range settings {
 		if sent[item.Key] {
@@ -829,7 +919,7 @@ func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT id,status,detail,backup_id::text,created_at,started_at,finished_at,plan
+	rows, err := a.db.Query(r.Context(), `SELECT id,status,detail,backup_id::text,created_at,started_at,finished_at,backup_released_at,plan
 		FROM template_runs WHERE target_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20`, targetID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load template history")
@@ -840,7 +930,7 @@ func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var run templateRun
 		var plan []byte
-		if err := rows.Scan(&run.ID, &run.Status, &run.Detail, &run.BackupID, &run.CreatedAt, &run.StartedAt, &run.Finished, &plan); err != nil {
+		if err := rows.Scan(&run.ID, &run.Status, &run.Detail, &run.BackupID, &run.CreatedAt, &run.StartedAt, &run.Finished, &run.BackupReleased, &plan); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load template history")
 			return
 		}
