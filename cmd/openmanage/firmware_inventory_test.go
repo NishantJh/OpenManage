@@ -229,7 +229,7 @@ func TestParseFirmwareInventoryWorldAndWireless(t *testing.T) {
 		"@@manager", "opkg",
 		"@@installed", "busybox\t1\tok", "libc\t1\tok", "luci\t1\tok", "opkg\t1\tok", "luci-app-opkg\t1\tuser",
 		"@@depends", "busybox\tlibc", "opkg\tlibc", "luci-app-opkg\topkg",
-		"@@wireless", `{"radio0":{"up":true,"interfaces":[{"config":{"ssid":"Home"},"stations":[{},{}]},{"config":{"ssid":"Guest"},"stations":[]}]}}`,
+		"@@wireless", `{"radio0":{"up":true,"interfaces":[{"ifname":"phy0-ap0","config":{"ssid":"Home"},"stations":[{}]},{"ifname":"phy0-ap1","config":{"ssid":"Guest"}},{"config":{"ssid":"NotRunning"}}]}}`,
 	}, "\n")
 	m, err := parseFirmwareInventory(out)
 	if err != nil {
@@ -238,8 +238,8 @@ func TestParseFirmwareInventoryWorldAndWireless(t *testing.T) {
 	if !slices.Equal(m.World, []string{"busybox", "luci", "luci-app-opkg"}) {
 		t.Fatalf("world = %v", m.World)
 	}
-	if len(m.Wireless) != 1 || !m.Wireless[0].Up || m.Wireless[0].Clients != 2 || !slices.Equal(m.Wireless[0].SSIDs, []string{"Home", "Guest"}) {
-		t.Fatalf("wireless = %+v", m.Wireless)
+	if len(m.Wireless) != 1 || !m.Wireless[0].Up || !slices.Equal(m.Wireless[0].SSIDs, []string{"Home", "Guest"}) {
+		t.Fatalf("wireless = %+v (a configured interface without a runtime ifname must not count)", m.Wireless)
 	}
 }
 

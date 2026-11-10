@@ -73,16 +73,7 @@ var healthOperations = []operation{
 	readOperation("uptime", "Uptime and load", "uptime"),
 	readOperation("memory", "Memory", "free"),
 	readOperation("overlay_storage", "Overlay storage", "df -h /overlay"),
-	wirelessStatusOperation,
 }
-
-// The wireless status can list many stations, so it gets a larger output limit than the
-// other health checks.
-var wirelessStatusOperation = func() operation {
-	op := readOperation("wireless_status", "Wi-Fi radios", "ubus call network.wireless status")
-	op.OutputLimit = 64 * 1024
-	return op
-}()
 
 func (op operation) allows(role string) bool {
 	for _, allowed := range op.Roles {

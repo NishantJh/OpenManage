@@ -109,13 +109,13 @@ type firmwareManifest struct {
 	MemAvailableKB int64 `json:"mem_available_kb"`
 }
 
-// firmwareRadio is one radio from `ubus call network.wireless status`: whether it is up,
-// the SSIDs its interfaces broadcast, and how many stations are associated.
+// firmwareRadio is one radio from `ubus call network.wireless status`: whether it is up and
+// the SSIDs of interfaces that have a runtime ifname. Configured interfaces without one are
+// not broadcasting, so their SSID is not treated as up.
 type firmwareRadio struct {
-	Name    string   `json:"name"`
-	Up      bool     `json:"up"`
-	SSIDs   []string `json:"ssids"`
-	Clients int      `json:"clients"`
+	Name  string   `json:"name"`
+	Up    bool     `json:"up"`
+	SSIDs []string `json:"ssids"`
 }
 
 var (
@@ -182,10 +182,10 @@ func parseWirelessStatus(lines []string) []firmwareRadio {
 	var raw map[string]struct {
 		Up         bool `json:"up"`
 		Interfaces []struct {
+			Ifname string `json:"ifname"`
 			Config struct {
 				SSID string `json:"ssid"`
 			} `json:"config"`
-			Stations []json.RawMessage `json:"stations"`
 		} `json:"interfaces"`
 	}
 	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) != nil {
@@ -201,12 +201,12 @@ func parseWirelessStatus(lines []string) []firmwareRadio {
 		r := firmwareRadio{Name: name, Up: raw[name].Up, SSIDs: []string{}}
 		seen := map[string]bool{}
 		for _, iface := range raw[name].Interfaces {
-			r.Clients += len(iface.Stations)
 			ssid := strings.TrimSpace(iface.Config.SSID)
-			if ssid != "" && len(ssid) <= 64 && !seen[ssid] {
-				seen[ssid] = true
-				r.SSIDs = append(r.SSIDs, ssid)
+			if iface.Ifname == "" || ssid == "" || len(ssid) > 64 || seen[ssid] {
+				continue
 			}
+			seen[ssid] = true
+			r.SSIDs = append(r.SSIDs, ssid)
 		}
 		out = append(out, r)
 	}

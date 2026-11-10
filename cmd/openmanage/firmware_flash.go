@@ -286,10 +286,8 @@ func postFlashWiFiCheck(before, after firmwareManifest) upgradeCheck {
 		return upgradeCheck{"Wi-Fi", "failed", "could not read the Wi-Fi status after the upgrade"}
 	}
 	now := map[string]firmwareRadio{}
-	clients := 0
 	for _, r := range after.Wireless {
 		now[r.Name] = r
-		clients += r.Clients
 	}
 	var down, missing []string
 	for _, was := range before.Wireless {
@@ -317,7 +315,7 @@ func postFlashWiFiCheck(before, after firmwareManifest) upgradeCheck {
 	case len(missing) > 0:
 		return upgradeCheck{"Wi-Fi", "failed", "these SSIDs are not broadcasting: " + strings.Join(missing, ", ")}
 	}
-	return upgradeCheck{"Wi-Fi", "ok", fmt.Sprintf("%d radios are up, every SSID is broadcasting, and %d clients are connected", len(after.Wireless), clients)}
+	return upgradeCheck{"Wi-Fi", "ok", fmt.Sprintf("%d radios are up and every SSID is broadcasting", len(after.Wireless))}
 }
 
 // restartVerdict decides whether the device restarted after the flash command. It
