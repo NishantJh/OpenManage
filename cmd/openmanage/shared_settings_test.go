@@ -264,6 +264,35 @@ func TestWifiSharedRoamingPlan(t *testing.T) {
 	}
 }
 
+func TestSharedDNSKeysMapAnonymousSection(t *testing.T) {
+	cfg := uciConfig{
+		"dhcp.@dnsmasq[0]":        "dnsmasq",
+		"dhcp.@dnsmasq[0].domain": "old.lan",
+		"dhcp.lan":                "dhcp",
+		"dhcp.lan.leasetime":      "12h",
+	}
+	profile := []sharedSetting{
+		{Key: "dhcp.dnsmasq.domain", ScopeKind: scopeAll, Value: "home.lan"},
+		{Key: "dhcp.lan.leasetime", ScopeKind: scopeAll, Value: "24h"},
+	}
+	for _, s := range profile {
+		if msg := validateSharedSetting(s); msg != "" {
+			t.Fatalf("%s: %s", s.Key, msg)
+		}
+	}
+	e := planSharedDevice(sharedDevice{ID: "d1", Name: "router", Role: "router"}, cfg, profile)
+	if e.Status != entryReady || len(e.Items) != 2 {
+		t.Fatalf("entry = %+v", e)
+	}
+	got := map[string]string{}
+	for _, it := range e.Items {
+		got[it.Setting] = *it.After
+	}
+	if got["dhcp.@dnsmasq[0].domain"] != "home.lan" || got["dhcp.lan.leasetime"] != "24h" {
+		t.Fatalf("items = %+v", e.Items)
+	}
+}
+
 func TestPlanSharedDrift(t *testing.T) {
 	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}
