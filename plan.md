@@ -87,7 +87,9 @@ Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Sectio
 Open:
 
 - [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
-- [ ] Next (separate threads): guided DHCP cleanup incl. stale removal (opt-in auto-remove after N days, needs Codex review); pool suggestion from current allocations.
+- [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
+- [ ] Opt-in auto-remove of devices not seen for N days (off by default, new automatic writer: Codex review, cap, undo). Own PR.
+- [ ] Pool suggestion from current allocations (own thread).
 - [ ] Real-router check: I3, I3b, I5 Auto.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
