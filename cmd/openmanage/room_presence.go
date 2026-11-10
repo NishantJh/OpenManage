@@ -7,7 +7,9 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -96,16 +98,51 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 }
 
 // roomForClient is the room a client is placed in: its calibrated room (R6) when one matched
-// and still exists on the plan, else that of its estimated AP, or of the AP it is associated
-// with when the estimated one is not on the plan (as the map does).
-func roomForClient(l floorLayout, clientID, estimatedDevice, associatedDevice, calibratedRoom string) (roomRef, bool) {
+// and still exists on the plan, else the room the administrator pinned, else the room its name
+// suggests ("br1" -> Bedroom 1, as the map does), else that of its estimated AP, or of the AP it
+// is associated with when the estimated one is not on the plan.
+func roomForClient(l floorLayout, clientID, estimatedDevice, associatedDevice, calibratedRoom, pinnedRoom, clientName string) (roomRef, bool) {
 	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
 		return roomRef{ID: calibratedRoom, Name: name}, true
+	}
+	if name, ok := layoutRoomName(l, pinnedRoom); ok && pinnedRoom != "" {
+		return roomRef{ID: pinnedRoom, Name: name}, true
+	}
+	if r, ok := roomByName(l, clientName); ok {
+		return r, true
 	}
 	if r, ok := roomForAP(l, estimatedDevice, clientID); ok {
 		return r, true
 	}
 	return roomForAP(l, associatedDevice, clientID)
+}
+
+var bedroomName = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])br([0-9]+)(?:$|[^0-9a-z])`)
+
+// roomByName guesses Bedroom 1/2 from a device name that starts or ends with "br1"/"br2", matching
+// either "Bedroom 1" or "BR1" room names. It mirrors the floor plan UI's guess.
+func roomByName(l floorLayout, name string) (roomRef, bool) {
+	m := bedroomName.FindStringSubmatch(name)
+	if m == nil {
+		return roomRef{}, false
+	}
+	want := map[string]bool{"bedroom" + m[1]: true, "br" + m[1]: true}
+	for _, r := range l.Rooms {
+		if want[roomKey(r.Name)] {
+			return roomRef{ID: r.ID, Name: r.Name}, true
+		}
+	}
+	return roomRef{}, false
+}
+
+func roomKey(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // openStay is a stay row that has not been closed.
@@ -223,7 +260,8 @@ func (a *app) loadFloorLayout(ctx context.Context) (floorLayout, error) {
 // in a room of layout. A client hidden from the map is left out, so hiding a guest's phone
 // also keeps it out of the stays and the Home Assistant counts.
 func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval, seenWithin time.Duration, now time.Time) ([]presenceClient, error) {
-	rows, err := a.db.Query(ctx, `SELECT s.client_key, s.device_id::text, COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_room_id,''), s.connected, s.last_seen
+	rows, err := a.db.Query(ctx, `SELECT s.client_key, s.device_id::text, COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_room_id,''),
+			COALESCE(c.pinned_room_id,''), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), s.connected, s.last_seen
 		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
 		WHERE NOT c.hidden AND s.last_seen > $1 ORDER BY s.client_key`, now.Add(-seenWithin))
 	if err != nil {
@@ -233,14 +271,14 @@ func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval
 	var out []presenceClient
 	for rows.Next() {
 		var p presenceClient
-		var assoc, est, calRoom string
+		var assoc, est, calRoom, pinnedRoom, name string
 		var connected bool
-		if err := rows.Scan(&p.Key, &assoc, &est, &calRoom, &connected, &p.LastSeen); err != nil {
+		if err := rows.Scan(&p.Key, &assoc, &est, &calRoom, &pinnedRoom, &name, &connected, &p.LastSeen); err != nil {
 			return nil, err
 		}
 		p.ID = hexString(p.Key)
 		p.Connected = connected && now.Sub(p.LastSeen) <= 2*pollInterval
-		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc, calRoom)
+		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc, calRoom, pinnedRoom, name)
 		out = append(out, p)
 	}
 	return out, rows.Err()
