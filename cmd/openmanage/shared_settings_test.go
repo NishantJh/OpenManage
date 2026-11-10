@@ -293,6 +293,13 @@ func TestSharedDNSKeysMapAnonymousSection(t *testing.T) {
 	if got["dhcp.@dnsmasq[0].domain"] != "home.lan" || got["dhcp.lan.leasetime"] != "24h" {
 		t.Fatalf("items = %+v", e.Items)
 	}
+	drift := planSharedDrift(sharedDevice{ID: "d1", Name: "router", Role: "router"}, cfg, profile)
+	if drift.Status != "drifted" {
+		t.Fatalf("drift = %+v", drift)
+	}
+	if f, ok := sharedDeviceField("dhcp.dnsmasq.server", cfg); !ok || f.Section != "@dnsmasq[0]" {
+		t.Fatalf("server field = %+v ok=%v", f, ok)
+	}
 }
 
 func TestPlanSharedDrift(t *testing.T) {

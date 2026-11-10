@@ -326,8 +326,9 @@ func batchEditableField(f settingField) bool {
 	case kindString, kindEnum, kindBool, kindInt, kindHostname, kindIPv4:
 		return true
 	case kindList:
-		// Only lists that cannot affect clients or management paths (NTP servers).
-		return f.Risk == riskSafe
+		// NTP lists cannot affect clients; the upstream DNS list is allowed only with its
+		// strict IP/domain validator and the disruption acknowledgement.
+		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server")
 	default:
 		return false
 	}

@@ -122,7 +122,10 @@ func planSharedDrift(d sharedDevice, cfg uciConfig, profile []sharedSetting) sha
 		if !ok {
 			continue
 		}
-		f, _ := settingsField(key)
+		f, ok := sharedDeviceField(key, cfg)
+		if !ok {
+			continue
+		}
 		cur, exists := readSettingFromConfig(cfg, f)
 		item := sharedDriftItem{Key: key, Label: f.Label, Profile: want}
 		if exists {
@@ -246,14 +249,14 @@ func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or setting")
 		return
 	}
-	f, ok := settingsField(in.Key)
-	if !ok {
-		writeError(w, http.StatusBadRequest, "this setting cannot be shared")
-		return
-	}
 	cfg, _, found, err := a.latestSnapshotConfig(r.Context(), in.DeviceID)
 	if err != nil || !found {
 		writeError(w, http.StatusBadRequest, "no configuration snapshot is stored for this device yet")
+		return
+	}
+	f, ok := sharedDeviceField(in.Key, cfg)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "this setting cannot be shared")
 		return
 	}
 	value, exists := readSettingFromConfig(cfg, f)
