@@ -50,6 +50,25 @@ type sharedKeyInfo struct {
 	Help  string `json:"help"`
 }
 
+func sharedScopeLabel(key string) string {
+	if wk, ok := parseWifiSharedKey(key); ok {
+		return wk.SSID + " (" + wk.Band + ") " + wk.Option
+	}
+	f, _ := settingsField(key)
+	return f.Label
+}
+
+type sharedResolution struct {
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Key        string `json:"key"`
+	Label      string `json:"label"`
+	Value      string `json:"value"`
+	ScopeKind  string `json:"scope_kind"`
+	ScopeRef   string `json:"scope_ref"`
+	Reason     string `json:"reason"`
+}
+
 type wifiSharedNetwork struct {
 	Key         string   `json:"key"`
 	SSID        string   `json:"ssid"`
@@ -411,7 +430,14 @@ func sharedRoleRef(role string) string {
 // resolveShared returns the value that applies to a device for one key: device scope beats
 // role scope beats all.
 func resolveShared(profile []sharedSetting, key, role, deviceID string) (string, bool) {
-	best, rank := "", 0
+	value, _, _, ok := resolveSharedDetail(profile, key, role, deviceID)
+	return value, ok
+}
+
+// resolveSharedDetail also returns the winning scope so the UI can explain why a value
+// applies to a device.
+func resolveSharedDetail(profile []sharedSetting, key, role, deviceID string) (value, scopeKind, scopeRef string, ok bool) {
+	rank := 0
 	for _, s := range profile {
 		if s.Key != key {
 			continue
@@ -426,10 +452,10 @@ func resolveShared(profile []sharedSetting, key, role, deviceID string) (string,
 			r = 1
 		}
 		if r > rank {
-			best, rank = s.Value, r
+			value, scopeKind, scopeRef, rank = s.Value, s.ScopeKind, s.ScopeRef, r
 		}
 	}
-	return best, rank > 0
+	return value, scopeKind, scopeRef, rank > 0
 }
 
 type sharedDevice struct {
@@ -825,7 +851,44 @@ func (a *app) listSharedSettings(w http.ResponseWriter, r *http.Request) {
 		f, _ := settingsField(k)
 		keys = append(keys, sharedKeyInfo{Key: k, Label: f.Label, Kind: string(f.Kind), Help: f.Help})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entries": profile, "keys": keys})
+	devices, err := a.loadSharedDevices(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return
+	}
+	allKeys := append([]string{}, sharedSettingKeys...)
+	seenKey := map[string]bool{}
+	for _, k := range allKeys {
+		seenKey[k] = true
+	}
+	for _, s := range profile {
+		if _, ok := parseWifiSharedKey(s.Key); ok && !seenKey[s.Key] {
+			seenKey[s.Key] = true
+			allKeys = append(allKeys, s.Key)
+		}
+	}
+	resolutions := []sharedResolution{}
+	for _, d := range devices {
+		for _, k := range allKeys {
+			value, scopeKind, scopeRef, ok := resolveSharedDetail(profile, k, d.Role, d.ID)
+			if !ok {
+				continue
+			}
+			reason := "All devices"
+			switch scopeKind {
+			case scopeDevice:
+				reason = "Device override"
+			case scopeRole:
+				if scopeRef == "router" {
+					reason = "Router role"
+				} else {
+					reason = "Access point role"
+				}
+			}
+			resolutions = append(resolutions, sharedResolution{DeviceID: d.ID, DeviceName: d.Name, Key: k, Label: sharedScopeLabel(k), Value: value, ScopeKind: scopeKind, ScopeRef: scopeRef, Reason: reason})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": profile, "keys": keys, "resolutions": resolutions})
 }
 
 type sharedSettingRequest struct {
