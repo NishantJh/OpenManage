@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
+import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedResolution, SharedRun, SharedRunEntry } from "../types";
 import TimezoneInput from "./TimezoneInput";
 import WifiFleetSettings from "./WifiFleetSettings";
 import { normalizeTimezone } from "../timezone";
@@ -22,7 +22,7 @@ function EntryCard({e}:{e:SharedRunEntry}){
 // Admin-only: set a value once and apply it to every device that should follow it, access points
 // first and the router last, one device at a time, with a backup and one-click undo.
 export default function FleetSettings({devices,onChanged}:{devices:Device[];onChanged?:()=>void}){
- const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]),[drift,setDrift]=useState<SharedDriftEntry[]>([]);
+ const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]),[drift,setDrift]=useState<SharedDriftEntry[]>([]),[resolutions,setResolutions]=useState<SharedResolution[]>([]);
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false),[selected,setSelected]=useState<string[]>([]);
@@ -31,8 +31,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   useEffect(()=>{setPreview(null);setPreviewId(null);setAck(false)},[selected.join(",")]);
  const load=useCallback(async()=>{
   try{
-   const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
-   setEntries(s.entries);setKeys(s.keys);setKey(k=>k||s.keys[0]?.key||"");
+   const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[];resolutions?:SharedResolution[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
+   setEntries(s.entries);setKeys(s.keys);setResolutions(s.resolutions??[]);setKey(k=>k||s.keys[0]?.key||"");
    setRuns(await apiJSON<SharedRun[]>("/api/shared-settings/runs","GET",undefined,"Could not load shared settings history"));
    const d=await apiJSON<{devices:SharedDriftEntry[]}>("/api/shared-settings/drift","GET",undefined,"Could not read shared-setting drift");
    setDrift(d.devices);
@@ -106,6 +106,11 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
+   {resolutions.length>0&&<details className="ui-check-list"><summary>Which value wins on each device</summary>
+    <div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>SETTING</th><th>VALUE</th><th>WHY</th></tr></thead><tbody>
+     {resolutions.map(r=><tr key={r.device_id+r.key}><td>{r.device_name}</td><td>{r.label}</td><td className="config-value">{val(r.value)}</td><td>{r.reason}</td></tr>)}
+    </tbody></table></div>
+   </details>}
    <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
     <label><input type="checkbox" disabled={busy} checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
     {devices.map(d=><label key={d.id}><input type="checkbox" disabled={busy} checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}

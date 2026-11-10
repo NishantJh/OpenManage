@@ -45,6 +45,21 @@ func TestResolveSharedNarrowestScopeWins(t *testing.T) {
 	}
 }
 
+func TestResolveSharedDetailExplainsScope(t *testing.T) {
+	p := []sharedSetting{
+		{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"},
+		{Key: "system.timezone", ScopeKind: scopeRole, ScopeRef: "router", Value: "IST-5:30"},
+	}
+	value, kind, ref, ok := resolveSharedDetail(p, "system.timezone", "router", "d1")
+	if !ok || value != "IST-5:30" || kind != scopeRole || ref != "router" {
+		t.Fatalf("got %q %q %q %v", value, kind, ref, ok)
+	}
+	value, kind, ref, ok = resolveSharedDetail(p, "system.timezone", "access_point", "d2")
+	if !ok || value != "UTC" || kind != scopeAll || ref != "" {
+		t.Fatalf("got %q %q %q %v", value, kind, ref, ok)
+	}
+}
+
 func TestValidateSharedSetting(t *testing.T) {
 	ok := sharedSetting{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"}
 	if msg := validateSharedSetting(ok); msg != "" {
