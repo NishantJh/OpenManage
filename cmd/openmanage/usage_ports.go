@@ -139,6 +139,7 @@ func (c *portClientCache) get(deviceID, port string) []string {
 type portClientView struct {
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	IP      string `json:"ip,omitempty"`
 }
 
 // deleteUsageIface forgets an interface that is now known to be a conduit, so old rows from
@@ -194,6 +195,7 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 			rows.Close()
 		}
 	}
+	ips := a.clientIPs.all()
 	for _, r := range refs {
 		kn := byKey[keyOf[r.mac]]
 		if kn.hidden {
@@ -203,7 +205,7 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		if name == "" {
 			name = a.leaseNames.lookup(r.mac)
 		}
-		list[r.i].Clients = append(list[r.i].Clients, portClientView{Name: name, MACHint: maskMAC(r.mac)})
+		list[r.i].Clients = append(list[r.i].Clients, portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac]})
 	}
 	for i := range list {
 		c := list[i].Clients

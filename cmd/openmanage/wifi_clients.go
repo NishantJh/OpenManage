@@ -281,6 +281,7 @@ func classifyAssociation(prev *clientState, deviceID string) string {
 type leaseCache struct {
 	mu    sync.Mutex
 	names map[string]map[string]string // device ID -> MAC -> hostname
+	at    map[string]time.Time         // device ID -> when its table was last set
 }
 
 func (c *leaseCache) set(deviceID string, leases map[string]string) {
@@ -289,11 +290,16 @@ func (c *leaseCache) set(deviceID string, leases map[string]string) {
 	if c.names == nil {
 		c.names = map[string]map[string]string{}
 	}
+	if c.at == nil {
+		c.at = map[string]time.Time{}
+	}
 	if len(leases) == 0 {
 		delete(c.names, deviceID)
+		delete(c.at, deviceID)
 		return
 	}
 	c.names[deviceID] = leases
+	c.at[deviceID] = time.Now()
 }
 
 func (c *leaseCache) lookup(mac string) string {
@@ -305,6 +311,24 @@ func (c *leaseCache) lookup(mac string) string {
 		}
 	}
 	return ""
+}
+
+// all returns MAC -> value merged over every device's table; when several devices know the
+// same MAC, the table set most recently wins.
+func (c *leaseCache) all() map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := map[string]string{}
+	newest := map[string]time.Time{}
+	for id, m := range c.names {
+		for mac, v := range m {
+			if v != "" && (newest[mac].IsZero() || c.at[id].After(newest[mac])) {
+				out[mac] = v
+				newest[mac] = c.at[id]
+			}
+		}
+	}
+	return out
 }
 
 // leaseSection is the part of the operation's output before the first hostapd section.

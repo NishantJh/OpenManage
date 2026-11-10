@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strconv"
@@ -75,6 +76,7 @@ type clientUsage struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	IP      string `json:"ip,omitempty"` // from the routers' latest leases/neighbours; empty if unknown
 	Up      int64  `json:"up_bytes"`
 	Down    int64  `json:"down_bytes"`
 }
@@ -115,12 +117,19 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
+	ipByKey := map[string]string{}
+	if key, err := encryptionKey(); err == nil {
+		for mac, ip := range a.clientIPs.all() {
+			ipByKey[hex.EncodeToString(clientKey(key, mac))] = ip
+		}
+	}
 	for rows.Next() {
 		var c clientUsage
 		if err := rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Up, &c.Down); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read client usage")
 			return
 		}
+		c.IP = ipByKey[c.ID]
 		out.Clients = append(out.Clients, c)
 	}
 	if rows.Err() != nil {
