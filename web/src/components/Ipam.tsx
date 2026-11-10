@@ -80,7 +80,7 @@ export default function Ipam({role}:{role:Role}){
   <div><button onClick={()=>void saveNote()} disabled={noteBusy||(noteEdit.isNew&&!noteEdit.ip)}>Save note</button> <button className="secondary" onClick={()=>setNoteEdit(null)} disabled={noteBusy}>Cancel</button></div>
  </div>;
 
- const used=(cidr:string)=>(view?.addresses??[]).filter(a=>a.subnet===cidr).length;
+ const used=(cidr:string)=>(view?.addresses??[]).filter(a=>a.subnet===cidr&&!(a.sources.length===1&&a.sources[0]==="note")).length;
  const size=(cidr:string)=>{const p=Number(cidr.split("/")[1]);return p>=0&&p<=30?Math.max(1,2**(32-p)-2):0};
  const shown=tabs.filter(t=>isAdmin||!t.admin);
  const attention=(view?.notes.length??0)+(view?.conflicts.filter(c=>c.severity!=="note").length??0);
@@ -88,7 +88,7 @@ export default function Ipam({role}:{role:Role}){
  const filtered=rows.filter(a=>!subnetFilter||a.subnet===subnetFilter);
  const [openRow,setOpenRow]=useState("");
  const reserve=(d:ReservationDraft)=>{setDraft(d);changeTab("reservations")};
- const status=(a:IpamAddress)=>a.reservation_device_id?"Reserved":a.sources.includes("lease")?"DHCP":a.fixed_ip?"Fixed":"Seen only";
+ const status=(a:IpamAddress)=>a.reservation_device_id||a.sources.includes("reservation")?"Reserved":a.sources.includes("lease")?"DHCP":a.fixed_ip?"Fixed":"Seen only";
  const untagged=(plan?.suggestions??[]).filter(s=>!roleOf(s.ip));
  const hostOf=(ip:string)=>view?.addresses.find(a=>a.ip===ip)?.hostname??"";
  return <div className="ipam">
@@ -147,8 +147,8 @@ export default function Ipam({role}:{role:Role}){
    </tbody></table></div>
   </>}
 
-  {tab==="reservations"&&(isAdmin?<>
-   {routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
+  {tab==="reservations"&&<>
+   {isAdmin&&routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
    <details open={!!free||undefined}><summary><strong>Find a free address for me</strong></summary>
     <p className="muted">Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p>
     <div className="ipam-free">
@@ -158,10 +158,10 @@ export default function Ipam({role}:{role:Role}){
      <button className="secondary" onClick={()=>void suggest()} disabled={freeBusy||subnetCIDRs.length===0}>Suggest</button>
     </div>
     {freeError&&<div className="error">{freeError}</div>}
-    {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. {draft?"It is filled into the form above.":<button className="secondary" onClick={()=>reserve({op:"add",deviceId:routers[0].device_id,ip:free.ip!,name:"",macs:""})}>Use it</button>}</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
+    {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. {isAdmin&&routers.length>0&&(draft?"It is filled into the form above.":<button className="secondary" onClick={()=>reserve({op:"add",deviceId:routers[0].device_id,ip:free.ip!,name:"",macs:""})}>Use it</button>)}</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
    </details>
-   {routers.length>0&&<IpamReservationHistory routers={routers} reloadKey={view} onDone={()=>void load()}/>}
-  </>:<div className="notice">Only administrators can change reservations.</div>)}
+   {isAdmin&&routers.length>0&&<IpamReservationHistory routers={routers} reloadKey={view} onDone={()=>void load()}/>}
+  </>}
 
   {tab==="plan"&&isAdmin&&<>
    <IpamPlanPanel plan={plan} routers={routers} addresses={view?.addresses??[]} isAdmin={isAdmin} onDraft={reserve} onChanged={()=>void load()}/>
