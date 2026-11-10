@@ -203,3 +203,27 @@ func TestParseStaticHosts(t *testing.T) {
 		t.Fatalf("parsePreamble must leave host lines alone: %v", leases)
 	}
 }
+
+// The wireless status appended after the hostapd sections must not become a fake AP section.
+func TestParseWifiClientsIgnoresWirelessStatus(t *testing.T) {
+	out := sampleClients + "\n@@wifi\n{\"radio0\":{\"config\":{\"band\":\"5g\"},\"interfaces\":[{\"ifname\":\"phy0-ap0\",\"config\":{\"ssid\":\"HomeWiFi\"}}]}}"
+	got := parseWifiClients(out)
+	if len(got) != len(parseWifiClients(sampleClients)) {
+		t.Fatalf("wireless status changed the client list: %+v", got)
+	}
+}
+
+func TestIfaceLabels(t *testing.T) {
+	var c ifaceLabels
+	c.set("ap1", nil) // a failed read must not erase a working label table
+	if got := c.get("ap1", "phy0-ap0"); got != "" {
+		t.Fatalf("empty set invented a label: %q", got)
+	}
+	c.set("ap1", map[string]string{"phy0-ap0": "HomeWiFi · 5 GHz"})
+	if got := c.get("ap1", "phy0-ap0"); got != "HomeWiFi · 5 GHz" {
+		t.Fatalf("label = %q", got)
+	}
+	if got := c.get("ap2", "phy0-ap0"); got != "" {
+		t.Fatalf("another AP borrowed the label: %q", got)
+	}
+}

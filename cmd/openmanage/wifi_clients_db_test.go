@@ -82,6 +82,21 @@ func TestWifiClientsRoamToUnreadAP(t *testing.T) {
 	}
 }
 
+// The AP's last poll also names its wireless interfaces, while the raw name is kept.
+func TestWifiClientsShowWirelessInterfaceLabel(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	p := phone(5)
+	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{p}); err != nil {
+		t.Fatal(err)
+	}
+	a.wifiLabels.set(ids["AP1"], map[string]string{"phy0-ap0": "HomeWiFi · 5 GHz"})
+	c := wifiClientsByMAC(t, a)[maskMAC(p.MAC)]
+	if c.InterfaceLabel != "HomeWiFi · 5 GHz" || c.Interface != "phy0-ap0" {
+		t.Fatalf("label and physical name: %+v", c)
+	}
+}
+
 // The status list names the AP that is never read, so the red devices above are explained.
 func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
 	a, ids := newWifiTestApp(t)

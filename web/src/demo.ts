@@ -15,7 +15,7 @@ const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot
 const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
-].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true}]}));
+].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",interface_label:"HomeWiFi · 5 GHz",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true}]}));
 let autoChannel:any={enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"};
 let roamingApplied=false;
 let networkSwitches:any[]=[{id:"s1",name:"Garage switch",address:"192.168.1.20",port_count:8,notes:"Unmanaged 8-port switch.",created_at:ago(9000),updated_at:ago(9000)}];
