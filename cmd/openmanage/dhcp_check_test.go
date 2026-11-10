@@ -199,3 +199,20 @@ func TestDHCPCheckProposalsDoNotCollide(t *testing.T) {
 		}
 	}
 }
+
+func TestDHCPCheckDuplicateMACThreeWay(t *testing.T) {
+	cfg := "package network\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\npackage dhcp\n" +
+		"config host 'a'\n\toption name 'a'\n\toption mac 'aa:bb:cc:00:00:01'\n\toption ip '192.168.1.30'\n" +
+		"config host 'b'\n\toption name 'b'\n\toption mac 'aa:bb:cc:00:00:01'\n\toption ip '192.168.1.30'\n" +
+		"config host 'c'\n\toption name 'c'\n\toption mac 'aa:bb:cc:00:00:01'\n\toption ip '192.168.1.31'\n"
+	rt := ipamRouterInput{DeviceID: "r1", Name: "main", Cfg: mustCfg(t, cfg)}
+	v := buildIPAMView(ipamInputs{Routers: []ipamRouterInput{rt}})
+	cards := buildDHCPCheck(dhcpCheckInput{Router: rt, View: v, Now: time.Now()})
+	kinds := map[string]int{}
+	for _, c := range cards {
+		kinds[c.Kind]++
+	}
+	if kinds[checkDuplicateIP] != 1 || kinds[checkDuplicateMAC] != 1 {
+		t.Fatalf("want one duplicate_ip and one duplicate_mac card, got %v", kinds)
+	}
+}

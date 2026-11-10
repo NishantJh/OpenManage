@@ -176,7 +176,11 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 	sort.Strings(macs)
 	for _, m := range macs {
 		g := byMAC[m]
-		if flagged[g[0].Section] && flagged[g[1].Section] {
+		covered := true
+		for _, r := range g {
+			covered = covered && flagged[r.Section]
+		}
+		if covered {
 			continue
 		}
 		c := dhcpCheckCard{Kind: checkDuplicateMAC, IP: g[0].IP, Title: "One device has more than one address",
