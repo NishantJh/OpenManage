@@ -131,6 +131,35 @@ func TestWifiSharedKeyAnd80211wPlan(t *testing.T) {
 	}
 }
 
+func TestWifiSharedCountryAndWidthPlan(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+	}
+	profile := []sharedSetting{
+		{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "country"), ScopeKind: scopeAll, Value: "US"},
+		{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "htmode"), ScopeKind: scopeAll, Value: "VHT80"},
+	}
+	if msg := validateSharedSetting(profile[0]); msg != "" {
+		t.Fatal(msg)
+	}
+	if msg := validateSharedSetting(sharedSetting{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "country"), ScopeKind: scopeAll, Value: "usa"}); msg == "" {
+		t.Fatal("bad country accepted")
+	}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}, cfg, profile)
+	if e.Status != entryReady || len(e.Items) != 2 {
+		t.Fatalf("entry = %+v", e)
+	}
+	got := map[string]string{}
+	for _, it := range e.Items {
+		got[it.Setting] = *it.After
+	}
+	if got["wireless.radio0.country"] != "US" || got["wireless.radio0.htmode"] != "VHT80" {
+		t.Fatalf("items = %+v", e.Items)
+	}
+}
+
 func TestPlanSharedDrift(t *testing.T) {
 	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}

@@ -317,7 +317,9 @@ func parseWifiSharedKey(key string) (wifiSharedKey, bool) {
 	if err != nil || len(ssid) == 0 || len(ssid) > 32 {
 		return wifiSharedKey{}, false
 	}
-	if parts[3] != "ieee80211w" {
+	switch parts[3] {
+	case "ieee80211w", "country", "htmode":
+	default:
 		return wifiSharedKey{}, false
 	}
 	return wifiSharedKey{SSID: string(ssid), Band: parts[2], Option: parts[3]}, true
@@ -329,9 +331,21 @@ func validateSharedSetting(s sharedSetting) string {
 	if !sharedKeyAllowed(s.Key) {
 		return "this setting cannot be shared"
 	}
-	if _, ok := parseWifiSharedKey(s.Key); ok {
-		if s.Value != "0" && s.Value != "1" && s.Value != "2" {
-			return "management frame protection must be 0, 1 or 2"
+	if wk, ok := parseWifiSharedKey(s.Key); ok {
+		switch wk.Option {
+		case "ieee80211w":
+			if s.Value != "0" && s.Value != "1" && s.Value != "2" {
+				return "management frame protection must be 0, 1 or 2"
+			}
+		case "country":
+			if len(s.Value) != 2 || s.Value[0] < 'A' || s.Value[0] > 'Z' || s.Value[1] < 'A' || s.Value[1] > 'Z' {
+				return "country must be a two-letter uppercase code"
+			}
+		case "htmode":
+			f, _ := settingsField("wireless.radio0.htmode")
+			if msg := f.validate(s.Value); msg != "" {
+				return msg
+			}
 		}
 		return validateSharedScope(s.ScopeKind, s.ScopeRef)
 	}
@@ -464,6 +478,7 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 		want, _ := resolveShared(profile, key, d.Role, d.ID)
 		resolved++
 		matched := 0
+		radios := map[string]bool{}
 		for _, sec := range apSectionsFor(cfg, wk.SSID) {
 			if sec.Band != wk.Band {
 				continue
@@ -473,16 +488,30 @@ func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) ro
 				skipped = append(skipped, "The network is turned off on one radio, so it is left unchanged.")
 				continue
 			}
-			f, ok := settingsField("wireless." + sec.Name + ".ieee80211w")
+			section, label := sec.Name, wk.SSID+" ("+wk.Band+") management frame protection"
+			if wk.Option != "ieee80211w" {
+				radio := cfg["wireless."+sec.Name+".device"]
+				if radio == "" || radios[radio] {
+					continue
+				}
+				radios[radio] = true
+				section = radio
+				if wk.Option == "country" {
+					label = wk.SSID + " (" + wk.Band + ") country code"
+				} else {
+					label = wk.SSID + " (" + wk.Band + ") channel width"
+				}
+			}
+			f, ok := settingsField("wireless." + section + "." + wk.Option)
 			if !ok {
-				skipped = append(skipped, "Management frame protection is not available for "+wk.SSID+".")
+				skipped = append(skipped, label+" is not available for "+wk.SSID+".")
 				continue
 			}
 			cur, present := readSettingFromConfig(cfg, f)
 			if (!present && want == "0") || (present && cur == want) {
 				continue
 			}
-			item := sharedItem{Setting: "wireless." + sec.Name + ".ieee80211w", Label: wk.SSID + " (" + wk.Band + ") management frame protection", After: strPtr(want)}
+			item := sharedItem{Setting: "wireless." + section + "." + wk.Option, Label: label, After: strPtr(want)}
 			if present {
 				item.Before = strPtr(cur)
 			}
