@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Cable, Network, RefreshCw, Wifi } from "lucide-react";
+import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import type { NetworkPort, NetworkTopology, Role } from "../types";
+import type { NetworkPort, NetworkSwitch, NetworkTopology, Role } from "../types";
 import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo } from "./ui";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
@@ -10,6 +10,8 @@ const switchText: Record<string, string> = { dsa: "DSA switch", swconfig: "swcon
 const portKindText: Record<string, string> = { ethernet: "Ethernet", wifi: "Wi-Fi", bridge: "Bridge", conduit: "CPU port" };
 const linkText: Record<string, string> = { wired: "Wired cable", wifi: "Wireless backhaul", unknown: "Unknown" };
 
+const emptySwitchForm = { id: "", name: "", address: "", port_count: "0", notes: "" };
+
 function vlanText(vlans?: NetworkPort["vlans"]) {
   if (!vlans?.length) return "—";
   return vlans.map(v => `VLAN ${v.id} ${v.tagged ? "tagged" : "untagged"}${v.pvid ? " (PVID)" : ""}`).join(", ");
@@ -17,12 +19,17 @@ function vlanText(vlans?: NetworkPort["vlans"]) {
 
 // VLAN discovery, phase V1 (pillar 8). Reads every enrolled device live over SSH and
 // shows ports, link state, existing VLANs and where each access point is plugged in.
-// Read-only: nothing is stored and no device is changed.
+// Read-only for devices: nothing is changed. The managed-switch inventory is the one
+// stored exception, and OpenManage still never reads or configures those switches.
 export default function NetworkTopologyPage({ role }: { role: Role }) {
   const isAdmin = role === "admin";
   const [topology, setTopology] = useState<NetworkTopology | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
+  const [switchError, setSwitchError] = useState("");
+  const [switchBusy, setSwitchBusy] = useState(false);
+  const [switchForm, setSwitchForm] = useState(emptySwitchForm);
 
   async function load() {
     if (!isAdmin) return;
@@ -31,9 +38,36 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     catch (e) { setError(e instanceof Error ? e.message : "Could not read the network topology"); }
     finally { setLoading(false); }
   }
-  useEffect(() => { void load() }, [isAdmin]);
-
-  if (!isAdmin) return <div className="notice">Only administrators can read the network topology.</div>;
+  async function loadSwitches() {
+    try { setSwitches(await apiJSON<NetworkSwitch[]>("/api/network/switches", "GET", undefined, "Could not load managed switches")); }
+    catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not load managed switches"); }
+  }
+  async function saveSwitch() {
+    const name = switchForm.name.trim();
+    if (!name) { setSwitchError("Give the switch a name."); return; }
+    setSwitchBusy(true); setSwitchError("");
+    const body = { name, address: switchForm.address.trim(), port_count: Number(switchForm.port_count) || 0, notes: switchForm.notes.trim() };
+    try {
+      if (switchForm.id) await apiJSON<NetworkSwitch>(`/api/network/switches/${switchForm.id}`, "PATCH", body, "Could not save the switch");
+      else await apiJSON<NetworkSwitch>("/api/network/switches", "POST", body, "Could not add the switch");
+      setSwitchForm(emptySwitchForm);
+      await loadSwitches();
+    } catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not save the switch"); }
+    finally { setSwitchBusy(false); }
+  }
+  async function removeSwitch(s: NetworkSwitch) {
+    if (!window.confirm(`Remove "${s.name}" from the switch inventory? Access points keep their wiring.`)) return;
+    setSwitchError("");
+    try {
+      await apiJSON<{ ok: boolean }>(`/api/network/switches/${s.id}`, "DELETE", undefined, "Could not remove the switch");
+      if (switchForm.id === s.id) setSwitchForm(emptySwitchForm);
+      await loadSwitches();
+    } catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not remove the switch"); }
+  }
+  function editSwitch(s: NetworkSwitch) {
+    setSwitchForm({ id: s.id, name: s.name, address: s.address, port_count: String(s.port_count), notes: s.notes });
+  }
+  useEffect(() => { void load(); void loadSwitches() }, [isAdmin]);
 
   const devices = topology?.devices ?? [];
   const links = topology?.links ?? [];
@@ -48,9 +82,18 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     switchGroups.set(key, group);
   }
   const switchList = [...switchGroups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const apsBySwitch = new Map<string, typeof devices>();
+  for (const d of devices) {
+    if (d.uplink_kind !== "switch" || !d.uplink_name.trim()) continue;
+    const key = d.uplink_name.trim().toLowerCase();
+    const group = apsBySwitch.get(key) ?? [];
+    group.push(d);
+    apsBySwitch.set(key, group);
+  }
   return <div className="network-topology">
+    {!isAdmin && <div className="notice">Live ports and VLANs are administrator-only. The switch inventory below is visible to any signed-in user.</div>}
     {error && <div className="error"><AlertTriangle size={17} />{error}</div>}
-    <Card icon={<Cable size={18} />} title="Topology" tone="green"
+    {isAdmin && <Card icon={<Cable size={18} />} title="Topology" tone="green"
       subtitle={topology ? `Read live from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.` : "Reads each device's ports and network configuration. Nothing is changed."}
       action={<Button variant="secondary" icon={<RefreshCw size={14} />} busy={loading} onClick={() => void load()}>Refresh</Button>}>
       {topology?.warnings?.map(w => <Callout key={w} tone="warn" icon={<AlertTriangle size={15} />}>{w}</Callout>)}
@@ -60,9 +103,52 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN planning.
         Management stays on the untagged default VLAN; a new VLAN is only added.
       </p>}
+    </Card>}
+
+    <Card icon={<Network size={18} />} title="Managed switches" tone="teal"
+      subtitle="Switches recorded by hand, because OpenManage cannot discover them. Access points match by the switch name on their Wiring card; OpenManage never reads or configures these switches.">
+      {switchError && <div className="error"><AlertTriangle size={17} />{switchError}</div>}
+      {!switchError && switches.length === 0 && <p className="muted">{isAdmin ? "No managed switches recorded yet. Add one below to group the access points behind it." : "No managed switches recorded yet."}</p>}
+      {switches.map(s => {
+        const aps = apsBySwitch.get(s.name.trim().toLowerCase()) ?? [];
+        return <div className="network-switch-row" key={s.id}>
+          <span className="ui-tile ui-tile-teal"><Network size={16} /></span>
+          <div>
+            <b>{s.name}</b>
+            <small>{[s.address, s.port_count ? `${s.port_count} ports` : "", s.notes].filter(Boolean).join(" · ") || "No address or notes."}</small>
+            <small>{aps.length ? aps.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ") : "No access point declares this switch."}</small>
+          </div>
+          <StatusPill tone="info">{aps.length} AP{aps.length === 1 ? "" : "s"}</StatusPill>
+          {isAdmin && <div className="row-actions">
+            <Button size="sm" variant="ghost" icon={<Pencil size={13} />} title={"Edit " + s.name} onClick={() => editSwitch(s)} />
+            <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} title={"Remove " + s.name} onClick={() => void removeSwitch(s)} />
+          </div>}
+        </div>;
+      })}
+      {isAdmin && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
+        <div className="network-plan-fields">
+          <label>{switchForm.id ? "Edit switch" : "Add a switch"} name
+            <input required value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={e => setSwitchForm({ ...switchForm, name: e.target.value })} />
+          </label>
+          <label>Address <span className="muted">(optional)</span>
+            <input type="text" value={switchForm.address} maxLength={253} placeholder="192.168.1.20" onChange={e => setSwitchForm({ ...switchForm, address: e.target.value })} />
+          </label>
+          <label>Ports
+            <input type="text" inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="0" onChange={e => setSwitchForm({ ...switchForm, port_count: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
+          </label>
+          <label>Notes <span className="muted">(optional)</span>
+            <input type="text" value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={e => setSwitchForm({ ...switchForm, notes: e.target.value })} />
+            <small className="field-help">Do not store passwords or keys here.</small>
+          </label>
+        </div>
+        <div className="row-actions">
+          <Button type="submit" variant="primary" icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />} busy={switchBusy} disabled={!switchForm.name.trim()}>{switchForm.id ? "Save switch" : "Add switch"}</Button>
+          {switchForm.id && <Button onClick={() => setSwitchForm(emptySwitchForm)}>Cancel</Button>}
+        </div>
+      </form>}
     </Card>
 
-    {topology && devices.length > 0 && <Card icon={<Network size={18} />} title="Switches" tone="violet"
+    {isAdmin && topology && devices.length > 0 && <Card icon={<Network size={18} />} title="Switches" tone="violet"
       subtitle="Switches declared on each device's Wiring card. Managed and unmanaged switches look the same here; OpenManage never configures them.">
       {switchList.length === 0 && <p className="muted">No access point declares a switch uplink yet. If an AP goes through a switch, set the uplink to Switch on its device page.</p>}
       {switchList.map(group => <div className="network-switch-row" key={group.name}>
@@ -73,7 +159,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       {devices.some(d => d.uplink_kind === "router") && <p className="muted">Some access points connect directly to the router. Change that on their Wiring card if a switch sits in between.</p>}
     </Card>}
 
-    {topology && links.length > 0 && <Card icon={<Wifi size={18} />} title="Connections" tone="blue"
+    {isAdmin && topology && links.length > 0 && <Card icon={<Wifi size={18} />} title="Connections" tone="blue"
       subtitle="Which port each device was last seen behind. Routers have no uplink.">
       <DataTable columns={[
         { key: "device", label: "DEVICE", render: l => <b>{l.device_name}</b> },
@@ -83,7 +169,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       ]} rows={links} rowKey={l => l.device_id} empty="No connections seen." />
     </Card>}
 
-    {topology && devices.length > 0 && <Card icon={<Cable size={18} />} title="Devices and ports" tone="indigo"
+    {isAdmin && topology && devices.length > 0 && <Card icon={<Cable size={18} />} title="Devices and ports" tone="indigo"
       subtitle="Port state and VLAN membership from each device's live network configuration.">
       {devices.map(d => <Disclosure key={d.device_id} title={d.device_name} icon={<StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>} count={d.ports.length}>
         <div className="network-device-meta">
@@ -113,8 +199,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       </Disclosure>)}
     </Card>}
 
-    <Callout tone="info" title="Read-only discovery.">
+    {isAdmin && <Callout tone="info" title="Read-only discovery.">
       Ports and VLANs are read from each device. VLAN plans and applies are on the Network page's other tabs; OpenManage never configures a switch.
-    </Callout>
+    </Callout>}
   </div>;
 }
