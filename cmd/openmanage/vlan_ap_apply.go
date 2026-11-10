@@ -166,6 +166,10 @@ func (a *app) previewVLANAPApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the access point has no LAN bridge")
 		return
 	}
+	if deviceHasVLAN(ap.Net, routerRun.VLANID) {
+		writeError(w, http.StatusConflict, "the access point already carries this VLAN; remove it first or choose another VLAN")
+		return
+	}
 	ports := taggedPortsForAP(devices, ap, router)
 	if len(ports) == 0 {
 		writeError(w, http.StatusBadRequest, "no wired trunk port was found on this access point")
@@ -290,6 +294,18 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 		return
 	}
 	defer tx.Rollback(r.Context())
+	var locked int
+	if err := tx.QueryRow(r.Context(), lockDeviceSQL, run.APDeviceID).Scan(&locked); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the AP change")
+		return
+	}
+	if msg, err := vlanDeviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the AP change")
+		return
+	} else if msg != "" {
+		writeError(w, http.StatusConflict, msg)
+		return
+	}
 	var live int
 	if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM vlan_ap_apply_runs WHERE status IN ('applying','undoing')`).Scan(&live); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the AP change")

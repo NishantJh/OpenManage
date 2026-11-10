@@ -176,6 +176,12 @@ func TestBuildVLANPlanGuestRouterAndAP(t *testing.T) {
 	if sw.RouterPort != "lan2" || sw.APPort != "lan1" || sw.VLANID != 20 || len(sw.Steps) == 0 {
 		t.Fatalf("switch instructions %#v", sw)
 	}
+	steps := strings.Join(sw.Steps, " ")
+	for _, want := range []string{"Hybrid", "VLAN 1", "native VLAN"} {
+		if !strings.Contains(steps, want) {
+			t.Errorf("switch checklist missing %q: %v", want, sw.Steps)
+		}
+	}
 	// The LAN, its DHCP and the management address are untouched.
 	for _, path := range []string{"network.lan", "network.lan.ipaddr", "dhcp.lan"} {
 		if _, ok := planChange(router.Changes, path); ok {
@@ -318,6 +324,8 @@ func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
 	inputs[0].Cfg["firewall.guest_zone"] = "zone"
 	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
 	inputs[0].Cfg["firewall.guest_zone.network"] = "guest"
+	inputs[0].Cfg["firewall.guest_zone.input"] = "REJECT"
+	inputs[0].Cfg["firewall.guest_zone.forward"] = "REJECT"
 	inputs[0].Firewall = parseFirewallConfig(inputs[0].Cfg)
 	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
 	if msg != "" {
@@ -325,6 +333,25 @@ func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
 	}
 	if _, ok := planChange(plan.Devices[0].Changes, "firewall.guest_zone"); ok {
 		t.Fatal("an existing zone with the right network must be reused")
+	}
+}
+
+// Reusing a zone that does not reject input would expose the router admin pages to the
+// new network. The plan must stop instead of silently accepting it.
+func TestBuildVLANPlanRejectsUnsafeExistingZone(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	inputs[0].Cfg["firewall.guest_zone"] = "zone"
+	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
+	inputs[0].Cfg["firewall.guest_zone.network"] = "guest"
+	inputs[0].Cfg["firewall.guest_zone.input"] = "ACCEPT"
+	inputs[0].Cfg["firewall.guest_zone.forward"] = "ACCEPT"
+	inputs[0].Firewall = parseFirewallConfig(inputs[0].Cfg)
+	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if !hasBlocker(plan.Findings) {
+		t.Fatalf("expected a firewall-policy blocker: %#v", plan.Findings)
 	}
 }
 

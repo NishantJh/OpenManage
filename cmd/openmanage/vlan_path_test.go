@@ -24,6 +24,9 @@ func TestBuildVLANPathPreview(t *testing.T) {
 	if plan.Router.IP != vlanPathRouterIP || plan.AP.IP != vlanPathAPIP {
 		t.Fatalf("addresses %#v", plan)
 	}
+	if plan.Router.RollbackSeconds != vlanPathRouterRollbackSeconds || plan.AP.RollbackSeconds != vlanPathAPRollbackSeconds {
+		t.Fatalf("rollback windows router=%d ap=%d", plan.Router.RollbackSeconds, plan.AP.RollbackSeconds)
+	}
 	if c, ok := planChange(test.RouterChanges, "network.omvtest_20"); !ok || c.New != "bridge-vlan" {
 		t.Fatalf("router vlan change %#v", c)
 	}
@@ -154,6 +157,34 @@ func hasCode(findings []vlanPlanFinding, code string) bool {
 		}
 	}
 	return false
+}
+
+// The router keeps its temporary VLAN longer than the AP: a slow AP apply and the ping
+// loop must never race the router's rollback timer. This was the cause of a real false
+// "no traffic over VLAN" failure in the lab when the router used the same 60 s timer.
+func TestVLANPathRollbackWindows(t *testing.T) {
+	if vlanPathRouterRollbackSeconds <= vlanPathAPRollbackSeconds {
+		t.Fatalf("router window %d must exceed AP window %d", vlanPathRouterRollbackSeconds, vlanPathAPRollbackSeconds)
+	}
+	if vlanPathPingWindow >= time.Duration(vlanPathAPRollbackSeconds)*time.Second {
+		t.Fatalf("ping window %v must end before the AP rollback", vlanPathPingWindow)
+	}
+	if vlanPathRunBudget <= time.Duration(vlanPathRouterRollbackSeconds)*time.Second {
+		t.Fatalf("run budget %v must exceed the router rollback", vlanPathRunBudget)
+	}
+	if vlanPathStaleAfter <= vlanPathRunBudget {
+		t.Fatalf("stale cutoff %v must exceed the run budget", vlanPathStaleAfter)
+	}
+	_, plan, msg := buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	hint := vlanPathSwitchHint(plan)
+	for _, want := range []string{"VLAN 20", "tagged", "VLAN 1", "Hybrid", "Trunk"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("switch hint missing %q: %s", want, hint)
+		}
+	}
 }
 
 func TestUCIpackageDigest(t *testing.T) {

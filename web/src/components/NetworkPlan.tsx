@@ -352,7 +352,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       </Card>
 
       {plan.switches.length > 0 && <Card icon={<ListChecks size={18} />} title="Switch checklist" tone="amber"
-        subtitle="OpenManage never configures a switch. Set these by hand, then run the tagged-path test (V3) when it is built.">
+        subtitle="OpenManage never configures a switch. Set these by hand, then run the tagged-path test (V3).">
         {plan.switches.map(s => <div key={s.device_id} className="network-plan-switch">
           <b>{s.device_name}</b>
           <ol>{s.steps.map(step => <li key={step}>{step}</li>)}</ol>
@@ -403,7 +403,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       </Card>}
 
       {apDevices.length > 0 && <Card icon={<Network size={18} />} title="Apply on an access point" tone="green"
-        subtitle="Extends a router VLAN that is already applied. This tags one AP's trunk/uplink and adds the address-less interface; an SSID attaches in a later slice.">
+        subtitle="Extends a router VLAN that is already applied. This tags one AP's trunk/uplink and adds the address-less interface; attach an SSID in the Wi-Fi card below.">
         {apNotice && <div className="notice">{apNotice}</div>}
         {appliedRouterRuns.length === 0 && <div className="notice">Apply the router first; the access-point step extends an applied router VLAN.</div>}
         {!apApply && appliedRouterRuns.length > 0 && <>
@@ -488,6 +488,11 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {ssidApply && ["failed", "undone", "expired"].includes(ssidApply.status) && <div className={ssidApply.status === "undone" ? "notice" : "error"}>
           {ssidApply.status === "undone" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}{ssidApply.detail || ssidApply.status}
         </div>}
+        {ssidApply && ssidApply.status === "failed" && <>
+          <p className="muted">The apply failed. The SSID may still be live on the access point if the rollback could not run; remove it here.</p>
+          <label className="network-path-ack"><input type="checkbox" checked={ssidUndoAck} onChange={e => setSSIDUndoAck(e.target.checked)} /> I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too.</label>
+          <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!ssidUndoAck || ssidApplying} busy={loading} onClick={() => void undoSSID()}>Remove SSID</Button>
+        </>}
         {ssidApply && ["applied", "failed", "undone", "expired"].includes(ssidApply.status) && <Button variant="secondary" onClick={() => { setSSIDApply(null); setSSIDNotice("") }}>Preview another SSID</Button>}
         {ssidApplies.length > 0 && <details className="network-plan-notes"><summary>Recent SSID runs ({ssidApplies.length})</summary>
           <p className="muted">Select an applied SSID run to remove it. The passphrase is never shown again.</p>
