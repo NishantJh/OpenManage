@@ -281,7 +281,7 @@
 
 /* Map: keep the device list inside its own column so the page below stays visible. */
 .fp-devices{max-height:46vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}
-@media(max-width:760px){.fp-devices,.fp-timeline{max-height:none;overflow:visible}}
+@media(max-width:760px){.fp-devices{max-height:none;overflow:visible}}
 
 /* U13: focus, phone and dark pass */
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 55%,transparent);outline-offset:2px}
