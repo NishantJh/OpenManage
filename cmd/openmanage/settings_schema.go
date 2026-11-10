@@ -230,19 +230,6 @@ var sharedSettingKeys = []string{"system.timezone", "system.zonename", "system.n
 // other option in those packages, redacted.
 var settingsPages = []settingsPage{
 	{
-		Key: "system", Label: "System", Group: "System", Packages: []string{"system", "dropbear"},
-		Fields: []settingField{
-			hostnameField("system.hostname", "Hostname", "system", "@system[0]", "hostname", riskSafe, "1-63 letters, digits and hyphens; no leading or trailing hyphen."),
-			removable(stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.")),
-			removable(stringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", riskSafe, "IANA zone name, e.g. Asia/Kolkata.")),
-			removable(boolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", riskSafe, "Synchronise the clock over the network.")),
-			removable(listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", validNTPServer)),
-			enumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", riskManagement, "Allow password login over SSH. Disabling it can lock out management access.", "on", "off"),
-			enumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", riskManagement, "Allow root to log in with a password over SSH.", "on", "off"),
-			intField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, riskManagement, "Port dropbear listens on."),
-		},
-	},
-	{
 		Key: "interfaces", Label: "Interfaces", Group: "Network", Packages: []string{"network"},
 		Fields: []settingField{
 			enumField("network.lan.proto", "LAN protocol", "network", "lan", "proto", riskManagement, "How the LAN interface gets its address.", "static", "dhcp", "pppoe"),
@@ -260,10 +247,6 @@ var settingsPages = []settingsPage{
 		},
 	},
 	{
-		Key: "wireless", Label: "Wireless", Group: "Network", Packages: []string{"wireless"},
-		Fields: []settingField{},
-	},
-	{
 		Key: "dhcp", Label: "DHCP and DNS", Group: "Network", Packages: []string{"dhcp"},
 		Fields: []settingField{
 			stringField("dhcp.dnsmasq.domain", "Domain", "dhcp", "dnsmasq", "domain", riskSafe, "DNS search domain handed out by dnsmasq."),
@@ -272,6 +255,23 @@ var settingsPages = []settingsPage{
 			intField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, riskDisruptive, "Number of addresses in the DHCP pool."),
 			removable(boolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", riskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on.")),
 			stringField("dhcp.lan.leasetime", "Lease time", "dhcp", "lan", "leasetime", riskDisruptive, "Lease duration, e.g. 12h."),
+		},
+	},
+	{
+		Key: "wireless", Label: "Wireless", Group: "Network", Packages: []string{"wireless"},
+		Fields: []settingField{},
+	},
+	{
+		Key: "system", Label: "System", Group: "System", Packages: []string{"system", "dropbear"},
+		Fields: []settingField{
+			hostnameField("system.hostname", "Hostname", "system", "@system[0]", "hostname", riskSafe, "1-63 letters, digits and hyphens; no leading or trailing hyphen."),
+			removable(stringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", riskSafe, "POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.")),
+			removable(stringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", riskSafe, "IANA zone name, e.g. Asia/Kolkata.")),
+			removable(boolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", riskSafe, "Synchronise the clock over the network.")),
+			removable(listField("system.ntp.server", "NTP servers", "system", "ntp", "server", riskSafe, "One hostname or IP per line.", validNTPServer)),
+			enumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", riskManagement, "Allow password login over SSH. Disabling it can lock out management access.", "on", "off"),
+			enumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", riskManagement, "Allow root to log in with a password over SSH.", "on", "off"),
+			intField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, riskManagement, "Port dropbear listens on."),
 		},
 	},
 	{

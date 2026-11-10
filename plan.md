@@ -34,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
-| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1 interfaces, W2 DHCP/DNS, W3 wireless built | Codex/lab checks, W1 management verify, W4, Opus review |
+| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built | Codex/lab checks, W1 management verify, Opus review, F and T |
 | 8 | VLANs | 10 | Design done (#306); V1-V11 open, nothing built | V1 discovery |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -153,14 +153,14 @@ Open:
 
 Manage settings once for all devices. Build design for the remaining items: [docs/settings-design.md](docs/settings-design.md). Model in [docs/plan-details.md](docs/plan-details.md); shared-settings design in [docs/shared-settings-design.md](docs/shared-settings-design.md).
 
-Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set. S4 Wi-Fi passphrase writes: sealed preview/old values, generated-once passphrase, stale check, baseline snapshot, 60 s rollback, fresh read-back, confirm, wipe on every terminal state. W1: editable fields for every live network interface; management-address fields stay read-only until the apply path can verify the new address. W2: dnsmasq and DHCP-pool fields from the live configuration, with DNS-service detection and DHCP-option validation. W3: per-network Wireless fields (SSID, encryption, hidden, isolation, network, WMM, DTIM, inactivity, roaming helpers) and per-radio country/channel width/transmit power from the live configuration.
+Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set. S4 Wi-Fi passphrase writes: sealed preview/old values, generated-once passphrase, stale check, baseline snapshot, 60 s rollback, fresh read-back, confirm, wipe on every terminal state. W1: editable fields for every live network interface; management-address fields stay read-only until the apply path can verify the new address. W2: dnsmasq and DHCP-pool fields from the live configuration, with DNS-service detection and DHCP-option validation. W3: per-network Wireless fields (SSID, encryption, hidden, isolation, network, WMM, DTIM, inactivity, roaming helpers) and per-radio country/channel width/transmit power from the live configuration. W4: one device Settings tab with Interfaces, DHCP and DNS, Wireless, System, Firewall and Raw UCI sub-pages.
 
 Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
 - [ ] S4 lab and AX23 checks, then Codex review. Build design: [docs/settings-design.md](docs/settings-design.md).
-- [ ] W1 management-address changes need a verify connection to the new address before confirm. W4 settings layout. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
+- [ ] W1 management-address changes need a verify connection to the new address before confirm. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
 - [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). Design: slice T in [docs/settings-design.md](docs/settings-design.md).
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
