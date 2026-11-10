@@ -459,23 +459,23 @@ func uciBoolValue(v string) (bool, bool) {
 }
 
 // detectDNSService reports which local DNS/DHCP services the configuration runs.
-func detectDNSService(cfg uciConfig) (dnsmasq, odhcpd bool) {
+func detectDNSService(cfg uciConfig) (dnsmasqSection, odhcpdSection string) {
 	for path, typ := range cfg {
 		parts := strings.Split(path, ".")
 		if len(parts) != 2 || parts[0] != "dhcp" {
 			continue
 		}
 		if typ == "dnsmasq" || parts[1] == "dnsmasq" {
-			dnsmasq = true
+			dnsmasqSection = parts[1]
 		}
 		if typ == "odhcpd" || parts[1] == "odhcpd" {
-			odhcpd = true
+			odhcpdSection = parts[1]
 		}
 	}
-	return dnsmasq, odhcpd
+	return dnsmasqSection, odhcpdSection
 }
 
-var dhcpKeyPattern = regexp.MustCompile(`^dhcp\.([A-Za-z0-9_-]{1,48})\.([a-z0-9_]{1,24})$`)
+var dhcpKeyPattern = regexp.MustCompile(`^dhcp\.(@?[A-Za-z0-9_-]{1,48}(?:\[[0-9]{1,3}\])?)\.([a-z0-9_]{1,24})$`)
 
 func dhcpFieldByKey(key string) (settingField, bool) {
 	m := dhcpKeyPattern.FindStringSubmatch(key)
@@ -514,7 +514,7 @@ func validDNSOption(v string) string {
 func dhcpField(section, option string) (settingField, bool) {
 	key := "dhcp." + section + "." + option
 	var f settingField
-	if section == "dnsmasq" {
+	if section == "dnsmasq" || strings.Contains(section, "dnsmasq") {
 		switch option {
 		case "domain":
 			f = stringField(key, "Domain", "dhcp", section, option, riskSafe, "DNS search domain handed out by dnsmasq.")
@@ -524,7 +524,21 @@ func dhcpField(section, option string) (settingField, bool) {
 			f = boolField(key, "Rebind protection", "dhcp", section, option, riskDisruptive, "Reject upstream DNS answers that point into the local network.")
 		case "server":
 			f = listField(key, "Upstream DNS servers", "dhcp", section, option, riskDisruptive, "One server per line, optionally with /domain/.", func(v string) string {
-				host := strings.SplitN(v, "/", 2)[0]
+				value := strings.TrimSpace(v)
+				host := value
+				if strings.HasPrefix(value, "/") {
+					parts := strings.Split(value, "/")
+					if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
+						return "use /domain/server, e.g. /example.com/192.0.2.53"
+					}
+					host = parts[2]
+				} else if strings.Contains(value, "/") {
+					parts := strings.SplitN(value, "/", 2)
+					if parts[0] == "" || parts[1] == "" {
+						return "use domain/server, e.g. example.com/192.0.2.53"
+					}
+					host = parts[0]
+				}
 				if net.ParseIP(host) == nil {
 					return "upstream DNS servers must be IP addresses"
 				}
@@ -560,11 +574,11 @@ func dhcpField(section, option string) (settingField, bool) {
 
 // dhcpFields lists dnsmasq and pool fields from the live configuration.
 func dhcpFields(cfg uciConfig) []settingField {
-	dnsmasq, _ := detectDNSService(cfg)
+	dnsmasqSection, _ := detectDNSService(cfg)
 	var out []settingField
-	if dnsmasq {
+	if dnsmasqSection != "" {
 		for _, option := range []string{"domain", "local", "rebind_protection", "server", "cachesize"} {
-			if f, ok := dhcpField("dnsmasq", option); ok {
+			if f, ok := dhcpField(dnsmasqSection, option); ok {
 				out = append(out, f)
 			}
 		}
