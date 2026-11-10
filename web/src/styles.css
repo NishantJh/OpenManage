@@ -484,6 +484,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-bay-badge{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 .usage-bay-badge b{color:var(--text-2);font-weight:600}
 .usage-ports{display:flex;gap:8px;flex-wrap:wrap}
+.usage-port-rows{display:grid;gap:8px}
 .usage-port{position:relative;width:78px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
 .usage-port.wan{border-color:rgba(34,211,238,.35)}
 .usage-port.wifi{border-color:rgba(167,139,250,.35)}

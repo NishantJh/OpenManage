@@ -107,20 +107,27 @@ export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEdit
   const unknown = Math.max(0, portCount - physical.length);
   const uplinkRow = isAP ? rows.find(r => Boolean(meta?.uplink_local_port) && r.name === meta!.uplink_local_port) ?? bridge : undefined;
   const rest = physical.filter(r => r.name !== uplinkRow?.name);
-  return <div className="usage-ports">
-    {[...wan, ...bridgeTiles, ...rest, ...radios].map(r => <PortTile key={r.name} row={r}
-      localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
-      onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} />)}
-    {uplinkRow
-      ? <PortTile key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
-        uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined}
-        onEdit={onEditPort && uplinkRow.kind === "port" ? () => onEditPort(uplinkRow) : undefined} />
-      : isAP && <UplinkTile meta={meta} bridge={bridge} />}
-    {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown" key={"u" + i}>
-      <span className="usage-led unknown" />
-      <EthernetPort size={18} />
-      <small>PORT</small>
-      <em>not read</em>
-    </div>)}
+  const uplink = uplinkRow
+    ? <PortTile key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
+      uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined}
+      onEdit={onEditPort && uplinkRow.kind === "port" ? () => onEditPort(uplinkRow) : undefined} />
+    : isAP ? <UplinkTile meta={meta} bridge={bridge} /> : null;
+  const ethernet = [...wan, ...bridgeTiles, ...rest];
+  return <div className="usage-port-rows">
+    {(ethernet.length > 0 || uplink || unknown > 0) && <div className="usage-ports">
+      {ethernet.map(r => <PortTile key={r.name} row={r}
+        localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
+        onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} />)}
+      {uplink}
+      {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown" key={"u" + i}>
+        <span className="usage-led unknown" />
+        <EthernetPort size={18} />
+        <small>PORT</small>
+        <em>not read</em>
+      </div>)}
+    </div>}
+    {radios.length > 0 && <div className="usage-ports">
+      {radios.map(r => <PortTile key={r.name} row={r} />)}
+    </div>}
   </div>;
 }
