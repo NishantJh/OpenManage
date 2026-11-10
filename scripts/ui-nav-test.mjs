@@ -201,7 +201,10 @@ try {
     if (shift) await page.keyboard.up("Shift");
     return page.locator("rect.fp-room").first().evaluate(e => Number(e.getAttribute("width")) / 0.3048);
   };
-  const quarter = await dragHandle(37, 0, false);
+  const quarter = await dragHandle(await page.evaluate(() => {
+    const svg = document.querySelector("svg.fp-svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    return (0.35 * 0.3048) / (vb.width / r.width); // 0.35 ft in screen pixels, whatever the map width
+  }), 0, false);
   assert.ok(Math.abs(quarter * 4 - Math.round(quarter * 4)) < 1e-6 && Math.abs(quarter - Math.round(quarter)) > 0.1, `plain drag should land on a quarter foot, got ${quarter} ft`);
   const free = await dragHandle(3, 0, true);
   assert.ok(Math.abs(free * 4 - Math.round(free * 4)) > 0.01, `Shift drag should not snap, got ${free} ft`);
