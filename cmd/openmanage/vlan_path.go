@@ -48,6 +48,9 @@ const (
 	vlanPathPingWindow    = 40 * time.Second
 	vlanPathPingGap       = 3 * time.Second
 	vlanPathCleanupMargin = 30 * time.Second
+	// At least this much ping time must remain after a slow AP apply; less than this is a
+	// slow-device failure, not a VLAN failure.
+	vlanPathMinimumPingWindow = 10 * time.Second
 )
 
 type vlanPathTest struct {
@@ -640,7 +643,7 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 	// conservative; the margin covers the management check and the explicit rollback. A
 	// slow AP previously let the router revert mid-test, which looked like a VLAN failure.
 	deadline := vlanPathPingDeadline(time.Now(), routerStart)
-	if !time.Now().Before(deadline) {
+	if !time.Now().Add(vlanPathMinimumPingWindow).Before(deadline) {
 		return "failed", "the access point apply took longer than the router's temporary VLAN window; retry when the device is idle", rollbackAll()
 	}
 
@@ -681,7 +684,10 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 	if ctx.Err() != nil {
 		return "failed", "the path test ran out of time before the management check; the device rollback timers will clean up", rollbackAll()
 	}
-	if lost, why := a.vlanPathManagementLost(ctx, plan); lost != "" {
+	mgmtCtx, mgmtCancel := context.WithDeadline(ctx, routerExpiry)
+	lost, why := a.vlanPathManagementLost(mgmtCtx, plan)
+	mgmtCancel()
+	if lost != "" {
 		message := fmt.Sprintf("the management address of %s stopped answering during the test", lost)
 		if why != "" {
 			message = fmt.Sprintf("the management address of %s could not be checked: %s", lost, why)
@@ -761,6 +767,10 @@ func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan)
 			cancel()
 			var dialErr *sshDialError
 			if errors.As(err, &dialErr) {
+				return d.Name, ""
+			}
+			var timeout interface{ Timeout() bool }
+			if errors.As(err, &timeout) && timeout.Timeout() {
 				return d.Name, ""
 			}
 			return d.Name, "SSH authentication or the pinned host key failed"

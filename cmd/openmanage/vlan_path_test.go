@@ -188,6 +188,12 @@ func TestVLANPathRollbackWindows(t *testing.T) {
 }
 
 func TestVLANPathPingDeadline(t *testing.T) {
+	if vlanPathMinimumPingWindow >= vlanPathPingWindow {
+		t.Fatalf("minimum ping window %v must be below the full window", vlanPathMinimumPingWindow)
+	}
+	if vlanPathCleanupMargin <= vlanPathMinimumPingWindow {
+		t.Fatalf("cleanup margin %v must exceed the minimum ping window", vlanPathCleanupMargin)
+	}
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	if got := vlanPathPingDeadline(now, now); !got.Equal(now.Add(vlanPathPingWindow)) {
 		t.Fatalf("normal deadline %v", got)
