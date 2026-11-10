@@ -103,6 +103,23 @@ func TestPlanSharedDevice(t *testing.T) {
 	}
 }
 
+func TestPlanSharedDrift(t *testing.T) {
+	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
+	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}
+	e := planSharedDrift(d, sharedCfg("UTC", "", true, ""), profile)
+	if e.Status != "drifted" || len(e.Items) != 1 || e.Items[0].Current == nil || *e.Items[0].Current != "UTC" {
+		t.Fatalf("drift = %+v", e)
+	}
+	same := planSharedDrift(d, sharedCfg("IST-5:30", "", true, ""), profile)
+	if same.Status != "in_sync" || len(same.Items) != 1 {
+		t.Fatalf("in sync = %+v", same)
+	}
+	none := planSharedDrift(d, sharedCfg("UTC", "", true, ""), nil)
+	if none.Status != "no_profile" {
+		t.Fatalf("no profile = %+v", none)
+	}
+}
+
 func TestPlanSharedUndoRestoresAndRemoves(t *testing.T) {
 	applied := roamingEntry{DeviceName: "ap1", Items: []sharedItem{
 		{Setting: "system.timezone", Label: "Timezone", Before: strPtr("UTC"), After: strPtr("IST-5:30")},

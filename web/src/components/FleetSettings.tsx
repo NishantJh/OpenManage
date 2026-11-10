@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
+import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedRun, SharedRunEntry } from "../types";
 import TimezoneInput from "./TimezoneInput";
 import { normalizeTimezone } from "../timezone";
 
@@ -21,7 +21,7 @@ function EntryCard({e}:{e:SharedRunEntry}){
 // Admin-only: set a value once and apply it to every device that should follow it, access points
 // first and the router last, one device at a time, with a backup and one-click undo.
 export default function FleetSettings({devices,onChanged}:{devices:Device[];onChanged?:()=>void}){
- const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]);
+ const [keys,setKeys]=useState<SharedKey[]>([]),[entries,setEntries]=useState<SharedEntry[]>([]),[runs,setRuns]=useState<SharedRun[]>([]),[drift,setDrift]=useState<SharedDriftEntry[]>([]);
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -30,6 +30,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
    setEntries(s.entries);setKeys(s.keys);setKey(k=>k||s.keys[0]?.key||"");
    setRuns(await apiJSON<SharedRun[]>("/api/shared-settings/runs","GET",undefined,"Could not load shared settings history"));
+   const d=await apiJSON<{devices:SharedDriftEntry[]}>("/api/shared-settings/drift","GET",undefined,"Could not read shared-setting drift");
+   setDrift(d.devices);
   }catch(e){setError(e instanceof Error?e.message:"Could not load shared settings")}
  },[]);
  useEffect(()=>{void load()},[load]);
@@ -60,7 +62,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  }
  const save=()=>call(async()=>{let next=value;if(isTimezone){const tz=normalizeTimezone(value);if(tz.error)throw Error(tz.error);next=tz.value}await apiJSON("/api/shared-settings","PUT",{key,...scopeBody(scope),value:next},"Could not save the setting");setValue("");setPreview(null)},"Could not save the setting");
  const remove=(e:SharedEntry)=>call(async()=>{await apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the setting");setPreview(null)},"Could not remove the setting");
- const doPreview=()=>call(async()=>{setPreview(null);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{},"Could not preview");setPreviewId(r.id)},"Could not preview");
+ const doPreview=(deviceID?:string)=>call(async()=>{setPreview(null);const r=await apiJSON<SharedRun>("/api/shared-settings/preview","POST",{device_id:deviceID??""},"Could not preview");setPreviewId(r.id)},"Could not preview");
+ const doAdopt=(deviceID:string,key:string)=>call(async()=>{await apiJSON("/api/shared-settings/adopt","POST",{device_id:deviceID,key},"Could not adopt the device value");setPreview(null)},"Could not adopt the device value");
  const doApply=()=>call(async()=>{await apiJSON(`/api/shared-settings/runs/${preview?.id}/apply`,"POST",{},"Could not apply");setPreview(null)},"Could not apply");
  const doUndo=(id:number)=>call(()=>apiJSON(`/api/shared-settings/runs/${id}/undo`,"POST",{},"Could not undo"),"Could not undo");
  const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
@@ -73,6 +76,16 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
   {error&&<div className="error">{error}</div>}
+  {drift.length>0&&<div className="roaming-network">
+   <b>Drift from profile</b>
+   <small>Compared with each device's latest saved snapshot. Adopt keeps this device's value as its own profile entry; Revert applies the profile again.</small>
+   {drift.map(d=><div className="roaming-network" key={d.device_id}>
+    <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":"No snapshot"}</span></div>
+    {d.reason&&<div className="notice"><Info size={14}/> {d.reason}</div>}
+    {d.items.filter(i=>i.current!==i.profile).length>0&&<ul>{d.items.filter(i=>i.current!==i.profile).map(i=><li key={i.key}>{i.label}: profile <span className="config-value">{val(i.profile)}</span>, device <span className="config-value">{val(i.current)}</span> <button className="secondary" disabled={busy||i.current===null} onClick={()=>void doAdopt(d.device_id,i.key)}>Adopt device value</button></li>)}</ul>}
+    {d.status==="drifted"&&<div className="tools"><button className="secondary" disabled={busy||!!running||previewId!==null} onClick={()=>doPreview(d.device_id)}>Revert to profile</button></div>}
+   </div>)}
+  </div>}
   <div className="roaming-network">
    <div className="tools">
     <select aria-label="Setting" className="secondary" value={key} onChange={e=>setKey(e.target.value)} disabled={busy}>{keys.map(k=><option key={k.key} value={k.key}>{k.label}</option>)}</select>

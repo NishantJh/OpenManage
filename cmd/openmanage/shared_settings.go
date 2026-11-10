@@ -49,6 +49,148 @@ type sharedKeyInfo struct {
 	Help  string `json:"help"`
 }
 
+type sharedDriftItem struct {
+	Key     string  `json:"key"`
+	Label   string  `json:"label"`
+	Profile string  `json:"profile"`
+	Current *string `json:"current"`
+}
+
+type sharedDriftEntry struct {
+	DeviceID   string            `json:"device_id"`
+	DeviceName string            `json:"device_name"`
+	Role       string            `json:"role"`
+	Status     string            `json:"status"` // in_sync, drifted, no_snapshot, no_profile
+	Reason     string            `json:"reason,omitempty"`
+	SnapshotAt *time.Time        `json:"snapshot_at,omitempty"`
+	Items      []sharedDriftItem `json:"items"`
+}
+
+// planSharedDrift compares the resolved profile with the device's latest stored snapshot.
+// It is a cheap read-only view; the fleet preview still reads the live device before apply.
+func planSharedDrift(d sharedDevice, cfg uciConfig, profile []sharedSetting) sharedDriftEntry {
+	e := sharedDriftEntry{DeviceID: d.ID, DeviceName: d.Name, Role: d.Role, Items: []sharedDriftItem{}}
+	drifted := false
+	for _, key := range sharedSettingKeys {
+		want, ok := resolveShared(profile, key, d.Role, d.ID)
+		if !ok {
+			continue
+		}
+		f, _ := settingsField(key)
+		cur, exists := readSettingFromConfig(cfg, f)
+		item := sharedDriftItem{Key: key, Label: f.Label, Profile: want}
+		if exists {
+			item.Current = strPtr(cur)
+		}
+		if !exists || cur != want {
+			drifted = true
+		}
+		e.Items = append(e.Items, item)
+	}
+	switch {
+	case len(e.Items) == 0:
+		e.Status = "no_profile"
+		e.Reason = "No shared setting applies to this device."
+	case drifted:
+		e.Status = "drifted"
+	default:
+		e.Status = "in_sync"
+	}
+	return e
+}
+
+func (a *app) sharedSettingsDrift(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	profile, err := a.loadSharedProfile(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load shared settings")
+		return
+	}
+	devices, err := a.loadSharedDevices(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return
+	}
+	out := []sharedDriftEntry{}
+	for _, d := range devices {
+		cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), d.ID)
+		if err != nil || !found {
+			out = append(out, sharedDriftEntry{DeviceID: d.ID, DeviceName: d.Name, Role: d.Role, Status: "no_snapshot", Reason: "No configuration snapshot is stored for this device yet.", Items: []sharedDriftItem{}})
+			continue
+		}
+		e := planSharedDrift(d, cfg, profile)
+		e.SnapshotAt = &captured
+		out = append(out, e)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"devices": out})
+}
+
+type sharedAdoptRequest struct {
+	DeviceID string `json:"device_id"`
+	Key      string `json:"key"`
+}
+
+// adoptSharedSetting makes the device's current value the profile for that device, as a
+// device-scoped entry. Other devices keep their existing profile.
+func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	var in sharedAdoptRequest
+	if err := decodeJSONBody(w, r, sharedBodyLimit, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid adopt request")
+		return
+	}
+	if !validUUID(in.DeviceID) || !sharedKeyAllowed(in.Key) {
+		writeError(w, http.StatusBadRequest, "invalid device or setting")
+		return
+	}
+	f, ok := settingsField(in.Key)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "this setting cannot be shared")
+		return
+	}
+	cfg, _, found, err := a.latestSnapshotConfig(r.Context(), in.DeviceID)
+	if err != nil || !found {
+		writeError(w, http.StatusBadRequest, "no configuration snapshot is stored for this device yet")
+		return
+	}
+	value, exists := readSettingFromConfig(cfg, f)
+	if !exists {
+		writeError(w, http.StatusBadRequest, "this device does not have a value for that setting")
+		return
+	}
+	if msg := f.validate(value); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not adopt the device value")
+		return
+	}
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx, `INSERT INTO shared_settings (key,scope_kind,scope_ref,value,updated_by) VALUES($1,$2,$3,$4,$5)
+		ON CONFLICT (key,scope_kind,scope_ref) DO UPDATE SET value=EXCLUDED.value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
+		in.Key, scopeDevice, strings.ToLower(in.DeviceID), value, user.ID)
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, user.ID, "shared_settings.adopt", "shared_setting", in.Key,
+			map[string]any{"key": in.Key, "device_id": in.DeviceID})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not adopt the device value")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func sharedKeyAllowed(key string) bool {
 	for _, k := range sharedSettingKeys {
 		if k == key {

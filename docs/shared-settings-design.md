@@ -1,6 +1,6 @@
 # Shared settings and fleet preview: design (pillar 7)
 
-Plan Section 14 (central settings). Status: approved 2026-11-05. S1 built 2026-11-05 (run table `shared_settings_runs`, entries reuse the roaming entry shape with an `items` list; one active apply at a time; undo only for the newest run still in effect).
+Plan Section 14 (central settings). Status: approved 2026-11-05. S1 built 2026-11-05 (run table `shared_settings_runs`, entries reuse the roaming entry shape with an `items` list; one active apply at a time; undo only for the newest run still in effect). S2 built 2026-11-10: read-only drift from each device's latest snapshot, Adopt writes a device-scoped profile entry, Revert starts a preview limited to one device through the normal apply path.
 
 ## Goal
 
