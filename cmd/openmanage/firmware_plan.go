@@ -788,7 +788,7 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 	case version == m.Release:
 		plan.Warnings = append(plan.Warnings, "This is the release the device already runs; the upgrade would reinstall it.")
 	case c < 0:
-		plan.Warnings = append(plan.Warnings, "This release is older than the one the device runs. Downgrades can lose settings.")
+		plan.Warnings = append(plan.Warnings, "This release is older than the one the device runs. Downgrading can lose or break settings and may not boot with newer config; keep a backup.")
 	}
 	if rv.snapshot || rv.branchSn {
 		plan.Warnings = append(plan.Warnings, "Snapshots are development builds and can break without notice.")
