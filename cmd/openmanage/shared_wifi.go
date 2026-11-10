@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -196,10 +197,6 @@ func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "only WPA2/WPA3 personal networks can be shared")
 		return
 	}
-	if !validWifiPassphrase(in.Passphrase) {
-		writeError(w, http.StatusBadRequest, "the passphrase must be 8 to 63 printable characters")
-		return
-	}
 	in.ScopeRef = normalizeSharedScope(in.ScopeKind, in.ScopeRef)
 	if msg := validateSharedScope(in.ScopeKind, in.ScopeRef); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -211,10 +208,35 @@ func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profileKey := sharedWifiKey(in.SSID, in.Band)
-	sealed, err := sealSecret(key, []byte(in.Passphrase), sharedWifiAAD(profileKey))
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the shared Wi-Fi network")
-		return
+	// The sealed passphrase belongs to the SSID+band, not to one scope. A role- or
+	// device-scoped entry may reuse it (blank passphrase) but must not silently rotate the
+	// fleet passphrase for every other scope.
+	var sealed []byte
+	if in.ScopeKind == scopeAll {
+		if !validWifiPassphrase(in.Passphrase) {
+			writeError(w, http.StatusBadRequest, "the passphrase must be 8 to 63 printable characters")
+			return
+		}
+		sealed, err = sealSecret(key, []byte(in.Passphrase), sharedWifiAAD(profileKey))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save the shared Wi-Fi network")
+			return
+		}
+	} else if existing, openErr := a.sharedWifiSecret(r.Context(), profileKey); openErr == nil {
+		if in.Passphrase != "" && subtle.ConstantTimeCompare([]byte(existing), []byte(in.Passphrase)) != 1 {
+			writeError(w, http.StatusConflict, "this network already has a passphrase; change it on the all-devices entry, or leave the passphrase blank for a scoped entry")
+			return
+		}
+	} else {
+		if !validWifiPassphrase(in.Passphrase) {
+			writeError(w, http.StatusBadRequest, "the passphrase must be 8 to 63 printable characters")
+			return
+		}
+		sealed, err = sealSecret(key, []byte(in.Passphrase), sharedWifiAAD(profileKey))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save the shared Wi-Fi network")
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
@@ -233,7 +255,7 @@ func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
 	_, err = tx.Exec(r.Context(), `INSERT INTO shared_settings (key,scope_kind,scope_ref,value,updated_by) VALUES($1,$2,$3,$4,$5)
 		ON CONFLICT (key,scope_kind,scope_ref) DO UPDATE SET value=EXCLUDED.value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
 		profileKey, in.ScopeKind, in.ScopeRef, in.Encryption, user.ID)
-	if err == nil {
+	if err == nil && sealed != nil {
 		_, err = tx.Exec(r.Context(), `INSERT INTO shared_wifi_secrets (profile_key,ciphertext) VALUES($1,$2)
 			ON CONFLICT (profile_key) DO UPDATE SET ciphertext=EXCLUDED.ciphertext,updated_at=NOW()`, profileKey, sealed)
 	}
@@ -300,6 +322,11 @@ func (a *app) deleteSharedWifi(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+const sharedWifiPrepareTimeout = 5 * time.Minute
+
+// previewSharedWifi starts the device read in the background. The run row exists at once
+// as "previewing", so a slow fleet never runs into the HTTP request deadline, and a failed
+// read cannot leave orphaned per-device change rows behind.
 func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -309,8 +336,7 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid shared Wi-Fi preview")
 		return
 	}
-	ssid, band, ok := parseSharedWifiKey(in.Key)
-	if !ok {
+	if _, _, ok := parseSharedWifiKey(in.Key); !ok {
 		writeError(w, http.StatusBadRequest, "invalid shared Wi-Fi network")
 		return
 	}
@@ -329,19 +355,56 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "this shared Wi-Fi network has no passphrase yet")
 		return
 	}
-	newPass, err := a.sharedWifiSecret(r.Context(), in.Key)
-	if err != nil {
+	if _, err := a.sharedWifiSecret(r.Context(), in.Key); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not open the shared passphrase")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	var runID int64
+	if err := a.db.QueryRow(r.Context(), `INSERT INTO shared_wifi_runs (status,entries,warnings,created_by)
+		VALUES('previewing','[]','[]',$1) RETURNING id`, user.ID).Scan(&runID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the shared Wi-Fi preview")
+		return
+	}
+	go a.buildSharedWifiPreview(runID, in.Key, user.ID)
+	writeJSON(w, http.StatusAccepted, sharedWifiRun{ID: runID, Status: "previewing", Entries: []sharedWifiRunEntry{},
+		Warnings: []string{"Every access point that carries this network restarts its Wi-Fi and its clients disconnect."}})
+}
+
+// buildSharedWifiPreview reads every device and stores all per-device change rows together
+// with the finished run in one transaction.
+func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), sharedWifiPrepareTimeout)
+	defer cancel()
+	fail := func(msg string) {
+		sctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		_, _ = a.db.Exec(sctx, `UPDATE shared_wifi_runs SET status='failed',detail=$2,finished_at=NOW()
+			WHERE id=$1 AND status='previewing'`, runID, msg)
+	}
+	ssid, band, ok := parseSharedWifiKey(profileKey)
+	if !ok {
+		fail("the shared Wi-Fi network is no longer valid")
+		return
+	}
+	profiles, err := a.loadSharedWifiProfiles(ctx)
+	if err != nil {
+		fail("could not load shared Wi-Fi networks")
+		return
+	}
+	newPass, err := a.sharedWifiSecret(ctx, profileKey)
+	if err != nil {
+		fail("could not open the shared passphrase")
 		return
 	}
 	key, err := encryptionKey()
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "shared Wi-Fi is disabled: server encryption key is not configured")
+		fail("shared Wi-Fi is disabled: server encryption key is not configured")
 		return
 	}
-	devices, err := a.loadSharedDevices(r.Context())
+	devices, err := a.loadSharedDevices(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
+		fail("could not load devices")
 		return
 	}
 	rd := make([]roamingDevice, len(devices))
@@ -350,12 +413,17 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		rd[i] = roamingDevice{ID: d.ID, Name: d.Name}
 		roles[d.ID] = d.Role
 	}
-	live := a.readRoamingLiveAll(r.Context(), rd)
-	user := r.Context().Value(userContextKey).(authUser)
-	run := sharedWifiRun{Status: "previewing", Entries: []sharedWifiRunEntry{}, Warnings: []string{"Every access point that carries this network restarts its Wi-Fi and its clients disconnect."}}
+	live := a.readRoamingLiveAll(ctx, rd)
+	warnings := []string{"Every access point that carries this network restarts its Wi-Fi and its clients disconnect."}
 	entries := []sharedWifiRunEntry{}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		fail("could not prepare the shared Wi-Fi preview")
+		return
+	}
+	defer tx.Rollback(ctx)
 	for _, l := range live {
-		winner := sharedWifiWinner(profiles, in.Key, roles[l.ID], l.ID)
+		winner := sharedWifiWinner(profiles, profileKey, roles[l.ID], l.ID)
 		if winner == nil {
 			continue
 		}
@@ -393,16 +461,19 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 			entries = append(entries, sharedWifiRunEntry{DeviceID: l.ID, DeviceName: name, Section: sec.Name, Status: "skipped", Reason: reason})
 			continue
 		}
-		tx, err := a.db.Begin(r.Context())
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "could not prepare the shared Wi-Fi preview")
+		// One working copy per device and section: expire the previous preview so sealed
+		// passphrases do not accumulate when the button is pressed again.
+		if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(),
+			new_ciphertext=NULL, old_ciphertext=NULL
+			WHERE device_id=$1 AND section=$2 AND status='previewed'`, l.ID, sec.Name); err != nil {
+			fail("could not prepare the shared Wi-Fi preview")
 			return
 		}
 		var changeID int64
 		var created time.Time
-		err = tx.QueryRow(r.Context(), `INSERT INTO wifi_secret_changes (device_id,section,ssid,options,generated,status,created_by,new_ssid,new_encryption)
+		err = tx.QueryRow(ctx, `INSERT INTO wifi_secret_changes (device_id,section,ssid,options,generated,status,created_by,new_ssid,new_encryption)
 			VALUES($1,$2,$3,$4,false,'previewed',$5,$3,$6) RETURNING id,created_at`,
-			l.ID, sec.Name, ssid, oldOptions, user.ID, winner.Encryption).Scan(&changeID, &created)
+			l.ID, sec.Name, ssid, oldOptions, userID, winner.Encryption).Scan(&changeID, &created)
 		if err == nil {
 			newCT, e := sealSecret(key, []byte(newPass), wifiSecretAAD("new", l.ID, changeID))
 			if e != nil {
@@ -412,17 +483,12 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 				if e != nil {
 					err = e
 				} else {
-					_, err = tx.Exec(r.Context(), `UPDATE wifi_secret_changes SET new_ciphertext=$2,old_ciphertext=$3 WHERE id=$1`, changeID, newCT, oldCT)
+					_, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET new_ciphertext=$2,old_ciphertext=$3 WHERE id=$1`, changeID, newCT, oldCT)
 				}
 			}
 		}
 		if err != nil {
-			tx.Rollback(r.Context())
-			writeError(w, http.StatusInternalServerError, "could not prepare the shared Wi-Fi preview")
-			return
-		}
-		if err = tx.Commit(r.Context()); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not prepare the shared Wi-Fi preview")
+			fail("could not prepare the shared Wi-Fi preview")
 			return
 		}
 		entries = append(entries, sharedWifiRunEntry{DeviceID: l.ID, DeviceName: name, Section: sec.Name, Status: "ready", ChangeID: changeID})
@@ -434,25 +500,26 @@ func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
 		}
 		return entries[i].DeviceName < entries[j].DeviceName
 	})
-	run.Entries = entries
-	run.Status = "previewed"
 	encodedEntries, _ := json.Marshal(entries)
-	encodedWarnings, _ := json.Marshal(run.Warnings)
-	err = a.db.QueryRow(r.Context(), `INSERT INTO shared_wifi_runs (status,entries,warnings,created_by) VALUES('previewed',$1,$2,$3)
-		RETURNING id,created_at`, encodedEntries, encodedWarnings, user.ID).Scan(&run.ID, &run.CreatedAt)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the shared Wi-Fi preview")
+	encodedWarnings, _ := json.Marshal(warnings)
+	if _, err := tx.Exec(ctx, `UPDATE shared_wifi_runs SET status='previewed',entries=$2,warnings=$3
+		WHERE id=$1 AND status='previewing'`, runID, encodedEntries, encodedWarnings); err != nil {
+		fail("could not record the shared Wi-Fi preview")
 		return
 	}
-	a.auditSharedWifi(r.Context(), user.ID, "shared_settings.wifi_network.preview", in.Key,
-		map[string]any{"run_id": run.ID, "devices": len(entries)})
-	writeJSON(w, http.StatusCreated, run)
+	if err := tx.Commit(ctx); err != nil {
+		fail("could not record the shared Wi-Fi preview")
+		return
+	}
+	a.auditSharedWifi(ctx, userID, "shared_settings.wifi_network.preview", profileKey,
+		map[string]any{"run_id": runID, "devices": len(entries)})
 }
 
 func (a *app) listSharedWifiRuns(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
+	a.sweepSharedWifiRuns(r.Context())
 	rows, err := a.db.Query(r.Context(), `SELECT id,status,entries,warnings,detail,created_at,started_at,finished_at
 		FROM shared_wifi_runs ORDER BY created_at DESC, id DESC LIMIT 50`)
 	if err != nil {
@@ -475,6 +542,33 @@ func (a *app) listSharedWifiRuns(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// sweepSharedWifiRuns ends runs that can no longer finish and wipes passphrase working
+// copies older than their lifetime. It runs before listing or starting work, and once at
+// startup, so a crashed run never blocks the card or keeps sealed values around.
+func (a *app) sweepSharedWifiRuns(ctx context.Context) {
+	_, _ = a.db.Exec(ctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+		WHERE status='previewing' AND created_at < NOW() - INTERVAL '15 minutes'`)
+	_, _ = a.db.Exec(ctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - INTERVAL '50 minutes'`)
+	_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+		WHERE status='applying' AND started_at < NOW() - INTERVAL '1 hour'`)
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds()))
+}
+
+// recoverChangeRunsAtStartup clears everything a restart interrupted. No background worker
+// survives a restart, so any run still marked running is dead.
+func (a *app) recoverChangeRunsAtStartup(ctx context.Context) {
+	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, _ = a.db.Exec(sctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted by a server restart', finished_at=NOW()
+		WHERE status IN ('previewing','applying')`)
+	_, _ = a.db.Exec(sctx, `UPDATE template_runs SET status='failed', detail='interrupted by a server restart', finished_at=NOW()
+		WHERE status='applying'`)
+	_, _ = a.db.Exec(sctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds()))
+}
+
 func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
@@ -484,6 +578,7 @@ func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid shared Wi-Fi run")
 		return
 	}
+	a.sweepSharedWifiRuns(r.Context())
 	var in struct {
 		AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
 	}
@@ -570,6 +665,9 @@ func (a *app) claimFleetWifiChange(ctx context.Context, changeID int64, deviceID
 	}
 	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, deviceID).Scan(&busy); err == nil && busy {
 		return http.StatusConflict, "another settings change is being applied to this device"
+	}
+	if err != nil {
+		return http.StatusInternalServerError, "could not start the device change"
 	}
 	ct, err := tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1 AND device_id=$2 AND status='previewed'`, changeID, deviceID)
 	if err != nil || ct.RowsAffected() == 0 {

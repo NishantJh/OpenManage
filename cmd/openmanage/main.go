@@ -451,6 +451,7 @@ func main() {
 	go a.recoverPackageRemovalsAtStartup(ctx)
 	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
+	go a.recoverChangeRunsAtStartup(ctx)
 	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.
 	go a.guestPassExpiryLoop(ctx)
 	go a.guestBotLoop(ctx)

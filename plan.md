@@ -34,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
-| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Codex/lab checks, W1 management verify, Opus review |
+| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Lab checks, W1 management verify, Opus review |
 | 8 | VLANs | 10 | Design done (#306); V1-V3 built; firewall rules per preset drafted; pick-and-choose firewall editor spec drafted | V4 router apply |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -102,7 +102,7 @@ Open:
 - [ ] Real-AP validation of R1-R9 (hostapd `get_clients`, usteer, real roam, R4 with real HA).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert. (2026-11-08 AX23 run: planner correct; nothing applied yet.)
 - [ ] R1b for apk (25.x).
-- [ ] R5 advisor: "Fix automatically" button next to "Open settings". Preview first, 60 s rollback, never disconnect clients without opt-in, SSIDs and passphrases never change. Not built; Codex review when built.
+- [ ] R5 advisor: "Fix automatically" button next to "Open settings". Preview first, 60 s rollback, never disconnect clients without opt-in, SSIDs and passphrases never change. Not built; independent review when built.
 
 Not built: Zigbee presence hints (R7); usteer thresholds and TX power suggestions (R8).
 
@@ -154,9 +154,9 @@ Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
-- [ ] S4 lab and AX23 checks, then Codex review. Build design: [docs/settings-design.md](docs/settings-design.md).
+- [ ] S4 lab and AX23 checks, then an independent review. Build design: [docs/settings-design.md](docs/settings-design.md).
 - [ ] W1 management-address changes need a verify connection to the new address before confirm. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
-- [ ] New device from template (built: Wi-Fi, DHCP, DNS, system, radios; interfaces copy non-address options only; skip host keys and passwords). Lab check on a device pair and Codex review pending. Design: slice T in [docs/settings-design.md](docs/settings-design.md).
+- [ ] New device from template (built: Wi-Fi, DHCP, DNS, system, radios; interfaces copy non-address options only; skip host keys and passwords). Lab check on a device pair and an independent review pending. Design: slice T in [docs/settings-design.md](docs/settings-design.md).
 - [ ] Raw UCI writes (the read-only UCI view and per-device sub-pages are built in W4).
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
 - [ ] Fleet previews that touch more than four Wi-Fi UCI sections (for example country plus roaming across 2.4/5/6 GHz and several SSIDs) need one device batch split into several changes; the batch engine still caps a change at four sections.

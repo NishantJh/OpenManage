@@ -66,6 +66,34 @@ func TestTemplatePlanCopiesValuesButNeverThePassphrase(t *testing.T) {
 	}
 }
 
+func TestTemplateSkipsNonCanonicalSystemSection(t *testing.T) {
+	src, tgt := templateFixture()
+	delete(src, "system.@system[0]")
+	delete(src, "system.@system[0].timezone")
+	delete(tgt, "system.@system[0]")
+	delete(tgt, "system.@system[0].timezone")
+	src["system.system"] = "system"
+	src["system.system.timezone"] = "IST-5:30"
+	tgt["system.system"] = "system"
+	tgt["system.system.timezone"] = "UTC"
+	plan := templatePlan{Settings: []templateSetting{}, Wifi: []templateWifi{}, Skipped: []templateSkip{}}
+	(&app{}).templatePlanSettings(&plan, "access_point", "access_point", src, tgt)
+	for _, item := range plan.Settings {
+		if item.Key == "system.timezone" {
+			t.Fatalf("a named system section must not produce a timezone item: %+v", item)
+		}
+	}
+	skipped := false
+	for _, s := range plan.Skipped {
+		if s.Label == "Timezone" {
+			skipped = true
+		}
+	}
+	if !skipped {
+		t.Fatalf("expected a skip note for the non-standard system section: %+v", plan.Skipped)
+	}
+}
+
 func TestTemplateRadiosMapsBandOnce(t *testing.T) {
 	cfg := uciConfig{
 		"wireless.radio0":      "wifi-device",
