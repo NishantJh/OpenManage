@@ -509,6 +509,20 @@ func networkInterfaceField(section, option string) (settingField, bool) {
 	return f, true
 }
 
+// interfaceIsManagement reports whether changing this interface can cut the SSH path used
+// to manage the device. A static address is matched directly; a DHCP LAN interface has no
+// ipaddr in the export, so it is treated as the management path instead of guessing.
+func interfaceIsManagement(cfg uciConfig, section, managementAddress string) bool {
+	if managementAddress == "" {
+		return false
+	}
+	path := "network." + section
+	if cfg[path+".ipaddr"] == managementAddress {
+		return true
+	}
+	return section == "lan" && cfg[path+".proto"] == "dhcp"
+}
+
 // interfaceFields builds editable fields for every live network interface. Fields that
 // would change the management address stay out of this list until the apply path can verify
 // the device at the new address; the read-only view still shows them.
@@ -524,7 +538,7 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 	var out []settingField
 	for _, section := range sections {
 		path := "network." + section
-		management := managementAddress != "" && cfg[path+".ipaddr"] == managementAddress
+		management := interfaceIsManagement(cfg, section, managementAddress)
 		add := func(option string) {
 			if f, ok := networkInterfaceField(section, option); ok {
 				out = append(out, f)

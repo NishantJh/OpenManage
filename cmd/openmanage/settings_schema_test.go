@@ -53,6 +53,12 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	}); msg != "" {
 		t.Fatalf("generated interface field preview rejected: %s", msg)
 	}
+	dhcp := uciConfig{"network.lan": "interface", "network.lan.proto": "dhcp", "network.lan.device": "br-lan"}
+	for _, f := range interfaceFields(dhcp, "192.168.1.1") {
+		if f.Key == "network.lan.device" {
+			t.Fatal("a DHCP LAN interface's device must stay read-only: it carries the management path")
+		}
+	}
 }
 
 func TestSettingsFieldValidators(t *testing.T) {
