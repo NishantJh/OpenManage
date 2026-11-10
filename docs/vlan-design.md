@@ -120,6 +120,7 @@ Plain words first. Each new network gets its own firewall zone, and each rule be
 | DNS to router (port 53) | Names like `example.com` can be looked up | Allowed |
 | DHCP to router (ports 67-68) | Devices can get an address | Allowed |
 | Time to router (NTP, port 123) | Clocks stay right (TLS needs this) | Allowed |
+| Your own DNS/NTP/DHCP servers | The same services on a machine you run, including several DNS servers on one host and non-53 ports | Optional list; router stays the default |
 | Everything else to router | Any other port on the router | Blocked by default; Ask |
 | IPv6 | Off in v1: the router sends no IPv6 address on these networks, so devices use IPv4 only | Off; Ask to turn on later |
 | mDNS (device finding for casting and printing) | Off by default; V9 adds an opt-in reflector | Off |
@@ -148,6 +149,8 @@ The wizard asks for the Home Assistant address. It never opens the whole LAN.
 **Wired ports on a new network:** client isolation is Wi-Fi only. Wired devices on the Guest VLAN can reach each other unless the switch isolates ports. V2's switch checklist says so. Do not promise isolation on wired ports.
 
 **What the wizard asks:** Guest is fixed to Internet only, with no LAN path either way. IoT shows Internet, Home Assistant/target pinholes and "the LAN may reach it" as separate choices (all on by default). Cameras show Internet (off by default), Home Assistant/tracker pinholes and NVR targets (off until chosen), while the LAN reaches cameras by default. Custom starts with all three off and only the locked rows.
+
+**Router or your own servers:** the router is only the default DNS, DHCP and NTP server. The plan accepts lists of `address` or `address:port` targets, so two resolvers on one machine (local DNS on one port, upstream DNS on another) both work. A non-53 DNS port cannot be advertised through DHCP option 6; clients must be configured to use it, or the router's dnsmasq can forward to it (a later dnsmasq slice). An external DHCP server outside the new VLAN's subnet needs a DHCP relay on the router; OpenManage shows a warning and does not configure the relay yet. Split DNS (which domain goes to which resolver) is resolver policy, not a firewall rule.
 
 **Custom** starts with only the locked rows and the router DNS, DHCP and NTP rows. Every other row is the user's choice, shown with its plain sentence. No default blocks anything the user did not pick.
 

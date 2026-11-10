@@ -58,9 +58,19 @@ type vlanPlanRequest struct {
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
 	// Firewall pinhole targets, as in docs/vlan-design.md "Firewall rules per preset".
-	HomeAssistantIP string `json:"home_assistant_ip,omitempty"`
-	NVRIP           string `json:"nvr_ip,omitempty"`
-	NVRPorts        string `json:"nvr_ports,omitempty"`
+	HomeAssistantIP string              `json:"home_assistant_ip,omitempty"`
+	NVRIP           string              `json:"nvr_ip,omitempty"`
+	NVRPorts        string              `json:"nvr_ports,omitempty"`
+	DNSServers      []vlanServiceTarget `json:"dns_servers,omitempty"`
+	NTPServers      []vlanServiceTarget `json:"ntp_servers,omitempty"`
+	DHCPServers     []vlanServiceTarget `json:"dhcp_servers,omitempty"`
+}
+
+// vlanServiceTarget is a user-run DNS, NTP or DHCP server. Port 0 means the protocol
+// default (53, 123 or 67). The router stays the default when the list is empty.
+type vlanServiceTarget struct {
+	Address string `json:"address"`
+	Port    int    `json:"port,omitempty"`
 }
 
 type vlanPlanFinding struct {
@@ -190,6 +200,18 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 		return vlanPlan{}, msg
 	}
 	nvrPorts, msg := parseVLANPortList(req.NVRPorts)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
+	dnsServers, msg := normalizeVLANServiceTargets(req.DNSServers, 53)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
+	ntpServers, msg := normalizeVLANServiceTargets(req.NTPServers, 123)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
+	dhcpServers, msg := normalizeVLANServiceTargets(req.DHCPServers, 67)
 	if msg != "" {
 		return vlanPlan{}, msg
 	}
@@ -466,7 +488,15 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 
 	// Build each device's change set.
-	routerPlan, ok := planRouterVLAN(router, preset, name, id, subnet, tagged[router.ID], routerOnly, haIP, nvrIP, nvrPorts, &plan.Findings)
+	fwOpts := vlanFirewallOptions{HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts, DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: firstHost(subnet)}
+	if len(dhcpServers) > 0 {
+		for _, t := range dhcpServers {
+			if ip := net.ParseIP(t.Address); ip != nil && !subnet.Contains(ip) {
+				add("note", "dhcp_relay", "", "", "DHCP server "+t.Address+" is outside this VLAN's subnet; configure a DHCP relay on the router. OpenManage does not configure relays yet.")
+			}
+		}
+	}
+	routerPlan, ok := planRouterVLAN(router, preset, name, id, subnet, tagged[router.ID], routerOnly, fwOpts, &plan.Findings)
 	if !ok {
 		plan.Devices = append(plan.Devices, routerPlan)
 		return plan, ""
@@ -606,6 +636,39 @@ func parseVLANAddress(raw string) (string, string) {
 	return ip.To4().String(), ""
 }
 
+// normalizeVLANServiceTargets validates up to eight user-run service servers and fills
+// their default port. Duplicates are removed. The list may be empty (router default).
+func normalizeVLANServiceTargets(in []vlanServiceTarget, defaultPort int) ([]vlanServiceTarget, string) {
+	if len(in) == 0 {
+		return nil, ""
+	}
+	if len(in) > 8 {
+		return nil, "a service may have at most eight servers"
+	}
+	seen := map[string]bool{}
+	out := make([]vlanServiceTarget, 0, len(in))
+	for _, t := range in {
+		ip, msg := parseVLANAddress(t.Address)
+		if msg != "" {
+			return nil, "service server addresses must be private IPv4 addresses"
+		}
+		port := t.Port
+		if port == 0 {
+			port = defaultPort
+		}
+		if port < 1 || port > 65535 {
+			return nil, "service server ports must be between 1 and 65535"
+		}
+		key := ip + ":" + strconv.Itoa(port)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, vlanServiceTarget{Address: ip, Port: port})
+	}
+	return out, ""
+}
+
 // parseVLANPortList reads an optional comma or space separated port list, defaulting to
 // RTSP 554 for the cameras NVR pinhole.
 func parseVLANPortList(raw string) ([]int, string) {
@@ -677,7 +740,19 @@ func containsToken(values []string, want string) bool {
 
 // planRouterVLAN adds the VLAN bridge, interface, DHCP pool and firewall zone. In the
 // router-only case it creates a separate bridge instead, because no port needs tagging.
-func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, haIP, nvrIP string, nvrPorts []int, findings *[]vlanPlanFinding) (vlanPlanDevice, bool) {
+// vlanFirewallOptions carries the user's pinhole and service-server choices into the
+// firewall plan. Empty lists keep the router defaults.
+type vlanFirewallOptions struct {
+	HAIP     string
+	NVRIP    string
+	NVRPorts []int
+	DNS      []vlanServiceTarget
+	NTP      []vlanServiceTarget
+	DHCP     []vlanServiceTarget
+	Gateway  string
+}
+
+func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, opts vlanFirewallOptions, findings *[]vlanPlanFinding) (vlanPlanDevice, bool) {
 	d := vlanPlanDevice{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []configChange{}}
 	after := cloneUCI(router.Cfg)
 	before := router.Cfg
@@ -740,7 +815,7 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	})
 	d.Summary = append(d.Summary, fmt.Sprintf("Add DHCP pool for %s (start +%d, %d addresses).", name, start, limit))
 
-	planFirewall(after, router.Firewall, p, name, haIP, nvrIP, nvrPorts, &d)
+	planFirewall(after, router.Firewall, p, name, opts, &d)
 
 	d.Changes = diffUCI(before, after)
 	if len(d.Changes) == 0 {
@@ -875,7 +950,7 @@ func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, f
 
 // planFirewall adds or reuses the zone, forwardings and the small set of service rules
 // the preset needs. Existing rules and forwardings are never modified.
-func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name, haIP, nvrIP string, nvrPorts []int, d *vlanPlanDevice) {
+func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, opts vlanFirewallOptions, d *vlanPlanDevice) {
 	zone := zoneForNetwork(fw, name)
 	reuse := ""
 	if zone != nil {
@@ -902,23 +977,39 @@ func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name, haIP, nv
 		"Allow DNS from the router.")
 	addRule(after, name+"_ntp", map[string]string{"src": name, "proto": "udp", "dest_port": "123", "target": "ACCEPT"}, d,
 		"Allow NTP from the router.")
+	addVLANServiceRules(after, name, "dns", opts.DNS, opts.Gateway, "tcp udp", d)
+	addVLANServiceRules(after, name, "ntp", opts.NTP, opts.Gateway, "udp", d)
+	addVLANServiceRules(after, name, "dhcp", opts.DHCP, opts.Gateway, "udp", d)
 	if p.LANReach {
 		// Never open the whole LAN: only the Home Assistant address, on the three ports
 		// from the design's "Firewall rules per preset" table.
-		if haIP != "" {
+		if opts.HAIP != "" {
 			for _, pin := range []struct{ name, port string }{{"mqtt", "1883"}, {"esphome", "6053"}, {"home_assistant", "8123"}} {
 				addRule(after, name+"_ha_"+pin.name, map[string]string{
-					"src": name, "dest_ip": haIP, "proto": "tcp", "dest_port": pin.port, "target": "ACCEPT",
-				}, d, fmt.Sprintf("Allow %s to Home Assistant at %s (port %s).", pin.name, haIP, pin.port))
+					"src": name, "dest_ip": opts.HAIP, "proto": "tcp", "dest_port": pin.port, "target": "ACCEPT",
+				}, d, fmt.Sprintf("Allow %s to Home Assistant at %s (port %s).", pin.name, opts.HAIP, pin.port))
 			}
 		}
 	}
-	if p.Key == "cameras" && nvrIP != "" {
-		for _, port := range nvrPorts {
+	if p.Key == "cameras" && opts.NVRIP != "" {
+		for _, port := range opts.NVRPorts {
 			addRule(after, name+"_nvr_"+strconv.Itoa(port), map[string]string{
-				"src": name, "dest_ip": nvrIP, "proto": "tcp", "dest_port": strconv.Itoa(port), "target": "ACCEPT",
-			}, d, fmt.Sprintf("Allow cameras to the NVR at %s (port %d).", nvrIP, port))
+				"src": name, "dest_ip": opts.NVRIP, "proto": "tcp", "dest_port": strconv.Itoa(port), "target": "ACCEPT",
+			}, d, fmt.Sprintf("Allow cameras to the NVR at %s (port %d).", opts.NVRIP, port))
 		}
+	}
+}
+
+// addVLANServiceRules allows one user-run service server (DNS, NTP or DHCP) on its
+// address and port. The router's own rule already covers the gateway, so it is skipped.
+func addVLANServiceRules(after uciConfig, name, kind string, targets []vlanServiceTarget, gateway, proto string, d *vlanPlanDevice) {
+	for i, t := range targets {
+		if t.Address == gateway {
+			continue
+		}
+		addRule(after, name+"_"+kind+"_"+strconv.Itoa(i), map[string]string{
+			"src": name, "dest_ip": t.Address, "proto": proto, "dest_port": strconv.Itoa(t.Port), "target": "ACCEPT",
+		}, d, fmt.Sprintf("Allow %s to %s at %s:%d.", kind, name, t.Address, t.Port))
 	}
 }
 

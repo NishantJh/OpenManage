@@ -18,6 +18,18 @@ function findingIcon(f: NetworkPlanFinding) {
   return <Info size={15} />;
 }
 
+// "192.168.1.53, 192.168.1.53:5353" -> [{address, port?}]. The server validates again.
+function serviceTargets(text: string) {
+  return text.split(",").map(s => s.trim()).filter(Boolean).map(s => {
+    const i = s.lastIndexOf(":");
+    if (i > 0) {
+      const port = Number(s.slice(i + 1));
+      if (Number.isInteger(port)) return { address: s.slice(0, i).trim(), port };
+    }
+    return { address: s };
+  });
+}
+
 // VLAN plan, phase V2 (pillar 8). Read-only: reads every device and shows the exact
 // UCI changes, blockers and the switch checklist. Nothing is applied or stored.
 export default function NetworkPlan({ role }: { role: Role }) {
@@ -32,6 +44,9 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [homeAssistantIP, setHomeAssistantIP] = useState("");
   const [nvrIP, setNVRIP] = useState("");
   const [nvrPorts, setNVRPorts] = useState("");
+  const [dnsServers, setDNSServers] = useState("");
+  const [ntpServers, setNTPServers] = useState("");
+  const [dhcpServers, setDHCPServers] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -99,6 +114,9 @@ export default function NetworkPlan({ role }: { role: Role }) {
     if (homeAssistantIP.trim()) body.home_assistant_ip = homeAssistantIP.trim();
     if (nvrIP.trim()) body.nvr_ip = nvrIP.trim();
     if (nvrPorts.trim()) body.nvr_ports = nvrPorts.trim();
+    if (serviceTargets(dnsServers).length) body.dns_servers = serviceTargets(dnsServers);
+    if (serviceTargets(ntpServers).length) body.ntp_servers = serviceTargets(ntpServers);
+    if (serviceTargets(dhcpServers).length) body.dhcp_servers = serviceTargets(dhcpServers);
     if (preset !== "guest") {
       body.internet = internet;
       body.lan_reach = lanReach;
@@ -296,6 +314,18 @@ export default function NetworkPlan({ role }: { role: Role }) {
             <input value={nvrPorts} placeholder="554" onChange={e => setNVRPorts(e.target.value)} />
           </label>
         </div>}
+        <div className="network-plan-fields">
+          <label>DNS servers <span className="muted">(optional; router is default)</span>
+            <input value={dnsServers} placeholder="192.168.1.53, 192.168.1.53:5353" onChange={e => setDNSServers(e.target.value)} />
+          </label>
+          <label>NTP servers <span className="muted">(optional; router is default)</span>
+            <input value={ntpServers} placeholder="192.168.1.53" onChange={e => setNTPServers(e.target.value)} />
+          </label>
+          <label>DHCP servers <span className="muted">(optional; router is default)</span>
+            <input value={dhcpServers} placeholder="192.168.1.54" onChange={e => setDHCPServers(e.target.value)} />
+          </label>
+        </div>
+        <p className="muted">Add servers as <code>address</code> or <code>address:port</code>, comma separated. A non-53 DNS port is only reachable by clients configured to use it; DHCP option 6 cannot carry a port. A DHCP server outside this VLAN needs a relay on the router.</p>
         {preset !== "guest" && <div className="network-plan-checks">
           <label><input type="checkbox" checked={internet} onChange={e => setInternet(e.target.checked)} /> Internet access</label>
           <label><input type="checkbox" checked={lanReach} onChange={e => setLANReach(e.target.checked)} /> This network may reach Home Assistant / chosen targets (pinholes only)</label>
