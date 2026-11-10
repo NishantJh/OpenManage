@@ -199,6 +199,25 @@ func TestRoomStaysSkipHiddenClients(t *testing.T) {
 	}
 }
 
+// A pin is the map's fallback for a device that is not connected. While a device is connected,
+// its stay must follow the dot: calibration, a name guess or its access point, never the pin.
+func TestRoomStaysIgnorePinWhileConnected(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	putTestLayout(t, a, ids)
+	ctx := context.Background()
+	p := phone(7)
+	t0 := time.Now().Truncate(time.Second)
+	tickStays(t, a, true, ids["AP1"], p, t0)
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_clients SET pinned_room_id='bed'`); err != nil {
+		t.Fatal(err)
+	}
+	tickStays(t, a, true, ids["AP1"], p, t0.Add(time.Minute))
+	st := storedStays(t, a)
+	if len(st) != 1 || st[0].Room != "hall" || st[0].Ended != nil {
+		t.Fatalf("a connected device follows its access point, not the pin: %+v", st)
+	}
+}
+
 // Without floor plan rooms nothing is recorded, and a plan edit that removes the room closes it.
 func TestRoomStaysNeedRoomsOnThePlan(t *testing.T) {
 	a, ids := newWifiTestApp(t)
