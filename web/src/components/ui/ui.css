@@ -247,7 +247,7 @@
 .guest-wifi-qr .roaming-network{display:grid;gap:10px;margin:12px 18px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .guest-wifi-qr .roaming-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .guest-wifi-qr .roaming-head small{color:var(--muted);font-size:var(--fs-label)}
-.guest-wifi-qr .roaming-network .notice,.guest-wifi-qr .roaming-network .error{margin:0}
+.guest-wifi-qr .roaming-network .notice,.guest-wifi-qr .roaming-network .error{margin:8px 14px}
 .guest-wifi-qr img{max-width:100%;height:auto;border-radius:12px;background:#fff;padding:8px}
 
 .guest-pass-preview{margin:16px 18px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}

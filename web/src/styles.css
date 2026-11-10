@@ -39,7 +39,7 @@
 .enroll-error{margin:0 0 15px;align-items:flex-start}.enroll-error p{margin:4px 0 0;line-height:1.5;font-size:10px;color:var(--orange-10)}.row-action:disabled{cursor:not-allowed}.row-action:disabled:hover{background:transparent;color:var(--gray-73)}
 .config-modal{width:min(860px,100%)}
 .config-modal .table-card{margin-bottom:12px}
-.config-modal .notice,.config-modal .error{margin:0 0 14px}
+.config-modal .notice,.config-modal .error{margin:10px 14px}
 .config-changes p{font-size:11px;color:var(--gray-118)}
 .config-value{font-family:ui-monospace,monospace;font-size:10px;white-space:pre-wrap;word-break:break-all;max-width:240px}
 tr.selected td{background:var(--gray-23)}
@@ -241,7 +241,7 @@ tr.selected td{background:var(--gray-23)}
 .rollout-plan-summary{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:10px;color:var(--gray-96);font-size:9px}
 .rollout-plan-summary code{font-size:9px;color:var(--gray-129)}
 .rollout-member>.snapshot-controls{margin-top:10px}
-.rollout-member>.error,.rollout-member>.warning{margin:9px 0 0}
+.rollout-member>.error,.rollout-member>.warning{margin:9px 14px 0}
 .rollout-member .upgrade-job{margin-top:13px;padding-top:12px;border-top:1px dashed var(--gray-66)}
 .rollout-member .upgrade-job>.section-head{margin-bottom:8px}
 .rollout-member .upgrade-job>.section-head h2{font-size:12px}
@@ -397,7 +397,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .roaming-details summary{cursor:pointer;color:var(--gray-96);font-size:12px;margin-top:6px}
 .wifi-roaming .roaming-network{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
 .wifi-roaming .roaming-head{display:flex;align-items:center;gap:12px}
-.wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error{margin:0}
+.wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error{margin:8px 14px}
 
 .ipam-source{display:inline-block;margin:0 4px 2px 0;padding:3px 6px;border-radius:5px;background:var(--gray-40);color:var(--violet-16);font-size:10px;white-space:nowrap}
 .ipam .search{width:240px}.ipam td code{white-space:nowrap}
@@ -409,7 +409,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .chat-guide{border:1px solid var(--gray-65);border-radius:8px;padding:10px 13px;margin-bottom:15px;background:var(--gray-05);font-size:11px;color:var(--gray-124)}.chat-guide summary{cursor:pointer;font-weight:600}.chat-guide ol{padding-left:18px;line-height:1.6}.chat-guide a{color:var(--violet-11)}.chat-found{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 15px}
 .wifi-advisor .advisor-item{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
 .wifi-advisor .advisor-item p{margin:0}
-.wifi-advisor .advisor-item .notice{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wifi-advisor .advisor-item .notice{margin:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .wifi-advisor .roaming-details small{display:block;margin-top:4px}
 .activity-pill{position:fixed;right:18px;bottom:18px;z-index:5;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--gray-65);background:var(--gray-17);color:var(--gray-122);border-radius:20px;padding:8px 13px;font-size:12px}.activity-pill:hover{background:var(--gray-37);color:var(--white)}.activity-pill i{width:7px;height:7px;border-radius:50%;background:var(--orange-07)}
 .activity-window{position:fixed;right:18px;bottom:18px;z-index:5;width:min(420px,calc(100vw - 36px));height:min(320px,50vh);display:flex;flex-direction:column;border:1px solid var(--gray-69);border-radius:12px;background:var(--gray-07);box-shadow:0 12px 40px var(--black-a0600)}
@@ -506,7 +506,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wifi-page{display:grid;gap:18px;align-items:start}
 .wifi-page .audit-section{margin-top:0}
 .wifi-page .tools,.wifi-page .roaming-head{flex-wrap:wrap}
-.wifi-page .notice,.wifi-page .error{margin:0 0 12px}
+.wifi-page .notice,.wifi-page .error{margin:10px 14px}
 .wifi-page .wifi-advisor .advisor-item .notice{flex-wrap:wrap}
 .spin{animation:om-spin 1s linear infinite}
 @keyframes om-spin{to{transform:rotate(360deg)}}
@@ -574,7 +574,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .applied-fix b{color:var(--text)}
 .applied-fix small{color:var(--muted)}
 .applied-fix>button{margin-left:auto}
-.applied-fix .notice{margin:6px 0;width:100%}
+.applied-fix .notice{margin:6px 10px;width:auto}
 .applied-fix .notice ul{margin:6px 0}
 .wiring-note{grid-column:1 / -1;padding:8px 10px;border:1px dashed var(--line);border-radius:var(--r-ctl);color:var(--muted);font-size:12px;line-height:1.5}
 .advisor-all{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0;padding:12px 14px;border:1px solid var(--primary-a0160);border-radius:var(--r-ctl);background:var(--primary-soft)}
@@ -590,7 +590,11 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .advisor-results li.failed b{color:var(--bad)}
 .advisor-results li.failed svg{color:var(--bad)}
 .advisor-results li.applied svg{color:var(--ok)}
-/* Child info bubbles stay inset from the card edge and use a stronger tint. */
-.notice{background:var(--primary-a0100);border-color:var(--primary-a0250);color:var(--text-2)}
-.table-card > .notice,.table-card > .error,.audit-section > .notice,.audit-section > .error{margin-left:14px;margin-right:14px}
-.applied-fix{margin-left:14px;margin-right:14px}
+/* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
+   The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
+   their own colours. */
+.notice{margin-left:14px;margin-right:14px;background:var(--primary-a0160);border-color:var(--primary-a0250);color:var(--text-2)}
+.error{margin-left:14px;margin-right:14px}
+.content > .notice,.content > .error{margin-left:0;margin-right:0}
+:root:not([data-theme="dark"]) .notice{background:rgba(59,91,253,.12);border-color:rgba(59,91,253,.32);color:#25324a}
+[data-theme="dark"] .notice{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.36);color:#d7e2ee}
