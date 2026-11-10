@@ -38,6 +38,9 @@ const (
 	vlanPathAPIP         = "169.254.255.2"
 	vlanPathNetmask      = "255.255.255.252"
 	vlanPathStaleAfter   = 2 * time.Minute
+	// The ping may run until this long after the router apply; the rollback timer is 60 seconds.
+	vlanPathPingWindow = 40 * time.Second
+	vlanPathPingGap    = 3 * time.Second
 )
 
 type vlanPathTest struct {
@@ -579,6 +582,7 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 	if msg != "" {
 		return "failed", msg, ""
 	}
+	routerApplied := time.Now()
 	apHandle, msg := a.applyVLANPathDevice(ctx, plan.AP, plan.VLANID, userID)
 	if msg != "" {
 		routerCleanup := rollbackVLANPathDevice(routerHandle)
@@ -587,21 +591,37 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 		}
 		return "failed", msg, "verified"
 	}
-	pinged := false
-	for attempt := 0; attempt < 2 && !pinged; attempt++ {
-		if target, err := a.loadDeviceTarget(ctx, plan.Router.DeviceID); err == nil {
-			if session, err := openDeviceSession(ctx, target, changeStepTimeout); err == nil {
-				res := session.runReadInput(vlanPathPingOperation, map[string]string{"address": plan.AP.IP})
-				session.Close()
-				if res.Status == "ok" {
-					pinged = true
-					break
-				}
-			}
+	// Applying is asynchronous on the device: netifd and the Wi-Fi driver can take 20 seconds
+	// or more to rebuild the bridge. Keep pinging until shortly before the router's 60 second
+	// rollback timer ends instead of giving up after two quick attempts.
+	pinged, lastPing := false, ""
+	deadline := routerApplied.Add(vlanPathPingWindow)
+	for first := true; !pinged && ctx.Err() == nil && (first || time.Now().Before(deadline)); first = false {
+		if !first {
+			time.Sleep(vlanPathPingGap)
 		}
-		if attempt == 0 {
-			time.Sleep(time.Second)
+		target, err := a.loadDeviceTarget(ctx, plan.Router.DeviceID)
+		if err != nil {
+			lastPing = "could not load the router credential"
+			continue
 		}
+		session, err := openDeviceSession(ctx, target, changeStepTimeout)
+		if err != nil {
+			lastPing = "router SSH not reachable yet"
+			continue
+		}
+		res := session.runReadInput(vlanPathPingOperation, map[string]string{"address": plan.AP.IP})
+		session.Close()
+		if res.Status == "ok" {
+			pinged = true
+		} else {
+			lastPing = firstNonEmpty(res.Error, "ping failed") + ": " + truncate(res.Output, 200)
+		}
+	}
+	// Read the evidence while the temporary configuration still exists.
+	evidence := ""
+	if !pinged {
+		evidence = a.vlanPathEvidence(ctx, plan, lastPing)
 	}
 	apOK := rollbackVLANPathDevice(apHandle)
 	routerOK := rollbackVLANPathDevice(routerHandle)
@@ -612,7 +632,7 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 		cleanup = "timer"
 	}
 	if !pinged {
-		return "failed", fmt.Sprintf("no traffic over VLAN %d; check the switch ports and run again", plan.VLANID), cleanup
+		return "failed", fmt.Sprintf("no traffic over VLAN %d; check the switch ports and run again\n%s", plan.VLANID, evidence), cleanup
 	}
 	detail = fmt.Sprintf("VLAN %d works between %s and %s; the temporary configuration was removed", plan.VLANID, plan.Router.Name, plan.AP.Name)
 	if cleanup == "timer" {
@@ -750,3 +770,49 @@ func (a *app) vlanPathClean(ctx context.Context, plan vlanPathPlan) bool {
 var vlanPathPingOperation = withTimeout(15*time.Second, readOperation("vlan_path_ping", "Ping over the test VLAN",
 	`read -r p && a=$(printf '%s' "$p" | jsonfilter -e '@.address' 2>/dev/null) && `+
 		`case "$a" in 169.254.255.*) ping -c 3 -W 2 "$a" ;; *) exit 2 ;; esac`))
+
+// vlanPathEvidenceOperation reads the kernel state that explains a failed path test, using
+// only sysfs and /proc so it needs no extra package. `bridge vlan show` is added when the
+// ip-bridge package is installed. Read-only; names are validated before use.
+var vlanPathEvidenceOperation = withTimeout(15*time.Second, readOperation("vlan_path_evidence", "Read VLAN path test state",
+	`read -r p; `+
+		`b=$(printf '%s' "$p" | jsonfilter -e '@.bridge'); v=$(printf '%s' "$p" | jsonfilter -e '@.vlan'); q=$(printf '%s' "$p" | jsonfilter -e '@.port'); `+
+		`case "$b$v$q" in ""|*[!A-Za-z0-9_.-]*) exit 2 ;; esac; `+
+		`g() { cat "$1" 2>/dev/null || echo n/a; }; i="$b.$v"; `+
+		`echo "vlan_filtering=$(g /sys/class/net/$b/bridge/vlan_filtering) default_pvid=$(g /sys/class/net/$b/bridge/default_pvid)"; `+
+		`echo "$i operstate=$(g /sys/class/net/$i/operstate) 8021q=$([ -e /proc/net/vlan/$i ] && echo yes || echo no)"; `+
+		`for n in "$i" "$q"; do echo "$n rx_packets=$(g /sys/class/net/$n/statistics/rx_packets) tx_packets=$(g /sys/class/net/$n/statistics/tx_packets)"; done; `+
+		`grep '^169\.254\.255\.' /proc/net/arp; `+
+		`if command -v bridge >/dev/null 2>&1; then bridge vlan show; else echo "bridge vlan: not available (install ip-bridge)"; fi`))
+
+// vlanPathEvidence collects the failure evidence from both devices, best effort.
+func (a *app) vlanPathEvidence(ctx context.Context, plan vlanPathPlan, lastPing string) string {
+	var out strings.Builder
+	out.WriteString("last ping: " + lastPing + "\n")
+	for _, d := range []vlanPathDevicePlan{plan.Router, plan.AP} {
+		fmt.Fprintf(&out, "--- %s (bridge %s, port %s) ---\n", d.Name, d.Bridge, d.Port)
+		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		target, err := a.loadDeviceTarget(cctx, d.DeviceID)
+		if err != nil {
+			out.WriteString("evidence unavailable: credential\n")
+			cancel()
+			continue
+		}
+		session, err := openDeviceSession(cctx, target, changeStepTimeout)
+		if err != nil {
+			out.WriteString("evidence unavailable: SSH\n")
+			cancel()
+			continue
+		}
+		res := session.runReadInput(vlanPathEvidenceOperation, map[string]string{
+			"bridge": d.Bridge, "vlan": strconv.Itoa(plan.VLANID), "port": d.Port})
+		session.Close()
+		cancel()
+		if res.Status != "ok" {
+			out.WriteString("evidence unavailable: " + firstNonEmpty(res.Error, "read failed") + "\n")
+			continue
+		}
+		out.WriteString(truncate(res.Output, 1200) + "\n")
+	}
+	return truncate(out.String(), 4000)
+}
