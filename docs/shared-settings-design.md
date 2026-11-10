@@ -1,6 +1,6 @@
 # Shared settings and fleet preview: design (pillar 7)
 
-Plan Section 14 (central settings). Status: approved 2026-11-05. S1 built 2026-11-05 (run table `shared_settings_runs`, entries reuse the roaming entry shape with an `items` list; one active apply at a time; undo only for the newest run still in effect). S2 built 2026-11-10: read-only drift from each device's latest snapshot, Adopt writes a device-scoped profile entry, Revert starts a preview limited to one device through the normal apply path. S3 built 2026-11-10: 802.11w, country code and channel width keyed by SSID plus band, mapped to each device's own wifi-iface or radio sections, with a reconnect acknowledgement at apply. Moving R1 onto this path remains.
+Plan Section 14 (central settings). Status: approved 2026-11-05. S1 built 2026-11-05 (run table `shared_settings_runs`, entries reuse the roaming entry shape with an `items` list; one active apply at a time; undo only for the newest run still in effect). S2 built 2026-11-10: read-only drift from each device's latest snapshot, Adopt writes a device-scoped profile entry, Revert starts a preview limited to one device through the normal apply path. S3 built 2026-11-10: 802.11w, country code, channel width and roaming helpers keyed by SSID plus band, mapped to each device's own wifi-iface or radio sections, with a reconnect acknowledgement at apply. The dedicated R1 panel remains for package-aware previews and its run history.
 
 ## Goal
 

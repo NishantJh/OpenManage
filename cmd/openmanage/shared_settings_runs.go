@@ -308,6 +308,10 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 		a.failSharedRun(runID, userID, "no enrolled devices to preview")
 		return
 	}
+	for i := range devices {
+		info, _, _ := a.roamingInventoryInfo(ctx, devices[i].ID)
+		devices[i].Variant = info.Variant
+	}
 	if deviceID != "" {
 		filtered := devices[:0]
 		for _, d := range devices {
