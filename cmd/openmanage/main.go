@@ -63,6 +63,8 @@ type app struct {
 	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
 	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
 	autoRuns autoRunTracker
+	// staleRuns does the same for the stale-reservation rule.
+	staleRuns autoRunTracker
 	// planAutoRuns keeps one address-plan Auto evaluation per router in flight (phase I5).
 	planAutoRuns autoRunTracker
 	// guestPassLocks serialises guest key file changes per device (phase E3c).
@@ -340,6 +342,8 @@ func main() {
 	mux.HandleFunc("DELETE /api/ipam/plan/auto-changes/{id}", a.forgetPlanAutoChange)
 	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
+	mux.HandleFunc("GET /api/ipam/stale-rules", a.listStaleRules)
+	mux.HandleFunc("PUT /api/devices/{id}/ipam-stale-rule", a.putStaleRule)
 	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
 	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
 	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)

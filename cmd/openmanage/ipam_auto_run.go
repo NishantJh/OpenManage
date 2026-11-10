@@ -246,7 +246,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	}
 	// Waiting items whose condition cleared (the lease expired, the device went away, someone
 	// fixed it by hand) are dropped; settled items stay as history.
-	rows, err := a.db.Query(ctx, `SELECT id FROM ipam_auto_changes WHERE device_id=$1 AND status IN ('confirming','waiting')`, deviceID)
+	rows, err := a.db.Query(ctx, `SELECT id FROM ipam_auto_changes WHERE device_id=$1 AND rule IN ('reservation','pool_exclusion') AND status IN ('confirming','waiting')`, deviceID)
 	if err != nil {
 		return
 	}

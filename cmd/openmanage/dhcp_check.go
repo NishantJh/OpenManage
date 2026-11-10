@@ -76,6 +76,29 @@ func removeFix(r ipamReservation, label string) dhcpCheckFix {
 	return dhcpCheckFix{Label: label, Op: reservationOpRemove, Section: r.Section}
 }
 
+// reservationUnseen reports whether none of the reservation's devices has been seen for days
+// days. A device with no record counts as unseen only once tracking itself is that old.
+func reservationUnseen(r ipamReservation, key []byte, seen map[string]time.Time, live map[string]bool, trackedAt *time.Time, days int, now time.Time) bool {
+	if days <= 0 || trackedAt == nil || len(r.MACs) == 0 {
+		return false
+	}
+	limit := now.Add(-time.Duration(days) * 24 * time.Hour)
+	trackedLong := !trackedAt.After(limit)
+	for _, m := range r.MACs {
+		if live[m] {
+			return false
+		}
+		if t, ok := seen[macSeenKey(key, m)]; ok {
+			if t.After(limit) {
+				return false
+			}
+		} else if !trackedLong {
+			return false // no record, and tracking is too young to know
+		}
+	}
+	return true
+}
+
 func lastOctetName(name, ip string) string {
 	i := strings.LastIndex(ip, ".")
 	cand := name + "-" + ip[i+1:]
@@ -209,34 +232,14 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 	// listed last.
 	staleCards := []dhcpCheckCard{}
 	if in.StaleDays > 0 && in.TrackedAt != nil {
-		limit := in.Now.Add(-time.Duration(in.StaleDays) * 24 * time.Hour)
-		trackedLong := !in.TrackedAt.After(limit)
 		for _, r := range res {
-			if flagged[r.Section] || len(r.MACs) == 0 {
+			if flagged[r.Section] || !reservationUnseen(r, in.Key, in.Seen, in.Live, in.TrackedAt, in.StaleDays, in.Now) {
 				continue
 			}
-			stale := true
-			for _, m := range r.MACs {
-				if in.Live[m] {
-					stale = false
-					break
-				}
-				if t, ok := in.Seen[macSeenKey(in.Key, m)]; ok {
-					if t.After(limit) {
-						stale = false
-						break
-					}
-				} else if !trackedLong {
-					stale = false // no record, and tracking is too young to know
-					break
-				}
-			}
-			if stale {
-				staleCards = append(staleCards, dhcpCheckCard{Kind: checkStale, IP: r.IP, Title: resLabel(r) + " has not been seen for " + strconv.Itoa(in.StaleDays) + " days",
-					Message: "This device has not been on the network for at least " + strconv.Itoa(in.StaleDays) + " days. If it is gone for good, removing the reservation frees " + r.IP + ". If you still own it, skip.",
-					Fixes:   []dhcpCheckFix{removeFix(r, "Remove it")}})
-				flagged[r.Section] = true
-			}
+			staleCards = append(staleCards, dhcpCheckCard{Kind: checkStale, IP: r.IP, Title: resLabel(r) + " has not been seen for " + strconv.Itoa(in.StaleDays) + " days",
+				Message: "This device has not been on the network for at least " + strconv.Itoa(in.StaleDays) + " days. If it is gone for good, removing the reservation frees " + r.IP + ". If you still own it, skip.",
+				Fixes:   []dhcpCheckFix{removeFix(r, "Remove it")}})
+			flagged[r.Section] = true
 		}
 	}
 

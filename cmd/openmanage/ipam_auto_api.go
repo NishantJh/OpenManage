@@ -224,6 +224,13 @@ func undoPlanFor(st reservationStored, sec reservationSecret) (reservationPlan, 
 		}
 		old := *sec.New
 		return reservationPlan{Op: reservationOpRemove, Section: st.Section, Old: &old}, true
+	case reservationOpRemove:
+		// The stale-reservation rule removed it: put the reservation back as it was.
+		if sec.Old == nil {
+			return reservationPlan{}, false
+		}
+		nu := *sec.Old
+		return reservationPlan{Op: reservationOpAdd, Section: st.Section, New: &nu}, true
 	case reservationOpPool:
 		if st.Pool == nil {
 			return reservationPlan{}, false
@@ -327,13 +334,23 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	digest := ""
+	if plan.Op == reservationOpAdd {
+		// Putting a removed reservation back is an add: it is checked against the live list.
+		d, msg := a.liveHostListDigest(ctx, key, it.DeviceID)
+		if msg != "" {
+			writeError(w, http.StatusBadGateway, msg)
+			return
+		}
+		digest = d
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	if _, ok := a.autoUpdate(ctx, id, []string{autoStatusApplied}, autoStatusUndoing, "undoing", "", "", ""); !ok {
 		writeError(w, http.StatusConflict, "this change is already being undone")
 		return
 	}
 	extra := map[string]any{"automatic": false, "undo_of_auto_item": id}
-	rec, outcome, detail, status, msg := a.execReservationPlan(ctx, key, it.DeviceID, user.ID, plan, "", in.AcknowledgeClientImpact, extra)
+	rec, outcome, detail, status, msg := a.execReservationPlan(ctx, key, it.DeviceID, user.ID, plan, digest, in.AcknowledgeClientImpact, extra)
 	if outcome == "" {
 		// Never started: nothing was staged, so the item stays applied.
 		_, _ = a.autoUpdate(ctx, id, []string{autoStatusUndoing}, autoStatusApplied, it.Detail, "", "", "")
@@ -397,4 +414,23 @@ func (a *app) rearmAutoChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rearmed": true})
+}
+
+// liveHostListDigest reads the router's reservations and returns their digest, which an add
+// plan is checked against when it runs.
+func (a *app) liveHostListDigest(ctx context.Context, key []byte, deviceID string) (string, string) {
+	deps, msg := a.reservationDepsFor(ctx, deviceID, "")
+	if msg != "" {
+		return "", msg
+	}
+	session, err := deps.open()
+	if err != nil {
+		return "", "could not open a verified SSH session to the device"
+	}
+	defer session.Close()
+	hosts, err := readDHCPHosts(session)
+	if err != nil {
+		return "", "could not read the current reservations"
+	}
+	return dhcpHostListDigest(key, hosts), ""
 }
