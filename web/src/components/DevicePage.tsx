@@ -82,7 +82,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    <div className="ui-home-split">
     <Card icon={<Users size={16}/>} tone="green" title="Connected clients" subtitle={clients.length?"Live from the last poll":"Client tracking may be off"} action={<Button size="sm" variant="ghost" onClick={()=>navigate("/configuration")}>Open Wi-Fi</Button>}>
      <DataTable rows={clients} rowKey={c=>c.id} empty={<EmptyState icon={<Users size={20}/>} tone="green" title={device.wifi_absent?"This device has no Wi-Fi radios.":"No connected clients in the last poll."}/>} columns={[
-      {key:"client",label:"Client",render:c=><div><b>{c.name||c.label||"Unnamed device"}</b><small className="muted mono">{c.mac_hint}</small></div>},
+      {key:"client",label:"Client",render:c=><div><b>{c.label||c.name||"Unnamed device"}</b><small className="muted mono">{c.mac_hint}</small></div>},
       {key:"interface",label:"Interface",render:c=>c.interface_label?<div><b>{wifiLabel(c.interface_label)}</b><small className="muted mono">{c.interface||"-"}</small></div>:<span className="mono">{c.interface||"-"}</span>},
       {key:"signal",label:"Signal",render:c=>c.signal_dbm===null?"-":<span className="ui-signal"><BarStrip values={[Math.max(0,Math.min(100,100-(Math.abs(c.signal_dbm)-30)*2))]} tone="green"/><span>{c.signal_dbm} dBm</span></span>},
       {key:"seen",label:"Last seen",render:c=>timeAgo(c.last_seen)},
