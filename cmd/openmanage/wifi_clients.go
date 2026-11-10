@@ -307,6 +307,21 @@ func (c *leaseCache) lookup(mac string) string {
 	return ""
 }
 
+// all returns MAC -> value merged over every device's table.
+func (c *leaseCache) all() map[string]string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := map[string]string{}
+	for _, m := range c.names {
+		for mac, v := range m {
+			if _, ok := out[mac]; !ok && v != "" {
+				out[mac] = v
+			}
+		}
+	}
+	return out
+}
+
 // leaseSection is the part of the operation's output before the first hostapd section.
 func leaseSection(output string) string {
 	return strings.Split("\n"+output, "\n@@ ")[0]

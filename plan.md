@@ -129,7 +129,7 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 Design: [docs/bandwidth-design.md](docs/bandwidth-design.md). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. 30-day hourly rollups, off by default, view-only.
 
-Done: B0 probe on the main router (25.12.6): read WAN from the physical port, not pppoe-wan; nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet).
+Done: B0 probe on the main router (25.12.6): read WAN from the physical port, not pppoe-wan; nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet). IPs shown next to devices on the Usage page (latest router leases/neighbours, in memory).
 
 Open:
 

@@ -36,7 +36,7 @@ export function wanHours(list:UsageInterface[],hours:number,now=Date.now()){
 export function portClients(i:UsageInterface){
  const c=i.clients??[];
  if(c.length===0)return "";
- const shown=c.slice(0,3).map(x=>x.name||x.mac_hint).join(", ");
+ const shown=c.slice(0,3).map(x=>(x.name||x.mac_hint)+(x.ip?" ("+x.ip+")":"")).join(", ");
  return c.length>3?shown+" +"+(c.length-3)+" more":shown;
 }
 
@@ -107,9 +107,9 @@ export default function Usage({role}:{role:Role}){
    {sorted.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ID</th><th>DOWNLOADED</th><th>UPLOADED</th></tr></thead><tbody>
-   {clients?.clients.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td></tr>)}
-   {clients&&clients.clients.length===0&&<tr><td colSpan={4} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>IP</th><th>ID</th><th>DOWNLOADED</th><th>UPLOADED</th></tr></thead><tbody>
+   {clients?.clients.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td></tr>)}
+   {clients&&clients.clients.length===0&&<tr><td colSpan={5} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
  </div>;
 }
