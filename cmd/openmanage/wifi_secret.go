@@ -21,6 +21,10 @@ import (
 
 const wifiSecretPassphraseAlphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
+const wifiSecretBusySQL = `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`
+
+const wifiSecretBusyMessage = "a Wi-Fi passphrase change is running on this device"
+
 type wifiSecretChange struct {
 	ID        int64      `json:"id"`
 	DeviceID  string     `json:"device_id"`
@@ -276,7 +280,7 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
 		detail='interrupted while applying; the device rolled back on its own timer', new_ciphertext=NULL, old_ciphertext=NULL
-		WHERE device_id=$1 AND status='applying' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
+		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
 		deviceID, int(staleApplyAfter.Seconds())); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
@@ -315,7 +319,7 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying' WHERE id=$1`, changeID); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1`, changeID); err != nil {
 		writeError(w, http.StatusConflict, "another passphrase change is in progress on this device")
 		return
 	}

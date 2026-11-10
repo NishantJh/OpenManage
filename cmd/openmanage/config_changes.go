@@ -365,6 +365,13 @@ func (a *app) claimConfigChange(ctx context.Context, deviceID string, changeID i
 	if err == nil && installing {
 		return c, http.StatusConflict, packageInstallBusyMessage
 	}
+	var wifiBusy bool
+	if err == nil {
+		err = tx.QueryRow(ctx, wifiSecretBusySQL, deviceID).Scan(&wifiBusy)
+	}
+	if err == nil && wifiBusy {
+		return c, http.StatusConflict, wifiSecretBusyMessage
+	}
 	if err == nil {
 		err = scanConfigChange(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=$3
 			WHERE id=$1 AND device_id=$2 AND status='previewed' RETURNING `+configChangeColumns, changeID, deviceID, userID), &c)

@@ -334,6 +334,14 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, openUpgradeMessage)
 		return
 	}
+	var wifiBusy bool
+	if err == nil {
+		err = tx.QueryRow(r.Context(), wifiSecretBusySQL, deviceID).Scan(&wifiBusy)
+	}
+	if err == nil && wifiBusy {
+		writeError(w, http.StatusConflict, wifiSecretBusyMessage)
+		return
+	}
 	if err == nil {
 		err = scanDeviceRestore(tx.QueryRow(r.Context(), `INSERT INTO device_restores(device_id,backup_id,status,step,release_mismatch_accepted,created_by)
 			VALUES($1,$2,'running','uploading',$3,$4) RETURNING `+deviceRestoreColumns, deviceID, backupID, in.AcceptRelease, user.ID), &rec)

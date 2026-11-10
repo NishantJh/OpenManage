@@ -496,6 +496,13 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	if err == nil && operating {
 		return batch, nil, http.StatusConflict, packageInstallBusyMessage
 	}
+	var wifiBusy bool
+	if err == nil {
+		err = tx.QueryRow(ctx, wifiSecretBusySQL, deviceID).Scan(&wifiBusy)
+	}
+	if err == nil && wifiBusy {
+		return batch, nil, http.StatusConflict, wifiSecretBusyMessage
+	}
 	if err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}
