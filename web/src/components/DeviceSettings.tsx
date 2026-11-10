@@ -5,6 +5,7 @@ import { apiJSON } from "../api";
 import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSchema, SettingField, SettingsPageSchema } from "../types";
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
+import TemplateCopy from "./TemplateCopy";
 import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 
@@ -173,6 +174,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   {error&&<div className="error">{error}<button className="secondary" onClick={()=>selectDevice(deviceId)}>Retry</button></div>}
   {deviceId&&!error&&selectedDevice&&<div className="settings-device-banner"><Router size={16}/><span><b>{selectedDevice.name}</b> · {selectedDevice.model||"OpenWrt device"} · {selectedDevice.address}</span><span className="read-only-tag"><ShieldCheck size={13}/> {role==="admin"?"ROLLBACK PROTECTED":"READ ONLY"}</span></div>}
   {deviceId&&!error&&loadingSettings&&<div className="health-loading"><RefreshCw size={16}/> Reading device settings…</div>}
+  {role==="admin"&&selectedDevice&&<section className="audit-section"><TemplateCopy device={selectedDevice} devices={devices} onChanged={()=>void refreshSettings()}/></section>}
   {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
   {schema&&<div className="settings-layout">
    <nav className="settings-menu" aria-label="Device settings sections">

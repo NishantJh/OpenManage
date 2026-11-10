@@ -1,6 +1,6 @@
 # Central settings: build design (pillar 7)
 
-Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys, F2 shared Wi-Fi network, F3 passphrase drift and F4 scope explanation built. T remains. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
+Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys, F2 shared Wi-Fi network, F3 passphrase drift, F4 scope explanation and T new device from template built. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
 
 ## Goal
 
@@ -168,6 +168,8 @@ Order: F1, then S4 must be merged before F2, F3 after F2, F4 any time.
 ## Slice T: new device from template
 
 Goal: a fresh OpenWrt device (just flashed or reset) gets the setup of a chosen working device with a few clicks.
+
+Built 2026-11-10 as a first slice: the plan is read on demand from both live devices; applying takes a pinned encrypted backup of the target, runs one ordinary settings batch, then copies each selected Wi-Fi passphrase through the sealed S4 path (read from the source live, never in the plan, audit or change history). Copied: system timezone/zone/NTP, dnsmasq domain and upstream servers, LAN pool values when both devices share a role (an access point only copies "DHCP off"), interface DNS/MTU/peer-DNS/IPv6, radio country, and per-band SSID/encryption/passphrase when each side has exactly one access point on that band. Not copied yet, and listed as skipped in the plan: interface and management addresses, radios/SSIDs beyond one per band, roaming helpers and 802.11w (use S3 instead), and anything that looks secret or is not batch-editable. Undo is the restore of the pinned backup; the UI says so and links the backup ID in the run history. The copy card lives on the device Settings tab.
 
 ### Source and what is copied
 

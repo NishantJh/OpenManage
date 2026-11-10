@@ -76,6 +76,12 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(m&&method==="GET")return [200,[]];
  m=p.match(/^\/api\/devices\/([^/]+)\/wifi-secret\/([0-9]+)\/apply$/);
  if(m&&method==="POST")return [202,{id:Number(m[2]),status:"applying"}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/template\/preview$/);
+ if(m&&method==="POST")return [200,{source_id:body?.source_id||"d1",source_name:"Main router",target_id:m[1],target_name:"Living room AP",settings:[{key:"system.timezone",group:"System",label:"Timezone",before:"UTC",after:"Asia/Kolkata"},{key:"wireless.default_radio0.ssid",group:"Wi-Fi 5 GHz",label:"SSID",before:"OpenWrt",after:"HomeWiFi"}],wifi:[{key:"passphrase:default_radio0",group:"Wi-Fi 5 GHz",label:"Passphrase (5 GHz)",before:"set on OpenWrt",after:"copied from HomeWiFi",band:"5g",source_section:"default_radio1",target_section:"default_radio0",ssid:"HomeWiFi",encryption:"psk2"}],skipped:[{label:"DHCP pool",reason:"The source and target roles differ, so DHCP pools are not copied."}],warnings:["Only curated values are copied.","A pinned encrypted backup of the target is taken before anything is applied."]}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/template$/);
+ if(m&&method==="POST")return [202,{id:1,status:"applying"}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/template\/runs$/);
+ if(m&&method==="GET")return [200,[]];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
  if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
