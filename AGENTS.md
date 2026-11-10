@@ -35,6 +35,12 @@ Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before 
 - Dependency lockfile generation stays isolated (`dependency-lockfiles.yml`, trusted main only, publish job installs nothing).
 - Check post-merge CI for important changes. Workflow details: docs/agent-details.md and docs/ci-runners.md.
 
+## Reviews
+
+- Codex review is no longer the reviewer. When a change needs an independent review, run a read-only review subagent on the exact PR diff (the `general` subagent works). Ask for findings with severity, `file:line`, why it matters and a concrete fix; the reviewer must not edit files.
+- Resolve every blocker and should-fix finding before calling the PR ready. Record the review result in the PR description or completion report. CI remains the automated gate (gofmt, vet, staticcheck, tests, build, smoke); the review is additional.
+- The review covers correctness, safety and rollback, security and secret handling, migration behavior, and test gaps. It does not replace the lab and real-device checks in plan.md.
+
 ## Checks
 
 Frontend `cd web && npm ci && npm run build`; backend `go test ./...`, `go vet ./...`, `staticcheck ./...`; `gofmt -l cmd/openmanage/*.go`; `docker build -t openmanage:local .`. PostgreSQL tests need OPENMANAGE_TEST_DATABASE_URL. Full list: docs/agent-details.md.

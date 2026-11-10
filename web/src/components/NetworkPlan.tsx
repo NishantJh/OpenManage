@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { AlertTriangle, Info, ListChecks, Network, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Info, ListChecks, Network, Play, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { NetworkPlan as Plan, NetworkPlanFinding, Role } from "../types";
-import { Button, Callout, Card, Disclosure, StatusPill } from "./ui";
+import type { NetworkPlan as Plan, NetworkPlanFinding, Role, VlanApplyRun } from "../types";
+import { Button, Callout, Card, DataTable, Disclosure, StatusPill, timeAgo } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 
 const presets = [
@@ -26,27 +26,96 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [name, setName] = useState("");
   const [vlanID, setVLANID] = useState("");
   const [subnet, setSubnet] = useState("");
-  const [internet, setInternet] = useState(true);
+  const [internet, setInternet] = useState(false);
   const [lanReach, setLANReach] = useState(false);
   const [lanReaches, setLANReaches] = useState(false);
+  const [homeAssistantIP, setHomeAssistantIP] = useState("");
+  const [nvrIP, setNVRIP] = useState("");
+  const [nvrPorts, setNVRPorts] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [requestBody, setRequestBody] = useState<Record<string, unknown> | null>(null);
+  const [applyPreview, setApplyPreview] = useState<VlanApplyRun | null>(null);
+  const [applies, setApplies] = useState<VlanApplyRun[]>([]);
+  const [applyAck, setApplyAck] = useState(false);
+  const [undoAck, setUndoAck] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applyNotice, setApplyNotice] = useState("");
+  const poll = useRef<number | null>(null);
+
+  async function loadApplies() {
+    if (!isAdmin) return;
+    try { setApplies(await apiJSON<VlanApplyRun[]>("/api/network/vlan-applies", "GET", undefined, "Could not load applies")); }
+    catch { /* the page still works without history */ }
+  }
+  useEffect(() => { void loadApplies() }, [isAdmin]);
+  useEffect(() => () => { if (poll.current) window.clearInterval(poll.current) }, []);
 
   async function build() {
-    setLoading(true); setError(""); setPlan(null);
+    if (poll.current) { window.clearInterval(poll.current); poll.current = null }
+    setApplying(false);
+    setLoading(true); setError(""); setPlan(null); setApplyPreview(null); setApplyAck(false); setUndoAck(false); setApplyNotice("");
     const body: Record<string, unknown> = { preset };
     if (name.trim()) body.name = name.trim();
     if (vlanID.trim()) body.vlan_id = Number(vlanID.trim());
     if (subnet.trim()) body.subnet = subnet.trim();
+    if (homeAssistantIP.trim()) body.home_assistant_ip = homeAssistantIP.trim();
+    if (nvrIP.trim()) body.nvr_ip = nvrIP.trim();
+    if (nvrPorts.trim()) body.nvr_ports = nvrPorts.trim();
     if (preset === "custom") {
       body.internet = internet;
       body.lan_reach = lanReach;
       body.lan_reaches = lanReaches;
     }
-    try { setPlan(await apiJSON<Plan>("/api/network/vlan-plan", "POST", body, "Could not build the VLAN plan")); }
+    try { setPlan(await apiJSON<Plan>("/api/network/vlan-plan", "POST", body, "Could not build the VLAN plan")); setRequestBody(body); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not build the VLAN plan"); }
     finally { setLoading(false); }
+  }
+
+  async function prepareApply() {
+    if (!requestBody) return;
+    setLoading(true); setError(""); setApplyNotice("");
+    try { setApplyPreview(await apiJSON<VlanApplyRun>("/api/network/vlan-applies/preview", "POST", requestBody, "Could not preview the router apply")); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not preview the router apply"); }
+    finally { setLoading(false) }
+  }
+
+  async function checkApply(id: number) {
+    try {
+      const list = await apiJSON<VlanApplyRun[]>("/api/network/vlan-applies", "GET", undefined, "Could not load applies");
+      setApplies(list);
+      const row = list.find(x => x.id === id);
+      if (!row) return;
+      setApplyPreview(row);
+      if (["applied", "failed", "rolled_back", "undone"].includes(row.status)) {
+        setApplying(false);
+        if (poll.current) { window.clearInterval(poll.current); poll.current = null }
+        setApplyNotice(row.status === "applied" ? "Applied on the router, read back and confirmed." : row.status === "undone" ? "Undone: the previous router configuration was restored." : "Apply finished: " + (row.detail || row.status));
+      }
+    } catch { /* retry */ }
+  }
+
+  async function startApply() {
+    if (!applyPreview || !applyAck) return;
+    setLoading(true); setError(""); setApplyNotice("");
+    try {
+      const started = await apiJSON<VlanApplyRun>(`/api/network/vlan-applies/${applyPreview.id}/apply`, "POST", undefined, "Could not start the apply");
+      setApplyPreview(started); setApplying(true);
+      poll.current = window.setInterval(() => { void checkApply(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start the apply"); }
+    finally { setLoading(false) }
+  }
+
+  async function undoApply() {
+    if (!applyPreview || !undoAck) return;
+    setLoading(true); setError(""); setApplyNotice("");
+    try {
+      const started = await apiJSON<VlanApplyRun>(`/api/network/vlan-applies/${applyPreview.id}/undo`, "POST", undefined, "Could not undo the apply");
+      setApplyPreview(started); setApplying(true);
+      poll.current = window.setInterval(() => { void checkApply(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not undo the apply"); }
+    finally { setLoading(false) }
   }
 
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
@@ -54,6 +123,8 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const blockers = plan?.findings.filter(f => f.severity === "blocker") ?? [];
   const warnings = plan?.findings.filter(f => f.severity === "warning") ?? [];
   const notes = plan?.findings.filter(f => f.severity === "note") ?? [];
+  const routerPlan = plan?.devices.find(d => d.role === "router");
+  const routerBlockers = plan?.findings.filter(f => f.severity === "blocker" && (!f.device_id || f.device_id === routerPlan?.device_id)) ?? [];
   return <div className="network-plan">
     <Card icon={<Network size={18} />} title="What to separate" tone="green"
       subtitle="Pick a preset and let OpenManage work out the VLAN. This only reads the devices.">
@@ -62,7 +133,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
           <select value={preset} onChange={e => {
             const next = e.target.value;
             setPreset(next);
-            if (next === "custom") { setInternet(true); setLANReach(false); setLANReaches(false); }
+            if (next === "custom") { setInternet(false); setLANReach(false); setLANReaches(false); }
           }}>
             {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
           </select>
@@ -79,6 +150,19 @@ export default function NetworkPlan({ role }: { role: Role }) {
             <input value={subnet} placeholder="suggested, e.g. 192.168.20.0/24" onChange={e => setSubnet(e.target.value)} />
           </label>
         </div>
+        {(preset === "iot" || preset === "custom") && <div className="network-plan-fields">
+          <label>Home Assistant address <span className="muted">(optional pinhole target)</span>
+            <input value={homeAssistantIP} placeholder="for example 192.168.1.50" onChange={e => setHomeAssistantIP(e.target.value.trim())} />
+          </label>
+        </div>}
+        {(preset === "cameras" || preset === "custom") && <div className="network-plan-fields">
+          <label>NVR address <span className="muted">(optional pinhole target)</span>
+            <input value={nvrIP} placeholder="for example 192.168.1.60" onChange={e => setNVRIP(e.target.value.trim())} />
+          </label>
+          <label>NVR ports <span className="muted">(default 554)</span>
+            <input value={nvrPorts} placeholder="554" onChange={e => setNVRPorts(e.target.value)} />
+          </label>
+        </div>}
         {preset === "custom" && <div className="network-plan-checks">
           <label><input type="checkbox" checked={internet} onChange={e => setInternet(e.target.checked)} /> Internet access</label>
           <label><input type="checkbox" checked={lanReach} onChange={e => setLANReach(e.target.checked)} /> New network may reach the LAN (Home Assistant pinholes)</label>
@@ -123,8 +207,39 @@ export default function NetworkPlan({ role }: { role: Role }) {
         </Disclosure>)}
       </Card>
 
+      {routerPlan && routerBlockers.length === 0 && <Card icon={<Play size={18} />} title="Apply on the router" tone="green"
+        subtitle="V4 applies the router changes only. Access points wait for V5; undo restores the exact previous router configuration.">
+        {applyNotice && <div className="notice">{applyNotice}</div>}
+        {!applyPreview && <Button variant="secondary" icon={<Play size={15} />} busy={loading} onClick={() => void prepareApply()}>Preview router apply</Button>}
+        {applyPreview && applyPreview.status === "previewed" && <>
+          <p className="muted">Router: <b>{applyPreview.router_name}</b>. {applyPreview.changes.length} configuration change{applyPreview.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.</p>
+          <ConfigDiff changes={applyPreview.changes} />
+          <label className="network-path-ack"><input type="checkbox" checked={applyAck} onChange={e => setApplyAck(e.target.checked)} /> I understand the router network configuration is written now, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Button variant="primary" icon={<Play size={15} />} disabled={!applyAck || applying} busy={loading} onClick={() => void startApply()}>Apply on router</Button>
+        </>}
+        {applyPreview && (applyPreview.status === "applying" || applyPreview.status === "undoing") && <div className="muted">{applyPreview.status === "undoing" ? "Undoing the applied changes…" : "Applying on the router…"}</div>}
+        {applyPreview && applyPreview.status === "applied" && <>
+          <div className="notice"><CheckCircle2 size={15} />{applyPreview.detail || "Applied."}</div>
+          <label className="network-path-ack"><input type="checkbox" checked={undoAck} onChange={e => setUndoAck(e.target.checked)} /> I understand undo restores the exact previous router configuration, with a 60 second automatic rollback too.</label>
+          <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!undoAck || applying} busy={loading} onClick={() => void undoApply()}>Undo on router</Button>
+        </>}
+        {applyPreview && ["failed", "rolled_back", "undone"].includes(applyPreview.status) && <div className={applyPreview.status === "undone" ? "notice" : "error"}>
+          {applyPreview.status === "undone" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}{applyPreview.detail || applyPreview.status}
+        </div>}
+        {applies.length > 0 && <details className="network-plan-notes"><summary>Recent applies ({applies.length})</summary>
+          <p className="muted">Select an applied run to undo it.</p>
+          <DataTable columns={[
+            { key: "id", label: "RUN", render: a => "#" + a.id },
+            { key: "vlan", label: "VLAN", render: a => String(a.vlan_id) },
+            { key: "name", label: "NETWORK", render: a => a.name },
+            { key: "status", label: "RESULT", render: a => <StatusPill tone={a.status === "applied" ? "ok" : a.status === "failed" || a.status === "rolled_back" ? "bad" : "mute"}>{a.status}</StatusPill> },
+            { key: "when", label: "WHEN", render: a => timeAgo(a.finished_at || a.started_at || a.created_at) },
+          ]} rows={applies} rowKey={a => a.id} empty="No applies yet." onRowClick={a => { setApplyPreview(a); setUndoAck(false); setApplyAck(false); setApplyNotice("") }} />
+        </details>}
+      </Card>}
+
       <Callout tone="info" title="Read-only plan.">
-        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Apply and undo arrive in V4/V5.
+        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Router apply and undo use the normal 60 second rollback; access-point apply arrives in V5.
       </Callout>
     </>}
   </div>;

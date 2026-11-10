@@ -39,15 +39,14 @@ type vlanPreset struct {
 	Internet    bool
 	LANReach    bool // the new network may start connections to the LAN
 	LANReaches  bool // the LAN may reach the new network
-	NTP         bool
 	Isolation   bool
 }
 
 var vlanPresets = []vlanPreset{
 	{Key: "guest", DefaultVLAN: 20, DefaultName: "guest", Internet: true, Isolation: true},
 	{Key: "iot", DefaultVLAN: 30, DefaultName: "iot", Internet: true, LANReach: true, LANReaches: true},
-	{Key: "cameras", DefaultVLAN: 40, DefaultName: "cameras", LANReaches: true, NTP: true},
-	{Key: "custom", DefaultVLAN: 50, DefaultName: "custom", Internet: true},
+	{Key: "cameras", DefaultVLAN: 40, DefaultName: "cameras", LANReaches: true},
+	{Key: "custom", DefaultVLAN: 50, DefaultName: "custom"},
 }
 
 type vlanPlanRequest struct {
@@ -58,6 +57,10 @@ type vlanPlanRequest struct {
 	Internet   *bool  `json:"internet,omitempty"`
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
+	// Firewall pinhole targets, as in docs/vlan-design.md "Firewall rules per preset".
+	HomeAssistantIP string `json:"home_assistant_ip,omitempty"`
+	NVRIP           string `json:"nvr_ip,omitempty"`
+	NVRPorts        string `json:"nvr_ports,omitempty"`
 }
 
 type vlanPlanFinding struct {
@@ -174,6 +177,18 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	if req.LANReaches != nil {
 		preset.LANReaches = *req.LANReaches
 	}
+	haIP, msg := parseVLANAddress(req.HomeAssistantIP)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
+	nvrIP, msg := parseVLANAddress(req.NVRIP)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
+	nvrPorts, msg := parseVLANPortList(req.NVRPorts)
+	if msg != "" {
+		return vlanPlan{}, msg
+	}
 	plan := vlanPlan{
 		Preset: preset.Key, ReadOnly: true, CheckedAt: now,
 		Findings: []vlanPlanFinding{}, Devices: []vlanPlanDevice{}, Switches: []vlanSwitchInstruction{},
@@ -185,7 +200,19 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 		plan.Findings = append(plan.Findings, vlanPlanFinding{Severity: sev, Code: code, DeviceID: id, DeviceName: name, Text: text})
 	}
 	if preset.Isolation {
-		add("note", "isolation", "", "", "Client isolation is enabled when this network gets its SSID in V4/V5.")
+		add("note", "isolation", "", "", "Client isolation is enabled when this network gets its SSID in V4/V5. Wired ports are not isolated; the switch checklist says so.")
+	}
+	if preset.Key == "iot" && preset.LANReach && haIP == "" {
+		add("note", "ha_address", "", "", "Add the Home Assistant address in the plan to get the MQTT, ESPHome and HA pinholes; without it IoT can reach the Internet but not Home Assistant.")
+	}
+	if preset.Key == "cameras" && nvrIP == "" {
+		add("note", "nvr_address", "", "", "Add an NVR address if cameras should reach it; no camera-to-LAN pinhole is added by default.")
+	}
+	if preset.Key == "custom" && !preset.Internet && !preset.LANReach && !preset.LANReaches {
+		add("note", "custom_locked", "", "", "Custom starts with only the locked router rows and DNS, DHCP and NTP. Pick Internet or LAN access to add those rules.")
+	}
+	if preset.Key == "custom" && preset.LANReach && haIP == "" {
+		add("note", "custom_lan", "", "", "LAN access is limited to pinholes; add the Home Assistant address to create them. The whole LAN is never opened.")
 	}
 
 	// V1 topology supplies readiness and the wired/wireless link verdicts.
@@ -429,7 +456,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 
 	// Build each device's change set.
-	routerPlan, ok := planRouterVLAN(router, preset, name, id, subnet, tagged[router.ID], routerOnly, &plan.Findings)
+	routerPlan, ok := planRouterVLAN(router, preset, name, id, subnet, tagged[router.ID], routerOnly, haIP, nvrIP, nvrPorts, &plan.Findings)
 	if !ok {
 		plan.Devices = append(plan.Devices, routerPlan)
 		return plan, ""
@@ -555,6 +582,42 @@ func parseVLANSubnet(raw string) (*net.IPNet, string) {
 	return n, ""
 }
 
+// parseVLANAddress accepts one private IPv4 address for a pinhole target. Empty means
+// "not chosen yet" and is valid.
+func parseVLANAddress(raw string) (string, string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", ""
+	}
+	ip := net.ParseIP(raw)
+	if ip == nil || ip.To4() == nil || !ip.IsPrivate() {
+		return "", "pinhole addresses must be private IPv4 addresses"
+	}
+	return ip.To4().String(), ""
+}
+
+// parseVLANPortList reads an optional comma or space separated port list, defaulting to
+// RTSP 554 for the cameras NVR pinhole.
+func parseVLANPortList(raw string) ([]int, string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return []int{554}, ""
+	}
+	fields := strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+	if len(fields) == 0 || len(fields) > 8 {
+		return nil, "a pinhole may have between 1 and 8 ports"
+	}
+	out := make([]int, 0, len(fields))
+	for _, f := range fields {
+		p, err := strconv.Atoi(f)
+		if err != nil || p < 1 || p > 65535 {
+			return nil, "pinhole ports must be numbers between 1 and 65535"
+		}
+		out = append(out, p)
+	}
+	return out, ""
+}
+
 func firstHost(n *net.IPNet) string {
 	ip := n.IP.To4()
 	if ip == nil {
@@ -604,7 +667,7 @@ func containsToken(values []string, want string) bool {
 
 // planRouterVLAN adds the VLAN bridge, interface, DHCP pool and firewall zone. In the
 // router-only case it creates a separate bridge instead, because no port needs tagging.
-func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, findings *[]vlanPlanFinding) (vlanPlanDevice, bool) {
+func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, haIP, nvrIP string, nvrPorts []int, findings *[]vlanPlanFinding) (vlanPlanDevice, bool) {
 	d := vlanPlanDevice{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []configChange{}}
 	after := cloneUCI(router.Cfg)
 	before := router.Cfg
@@ -650,6 +713,7 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	} else {
 		addSection(after, "network", name, "interface", map[string]string{
 			"proto": "static", "device": interfaceDevice, "ipaddr": firstHost(subnet), "netmask": netmaskString(subnet.Mask),
+			"ip6assign": "0",
 		})
 		d.Summary = append(d.Summary, fmt.Sprintf("Add interface %s at %s/%d.", name, firstHost(subnet), prefixLen(subnet)))
 	}
@@ -666,7 +730,7 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	})
 	d.Summary = append(d.Summary, fmt.Sprintf("Add DHCP pool for %s (start +%d, %d addresses).", name, start, limit))
 
-	planFirewall(after, router.Firewall, p, name, &d)
+	planFirewall(after, router.Firewall, p, name, haIP, nvrIP, nvrPorts, &d)
 
 	d.Changes = diffUCI(before, after)
 	if len(d.Changes) == 0 {
@@ -700,16 +764,25 @@ func planVLAN1(t vlanPlanTarget, d *vlanPlanDevice) {
 			break
 		}
 	}
-	ports := append([]string(nil), t.net.BridgePorts...)
+	byPort := map[string]string{}
 	if existing != "" {
 		for _, mode := range parseBridgeVLANPorts(t.cfg["network."+existing+".ports"]) {
-			ports = append(ports, mode.Port)
+			byPort[mode.Port] = bridgeVLANPortToken(mode)
 		}
 	}
-	ports = uniqueSorted(ports)
+	for _, port := range t.net.BridgePorts {
+		if _, ok := byPort[port]; !ok {
+			byPort[port] = port + ":u*"
+		}
+	}
+	ports := make([]string, 0, len(byPort))
+	for port := range byPort {
+		ports = append(ports, port)
+	}
+	sort.Strings(ports)
 	tokens := make([]string, 0, len(ports))
 	for _, port := range ports {
-		tokens = append(tokens, port+":u*")
+		tokens = append(tokens, byPort[port])
 	}
 	want := strings.Join(tokens, "\n")
 	if existing == "" {
@@ -722,8 +795,24 @@ func planVLAN1(t vlanPlanTarget, d *vlanPlanDevice) {
 	}
 	if t.cfg["network."+existing+".ports"] != want {
 		t.cfg["network."+existing+".ports"] = want
-		d.Summary = append(d.Summary, "Complete VLAN 1 untagged (PVID) on every bridge port.")
+		d.Summary = append(d.Summary, "Complete VLAN 1 on every bridge port (existing port modes are kept).")
 	}
+}
+
+// bridgeVLANPortToken rewrites one parsed port mode without changing its tagged/PVID
+// flags. Existing VLAN 1 modes are preserved; only missing bridge ports get u*.
+func bridgeVLANPortToken(mode vlanPortMode) string {
+	flags := ""
+	if mode.Tagged {
+		flags += "t"
+	}
+	if mode.PVID {
+		flags += "*"
+	}
+	if flags == "" {
+		flags = "u"
+	}
+	return mode.Port + ":" + flags
 }
 
 // planAPVLAN tags the VLAN on the AP's trunk ports and adds the address-less interface
@@ -776,7 +865,7 @@ func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, f
 
 // planFirewall adds or reuses the zone, forwardings and the small set of service rules
 // the preset needs. Existing rules and forwardings are never modified.
-func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, d *vlanPlanDevice) {
+func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name, haIP, nvrIP string, nvrPorts []int, d *vlanPlanDevice) {
 	zone := zoneForNetwork(fw, name)
 	reuse := ""
 	if zone != nil {
@@ -791,7 +880,7 @@ func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, d
 		addSection(after, "firewall", section, "zone", map[string]string{
 			"name": name, "input": "REJECT", "output": "ACCEPT", "forward": "REJECT", "network": name,
 		})
-		d.Summary = append(d.Summary, fmt.Sprintf("Add firewall zone %s (input and forward rejected).", name))
+		d.Summary = append(d.Summary, fmt.Sprintf("Add firewall zone %s (input and forward rejected; router settings locked off).", name))
 	}
 	addForwarding(after, fw, name, "wan", p.Internet, d)
 	if p.LANReaches {
@@ -801,16 +890,24 @@ func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, d
 		"Allow DHCP from the router.")
 	addRule(after, name+"_dns", map[string]string{"src": name, "proto": "tcp udp", "dest_port": "53", "target": "ACCEPT"}, d,
 		"Allow DNS from the router.")
-	if p.NTP {
-		addRule(after, name+"_ntp", map[string]string{"src": name, "proto": "udp", "dest_port": "123", "target": "ACCEPT"}, d,
-			"Allow NTP from the router.")
-	}
+	addRule(after, name+"_ntp", map[string]string{"src": name, "proto": "udp", "dest_port": "123", "target": "ACCEPT"}, d,
+		"Allow NTP from the router.")
 	if p.LANReach {
-		for _, port := range []struct{ name, proto string }{{"mqtt", "tcp"}, {"esphome", "tcp"}, {"home_assistant", "tcp"}} {
-			dest := map[string]string{"mqtt": "1883", "esphome": "6053", "home_assistant": "8123"}[port.name]
-			addRule(after, name+"_to_lan_"+port.name, map[string]string{
-				"src": name, "dest": "lan", "proto": port.proto, "dest_port": dest, "target": "ACCEPT",
-			}, d, fmt.Sprintf("Allow %s to the LAN (port %s).", port.name, dest))
+		// Never open the whole LAN: only the Home Assistant address, on the three ports
+		// from the design's "Firewall rules per preset" table.
+		if haIP != "" {
+			for _, pin := range []struct{ name, port string }{{"mqtt", "1883"}, {"esphome", "6053"}, {"home_assistant", "8123"}} {
+				addRule(after, name+"_ha_"+pin.name, map[string]string{
+					"src": name, "dest_ip": haIP, "proto": "tcp", "dest_port": pin.port, "target": "ACCEPT",
+				}, d, fmt.Sprintf("Allow %s to Home Assistant at %s (port %s).", pin.name, haIP, pin.port))
+			}
+		}
+	}
+	if p.Key == "cameras" && nvrIP != "" {
+		for _, port := range nvrPorts {
+			addRule(after, name+"_nvr_"+strconv.Itoa(port), map[string]string{
+				"src": name, "dest_ip": nvrIP, "proto": "tcp", "dest_port": strconv.Itoa(port), "target": "ACCEPT",
+			}, d, fmt.Sprintf("Allow cameras to the NVR at %s (port %d).", nvrIP, port))
 		}
 	}
 }
