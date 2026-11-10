@@ -26,6 +26,9 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false),[selected,setSelected]=useState<string[]>([]);
+  // A preview is tied to the device set it read. Changing the set must not leave an
+  // Apply button for devices the person no longer has selected.
+  useEffect(()=>{setPreview(null);setPreviewId(null);setAck(false)},[selected.join(",")]);
  const load=useCallback(async()=>{
   try{
    const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
@@ -83,7 +86,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    <b>Drift from profile</b>
    <small>Compared with each device's latest saved snapshot. Adopt keeps this device's value as its own profile entry; Revert applies the profile again.</small>
    {drift.map(d=><div className="roaming-network" key={d.device_id}>
-    <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":"No snapshot"}</span></div>
+    <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":d.status==="no_profile"?"No profile":d.status==="unreadable"?"Could not read":"No snapshot"}</span></div>
     {d.reason&&<div className="notice"><Info size={14}/> {d.reason}</div>}
     {d.items.filter(i=>i.current!==i.profile).length>0&&<ul>{d.items.filter(i=>i.current!==i.profile).map(i=><li key={i.key}>{i.label}: profile <span className="config-value">{val(i.profile)}</span>, device <span className="config-value">{val(i.current)}</span> <button className="secondary" disabled={busy||i.current===null} onClick={()=>void doAdopt(d.device_id,i.key)}>Adopt device value</button></li>)}</ul>}
     {d.status==="drifted"&&<div className="tools"><button className="secondary" disabled={busy||!!running||previewId!==null} onClick={()=>doPreview(d.device_id)}>Revert to profile</button></div>}

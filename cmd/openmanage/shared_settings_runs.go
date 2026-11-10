@@ -720,7 +720,9 @@ func (a *app) completeSharedUndo(ctx context.Context, key []byte, userID string,
 		return run, http.StatusInternalServerError, "could not start the undo"
 	}
 	for _, b := range batches {
-		rec, err := insertConfigBatchPreview(ctx, tx, userID, run.Entries[b.entry].DeviceID, b.items, b.versions, false)
+		// The person already asked to undo, so a radio restart is acknowledged here; the
+		// apply path for a normal fleet profile still asks separately.
+		rec, err := insertConfigBatchPreview(ctx, tx, userID, run.Entries[b.entry].DeviceID, b.items, b.versions, true)
 		if err != nil {
 			return run, http.StatusInternalServerError, "could not start the undo"
 		}
