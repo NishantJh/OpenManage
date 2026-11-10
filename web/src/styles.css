@@ -538,14 +538,13 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .settings-lead{display:flex;gap:12px;align-items:center;min-width:0}
 .settings-lead h2{margin:0}
 .settings-lead p{margin:3px 0 0}
-.ha-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
-.ha-head b{display:block;font-size:14px}
-.ha-head small{color:var(--muted);font-size:12px}
 .ha-guide{margin:8px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2)}
 .ha-guide summary{cursor:pointer;font-weight:600;font-size:12.5px}
 .ha-guide ol{margin:8px 0;padding-left:20px;color:var(--text-2);font-size:12.5px;line-height:1.7}
 .ha-guide li{margin:3px 0}
 .ha-guide small{color:var(--muted);font-size:11.5px}
+.ha-block-title{margin:16px 16px 0;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--text)}
+.ha-block-help{margin:4px 16px 0;max-width:80ch;color:var(--muted);font-size:11.5px;line-height:1.55}
 .chat-empty{display:grid;justify-items:center;gap:8px;padding:26px 16px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
 .chat-empty b{color:var(--text)}
 .chat-empty p{margin:0;max-width:460px;font-size:12.5px;line-height:1.6}
