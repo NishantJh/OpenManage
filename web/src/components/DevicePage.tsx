@@ -12,7 +12,7 @@ import DeviceSettings from "./DeviceSettings";
 import MaintenanceCard from "./MaintenanceCard";
 import DeviceWiringCard from "./DeviceWiringCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
-import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo } from "./ui";
+import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo, wifiLabel } from "./ui";
 
 const tabs:{key:DeviceTab;label:string;icon:ReactNode}[]=[
  {key:"overview",label:"Overview",icon:<LayoutDashboard size={16}/>},
@@ -81,7 +81,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
     <Card icon={<Users size={16}/>} tone="green" title="Connected clients" subtitle={clients.length?"Live from the last poll":"Client tracking may be off"} action={<Button size="sm" variant="ghost" onClick={()=>navigate("/configuration")}>Open Wi-Fi</Button>}>
      <DataTable rows={clients} rowKey={c=>c.id} empty={<EmptyState icon={<Users size={20}/>} tone="green" title={device.wifi_absent?"This device has no Wi-Fi radios.":"No connected clients in the last poll."}/>} columns={[
       {key:"client",label:"Client",render:c=><div><b>{c.name||c.label||"Unnamed device"}</b><small className="muted mono">{c.mac_hint}</small></div>},
-      {key:"interface",label:"Interface",className:"mono",render:c=>c.interface||"-"},
+      {key:"interface",label:"Interface",render:c=>c.interface_label?<div><b>{wifiLabel(c.interface_label)}</b><small className="muted mono">{c.interface||"-"}</small></div>:<span className="mono">{c.interface||"-"}</span>},
       {key:"signal",label:"Signal",render:c=>c.signal_dbm===null?"-":<span className="ui-signal"><BarStrip values={[Math.max(0,Math.min(100,100-(Math.abs(c.signal_dbm)-30)*2))]} tone="green"/><span>{c.signal_dbm} dBm</span></span>},
       {key:"seen",label:"Last seen",render:c=>timeAgo(c.last_seen)},
      ]}/>

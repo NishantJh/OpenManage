@@ -3,6 +3,7 @@ import { Cable, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+import { wifiLabel } from "./ui";
 
 const ranges=[{hours:24,label:"24 hours"},{hours:168,label:"7 days"},{hours:720,label:"30 days"}];
 const kindLabel:Record<string,string>={wan:"Internet (WAN)",wifi:"Wi-Fi",bridge:"Network bridge",port:"Port"};
@@ -118,8 +119,7 @@ const friendlyIface=(row:UsageInterface)=>{
 
 const wifiName=(row:UsageInterface)=>{
  if(!row.label)return "Wi-Fi";
- const [ssid,band]=row.label.split(" · ");
- return band?`${ssid} (${band})`:row.label;
+ return wifiLabel(row.label);
 };
 
 function PortTile({row,localPort}:{row:UsageInterface;localPort?:string}){

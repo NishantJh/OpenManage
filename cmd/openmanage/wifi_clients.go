@@ -59,7 +59,8 @@ var wifiClientsOperation = operation{
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
 		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
-		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done`,
+		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done; ` +
+		`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; true`,
 }
 
 var hostapdObjectPattern = regexp.MustCompile(`^hostapd\.[A-Za-z0-9_.-]{1,32}$`)
@@ -336,6 +337,31 @@ func leaseSection(output string) string {
 	return strings.Split("\n"+output, "\n@@ ")[0]
 }
 
+// ifaceLabels names the wireless interfaces an access point reported on its last client poll
+// (phy0-ap0 -> "HomeWiFi · 5 GHz"). In memory only: after a restart the next poll fills it.
+type ifaceLabels struct {
+	mu       sync.RWMutex
+	byDevice map[string]map[string]string
+}
+
+func (c *ifaceLabels) set(deviceID string, labels map[string]string) {
+	if len(labels) == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byDevice == nil {
+		c.byDevice = map[string]map[string]string{}
+	}
+	c.byDevice[deviceID] = labels
+}
+
+func (c *ifaceLabels) get(deviceID, iface string) string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.byDevice[deviceID][iface]
+}
+
 // pollTracker remembers when each AP was last polled. In memory: after a restart
 // every AP is simply polled once.
 type pollTracker struct {
@@ -475,6 +501,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		}
 	}
 	a.leaseNames.set(deviceID, leases)
+	if labels := parseWifiLabels(result.Output); labels != nil {
+		a.wifiLabels.set(deviceID, labels)
+	}
 	clients := parseWifiClients(result.Output)
 	if strings.Contains(result.Output, "@@ hostapd.") {
 		a.clientPolls.setStatus(deviceID, true, "", len(clients))
@@ -675,6 +704,9 @@ type wifiClientView struct {
 	EstimatedDeviceID   string           `json:"estimated_device_id"`
 	PlacementConfidence string           `json:"placement_confidence"`
 	Signals             []wifiSignalView `json:"signals"`
+	// InterfaceLabel is "SSID · band" for the client's wireless interface when the AP reported
+	// it on its last poll (for example "HomeWiFi · 5 GHz"); empty after a restart until then.
+	InterfaceLabel string `json:"interface_label,omitempty"`
 	// RoomID and RoomSource say which room a calibrated match or a pin forces ("calibrated" or
 	// "pin"). Empty: the room of the estimated access point.
 	RoomID       string `json:"room_id"`
@@ -726,6 +758,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 			return
 		}
+		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
 		// A connected device is placed by calibration when it matched; a device that is not
 		// connected is shown in its pinned room.
 		switch {

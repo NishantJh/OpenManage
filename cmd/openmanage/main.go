@@ -50,6 +50,8 @@ type app struct {
 	portClients portClientCache
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
+	// wifiLabels names each AP's wireless interfaces from its last client poll.
+	wifiLabels ifaceLabels
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
 	// an AP can be looked up in DNS even though that AP never saw its address.
 	clientIPs leaseCache

@@ -91,6 +91,8 @@ Replaces "room of the connected AP" with "room of the AP that hears the client b
 
 **Collection.** The fixed `wifi_clients` command also runs `ubus call usteer get_clients` (output capped at 512 KiB, ignored if usteer is absent; the operation's output limit leaves 1 MiB on top for hostapd). usteer names its nodes by the key of its node tree: a node of the AP itself is its hostapd ubus object name (`hostapd.phy0-ap0`); a node learned from another AP is `<that AP's address>#<its node name>`. OpenManage uses only the polled AP's own (`hostapd.*`) nodes, so no node-to-device guess is needed. Per client, the strongest signal over the AP's own radios is that AP's reading. For a client associated to the polled AP, the hostapd signal is used (source `hostapd`), otherwise usteer's (source `usteer`). Device output is untrusted: at most 512 clients and 16 nodes per client, signals clamped to -120..0 dBm, positive values (including usteer's 255 "no signal") dropped.
 
+**Interface names.** The same poll appends `ubus call network.wireless status` (capped at 64 KiB) and keeps an in-memory map of each AP's wireless interfaces to "SSID · band". `GET /api/wifi-clients` adds `interface_label` for the associated interface, so a device page shows "HomeWiFi (5 GHz)" above the raw `phy0-ap0`; placement still uses the raw name. An unreadable wireless read keeps the previous labels, and they are empty after a restart until that AP is polled again.
+
 **Smoothing.** Per (client, AP): exponential moving average, alpha 0.3, restarted when the previous reading is more than 10 minutes old.
 
 **Placement.** Once per poll round, for each client:
