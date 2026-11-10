@@ -277,6 +277,10 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 	}
 	plan, perr := planReservation(req, hosts, ipamSubnets(cfg), obs, newSection, a.ipamObs.others(deviceID)...)
 	if perr != nil {
+		if perr.Code != "" {
+			writeJSON(w, perr.Status, map[string]any{"error": perr.Message, "code": perr.Code})
+			return
+		}
 		writeError(w, perr.Status, perr.Message)
 		return
 	}

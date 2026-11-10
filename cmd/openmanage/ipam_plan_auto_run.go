@@ -137,7 +137,7 @@ func (a *app) actOnPlanAutoCandidate(ctx context.Context, key []byte, rule planA
 		a.dropPlanAutoClaim(ctx, itemID)
 		return
 	}
-	req := dhcpReservationRequest{Op: reservationOpAdd, IP: c.IP, MACs: []string{c.MAC}}
+	req := dhcpReservationRequest{Op: reservationOpAdd, IP: c.IP, MACs: []string{c.MAC}, Name: autoReservationName(hosts, &fresh, c.MAC)}
 	plan, perr2 := planReservation(req, hosts, ipamSubnets(cfg), &fresh, section, a.ipamObs.others(c.DeviceID)...)
 	if perr2 != nil {
 		a.finishPlanAutoChange(ctx, itemID, "failed", perr2.Message, 0)

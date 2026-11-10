@@ -54,6 +54,8 @@ type dhcpReservationRequest struct {
 	FromIP                  string   `json:"from_ip"`
 	IP                      string   `json:"ip"`
 	AcknowledgeClientImpact bool     `json:"acknowledge_client_impact"`
+	// AcknowledgeDuplicateName lets a name that another reservation already uses through.
+	AcknowledgeDuplicateName bool `json:"acknowledge_duplicate_name"`
 }
 
 type reservationPlanError struct {
@@ -318,6 +320,33 @@ func checkReservationConflicts(hosts []dhcpHost, skipSection string, nu dhcpHost
 	return nil
 }
 
+const reservationDuplicateNameCode = "duplicate_name_ack_required"
+
+// duplicateReservationName reports whether another host section already uses name
+// (case-insensitive). An empty name never counts.
+func duplicateReservationName(hosts []dhcpHost, skipSection, name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, h := range hosts {
+		if h.Section != skipSection && strings.EqualFold(h.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// autoReservationName is the name an automatic add gives: the device's lease hostname when
+// it is a plain hostname no other reservation uses, else none (the admin can rename later).
+func autoReservationName(hosts []dhcpHost, obs *ipamObservation, mac string) string {
+	for _, l := range obs.Leases {
+		if l.MAC == mac && leaseNamePattern.MatchString(l.Hostname) && !duplicateReservationName(hosts, "", l.Hostname) {
+			return l.Hostname
+		}
+	}
+	return ""
+}
+
 func findReservationTarget(hosts []dhcpHost, req dhcpReservationRequest) (*dhcpHost, *reservationPlanError) {
 	var found []*dhcpHost
 	for i := range hosts {
@@ -371,6 +400,9 @@ func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipa
 		}
 		if plan.Old != nil && sameHostValues(*plan.Old, nu) {
 			return plan, &reservationPlanError{Status: http.StatusConflict, Message: "the reservation already has these values"}
+		}
+		if duplicateReservationName(hosts, plan.Section, nu.Name) && !req.AcknowledgeDuplicateName && (plan.Old == nil || !strings.EqualFold(plan.Old.Name, nu.Name)) {
+			return plan, &reservationPlanError{Status: http.StatusConflict, Code: reservationDuplicateNameCode, Message: "another reservation already uses this name; use a different name or confirm that you want a duplicate"}
 		}
 		plan.New = &nu
 		if v, _ := ip4Uint(ip); subnet.hasPool && v >= subnet.poolLo && v <= subnet.poolHi {

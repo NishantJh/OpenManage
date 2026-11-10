@@ -401,3 +401,37 @@ func TestParseNetworkInterfaces(t *testing.T) {
 		t.Fatalf("subnets = %+v", subs)
 	}
 }
+
+func TestPlanReservationDuplicateName(t *testing.T) {
+	subs := reservationTestSubnets(t)
+	add := dhcpReservationRequest{Op: reservationOpAdd, IP: "192.168.1.30", Name: "Printer", MACs: []string{"aa:bb:cc:00:00:09"}}
+	_, perr := planReservation(add, hostFixture(), subs, nil, "om_1")
+	if perr == nil || perr.Code != reservationDuplicateNameCode || perr.Status != http.StatusConflict {
+		t.Fatalf("want duplicate-name refusal, got %+v", perr)
+	}
+	add.AcknowledgeDuplicateName = true
+	if _, perr = planReservation(add, hostFixture(), subs, nil, "om_1"); perr != nil && perr.Code == reservationDuplicateNameCode {
+		t.Fatalf("override refused: %+v", perr)
+	}
+	// Renaming a reservation to its own name is not a duplicate.
+	if duplicateReservationName(hostFixture(), "cfg0a1b2c", "printer") {
+		t.Fatal("own name counted as duplicate")
+	}
+	if duplicateReservationName(hostFixture(), "", "") {
+		t.Fatal("empty name counted as duplicate")
+	}
+}
+
+func TestAutoReservationName(t *testing.T) {
+	obs := &ipamObservation{Leases: []ipamLease{
+		{MAC: "aa:bb:cc:00:00:11", IP: "192.168.1.40", Hostname: "laptop"},
+		{MAC: "aa:bb:cc:00:00:12", IP: "192.168.1.41", Hostname: "printer"},
+		{MAC: "aa:bb:cc:00:00:13", IP: "192.168.1.42", Hostname: "bad name!"},
+	}}
+	cases := map[string]string{"aa:bb:cc:00:00:11": "laptop", "aa:bb:cc:00:00:12": "", "aa:bb:cc:00:00:13": "", "aa:bb:cc:00:00:99": ""}
+	for mac, want := range cases {
+		if got := autoReservationName(hostFixture(), obs, mac); got != want {
+			t.Errorf("%s: got %q want %q", mac, got, want)
+		}
+	}
+}
