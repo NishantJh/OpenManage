@@ -287,7 +287,9 @@ func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not adopt the device value")
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	// Answer with a JSON body instead of 204: every client parses the response, and an empty
+	// body fails the older ones before they can reload the list.
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func sharedKeyAllowed(key string) bool {
@@ -888,5 +890,7 @@ func (a *app) changeSharedSetting(w http.ResponseWriter, r *http.Request, set bo
 		writeError(w, http.StatusInternalServerError, "could not save the shared setting")
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	// Answer with a JSON body instead of 204: the page parses the response, and an empty body
+	// fails older clients with "Unexpected end of JSON input" after a successful save.
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

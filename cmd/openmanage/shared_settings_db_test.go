@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -123,5 +125,22 @@ func TestSharedApplyBlockedWhileUndoPreparing(t *testing.T) {
 	}
 	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != http.StatusConflict {
 		t.Errorf("claim while an undo is preparing = %d, want 409", status)
+	}
+}
+
+func TestSharedSettingSaveAnswersJSON(t *testing.T) {
+	e := newAutoEnv(t)
+	adminID := e.adminUser()
+	req := adminReq(http.MethodPut, "/api/shared-settings",
+		`{"key":"system.timezone","scope_kind":"all","scope_ref":"","value":"UTC"}`, "")
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: adminID, Role: "admin"}))
+	rr := httptest.NewRecorder()
+	e.a.putSharedSetting(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rr.Code, rr.Body.String())
+	}
+	var out map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || out["ok"] != true {
+		t.Fatalf("body = %q, err %v", rr.Body.String(), err)
 	}
 }
