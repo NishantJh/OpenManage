@@ -72,7 +72,8 @@ Done on hardware: AX23 flash 25.12.5 to 25.12.6 (2026-11-05); 25.x apk test; VM 
 
 Open:
 
-- [ ] UI restore drill on real hardware (restore from a backup in the OpenManage UI; admin password plus typed device name), then record hardware qualification (docs/firmware-upgrades.md §6c). Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
+- [x] UI restore drill on real hardware: passed on the AX23 2026-11-10 (restore from the backup in the UI with admin password plus typed device name).
+- [ ] Record hardware qualification (docs/firmware-upgrades.md §6c): not recorded on purpose; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
 
 Later: self-hosted ASU mode.
 
@@ -166,6 +167,7 @@ Open:
   - **F2/F3/F4 fleet Wi-Fi.** Save an SSID+band profile with a test passphrase. Preview must list APs before the router; apply with the disconnect tickbox; clients must reconnect and drift show in sync. Change one AP's passphrase on the device, expect drift, and use "Preview correction" to restore it. Save a scoped entry with a blank passphrase and confirm it reuses the sealed passphrase; a different passphrase must be refused. Confirm profiles, runs, drift and audit contain no passphrase, and that the scope view explains which entry wins.
   - **T template.** Reset or add a spare AP, enroll it, and copy the working AP's setup. Expect a pinned backup, DHCP forced off on the target, the source passphrase working, and system/DHCP/radio/Wi-Fi values matching. Untick items and confirm only the ticked ones change. A source with two networks on one band must be skipped with a reason. Confirm the plan/history/audit contain no passphrase, then restore the pinned backup (password required) and verify the AP returns to its pre-copy state.
   - **Cross-cutting.** During every apply expect one change per device (other writes get 409), a device reachable at a known address after every failure, and no passphrase, private key or secret in responses, audit details, history, logs or the DB dump.
+- **Live run 2026-11-10** ([results](docs/ax23-live-run-2026-11-10.md)). Passed: S1, W2 DHCP guards, W3 guest isolate/hidden, S4 refusal on a key-file network. Still open: S4 and F2-F4 on an ordinary-passphrase SSID, W1 address move, template copy retry, mesh fix, reservations and DHCP auto-removal.
 - [ ] Raw UCI writes (the read-only UCI view and per-device sub-pages are built in W4).
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
 - [ ] Fleet previews that touch more than four Wi-Fi UCI sections (for example country plus roaming across 2.4/5/6 GHz and several SSIDs) need one device batch split into several changes; the batch engine still caps a change at four sections.
@@ -206,6 +208,8 @@ Run in this order on the AX23 AP and the main router; record the date, OpenWrt v
 8. **SSID (V5b).** Wi-Fi for this AP → SSID `Guest Test`, leave the passphrase blank to generate one and save it. Apply, join from a phone: it must get a `192.168.20.x` address, reach the internet, and fail to open `192.168.1.1`, OpenManage, or other LAN hosts. Confirm the generated passphrase works. Remove the SSID from the page and confirm the phone reconnects to the main SSID.
 9. **Failure drill.** On the switch, change the AX23 port back to VLAN 1 only and run the path test again: expect `failed` with cleanup, not a stuck temporary VLAN. Restore the switch ports.
 10. **Cleanup.** Undo AP, SSID and router changes in that order; confirm the router and AX23 have no VLAN 20 sections, the phone is back on the main SSID, and no sealed passphrase remains in `vlan_ssid_runs`.
+
+**Live run 2026-11-10 ([results](docs/ax23-live-run-2026-11-10.md)).** Steps 1-3 passed. Step 5 (path test) failed twice with "no traffic over VLAN 20" through switch 192.168.1.2 and AP3 (cause not proven; the switch is the likely one); a Trunk setting on switch ports 1 and 3 cut off the management PC, so do not repeat it. Steps 4 and 6-10 not run; V4/V5 are untested on hardware. Retry with a switch whose VLAN behaviour is known, or a direct router-to-AX23 cable on a router port in `lan`.
 
 Not part of this run: V6 access ports, V7 existing-SSID move, the advanced firewall editor, V8 swconfig, V9 mDNS, V10 AP-local guest and V11 mesh. The extra DNS split policy (dnsmasq `server=/domain/ip#port`) is also later.
 
