@@ -41,6 +41,34 @@ func TestSharedPreviewStoresPlanAndApplyClaimsOnce(t *testing.T) {
 	}
 }
 
+func TestSharedPreviewAcceptsDisruptiveProfileAndApplyNeedsAck(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+	}
+	profile := []sharedSetting{{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "country"), ScopeKind: scopeAll, Value: "US"}}
+	devices := []sharedDevice{{ID: deviceID, Name: "test-ap", Role: "access_point"}}
+	run, _ := a.newSharedRun(ctx, "apply", "previewing", userID, nil)
+	run, status, msg := a.completeSharedPreview(ctx, key, userID, run.ID, devices, profile,
+		[]roamingLive{{ID: deviceID, Name: "test-ap", Cfg: cfg}})
+	if status != 0 || run.Status != "previewed" || !run.Disruptive {
+		t.Fatalf("disruptive preview = %+v %d %s", run, status, msg)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, false); status != http.StatusBadRequest {
+		t.Fatalf("apply without ack = %d", status)
+	}
+	if _, status, _ = a.claimSharedRun(ctx, run.ID, userID, true); status != 0 {
+		t.Fatalf("apply with ack = %d", status)
+	}
+}
+
 func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)

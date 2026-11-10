@@ -382,7 +382,9 @@ func (a *app) completeSharedPreview(ctx context.Context, key []byte, userID stri
 		cfg := byID[e.DeviceID].Cfg
 		versions := settingsVersionMap(cfg, key)
 		inputs := sharedInputs(e.Items)
-		if _, msg := validateConfigBatchLimits(configBatchRequest{BaseVersions: versions, Changes: inputs}, configBatchMaxItems, configBatchMaxGroups); msg != "" {
+		// Preview only checks shape and values; the apply step asks for the disruption
+		// acknowledgement after the person has seen which radios restart.
+		if _, msg := validateConfigBatchLimits(configBatchRequest{BaseVersions: versions, Changes: inputs, AcknowledgeDisruption: true}, configBatchMaxItems, configBatchMaxGroups); msg != "" {
 			return run, http.StatusBadRequest, e.DeviceName + ": " + msg
 		}
 		items, status, msg := buildConfigBatchItems(cfg, inputs)

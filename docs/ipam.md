@@ -110,6 +110,14 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 - **API** (docs/api.md): `GET /api/ipam/plan` (roles for all roles; tags and proposals for admin and operator), `PUT`/`DELETE /api/devices/{id}/ipam-plan/roles/{name}`, `PUT /api/devices/{id}/ipam-plan/tags` (empty role removes), `GET /api/ipam/plan/auto` and `PUT /api/devices/{id}/ipam-plan/auto`. Writes are admin only and audited (`ipam.plan.role_set`, `.role_removed`, `.tag_set`, `.tag_removed`, `.auto_set`).
 - **Not built:** the full IEEE OUI registry (only a curated common-vendor table is bundled).
 
+## Check my DHCP (guided cleanup)
+
+`GET /api/devices/{id}/dhcp-check?stale_days=N` (administrators; N is 0 = off, or 7 to 730, default 60) reviews one DHCP host's saved reservations and returns cards, one per problem, with plain-word text and recommended fixes. Read-only. The page shows one card at a time; a fix is a normal reservation preview (by UCI `section`, MACs kept), then Apply with the 60 second rollback, client-impact and duplicate-name opt-ins. Skip and Later change nothing; there is no apply-all. Cards carry the section and IP, never a MAC.
+
+Checks, in order: same IP reserved twice; same device reserved twice; address outside every network of the device; no name (suggests the lease hostname when it is a plain unused name); same name twice (suggests `name-<last octet>`); device tagged with a role but outside the role range (suggests a free address in the range); reservation inside the DHCP pool (suggests a free address outside it); device not seen for N days (suggests removal). Suggested addresses never repeat within one check.
+
+Not-seen data: table `ipam_mac_seen` (migration 060) keeps a keyed hash of each MAC and its last-seen time, updated by the client poll from every device's lease and neighbour tables. No MAC is stored. A device with no record counts as stale only when tracking began at least N days ago; a device live right now is never stale. Rollback: drop the table; only the stale suggestion is lost.
+
 ## DHCP pool suggestion
 
 `GET /api/ipam/pool-suggestions` (every role, read-only) proposes one contiguous pool per router network from the saved snapshot and last client poll. Kept out of the pool: reservations, managed devices, notes, fixed-address guesses, the router and address-plan role ranges. Size = live leases (those without a reservation) + headroom (the larger of 16 and the lease count), rounded up to 10, never under 16. The block starts at offset 100 or above when the network is large enough (smaller networks: a third of the way in), preferring starts on a multiple of 10, so the low addresses stay free for fixed devices. Status `ok` (current pool already clear of fixed addresses, holds every lease and has 16 spare) shows "looks fine"; `none` gives a reason. Conflicts (fixed addresses or role ranges inside the current pool) are listed in plain words; "Why?" shows the numbers.

@@ -466,8 +466,9 @@ func networkInterfaceFieldByKey(key string) (settingField, bool) {
 }
 
 // networkInterfaceField builds one field for a live network interface. Management-risk
-// semantics are conservative: proto, addressing and device changes always need the typed
-// device name, even when the section is not the management address.
+// semantics are conservative: proto and addressing changes always need the typed device
+// name, even when the section is not the management address. A different device or bridge
+// is disruptive and needs the disruption acknowledgement.
 func networkInterfaceField(section, option string) (settingField, bool) {
 	key := "network." + section + "." + option
 	var f settingField
@@ -481,7 +482,9 @@ func networkInterfaceField(section, option string) (settingField, bool) {
 	case "gateway":
 		f = ipv4Field(key, section+" gateway", "network", section, "gateway", riskManagement, "Default gateway for this interface.")
 	case "device":
-		f = stringField(key, section+" device", "network", section, "device", riskManagement, "Kernel interface or bridge this network uses.")
+		// A different bridge or kernel interface is disruptive, but it is not the address
+		// management uses. Address fields stay read-only; this one needs the disruption ack.
+		f = stringField(key, section+" device", "network", section, "device", riskDisruptive, "Kernel interface or bridge this network uses.")
 	case "dns":
 		f = listField(key, section+" DNS servers", "network", section, "dns", riskDisruptive, "One IPv4 address per line.", func(v string) string {
 			ip := net.ParseIP(v)
@@ -506,6 +509,20 @@ func networkInterfaceField(section, option string) (settingField, bool) {
 	return f, true
 }
 
+// interfaceIsManagement reports whether changing this interface can cut the SSH path used
+// to manage the device. A static address is matched directly; a DHCP LAN interface has no
+// ipaddr in the export, so it is treated as the management path instead of guessing.
+func interfaceIsManagement(cfg uciConfig, section, managementAddress string) bool {
+	if managementAddress == "" {
+		return false
+	}
+	path := "network." + section
+	if cfg[path+".ipaddr"] == managementAddress {
+		return true
+	}
+	return section == "lan" && cfg[path+".proto"] == "dhcp"
+}
+
 // interfaceFields builds editable fields for every live network interface. Fields that
 // would change the management address stay out of this list until the apply path can verify
 // the device at the new address; the read-only view still shows them.
@@ -521,19 +538,19 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 	var out []settingField
 	for _, section := range sections {
 		path := "network." + section
-		management := managementAddress != "" && cfg[path+".ipaddr"] == managementAddress
+		management := interfaceIsManagement(cfg, section, managementAddress)
 		add := func(option string) {
 			if f, ok := networkInterfaceField(section, option); ok {
 				out = append(out, f)
 			}
 		}
-		add("proto")
 		if !management {
+			add("proto")
 			add("ipaddr")
 			add("netmask")
 			add("gateway")
+			add("device")
 		}
-		add("device")
 		add("dns")
 		add("mtu")
 		add("peerdns")

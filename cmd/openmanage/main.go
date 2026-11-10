@@ -332,6 +332,7 @@ func main() {
 	mux.HandleFunc("POST /api/dhcp-reservation-changes/{change}/apply", a.applyDHCPReservation)
 	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo", a.undoDHCPReservation)
 	mux.HandleFunc("GET /api/ipam/plan", a.getIPAMPlan)
+	mux.HandleFunc("GET /api/devices/{id}/dhcp-check", a.getDHCPCheck)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/roles/{name}", a.putPlanRole)
 	mux.HandleFunc("DELETE /api/devices/{id}/ipam-plan/roles/{name}", a.deletePlanRole)
 	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/tags", a.putPlanTag)

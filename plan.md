@@ -28,7 +28,7 @@ Section numbers are stable references used by code comments; they do not set the
 | # | Pillar | Sections | Status | Next |
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Built | Real-device check |
-| 2 | Firmware updates | 5 | Built; first AX23 flash done | LuCI-after-flash fix, recovery drill |
+| 2 | Firmware updates | 5 | Built; first AX23 flash done | Recovery drill |
 | 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
@@ -66,13 +66,12 @@ Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
 Per-device image keeping installed packages. Design: [docs/firmware-upgrades.md](docs/firmware-upgrades.md). Always user-started.
 
-Built: inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance.
+Built: inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance. Stock-image extras, including LuCI and its theme packages, are requested in the build so they survive the flash.
 
 Done on hardware: AX23 flash 25.12.5 to 25.12.6 (2026-11-05); 25.x apk test; VM flash test (#149).
 
 Open:
 
-- [ ] LuCI missing after the AX23 flash (stock-image extras not in build request); theme install fails without luci-base. Fix.
 - [ ] Recovery drill on real hardware, then record hardware qualification (docs/firmware-upgrades.md §6c).
 
 Later: self-hosted ASU mode.
@@ -88,9 +87,10 @@ Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Sectio
 Open:
 
 - [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
-- [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review pending).
+- [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
+- [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review done).
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
-- [ ] Next (separate thread): guided DHCP cleanup incl. stale removal (opt-in auto-remove after N days, needs Codex review).
+- [ ] Opt-in auto-remove of devices not seen for N days (off by default, new automatic writer: Codex review, cap, undo). Own PR.
 - [ ] Real-router check: I3, I3b, I5 Auto.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.

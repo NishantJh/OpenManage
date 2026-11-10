@@ -7,6 +7,7 @@ import IpamAutoRules from "./IpamAuto";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel from "./IpamPlan";
 import IpamPoolSuggest from "./IpamPoolSuggest";
+import DhcpCheck from "./DhcpCheck";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
 const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device",note:"Note only"};
@@ -81,6 +82,7 @@ export default function Ipam({role}:{role:Role}){
    {view?.conflicts.map((c,i)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>)}
   </div>
   <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={()=>void load()}/>
+  {isAdmin&&routers.length>0&&<DhcpCheck routers={routers} onDone={()=>void load()}/>}
   <IpamAutoRules role={role} onChanged={()=>void load()}/>
   <div className="section-head" style={{marginTop:24}}><div><h2>Suggest a free address</h2><p>Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p></div></div>
   <div className="ipam-free">

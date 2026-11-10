@@ -435,7 +435,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		return // unknown, not "disconnected": leave the recorded state alone
 	}
 	leases, neigh := parsePreamble(leaseSection(result.Output))
-	a.ipamObs.set(deviceID, buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now()))
+	obs := buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now())
+	a.ipamObs.set(deviceID, obs)
+	a.recordMACsSeen(ctx, obs)
 	if dhcpHost {
 		a.wakeAutoRule(deviceID) // phase I3b: a no-op unless an administrator turned the rule on
 		a.wakePlanAuto(deviceID) // phase I5: a no-op unless an administrator turned Auto mode on
