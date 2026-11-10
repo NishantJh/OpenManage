@@ -24,7 +24,9 @@ export function apiFetch(path:string,method:Method="GET",body?:unknown,{csrf=tru
 // apiJSON returns the parsed body, or throws an Error carrying the server's message (or fallback).
 export async function apiJSON<T>(path:string,method:Method="GET",body?:unknown,fallback="Request failed",opts?:{csrf?:boolean;signal?:AbortSignal}):Promise<T>{
  const r=await apiFetch(path,method,body,opts);
- const data=await r.json();
+ const text=await r.text();
+ let data:{error?:string}={};
+ if(text){try{data=JSON.parse(text)}catch{/* an empty or non-JSON body is allowed for 204 responses */}}
  if(!r.ok){
   if(r.status===401)throw Error("Your session expired. Sign in again.");
   throw Error(data.error||fallback);

@@ -34,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
-| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1 built | Opus review, S2, S3, S4 |
+| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2 built | Opus review, S3, S4 |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -147,13 +147,12 @@ Open:
 
 Manage settings once for all devices. Model in [docs/plan-details.md](docs/plan-details.md); shared-settings design in [docs/shared-settings-design.md](docs/shared-settings-design.md).
 
-Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP).
+Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path).
 
 Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
-- [ ] S2 drift Adopt and Revert.
 - [ ] S3 Wi-Fi, with R1 moved into this model.
 - [ ] S4 secret writes (SSID and passphrase: encrypted, shown once, never logged, lab-tested with rollback).
 - [ ] Whole-device settings page: Interfaces, DHCP, DNS, Wireless. Management-risk fields need typed confirm and reachability check.

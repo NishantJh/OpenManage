@@ -243,8 +243,23 @@ func (a *app) failSharedRun(runID int64, userID, detail string) {
 // previewSharedSettings serves POST /api/shared-settings/preview. It returns 202 with a run in
 // the "previewing" state; every enrolled device is read in the background and the run becomes
 // "previewed" (or failed). The browser polls the run list.
+type sharedPreviewRequest struct {
+	DeviceID string `json:"device_id"`
+}
+
 func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	var in sharedPreviewRequest
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid preview request")
+			return
+		}
+	}
+	if in.DeviceID != "" && !validUUID(in.DeviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
 	key, err := encryptionKey()
@@ -267,17 +282,30 @@ func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the shared settings preview")
 		return
 	}
-	go a.buildSharedPreview(run.ID, key, user.ID, profile)
+	go a.buildSharedPreview(run.ID, key, user.ID, profile, in.DeviceID)
 	writeJSON(w, http.StatusAccepted, run)
 }
 
-func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile []sharedSetting) {
+func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile []sharedSetting, deviceID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
 	defer cancel()
 	devices, err := a.loadSharedDevices(ctx)
 	if err != nil || len(devices) == 0 {
 		a.failSharedRun(runID, userID, "no enrolled devices to preview")
 		return
+	}
+	if deviceID != "" {
+		filtered := devices[:0]
+		for _, d := range devices {
+			if d.ID == deviceID {
+				filtered = append(filtered, d)
+			}
+		}
+		devices = filtered
+		if len(devices) == 0 {
+			a.failSharedRun(runID, userID, "device not found")
+			return
+		}
 	}
 	rd := make([]roamingDevice, len(devices))
 	for i, d := range devices {
