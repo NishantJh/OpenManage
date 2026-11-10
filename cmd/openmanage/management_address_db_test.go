@@ -41,7 +41,21 @@ func TestAddressMoveRows(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT state FROM device_address_moves WHERE device_id=$1 AND to_address='192.168.1.3'`, deviceID).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
+	if address != "192.168.1.2" || state != "pending" {
+		t.Fatalf("an unverifiable move must keep the old address and stay pending inside the window: address=%s state=%s", address, state)
+	}
+	// Outside the reconciliation window the row is given up and audited.
+	if _, err := db.Exec(ctx, `UPDATE device_address_moves SET created_at=NOW() - INTERVAL '2 hours' WHERE device_id=$1 AND to_address='192.168.1.3'`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	a.reconcileAddressMovesAtStartup(ctx)
+	if err := db.QueryRow(ctx, `SELECT state FROM device_address_moves WHERE device_id=$1 AND to_address='192.168.1.3'`, deviceID).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT address FROM devices WHERE id=$1`, deviceID).Scan(&address); err != nil {
+		t.Fatal(err)
+	}
 	if address != "192.168.1.2" || state != "failed" {
-		t.Fatalf("an unverifiable pending move must keep the old address: address=%s state=%s", address, state)
+		t.Fatalf("a stale move must keep the old address and fail: address=%s state=%s", address, state)
 	}
 }
