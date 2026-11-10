@@ -76,7 +76,7 @@ func TestBuildVLANApplyOpsInverseRestores(t *testing.T) {
 	}
 	before := cloneUCI(cfg)
 	applyOpsForTest(cfg, forward)
-	if !verifyVLANApply(cfg, forward) {
+	if !verifyVLANApply(cfg, forward, "") {
 		t.Fatal("forward ops do not verify")
 	}
 	applyOpsForTest(cfg, inverse)
