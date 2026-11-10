@@ -199,9 +199,9 @@ func TestRoomStaysSkipHiddenClients(t *testing.T) {
 	}
 }
 
-// A pin is the map's fallback for a device that is not connected. While a device is connected,
-// its stay must follow the dot: calibration, a name guess or its access point, never the pin.
-func TestRoomStaysIgnorePinWhileConnected(t *testing.T) {
+// A pin is the map's manual room and applies while the device is connected too, so the stay
+// follows the pin rather than the access point.
+func TestRoomStaysFollowPinWhileConnected(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()
@@ -213,10 +213,10 @@ func TestRoomStaysIgnorePinWhileConnected(t *testing.T) {
 	}
 	tickStays(t, a, true, ids["AP1"], p, t0.Add(time.Minute))
 	st := storedStays(t, a)
-	if len(st) != 1 || st[0].Room != "hall" || st[0].Ended != nil {
-		t.Fatalf("a connected device follows its access point, not the pin: %+v", st)
+	if len(st) != 2 || st[1].Room != "bed" || st[1].Ended != nil {
+		t.Fatalf("a connected device follows its pin: %+v", st)
 	}
-	// Once it is not connected, the pin is the room the map shows and the one recorded.
+	// The pin keeps applying once the device is not connected.
 	if _, err := a.db.Exec(ctx, `UPDATE wifi_client_state SET connected=FALSE`); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestRoomStaysIgnorePinWhileConnected(t *testing.T) {
 	}
 	st = storedStays(t, a)
 	if len(st) != 2 || st[1].Room != "bed" || st[1].Ended != nil {
-		t.Fatalf("a disconnected device follows the pin: %+v", st)
+		t.Fatalf("a disconnected device stays in its pinned room: %+v", st)
 	}
 }
 
