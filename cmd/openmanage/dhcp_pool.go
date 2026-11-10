@@ -217,6 +217,26 @@ func poolSubnetUnchanged(cfg uciConfig, pools []dhcpPoolSection, p dhcpPoolChang
 	return false
 }
 
+// poolRouterInRange reports whether the router's live address of the plan's subnet falls
+// inside the planned range. The router may have been re-addressed within the same subnet
+// after the preview, and dnsmasq must never hand out its own address.
+func poolRouterInRange(cfg uciConfig, pools []dhcpPoolSection, p dhcpPoolChange) bool {
+	addDHCPPoolsToConfig(cfg, pools)
+	for _, s := range ipamSubnets(cfg) {
+		if s.Interface != p.Interface || s.CIDR != p.CIDR || !s.hasPool || s.network == nil {
+			continue
+		}
+		r, ok := ip4Uint(net.ParseIP(s.Router))
+		netw, okNet := ip4Uint(s.network.IP)
+		if !ok || !okNet {
+			return false
+		}
+		lo := uint64(netw) + uint64(p.New.Start)
+		return uint64(r) >= lo && uint64(r) <= lo+uint64(p.New.Limit)-1
+	}
+	return false
+}
+
 // readDHCPPools lists the live dhcp sections of type dhcp over an open session.
 func readDHCPPools(s *deviceSession) ([]dhcpPoolSection, error) {
 	res := s.runWrite(opUCIGetHosts, map[string]string{"config": "dhcp", "type": "dhcp"})
@@ -248,6 +268,9 @@ func runPoolOnDevice(deps reservationDeps, session *deviceSession, plan reservat
 	}
 	if !poolSubnetUnchanged(cfg, pools, *plan.Pool) {
 		return "failed", reservationLANChangedDetail
+	}
+	if poolRouterInRange(cfg, pools, *plan.Pool) {
+		return "failed", "the router's own address is inside the new pool; nothing was applied"
 	}
 	return applyStagedReservation(deps, session, plan)
 }

@@ -70,8 +70,9 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 	out.Current = poolRange{Start: uintIP(sub.poolLo).String(), End: uintIP(sub.poolHi).String(), Size: int(sub.poolHi-sub.poolLo) + 1}
 
 	occupied := map[uint32]string{} // address -> short label
-	if r, ok := ip4Uint(net.ParseIP(sub.Router)); ok {
-		occupied[r] = "the router"
+	routerNum, hasRouter := ip4Uint(net.ParseIP(sub.Router))
+	if hasRouter {
+		occupied[routerNum] = "the router"
 	}
 	var leases []uint32
 	for _, a := range addrs {
@@ -105,6 +106,9 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 	}
 	sort.Slice(leases, func(i, j int) bool { return leases[i] < leases[j] })
 	out.Leases, out.Fixed = len(leases), len(occupied)
+	if hasRouter && occupied[routerNum] == "the router" {
+		out.Fixed-- // the router is kept out of the pool too, but it is not a fixed address
+	}
 	// Role ranges keep their addresses out of the pool but are reported once per range.
 	blocked := func(v uint32) bool {
 		if _, ok := occupied[v]; ok {
@@ -131,6 +135,10 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 			out.Conflicts = append(out.Conflicts, strconv.Itoa(len(inPool)-5)+" more fixed addresses are inside the DHCP pool.")
 			break
 		}
+		if hasRouter && v == routerNum {
+			out.Conflicts = append(out.Conflicts, "The router's own address ("+uintIP(v).String()+") is inside the DHCP pool, so it could be handed to another device.")
+			continue
+		}
 		out.Conflicts = append(out.Conflicts, occupied[v]+" is a fixed address inside the DHCP pool, so the router could hand it to another device.")
 	}
 	rolesInPool := 0
@@ -156,6 +164,10 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 
 	want := roundUp10(len(leases) + max(poolHeadroomMin, len(leases)))
 	usable := int(last-first) + 1
+	if want > usable {
+		out.Reason = "This network has only " + strconv.Itoa(usable) + " usable addresses, too few for a pool of " + strconv.Itoa(want) + "."
+		return out
+	}
 	floorOff := 100
 	if usable < 200 {
 		floorOff = roundUp10(usable / 3)
@@ -163,12 +175,15 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 	if floorOff < 10 {
 		floorOff = 10
 	}
-	fits := func(s uint32) bool {
-		if s < first || s+uint32(want)-1 > last {
+	// Scan in uint64: a candidate near the top of the address space must not wrap past the
+	// broadcast address, which would make a full subnet look free and loop forever.
+	firstN, lastN := uint64(first), uint64(last)
+	fits := func(s uint64) bool {
+		if s < firstN || s+uint64(want)-1 > lastN {
 			return false
 		}
 		for i := 0; i < want; i++ {
-			if blocked(s + uint32(i)) {
+			if blocked(uint32(s + uint64(i))) {
 				return false
 			}
 		}
@@ -176,10 +191,10 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 	}
 	var start uint32
 	found := false
-	for _, pass := range []struct{ from, step uint32 }{{netw + uint32(floorOff), 10}, {netw + uint32(floorOff), 1}, {first, 1}} {
-		for s := pass.from; s+uint32(want)-1 <= last && !found; s += pass.step {
+	for _, pass := range []struct{ from, step uint64 }{{uint64(netw) + uint64(floorOff), 10}, {uint64(netw) + uint64(floorOff), 1}, {firstN, 1}} {
+		for s := pass.from; s+uint64(want)-1 <= lastN && !found; s += pass.step {
 			if fits(s) {
-				start, found = s, true
+				start, found = uint32(s), true
 			}
 		}
 		if found {

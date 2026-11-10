@@ -255,10 +255,17 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 	}
 	var pools []dhcpPoolSection
 	if herr == nil && req.Op == reservationOpPool {
-		pools, herr = readDHCPPools(session)
+		var perr error
+		if pools, perr = readDHCPPools(session); perr != nil {
+			herr = perr
+		}
 	}
 	session.Close()
 	if herr != nil {
+		if req.Op == reservationOpPool {
+			writeError(w, http.StatusBadGateway, "could not read the current DHCP pool settings from the device")
+			return
+		}
 		writeError(w, http.StatusBadGateway, "could not read the current reservations from the device")
 		return
 	}

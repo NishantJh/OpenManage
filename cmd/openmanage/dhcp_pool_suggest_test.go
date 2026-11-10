@@ -116,3 +116,68 @@ func TestValidatePoolRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestSuggestPoolTinyNetwork(t *testing.T) {
+	cfg, _ := autoPoolConfig(t, "1", "4", false)
+	cfg["network.lan.netmask"] = "255.255.255.248" // /29: six usable addresses
+	subs := ipamSubnets(cfg)
+	if len(subs) != 1 || !subs[0].hasPool {
+		t.Fatalf("subnet: %+v", subs)
+	}
+	s := suggestPool(subs[0], nil, nil)
+	if s.Status != "none" || !strings.Contains(s.Reason, "too few") {
+		t.Fatalf("expected a too-small reason: %+v", s)
+	}
+}
+
+func TestSuggestPoolFullNetworkNearBroadcast(t *testing.T) {
+	// A saturated /16 at the top of the address space must end in "none", not wrap past the
+	// broadcast address and scan forever.
+	cfg := uciConfig{"network.lan": "interface", "network.lan.proto": "static",
+		"network.lan.ipaddr": "255.255.0.1", "network.lan.netmask": "255.255.0.0"}
+	pools := []dhcpPoolSection{{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 100, Limit: 150}}}
+	addDHCPPoolsToConfig(cfg, pools)
+	subs := ipamSubnets(cfg)
+	if len(subs) != 1 || !subs[0].hasPool {
+		t.Fatalf("subnet: %+v", subs)
+	}
+	first, _ := ip4Uint(net.ParseIP("255.255.0.1"))
+	last, _ := ip4Uint(net.ParseIP("255.255.255.254"))
+	role := planRole{Name: "all", lo: first, hi: last}
+	s := suggestPool(subs[0], nil, []planRole{role})
+	if s.Status != "none" || s.Suggested != nil {
+		t.Fatalf("expected none: %+v", s)
+	}
+}
+
+func TestSuggestPoolRouterConflictWording(t *testing.T) {
+	cfg, _ := autoPoolConfig(t, "1", "20", false) // the pool covers the router at .1
+	subs := ipamSubnets(cfg)
+	if len(subs) != 1 || !subs[0].hasPool {
+		t.Fatalf("subnet: %+v", subs)
+	}
+	s := suggestPool(subs[0], nil, nil)
+	if len(s.Conflicts) == 0 || !strings.Contains(s.Conflicts[0], "router's own address") {
+		t.Fatalf("conflicts: %v", s.Conflicts)
+	}
+	if s.Fixed != 0 {
+		t.Fatalf("the router is not a fixed address: fixed=%d", s.Fixed)
+	}
+}
+
+func TestPoolRouterInRange(t *testing.T) {
+	cfg, pools := autoPoolConfig(t, "100", "150", false)
+	p := dhcpPoolChange{Section: "lan", Interface: "lan", CIDR: "192.168.1.0/24", New: dhcpPoolValues{Start: 1, Limit: 20}}
+	if !poolRouterInRange(cfg, pools, p) {
+		t.Fatal("a range covering .1 must include the router")
+	}
+	p.New = dhcpPoolValues{Start: 100, Limit: 20}
+	if poolRouterInRange(cfg, pools, p) {
+		t.Fatal("a range above .1 must not include the router")
+	}
+	p.CIDR = "192.168.2.0/24"
+	p.New = dhcpPoolValues{Start: 1, Limit: 20}
+	if poolRouterInRange(cfg, pools, p) {
+		t.Fatal("a different subnet must not match")
+	}
+}

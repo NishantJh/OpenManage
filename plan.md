@@ -89,6 +89,7 @@ Open:
 
 - [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
 - [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review pending).
+- [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
 - [ ] Next (separate thread): guided DHCP cleanup incl. stale removal (opt-in auto-remove after N days, needs Codex review).
 - [ ] Real-router check: I3, I3b, I5 Auto.
 

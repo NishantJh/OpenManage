@@ -41,7 +41,8 @@ function Card({s,isAdmin,onDone}:{s:PoolSuggestion;isAdmin:boolean;onDone:()=>vo
  return <div className="notice" style={{display:"block",margin:"8px 0"}}>
   <div><b>Use .{last(sg.start)} to .{last(sg.end)} for new devices?</b>{where}. Now it is .{last(s.current.start)} to .{last(s.current.end)}.</div>
   {s.conflicts.length>0&&<ul>{s.conflicts.map(c=><li key={c}>{c}</li>)}</ul>}
-  {why&&<div className="muted" style={{margin:"6px 0"}}><ul>{s.why.map(w=><li key={w}>{w}</li>)}<li>{s.fixed} fixed address(es) are kept out of the pool.</li></ul>
+  {why&&<div className="muted" style={{margin:"6px 0"}}><ul>{s.why.map(w=><li key={w}>{w}</li>)}<li>{s.fixed} fixed address(es) are kept out of the pool.</li>
+   {s.impact.length>0&&<li>{s.impact.length} device(s) hold addresses outside this range and keep them until they renew.</li>}</ul>
    <div>Full range: <code>{sg.start}</code> to <code>{sg.end}</code> ({sg.size} addresses).</div></div>}
   {error&&<div className="error">{error}</div>}
   {needsAck&&<div className="warning" style={{display:"block",margin:"8px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
