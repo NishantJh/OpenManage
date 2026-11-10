@@ -87,9 +87,9 @@ func TestRoomForClientUsesPinAndName(t *testing.T) {
 	if r, ok := roomForClient(l, "c", "", "ap", "ap", "", "", "br2-speaker"); !ok || r.ID != "b2" {
 		t.Fatalf("name guess: %+v %v", r, ok)
 	}
-	// Calibration still wins over a pin and a name.
-	if r, ok := roomForClient(l, "c", "", "ap", "ap", "b1", "b2", "br2-speaker"); !ok || r.ID != "b1" {
-		t.Fatalf("calibration must win: %+v %v", r, ok)
+	// A pin is a manual choice and wins over calibration and a name.
+	if r, ok := roomForClient(l, "c", "", "ap", "ap", "b1", "b2", "br2-speaker"); !ok || r.ID != "b2" {
+		t.Fatalf("pin must win: %+v %v", r, ok)
 	}
 	// A Home Assistant area mapped to a room is the administrator's manual choice: it wins over
 	// calibration and a pin.

@@ -773,16 +773,16 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
-		// A Home Assistant area mapped to a room is the administrator's manual choice and wins.
-		// Otherwise a connected device is placed by calibration when it matched, and a device that
-		// is not connected is shown in its pinned room.
+		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
+		// manual choices and win over an automatic match. The pin also applies while connected,
+		// so the dot, the room counts and the stays agree.
 		switch {
 		case haRoom != "":
 			v.RoomID, v.RoomSource = haRoom, "home_assistant"
+		case v.PinnedRoomID != "":
+			v.RoomID, v.RoomSource = v.PinnedRoomID, "pin"
 		case v.Connected && v.RoomID != "":
 			v.RoomSource = "calibrated"
-		case !v.Connected && v.PinnedRoomID != "":
-			v.RoomID, v.RoomSource = v.PinnedRoomID, "pin"
 		default:
 			v.RoomID = ""
 		}

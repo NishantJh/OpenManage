@@ -98,19 +98,20 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 }
 
 // roomForClient is the room a client is placed in. A Home Assistant area mapped to a floor plan
-// room is the administrator's manual choice, so it wins. Then its calibrated room (R6) when one
-// matched and still exists on the plan, else the room the administrator pinned, else the room its
-// name suggests ("br1" -> Bedroom 1, as the map does), else that of its estimated AP, or of the AP
-// it is associated with when the estimated one is not on the plan.
+// room is the administrator's manual choice, so it wins. Then the room the administrator pinned
+// ("Usually in"), which is also manual and applies while the device is connected, then its
+// calibrated room (R6) when one matched and still exists on the plan, else the room its name
+// suggests ("br1" -> Bedroom 1, as the map does), else that of its estimated AP, or of the AP it
+// is associated with when the estimated one is not on the plan.
 func roomForClient(l floorLayout, clientID, haRoom, estimatedDevice, associatedDevice, calibratedRoom, pinnedRoom, clientName string) (roomRef, bool) {
 	if name, ok := layoutRoomName(l, haRoom); ok && haRoom != "" {
 		return roomRef{ID: haRoom, Name: name}, true
 	}
-	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
-		return roomRef{ID: calibratedRoom, Name: name}, true
-	}
 	if name, ok := layoutRoomName(l, pinnedRoom); ok && pinnedRoom != "" {
 		return roomRef{ID: pinnedRoom, Name: name}, true
+	}
+	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
+		return roomRef{ID: calibratedRoom, Name: name}, true
 	}
 	if r, ok := roomByName(l, clientName); ok {
 		return r, true
@@ -288,12 +289,6 @@ func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval
 		}
 		p.ID = hexString(p.Key)
 		p.Connected = connected && now.Sub(p.LastSeen) <= 2*pollInterval
-		// The map only uses the "Usually in" pin for a device that is not connected; a connected
-		// device is placed by calibration, its name or its access point. Room stays must agree
-		// with the dot, so ignore the pin while the device is connected.
-		if p.Connected {
-			pinnedRoom = ""
-		}
 		p.Room, p.HaveRoom = roomForClient(layout, p.ID, haRoom, est, assoc, calRoom, pinnedRoom, name)
 		out = append(out, p)
 	}

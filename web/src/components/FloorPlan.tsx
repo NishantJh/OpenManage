@@ -176,11 +176,11 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
 
  const apOf=(id:string)=>plan.placements.find(a=>a.device_id===id);
  const apFor=(c:WifiClient)=>apOf(placedAt(c))??apOf(c.device_id);
- // A calibrated match or a pin forces the room (R6); the dot then needs no access point on the plan.
- // Otherwise the device name can suggest a room before falling back to the room of its access point.
- // "Usually in" is for devices that are not currently connected. A connected client is
- // placed by calibration, a name guess, or its access point, not forced into a pin.
- const pinnedRoom=(c:WifiClient)=>!c.connected&&c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
+ // A calibrated match, an HA area mapping or a pin forces the room (R6); the dot then needs no
+ // access point on the plan. The pin is a manual choice and applies while the device is connected
+ // too. Otherwise the device name can suggest a room before falling back to the room of its access
+ // point.
+ const pinnedRoom=(c:WifiClient)=>c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
  const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):pinnedRoom(c);
  const namedRoom=(c:WifiClient)=>forcedRoom(c)?undefined:guessedRoom(c,plan.rooms);
  const roomFor=(c:WifiClient)=>forcedRoom(c)??namedRoom(c);
@@ -282,6 +282,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
      <PlacementDetail c={c}/>
      {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
      {c.room_source==="home_assistant"&&<small className="fp-room-src">Room set in Home Assistant</small>}
+     {c.room_source==="pin"&&<small className="fp-room-src">Room set by you (Usually in)</small>}
      {namedRoom(c)&&<small className="fp-room-src">Room guessed from its name</small>}
      {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id||namedRoom(c)?.id||""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
      {canEdit&&<button className="secondary fp-map-toggle" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}{c.hidden?"Show on map":"Hide from map"}</button>}
