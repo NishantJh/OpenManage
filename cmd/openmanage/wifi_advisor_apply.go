@@ -1,0 +1,441 @@
+package main
+
+import (
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Combined advisor apply plan (plan.md Section 12, R5). The roaming profile already covers
+// fast roaming, neighbour reports and steering per network. This file adds the two radio
+// settings the advisor also names: transmit power and channels.
+//
+// The plan is pure and built from the newest stored snapshots, like the advisor itself. It
+// contacts no device. Apply still goes through the ordinary settings-batch engine, which
+// re-reads the live value, validates it again and applies with a backup and a 60 s rollback.
+//
+// Transmit power: the AP a sticky client clings to, or one of two overlapping APs, loses 3 dB
+// on every active radio. The target is clamped to advisorMinTXPowerDBM. A radio on automatic
+// power (0 or unset) is skipped, because there is no known current value to lower.
+//
+// Channels: for a clash, the later AP in the sorted pair is moved to the lowest-numbered
+// allowed channel whose whole width is free of every other fleet radio in that band. DFS and
+// weather-radar channels are not used. If nothing is safe the clash is skipped with a reason.
+
+const advisorMinTXPowerDBM = 6
+
+type advisorRadioItem struct {
+	Setting  string `json:"setting"`
+	Label    string `json:"label"`
+	OldValue string `json:"old_value"`
+	NewValue string `json:"new_value"`
+}
+
+type advisorRadioBatch struct {
+	DeviceID   string             `json:"device_id"`
+	DeviceName string             `json:"device_name"`
+	Role       string             `json:"role"`
+	Changes    []configBatchInput `json:"changes"`
+	Items      []advisorRadioItem `json:"items"`
+}
+
+type advisorRadioSkip struct {
+	DeviceName string `json:"device_name"`
+	Item       string `json:"item"`
+	Reason     string `json:"reason"`
+}
+
+type advisorRadioPlan struct {
+	GeneratedAt time.Time           `json:"generated_at"`
+	Batches     []advisorRadioBatch `json:"batches"`
+	Skipped     []advisorRadioSkip  `json:"skipped"`
+	Physical    []string            `json:"physical"`
+	Notes       []string            `json:"notes"`
+}
+
+// wifiAdvisorRadioPlan serves GET /api/wifi/advisor/radio-plan. Admin-only: the next step can
+// change radios. It is read-only and never contacts a device.
+func (a *app) wifiAdvisorRadioPlan(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	now := time.Now()
+	in, err := a.loadAdvisorInput(r.Context(), now)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not build the radio plan")
+		return
+	}
+	roles := map[string]string{}
+	rows, err := a.db.Query(r.Context(), `SELECT id::text, role FROM devices`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read device roles")
+		return
+	}
+	for rows.Next() {
+		var id, role string
+		if err := rows.Scan(&id, &role); err != nil {
+			rows.Close()
+			writeError(w, http.StatusInternalServerError, "could not read device roles")
+			return
+		}
+		roles[id] = role
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read device roles")
+		return
+	}
+	rep := analyzeAdvisor(in, now)
+	writeJSON(w, http.StatusOK, buildAdvisorRadioPlan(rep, in.Devices, roles, now))
+}
+
+// buildAdvisorRadioPlan turns the setting suggestions into one batch per device. It never
+// writes anything; the caller stores the batches at apply time through the normal engine.
+func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map[string]string, now time.Time) advisorRadioPlan {
+	plan := advisorRadioPlan{GeneratedAt: now, Batches: []advisorRadioBatch{}, Skipped: []advisorRadioSkip{},
+		Physical: []string{}, Notes: []string{}}
+	cfgByID := map[string]uciConfig{}
+	nameByID := map[string]string{}
+	for _, d := range devices {
+		nameByID[d.ID] = d.Name
+		if d.Cfg != nil {
+			cfgByID[d.ID] = d.Cfg
+		}
+	}
+	batches := map[string]*advisorRadioBatch{}
+	order := []string{}
+	seenSetting := map[string]bool{}
+	get := func(id string) *advisorRadioBatch {
+		b := batches[id]
+		if b == nil {
+			b = &advisorRadioBatch{DeviceID: id, DeviceName: nameByID[id], Role: roles[id],
+				Changes: []configBatchInput{}, Items: []advisorRadioItem{}}
+			if b.DeviceName == "" {
+				b.DeviceName = "an access point"
+			}
+			batches[id] = b
+			order = append(order, id)
+		}
+		return b
+	}
+	add := func(id, setting, label, old, value string) {
+		key := id + "\x00" + setting
+		if seenSetting[key] {
+			return
+		}
+		seenSetting[key] = true
+		b := get(id)
+		b.Changes = append(b.Changes, configBatchInput{Setting: setting, Value: value})
+		b.Items = append(b.Items, advisorRadioItem{Setting: setting, Label: label, OldValue: old, NewValue: value})
+	}
+	skip := func(device, item, reason string) {
+		plan.Skipped = append(plan.Skipped, advisorRadioSkip{DeviceName: device, Item: item, Reason: reason})
+	}
+
+	// Transmit power: the weak AP for a sticky client, and one of the two overlapping APs.
+	powerTargets := map[string]bool{}
+	for _, s := range rep.Suggestions {
+		switch s.Code {
+		case "sticky_clients":
+			if len(s.deviceIDs) > 0 {
+				powerTargets[s.deviceIDs[0]] = true
+			}
+		case "ap_overlap":
+			if len(s.deviceIDs) > 0 {
+				// The pair is sorted by device ID, so this choice is stable.
+				powerTargets[s.deviceIDs[0]] = true
+			}
+		}
+	}
+	for _, id := range advisorKeys(powerTargets) {
+		cfg := cfgByID[id]
+		name := nameByID[id]
+		if name == "" {
+			name = "an access point"
+		}
+		if cfg == nil {
+			skip(name, "Transmit power", "There is no stored configuration snapshot, so the current power is unknown.")
+			continue
+		}
+		for _, radio := range wirelessRadios(cfg) {
+			if cfg["wireless."+radio+".disabled"] == "1" {
+				continue
+			}
+			raw := strings.TrimSpace(cfg["wireless."+radio+".txpower"])
+			cur, err := strconv.Atoi(raw)
+			if err != nil || cur <= 0 {
+				skip(name, "Transmit power ("+radio+")", "The radio uses the driver's automatic power (0 or unset), so there is no current value to lower. Set a fixed power on the device first.")
+				continue
+			}
+			target := cur - 3
+			if target < advisorMinTXPowerDBM {
+				target = advisorMinTXPowerDBM
+			}
+			if target >= cur {
+				skip(name, "Transmit power ("+radio+")", "It is already at the safe minimum of "+strconv.Itoa(advisorMinTXPowerDBM)+" dBm.")
+				continue
+			}
+			f, ok := wirelessField(radio, "txpower")
+			if !ok || f.validate(strconv.Itoa(target)) != "" {
+				skip(name, "Transmit power ("+radio+")", "The lower value is not accepted by the field validator.")
+				continue
+			}
+			add(id, "wireless."+radio+".txpower", "Transmit power ("+radio+", dBm)", raw, strconv.Itoa(target))
+		}
+	}
+
+	// Channels: move the later AP of a clashing pair when a whole free channel exists.
+	fleet := advisorFleetRadios(cfgByID)
+	plannedChannel := map[string]bool{}
+	for _, s := range rep.Suggestions {
+		if s.Code != "channel_clash" || s.radioPair == nil {
+			continue
+		}
+		pair := *s.radioPair
+		id, radio, target, why := advisorChannelTarget(pair.B, cfgByID, fleet, plannedChannel)
+		if target == 0 {
+			id, radio, target, why = advisorChannelTarget(pair.A, cfgByID, fleet, plannedChannel)
+		}
+		if target == 0 {
+			deviceName := "a radio"
+			if len(s.Devices) > 0 {
+				deviceName = s.Devices[0]
+			}
+			skip(deviceName, "Channel ("+bandName(pair.B.Band)+")", why)
+			continue
+		}
+		cfg := cfgByID[id]
+		f, ok := wirelessField(radio, "channel")
+		if !ok || f.validate(strconv.Itoa(target)) != "" {
+			skip(nameByID[id], "Channel ("+bandName(pair.B.Band)+")", "The new channel is not accepted by the field validator.")
+			continue
+		}
+		add(id, "wireless."+radio+".channel", "Channel ("+radio+", "+bandName(pair.B.Band)+")", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
+		plannedChannel[id+"\x00"+radio] = true
+	}
+
+	// Batch engine limits, and router last so its Wi-Fi (if any) is changed after the APs.
+	for _, id := range order {
+		b := batches[id]
+		if len(b.Changes) == 0 {
+			continue
+		}
+		sections := map[string]bool{}
+		for _, c := range b.Changes {
+			parts := strings.SplitN(c.Setting, ".", 3)
+			sections[parts[0]+"."+parts[1]] = true
+		}
+		if len(b.Changes) > configBatchMaxItems || len(sections) > configBatchMaxGroups {
+			skip(b.DeviceName, "Radio settings", "It needs more settings than one batch may change; apply the remaining changes from the device page.")
+			continue
+		}
+		plan.Batches = append(plan.Batches, *b)
+	}
+	sort.SliceStable(plan.Batches, func(i, j int) bool {
+		ri, rj := roleOrder(plan.Batches[i].Role), roleOrder(plan.Batches[j].Role)
+		if ri != rj {
+			return ri < rj
+		}
+		return plan.Batches[i].DeviceName < plan.Batches[j].DeviceName
+	})
+	for _, s := range rep.Suggestions {
+		if s.Kind == "physical" {
+			plan.Physical = append(plan.Physical, s.Title)
+		}
+	}
+	plan.Physical = dedupeStrings(plan.Physical)
+	if len(plan.Batches) == 0 && len(plan.Skipped) == 0 {
+		plan.Notes = append(plan.Notes, "No transmit-power or channel change is needed from the current snapshots.")
+	}
+	return plan
+}
+
+func roleOrder(role string) int {
+	if role == "router" {
+		return 1
+	}
+	return 0
+}
+
+func dedupeStrings(in []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, s := range in {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// wirelessRadios lists the wifi-device sections of a configuration in natural order.
+func wirelessRadios(cfg uciConfig) []string {
+	var radios []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "wireless" && typ == "wifi-device" {
+			radios = append(radios, parts[1])
+		}
+	}
+	sort.Slice(radios, func(i, j int) bool { return naturalLess(radios[i], radios[j]) })
+	return radios
+}
+
+type advisorFleetRadio struct {
+	DeviceID string
+	Radio    string
+	Band     string
+	Channel  int
+	WidthMHz int
+	Covered  []int
+}
+
+// advisorFleetRadios lists every radio that is on a fixed channel, for conflict checks.
+func advisorFleetRadios(cfgByID map[string]uciConfig) []advisorFleetRadio {
+	var out []advisorFleetRadio
+	for _, id := range advisorKeys(cfgByID) {
+		cfg := cfgByID[id]
+		for _, radio := range wirelessRadios(cfg) {
+			if cfg["wireless."+radio+".disabled"] == "1" {
+				continue
+			}
+			band := radioBand(cfg, "wireless."+radio)
+			if band == "" {
+				continue
+			}
+			ch, err := strconv.Atoi(cfg["wireless."+radio+".channel"])
+			if err != nil || ch <= 0 {
+				continue
+			}
+			width := acWidth(cfg["wireless."+radio+".htmode"])
+			cov := acCovered(band, ch, width)
+			if cov == nil {
+				cov = []int{ch}
+			}
+			out = append(out, advisorFleetRadio{DeviceID: id, Radio: radio, Band: band, Channel: ch, WidthMHz: width, Covered: cov})
+		}
+	}
+	return out
+}
+
+// advisorChannelTarget returns the lowest safe channel for one radio and the radio it chose.
+func advisorChannelTarget(r advisorRadio, cfgByID map[string]uciConfig, fleet []advisorFleetRadio, planned map[string]bool) (id, radio string, ch int, reason string) {
+	cfg := cfgByID[r.DeviceID]
+	if cfg == nil {
+		return "", "", 0, "There is no stored configuration snapshot, so the radio cannot be planned."
+	}
+	radio = advisorRadioSection(cfg, r)
+	if radio == "" {
+		return "", "", 0, "The radio could not be matched to the stored configuration."
+	}
+	if planned[r.DeviceID+"\x00"+radio] {
+		return "", "", 0, "Another clash on this radio is already planned."
+	}
+	band := radioBand(cfg, "wireless."+radio)
+	width := acWidth(cfg["wireless."+radio+".htmode"])
+	pr := acRadio{DeviceID: r.DeviceID, Radio: radio, Band: band, Channel: r.Channel, WidthMHz: width,
+		Allowed: advisorAllowedChannels(cfg, radio, band)}
+	cands := make([]int, 0, len(pr.Allowed))
+	for c := range pr.Allowed {
+		cands = append(cands, c)
+	}
+	sort.Ints(cands)
+	for _, c := range cands {
+		if c == r.Channel {
+			continue
+		}
+		cov, ok := acUsable(pr, c, acSettings{AllowDFS: false})
+		if !ok {
+			continue
+		}
+		taken := false
+		for _, used := range fleet {
+			if used.Band != band || (used.DeviceID == r.DeviceID && used.Radio == radio) {
+				continue
+			}
+			if channelsIntersect(cov, used.Covered) {
+				taken = true
+				break
+			}
+		}
+		if taken {
+			continue
+		}
+		return r.DeviceID, radio, c, ""
+	}
+	reason = "No non-overlapping channel of " + strconv.Itoa(width) + " MHz is free in this band; DFS channels are left alone. Choose a channel on the device page."
+	return "", "", 0, reason
+}
+
+func advisorRadioSection(cfg uciConfig, r advisorRadio) string {
+	if r.Radio != "" && cfg["wireless."+r.Radio] == "wifi-device" {
+		return r.Radio
+	}
+	for _, radio := range wirelessRadios(cfg) {
+		if cfg["wireless."+radio+".disabled"] == "1" {
+			continue
+		}
+		if radioBand(cfg, "wireless."+radio) == r.Band && cfg["wireless."+radio+".channel"] == strconv.Itoa(r.Channel) {
+			return radio
+		}
+	}
+	return ""
+}
+
+func channelsIntersect(a, b []int) bool {
+	in := map[int]bool{}
+	for _, c := range a {
+		in[c] = true
+	}
+	for _, c := range b {
+		if in[c] {
+			return true
+		}
+	}
+	return false
+}
+
+// advisorAllowedChannels is the regulatory list the radio advertises, else a conservative
+// per-band default. DFS channels are marked so the planner can avoid them.
+func advisorAllowedChannels(cfg uciConfig, radio, band string) map[int]acChannel {
+	add := func(m map[int]acChannel, ch int) {
+		m[ch] = acChannel{DFS: advisorDFSChannel(band, ch), Unavailable: acWeather(ch)}
+	}
+	out := map[int]acChannel{}
+	for _, field := range strings.Fields(cfg["wireless."+radio+".channels"]) {
+		if n, err := strconv.Atoi(field); err == nil && n > 0 {
+			add(out, n)
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	switch band {
+	case "2g":
+		for ch := 1; ch <= 13; ch++ {
+			add(out, ch)
+		}
+	case "5g":
+		for ch := 36; ch <= 64; ch += 4 {
+			add(out, ch)
+		}
+		for ch := 100; ch <= 144; ch += 4 {
+			add(out, ch)
+		}
+		for ch := 149; ch <= 177; ch += 4 {
+			add(out, ch)
+		}
+	case "6g":
+		for ch := 1; ch <= 233; ch += 4 {
+			add(out, ch)
+		}
+	}
+	return out
+}
+
+func advisorDFSChannel(band string, ch int) bool {
+	return band == "5g" && ((ch >= 52 && ch <= 64) || (ch >= 100 && ch <= 144))
+}

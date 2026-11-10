@@ -76,7 +76,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
         <LearnedRoaming />
       </Section>}
       <Section title="Roaming advisor" desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests.">
-        <WifiAdvisor />
+        <WifiAdvisor role={role}/>
       </Section>
     </>}
 
