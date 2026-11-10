@@ -691,7 +691,7 @@ func vlanPathSwitchHint(plan vlanPathPlan) string {
 // answering, or "" when both still answer. Three attempts cover the short gap while
 // netifd rebuilds the bridge; a real VLAN 1 cut stays lost.
 func (a *app) vlanPathManagementLost(ctx context.Context, plan vlanPathPlan) string {
-	mctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	mctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	lost := ""
 	for attempt := 0; attempt < 3; attempt++ {
@@ -711,13 +711,13 @@ func (a *app) vlanPathManagementLost(ctx context.Context, plan vlanPathPlan) str
 
 func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan) string {
 	for _, d := range []vlanPathDevicePlan{plan.Router, plan.AP} {
-		cctx, cancel := context.WithTimeout(ctx, changeStepTimeout)
+		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		target, err := a.loadDeviceTarget(cctx, d.DeviceID)
 		if err != nil {
 			cancel()
 			return d.Name
 		}
-		session, err := openDeviceSession(cctx, target, changeStepTimeout)
+		session, err := openDeviceSession(cctx, target, 8*time.Second)
 		if err != nil {
 			cancel()
 			return d.Name
