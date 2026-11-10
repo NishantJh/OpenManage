@@ -33,21 +33,22 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  return <form className="table-card settings-form" onSubmit={e=>void save(e)}>
   <details className="ha-guide" open={!s?.host}>
-   <summary>How to set up MQTT in Home Assistant (4 steps)</summary>
+   <summary>How to set up MQTT in Home Assistant (5 steps)</summary>
    <ol>
-    <li>In Home Assistant, open <b>Settings → Add-ons → Add-on Store</b>, install <b>Mosquitto broker</b>, and start it.</li>
-    <li>In Home Assistant, open <b>Settings → People → Users</b>, add a user for OpenManage (for example <code>openmanage</code>) with a strong password.</li>
-    <li>Enter the Home Assistant address as the broker host, port <code>8883</code> with TLS (or <code>1883</code> without), and that user's username and password. Save.</li>
-    <li>Press <b>Send test</b>; a test notification appears in Home Assistant. Room counts are discovered automatically.</li>
+    <li>In Home Assistant, open <b>Settings → Apps</b> (Add-ons on older versions) <b>→ Install app</b>, install <b>Mosquitto broker</b>, and start it. If the <b>MQTT</b> integration is not set up yet, add it under <b>Settings → Devices &amp; services</b>.</li>
+    <li>Create the login for OpenManage: <b>Settings → People → Users → Add user</b>, username <code>openmanage</code> and a strong password. A normal user is enough; it does not need administrator. <code>homeassistant</code> and <code>addons</code> are reserved names.</li>
+    <li>Enter the Home Assistant IP address as the broker host and port <code>1883</code>, with TLS off while the Mosquitto app uses its default settings. Use <code>8883</code> with TLS only if that app has certificates configured. Enter the username and password from step 2 and save.</li>
+    <li>Press <b>Send test</b>: OpenManage publishes one message to <code>&lt;topic prefix&gt;/test</code> and this page shows whether the broker accepted it. It does not create a Home Assistant notification.</li>
+    <li>Switch <b>Publish room counts</b> on. On the next update one sensor per room appears under the <b>OpenManage</b> device; Home Assistant marks them unavailable 15 minutes after OpenManage stops sending.</li>
    </ol>
-   <small>The MQTT user must be allowed to connect to the broker. If you use the Mosquitto add-on, its default configuration accepts Home Assistant users.</small>
+   <small>The account is only used to publish to the broker; administrator rights are never needed. With the Mosquitto app's default settings every Home Assistant user may connect; if you enabled ACLs, allow this user read/write on the topic and discovery prefixes. Use <code>homeassistant.local</code> only if your network resolves it, as the app container cannot; an external broker needs that broker's own username and password.</small>
   </details>
   <div className="table-meta"><span>Sends only a count per room. The one network target is the broker you enter here. Needs device tracking turned on. Save before you press Send test.</span></div>
   {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last attempt worked":"Last attempt failed"}: {s.message} <small>(tried {when(s.last_attempt_at)}, last success {when(s.last_success_at)})</small></div>}
   <label><input type="checkbox" checked={form.enabled} onChange={e=>setForm(f=>({...f,enabled:e.target.checked}))}/> Publish room counts to Home Assistant</label>
   <div className="form-grid">
-   <label>Broker host<input aria-label="Broker host" value={form.host} onChange={set("host")} placeholder="homeassistant.local" maxLength={253}/></label>
+   <label>Broker host<input aria-label="Broker host" value={form.host} onChange={set("host")} placeholder="192.168.1.20" maxLength={253}/></label>
    <label>Port<input aria-label="Broker port" type="number" min={1} max={65535} value={form.port} onChange={set("port")}/></label>
    <label>Topic prefix<input aria-label="Topic prefix" value={form.topic_prefix} onChange={set("topic_prefix")} maxLength={163}/></label>
    <label>Discovery prefix<input aria-label="Discovery prefix" value={form.discovery_prefix} onChange={set("discovery_prefix")} maxLength={163}/></label>

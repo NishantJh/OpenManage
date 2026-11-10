@@ -47,6 +47,29 @@ before the next attempt, so an unreachable broker cannot stall the monitoring lo
 | Topic prefix | Default `openmanage`. Letters, digits, `-`, `_`, up to four `/`-separated parts. |
 | Discovery prefix | Default `homeassistant` (Home Assistant's default). |
 
+### Broker account
+
+Two kinds of login work, depending on the broker:
+
+- **Home Assistant user.** With the Mosquitto app's default `logins: []`, the app authenticates
+  against Home Assistant's own user database. Create a dedicated user under Settings → People →
+  Users (for example `openmanage`) with a username and password. Any active user is accepted:
+  the account does not need to be an administrator, because it only publishes MQTT messages.
+  `homeassistant` and `addons` are reserved for Home Assistant itself and cannot be used by a
+  client.
+- **Local MQTT login.** The Mosquitto app can also hold its own users (`logins:` in its
+  configuration). Those are not Home Assistant users and need no Home Assistant account.
+
+The Mosquitto app grants any accepted user full publish/subscribe access unless ACLs are enabled.
+With ACLs, the OpenManage user needs read/write on the topic prefix and the discovery prefix;
+`homeassistant` and `addons` keep their unrestricted access. Home Assistant's MQTT integration
+connects with its own account, so nothing here changes how Home Assistant itself reaches the broker.
+
+Ports: the app listens on 1883 without TLS, and on 8883 with TLS only when `certfile` and
+`keyfile` are configured. A default install therefore needs port 1883 and TLS off. Use the Home
+Assistant host's IP address; `homeassistant.local` is mDNS and does not resolve inside the app
+container.
+
 The audit log records each settings change (enabled, host, port, TLS, prefixes, whether
 credentials were set or cleared) and each test, never the credentials.
 
