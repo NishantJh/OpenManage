@@ -527,13 +527,13 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 				out = append(out, f)
 			}
 		}
-		add("proto")
 		if !management {
+			add("proto")
 			add("ipaddr")
 			add("netmask")
 			add("gateway")
+			add("device")
 		}
-		add("device")
 		add("dns")
 		add("mtu")
 		add("peerdns")
