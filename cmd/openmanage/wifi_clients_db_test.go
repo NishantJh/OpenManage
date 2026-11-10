@@ -177,8 +177,12 @@ func TestWifiClientRoomFromHomeAssistant(t *testing.T) {
 	}
 	want("living", "home_assistant")
 
-	// Turning the Home Assistant link off returns the calibrated room.
+	// Turning the link off leaves the manual pin in charge.
 	mustExec(`UPDATE ha_api_settings SET enabled=FALSE`)
+	want("bed", "pin")
+
+	// Without a pin, calibration is the fallback.
+	mustExec(`UPDATE wifi_clients SET pinned_room_id=NULL`)
 	want("hall", "calibrated")
 
 	// An excluded anchor does not force a room, even with the link on.
