@@ -10,6 +10,7 @@ import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
 import SettingsLink from "./SettingsLink";
 import WifiClients from "./WifiClients";
+import WifiPassphraseCard from "./WifiPassphraseCard";
 import { KpiTile, Tabs } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -49,6 +50,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
       <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
         <WifiRoaming />
       </Section>
+      {canWrite&&<WifiPassphraseCard onChanged={onChanged}/>}
       {isAdmin ? <>
         <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
           <BestPractice onChanged={onChanged} />

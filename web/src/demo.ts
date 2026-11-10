@@ -63,6 +63,11 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  m=p.match(/^\/api\/devices\/([^/]+)\/activity$/);
  if(m&&method==="GET")return [200,[]];
  if(p==="/api/guest-wifi")return [200,{groups:[{key:"Home Guest|guest|psk2",ssid:"Home Guest",network:"guest",security:"psk2",hidden:false,disabled:false,uniform:true,devices:[{device_id:"d1",device_name:"Main router",section:"guest",qr_supported:true,snapshot_captured_at:now()},{device_id:"d2",device_name:"Living room AP",section:"guest",qr_supported:true,snapshot_captured_at:now()}],qr_device_id:"d1",qr_section:"guest"}]}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/wifi-secret$/);
+ if(m&&method==="POST")return [201,{change:{id:1,device_id:m[1],section:body?.section||"default_radio0",ssid:"HomeWiFi",options:["key"],generated:!body?.passphrase,status:"previewed",detail:"",created_at:now()},passphrase:body?.passphrase?"": "demoPassphrase23",warning:"The network restarts briefly and clients disconnect."}];
+ if(m&&method==="GET")return [200,[]];
+ m=p.match(/^\/api\/devices\/([^/]+)\/wifi-secret\/([0-9]+)\/apply$/);
+ if(m&&method==="POST")return [202,{id:Number(m[2]),status:"applying"}];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
  if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);

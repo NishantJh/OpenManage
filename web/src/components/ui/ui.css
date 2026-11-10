@@ -314,3 +314,8 @@
 .ui-check-list summary{cursor:pointer;color:var(--muted);font-weight:600}
 .ui-check-list label{display:flex;align-items:center;gap:8px;margin:7px 0;color:var(--text-2)}
 .ui-check-list input{width:auto;height:auto;margin:0}
+
+/* Wi-Fi passphrase change (S4) */
+.wifi-secret-once{display:grid;gap:8px;margin:12px 0;padding:14px 16px;border:1px solid var(--warn-line,var(--line));border-radius:12px;background:var(--warn-soft)}
+.wifi-secret-once b{color:var(--warn-ink);font-size:var(--fs-small)}
+.wifi-secret-once code{font-size:16px;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere;color:var(--text)}

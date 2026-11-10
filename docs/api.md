@@ -51,6 +51,9 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 ## Wi-Fi roaming check
 
+- `POST /api/devices/{id}/wifi-secret` previews a Wi-Fi passphrase change for one AP network. Body: `section`, optional `passphrase` (blank generates one). Reads the live configuration, seals the new and old values at rest, and returns the change plus a generated passphrase once when one was generated (`Cache-Control: no-store`). Admin only; audited without the passphrase.
+- `POST /api/devices/{id}/wifi-secret/{change}/apply` starts the change after the stale check, baseline snapshot, staged UCI write, 60 second rollback, fresh-connection read-back and confirm. Body must include `acknowledge_disconnect: true`. Both sealed values are wiped when the change ends. Admin only.
+- `GET /api/devices/{id}/wifi-secret` lists up to 50 passphrase changes without secrets. Admin only.
 - `GET /api/devices/{id}/guest-wifi` lists the guest access points in the device's latest snapshot: networks whose UCI network name starts with `guest`. It never returns a passphrase. Admin or operator.
 - `GET /api/devices/{id}/guest-wifi/{section}/qr.svg` returns a join-Wi-Fi QR code as SVG, with `Cache-Control: no-store`. Each fetch is audited without the passphrase, and nothing is served if the audit write fails. Admin or operator. See [guest-wifi-qr.md](guest-wifi-qr.md).
 - `POST /api/devices/{id}/guest-wifi/{section}/send` sends the guest QR as a PNG to a Telegram or Discord destination. Body: `destination_id`, `confirm_passphrase_leaves_network` (must be `true`), `include_passphrase_text` (optional, default false). Admin or operator; 10 sends per user per hour (429). Errors are fixed strings (502 for chat-service failures). Audited as `guest_wifi.qr_sent`, including failed attempts. See [guest-wifi-qr.md](guest-wifi-qr.md).
