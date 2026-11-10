@@ -61,6 +61,44 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 	}
 }
 
+func TestDHCPFieldsResolve(t *testing.T) {
+	cfg := uciConfig{
+		"dhcp.@dnsmasq[0]": "dnsmasq", "dhcp.@dnsmasq[0].domain": "home",
+		"dhcp.lan": "dhcp", "dhcp.lan.start": "100", "dhcp.lan.limit": "50",
+		"dhcp.guest": "dhcp", "dhcp.guest.start": "20",
+	}
+	dnsmasq, odhcpd := detectDNSService(cfg)
+	if dnsmasq != "@dnsmasq[0]" || odhcpd != "" {
+		t.Fatalf("detect = %q %q", dnsmasq, odhcpd)
+	}
+	fields := dhcpFields(cfg)
+	if len(fields) < 8 {
+		t.Fatalf("got %d fields", len(fields))
+	}
+	for _, key := range []string{"dhcp.guest.start", "dhcp.guest.limit", "dhcp.@dnsmasq[0].server", "dhcp.@dnsmasq[0].cachesize"} {
+		if _, ok := settingsField(key); !ok {
+			t.Fatalf("%s did not resolve", key)
+		}
+	}
+	server, _ := settingsField("dhcp.@dnsmasq[0].server")
+	if msg := server.validate("/example.com/192.0.2.53"); msg != "" {
+		t.Fatalf("per-domain upstream server rejected: %s", msg)
+	}
+	if msg := server.validate("/bad/"); msg == "" {
+		t.Fatal("malformed per-domain server accepted")
+	}
+	for _, bad := range []string{"2,1.1.1.1", "6,not-an-ip", "3,2606:4700::1", "15,bad domain"} {
+		if validDNSOption(bad) == "" {
+			t.Fatalf("accepted DHCP option %q", bad)
+		}
+	}
+	for _, ok := range []string{"6,192.168.1.10", "6,1.1.1.1,9.9.9.9", "3,192.168.1.1", "15,home.lan"} {
+		if msg := validDNSOption(ok); msg != "" {
+			t.Fatalf("rejected %q: %s", ok, msg)
+		}
+	}
+}
+
 func TestSettingsFieldValidators(t *testing.T) {
 	cases := []struct {
 		key, value string

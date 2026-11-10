@@ -34,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
-| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1 interface fields started | Codex/lab check for S4, W1 management verify, W2-W4, Opus review |
+| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1 interfaces, W2 DHCP/DNS built | Codex/lab checks, W1 management verify, W3-W4, Opus review |
 | 8 | VLANs | 10 | Idea | Design doc |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -88,8 +88,9 @@ Open:
 
 - [x] I5 Auto names reservations from the lease hostname; duplicate names blocked with override (this PR).
 - [x] "Check my DHCP" guided cleanup (one card at a time; no name, duplicate name/IP/MAC, outside LAN, role mismatch, in pool, not seen N days). Fixes use the I3 preview/apply/rollback.
+- [x] DHCP pool suggestion from current allocations (Addresses page, "DHCP pool" card; Codex review done).
+- [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
 - [x] Opt-in auto-remove of stale reservations (off by default, user sets days, 24 h grace, undo re-adds; Codex review addressed, real-router check pending).
-- [ ] Pool suggestion from current allocations (own thread).
 - [ ] Real-router check: I3, I3b, I5 Auto.
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
@@ -105,6 +106,7 @@ Open:
 - [ ] Real-AP validation of R1-R9 (hostapd `get_clients`, usteer, real roam, R4 with real HA).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert. (2026-11-08 AX23 run: planner correct; nothing applied yet.)
 - [ ] R1b for apk (25.x).
+- [ ] R5 advisor: "Fix automatically" button next to "Open settings". Preview first, 60 s rollback, never disconnect clients without opt-in, SSIDs and passphrases never change. Not built; Codex review when built.
 
 Not built: Zigbee presence hints (R7); usteer thresholds and TX power suggestions (R8).
 
@@ -145,22 +147,24 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 Open:
 
 - [ ] U5-U13 (Settings, Home, Devices, Device, Firmware updates, Wi-Fi, Activity/People, Map/editor/modals, cleanup and phone). Nishant assigns the next slice. Handover: [docs/ui-v2/HANDOVER.md](docs/ui-v2/HANDOVER.md).
+- [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
 
 ## 7. Central settings (Sections 9, 14)
 
 Manage settings once for all devices. Build design for the remaining items: [docs/settings-design.md](docs/settings-design.md). Model in [docs/plan-details.md](docs/plan-details.md); shared-settings design in [docs/shared-settings-design.md](docs/shared-settings-design.md).
 
-Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set. S4 Wi-Fi passphrase writes: sealed preview/old values, generated-once passphrase, stale check, baseline snapshot, 60 s rollback, fresh read-back, confirm, wipe on every terminal state. W1: editable fields for every live network interface; management-address fields stay read-only until the apply path can verify the new address.
+Built: read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set. S4 Wi-Fi passphrase writes: sealed preview/old values, generated-once passphrase, stale check, baseline snapshot, 60 s rollback, fresh read-back, confirm, wipe on every terminal state. W1: editable fields for every live network interface; management-address fields stay read-only until the apply path can verify the new address. W2: dnsmasq and DHCP-pool fields from the live configuration, with DNS-service detection and DHCP-option validation.
 
 Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
 - [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
 - [ ] S4 lab and AX23 checks, then Codex review. Build design: [docs/settings-design.md](docs/settings-design.md).
-- [ ] W1 management-address changes need a verify connection to the new address before confirm. W2 DHCP/DNS, W3 per-network Wireless, W4 layout. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
+- [ ] W1 management-address changes need a verify connection to the new address before confirm. W3 per-network Wireless, W4 layout. Design: slice W in [docs/settings-design.md](docs/settings-design.md).
 - [ ] New device from template (copy Wi-Fi, interfaces, DHCP, DNS; skip host keys and passwords). Design: slice T in [docs/settings-design.md](docs/settings-design.md).
 - [ ] Per-device pages, then raw UCI editor.
 - [ ] Software page: search, install, remove packages as typed operations; core packages protected.
+- [ ] Fleet previews that touch more than four Wi-Fi UCI sections (for example country plus roaming across 2.4/5/6 GHz and several SSIDs) need one device batch split into several changes; the batch engine still caps a change at four sections.
 
 ## 8. VLANs (Section 10)
 

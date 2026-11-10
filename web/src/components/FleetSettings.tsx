@@ -26,6 +26,9 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const [key,setKey]=useState(""),[scope,setScope]=useState("all"),[value,setValue]=useState("");
  const [preview,setPreview]=useState<SharedRun|null>(null),[previewId,setPreviewId]=useState<number|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[ack,setAck]=useState(false),[selected,setSelected]=useState<string[]>([]);
+  // A preview is tied to the device set it read. Changing the set must not leave an
+  // Apply button for devices the person no longer has selected.
+  useEffect(()=>{setPreview(null);setPreviewId(null);setAck(false)},[selected.join(",")]);
  const load=useCallback(async()=>{
   try{
    const s=await apiJSON<{entries:SharedEntry[];keys:SharedKey[]}>("/api/shared-settings","GET",undefined,"Could not load shared settings");
@@ -83,7 +86,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    <b>Drift from profile</b>
    <small>Compared with each device's latest saved snapshot. Adopt keeps this device's value as its own profile entry; Revert applies the profile again.</small>
    {drift.map(d=><div className="roaming-network" key={d.device_id}>
-    <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":"No snapshot"}</span></div>
+    <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":d.status==="no_profile"?"No profile":d.status==="unreadable"?"Could not read":"No snapshot"}</span></div>
     {d.reason&&<div className="notice"><Info size={14}/> {d.reason}</div>}
     {d.items.filter(i=>i.current!==i.profile).length>0&&<ul>{d.items.filter(i=>i.current!==i.profile).map(i=><li key={i.key}>{i.label}: profile <span className="config-value">{val(i.profile)}</span>, device <span className="config-value">{val(i.current)}</span> <button className="secondary" disabled={busy||i.current===null} onClick={()=>void doAdopt(d.device_id,i.key)}>Adopt device value</button></li>)}</ul>}
     {d.status==="drifted"&&<div className="tools"><button className="secondary" disabled={busy||!!running||previewId!==null} onClick={()=>doPreview(d.device_id)}>Revert to profile</button></div>}
@@ -104,8 +107,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
    <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
-    <label><input type="checkbox" checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
-    {devices.map(d=><label key={d.id}><input type="checkbox" checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
+    <label><input type="checkbox" disabled={busy} checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
+    {devices.map(d=><label key={d.id}><input type="checkbox" disabled={busy} checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
    </details>
    <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>

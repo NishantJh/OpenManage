@@ -160,6 +160,87 @@ func TestWifiSharedCountryAndWidthPlan(t *testing.T) {
 	}
 }
 
+func TestSharedRoamingKeepsDomainAndWarns(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+		"wireless.default_radio0.encryption": "psk2", "wireless.default_radio0.mobility_domain": "abcd",
+	}
+	profile := []sharedSetting{{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "roaming"), ScopeKind: scopeAll, Value: "1"}}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point", Variant: variantFull}, cfg, profile)
+	if e.Status != entryReady {
+		t.Fatalf("entry = %+v", e)
+	}
+	kept, warned := true, false
+	for _, it := range e.Items {
+		if it.Setting == "wireless.default_radio0.mobility_domain" && (it.After == nil || *it.After != "abcd") {
+			kept = false
+		}
+	}
+	for _, w := range e.Warnings {
+		if w == iotWarning {
+			warned = true
+		}
+	}
+	if !kept || !warned {
+		t.Fatalf("domain kept=%v warning=%v items=%+v warnings=%v", kept, warned, e.Items, e.Warnings)
+	}
+}
+
+func TestSharedRoamingCanBeDisabledOnMini(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
+		"wireless.default_radio0.device": "radio0", "wireless.default_radio0.ssid": "Home Wi-Fi",
+		"wireless.default_radio0.encryption": "psk2", "wireless.default_radio0.ieee80211r": "1",
+		"wireless.default_radio0.mobility_domain": "abcd",
+	}
+	profile := []sharedSetting{{Key: wifiSharedKeyFor("Home Wi-Fi", "5g", "roaming"), ScopeKind: scopeAll, Value: "0"}}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point", Variant: variantMini}, cfg, profile)
+	if e.Status != entryReady {
+		t.Fatalf("disabling roaming must not need the full package: %+v", e)
+	}
+}
+
+func TestSharedRadioWideSettingIsDeduplicated(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
+		"wireless.a": "wifi-iface", "wireless.a.mode": "ap", "wireless.a.device": "radio0", "wireless.a.ssid": "One",
+		"wireless.b": "wifi-iface", "wireless.b.mode": "ap", "wireless.b.device": "radio0", "wireless.b.ssid": "Two",
+	}
+	profile := []sharedSetting{
+		{Key: wifiSharedKeyFor("One", "5g", "country"), ScopeKind: scopeAll, Value: "US"},
+		{Key: wifiSharedKeyFor("Two", "5g", "country"), ScopeKind: scopeAll, Value: "CA"},
+	}
+	e := planSharedDevice(sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}, cfg, profile)
+	n, conflict := 0, false
+	for _, it := range e.Items {
+		if it.Setting == "wireless.radio0.country" {
+			n++
+		}
+	}
+	for _, w := range e.Warnings {
+		if strings.Contains(w, "both") {
+			conflict = true
+		}
+	}
+	if n != 1 || !conflict {
+		t.Fatalf("country added %d times, conflict=%v: %+v %v", n, conflict, e.Items, e.Warnings)
+	}
+}
+
+func TestSharedMobilityDomainsPicksOneForThePreview(t *testing.T) {
+	byID := map[string]roamingLive{
+		"a": {ID: "a", Cfg: uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.a.mobility_domain": "aaaa"}},
+		"b": {ID: "b", Cfg: uciConfig{"wireless.b": "wifi-iface", "wireless.b.ssid": "Home", "wireless.b.mobility_domain": "aaaa"}},
+		"c": {ID: "c", Cfg: uciConfig{"wireless.c": "wifi-iface", "wireless.c.ssid": "Home", "wireless.c.mobility_domain": "bbbb"}},
+	}
+	if got := sharedMobilityDomains(byID)["Home"]; got != "aaaa" {
+		t.Fatalf("domain = %q, want the most common existing domain", got)
+	}
+}
+
 func TestWifiSharedRoamingPlan(t *testing.T) {
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",

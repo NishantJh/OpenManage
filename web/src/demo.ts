@@ -46,6 +46,10 @@ function deviceSettings(id:string){
   {key:"network.lan.proto",label:"lan protocol",kind:"enum",editable:true,secret:false,unlock_required:false,risk:"management",help:"How this interface gets its address.",config:"network",section:"lan",option:"proto",options:["static","dhcp","pppoe","none"]},
   {key:"network.lan.device",label:"lan device",kind:"string",editable:true,secret:false,unlock_required:false,risk:"management",help:"Kernel interface or bridge this network uses.",config:"network",section:"lan",option:"device"},
   {key:"network.guest.ipaddr",label:"guest IPv4 address",kind:"ipv4",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Static IPv4 address of this interface.",config:"network",section:"guest",option:"ipaddr"},
+ ],dhcp_fields:[
+  {key:"dhcp.dnsmasq.domain",label:"Domain",kind:"string",editable:true,secret:false,unlock_required:false,risk:"safe",help:"DNS search domain handed out by dnsmasq.",config:"dhcp",section:"dnsmasq",option:"domain"},
+  {key:"dhcp.lan.start",label:"DHCP pool start",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"First address of the DHCP pool.",config:"dhcp",section:"lan",option:"start",min:0,max:254},
+  {key:"dhcp.lan.limit",label:"DHCP pool size",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Number of addresses in the DHCP pool.",config:"dhcp",section:"lan",option:"limit",min:1,max:254},
  ]};
 }
 
@@ -85,6 +89,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/wifi/calibration"&&method==="GET")return [200,[]];
  if(p==="/api/guest-bot"&&method==="GET")return [200,{killed:false,enabled_destinations:0,allowed_chats:0,running_pollers:0}];
  if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
+
+ if(p==="/api/ipam/pool-suggestions")return [200,{suggestions:[{device_id:"d1",device_name:"Main router",interface:"lan",cidr:"192.168.1.0/24",status:"suggest",current:{start:"192.168.1.100",end:"192.168.1.249",size:150},suggested:{start:"192.168.1.100",end:"192.168.1.119",size:20},start_offset:100,limit:20,leases:3,fixed:4,why:["3 devices have a lease now. The pool has room for 20, so there are spare addresses."],conflicts:[],impact:[]}]}];
  if(p==="/api/ipam/free")return [200,{ip:null,reason:"No free address in the demo."}];
  if(p==="/api/ipam/plan/auto")return [200,{rules:[],changes:[],daily_cap:5}];
  if(p==="/api/monitoring/settings"){if(method==="PUT"){Object.assign(settings,body??{});return [200,settings]}return [200,settings]}
