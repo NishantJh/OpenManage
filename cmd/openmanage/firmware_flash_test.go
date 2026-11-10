@@ -223,10 +223,63 @@ func TestWebUICheckAndPackageDiff(t *testing.T) {
 		t.Fatalf("no web ui before = %+v", c)
 	}
 	after := pk("luci", "luci-base", "uhttpd", "libfoo20250101", "luci-app-new", "busybox")
-	if c := packageDiffCheck(before, after, plan); c.Status != "ok" || !strings.Contains(c.Detail, "1 added") {
+	if c := packageDiffCheck(firmwareManifest{Packages: before}, firmwareManifest{Packages: after}, plan); c.Status != "ok" || !strings.Contains(c.Detail, "1 added") {
 		t.Fatalf("diff = %+v", c)
 	}
-	if c := packageDiffCheck(before, pk("busybox"), plan); c.Status != "warning" || !strings.Contains(c.Detail, "luci-base") {
+	if c := packageDiffCheck(firmwareManifest{Packages: before}, firmwareManifest{Packages: pk("busybox")}, plan); c.Status != "warning" || !strings.Contains(c.Detail, "luci-base") {
 		t.Fatalf("diff = %+v", c)
+	}
+	// Only world packages are compared: dependency and kmod churn is not noise.
+	worldBefore := firmwareManifest{World: []string{"luci", "tcpdump"}, Packages: before}
+	worldAfter := firmwareManifest{World: []string{"luci", "tcpdump"}, Packages: append(after, firmwarePackage{Name: "kmod-new"})}
+	if c := packageDiffCheck(worldBefore, worldAfter, plan); c.Status != "ok" {
+		t.Fatalf("dependency churn must not warn: %+v", c)
+	}
+}
+
+func TestRecoveryNamesIncludesNotIncludedAndRemoved(t *testing.T) {
+	before := firmwareManifest{World: []string{"luci", "tcpdump", "theme"}, Packages: []firmwarePackage{{Name: "luci"}, {Name: "tcpdump"}, {Name: "theme"}}}
+	after := firmwareManifest{World: []string{"luci"}, Packages: []firmwarePackage{{Name: "luci"}}}
+	plan := firmwarePlan{Unavailable: []string{"third-party"}, NotIncluded: []string{"image-only"}, Dropped: []string{"theme"}}
+	got := recoveryNames(plan, before, after)
+	want := map[string]bool{"third-party": true, "image-only": true, "tcpdump": true}
+	if len(got) != len(want) {
+		t.Fatalf("recovery names = %v", got)
+	}
+	for _, name := range got {
+		if !want[name] {
+			t.Fatalf("unexpected recovery name %q in %v", name, got)
+		}
+	}
+}
+
+func TestPackagesCheckFailsOnMissingWifiStack(t *testing.T) {
+	installed := []firmwarePackage{{Name: "busybox"}, {Name: "wpad-basic-mbedtls"}}
+	if c := packagesCheck([]string{"busybox", "wpad-openssl"}, installed); c.Status != "failed" || !strings.Contains(c.Detail, "Wi-Fi") {
+		t.Fatalf("missing wpad must fail: %+v", c)
+	}
+	if c := packagesCheck([]string{"busybox"}, installed); c.Status != "ok" {
+		t.Fatalf("installed package: %+v", c)
+	}
+}
+
+func TestAfterFlashChecksWarnsWithoutBaseline(t *testing.T) {
+	checks := afterFlashChecks(firmwareManifest{}, firmwareManifest{Release: "25.12.6"}, firmwarePlan{})
+	if len(checks) != 1 || checks[0].Status != "warning" || !strings.Contains(checks[0].Detail, "no pre-flash inventory") {
+		t.Fatalf("checks = %+v", checks)
+	}
+}
+
+func TestPostFlashWiFiCheck(t *testing.T) {
+	before := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home", "Guest"}}}}
+	good := firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home", "Guest"}, Clients: 2}}}
+	if c := postFlashWiFiCheck(before, good); c.Status != "ok" {
+		t.Fatalf("healthy Wi-Fi = %+v", c)
+	}
+	if c := postFlashWiFiCheck(before, firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: false}}}); c.Status != "failed" {
+		t.Fatalf("radio down = %+v", c)
+	}
+	if c := postFlashWiFiCheck(before, firmwareManifest{Wireless: []firmwareRadio{{Name: "radio0", Up: true, SSIDs: []string{"Home"}}}}); c.Status != "failed" {
+		t.Fatalf("missing SSID = %+v", c)
 	}
 }

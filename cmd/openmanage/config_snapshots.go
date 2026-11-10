@@ -213,6 +213,44 @@ func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownC
 	return out, nil
 }
 
+// configDeltaFromSnapshot reports how many options differ between a stored baseline and the
+// newest snapshot for the device. It is read-only and never reports a match when either
+// snapshot cannot be read.
+func (a *app) configDeltaFromSnapshot(ctx context.Context, deviceID string, baselineID int64) (int, error) {
+	key, err := encryptionKey()
+	if err != nil {
+		return 0, err
+	}
+	var baseDigest, latestDigest string
+	var baseCiphertext, latestCiphertext []byte
+	if err := a.db.QueryRow(ctx, `SELECT digest, ciphertext FROM config_snapshots WHERE id=$1 AND device_id=$2`, baselineID, deviceID).Scan(&baseDigest, &baseCiphertext); err != nil {
+		return 0, err
+	}
+	if err := a.db.QueryRow(ctx, `SELECT digest, ciphertext FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&latestDigest, &latestCiphertext); err != nil {
+		return 0, err
+	}
+	if baseDigest == latestDigest {
+		return 0, nil
+	}
+	baseText, err := openSecret(key, baseCiphertext, configSnapshotAAD(deviceID))
+	if err != nil {
+		return 0, err
+	}
+	latestText, err := openSecret(key, latestCiphertext, configSnapshotAAD(deviceID))
+	if err != nil {
+		return 0, err
+	}
+	baseCfg, err := parseUCIExport(string(baseText))
+	if err != nil {
+		return 0, err
+	}
+	latestCfg, err := parseUCIExport(string(latestText))
+	if err != nil {
+		return 0, err
+	}
+	return len(diffUCI(baseCfg, latestCfg)), nil
+}
+
 func (a *app) listConfigSnapshots(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	if !validUUID(deviceID) {

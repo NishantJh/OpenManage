@@ -600,6 +600,13 @@ func (j *upgradeJob) run(ctx context.Context) {
 		fail("could not pin the pre-flash backup")
 		return
 	}
+	j.setStep(ctx, "taking a configuration snapshot")
+	snapshot, sfail := a.captureSnapshot(ctx, j.deviceID, j.userID, false)
+	if sfail != nil {
+		fail("could not take the pre-flash configuration snapshot: " + sfail.msg)
+		return
+	}
+	baselineSnapshotID := snapshot.Snapshot.ID
 
 	j.setStep(ctx, "staging")
 	bootID, reason := j.stageOnDevice(ctx, image, imageHash)
@@ -626,8 +633,9 @@ func (j *upgradeJob) run(ctx context.Context) {
 	if err == nil {
 		var tag pgconn.CommandTag
 		tag, err = tx.Exec(ctx, `UPDATE firmware_upgrades SET status='ready', step='', detail='', image_name=$2, image_sha256=$3,
-			image_size=$4, boot_id=$5, inventory_digest=$6, ready_at=NOW(), expires_at=NOW() + ($7 * INTERVAL '1 second')
-			WHERE id=$1 AND status='preparing'`, j.id, img.Name, imageHash, imageSize, bootID, digest, int(upgradeReadyTTL.Seconds()))
+			image_size=$4, boot_id=$5, inventory_digest=$6, ready_at=NOW(), expires_at=NOW() + ($7 * INTERVAL '1 second'),
+			baseline_snapshot_id=$8
+			WHERE id=$1 AND status='preparing'`, j.id, img.Name, imageHash, imageSize, bootID, digest, int(upgradeReadyTTL.Seconds()), baselineSnapshotID)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = errors.New("upgrade state changed before the image was ready")
 		}
