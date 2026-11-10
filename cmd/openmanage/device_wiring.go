@@ -163,8 +163,13 @@ func (a *app) patchDevicePortLabel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
+	changed := true
 	if in.Label == "" {
-		_, err = tx.Exec(r.Context(), `DELETE FROM device_port_labels WHERE device_id=$1 AND port=$2`, deviceID, in.Port)
+		tag, execErr := tx.Exec(r.Context(), `DELETE FROM device_port_labels WHERE device_id=$1 AND port=$2`, deviceID, in.Port)
+		err = execErr
+		if err == nil {
+			changed = tag.RowsAffected() > 0
+		}
 	} else {
 		_, err = tx.Exec(r.Context(), `INSERT INTO device_port_labels (device_id,port,label,updated_by) VALUES($1,$2,$3,$4)
 			ON CONFLICT (device_id,port) DO UPDATE SET label=EXCLUDED.label,updated_at=NOW(),updated_by=EXCLUDED.updated_by`,
@@ -174,11 +179,14 @@ func (a *app) patchDevicePortLabel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the note")
 		return
 	}
-	// The note text itself is not logged: it is free text that could hold anything.
-	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.port_label", "device", deviceID,
-		map[string]any{"port": in.Port, "has_label": in.Label != ""}); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the note")
-		return
+	// The note text itself is not logged: it is free text that could hold anything. A clear
+	// that removed nothing is not an event either.
+	if changed {
+		if err = insertAuditEvent(r.Context(), tx, user.ID, "device.port_label", "device", deviceID,
+			map[string]any{"port": in.Port, "has_label": in.Label != ""}); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not save the note")
+			return
+		}
 	}
 	if err = tx.Commit(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the note")

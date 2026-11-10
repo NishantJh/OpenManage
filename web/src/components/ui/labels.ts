@@ -1,5 +1,6 @@
-// "HomeWiFi · 5 GHz" -> "HomeWiFi (5 GHz)"; a label without a band is unchanged.
+// "HomeWiFi · 5 GHz" -> "HomeWiFi (5 GHz)"; a label without a band is unchanged. Split on the
+// last separator so an SSID that contains " · " keeps its own text.
 export function wifiLabel(label: string): string {
-  const [ssid, band] = label.split(" · ");
-  return band ? `${ssid} (${band})` : label;
+  const i = label.lastIndexOf(" · ");
+  return i < 0 ? label : `${label.slice(0, i)} (${label.slice(i + 3)})`;
 }

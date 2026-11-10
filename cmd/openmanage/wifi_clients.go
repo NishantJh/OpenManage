@@ -38,9 +38,11 @@ const (
 	clientMaxPerInterface = 256
 	// hostapd prints a long block per client (capabilities, counters), so a busy AP needs far more
 	// than a few KB; the limit still bounds what a device can make us hold.
-	// The usteer table (usteerOutputCap) is printed first, so the limit adds it on top of the hostapd
-	// budget; otherwise a large table could make the whole poll, associated clients included, fail.
-	clientOutputLimit = 1<<20 + usteerOutputCap
+	// The usteer table (usteerOutputCap) and the wireless status (wifiStatusCap) are printed too,
+	// so the limit adds them on top of the hostapd budget; otherwise a large section could make
+	// the whole poll, associated clients included, fail.
+	clientOutputLimit = 1<<20 + usteerOutputCap + wifiStatusCap
+	wifiStatusCap     = 64 << 10
 	pollErrorMax      = 120
 	noKeyPollError    = "no SSH key is stored. Set one up with the key icon on the Devices page"
 )
@@ -49,7 +51,8 @@ const (
 // used only for naming devices: the DHCP lease file (MAC and hostname) and the IPv4
 // neighbour table (MAC and IP). Both are capped at 256 lines. When usteer is installed, its
 // client table (every AP's signal for each client it hears) is added, capped at 512 KiB (usteerOutputCap); it
-// is read-only and absent otherwise. The command is fixed: it prints those, then lists the
+// is read-only and absent otherwise. The wireless status (SSID and band per interface) is
+// appended last for display names. The command is fixed: it prints those, then lists the
 // hostapd ubus objects and asks each for its clients.
 var wifiClientsOperation = operation{
 	Name: "wifi_clients", Label: "Wi-Fi clients", Class: operationRead, Roles: readOnlyRoles,
@@ -60,7 +63,7 @@ var wifiClientsOperation = operation{
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
 		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
 		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done; ` +
-		`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; true`,
+		`echo "@@ wifi"; ubus call network.wireless status 2>/dev/null | head -c ` + strconv.Itoa(wifiStatusCap) + `; true`,
 }
 
 var hostapdObjectPattern = regexp.MustCompile(`^hostapd\.[A-Za-z0-9_.-]{1,32}$`)
@@ -345,13 +348,18 @@ type ifaceLabels struct {
 }
 
 func (c *ifaceLabels) set(deviceID string, labels map[string]string) {
-	if len(labels) == 0 {
+	if labels == nil {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.byDevice == nil {
 		c.byDevice = map[string]map[string]string{}
+	}
+	if len(labels) == 0 {
+		// A successful read with no interfaces clears names from an older configuration.
+		delete(c.byDevice, deviceID)
+		return
 	}
 	c.byDevice[deviceID] = labels
 }
