@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"net"
 	"strconv"
+	"strings"
 )
 
 // Typed safety guards that apply to every batch, including the ones internal runners build.
@@ -78,26 +79,30 @@ func dhcpPoolRangeGuard(cfg uciConfig, items []configBatchItem) string {
 		if v, ok := changed["network."+p.iface+".netmask"]; ok {
 			maskValue = v
 		}
-		ip := net.ParseIP(firstAddressValue(ipValue)).To4()
-		maskIP := net.ParseIP(firstAddressValue(maskValue)).To4()
-		if ip == nil || maskIP == nil {
+		// First address only; a CIDR address ("192.168.1.1/24") carries its own mask.
+		subnet, ok := parseSubnet(firstAddressValue(ipValue), strings.TrimSpace(maskValue))
+		if !ok {
 			continue
 		}
-		mask := net.IPMask(maskIP)
-		ones, bits := mask.Size()
-		if bits == 0 || ones >= 31 {
+		ones, _ := subnet.network.Mask.Size()
+		if ones >= 31 {
 			continue
 		}
+		ip := net.ParseIP(subnet.Router).To4()
+		mask := subnet.network.Mask
+		// The pool is judged as start+limit together. A value not in this batch comes from
+		// the device (an unset option uses the dnsmasq default), so a one-field change is
+		// still checked against the other one.
 		if !p.hasStart {
-			value, err := strconv.Atoi(cfg["dhcp."+p.section+".start"])
-			if err != nil {
+			value, ok := parseUCIInt(cfg["dhcp."+p.section+".start"], defaultPoolStart)
+			if !ok {
 				continue
 			}
 			p.start = value
 		}
 		if !p.hasLimit {
-			value, err := strconv.Atoi(cfg["dhcp."+p.section+".limit"])
-			if err != nil {
+			value, ok := parseUCIInt(cfg["dhcp."+p.section+".limit"], defaultPoolLimit)
+			if !ok {
 				continue
 			}
 			p.limit = value

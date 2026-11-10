@@ -65,3 +65,42 @@ func TestDHCPPoolRangeGuard(t *testing.T) {
 		t.Fatal("a pool that includes the router address was accepted")
 	}
 }
+
+func TestDHCPPoolRangeGuardOtherValueFromDevice(t *testing.T) {
+	base := func() uciConfig {
+		return uciConfig{
+			"dhcp.lan":            "dhcp",
+			"dhcp.lan.interface":  "lan",
+			"dhcp.lan.start":      "100",
+			"dhcp.lan.limit":      "200",
+			"network.lan":         "interface",
+			"network.lan.ipaddr":  "192.168.1.1",
+			"network.lan.netmask": "255.255.255.0",
+		}
+	}
+	// Only start changes; limit 200 already on the device: 250+200 runs past the subnet.
+	if msg := dhcpPoolRangeGuard(base(), []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "250"}}); msg == "" {
+		t.Fatal("start 250 with device limit 200 was accepted")
+	}
+	// Only limit changes; start 100 on the device: 100+156 passes the broadcast address.
+	if msg := dhcpPoolRangeGuard(base(), []configBatchItem{{Setting: "dhcp.lan.limit", NewValue: "156"}}); msg == "" {
+		t.Fatal("limit 156 with device start 100 was accepted")
+	}
+	if msg := dhcpPoolRangeGuard(base(), []configBatchItem{{Setting: "dhcp.lan.limit", NewValue: "154"}}); msg != "" {
+		t.Fatalf("a pool ending at .254 was rejected: %s", msg)
+	}
+	// Unset start/limit use the dnsmasq defaults (100/150) instead of skipping the check.
+	cfg := base()
+	delete(cfg, "dhcp.lan.start")
+	delete(cfg, "dhcp.lan.limit")
+	if msg := dhcpPoolRangeGuard(cfg, []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "250"}}); msg == "" {
+		t.Fatal("start 250 with default limit was accepted")
+	}
+	// CIDR address with no netmask option.
+	cfg = base()
+	cfg["network.lan.ipaddr"] = "192.168.1.1/24"
+	delete(cfg, "network.lan.netmask")
+	if msg := dhcpPoolRangeGuard(cfg, []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "250"}}); msg == "" {
+		t.Fatal("start 250 on a CIDR-addressed interface was accepted")
+	}
+}
