@@ -11,6 +11,7 @@ import DeviceFirmware from "./DeviceFirmware";
 import DeviceSettings from "./DeviceSettings";
 import MaintenanceCard from "./MaintenanceCard";
 import DeviceWiringCard from "./DeviceWiringCard";
+import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo, wifiLabel } from "./ui";
 
@@ -108,6 +109,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
 
    {canWrite&&<MaintenanceCard device={device}/>}
+   {(role==="admin"||role==="operator")&&<DevicePortsCard device={device} role={role}/>}
    {role==="admin"&&<DeviceWiringCard device={device}/>}
    {device.has_key?<div className="ui-device-links">
     {tabs.filter(t=>t.key!=="overview").map(t=><a key={t.key} className="ui-device-link" href={deviceTabPath(device.id,t.key)} onClick={go(deviceTabPath(device.id,t.key))}><span className="ui-tile ui-tile-blue">{t.icon}</span><div><b>{t.label}</b><small>{t.key==="settings"?"View and change this device's settings.":t.key==="backups"?"Back up and restore its configuration.":"See its software and plan an update."}</small></div><ChevronRight size={16}/></a>)}
