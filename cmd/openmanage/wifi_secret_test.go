@@ -60,6 +60,10 @@ func TestWifiSecretOptions(t *testing.T) {
 	if _, _, _, reason := wifiSecretOptions(cfg, "missing"); reason == "" {
 		t.Fatal("missing section must be refused")
 	}
+	cfg["wireless.home.wpa_psk_file"] = "/etc/hostapd/guest.keys"
+	if _, _, _, reason := wifiSecretOptions(cfg, "home"); !strings.Contains(reason, "key file") {
+		t.Fatalf("key-file network must be refused, got %q", reason)
+	}
 	cfg["wireless.mixed.sae_password"] = "different"
 	if _, _, _, reason := wifiSecretOptions(cfg, "mixed"); reason == "" {
 		t.Fatal("different sae-mixed passwords must be refused")

@@ -21,6 +21,10 @@ import (
 
 const wifiSecretPassphraseAlphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
+const wifiChangeBusySQL = `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`
+
+const wifiChangeBusyMessage = "a Wi-Fi passphrase change is running on this device"
+
 type wifiSecretChange struct {
 	ID        int64      `json:"id"`
 	DeviceID  string     `json:"device_id"`
@@ -80,6 +84,9 @@ func wifiSecretOptions(cfg uciConfig, section string) (ssid string, options []st
 	}
 	if mode := cfg[path+".mode"]; mode != "" && mode != "ap" {
 		return "", nil, nil, "only an access-point network can be changed"
+	}
+	if cfg[path+".wpa_psk_file"] != "" {
+		return "", nil, nil, "this network uses a key file; manage its keys through the guest pass flow"
 	}
 	ssid = cfg[path+".ssid"]
 	if ssid == "" {
@@ -265,22 +272,54 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
+	// Serialised with restores, firmware upgrades, package installs and other writes on
+	// this device, exactly like the batch engine.
+	if _, err = tx.Exec(ctx, lockDeviceSQL, deviceID); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
+		detail='interrupted while applying; the device rolled back on its own timer', new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
+		deviceID, int(staleApplyAfter.Seconds())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
+		deviceID, int(changePreviewTTL.Seconds())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	var busy bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&busy); err == nil && busy {
+		writeError(w, http.StatusConflict, "a backup restore is running on this device")
+		return
+	}
+	if err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&busy); err == nil && busy {
+		writeError(w, http.StatusConflict, openUpgradeMessage)
+		return
+	}
+	if err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err == nil && busy {
+		writeError(w, http.StatusConflict, packageInstallBusyMessage)
+		return
+	}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, deviceID).Scan(&busy); err == nil && busy {
+		writeError(w, http.StatusConflict, "another settings change is being applied to this device")
+		return
+	}
 	var status string
 	if err = tx.QueryRow(ctx, `SELECT status FROM wifi_secret_changes
 		WHERE id=$1 AND device_id=$2 AND status='previewed' AND created_at > NOW() - ($3 * INTERVAL '1 second') FOR UPDATE`,
 		changeID, deviceID, int(changePreviewTTL.Seconds())).Scan(&status); err != nil {
 		if err == pgx.ErrNoRows {
-			writeError(w, http.StatusNotFound, "passphrase change not found")
+			writeError(w, http.StatusNotFound, "passphrase change not found or expired; preview again")
 		} else {
 			writeError(w, http.StatusInternalServerError, "could not start the change")
 		}
 		return
 	}
-	if status != "previewed" {
-		writeError(w, http.StatusConflict, "this preview was already used or expired; preview again")
-		return
-	}
-	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying' WHERE id=$1`, changeID); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1`, changeID); err != nil {
 		writeError(w, http.StatusConflict, "another passphrase change is in progress on this device")
 		return
 	}
@@ -435,6 +474,33 @@ func (a *app) runWifiSecretChange(changeID int64, userID string) {
 			a.finishWifiSecret(ctx, changeID, "failed", step.op.Label+" failed; nothing was applied")
 			return
 		}
+	}
+	// A fresh connection still sees the old running configuration: staged changes live in
+	// the rpcd session. Recheck there before applying, so a LuCI write in the meantime is
+	// not overwritten.
+	preapply, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		a.finishWifiSecret(ctx, changeID, "failed", "could not recheck the network before applying; nothing was applied")
+		return
+	}
+	preCfg, err := exportDeviceConfig(preapply)
+	preapply.Close()
+	if err != nil {
+		a.finishWifiSecret(ctx, changeID, "failed", "could not recheck the network before applying; nothing was applied")
+		return
+	}
+	preSSID, preOptions, preValues, preReason := wifiSecretOptions(preCfg, section)
+	changed := preReason != "" || preSSID != ssid || strings.Join(preOptions, ",") != strings.Join(options, ",")
+	if !changed {
+		for _, option := range options {
+			if subtle.ConstantTimeCompare([]byte(preValues[option]), oldPass) != 1 {
+				changed = true
+			}
+		}
+	}
+	if changed {
+		a.finishWifiSecret(ctx, changeID, "failed", "the network changed while preparing; nothing was applied")
+		return
 	}
 	if res := session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": sess.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
 		a.finishWifiSecret(ctx, changeID, "failed", "the device refused to apply; nothing was applied")

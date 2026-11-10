@@ -50,7 +50,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
       <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
         <WifiRoaming />
       </Section>
-      {canWrite&&<WifiPassphraseCard onChanged={onChanged}/>}
+      {isAdmin&&<WifiPassphraseCard onChanged={onChanged}/>}
       {isAdmin ? <>
         <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
           <BestPractice onChanged={onChanged} />
