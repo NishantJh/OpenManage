@@ -344,12 +344,15 @@ func TestBuildVLANPlanRejectsZoneNameConflict(t *testing.T) {
 }
 
 func TestBuildVLANPlanPresetFirewall(t *testing.T) {
-	iot, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot"}, time.Now())
+	iot, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot", HomeAssistantIP: "192.168.1.50"}, time.Now())
 	if msg != "" {
 		t.Fatal(msg)
 	}
-	if c, ok := planChange(iot.Devices[0].Changes, "firewall.iot_to_lan_mqtt.dest_port"); !ok || c.New != "1883" {
+	if c, ok := planChange(iot.Devices[0].Changes, "firewall.iot_ha_mqtt.dest_ip"); !ok || c.New != "192.168.1.50" {
 		t.Fatalf("iot pinhole %#v", c)
+	}
+	if c, ok := planChange(iot.Devices[0].Changes, "firewall.iot_ha_mqtt.dest_port"); !ok || c.New != "1883" {
+		t.Fatalf("iot pinhole port %#v", c)
 	}
 	if _, ok := planChange(iot.Devices[0].Changes, "firewall.fwd_lan_iot"); !ok {
 		t.Fatal("IoT must let the LAN reach it")
@@ -357,8 +360,11 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 	if _, ok := planChange(iot.Devices[0].Changes, "firewall.fwd_iot_wan"); !ok {
 		t.Fatal("IoT must reach the Internet")
 	}
+	if _, ok := planChange(iot.Devices[0].Changes, "network.iot.ip6assign"); !ok {
+		t.Fatal("the new network must stay IPv4-only")
+	}
 
-	cam, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "cameras"}, time.Now())
+	cam, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "cameras", NVRIP: "192.168.1.60"}, time.Now())
 	if msg != "" {
 		t.Fatal(msg)
 	}
@@ -367,6 +373,34 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 	}
 	if _, ok := planChange(cam.Devices[0].Changes, "firewall.cameras_ntp"); !ok {
 		t.Fatal("cameras need NTP from the router")
+	}
+	if c, ok := planChange(cam.Devices[0].Changes, "firewall.cameras_nvr_554.dest_ip"); !ok || c.New != "192.168.1.60" {
+		t.Fatalf("camera NVR pinhole %#v", c)
+	}
+
+	noHA, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(noHA.Devices[0].Changes, "firewall.iot_ha_mqtt"); ok {
+		t.Fatal("no Home Assistant address must mean no broad LAN pinhole")
+	}
+
+	custom, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "custom"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(custom.Devices[0].Changes, "firewall.fwd_custom_wan"); ok {
+		t.Fatal("Custom must not allow Internet until the user picks it")
+	}
+	if _, ok := planChange(custom.Devices[0].Changes, "firewall.custom_ntp"); !ok {
+		t.Fatal("every network gets NTP to the router")
+	}
+	if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot", HomeAssistantIP: "8.8.8.8"}, time.Now()); !strings.Contains(msg, "private") {
+		t.Fatalf("public pinhole address: %q", msg)
+	}
+	if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "cameras", NVRPorts: "70000"}, time.Now()); !strings.Contains(msg, "ports") {
+		t.Fatalf("bad NVR port: %q", msg)
 	}
 }
 

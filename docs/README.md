@@ -17,7 +17,8 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Wi-Fi sign-in setup](radius-client-setup.md): turn on built-in RADIUS, switch an access point to it, and test with a phone.
 - [Addresses and DHCP (IPAM)](ipam.md): subnets, the address list, conflict checks, fixed-IP detection, the free-address hint, reservations, the DHCP pool suggestion, guided "Check my DHCP" cleanup and opt-in stale-reservation removal. The page is split into Overview, Addresses, Reservations, Address plan and Automatic tabs.
 - [Guest Wi-Fi QR](guest-wifi-qr.md): the guest-network rule, who can show a code, and what is audited.
-- [VLANs (pillar 8)](vlan-design.md): V1 read-only topology discovery and the V2 read-only plan are built; the tagged-path test and the apply steps are planned. OpenManage never configures switches.
+- [VLANs (pillar 8)](vlan-design.md): discovery, read-only plan, tagged-path test and router apply/undo; firewall rules per preset and OpenManage never configures switches.
+- [VLAN firewall editor (spec)](vlan-firewall-editor.md): pick-and-choose uses, Ask before any block, locked router rows and an advanced rule view (after V4).
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history, the Map / Edit rooms / Room calibration tabs, and privacy notes.
 - [Shared settings and fleet preview](shared-settings-design.md): S1-S3 fleet settings, previews, drift Adopt/Revert and shared Wi-Fi keys are built; S4 per-device passphrase writes are built and covered in the central settings design.
 - [Central settings build design](settings-design.md): S4 passphrase writes, W1-W4 whole-device settings (Interfaces, DHCP/DNS, Wireless, System, Firewall, raw UCI view), F1 fleet keys and the F4 scope view are built; F2-F3 and new-device templates are planned.
