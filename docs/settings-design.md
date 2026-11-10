@@ -1,6 +1,6 @@
 # Central settings: build design (pillar 7)
 
-Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys and F4 scope explanation built. F2-F3 and T remain. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
+Status: design for implementation, 2026-11-10. S4 built 2026-11-10 (pending Codex/lab check). W1 interface fields built, with management-address edits held back until the new-address verify path exists. W2 DHCP/DNS fields built. W3 per-network Wireless fields built. W4 settings layout built. F1 extra safe keys, F2 shared Wi-Fi network, F3 passphrase drift and F4 scope explanation built. T remains. Extends [shared-settings-design.md](shared-settings-design.md) (S1-S3 built) and [plan.md](../plan.md) section 7.
 
 ## Goal
 

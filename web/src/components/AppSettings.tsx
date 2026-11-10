@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { Tabs } from "./ui";
 import FleetSettings from "./FleetSettings";
+import SharedWifiSettings from "./SharedWifiSettings";
 import MonitoringScheduleCard from "./MonitoringScheduleCard";
 import BackupSettingsCard from "./BackupSettingsCard";
 import SnapshotScheduleCard from "./SnapshotScheduleCard";
@@ -34,6 +35,7 @@ export default function AppSettings({role,devices,settings,onSaved,onChanged}:{r
  return <div className="settings-page">
   <Tabs items={tabs} value={tab} onChange={setTab} label="Settings sections"/>
   {tab==="general"&&<section className="audit-section"><div className="section-head"><div><h2>Fleet time and NTP</h2><p>Set a safe key once for every device. The narrowest scope wins.</p></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>}
+  {tab==="general"&&<section className="audit-section"><div className="section-head"><div><h2>Shared Wi-Fi network</h2><p>One SSID and passphrase across every device that carries it. The passphrase is sealed and never returned.</p></div></div><SharedWifiSettings devices={devices} onChanged={onChanged}/></section>}
   {tab==="schedules"&&<div className="settings-grid">
    <MonitoringScheduleCard settings={settings} isAdmin onSaved={onSaved}/>
    <BackupSettingsCard settings={settings} isAdmin onSaved={onSaved}/>

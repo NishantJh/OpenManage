@@ -1,0 +1,28 @@
+package main
+
+import "testing"
+
+func TestSharedWifiKeyRoundTrip(t *testing.T) {
+	key := sharedWifiKey("Home Wi-Fi", "5g")
+	ssid, band, ok := parseSharedWifiKey(key)
+	if !ok || ssid != "Home Wi-Fi" || band != "5g" {
+		t.Fatalf("got %q %q %v", ssid, band, ok)
+	}
+	if _, _, ok := parseSharedWifiKey("wifi-network:bad:9g"); ok {
+		t.Fatal("invalid band accepted")
+	}
+}
+
+func TestSharedWifiFingerprint(t *testing.T) {
+	key := []byte("01234567890123456789012345678901")
+	a := sharedWifiFingerprint(key, "correct-horse")
+	if a != sharedWifiFingerprint(key, "correct-horse") {
+		t.Fatal("same passphrase must fingerprint the same")
+	}
+	if a == sharedWifiFingerprint(key, "other-horse") {
+		t.Fatal("different passphrase must not match")
+	}
+	if a == sharedWifiFingerprint([]byte("another-key-012345678901234567"), "correct-horse") {
+		t.Fatal("fingerprint must depend on the key")
+	}
+}
