@@ -42,6 +42,8 @@ type vlanApplyOp struct {
 	Option  string `json:"option,omitempty"`
 	Value   string `json:"value,omitempty"`
 	List    bool   `json:"list,omitempty"`
+	// Secret means Value is a placeholder; the real value is supplied only while staging.
+	Secret bool `json:"secret,omitempty"`
 }
 
 // vlanApplySectionDigest is a stable, secret-free hash of one section's paths and values.
@@ -53,6 +55,10 @@ func vlanApplySectionDigest(cfg uciConfig, pkg, section string) string {
 	var keys []string
 	for path := range cfg {
 		if path == base || strings.HasPrefix(path, base+".") {
+			parts := strings.Split(path, ".")
+			if len(parts) == 3 && secretOption.MatchString(parts[2]) {
+				continue
+			}
 			keys = append(keys, path)
 		}
 	}
@@ -231,16 +237,24 @@ func vlanApplyGrantObjects(ops []vlanApplyOp) [][]string {
 	return out
 }
 
-func vlanApplyValues(op vlanApplyOp) map[string]any {
-	if op.List {
-		return map[string]any{op.Option: uciTokens(op.Value)}
+func vlanApplyValues(op vlanApplyOp, secret string) map[string]any {
+	value := op.Value
+	if op.Secret {
+		value = secret
 	}
-	return map[string]any{op.Option: op.Value}
+	if op.List {
+		return map[string]any{op.Option: uciTokens(value)}
+	}
+	return map[string]any{op.Option: value}
 }
 
-// stageVLANApply stages every operation in order. No apply happens here.
-func stageVLANApply(session *deviceSession, rpcID string, ops []vlanApplyOp) string {
+// stageVLANApply stages every operation in order. No apply happens here. A secret
+// placeholder is replaced in memory with the sealed value for this run.
+func stageVLANApply(session *deviceSession, rpcID string, ops []vlanApplyOp, secret string) string {
 	for _, op := range ops {
+		if op.Secret && secret == "" {
+			return "a secret value is missing"
+		}
 		var res operationResult
 		switch op.Kind {
 		case "add_section":
@@ -248,7 +262,7 @@ func stageVLANApply(session *deviceSession, rpcID string, ops []vlanApplyOp) str
 				"type": op.Type, "name": op.Section})
 		case "set_option":
 			res = session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": op.Config,
-				"section": op.Section, "values": vlanApplyValues(op)})
+				"section": op.Section, "values": vlanApplyValues(op, secret)})
 		case "delete_section":
 			res = session.runWrite(opUCIDelete, map[string]any{"ubus_rpc_session": rpcID, "config": op.Config, "section": op.Section})
 		case "delete_option":
@@ -265,7 +279,7 @@ func stageVLANApply(session *deviceSession, rpcID string, ops []vlanApplyOp) str
 }
 
 // verifyVLANApply checks the exact operations over a fresh export.
-func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp) bool {
+func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp, secret string) bool {
 	for _, op := range ops {
 		base := op.Config + "." + op.Section
 		switch op.Kind {
@@ -274,6 +288,12 @@ func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp) bool {
 				return false
 			}
 		case "set_option":
+			if op.Secret {
+				if secret == "" || cfg[base+"."+op.Option] != secret {
+					return false
+				}
+				continue
+			}
 			got := cfg[base+"."+op.Option]
 			if op.List {
 				if strings.Join(uciTokens(got), "\n") != strings.Join(uciTokens(op.Value), "\n") {
@@ -298,7 +318,7 @@ func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp) bool {
 // applyVLANOps stages, applies with rollback, verifies over a fresh connection, confirms
 // and returns the applied package digests. On any failure it rolls back or leaves the
 // 60 second timer to do it.
-func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApplyOp, userID string) (string, map[string]string) {
+func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApplyOp, userID, secret string) (string, map[string]string) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		return "could not load the device credential", nil
@@ -323,7 +343,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 		"objects": vlanApplyGrantObjects(ops)}); res.Status != "ok" {
 		return "could not grant access to the selected settings", nil
 	}
-	if msg := stageVLANApply(session, rpc.ID, ops); msg != "" {
+	if msg := stageVLANApply(session, rpc.ID, ops, secret); msg != "" {
 		return msg + "; nothing was applied", nil
 	}
 	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
@@ -358,7 +378,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 			if export.Status == "ok" {
 				cfg, _ = parseUCIExport(export.Output)
 			}
-			if cfg != nil && verifyVLANApply(cfg, ops) {
+			if cfg != nil && verifyVLANApply(cfg, ops, secret) {
 				if cres := check.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID}); cres.Status == "ok" {
 					check.Close()
 					rcancel()
@@ -380,7 +400,7 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 		return rollback("OpenManage could not read the settings after applying")
 	}
 	cfg, err := parseUCIExport(export.Output)
-	if err != nil || !verifyVLANApply(cfg, ops) {
+	if err != nil || !verifyVLANApply(cfg, ops, secret) {
 		verify.Close()
 		return rollback("the new settings did not read back")
 	}
@@ -619,7 +639,7 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		defer cancel()
 		unlock := a.vlanApplyLocks.lock(run.RouterDeviceID)
 		defer unlock()
-		detail, digests := a.applyVLANOps(ctx, run.RouterDeviceID, ops, user.ID)
+		detail, digests := a.applyVLANOps(ctx, run.RouterDeviceID, ops, user.ID, "")
 		final := "applied"
 		if undo {
 			final = "undone"

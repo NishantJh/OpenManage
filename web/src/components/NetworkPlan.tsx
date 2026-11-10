@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, ListChecks, Network, Play, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device, NetworkPlan as Plan, NetworkPlanFinding, Role, VlanAPApplyRun, VlanApplyRun } from "../types";
+import type { Device, NetworkPlan as Plan, NetworkPlanFinding, Role, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../types";
 import { Button, Callout, Card, DataTable, Disclosure, StatusPill, timeAgo } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 
@@ -51,18 +51,29 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [apApplying, setAPApplying] = useState(false);
   const [apNotice, setAPNotice] = useState("");
   const apPoll = useRef<number | null>(null);
+  const [ssidSource, setSSIDSource] = useState("");
+  const [ssid, setSSID] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [ssidApply, setSSIDApply] = useState<VlanSSIDRun | null>(null);
+  const [ssidApplies, setSSIDApplies] = useState<VlanSSIDRun[]>([]);
+  const [ssidAck, setSSIDAck] = useState(false);
+  const [ssidUndoAck, setSSIDUndoAck] = useState(false);
+  const [ssidApplying, setSSIDApplying] = useState(false);
+  const [ssidNotice, setSSIDNotice] = useState("");
+  const ssidPoll = useRef<number | null>(null);
   const [applyNotice, setApplyNotice] = useState("");
   const poll = useRef<number | null>(null);
 
   async function loadApplies() {
     if (!isAdmin) return;
     try {
-      const [router, ap, devs] = await Promise.all([
+      const [router, ap, devs, ssids] = await Promise.all([
         apiJSON<VlanApplyRun[]>("/api/network/vlan-applies", "GET", undefined, "Could not load applies"),
         apiJSON<VlanAPApplyRun[]>("/api/network/vlan-ap-applies", "GET", undefined, "Could not load AP applies"),
         apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices"),
+        apiJSON<VlanSSIDRun[]>("/api/network/vlan-ssid-applies", "GET", undefined, "Could not load SSID applies"),
       ]);
-      setApplies(router); setAPApplies(ap); setDevices(devs);
+      setApplies(router); setAPApplies(ap); setDevices(devs); setSSIDApplies(ssids);
     }
     catch { /* the page still works without history */ }
   }
@@ -70,13 +81,16 @@ export default function NetworkPlan({ role }: { role: Role }) {
   useEffect(() => () => {
     if (poll.current) window.clearInterval(poll.current);
     if (apPoll.current) window.clearInterval(apPoll.current);
+    if (ssidPoll.current) window.clearInterval(ssidPoll.current);
   }, []);
 
   async function build() {
     if (poll.current) { window.clearInterval(poll.current); poll.current = null }
     if (apPoll.current) { window.clearInterval(apPoll.current); apPoll.current = null }
-    setApplying(false); setAPApplying(false);
+    if (ssidPoll.current) { window.clearInterval(ssidPoll.current); ssidPoll.current = null }
+    setApplying(false); setAPApplying(false); setSSIDApplying(false);
     setAPApply(null); setAPNotice(""); setAPAck(false); setAPUndoAck(false);
+    setSSIDApply(null); setSSIDNotice(""); setSSIDAck(false); setSSIDUndoAck(false);
     setLoading(true); setError(""); setPlan(null); setApplyPreview(null); setApplyAck(false); setUndoAck(false); setApplyNotice("");
     const body: Record<string, unknown> = { preset };
     if (name.trim()) body.name = name.trim();
@@ -138,6 +152,55 @@ export default function NetworkPlan({ role }: { role: Role }) {
       setApplyPreview(started); setApplying(true);
       poll.current = window.setInterval(() => { void checkApply(started.id) }, 2000);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not undo the apply"); }
+    finally { setLoading(false) }
+  }
+
+  const appliedAPRuns = apApplies.filter(a => a.status === "applied");
+  async function prepareSSID() {
+    if (!ssidSource || !ssid.trim()) return;
+    setLoading(true); setError(""); setSSIDNotice("");
+    const body: Record<string, unknown> = { ap_apply_id: Number(ssidSource), ssid: ssid.trim() };
+    if (passphrase) body.passphrase = passphrase;
+    try { setSSIDApply(await apiJSON<VlanSSIDRun>("/api/network/vlan-ssid-applies/preview", "POST", body, "Could not preview the Wi-Fi mapping")); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not preview the Wi-Fi mapping"); }
+    finally { setLoading(false) }
+  }
+  async function checkSSID(id: number) {
+    try {
+      const list = await apiJSON<VlanSSIDRun[]>("/api/network/vlan-ssid-applies", "GET", undefined, "Could not load SSID applies");
+      setSSIDApplies(list);
+      const row = list.find(x => x.id === id);
+      if (!row) {
+        if (ssidPoll.current) { window.clearInterval(ssidPoll.current); ssidPoll.current = null }
+        setSSIDApplying(false)
+        return
+      }
+      setSSIDApply(row);
+      if (["applied", "failed", "undone"].includes(row.status)) {
+        setSSIDApplying(false);
+        if (ssidPoll.current) { window.clearInterval(ssidPoll.current); ssidPoll.current = null }
+        setSSIDNotice(row.status === "applied" ? "SSID applied on the access point, read back and confirmed." : row.status === "undone" ? "Undone: the SSID was removed." : "Wi-Fi mapping finished: " + (row.detail || row.status));
+      }
+    } catch { /* retry */ }
+  }
+  async function startSSID() {
+    if (!ssidApply || !ssidAck) return;
+    setLoading(true); setError(""); setSSIDNotice("");
+    try {
+      const started = await apiJSON<VlanSSIDRun>(`/api/network/vlan-ssid-applies/${ssidApply.id}/apply`, "POST", { acknowledge_reconnect: true }, "Could not apply the SSID");
+      setSSIDApply(started); setSSIDApplying(true);
+      ssidPoll.current = window.setInterval(() => { void checkSSID(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not apply the SSID"); }
+    finally { setLoading(false) }
+  }
+  async function undoSSID() {
+    if (!ssidApply || !ssidUndoAck) return;
+    setLoading(true); setError(""); setSSIDNotice("");
+    try {
+      const started = await apiJSON<VlanSSIDRun>(`/api/network/vlan-ssid-applies/${ssidApply.id}/undo`, "POST", { acknowledge_reconnect: true }, "Could not undo the SSID");
+      setSSIDApply(started); setSSIDApplying(true);
+      ssidPoll.current = window.setInterval(() => { void checkSSID(started.id) }, 2000);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not undo the SSID"); }
     finally { setLoading(false) }
   }
 
@@ -358,8 +421,64 @@ export default function NetworkPlan({ role }: { role: Role }) {
         </details>}
       </Card>}
 
+      {appliedAPRuns.length > 0 && <Card icon={<Network size={18} />} title="Wi-Fi for this AP" tone="green"
+        subtitle="Adds a new SSID to the VLAN that the applied access-point run created. Same SSID and passphrase on every AP is what lets phones roam; apply one AP at a time.">
+        {ssidNotice && <div className="notice">{ssidNotice}</div>}
+        {!ssidApply && <>
+          <div className="network-plan-fields">
+            <label>Applied AP run
+              <select value={ssidSource} onChange={e => setSSIDSource(e.target.value)}>
+                <option value="">Choose an applied AP run</option>
+                {appliedAPRuns.map(a => <option key={a.id} value={a.id}>#{a.id} · {a.ap_name} · VLAN {a.vlan_id}</option>)}
+              </select>
+            </label>
+            <label>SSID
+              <input value={ssid} maxLength={32} placeholder="for example Guest Wi-Fi" onChange={e => setSSID(e.target.value)} />
+            </label>
+            <label>Passphrase <span className="muted">(blank generates one)</span>
+              <input value={passphrase} maxLength={63} onChange={e => setPassphrase(e.target.value)} />
+            </label>
+          </div>
+          <Button variant="secondary" icon={<Play size={15} />} disabled={!ssidSource || !ssid.trim()} busy={loading} onClick={() => void prepareSSID()}>Preview SSID</Button>
+        </>}
+        {ssidApply && ssidApply.status === "previewed" && <>
+          <p className="muted"><b>{ssidApply.ssid}</b> · {ssidApply.name} · VLAN {ssidApply.vlan_id} on {ssidApply.ap_name}. {ssidApply.changes.length} configuration change{ssidApply.changes.length === 1 ? "" : "s"}.</p>
+          {ssidApply.passphrase && <div className="notice"><b>New passphrase (shown once):</b> <code>{ssidApply.passphrase}</code><br /><small>Write it down or send it before applying. It is not shown again.</small></div>}
+          <ConfigDiff changes={ssidApply.changes} />
+          <label className="network-path-ack"><input type="checkbox" checked={ssidAck} onChange={e => setSSIDAck(e.target.checked)} /> I understand Wi-Fi clients on this AP may briefly reconnect, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Button variant="primary" icon={<Play size={15} />} disabled={!ssidAck || ssidApplying} busy={loading} onClick={() => void startSSID()}>Apply SSID</Button>
+          <Button variant="secondary" onClick={() => { setSSIDApply(null); setSSIDNotice("") }}>Preview another SSID</Button>
+        </>}
+        {ssidApply && (ssidApply.status === "applying" || ssidApply.status === "undoing") && <div className="muted">{ssidApply.status === "undoing" ? "Removing the SSID…" : "Applying the SSID…"}</div>}
+        {ssidApply && ssidApply.status === "applied" && <>
+          <div className="notice"><CheckCircle2 size={15} />{ssidApply.detail || "Applied."}</div>
+          <label className="network-path-ack"><input type="checkbox" checked={ssidUndoAck} onChange={e => setSSIDUndoAck(e.target.checked)} /> I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too.</label>
+          <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!ssidUndoAck || ssidApplying} busy={loading} onClick={() => void undoSSID()}>Remove SSID</Button>
+        </>}
+        {ssidApply && ["failed", "undone", "expired"].includes(ssidApply.status) && <div className={ssidApply.status === "undone" ? "notice" : "error"}>
+          {ssidApply.status === "undone" ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}{ssidApply.detail || ssidApply.status}
+        </div>}
+        {ssidApply && ["applied", "failed", "undone", "expired"].includes(ssidApply.status) && <Button variant="secondary" onClick={() => { setSSIDApply(null); setSSIDNotice("") }}>Preview another SSID</Button>}
+        {ssidApplies.length > 0 && <details className="network-plan-notes"><summary>Recent SSID runs ({ssidApplies.length})</summary>
+          <p className="muted">Select an applied SSID run to remove it. The passphrase is never shown again.</p>
+          <DataTable columns={[
+            { key: "id", label: "RUN", render: a => "#" + a.id },
+            { key: "ssid", label: "SSID", render: a => a.ssid },
+            { key: "ap", label: "ACCESS POINT", render: a => a.ap_name },
+            { key: "status", label: "RESULT", render: a => <StatusPill tone={a.status === "applied" ? "ok" : a.status === "failed" ? "bad" : "mute"}>{a.status}</StatusPill> },
+            { key: "when", label: "WHEN", render: a => timeAgo(a.finished_at || a.started_at || a.created_at) },
+          ]} rows={ssidApplies} rowKey={a => a.id} empty="No SSID runs yet." onRowClick={a => {
+            if (["applied", "failed", "undone"].includes(a.status)) {
+              setSSIDApply(a); setSSIDUndoAck(false); setSSIDAck(false); setSSIDNotice("")
+            } else {
+              setSSIDNotice("Old previews cannot be applied; preview the SSID again. A generated passphrase is shown only at preview time.")
+            }
+          }} />
+        </details>}
+      </Card>}
+
       <Callout tone="info" title="Read-only plan.">
-        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Router and AP apply/undo use the normal 60 second rollback; SSID mapping stays with the next Wi-Fi slice.
+        The LAN, its subnet, DHCP, management address and existing SSIDs are not touched. Router and AP apply/undo use the normal 60 second rollback. A new SSID is created only in the Wi-Fi card and its passphrase is shown once.
       </Callout>
     </>}
   </div>;

@@ -325,7 +325,7 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 		defer cancel()
 		unlock := a.vlanAPApplyLocks.lock(run.APDeviceID)
 		defer unlock()
-		detail, guards := a.applyVLANOps(ctx, run.APDeviceID, ops, user.ID)
+		detail, guards := a.applyVLANOps(ctx, run.APDeviceID, ops, user.ID, "")
 		final := "applied"
 		if undo {
 			final = "undone"

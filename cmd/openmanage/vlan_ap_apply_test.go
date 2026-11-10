@@ -35,7 +35,7 @@ func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 	cfg := cloneUCI(ap.Cfg)
 	before := cloneUCI(cfg)
 	applyOpsForTest(cfg, ops)
-	if !verifyVLANApply(cfg, ops) {
+	if !verifyVLANApply(cfg, ops, "") {
 		t.Fatal("AP forward ops do not verify")
 	}
 	applyOpsForTest(cfg, undo)
