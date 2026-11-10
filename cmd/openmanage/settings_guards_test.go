@@ -16,6 +16,12 @@ func TestAPDHCPGuard(t *testing.T) {
 	if apDHCPGuard("access_point", false, []configBatchItem{{Setting: "dhcp.lan.ignore", NewValue: "1"}}) != "" {
 		t.Fatal("an AP must still be able to switch its own DHCP off")
 	}
+	if apDHCPGuard("access_point", false, []configBatchItem{{Setting: "dhcp.lan.ignore", NewValue: "0"}}) == "" {
+		t.Fatal("an AP must not switch its DHCP server on")
+	}
+	if apDHCPGuard("access_point", true, []configBatchItem{{Setting: "dhcp.lan.ignore", NewValue: "0"}}) != "" {
+		t.Fatal("the DHCP host may switch its server on")
+	}
 }
 
 func TestDHCPPoolRangeGuard(t *testing.T) {

@@ -22,6 +22,10 @@ func apDHCPGuard(role string, dhcpHost bool, items []configBatchItem) string {
 		switch f.Option {
 		case "start", "limit", "leasetime", "dhcp_option":
 			return "this device is an access point and does not hand out leases; change DHCP pools on the router"
+		case "ignore":
+			if item.NewValue == "0" {
+				return "this device is an access point and must keep its DHCP server off; enable DHCP on the router"
+			}
 		}
 	}
 	return ""
