@@ -116,27 +116,37 @@ const friendlyIface=(row:UsageInterface)=>{
  return row.name;
 };
 
-function PortTile({row}:{row:UsageInterface}){
+const wifiName=(row:UsageInterface)=>{
+ if(!row.label)return "Wi-Fi";
+ const [ssid,band]=row.label.split(" · ");
+ return band?`${ssid} (${band})`:row.label;
+};
+
+function PortTile({row,localPort}:{row:UsageInterface;localPort?:string}){
  const live=(row.clients?.length??0)>0||row.rx_bytes+row.tx_bytes>0;
- const label=row.kind==="wifi"?"Wi-Fi":row.kind==="wan"?"WAN":"Port";
- const name=friendlyIface(row);
- const sub=row.kind==="wifi"?((row.clients?.length??0)+" clients"):row.clients?.length?row.clients.length+(row.clients.length===1?" client":" clients"):bytesText(row.rx_bytes+row.tx_bytes);
+ const label=row.kind==="wifi"?"WI-FI":row.kind==="wan"?"WAN":"PORT";
+ const name=row.kind==="wifi"?wifiName(row):row.kind==="wan"&&localPort?localPort:friendlyIface(row);
+ const sub=row.kind==="wifi"?(row.clients?.length??0)+(row.clients?.length===1?" client":" clients"):row.clients?.length?row.clients.length+(row.clients.length===1?" client":" clients"):bytesText(row.rx_bytes+row.tx_bytes);
  return <div className={"usage-port"+(row.kind==="wan"?" wan":"")+(row.kind==="wifi"?" wifi":"")+(live?"":" idle")} title={row.name}>
   <span className={"usage-led "+(live?"on":"idle")}/>
   {row.kind==="wifi"?<Wifi size={18}/>:row.kind==="wan"?<Cable size={18}/>:<span className="usage-rj45"/>}
-  <small>{label}</small><em>{name}</em><span className="usage-port-sub">{sub}</span>
+  <small>{label}</small><em className={row.kind==="wifi"?"wifi-name":undefined}>{name}</em><span className="usage-port-sub">{sub}</span>
  </div>;
 }
 
 function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onOpen:()=>void;onWiring:()=>void;fleetPeak:number}){
- const physical=rows.filter(r=>r.kind!=="wifi");
+ const physical=rows.filter(r=>r.kind!=="wifi"&&r.kind!=="wan"&&r.kind!=="bridge");
  const radios=rows.filter(r=>r.kind==="wifi");
  const wan=rows.filter(r=>r.kind==="wan");
+ const bridge=rows.find(r=>r.kind==="bridge");
+ const isAP=wan.length===0;
+ const uplinkBridge=isAP?bridge:undefined;
  const portCount=rows[0]?.port_count??0;
  const unknown=Math.max(0,portCount-physical.length);
  const rx=rows.reduce((s,r)=>s+r.rx_bytes,0),tx=rows.reduce((s,r)=>s+r.tx_bytes,0);
  const clientKeys=new Set(rows.flatMap(r=>(r.clients??[]).map(c=>c.mac_hint))).size;
- const uplink=rows[0];
+ const meta=rows[0];
+ const bridgeTiles=isAP?[]:rows.filter(r=>r.kind==="bridge");
  return <section className="usage-device-card">
   <header className="usage-device-head">
    <span className={"ui-tile "+(device?.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{device?.role==="router"?<RouterIcon size={20}/>:<Wifi size={20}/>}</span>
@@ -152,10 +162,15 @@ function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInte
    <div><b>{clientKeys}</b><span>Clients</span></div>
   </div>
   <div className="usage-bay">
-   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{rows.length+(wan.length===0?1:0)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
+   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{physical.length+wan.length+radios.length+(isAP?1:0)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
    <div className="usage-ports">
-    {[...wan,...physical,...radios].map(r=><PortTile key={r.name} row={r}/>)}
-    {wan.length===0&&<div className="usage-port uplink"><span className={"usage-led "+(uplink?.uplink_kind!=="auto"?"on":"idle")}/><Cable size={18}/><small>UPLINK</small><em>{uplink?uplinkLabel(uplink.uplink_kind,uplink.uplink_name):"Not set"}</em></div>}
+    {[...wan,...bridgeTiles,...physical,...radios].map(r=><PortTile key={r.name} row={r} localPort={r.kind==="wan"?meta?.uplink_local_port:undefined}/>)}
+    {isAP&&<div className="usage-port uplink">
+     <span className={"usage-led "+(uplinkBridge||meta?.uplink_kind!=="auto"?"on":"idle")}/><Cable size={18}/>
+     <small>UPLINK</small>
+     <em>{uplinkBridge?"LAN bridge":meta?uplinkLabel(meta.uplink_kind,meta.uplink_name):"Not set"}</em>
+     <span className="usage-port-sub">{(()=>{const local=meta?.uplink_local_port;const far=meta?.uplink_kind==="switch"?(meta.uplink_name?"Switch · "+meta.uplink_name:"Switch"):meta?.uplink_kind==="router"?"Router":"";const parts=[local,far].filter(Boolean);return parts.length?parts.join(" → "):uplinkBridge?"LAN bridge":"not seen"})()}</span>
+    </div>}
     {Array.from({length:Math.min(unknown,12)}).map((_,i)=><div className="usage-port unknown" key={"u"+i}><span className="usage-led unknown"/><span className="usage-rj45"/><small>PORT</small><em>not read</em></div>)}
    </div>
    <div className="usage-bay-foot">
@@ -246,7 +261,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <SortTh label="Up" k="up" sort={portSort} onSort={portSortBy} numeric/>
    <SortTh label="Total" k="total" sort={portSort} onSort={portSortBy} numeric/>
   </tr></thead><tbody>
-   {portRows.map(i=><tr key={i.device_id+i.name}><td><button type="button" className="usage-link" onClick={()=>openMap(i.device_id)}>{i.device_name}</button></td><td title={i.name}>{i.label||i.name}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
+   {portRows.map(i=><tr key={i.device_id+i.name}><td><button type="button" className="usage-link" onClick={()=>openMap(i.device_id)}>{i.device_name}</button></td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out.</p></div></div>

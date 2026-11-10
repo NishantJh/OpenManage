@@ -42,8 +42,7 @@ var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("in
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
 		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
 		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
-		`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; echo; `+
-		portClientsScript+`true`)))
+		portClientsScript+`echo "@@wifi"; ubus call network.wireless status 2>/dev/null | head -c 65536; echo; true`)))
 
 // withUsageOutput raises the output limit: the bridge forwarding rows (up to 256 per bridge,
 // about 45 bytes each) would exceed the default 8 KiB and fail the whole read.
@@ -293,6 +292,8 @@ type usageInterface struct {
 	UplinkKind string `json:"uplink_kind"`
 	UplinkName string `json:"uplink_name"`
 	UplinkPort string `json:"uplink_port"`
+	// LocalPort is the local interface carrying the uplink when set on the device page.
+	LocalPort string `json:"uplink_local_port"`
 	// Label is a human-readable name for the interface, for example "HomeWiFi · 5 GHz".
 	Label  string       `json:"label"`
 	Series []usagePoint `json:"series"`
@@ -327,7 +328,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
-			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(c.label, '')
+			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
 		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
 		LEFT JOIN device_port_counts pc ON pc.device_id=u.device_id
@@ -345,14 +346,14 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		var p usagePoint
 		var isWAN bool
 		var portCount int
-		var uplinkKind, uplinkName, uplinkPort, label string
-		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN, &portCount, &uplinkKind, &uplinkName, &uplinkPort, &label); err != nil {
+		var uplinkKind, uplinkName, uplinkPort, uplinkLocalPort, label string
+		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN, &portCount, &uplinkKind, &uplinkName, &uplinkPort, &uplinkLocalPort, &label); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read usage")
 			return
 		}
 		if cur == nil || cur.DeviceID != id || cur.Name != iface {
 			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN),
-				PortCount: portCount, UplinkKind: uplinkKind, UplinkName: uplinkName, UplinkPort: uplinkPort, Label: label, Series: []usagePoint{}, Clients: []portClientView{}})
+				PortCount: portCount, UplinkKind: uplinkKind, UplinkName: uplinkName, UplinkPort: uplinkPort, LocalPort: uplinkLocalPort, Label: label, Series: []usagePoint{}, Clients: []portClientView{}})
 			cur = &out.Interfaces[len(out.Interfaces)-1]
 		}
 		cur.RX += p.RX
