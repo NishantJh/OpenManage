@@ -972,6 +972,33 @@ func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlan
 	return in
 }
 
+// loadVLANPlanInputs lists enrolled devices with a credential. The caller reads them
+// live. Returned status is 0 on success.
+func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, string) {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role
+		FROM devices d JOIN device_credentials c ON c.device_id=d.id
+		ORDER BY d.name`)
+	if err != nil {
+		return nil, http.StatusInternalServerError, "could not load devices"
+	}
+	defer rows.Close()
+	var devices []vlanPlanInput
+	for rows.Next() {
+		var d vlanPlanInput
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
+			return nil, http.StatusInternalServerError, "could not read devices"
+		}
+		devices = append(devices, d)
+	}
+	if rows.Err() != nil {
+		return nil, http.StatusInternalServerError, "could not read devices"
+	}
+	if len(devices) > vlanMaxDevices {
+		devices = devices[:vlanMaxDevices]
+	}
+	return devices, 0, ""
+}
+
 // postVLANPlan serves POST /api/network/vlan-plan. Admin only: it reads the full UCI
 // export, which can contain WireGuard and Wi-Fi keys. Nothing is stored or written.
 func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
@@ -983,29 +1010,10 @@ func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid plan request")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role
-		FROM devices d JOIN device_credentials c ON c.device_id=d.id
-		ORDER BY d.name`)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
+	devices, status, msg := a.loadVLANPlanInputs(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
 		return
-	}
-	defer rows.Close()
-	var devices []vlanPlanInput
-	for rows.Next() {
-		var d vlanPlanInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
-		}
-		devices = append(devices, d)
-	}
-	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not read devices")
-		return
-	}
-	if len(devices) > vlanMaxDevices {
-		devices = devices[:vlanMaxDevices]
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
 	defer cancel()

@@ -235,6 +235,20 @@ func (s *deviceSession) runWrite(op operation, input any) operationResult {
 	return s.execute(op, append(payload, '\n'))
 }
 
+// runReadInput executes a read operation whose target or parameters travel as one JSON
+// line on stdin. The operation itself stays fixed and server-owned; callers validate the
+// values, and no command text comes from the browser.
+func (s *deviceSession) runReadInput(op operation, input any) operationResult {
+	if op.Class != operationRead {
+		return operationResult{Name: op.Name, Label: op.Label, Status: "error", Error: errWriteOperationDisabled.Error()}
+	}
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return operationResult{Name: op.Name, Label: op.Label, Status: "error", Error: "invalid operation input"}
+	}
+	return s.execute(op, append(payload, '\n'))
+}
+
 func (s *deviceSession) execute(op operation, stdin []byte) operationResult {
 	raw, result := s.executeRaw(op, stdin)
 	result.Output = strings.TrimSpace(string(raw))

@@ -1,0 +1,702 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Tagged-path test, phase V3 (plan.md Section 10, docs/vlan-design.md). It writes a
+// temporary VLAN interface on the router and one access point, pings across it with
+// link-local addresses, then rolls both devices back. The 60 second rollback timer is
+// armed on both devices before the first section is applied, so a stuck test, a lost
+// server or a failed cleanup restores the old configuration by itself.
+//
+// The test never carries a real network: the VLAN id must be unused on every enrolled
+// device and both sides only get 169.254.255.0/30 addresses. Management, the LAN,
+// existing VLANs and SSIDs are not touched.
+
+const (
+	vlanPathBodyLimit  = 2 << 10
+	vlanPathPreviewTTL = 10 * time.Minute
+	vlanPathRunBudget  = 2 * time.Minute
+	vlanPathIface      = "omvtest"
+	vlanPathRouterIP   = "169.254.255.1"
+	vlanPathAPIP       = "169.254.255.2"
+	vlanPathNetmask    = "255.255.255.252"
+	vlanPathStaleAfter = 2 * time.Minute
+)
+
+type vlanPathTest struct {
+	ID             int64             `json:"id"`
+	VLANID         int               `json:"vlan_id"`
+	RouterDeviceID string            `json:"router_device_id"`
+	RouterName     string            `json:"router_name"`
+	APDeviceID     string            `json:"ap_device_id"`
+	APName         string            `json:"ap_name"`
+	RouterPort     string            `json:"router_port"`
+	APPort         string            `json:"ap_port"`
+	Status         string            `json:"status"` // previewed, running, passed, failed, blocked
+	Cleanup        string            `json:"cleanup,omitempty"`
+	Detail         string            `json:"detail,omitempty"`
+	Findings       []vlanPlanFinding `json:"findings"`
+	RouterChanges  []configChange    `json:"router_changes"`
+	APChanges      []configChange    `json:"ap_changes"`
+	CreatedAt      time.Time         `json:"created_at"`
+	ExpiresAt      time.Time         `json:"expires_at"`
+	StartedAt      *time.Time        `json:"started_at,omitempty"`
+	FinishedAt     *time.Time        `json:"finished_at,omitempty"`
+	routerDigest   string
+	apDigest       string
+}
+
+type vlanPathPlan struct {
+	VLANID int
+	Router vlanPathDevicePlan
+	AP     vlanPathDevicePlan
+}
+
+type vlanPathDevicePlan struct {
+	DeviceID string
+	Name     string
+	Bridge   string
+	Port     string
+	IP       string
+	Section  string
+	Digest   string
+	Changes  []configChange
+}
+
+const vlanPathTestColumns = `id,vlan_id,router_device_id::text,ap_device_id::text,router_name,ap_name,
+	router_port,ap_port,status,cleanup,detail,findings,router_changes,ap_changes,
+	created_at,expires_at,started_at,finished_at,router_digest,ap_digest`
+
+func scanVLANPathTest(row pgx.Row) (vlanPathTest, error) {
+	var t vlanPathTest
+	var findings, routerChanges, apChanges []byte
+	err := row.Scan(&t.ID, &t.VLANID, &t.RouterDeviceID, &t.APDeviceID, &t.RouterName, &t.APName,
+		&t.RouterPort, &t.APPort, &t.Status, &t.Cleanup, &t.Detail, &findings, &routerChanges, &apChanges,
+		&t.CreatedAt, &t.ExpiresAt, &t.StartedAt, &t.FinishedAt, &t.routerDigest, &t.apDigest)
+	if err != nil {
+		return t, err
+	}
+	if json.Unmarshal(findings, &t.Findings) != nil {
+		t.Findings = []vlanPlanFinding{}
+	}
+	if json.Unmarshal(routerChanges, &t.RouterChanges) != nil {
+		t.RouterChanges = []configChange{}
+	}
+	if json.Unmarshal(apChanges, &t.APChanges) != nil {
+		t.APChanges = []configChange{}
+	}
+	return t, nil
+}
+
+// uciPackageDigest is a stable, secret-free hash of one package's paths and values. It
+// detects a device config change between preview and run without returning any value.
+func uciPackageDigest(cfg uciConfig, pkg string) string {
+	h := sha256.New()
+	var keys []string
+	prefix := pkg + "."
+	for path := range cfg {
+		if strings.HasPrefix(path, prefix) {
+			keys = append(keys, path)
+		}
+	}
+	sort.Strings(keys)
+	for _, path := range keys {
+		h.Write([]byte(path))
+		h.Write([]byte{0})
+		h.Write([]byte(cfg[path]))
+		h.Write([]byte{1})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+type vlanPathRequest struct {
+	VLANID *int   `json:"vlan_id"`
+	APID   string `json:"ap_device_id,omitempty"`
+}
+
+// buildVLANPathPreview reads the live inputs and prepares the temporary changes. The
+// returned message is a user-safe request error. A blocked preview has Status "blocked"
+// and findings, and is never stored or runnable.
+func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now time.Time) (vlanPathTest, vlanPathPlan, string) {
+	t := vlanPathTest{
+		VLANID: vlanID, Status: "previewed", Findings: []vlanPlanFinding{},
+		RouterChanges: []configChange{}, APChanges: []configChange{}, CreatedAt: now, ExpiresAt: now.Add(vlanPathPreviewTTL),
+	}
+	var plan vlanPathPlan
+	add := func(sev, code, id, name, text string) {
+		t.Findings = append(t.Findings, vlanPlanFinding{Severity: sev, Code: code, DeviceID: id, DeviceName: name, Text: text})
+	}
+	if !validVLANID(vlanID) {
+		return t, plan, "vlan_id must be between 1 and 4094"
+	}
+
+	v1 := make([]vlanDeviceInput, len(devices))
+	for i := range devices {
+		v1[i] = vlanDeviceInput{
+			ID: devices[i].ID, Name: devices[i].Name, Address: devices[i].Address, Role: devices[i].Role,
+			Reachable: devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
+		}
+	}
+	top := buildVLANTopology(v1, now)
+	status := map[string]vlanTopologyDevice{}
+	for _, d := range top.Devices {
+		status[d.DeviceID] = d
+	}
+	var router *vlanPlanInput
+	var aps []*vlanPlanInput
+	for i := range devices {
+		d := &devices[i]
+		switch d.Role {
+		case "router":
+			if router == nil {
+				router = d
+			} else {
+				add("blocker", "multiple_routers", d.ID, d.Name, "More than one device is marked as the router.")
+			}
+		case "access_point":
+			aps = append(aps, d)
+		}
+	}
+	if router == nil {
+		add("blocker", "no_router", "", "", "No device is marked as the router.")
+	}
+	if router != nil && status[router.ID].Status != "ready" {
+		add("blocker", "router_"+status[router.ID].Status, router.ID, router.Name, status[router.ID].Reason)
+	}
+	if router == nil || hasBlocker(t.Findings) {
+		t.Status = "blocked"
+		return t, plan, ""
+	}
+
+	macByAddress := vlanAddressMACs(devices)
+	routerMAC := macByAddress[router.Address]
+	// Choose the requested AP, or the first wired AP in name order.
+	sort.SliceStable(aps, func(i, j int) bool { return aps[i].Name < aps[j].Name })
+	var ap *vlanPlanInput
+	var routerPort, apPort string
+	for _, candidate := range aps {
+		if apID != "" && candidate.ID != apID {
+			continue
+		}
+		if status[candidate.ID].Status != "ready" {
+			if apID != "" {
+				add("blocker", "ap_"+status[candidate.ID].Status, candidate.ID, candidate.Name, status[candidate.ID].Reason)
+			}
+			continue
+		}
+		apMAC := macByAddress[candidate.Address]
+		if apMAC == "" || routerMAC == "" {
+			continue
+		}
+		rp, okRouter := router.Obs.FDB[apMAC]
+		u, okAP := candidate.Obs.FDB[routerMAC]
+		if !okRouter || !okAP || router.Obs.Kinds[rp] == "wifi" || candidate.Obs.Kinds[u] == "wifi" {
+			continue
+		}
+		ap, routerPort, apPort = candidate, rp, u
+		break
+	}
+	if ap == nil {
+		if apID != "" {
+			add("blocker", "ap_not_found", apID, "", "The selected access point has no wired path to the router.")
+		} else {
+			add("blocker", "no_wired_ap", router.ID, router.Name, "No wired access point was found for the path test.")
+		}
+		t.Status = "blocked"
+		return t, plan, ""
+	}
+	t.RouterDeviceID, t.RouterName, t.RouterPort = router.ID, router.Name, routerPort
+	t.APDeviceID, t.APName, t.APPort = ap.ID, ap.Name, apPort
+
+	// The id must be unused everywhere, and both bridges need a complete VLAN 1, because
+	// the test turns on VLAN filtering and must not change management.
+	for i := range devices {
+		if deviceHasVLAN(devices[i].Net, vlanID) {
+			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
+		}
+	}
+	if !vlan1Ready(router.Cfg, router.Net) {
+		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is not complete on the router; finish the plan first.")
+	}
+	if !vlan1Ready(ap.Cfg, ap.Net) {
+		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is not complete on this access point; finish the plan first.")
+	}
+	routerSection, apSection := "omvtest_"+strconv.Itoa(vlanID), "omvtest_"+strconv.Itoa(vlanID)
+	if router.Net.Bridge == "" || ap.Net.Bridge == "" {
+		add("blocker", "no_bridge", "", "", "A LAN bridge is missing on the router or the access point.")
+	}
+	if sectionExists(router.Cfg, "network", vlanPathIface) || sectionExists(router.Cfg, "network", routerSection) ||
+		sectionExists(router.Cfg, "firewall", "omvtest_zone") {
+		add("blocker", "temp_section", router.ID, router.Name, "A temporary test section already exists on the router. Remove it or wait for the rollback.")
+	}
+	if sectionExists(ap.Cfg, "network", vlanPathIface) || sectionExists(ap.Cfg, "network", apSection) ||
+		sectionExists(ap.Cfg, "firewall", "omvtest_zone") {
+		add("blocker", "temp_section", ap.ID, ap.Name, "A temporary test section already exists on this access point. Remove it or wait for the rollback.")
+	}
+	if !vlanPortModesCompatible(router.Net) || !vlanPortModesCompatible(ap.Net) {
+		add("blocker", "switch_mode", "", "", "VLAN filtering is not available on this pair.")
+	}
+	if hasBlocker(t.Findings) {
+		t.Status = "blocked"
+		return t, plan, ""
+	}
+
+	plan = vlanPathPlan{VLANID: vlanID}
+	plan.Router = vlanPathDevicePlan{
+		DeviceID: router.ID, Name: router.Name, Bridge: router.Net.Bridge, Port: routerPort,
+		IP: vlanPathRouterIP, Section: routerSection, Digest: uciPackageDigest(router.Cfg, "network"),
+	}
+	plan.AP = vlanPathDevicePlan{
+		DeviceID: ap.ID, Name: ap.Name, Bridge: ap.Net.Bridge, Port: apPort,
+		IP: vlanPathAPIP, Section: apSection, Digest: uciPackageDigest(ap.Cfg, "network"),
+	}
+	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
+	plan.AP.Changes = tempVLANChanges(ap.Cfg, plan.AP, vlanID)
+	t.RouterChanges, t.APChanges = plan.Router.Changes, plan.AP.Changes
+	add("note", "temporary", "", "", "Temporary only: both devices roll back within 60 seconds, even if OpenManage stops mid-test.")
+	add("note", "ping", "", "", "The router pings 169.254.255.2 over the test VLAN. Only the tagged path is tested; no real network uses this VLAN.")
+
+	// Store the digest in the response through a transient field is unnecessary; the
+	// preview row carries it. Keep the response free of internal hashes.
+	return t, plan, ""
+}
+
+// vlan1Ready reports whether VLAN 1 exists as untagged/PVID on every bridge port.
+func vlan1Ready(cfg uciConfig, netInfo networkConfigInfo) bool {
+	if len(netInfo.BridgePorts) == 0 {
+		return false
+	}
+	return checkManagementVLAN(netInfo) == ""
+}
+
+// vlanPortModesCompatible is a placeholder for hardware that cannot filter VLANs. The
+// real proof is the ping; DSA and plain bridges are accepted, swconfig is refused by the
+// readiness check before this point.
+func vlanPortModesCompatible(netInfo networkConfigInfo) bool {
+	return netInfo.Bridge != "" && !netInfo.Swconfig && len(netInfo.BridgePorts) > 0
+}
+
+func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configChange {
+	after := cloneUCI(cfg)
+	addSection(after, "network", d.Section, "bridge-vlan", map[string]string{
+		"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t",
+	})
+	addSection(after, "network", vlanPathIface, "interface", map[string]string{
+		"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
+		"ipaddr": d.IP, "netmask": vlanPathNetmask,
+	})
+	// Allow the ping to reach the router/AP itself while the test interface exists. The
+	// zone carries only the test interface and is removed with the same rollback.
+	addSection(after, "firewall", "omvtest_zone", "zone", map[string]string{
+		"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT", "forward": "REJECT", "network": vlanPathIface,
+	})
+	return diffUCI(cfg, after)
+}
+
+// vlanAddressMACs maps each enrolled device's address to its MAC, routers first.
+func vlanAddressMACs(devices []vlanPlanInput) map[string]string {
+	out := map[string]string{}
+	order := append([]vlanPlanInput(nil), devices...)
+	sort.SliceStable(order, func(i, j int) bool {
+		return order[i].Role == "router" && order[j].Role != "router"
+	})
+	for i := range order {
+		for ip, mac := range order[i].Obs.Neighbours {
+			if _, seen := out[ip]; !seen {
+				out[ip] = mac
+			}
+		}
+	}
+	return out
+}
+
+// previewVLANPathTest serves POST /api/network/vlan-path-tests/preview.
+func (a *app) previewVLANPathTest(w http.ResponseWriter, r *http.Request) {
+	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
+		return
+	}
+	var in vlanPathRequest
+	if err := decodeJSONBody(w, r, vlanPathBodyLimit, &in); err != nil || in.VLANID == nil {
+		writeError(w, http.StatusBadRequest, "invalid path test request")
+		return
+	}
+	devices, status, msg := a.loadVLANPlanInputs(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
+	defer cancel()
+	devices = a.readVLANPlanDevices(ctx, devices)
+	test, plan, msg := buildVLANPathPreview(devices, *in.VLANID, in.APID, time.Now().UTC())
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if test.Status == "blocked" {
+		writeJSON(w, http.StatusOK, test)
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	findings, _ := json.Marshal(test.Findings)
+	routerChanges, _ := json.Marshal(test.RouterChanges)
+	apChanges, _ := json.Marshal(test.APChanges)
+	var id int64
+	err := a.db.QueryRow(r.Context(), `INSERT INTO vlan_path_tests
+		(vlan_id,router_device_id,ap_device_id,router_name,ap_name,router_port,ap_port,router_digest,ap_digest,
+		 status,findings,router_changes,ap_changes,created_by,expires_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'previewed',$10,$11,$12,$13,$14) RETURNING id`,
+		test.VLANID, test.RouterDeviceID, test.APDeviceID, test.RouterName, test.APName, test.RouterPort, test.APPort,
+		plan.Router.Digest, plan.AP.Digest, string(findings), string(routerChanges), string(apChanges), user.ID, test.ExpiresAt).Scan(&id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the path test preview")
+		return
+	}
+	test.ID = id
+	writeJSON(w, http.StatusOK, test)
+}
+
+// runVLANPathTest serves POST /api/network/vlan-path-tests/{id}/run.
+func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid test id")
+		return
+	}
+	stored, err := scanVLANPathTest(a.db.QueryRow(r.Context(), `SELECT `+vlanPathTestColumns+` FROM vlan_path_tests WHERE id=$1`, id))
+	if err == pgx.ErrNoRows {
+		writeError(w, http.StatusNotFound, "path test not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the path test")
+		return
+	}
+	if stored.Status != "previewed" {
+		writeError(w, http.StatusConflict, "this test is not a fresh preview")
+		return
+	}
+	if time.Now().After(stored.ExpiresAt) {
+		writeError(w, http.StatusConflict, "this preview expired; preview the path test again")
+		return
+	}
+	devices, status, msg := a.loadVLANPlanInputs(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
+	devices = a.readVLANPlanDevices(ctx, devices)
+	cancel()
+	_, plan, msg := buildVLANPathPreview(devices, stored.VLANID, stored.APDeviceID, time.Now().UTC())
+	if msg != "" || plan.Router.DeviceID == "" {
+		writeError(w, http.StatusConflict, "the devices changed since the preview; preview again")
+		return
+	}
+	if plan.Router.DeviceID != stored.RouterDeviceID || plan.AP.DeviceID != stored.APDeviceID {
+		writeError(w, http.StatusConflict, "the router or access point changed since the preview; preview again")
+		return
+	}
+	if plan.Router.Digest != stored.routerDigest || plan.AP.Digest != stored.apDigest {
+		writeError(w, http.StatusConflict, "a device config changed since the preview; preview again")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the path test")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	var running int
+	if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM vlan_path_tests WHERE status='running'`).Scan(&running); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the path test")
+		return
+	}
+	if running > 0 {
+		writeError(w, http.StatusConflict, "another path test is running")
+		return
+	}
+	if _, err := tx.Exec(r.Context(), `UPDATE vlan_path_tests SET status='running', started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1`, id); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			writeError(w, http.StatusConflict, "another path test is running")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not start the path test")
+		return
+	}
+	if err := insertAuditEvent(r.Context(), tx, user.ID, "vlan.path_test", "device", plan.Router.DeviceID,
+		map[string]any{"test_id": id, "vlan_id": stored.VLANID, "ap_device_id": plan.AP.DeviceID, "phase": "start"}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record the path test")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the path test")
+		return
+	}
+	stored.Status = "running"
+	started := time.Now().UTC()
+	stored.StartedAt = &started
+	go func() {
+		runCtx, cancel := context.WithTimeout(context.Background(), vlanPathRunBudget)
+		defer cancel()
+		unlock := a.vlanPathLocks.lock(plan.Router.DeviceID)
+		defer unlock()
+		status, detail, cleanup := a.vlanPathRun(runCtx, plan, user.ID)
+		a.finishVLANPathTest(id, status, detail, cleanup, user.ID)
+	}()
+	writeJSON(w, http.StatusAccepted, stored)
+}
+
+// vlanPathRun is the device-side runner. Tests replace it.
+func (a *app) vlanPathRun(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string) {
+	if a.vlanPathDeps != nil {
+		return a.vlanPathDeps(ctx, plan, userID)
+	}
+	return a.runVLANPathDevices(ctx, plan, userID)
+}
+
+func (a *app) finishVLANPathTest(id int64, status, detail, cleanup, userID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		log.Printf("vlan path test %d: could not record result: %v", id, err)
+		return
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `UPDATE vlan_path_tests SET status=$2, detail=$3, cleanup=$4, finished_at=NOW() WHERE id=$1`,
+		id, status, detail, cleanup); err != nil {
+		log.Printf("vlan path test %d: could not save result: %v", id, err)
+		return
+	}
+	if err := insertAuditEvent(ctx, tx, userID, "vlan.path_test", "device", "",
+		map[string]any{"test_id": id, "phase": "finish", "result": status, "cleanup": cleanup}); err != nil {
+		return
+	}
+	_ = tx.Commit(ctx)
+}
+
+// listVLANPathTests serves GET /api/network/vlan-path-tests.
+func (a *app) listVLANPathTests(w http.ResponseWriter, r *http.Request) {
+	if !requireAnyRole(w, r, "admin") {
+		return
+	}
+	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_path_tests SET status='failed', detail='interrupted; the device rollback timers restored the old configuration',
+		finished_at=NOW() WHERE status='running' AND started_at < NOW() - ($1 * INTERVAL '1 second')`,
+		int(vlanPathStaleAfter.Seconds())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load path tests")
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT `+vlanPathTestColumns+` FROM vlan_path_tests ORDER BY id DESC LIMIT 20`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load path tests")
+		return
+	}
+	defer rows.Close()
+	out := []vlanPathTest{}
+	for rows.Next() {
+		t, err := scanVLANPathTest(rows)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read path tests")
+			return
+		}
+		out = append(out, t)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read path tests")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// runVLANPathDevices applies the temporary sections, pings across and rolls both devices
+// back. Status is passed/failed; cleanup is verified or timer.
+func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string) {
+	routerHandle, msg := a.applyVLANPathDevice(ctx, plan.Router, plan.VLANID, userID)
+	if msg != "" {
+		return "failed", msg, ""
+	}
+	apHandle, msg := a.applyVLANPathDevice(ctx, plan.AP, plan.VLANID, userID)
+	if msg != "" {
+		routerCleanup := rollbackVLANPathDevice(routerHandle)
+		if !routerCleanup {
+			return "failed", msg + "; the router rollback timer will clean up", "timer"
+		}
+		return "failed", msg, "verified"
+	}
+	pinged := false
+	for attempt := 0; attempt < 2 && !pinged; attempt++ {
+		if target, err := a.loadDeviceTarget(ctx, plan.Router.DeviceID); err == nil {
+			if session, err := openDeviceSession(ctx, target, changeStepTimeout); err == nil {
+				res := session.runReadInput(vlanPathPingOperation, map[string]string{"address": plan.AP.IP})
+				session.Close()
+				if res.Status == "ok" {
+					pinged = true
+					break
+				}
+			}
+		}
+		if attempt == 0 {
+			time.Sleep(time.Second)
+		}
+	}
+	apOK := rollbackVLANPathDevice(apHandle)
+	routerOK := rollbackVLANPathDevice(routerHandle)
+	cleanup = "verified"
+	if !apOK || !routerOK {
+		cleanup = "timer"
+	} else if !a.vlanPathClean(context.Background(), plan) {
+		cleanup = "timer"
+	}
+	if !pinged {
+		return "failed", fmt.Sprintf("no traffic over VLAN %d; check the switch ports and run again", plan.VLANID), cleanup
+	}
+	detail = fmt.Sprintf("VLAN %d works between %s and %s; the temporary configuration was removed", plan.VLANID, plan.Router.Name, plan.AP.Name)
+	if cleanup == "timer" {
+		detail += "; a device rollback timer will finish the cleanup within 60 seconds"
+	}
+	return "passed", detail, cleanup
+}
+
+type vlanPathHandle struct {
+	session *deviceSession
+	rpcID   string
+	target  deviceTarget
+}
+
+func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vlanID int, userID string) (*vlanPathHandle, string) {
+	target, err := a.loadDeviceTarget(ctx, d.DeviceID)
+	if err != nil {
+		return nil, "could not load the device credential"
+	}
+	session, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		return nil, "could not open a verified SSH session to " + d.Name
+	}
+	closeWith := func(msg string) (*vlanPathHandle, string) {
+		session.Close()
+		return nil, msg
+	}
+	if _, fail := a.captureSnapshot(ctx, d.DeviceID, userID, false); fail != nil {
+		return closeWith("could not take a baseline snapshot on " + d.Name)
+	}
+	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
+	var rpc struct {
+		ID string `json:"ubus_rpc_session"`
+	}
+	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpc) != nil || rpc.ID == "" {
+		return closeWith("could not open an rpcd session on " + d.Name)
+	}
+	handle := &vlanPathHandle{session: session, rpcID: rpc.ID, target: target}
+	fail := func(msg string) (*vlanPathHandle, string) {
+		session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
+		session.Close()
+		return nil, msg
+	}
+	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpc.ID, "scope": "uci",
+		"objects": [][]string{{"network", "read"}, {"network", "write"}, {"firewall", "read"}, {"firewall", "write"}}}); res.Status != "ok" {
+		return fail("could not grant network access on " + d.Name)
+	}
+	for _, section := range []struct {
+		config string
+		typ    string
+		name   string
+		values map[string]string
+	}{
+		{"network", "bridge-vlan", d.Section, map[string]string{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
+		{"network", "interface", vlanPathIface, map[string]string{"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
+			"ipaddr": d.IP, "netmask": vlanPathNetmask}},
+		{"firewall", "zone", "omvtest_zone", map[string]string{"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT",
+			"forward": "REJECT", "network": vlanPathIface}},
+	} {
+		if res = session.runWrite(opUCIAdd, map[string]any{"ubus_rpc_session": rpc.ID, "config": section.config,
+			"type": section.typ, "name": section.name, "values": section.values}); res.Status != "ok" {
+			return fail("could not stage the temporary configuration on " + d.Name)
+		}
+	}
+	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
+		return fail("the device did not confirm the temporary configuration; its 60 second rollback timer will restore the old configuration if it was applied")
+	}
+	return handle, ""
+}
+
+func rollbackVLANPathDevice(h *vlanPathHandle) bool {
+	if h == nil {
+		return true
+	}
+	res := h.session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": h.rpcID})
+	ok := res.Status == "ok"
+	if !ok {
+		// The apply may have restarted the network and dropped this SSH connection. The
+		// rpcd session still exists on the device, so roll it back over a fresh one.
+		ctx, cancel := context.WithTimeout(context.Background(), changeStepTimeout)
+		if session, err := openDeviceSession(ctx, h.target, changeStepTimeout); err == nil {
+			res = session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": h.rpcID})
+			ok = res.Status == "ok"
+			session.Close()
+		}
+		cancel()
+	}
+	h.session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": h.rpcID})
+	h.session.Close()
+	return ok
+}
+
+// vlanPathClean checks over fresh connections that both temporary sections are gone.
+func (a *app) vlanPathClean(ctx context.Context, plan vlanPathPlan) bool {
+	for _, d := range []vlanPathDevicePlan{plan.Router, plan.AP} {
+		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		target, err := a.loadDeviceTarget(cctx, d.DeviceID)
+		if err != nil {
+			cancel()
+			return false
+		}
+		session, err := openDeviceSession(cctx, target, changeStepTimeout)
+		if err != nil {
+			cancel()
+			return false
+		}
+		res := session.run(withTimeout(10*time.Second, settingsExportOperation))
+		session.Close()
+		cancel()
+		if res.Status != "ok" {
+			return false
+		}
+		cfg, err := parseUCIExport(res.Output)
+		if err != nil {
+			return false
+		}
+		if sectionExists(cfg, "network", vlanPathIface) || sectionExists(cfg, "network", d.Section) ||
+			sectionExists(cfg, "firewall", "omvtest_zone") {
+			return false
+		}
+	}
+	return true
+}
+
+// vlanPathPingOperation pings the validated link-local address from the router. Read-only
+// and bounded; the address is checked on the server and again by the case pattern.
+var vlanPathPingOperation = withTimeout(15*time.Second, readOperation("vlan_path_ping", "Ping over the test VLAN",
+	`read -r p && a=$(printf '%s' "$p" | jsonfilter -e '@.address' 2>/dev/null) && `+
+		`case "$a" in 169.254.255.*) ping -c 3 -W 2 "$a" ;; *) exit 2 ;; esac`))

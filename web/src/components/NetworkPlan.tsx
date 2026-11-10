@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { AlertTriangle, Info, ListChecks, Network, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { ConfigChange, NetworkPlan as Plan, NetworkPlanFinding, Role } from "../types";
-import { Button, Callout, Card, DataTable, Disclosure, StatusPill } from "./ui";
+import type { NetworkPlan as Plan, NetworkPlanFinding, Role } from "../types";
+import { Button, Callout, Card, Disclosure, StatusPill } from "./ui";
+import ConfigDiff from "./ConfigDiff";
 
 const presets = [
   { key: "guest", label: "Guest", description: "Internet only. The LAN cannot reach guests and guests cannot reach the LAN." },
@@ -11,21 +12,10 @@ const presets = [
   { key: "custom", label: "Custom", description: "Choose Internet and LAN access yourself. Advanced." },
 ] as const;
 
-const changeText: Record<string, string> = { added: "Add", changed: "Change", removed: "Remove" };
-
 function findingIcon(f: NetworkPlanFinding) {
   if (f.severity === "blocker") return <AlertTriangle size={15} />;
   if (f.severity === "warning") return <AlertTriangle size={15} />;
   return <Info size={15} />;
-}
-
-function Diff({ changes }: { changes: ConfigChange[] }) {
-  return <DataTable columns={[
-    { key: "path", label: "SETTING", render: c => <code>{c.path}</code> },
-    { key: "kind", label: "CHANGE", render: c => changeText[c.kind] ?? c.kind },
-    { key: "old", label: "BEFORE", render: c => c.redacted ? <span className="muted">hidden</span> : c.old ? <code>{c.old}</code> : <span className="muted">—</span> },
-    { key: "new", label: "AFTER", render: c => c.redacted ? <span className="muted">hidden</span> : c.new ? <code>{c.new}</code> : <span className="muted">—</span> },
-  ]} rows={changes} rowKey={c => c.path + c.kind} empty="No changes on this device." />;
 }
 
 // VLAN plan, phase V2 (pillar 8). Read-only: reads every device and shows the exact
@@ -129,7 +119,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
           count={d.changes.length}>
           {d.reason && <div className="error"><AlertTriangle size={15} />{d.reason}</div>}
           {d.summary.length > 0 && <ul className="network-plan-summary">{d.summary.map(s => <li key={s}>{s}</li>)}</ul>}
-          <Diff changes={d.changes} />
+          <ConfigDiff changes={d.changes} />
         </Disclosure>)}
       </Card>
 
