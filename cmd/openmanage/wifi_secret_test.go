@@ -41,7 +41,7 @@ func TestWifiSecretOptions(t *testing.T) {
 		"wireless.home.encryption": "psk2", "wireless.home.key": "old-passphrase",
 		"wireless.sae": "wifi-iface", "wireless.sae.ssid": "SAE", "wireless.sae.encryption": "sae",
 		"wireless.sae.sae_password": "sae-old-pass",
-		"wireless.mixed": "wifi-iface", "wireless.mixed.ssid": "Mixed", "wireless.mixed.encryption": "sae-mixed",
+		"wireless.mixed":            "wifi-iface", "wireless.mixed.ssid": "Mixed", "wireless.mixed.encryption": "sae-mixed",
 		"wireless.mixed.key": "same-pass", "wireless.mixed.sae_password": "same-pass",
 		"wireless.bad": "wifi-iface", "wireless.bad.ssid": "Bad", "wireless.bad.encryption": "wpa2",
 	}
