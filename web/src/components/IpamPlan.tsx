@@ -51,7 +51,6 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
      <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
      {isAdmin&&<td>{p.ip&&<button className="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</button>}</td>}</tr>)}
    </tbody></table></div></>}
-  {isAdmin&&<PlanAutoRules routers={routers} hostname={hostname} onDraft={onDraft} onChanged={onChanged}/>}
  </div>;
 }
 
@@ -86,7 +85,7 @@ function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRul
 
 const autoStatusLabel:Record<string,string>={applying:"Applying",applied:"Applied",failed:"Failed",rolled_back:"Rolled back"};
 
-function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:IpamRouter[];hostname:(ip:string)=>string;onDraft:(d:ReservationDraft)=>void;onChanged:()=>void}){
+export function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:IpamRouter[];hostname:(ip:string)=>string;onDraft:(d:ReservationDraft)=>void;onChanged:()=>void}){
  const [data,setData]=useState<IpamPlanAuto|null>(null),[dests,setDests]=useState<ChatDestination[]>([]),[error,setError]=useState("");
  async function load(){
   setError("");

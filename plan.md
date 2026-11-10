@@ -82,7 +82,7 @@ Rollout safety invariants: [docs/agent-details.md](docs/agent-details.md).
 
 Small address manager. DHCP and DNS stay where they are. Writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP. Details: [docs/ipam.md](docs/ipam.md).
 
-Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table. Conflicts list ignores polls older than 30 min; notes collapsed (fix/ipam-conflicts-clear).
+Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table. Conflicts list ignores polls older than 30 min; notes collapsed (fix/ipam-conflicts-clear). Addresses page split into 5 tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`; feat/ipam-page-tabs).
 
 Open:
 

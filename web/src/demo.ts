@@ -108,6 +108,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/ipam")return [200,ipam];
  if(p==="/api/ipam/plan")return [200,{mode:"ask",roles:[],tagged:[],proposals:[]}];
  if(p==="/api/ipam/auto")return [200,{rules:[],changes:[],daily_cap:5}];
+ if(p==="/api/ipam/stale-rules")return [200,{rules:[],daily_cap:5,grace_hours:24}];
  if(p==="/api/wifi/roaming-check")return [200,roaming];
  if(p==="/api/settings/best-practice")return [200,{dismissed:[],findings:[{device_id:"d1",device_name:"Upstairs AP",code:"ap_dhcp_on",severity:"warning",title:"This access point hands out addresses (DHCP)",reason:"Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate."}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),devices_checked:3,offline:[{device_id:"d4",device_name:"Garage AP",role:"access_point",since:ago(190)}]}];
  if(p==="/api/firmware/releases")return [200,{releases:[{version:"24.10.4",branch:"24.10",snapshot:false,release_candidate:false},{version:"25.12.0",branch:"25.12",snapshot:false,release_candidate:true}]}];
