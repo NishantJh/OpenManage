@@ -40,7 +40,7 @@ services:
   db:
     # Stay on 17 until a tested 17 -> 18 dump/restore path is run on the host;
     # 18 will not start on an existing 17 volume. See docs/backup-recovery.md.
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: openmanage
