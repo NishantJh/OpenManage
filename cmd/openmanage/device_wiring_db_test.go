@@ -86,3 +86,46 @@ func TestParseWifiLabels(t *testing.T) {
 		t.Fatal("a read without wireless status must not invent labels")
 	}
 }
+
+// Port notes are display metadata: an admin can set, replace and clear one, and bad text is
+// refused before it reaches the table.
+func TestDevicePortLabelRoundTrip(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	user := authUser{ID: userID, Username: "admin", Role: "admin"}
+	call := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPatch, "/api/devices/"+deviceID+"/wiring/ports", strings.NewReader(body))
+		req.SetPathValue("id", deviceID)
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, user))
+		rec := httptest.NewRecorder()
+		a.patchDevicePortLabel(rec, req)
+		return rec
+	}
+	if rec := call(`{"port":"lan1","label":"  Living room TV  "}`); rec.Code != http.StatusOK {
+		t.Fatalf("save note = %d %s", rec.Code, rec.Body.String())
+	}
+	var label string
+	if err := db.QueryRow(context.Background(), `SELECT label FROM device_port_labels WHERE device_id=$1 AND port='lan1'`, deviceID).Scan(&label); err != nil {
+		t.Fatal(err)
+	}
+	if label != "Living room TV" {
+		t.Fatalf("stored note = %q", label)
+	}
+	if rec := call(`{"port":"lan1","label":""}`); rec.Code != http.StatusOK {
+		t.Fatalf("clear note = %d %s", rec.Code, rec.Body.String())
+	}
+	var n int
+	if err := db.QueryRow(context.Background(), `SELECT count(*) FROM device_port_labels`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("rows after clear = %d, err %v", n, err)
+	}
+	for _, body := range []string{
+		`{"port":"bad port","label":"x"}`,
+		`{"port":"lan1","label":"` + strings.Repeat("x", 81) + `"}`,
+		`{"port":"lan1","label":"a\nb"}`,
+	} {
+		if rec := call(body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s = %d, want 400", body, rec.Code)
+		}
+	}
+}

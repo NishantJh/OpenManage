@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"regexp"
@@ -383,6 +384,7 @@ type vlanTopologyPort struct {
 	Up        bool           `json:"up"`
 	SpeedMbps int            `json:"speed_mbps,omitempty"`
 	VLANs     []vlanPortVLAN `json:"vlans,omitempty"`
+	Label     string         `json:"label,omitempty"` // optional human note ("Living room TV")
 }
 
 type vlanTopologyDevice struct {
@@ -434,6 +436,7 @@ type vlanDeviceInput struct {
 	UplinkName      string
 	UplinkPort      string
 	UplinkLocalPort string
+	PortLabels      map[string]string
 	Reachable       bool
 	Reason          string
 	Obs             vlanObservation
@@ -605,7 +608,7 @@ func buildVLANTopologyPorts(in vlanDeviceInput) []vlanTopologyPort {
 			kind = "ethernet"
 		}
 		link, present := in.Obs.Links[name]
-		p := vlanTopologyPort{Name: name, Kind: kind, Present: present, Up: present && link.Up, SpeedMbps: link.SpeedMbps}
+		p := vlanTopologyPort{Name: name, Kind: kind, Present: present, Up: present && link.Up, SpeedMbps: link.SpeedMbps, Label: in.PortLabels[name]}
 		for _, v := range in.Cfg.VLANs {
 			if !vlanOnBridge(v, in.Cfg.Bridge) {
 				continue
@@ -704,7 +707,8 @@ func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role,
-			COALESCE(ul.kind,'auto'), COALESCE(ul.name,''), COALESCE(ul.port,''), COALESCE(ul.local_port,'')
+			COALESCE(ul.kind,'auto'), COALESCE(ul.name,''), COALESCE(ul.port,''), COALESCE(ul.local_port,''),
+			COALESCE((SELECT jsonb_object_agg(pl.port,pl.label) FROM device_port_labels pl WHERE pl.device_id=d.id),'{}'::jsonb)
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN device_uplinks ul ON ul.device_id=d.id
 		ORDER BY d.name`)
@@ -716,9 +720,13 @@ func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 	var devices []vlanDeviceInput
 	for rows.Next() {
 		var d vlanDeviceInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.UplinkKind, &d.UplinkName, &d.UplinkPort, &d.UplinkLocalPort); err != nil {
+		var labels []byte
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.UplinkKind, &d.UplinkName, &d.UplinkPort, &d.UplinkLocalPort, &labels); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read devices")
 			return
+		}
+		if len(labels) > 0 {
+			_ = json.Unmarshal(labels, &d.PortLabels) // labels are optional display data
 		}
 		devices = append(devices, d)
 	}

@@ -222,6 +222,7 @@ func main() {
 	mux.HandleFunc("PUT /api/devices/{id}/wifi-absent", a.setWifiAbsent)
 	mux.HandleFunc("GET /api/devices/{id}/wiring", a.getDeviceWiring)
 	mux.HandleFunc("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
+	mux.HandleFunc("PATCH /api/devices/{id}/wiring/ports", a.patchDevicePortLabel)
 	mux.HandleFunc("POST /api/devices/{id}/enroll", a.enrollDevice)
 	mux.HandleFunc("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	mux.HandleFunc("POST /api/device-bootstrap", a.bootstrapDevice)

@@ -309,6 +309,7 @@ func vlanTestInputs() []vlanDeviceInput {
 		{
 			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router",
 			Reachable: true, Obs: parseVLANObservation(vlanRouterOutput), Cfg: parseNetworkConfig(routerCfg),
+			PortLabels: map[string]string{"lan2": "Living room TV"},
 		},
 		{
 			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point",
@@ -374,6 +375,9 @@ func TestBuildVLANTopology(t *testing.T) {
 	lan2 := router.Ports[1]
 	if lan2.Name != "lan2" || !lan2.Present || !lan2.Up || lan2.SpeedMbps != 1000 {
 		t.Fatalf("lan2 %#v", lan2)
+	}
+	if lan2.Label != "Living room TV" {
+		t.Fatalf("lan2 note = %q", lan2.Label)
 	}
 	if len(lan2.VLANs) != 2 || lan2.VLANs[0].ID != 1 || !lan2.VLANs[1].Tagged {
 		t.Fatalf("lan2 vlans %#v", lan2.VLANs)

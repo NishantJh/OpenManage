@@ -24,6 +24,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `PUT /api/devices/{id}/wifi-absent` - body `{"absent": true|false}`. Records that the device deliberately has no Wi-Fi radios, so the roaming check and Wi-Fi poll warnings skip it; `false` shows them again. Audited (`device.wifi_absent`). Admin.
 - `GET /api/devices/{id}/wiring` - returns `{port_count, uplink_kind (auto|router|switch), uplink_name, uplink_port}`. `port_count` 0 means auto (the Usage cards show only readable ports). The uplink is optional metadata for APs behind a switch; OpenManage never configures a switch. Any signed-in role may read it.
 - `PUT /api/devices/{id}/wiring` - saves the same fields. `port_count` 0 to 96; switch name and port are short printable text. Audited (`device.wiring`). Admin.
+- `PATCH /api/devices/{id}/wiring/ports` - sets one port note `{port, label}` (1-80 printable characters; an empty label removes it). Stored in `device_port_labels`, display-only, never sent to a device. `GET /api/network/topology` includes each port's `label`. Audited (`device.port_label`, without the note text). Admin.
 
 ## Enrollment and the Add device wizard
 

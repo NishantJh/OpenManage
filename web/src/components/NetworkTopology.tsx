@@ -17,6 +17,39 @@ function vlanText(vlans?: NetworkPort["vlans"]) {
   return vlans.map(v => `VLAN ${v.id} ${v.tagged ? "tagged" : "untagged"}${v.pvid ? " (PVID)" : ""}`).join(", ");
 }
 
+// A short human note on one port ("Living room TV"), edited in place. The note is display
+// metadata only; saving an empty value removes it.
+function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: string; label?: string; onSaved: (label: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(label ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const saved = await apiJSON<{ port: string; label: string }>(
+        `/api/devices/${encodeURIComponent(deviceID)}/wiring/ports`, "PATCH",
+        { port, label: text.trim() }, "Could not save the port note");
+      onSaved(saved.label);
+      setEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the port note");
+    } finally { setBusy(false); }
+  }
+  if (!editing) return <button type="button" className="port-note" onClick={() => { setText(label ?? ""); setError(""); setEditing(true); }}
+    title={label ? `Edit the note for ${port}` : `Add a note for ${port}`}>
+    {label ? <span>{label}</span> : <span className="muted">Add note…</span>}
+  </button>;
+  return <div className="port-note-edit">
+    <input autoFocus aria-label={`Note for ${port}`} value={text} maxLength={80} disabled={busy}
+      placeholder="e.g. Living room TV" onChange={e => setText(e.target.value)}
+      onKeyDown={e => { if (e.key === "Escape") { setEditing(false); setError(""); } if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
+    <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+    <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setError(""); }}>Cancel</Button>
+    {error && <small className="error-text">{error}</small>}
+  </div>;
+}
+
 // VLAN discovery, phase V1 (pillar 8). Reads every enrolled device live over SSH and
 // shows ports, link state, existing VLANs and where each access point is plugged in.
 // Read-only for devices: nothing is changed. The managed-switch inventory is the one
@@ -66,6 +99,15 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   }
   function editSwitch(s: NetworkSwitch) {
     setSwitchForm({ id: s.id, name: s.name, address: s.address, port_count: String(s.port_count), notes: s.notes });
+  }
+  // Update one port's note in place; a reload would ask every device again.
+  function setPortLabel(deviceID: string, port: string, label: string) {
+    setTopology(t => t ? {
+      ...t,
+      devices: t.devices.map(d => d.device_id !== deviceID ? d : {
+        ...d, ports: d.ports.map(p => p.name !== port ? p : { ...p, label: label || undefined }),
+      }),
+    } : t);
   }
   useEffect(() => { void load(); void loadSwitches() }, [isAdmin]);
 
@@ -170,7 +212,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     </Card>}
 
     {isAdmin && topology && devices.length > 0 && <Card icon={<Cable size={18} />} title="Devices and ports" tone="indigo"
-      subtitle="Port state and VLAN membership from each device's live network configuration.">
+      subtitle="Port state and VLAN membership from each device's live network configuration. Add a note to an Ethernet port to say what is plugged into it.">
       {devices.map(d => <Disclosure key={d.device_id} title={d.device_name} icon={<StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>} count={d.ports.length}>
         <div className="network-device-meta">
           <span>{d.role === "router" ? "Router" : d.role === "access_point" ? "Access point" : "No role set"}</span>
@@ -184,6 +226,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         {d.warnings?.map(w => <Callout key={w} tone="warn"><span>{w}</span></Callout>)}
         <DataTable columns={[
           { key: "port", label: "PORT", render: p => <span className="network-port-label">{p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}<code>{p.name}</code></span> },
+          { key: "note", label: "NOTE", render: p => p.kind === "wifi" ? <span className="muted">—</span> : <PortNote deviceID={d.device_id} port={p.name} label={p.label} onSaved={label => setPortLabel(d.device_id, p.name, label)} /> },
           { key: "kind", label: "TYPE", render: p => portKindText[p.kind] ?? p.kind },
           { key: "state", label: "LINK", render: p => !p.present ? <span className="muted">Not present</span> : <StatusPill tone={p.up ? "ok" : "mute"}>{p.up ? "Up" : "Down"}</StatusPill> },
           { key: "speed", label: "SPEED", render: p => p.speed_mbps ? `${p.speed_mbps} Mb/s` : <span className="muted">—</span> },
