@@ -134,7 +134,7 @@ function PortTile({row,localPort}:{row:UsageInterface;localPort?:string}){
  </div>;
 }
 
-function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onOpen:()=>void;onWiring:()=>void;fleetPeak:number}){
+function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onWiring:()=>void;fleetPeak:number}){
  const physical=rows.filter(r=>r.kind!=="wifi"&&r.kind!=="wan"&&r.kind!=="bridge");
  const radios=rows.filter(r=>r.kind==="wifi");
  const wan=rows.filter(r=>r.kind==="wan");
@@ -151,7 +151,7 @@ function DeviceUsageCard({rows,device,onOpen,onWiring,fleetPeak}:{rows:UsageInte
   <header className="usage-device-head">
    <span className={"ui-tile "+(device?.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{device?.role==="router"?<RouterIcon size={20}/>:<Wifi size={20}/>}</span>
    <div className="usage-device-title">
-    <button type="button" className="usage-device-name" onClick={onOpen} title="Show on the map">{rows[0]?.device_name??device?.name??"Device"}</button>
+    <span className="usage-device-name">{rows[0]?.device_name??device?.name??"Device"}</span>
     <span className="usage-device-meta">{device?.address||""}{device?.model?" · "+device.model:""}{device?.role?" · "+(device.role==="router"?"router":"access point"):""}</span>
    </div>
    <span className={"ui-pill "+(device?.status==="online"?"ui-pill-ok":"ui-pill-mute")}>{device?.status==="online"?"Online":device?.status??"Unknown"}</span>
@@ -247,10 +247,10 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <Chart data={wan} unit={hours<=24?"hour":"day"}/>
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period. Click a device name to show it on the map.</p></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period.</p></div>
    <div className="tools" role="group" aria-label="Usage view"><button className={view==="cards"?"primary":"secondary"} aria-pressed={view==="cards"} onClick={()=>setView("cards")}>Cards</button><button className={view==="table"?"primary":"secondary"} aria-pressed={view==="table"} onClick={()=>setView("table")}>Table</button></div></div>
   {view==="cards"?<div className="usage-devices">
-   {cards.map(c=><DeviceUsageCard key={c.id} rows={c.rows} device={c.device} fleetPeak={fleetPeak} onOpen={()=>openMap(c.id)} onWiring={()=>openWiring(c.id)}/>)}
+   {cards.map(c=><DeviceUsageCard key={c.id} rows={c.rows} device={c.device} fleetPeak={fleetPeak} onWiring={()=>openWiring(c.id)}/>)}
    {cards.length===0&&<div className="muted">{loading?"Loading...":"No data."}</div>}
   </div>:<div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="device" sort={portSort} onSort={portSortBy} numeric={false}/>
@@ -261,7 +261,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <SortTh label="Up" k="up" sort={portSort} onSort={portSortBy} numeric/>
    <SortTh label="Total" k="total" sort={portSort} onSort={portSortBy} numeric/>
   </tr></thead><tbody>
-   {portRows.map(i=><tr key={i.device_id+i.name}><td><button type="button" className="usage-link" onClick={()=>openMap(i.device_id)}>{i.device_name}</button></td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
+   {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>

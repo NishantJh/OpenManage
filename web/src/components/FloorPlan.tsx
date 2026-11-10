@@ -187,10 +187,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const onMap=clients.filter(c=>!c.hidden&&dotAnchor(c));
  const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:roomFor(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
  const unplaced=devices.filter(d=>!plan.placements.some(a=>a.device_id===d.id));
- // Usage links here with ?device=<hashed client ID or device ID>. The ID may be an access point
- // placement or a tracked client dot, and it may not be on the plan yet.
- const focusDot=dots.find(d=>d.c.id===focusId),focusAp=plan.placements.find(a=>a.device_id===focusId),focusClient=clients.find(c=>c.id===focusId);
- const focusName=focusDot?(focusDot.c.label||focusDot.c.name||"Unknown device"):focusAp?nameOf(focusAp.device_id):focusClient?(focusClient.label||focusClient.name||"Unknown device"):devices.find(d=>d.id===focusId)?.name;
+ // Usage links here with ?device=<hashed client ID>; only a tracked Wi-Fi client is highlighted.
+ const focusDot=dots.find(d=>d.c.id===focusId),focusClient=clients.find(c=>c.id===focusId);
+ const focusName=focusDot?(focusDot.c.label||focusDot.c.name||"Unknown device"):focusClient?(focusClient.label||focusClient.name||"Unknown device"):undefined;
  // Usage ranges reach back further than the 24 h the map keeps, so an ID can be valid and still
  // have no dot. Say which case it is instead of implying the plan is wrong.
  const focusIsClient=/^[0-9a-f]{64}$/.test(focusId);
@@ -199,12 +198,11 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
   if(!planReady||!clientsReady)focusText="Finding the device…";
   else if(!planOk)focusText="Could not read the floor plan.";
   else if(focusIsClient&&!clientsOk)focusText="Could not read tracked devices.";
-  else if(focusDot||focusAp)focusText=<>Showing <b>{focusName}</b> on the map. It is highlighted in orange.</>;
+  else if(focusDot)focusText=<>Showing <b>{focusName}</b> on the map. It is highlighted in orange.</>;
   else if(focusClient?.hidden)focusText=<>{focusName||"This device"} is hidden from the map. Use Show on map in the Devices list.</>;
   else if(focusClient)focusText=<>{focusName} is tracked but has no room on the map yet. Place the access point it uses under Edit rooms and access points.</>;
   else if(focusIsClient)focusText=<>This device has not been seen in the last 24 hours, so it has no position. Open a shorter Usage range or wait for the next poll.</>;
-  else if(!plan.rooms.length)focusText="Add a room and place an access point to see devices on the map.";
-  else focusText=<>{focusName||"That device"} is not on the floor plan yet. Add it under Edit rooms and access points.</>;
+  else focusText=<>Only Wi-Fi devices can be highlighted. Open Usage, then click a name under Top Wi-Fi devices.</>;
  }
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
@@ -258,8 +256,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       {canEdit&&<rect x={r.x+r.w-P(5)} y={r.y+r.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className={hoverRoom===r.id||drag?.key===r.id?"fp-handle show":"fp-handle"} onPointerDown={e=>start(e,"size",r.id,0,0)}><title>Drag to resize (hold Shift for free sizing)</title></rect>}</g>)}
      {plan.placements.map(a=><g key={a.device_id} className="fp-ap-g" onPointerDown={e=>start(e,"ap",a.device_id,a.x,a.y)} style={{cursor:canEdit?"grab":"default"}}>
       {showRange&&<><circle cx={a.x} cy={a.y} r={RANGE_M} fill="url(#fp-coverage)" pointerEvents="none"/><circle cx={a.x} cy={a.y} r={RANGE_M} className="fp-range-ring" pointerEvents="none"/></>}
-      <circle cx={a.x} cy={a.y} r={P(8)} className={"fp-ap"+(a.device_id===focusId?" focus":"")}/>
-      <circle cx={a.x} cy={a.y} r={P(3)} fill={a.device_id===focusId?"var(--white)":"var(--violet)"} pointerEvents="none"/>
+      <circle cx={a.x} cy={a.y} r={P(8)} className="fp-ap"/><circle cx={a.x} cy={a.y} r={P(3)} fill="var(--violet)" pointerEvents="none"/>
       <text x={a.x+P(14)} y={a.y+P(4)} className="fp-ap-name" style={{fontSize:P(12),strokeWidth:P(3)}} pointerEvents="none">{nameOf(a.device_id)}</text></g>)}
      {dots.map(({c,x,y})=><g key={c.id} opacity={confidenceOpacity[c.placement_confidence]??1} onPointerEnter={()=>setHover(c.id)} onPointerLeave={()=>setHover("")}>
       <circle cx={x} cy={y} r={P(c.connected?9:6)} fill={c.id===focusId?"url(#fp-glow-focus)":c.connected?"url(#fp-glow-on)":"url(#fp-glow-off)"} pointerEvents="none"/>
