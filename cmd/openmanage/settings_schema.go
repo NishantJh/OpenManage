@@ -598,7 +598,11 @@ func dhcpField(section, option string) (settingField, bool) {
 		}
 	}
 	f.Group = section
-	f.SectionType = "dhcp"
+	if strings.Contains(section, "dnsmasq") {
+		f.SectionType = "dnsmasq"
+	} else {
+		f.SectionType = "dhcp"
+	}
 	return f, true
 }
 

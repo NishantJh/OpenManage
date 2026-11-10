@@ -65,8 +65,10 @@ func TestValidateSharedSetting(t *testing.T) {
 			t.Errorf("accepted %+v", s)
 		}
 	}
-	if sharedKeyAllowed("dhcp.dnsmasq.domain") {
-		t.Error("domain key must wait for DNS-service detection")
+	for _, key := range []string{"dhcp.dnsmasq.domain", "dhcp.dnsmasq.server", "dhcp.lan.leasetime"} {
+		if !sharedKeyAllowed(key) {
+			t.Errorf("%s must be shareable", key)
+		}
 	}
 }
 
