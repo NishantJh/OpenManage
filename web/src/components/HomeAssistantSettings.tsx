@@ -52,8 +52,8 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
    <label>Port<input aria-label="Broker port" type="number" min={1} max={65535} value={form.port} onChange={set("port")}/></label>
    <label>Topic prefix<input aria-label="Topic prefix" value={form.topic_prefix} onChange={set("topic_prefix")} maxLength={163}/></label>
    <label>Discovery prefix<input aria-label="Discovery prefix" value={form.discovery_prefix} onChange={set("discovery_prefix")} maxLength={163}/></label>
-   <label>Username{s?.username_set&&<small> (set)</small>}<input aria-label="Broker username" autoComplete="off" value={form.username} onChange={set("username")} placeholder={s?.username_set?"leave empty to keep":""} disabled={form.clear}/></label>
-   <label>Password{s?.password_set&&<small> (set)</small>}<input aria-label="Broker password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} placeholder={s?.password_set?"leave empty to keep":""} disabled={form.clear}/></label>
+   <label><span>Username{s?.username_set&&<small> (set)</small>}</span><input aria-label="Broker username" autoComplete="off" value={form.username} onChange={set("username")} placeholder={s?.username_set?"leave empty to keep":""} disabled={form.clear}/></label>
+   <label><span>Password{s?.password_set&&<small> (set)</small>}</span><input aria-label="Broker password" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} placeholder={s?.password_set?"leave empty to keep":""} disabled={form.clear}/></label>
   </div>
   {(s?.username_set||s?.password_set)&&<label><input type="checkbox" checked={form.clear} onChange={e=>setForm(f=>({...f,clear:e.target.checked}))}/> Remove the saved username and password</label>}
   <label><input type="checkbox" checked={form.tls} onChange={e=>setForm(f=>({...f,tls:e.target.checked}))}/> Use TLS (recommended)</label>

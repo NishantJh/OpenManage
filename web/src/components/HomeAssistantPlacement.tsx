@@ -48,7 +48,7 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   <label><input type="checkbox" checked={form.enabled} onChange={e=>setForm(f=>({...f,enabled:e.target.checked}))}/> Use Home Assistant devices to place Wi-Fi devices in rooms</label>
   <div className="form-grid">
    <label>Home Assistant address<input aria-label="Home Assistant address" value={form.url} onChange={set("url")} placeholder="http://homeassistant.local:8123" maxLength={300}/></label>
-   <label>Access token{s?.token_set&&<small> (set)</small>}<input aria-label="Home Assistant access token" type="password" autoComplete="new-password" value={form.token} onChange={set("token")} placeholder={s?.token_set?"leave empty to keep":"long-lived access token"} disabled={form.clear}/></label>
+   <label><span>Access token{s?.token_set&&<small> (set)</small>}</span><input aria-label="Home Assistant access token" type="password" autoComplete="new-password" value={form.token} onChange={set("token")} placeholder={s?.token_set?"leave empty to keep":"long-lived access token"} disabled={form.clear}/></label>
   </div>
   {s?.token_set&&<label><input type="checkbox" checked={form.clear} onChange={e=>setForm(f=>({...f,clear:e.target.checked}))}/> Remove the saved token</label>}
   {form.url.trim().startsWith("http://")&&<div className="notice">Without https the token crosses your network in clear text. Use it only on a trusted network.</div>}
