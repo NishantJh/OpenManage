@@ -26,8 +26,9 @@ import (
 // server or a failed cleanup restores the old configuration by itself.
 //
 // The test never carries a real network: the VLAN id must be unused on every enrolled
-// device and both sides only get 169.254.255.0/30 addresses. Management, the LAN,
-// existing VLANs and SSIDs are not touched.
+// device and both sides only get 169.254.255.0/30 addresses. Existing VLANs and SSIDs are
+// not touched. When a bridge has no bridge-vlan yet, the test turns filtering on for it
+// and moves the device's address to <bridge>.1 for the duration, then restores both.
 
 const (
 	vlanPathBodyLimit    = 2 << 10
@@ -267,11 +268,11 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	}
 	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net, router.Obs)
 	if !routerOK {
-		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is incomplete on the router; finish the plan first.")
+		add("blocker", "router_vlan1", router.ID, router.Name, vlanPathVLAN1Blocker(router.Net, "the router"))
 	}
 	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net, ap.Obs)
 	if !apOK {
-		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is incomplete on this access point; finish the plan first.")
+		add("blocker", "ap_vlan1", ap.ID, ap.Name, vlanPathVLAN1Blocker(ap.Net, "this access point"))
 	}
 	routerSection, apSection := "omvtest_"+strconv.Itoa(vlanID), "omvtest_"+strconv.Itoa(vlanID)
 	if router.Net.Bridge == "" || ap.Net.Bridge == "" {
@@ -304,8 +305,8 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		IP: vlanPathAPIP, Section: apSection, VLAN1Ports: apVLAN1, Digest: uciPackageDigest(ap.Cfg, "network"),
 		RollbackSeconds: vlanPathAPRollbackSeconds,
 	}
-	plan.Router.TogglesFiltering = !router.Net.HasVLANS
-	plan.AP.TogglesFiltering = !ap.Net.HasVLANS
+	plan.Router.TogglesFiltering = !bridgeFilters(router.Net)
+	plan.AP.TogglesFiltering = !bridgeFilters(ap.Net)
 	if plan.Router.TogglesFiltering {
 		plan.Router.MoveIfaces = bareBridgeInterfaces(router.Cfg, plan.Router.Bridge)
 	}
@@ -329,6 +330,21 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	// Store the digest in the response through a transient field is unnecessary; the
 	// preview row carries it. Keep the response free of internal hashes.
 	return t, plan, ""
+}
+
+// vlanPathVLAN1Blocker explains why the path test cannot run on a device. The common
+// "VLAN 1 is incomplete" case is misleading when VLAN 1 is fine but the device's address
+// still sits on the bare bridge while another VLAN already filters there: nothing in the
+// test can repair that shape, and the address would be cut the moment the test toggles.
+func vlanPathVLAN1Blocker(net networkConfigInfo, who string) string {
+	if bridgeFilters(net) {
+		for _, n := range net.Networks {
+			if n.Device == net.Bridge && n.Proto != "none" && !n.Disabled {
+				return fmt.Sprintf("The address of %s is on %s without a VLAN while another VLAN already filters it; it stops answering. Move %q to %s.1 first.", who, net.Bridge, n.Name, net.Bridge)
+			}
+		}
+	}
+	return "VLAN 1 is incomplete on " + who + "; finish the plan first."
 }
 
 // vlan1Ready reports whether VLAN 1 exists as untagged/PVID on every bridge port.

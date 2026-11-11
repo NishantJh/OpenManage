@@ -512,6 +512,40 @@ config bridge-vlan
 }
 
 // With bridge-vlan sections, an addressed interface left on the bare bridge is flagged.
+func TestCheckManagementVLANIgnoresVLANsOnOtherBridges(t *testing.T) {
+	// Filtering is per bridge: a VLAN on br-guest does not mean br-lan filters, so an
+	// address on the bare br-lan is not the lockout shape and must not be flagged as one.
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-guest'
+	option type 'bridge'
+	list ports 'lan3'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+
+config bridge-vlan
+	option device 'br-guest'
+	option vlan '30'
+	list ports 'lan3:u*'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := checkManagementVLAN(parseNetworkConfig(cfg)); strings.Contains(got, "without a VLAN") {
+		t.Fatalf("a VLAN on another bridge must not flag br-lan: %q", got)
+	}
+}
+
 func TestCheckManagementVLANFlagsBareBridgeAddress(t *testing.T) {
 	cfg, err := parseUCIExport(strings.Replace(vlanRouterConfig, "option device 'br-lan.1'", "option device 'br-lan'", 1))
 	if err != nil {

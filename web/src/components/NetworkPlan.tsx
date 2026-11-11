@@ -18,6 +18,12 @@ function findingIcon(f: NetworkPlanFinding) {
   return <Info size={15} />;
 }
 
+// The first bridge-vlan on a bridge moves the device's own address from the bare bridge
+// to <bridge>.1, so the apply preview must say the address is briefly silent.
+function movesAddress(changes: { path: string }[]) {
+  return changes.some(c => c.path === "network.lan.device");
+}
+
 // "192.168.1.53, 192.168.1.53:5353" -> [{address, port?}]. The server validates again.
 function serviceTargets(text: string) {
   return text.split(",").map(s => s.trim()).filter(Boolean).map(s => {
@@ -376,7 +382,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {applyNotice && <div className="notice">{applyNotice}</div>}
         {!applyPreview && <Button variant="secondary" icon={<Play size={15} />} busy={loading} onClick={() => void prepareApply()}>Preview router apply</Button>}
         {applyPreview && applyPreview.status === "previewed" && <>
-          <p className="muted">Router: <b>{applyPreview.router_name}</b>. {applyPreview.changes.length} configuration change{applyPreview.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.</p>
+          <p className="muted">Router: <b>{applyPreview.router_name}</b>. {applyPreview.changes.length} configuration change{applyPreview.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.{movesAddress(applyPreview.changes) ? " It also moves the router's own address to br-lan.1 (same address), which does not answer for a few seconds." : ""}</p>
           <ConfigDiff changes={applyPreview.changes} />
           <label className="network-path-ack"><input type="checkbox" checked={applyAck} onChange={e => setApplyAck(e.target.checked)} /> I understand the router network configuration is written now, with a 60 second automatic rollback and a fresh-connection check.</label>
           <Button variant="primary" icon={<Play size={15} />} disabled={!applyAck || applying} busy={loading} onClick={() => void startApply()}>Apply on router</Button>
@@ -425,7 +431,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
         </>}
         {apApply && !["applying", "undoing"].includes(apApply.status) && <Button variant="secondary" onClick={() => { setAPApply(null); setAPNotice("") }}>Preview another AP</Button>}
         {apApply && apApply.status === "previewed" && <>
-          <p className="muted">Access point: <b>{apApply.ap_name}</b> · {apApply.name} · VLAN {apApply.vlan_id}. {apApply.changes.length} configuration change{apApply.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.</p>
+          <p className="muted">Access point: <b>{apApply.ap_name}</b> · {apApply.name} · VLAN {apApply.vlan_id}. {apApply.changes.length} configuration change{apApply.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.{movesAddress(apApply.changes) ? " It also moves the access point's own address to br-lan.1 (same address), which does not answer for a few seconds." : ""}</p>
           <ConfigDiff changes={apApply.changes} />
           <label className="network-path-ack"><input type="checkbox" checked={apAck} onChange={e => setAPAck(e.target.checked)} /> I understand this writes the access point network configuration now, with a 60 second automatic rollback and a fresh-connection check.</label>
           <Button variant="primary" icon={<Play size={15} />} disabled={!apAck || apApplying} busy={loading} onClick={() => void startAPApply()}>Apply on this AP</Button>

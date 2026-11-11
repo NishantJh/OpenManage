@@ -282,8 +282,9 @@ func parseNetworkConfig(cfg uciConfig) networkConfigInfo {
 	return info
 }
 
-// pickBridge chooses the LAN bridge when a device has more than one: the bridge a VLAN
-// section names, else br-lan, else the first name in order.
+// pickBridge chooses the LAN bridge when a device has more than one: br-lan (the
+// management bridge) when present, else the bridge a VLAN section names, else the first
+// name in order. A VLAN on another bridge such as br-guest must not take the LAN role.
 func pickBridge(names []string, vlans []deviceVLAN) string {
 	if len(names) == 0 {
 		return ""
@@ -292,14 +293,14 @@ func pickBridge(names []string, vlans []deviceVLAN) string {
 	for _, n := range names {
 		known[n] = true
 	}
-	for _, v := range vlans {
-		if v.Device != "" && known[v.Device] {
-			return v.Device
-		}
-	}
 	for _, n := range names {
 		if n == "br-lan" {
 			return n
+		}
+	}
+	for _, v := range vlans {
+		if v.Device != "" && known[v.Device] {
+			return v.Device
 		}
 	}
 	return names[0]
@@ -659,11 +660,26 @@ func versionSupportsVLAN(release string) bool {
 	return major > 23 || (major == 23 && minor >= 5)
 }
 
+// bridgeFilters reports whether any VLAN definition (bridge-vlan) targets the chosen LAN
+// bridge, i.e. whether VLAN filtering is on for that bridge. Filtering is per bridge: a
+// bridge-vlan section on br-guest does not affect br-lan.
+func bridgeFilters(cfg networkConfigInfo) bool {
+	if cfg.Bridge == "" {
+		return false
+	}
+	for _, v := range cfg.VLANs {
+		if vlanOnBridge(v, cfg.Bridge) {
+			return true
+		}
+	}
+	return false
+}
+
 // checkManagementVLAN verifies the additive-only rule: VLAN 1 must stay untagged and
 // PVID on every bridge port. A DSA device that violates it is still readable, but the
 // plan must repair it before adding anything.
 func checkManagementVLAN(cfg networkConfigInfo) string {
-	if cfg.HasVLANS && !cfg.Swconfig && cfg.Bridge != "" {
+	if bridgeFilters(cfg) && !cfg.Swconfig && cfg.Bridge != "" {
 		for _, n := range cfg.Networks {
 			if n.Device == cfg.Bridge && n.Proto != "none" && !n.Disabled {
 				return fmt.Sprintf("This device's address is on %s without a VLAN; it stops answering when VLAN filtering is on. Move %q to %s.1 first.", cfg.Bridge, n.Name, cfg.Bridge)
@@ -688,7 +704,7 @@ func checkManagementVLAN(cfg networkConfigInfo) string {
 		return ""
 	}
 	if vlan1 == nil {
-		if !cfg.HasVLANS {
+		if !bridgeFilters(cfg) {
 			return "The LAN bridge has no explicit VLANs yet; an untagged VLAN 1 definition would be added first."
 		}
 		return "VLAN 1 is missing. Management must stay untagged on the default VLAN before a new VLAN is added."

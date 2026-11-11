@@ -58,14 +58,155 @@ func TestPlanVLAN1MovesBareBridgeInterfaces(t *testing.T) {
 }
 
 func TestPlanVLAN1LeavesFilteringBridgeAlone(t *testing.T) {
-	inputs := vlanPlanTestInputs()
-	in := &inputs[0]
-	after := cloneUCI(in.Cfg)
-	after["network.lan.device"] = "br-lan"
+	// A bridge that already filters (VLAN 20, but no VLAN 1) must not have its address
+	// moved; only the missing VLAN 1 section is added.
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+	list ports 'lan2'
+
+config bridge-vlan
+	option device 'br-lan'
+	option vlan '20'
+	list ports 'lan2:t'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := cloneUCI(cfg)
 	var d vlanPlanDevice
-	planVLAN1(vlanPlanTarget{cfg: after, net: in.Net, bridge: "br-lan"}, &d)
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
 	if after["network.lan.device"] != "br-lan" {
 		t.Fatalf("a bridge that already filters must not be touched: %q", after["network.lan.device"])
+	}
+	foundVLAN1 := false
+	for _, sec := range uciSections(after, "network", "bridge-vlan") {
+		if after["network."+sec+".vlan"] == "1" && after["network."+sec+".device"] == "br-lan" {
+			foundVLAN1 = true
+		}
+	}
+	if !foundVLAN1 {
+		t.Fatal("the missing VLAN 1 section must still be added")
+	}
+}
+
+func TestPlanVLAN1SkipsAddresslessInterfaces(t *testing.T) {
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+config interface 'mgmt'
+	option device 'br-lan'
+	option proto 'none'
+
+config interface 'spare'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.3.1'
+	option netmask '255.255.255.0'
+	option disabled '1'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := cloneUCI(cfg)
+	var d vlanPlanDevice
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
+	if after["network.lan.device"] != "br-lan.1" {
+		t.Fatalf("the addressed interface must move: %q", after["network.lan.device"])
+	}
+	for _, name := range []string{"mgmt", "spare"} {
+		if after["network."+name+".device"] != "br-lan" {
+			t.Fatalf("%s holds no live address and must not move: %q", name, after["network."+name+".device"])
+		}
+	}
+	if summary := strings.Join(d.Summary, "\n"); !strings.Contains(summary, "Move lan to br-lan.1") || strings.Contains(summary, "mgmt") || strings.Contains(summary, "spare") {
+		t.Fatalf("summary must name only the moved interface: %#v", d.Summary)
+	}
+}
+
+func TestPlanVLAN1MovesLegacyIfname(t *testing.T) {
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+
+config interface 'lan'
+	option ifname 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := cloneUCI(cfg)
+	var d vlanPlanDevice
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
+	if after["network.lan.device"] != "br-lan.1" {
+		t.Fatalf("legacy ifname interface not moved: %q", after["network.lan.device"])
+	}
+	if _, ok := after["network.lan.ifname"]; ok {
+		t.Fatal("the legacy ifname option must be dropped once device is set")
+	}
+}
+
+func TestVLANUndoRefusesWhileAnotherVLANFilters(t *testing.T) {
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+
+config bridge-vlan
+	option device 'br-lan'
+	option vlan '20'
+	list ports 'lan1:u*'
+
+config interface 'lan'
+	option device 'br-lan.1'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undoMove := []vlanApplyOp{{Kind: "set_option", Config: "network", Section: "lan", Option: "device", Value: "br-lan"}}
+	if got := vlanUndoReverseMove(cfg, undoMove); !strings.Contains(got, "another VLAN") {
+		t.Fatalf("a remaining bridge-vlan section must block the reverse move: %q", got)
+	}
+	// An undo that also removes the remaining section is safe.
+	withDelete := append(append([]vlanApplyOp{}, undoMove...), vlanApplyOp{Kind: "delete_section", Config: "network", Section: "@bridge-vlan[0]"})
+	if got := vlanUndoReverseMove(cfg, withDelete); got != "" {
+		t.Fatalf("undo must pass once it removes the remaining section: %q", got)
+	}
+	// An address that is still on the bare bridge needs no reverse move at all.
+	plain := cloneUCI(cfg)
+	plain["network.lan.device"] = "br-lan"
+	if got := vlanUndoReverseMove(plain, undoMove); got != "" {
+		t.Fatalf("no reverse move needed: %q", got)
 	}
 }
 
