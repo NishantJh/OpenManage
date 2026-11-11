@@ -199,7 +199,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
     {isAdmin&&<button className="secondary" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}. With hardware offload on, counters may read low.</p></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}.{usage?.offload_hardware?" Hardware offload is on, so counters may read low.":""}</p></div>
    <div className="tools" role="group" aria-label="Time range">{ranges.map(r=><button key={r.hours} className={r.hours===hours?"primary":"secondary"} aria-pressed={r.hours===hours} onClick={()=>setHours(r.hours)}>{r.label}</button>)}</div></div>
   {hasWan?<div className="table-card" style={{padding:16}}>
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>

@@ -48,6 +48,8 @@ type app struct {
 	usagePolls pollTracker
 	// portClients holds the MACs each wired port last saw (in memory only).
 	portClients portClientCache
+	// usageOffload holds each device's flow offload flags (in memory only).
+	usageOffload usageOffloadCache
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
