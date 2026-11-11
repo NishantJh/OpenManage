@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Eye, RefreshCw, Router, ShieldCheck, Undo2 } from "lucide-react";
+import { Eye, Flame, History, Network, Package, RefreshCw, Router, ShieldCheck, SlidersHorizontal, Undo2, Wifi, Wrench, Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSchema, SettingField, SettingsPageSchema } from "../types";
 import { navigate } from "../nav";
@@ -21,7 +21,7 @@ function pageFromQuery(){
 
 function fieldValue(settings:DeviceSettings|null,field:SettingField){
  const section=settings?.packages[field.config]?.sections.find(s=>s.name===field.section);
- if(!section)return "Not available on this device";
+ if(!section)return "Not on this device";
  const option=section?.options.find(o=>o.name===field.option);
  if(field.secret||option?.secret)return "Hidden · secret value";
  if(!option)return "Not set";
@@ -50,6 +50,7 @@ function SettingInput({field,value,disabled,onChange}:{field:SettingField;value:
  return <input aria-label={field.label} type={field.kind==="int"?"number":"text"} inputMode={field.kind==="ipv4"?"decimal":undefined} min={field.min} max={field.max} step={field.kind==="int"?1:undefined} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
 }
 
+const pageIcons:Record<string,typeof Router>={interfaces:Network,dhcp:Router,wireless:Wifi,system:SlidersHorizontal,firewall:Flame,software:Package,advanced:Wrench};
 const batchStatusTone:Record<ConfigChangeBatchRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};
 
@@ -97,7 +98,9 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   return()=>{alive=false};
  },[deviceId,role]);
 
- const pages=schema?.pages??[];
+ const rawPages=schema?.pages??[];
+ const groupOrder=[...new Set(rawPages.map(p=>p.group))];
+ const pages=[...rawPages].sort((x,y)=>groupOrder.indexOf(x.group)-groupOrder.indexOf(y.group));
  const current=pages.find(p=>p.key===pageKey)??pages[0];
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
@@ -189,21 +192,19 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  }
 
  return <div className="device-settings">
-  <div className="section-head settings-toolbar"><div><h2>Device settings</h2><p>Curated settings use a preview-and-rollback workflow; other UCI values stay read-only.</p></div><div className="tools"><label>Device<select aria-label="Settings device" className="secondary" value={deviceId} onChange={e=>selectDevice(e.target.value)}><option value="">Select an enrolled device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}</select></label><button className="secondary" onClick={()=>void refreshSettings()} disabled={!deviceId||loadingSettings||busy}><RefreshCw size={15}/> Refresh</button></div></div>
-  {!enrolled.length&&<div className="notice">Enroll a device before viewing its settings.</div>}
+  <div className="settings-toolbar"><div><h2>Device settings</h2><p>Change this device's settings here. You see a preview first, and anything that goes wrong is undone automatically within a minute.</p></div><div className="tools">{!deviceId&&<label>Device<select aria-label="Settings device" className="secondary" value={deviceId} onChange={e=>selectDevice(e.target.value)}><option value="">Select an enrolled device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}</select></label>}<span className="read-only-tag"><ShieldCheck size={14}/> {role==="admin"?"Changes are protected by automatic undo":"View only"}</span><button className="secondary" onClick={()=>void refreshSettings()} disabled={!deviceId||loadingSettings||busy}><RefreshCw size={15}/> Reload</button></div></div>
+ {!enrolled.length&&<div className="notice">Enroll a device before viewing its settings.</div>}
   {error&&<div className="error">{error}<button className="secondary" onClick={()=>selectDevice(deviceId)}>Retry</button></div>}
-  {deviceId&&!error&&selectedDevice&&<div className="settings-device-banner"><Router size={16}/><span><b>{selectedDevice.name}</b> · {selectedDevice.model||"OpenWrt device"} · {selectedDevice.address}</span><span className="read-only-tag"><ShieldCheck size={13}/> {role==="admin"?"ROLLBACK PROTECTED":"READ ONLY"}</span></div>}
-  {deviceId&&!error&&loadingSettings&&<div className="health-loading"><RefreshCw size={16}/> Reading device settings…</div>}
-  {role==="admin"&&selectedDevice&&<section className="audit-section"><TemplateCopy device={selectedDevice} devices={devices} onChanged={()=>void refreshSettings()}/></section>}
-  {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
+   {deviceId&&!error&&loadingSettings&&<div className="health-loading"><RefreshCw size={16}/> Reading device settings…</div>}
+   {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
   {schema&&<div className="settings-layout">
    <nav className="settings-menu" aria-label="Device settings sections">
-     {pages.map(p=><button type="button" key={p.key} aria-current={p.key===(current?.key??pageKey)?"page":undefined} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>selectPage(p.key)}>{p.label}</button>)}
+     {pages.map((p,i)=>{const Icon=pageIcons[p.key]??SlidersHorizontal;return <Fragment key={p.key}>{p.group!==pages[i-1]?.group&&<span className="settings-menu-group">{p.group}</span>}<button type="button" aria-current={p.key===(current?.key??pageKey)?"page":undefined} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>selectPage(p.key)}><Icon size={16}/>{p.label}</button></Fragment>})}
    </nav>
    <section className="settings-content" aria-label={current?.label??"Settings"}>
-     <div className="settings-content-head"><div><div className="eyebrow">{current?.group.toUpperCase()}</div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"Advanced configuration is displayed read-only; editing is not available yet.":"Values are read live. Secret values stay hidden; passphrase changes are on Wi-Fi > Networks."}</p></div>{settings&&<small>Read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
-    {!deviceId?<div className="settings-empty"><Router size={24}/><b>Select an enrolled device</b><p>Choose a device above to read its current UCI settings.</p></div>:null}
-    {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Open Firmware to inspect inventory and manage packages.</p><button className="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</button></div>}
+     <div className="settings-content-head"><div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"The full device configuration, for experts. This is view-only; nothing here can be changed.":"Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}</p></div>{settings&&<small>Last read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
+    {!deviceId?<div className="settings-empty"><Router size={24}/><b>Pick a device</b><p>Choose a device above to see its settings.</p></div>:null}
+    {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Installed software and updates are managed on the Firmware page.</p><button className="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</button></div>}
     {deviceId&&settings&&current?.key!=="software"&&<>
      {pageFields.length>0&&<div className="settings-fields">{pageFields.map((f,i)=>{
       const currentValue=rawFieldValue(settings,f),editable=role==="admin"&&f.editable&&currentValue!==null;
@@ -211,25 +212,27 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
       return <Fragment key={f.key}>{f.group&&f.group!==pageFields[i-1]?.group&&<div className="settings-field-group"><b>{f.group}</b></div>}<div className="settings-field"><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div></Fragment>;
      })}</div>}
      {role==="admin"&&pageEditableFields.length>0&&<form className="settings-batch-editor" onSubmit={doPreview}>
-      <div><b>Edit curated settings</b><p>Only changed fields are sent. OpenManage checks this full-page settings version again before preview and apply. Address changes on the management interface need the typed device name and a verified reconnect at the new address; secrets stay locked.</p></div>
+      <div><b>Ready to save?</b><p>Only the boxes you changed are sent. You will see a preview before anything happens. Changing this device's own address also needs you to type its name.</p></div>
       {hasDisruptiveChange&&<label className="settings-risk-ack"><input type="checkbox" checked={ackDisruption} onChange={e=>setAckDisruption(e.target.checked)}/> I understand these changes can disconnect wireless clients or interrupt network access while the device applies them.</label>}
       {(hasAddressChange||addressChange)&&<label className="settings-risk-ack">Type <code>{selectedDevice?.name||"the device name"}</code> to confirm the network address change<input aria-label="Type the device name" autoComplete="off" value={typedName} onChange={e=>setTypedName(e.target.value)}/></label>}
-      <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Preview {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
+      <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Review {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
      {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><button className="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
-     {packageNames.map(name=>{
+     {packageNames.length>0&&<details className="settings-more settings-tech"><summary><Wrench size={16}/> <span><b>Technical details</b><small>The raw configuration behind this page (view only)</small></span></summary>{packageNames.map(name=>{
       const pkg=settings.packages[name];if(!pkg)return null;
       return <div className="table-card settings-package" key={name}><div className="table-meta"><span>{name} configuration</span><code title="Keyed HMAC token for stale-view detection; it does not reveal package values">{pkg.version.slice(0,12)}…</code></div>
        {pkg.sections.map(section=><div className="settings-section" key={section.name}><div className="settings-section-title"><b>{section.name}</b><small>{section.type}</small></div>
         {section.options.length===0?<p className="empty-line">No options in this section.</p>:<dl>{section.options.map(option=><div key={option.name}><dt>{option.name}</dt><dd className={option.secret?"secret-value":""}>{option.secret?"Hidden · secret value":option.value??"(empty)"}</dd></div>)}</dl>}
        </div>)}
       </div>;
-     })}
+     })}</details>}
      {packageNames.length===0&&current?.key==="advanced"&&<div className="settings-empty"><p>This device returned no UCI configuration to display.</p></div>}
-     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span>Settings change history</span><span>Newest first · latest 50</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
+     {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
+     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span><History size={15}/> Recent changes</span><span>Newest first</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>
   </div>}
+ {role==="admin"&&selectedDevice&&<details className="settings-more"><summary><Copy size={16}/> <span><b>Copy setup from another device</b><small>Use a working device as a template for this one. Secrets are never copied.</small></span></summary><TemplateCopy device={selectedDevice} devices={devices} onChanged={()=>void refreshSettings()}/></details>}
  </div>;
 }

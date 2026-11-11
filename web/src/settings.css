@@ -59,3 +59,66 @@
 .template-items{display:grid;gap:6px;margin:6px 0 0;padding:0;list-style:none}
 .template-items code{font:10px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
 .template-items label.check{align-items:flex-start;line-height:1.55}
+
+/* v2 polish: use the app's light tokens, larger type, one-column rows. */
+.device-settings{display:grid;gap:16px;margin:8px 0 24px}
+.settings-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:0}
+.settings-toolbar h2{margin:0 0 4px;font:700 20px var(--font);color:var(--text)}
+.settings-toolbar p{margin:0;max-width:560px;color:var(--muted);font-size:var(--fs-small);line-height:1.5}
+.settings-toolbar .tools{align-items:center;flex-wrap:wrap}
+.settings-toolbar label{color:var(--muted);font-size:var(--fs-label);font-weight:600}
+.read-only-tag{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 11px;border-radius:var(--r-pill);background:var(--ok-soft);color:var(--ok-ink,#067647);font-size:var(--fs-label);font-weight:600;letter-spacing:0}
+.settings-layout{grid-template-columns:220px minmax(0,1fr);gap:20px}
+.settings-menu{position:sticky;top:12px;padding:10px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card)}
+.settings-menu-group{padding:10px 10px 4px;color:var(--faint);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.settings-menu-group:first-child{padding-top:2px}
+.settings-menu button{display:flex;align-items:center;gap:9px;min-height:var(--ctl-h);padding:0 10px;border-radius:var(--r-ctl);color:var(--text-soft);font-size:var(--fs-small);font-weight:500}
+.settings-menu button svg{color:var(--faint)}
+.settings-menu button:hover{background:var(--surface-3);color:var(--text)}
+.settings-menu button.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.settings-menu button.active svg{color:var(--primary)}
+.settings-content{display:grid;gap:14px;align-content:start}
+.settings-content-head{margin:0}
+.settings-content-head h2{margin:0 0 4px;font:700 18px var(--font);color:var(--text)}
+.settings-content-head p{margin:0;color:var(--muted);font-size:var(--fs-small);line-height:1.5}
+.settings-content-head>small{color:var(--faint);font-size:var(--fs-label)}
+.settings-fields{display:block;margin:0;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);overflow:hidden}
+.settings-field-group{padding:12px 18px;border-top:1px solid var(--line-soft);background:var(--surface-2);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);opacity:1}
+.settings-field-group:first-child{border-top:0}
+.settings-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,340px);gap:8px 24px;align-items:start;padding:14px 18px;border:0;border-top:1px solid var(--line-soft);border-radius:0;background:transparent}
+.settings-fields>.settings-field:first-child{border-top:0}
+.settings-field b{color:var(--text);font-size:var(--fs-small);font-weight:600}
+.settings-field small{margin-top:3px;color:var(--muted);font-size:var(--fs-label);line-height:1.5}
+.settings-field output{margin:0;padding:8px 11px;border-radius:var(--r-ctl);background:var(--surface-3);color:var(--text-soft);font:var(--fs-label) ui-monospace,SFMono-Regular,monospace}
+.settings-field output.secret-value,.settings-section dd.secret-value{color:var(--faint);font-style:italic}
+.settings-editor-control{margin:0;gap:6px}
+.settings-editor-control>small{margin:0;color:var(--faint)}
+.settings-editor-control>small output{padding:0;background:none;color:var(--text-soft)}
+.settings-editor-control input,.settings-editor-control select,.settings-editor-control textarea{min-height:var(--ctl-h);border-radius:var(--r-ctl);font-size:var(--fs-small)}
+.settings-field-unlock{color:var(--warn-ink,#b54708);font-size:var(--fs-label)}
+.settings-batch-editor{margin:0;padding:16px 18px;border:1px solid var(--accent-line);border-radius:var(--r-card);background:var(--primary-soft)}
+.settings-batch-editor>div>b{color:var(--text);font-size:var(--fs-body)}
+.settings-batch-editor p{margin:4px 0 0;color:var(--text-soft);font-size:var(--fs-small)}
+.settings-batch-editor button[type=submit]{justify-self:start}
+.settings-risk-ack{padding:10px 12px;border-radius:var(--r-ctl);background:var(--warn-soft);color:var(--warn-ink,#b54708);font-size:var(--fs-small)}
+.settings-batch-diff>div,.settings-history-item{color:var(--text-soft);font-size:var(--fs-small)}
+.settings-batch-diff>div>b,.settings-history-item>b{color:var(--text)}
+.settings-more{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);overflow:hidden}
+.settings-more>summary{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;list-style:none;color:var(--primary)}
+.settings-more>summary::-webkit-details-marker{display:none}
+.settings-more>summary b{display:block;color:var(--text);font-size:var(--fs-small)}
+.settings-more>summary small{display:block;margin-top:2px;color:var(--muted);font-size:var(--fs-label)}
+.settings-more[open]>summary{border-bottom:1px solid var(--line-soft)}
+.settings-more .audit-section,.settings-more>.table-card,.settings-more>section{margin:0;border:0;box-shadow:none;border-radius:0}
+.settings-tech .settings-package{margin:0;border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--line-soft)}
+.settings-tech .settings-package:first-of-type{border-top:0}
+.settings-section{border-top:1px solid var(--line-soft)}
+.settings-section-title,.settings-section dt,.settings-section dd{font-size:var(--fs-label)}
+.settings-section-title{color:var(--text)}
+.settings-section dt{color:var(--muted)}
+.settings-section dd{color:var(--text-soft)}
+.settings-section dl>div{border-top-color:var(--line-soft)}
+.settings-empty{border:1px dashed var(--line-strong);border-radius:var(--r-card);background:var(--surface);color:var(--muted);font-size:var(--fs-small)}
+.settings-empty b{color:var(--text);font-size:var(--fs-body)}
+.settings-batch-history td,.settings-batch-history th{font-size:var(--fs-small)}
+@media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-menu{position:static;display:flex;overflow:auto;gap:4px}.settings-menu-group{display:none}.settings-field{grid-template-columns:1fr}}
