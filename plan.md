@@ -34,7 +34,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
-| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Lab checks, W1 management verify, Opus review |
+| 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Lab checks, W1 management verify, review fixes |
 | 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Real-device core test; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
@@ -155,7 +155,8 @@ Built: read-only settings view (secrets redacted); batch writes for curated fiel
 Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
-- [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
+- [ ] Rework the editor after the 2026-11-11 review (Nishant: "buggy and not useful"; first ask what he uses it for).
+- [ ] **Review fixes (2026-11-11).** Findings in [docs/reviews/settings-editor-review-2026-11-11.md](docs/reviews/settings-editor-review-2026-11-11.md): 3 safety items first (confirm before reload, unvalidated free-text fields, stuck passphrase row), then fleet-run and passphrase fixes.
 - [ ] **AX23/live-device verification (next agent).** The disposable lab essential suite passed on the W1 branch (43/43: enrollment, health, snapshots/drift, controlled change and rollback, DHCP reservations, settings batches, best-practice fix, roaming profile, bootstrap, monitoring). It does not cover re-addressing, fleet Wi-Fi or template copy. Start with `OPENMANAGE_LAB_SUITE=essential ./scripts/openwrt-lab-test.sh` (or `full`), then run this checklist on the AX23 and the main router. Record the device model, OpenWrt release, exact UI/command steps and the observed output or screenshot in the PR or a linked note; do not mark an item verified without device evidence.
   - **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and the free IPs on the LAN. Enroll the AX23; keep a phone/AP client ready for passphrase tests; use an admin browser session.
   - **S1 safe keys.** Apply timezone, zone name and NTP fleet-wide. Expect AP-first/router-last order, one batch per device, live NTP sync, and drift in sync afterwards. Revert with a device-scoped entry and re-check drift.
