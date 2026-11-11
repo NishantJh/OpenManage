@@ -73,6 +73,10 @@ jobs:
           # Only the full suite uses the browser checks; the script ignores this otherwise.
           OPENMANAGE_LAB_BROWSER: "1"
         run: bash scripts/openwrt-lab-test.sh
+      # VLAN tagging through two modelled managed switches, on privileged OpenWrt containers
+      # joined by internal Docker networks. No OpenManage stack and no host network changes.
+      - name: Run VLAN switch lab
+        run: bash scripts/vlan-switch-lab.sh
       - name: Remove lab stacks after the run
         if: always()
         run: bash scripts/lab-cleanup-stale.sh

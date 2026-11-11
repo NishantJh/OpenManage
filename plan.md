@@ -195,6 +195,7 @@ Open:
 - [ ] V9 IoT extras: opt-in mDNS reflector (Home Assistant pinholes are built in V4).
 - [ ] V10 AP-local guest zone for wireless-backhaul APs.
 - [ ] V11 batman-adv mesh carrying VLANs (advanced, opt-in).
+- [ ] **Fix first: VLAN apply cuts the device's own address.** `bridge-vlan` with `lan` left on bare `br-lan` kills the address once filtering is on (cause of the 2026-11-10 path-test failures, reproduced 2026-11-11). Move `lan` to `br-lan.1` with the first VLAN in V3/V4/V5a. Cause, switch step order and lab: [docs/vlan-switch-setup.md](docs/vlan-switch-setup.md), `scripts/vlan-switch-lab.sh`.
 
 ### AX23 core live test (ready from our side)
 
