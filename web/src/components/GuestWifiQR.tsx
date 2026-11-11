@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { QrCode, EyeOff, AlertTriangle, Send } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
+import GuestPassKeys from "./GuestPassKeys";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
 import { StatusPill } from "./ui";
 
@@ -58,6 +59,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
  }
 
  const passDevice=groups[0]?.qr_device_id??groups[0]?.devices[0]?.device_id;
+ const keyDevices=[...new Map(groups.flatMap(g=>g.devices).map(d=>[d.device_id,d.device_name])).entries()];
  return <div className="table-card guest-wifi-qr">
   <div className="table-meta"><span>Guest networks across every device OpenManage manages.</span></div>
   <div className="notice"><AlertTriangle size={14}/> Anyone who scans this code gets the Wi-Fi password.</div>
@@ -82,6 +84,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
    </div>
   })}
   {passDevice&&<GuestPassPreview deviceID={passDevice}/>}
+  {keyDevices.map(([id,name])=><GuestPassKeys key={id} deviceID={id} deviceName={name}/>)}
   {sendTarget&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)closeSend()}}><form className="modal" onSubmit={doSend}>
    <div className="modal-head"><div><div className="eyebrow">GUEST WI-FI</div><h2>Send to chat</h2><p>Sends the join QR code for <b>{sendTarget.group.ssid}</b> from <b>{sendTarget.deviceName}</b> as a picture.</p></div><button type="button" className="close" onClick={closeSend}>x</button></div>
    {dests===null?<small>Loading...</small>:dests.length===0

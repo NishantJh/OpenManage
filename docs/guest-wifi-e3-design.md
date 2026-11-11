@@ -12,7 +12,7 @@ A family member sends `/guestqr 2h` in an allowlisted chat and gets a QR for a k
 |---|---|---|
 | E3a | Typed file operation `psk_file` (this doc, section 1) | Built (`cmd/openmanage/psk_file.go`), tested with a fake SSH device and real shell; lab test before E3c |
 | E3b | Per-device opt-in "guest pass keys" and WPA2-PSK switch preview (section 2) | Preview only; the switch itself is lab-tested |
-| E3c | Temporary key create/expire engine, UI "Create guest pass" | API built behind `OPENMANAGE_GUEST_PASS_KEYS` (2026-11-08); lab test still gates enabling; UI pending |
+| E3c | Temporary key create/expire engine, UI "Create guest pass" | API built behind `OPENMANAGE_GUEST_PASS_KEYS` (2026-11-08); UI list and remove built (2026-11-11); "Create guest pass" button still to do |
 | E3d | Inbound bot: `/guestqr` for allowlisted chat IDs (section 4) | Built (2026-11-09); fake Telegram server in tests |
 
 E3d can ship without E3c only if it returns the existing E1 QR (feature 3 in the handoff, no expiry). Recommended order: a, b, c, d.
@@ -48,7 +48,7 @@ Built behaviour: the request carries the expected file hash from the preview, an
 - Audit: `guest_pass.create|expire|remove` with device, section, lifetime, source and chat ID. Never the key.
 - UI: "Create guest pass" on the Wi-Fi page next to the QR panel (admin and operator), showing the QR once plus the expiry time.
 
-Built behaviour (2026-11-08, behind `OPENMANAGE_GUEST_PASS_KEYS`, default off): migration 053, create/list/show/remove endpoints, and a per-minute expiry job that also sweeps on start. Keys are 16 characters from a 32-character alphabet, sealed with the instance key (AAD bound to the row id), never logged. The guest network must already be WPA2-PSK with PMF off and a key file: this slice manages the file only (applying the E3b switch is still the normal settings batch). The hostapd interface comes from UCI `ifname`, else a live `ubus call network.wireless.status` map. The file is written `0644` in `/etc/hostapd` (`0755`) because hostapd runs as `network` under ujail, and each create/remove/expiry ends with `wifi down; wifi up` (the only reload that re-reads the file; `wifi reload`, `ubus reload` and SIGHUP do not). At most 10 live keys per device. A failed device write drops the row; a remove or expiry that cannot reach the device or restart Wi-Fi is retried. The UI panel is not written yet.
+Built behaviour (2026-11-08, behind `OPENMANAGE_GUEST_PASS_KEYS`, default off): migration 053, create/list/show/remove endpoints, and a per-minute expiry job that also sweeps on start. Keys are 16 characters from a 32-character alphabet, sealed with the instance key (AAD bound to the row id), never logged. The guest network must already be WPA2-PSK with PMF off and a key file: this slice manages the file only (applying the E3b switch is still the normal settings batch). The hostapd interface comes from UCI `ifname`, else a live `ubus call network.wireless.status` map. The file is written `0644` in `/etc/hostapd` (`0755`) because hostapd runs as `network` under ujail, and each create/remove/expiry ends with `wifi down; wifi up` (the only reload that re-reads the file; `wifi reload`, `ubus reload` and SIGHUP do not). At most 10 live keys per device. A failed device write drops the row; a remove or expiry that cannot reach the device or restart Wi-Fi is retried. The Wi-Fi page lists each device's passes with status and a Remove button (two-step confirm; the list is hidden when the flag is off). No key is shown in the list.
 
 ## 4. Inbound bot (E3d)
 
