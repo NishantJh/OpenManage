@@ -154,7 +154,7 @@ Built: read-only settings view (secrets redacted); batch writes for curated fiel
 Open:
 
 - [ ] Real-device checks for C1c-C1f and S1 (planned Sat 2026-11-07, not recorded as done).
-- [ ] Opus review of the current editor, then rework (Nishant: "buggy and not useful"; first ask what he uses it for).
+- [ ] Rework the editor after the 2026-11-11 review (Nishant: "buggy and not useful"; first ask what he uses it for).
 - [ ] **Review fixes (2026-11-11).** Findings in [docs/reviews/settings-editor-review-2026-11-11.md](docs/reviews/settings-editor-review-2026-11-11.md): 3 safety items first (confirm before reload, unvalidated free-text fields, stuck passphrase row), then fleet-run and passphrase fixes.
 - [ ] **AX23/live-device verification (next agent).** The disposable lab essential suite passed on the W1 branch (43/43: enrollment, health, snapshots/drift, controlled change and rollback, DHCP reservations, settings batches, best-practice fix, roaming profile, bootstrap, monitoring). It does not cover re-addressing, fleet Wi-Fi or template copy. Start with `OPENMANAGE_LAB_SUITE=essential ./scripts/openwrt-lab-test.sh` (or `full`), then run this checklist on the AX23 and the main router. Record the device model, OpenWrt release, exact UI/command steps and the observed output or screenshot in the PR or a linked note; do not mark an item verified without device evidence.
   - **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and the free IPs on the LAN. Enroll the AX23; keep a phone/AP client ready for passphrase tests; use an admin browser session.
