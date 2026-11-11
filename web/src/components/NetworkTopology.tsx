@@ -64,11 +64,13 @@ function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: 
 // stored exception, and OpenManage still never reads or configures those switches.
 export default function NetworkTopologyPage({ role }: { role: Role }) {
   const isAdmin = role === "admin";
+  const loadSeq = useRef(0);
   const [topology, setTopology] = useState<NetworkTopology | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
   const [clients, setClients] = useState<WifiClient[]>([]);
+  const [clientWarning, setClientWarning] = useState("");
   const [usage, setUsage] = useState<UsageInterface[]>([]);
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -76,16 +78,21 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
 
   async function load() {
     if (!isAdmin) return;
-    setLoading(true); setError("");
+    const seq = ++loadSeq.current;
+    setLoading(true); setError(""); setClientWarning("");
     try {
       const [t, c, u] = await Promise.all([
         apiJSON<NetworkTopology>("/api/network/topology", "GET", undefined, "Could not read the network topology"),
-        apiJSON<WifiClient[]>("/api/wifi-clients", "GET", undefined, "Could not load Wi-Fi clients"),
+        // A Wi-Fi client read failing (short database hiccup) must not hide the whole
+        // topology card; the graph keeps its wired clients and the card says what is missing.
+        apiJSON<WifiClient[]>("/api/wifi-clients", "GET", undefined, "Could not load Wi-Fi clients").catch(() => null),
         apiJSON<UsageView>("/api/usage?hours=24", "GET", undefined, "Could not load wired clients").catch(() => ({ enabled: false, hours: 24, interfaces: [] } as UsageView)),
       ]);
-      setTopology(t); setClients(c); setUsage(u.interfaces);
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not read the network topology"); }
-    finally { setLoading(false); }
+      if (seq !== loadSeq.current) return;
+      setTopology(t); setClients(c ?? []); setUsage(u.interfaces);
+      setClientWarning(c === null ? "Wi-Fi clients could not be read. The map shows wired clients only; refresh to try again." : "");
+    } catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Could not read the network topology"); }
+    finally { if (seq === loadSeq.current) setLoading(false); }
   }
   async function loadSwitches() {
     try { setSwitches(await apiJSON<NetworkSwitch[]>("/api/network/switches", "GET", undefined, "Could not load managed switches")); }
@@ -155,6 +162,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       subtitle={topology ? `Read live from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.` : "Reads each device's ports and network configuration. Nothing is changed."}
       action={<Button variant="secondary" icon={<RefreshCw size={14} />} busy={loading} onClick={() => void load()}>Refresh</Button>}>
       {topology?.warnings?.map(w => <Callout key={w} tone="warn" icon={<AlertTriangle size={15} />}>{w}</Callout>)}
+      {clientWarning && <Callout tone="warn" icon={<AlertTriangle size={15} />}>{clientWarning}</Callout>}
       {!topology && !loading && !error && <EmptyState icon={<Cable size={18} />} title="No topology read yet." />}
       {topology && devices.length === 0 && <EmptyState icon={<Cable size={18} />} title="No enrolled devices. Add and enroll a device first." />}
       {topology && devices.length > 0 && <NetworkTopologyGraph devices={devices} links={links} switches={switches} clients={clients} usage={usage} />}

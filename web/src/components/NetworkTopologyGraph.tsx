@@ -49,13 +49,13 @@ export default function NetworkTopologyGraph({ devices, links, switches, clients
   for (const row of usage) {
     if (row.kind !== "port") continue;
     const port = row.label.trim() || row.name;
-    for (const c of row.clients) {
+    for (const [ci, c] of row.clients.entries()) {
       // An enrolled device has its own node; do not draw it again as a client of its uplink.
       if (c.ip && enrolledIPs.has(c.ip)) continue;
       if (c.mac_hint && enrolledHints.has(c.mac_hint)) continue;
       const label = c.name.trim() || "Unnamed device";
       addClient(row.device_id, {
-        key: "wired-" + row.name + "-" + c.mac_hint + "-" + label,
+        key: "wired-" + row.name + "-" + (c.ip || c.mac_hint || "") + "-" + ci,
         label,
         sub: clip("Wired · " + port, 25),
         detail: "Wired · " + port + (c.ip ? " · " + c.ip : ""),
@@ -214,14 +214,15 @@ export default function NetworkTopologyGraph({ devices, links, switches, clients
       {nodes.map(n => {
         const count = n.device ? clientsByDevice.get(n.device.device_id)?.length ?? 0 : 0;
         const tone = n.kind === "internet" ? "var(--cyan)" : n.kind === "router" ? "var(--primary)" : "var(--violet)";
-        return <g key={n.id} className="topo-node" role="button" tabIndex={0} onClick={() => setPicked(picked === n.id ? null : n.id)}
+        return <g key={n.id} className="topo-node" role="button" tabIndex={0} aria-label={`${n.label}${count > 0 ? `, ${count} client${count === 1 ? "" : "s"}` : ""}`} aria-pressed={picked === n.id} onClick={() => setPicked(picked === n.id ? null : n.id)}
           onKeyDown={ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setPicked(picked === n.id ? null : n.id) } }}>
+          <title>{n.label} — {n.sub}</title>
           <rect x={n.x} y={n.y} width={NW} height={NH} rx={10} fill="var(--surface-3)" stroke={picked === n.id ? "var(--primary)" : n.kind === "internet" ? "var(--cyan)" : "var(--faint)"} strokeWidth={picked === n.id ? 2 : 1.2} />
           <circle cx={n.x + 17} cy={n.y + NH / 2} r={11} fill="none" stroke={tone} strokeWidth={1.4} />
           <path d={n.kind === "internet" ? "M6 15a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.5 1.6A3.5 3.5 0 0 1 17 15z" : n.kind === "router" ? "M4 12h16M7 12v5m10-5v5M8 7h8" : n.kind === "switch" ? "M4 9h16M4 15h16M7 6v6m10-6v6" : "M12 20h.01M5 12a10 10 0 0 1 14 0M8.5 15a5 5 0 0 1 7 0"}
             fill="none" stroke={tone} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" transform={`translate(${n.x + 5} ${n.y + NH / 2 - 12})`} />
-          <text x={n.x + 34} y={n.y + 21} fill="var(--text)" fontSize="11" fontWeight="600">{n.label}</text>
-          <text x={n.x + 34} y={n.y + 35} fill="var(--muted)" fontSize="9">{n.sub}</text>
+          <text x={n.x + 34} y={n.y + 21} fill="var(--text)" fontSize="11" fontWeight="600">{clip(n.label, 18)}</text>
+          <text x={n.x + 34} y={n.y + 35} fill="var(--muted)" fontSize="9">{clip(n.sub, 30)}</text>
           {count > 0 && <g><title>{count} direct client{count === 1 ? "" : "s"}</title><rect x={n.x + NW - 42} y={n.y + 8} width={34} height={15} rx={7} fill="var(--surface)" stroke="var(--faint)" /><text x={n.x + NW - 25} y={n.y + 19} fill="var(--text-soft)" fontSize="8" textAnchor="middle">{count} cl</text></g>}
           {n.device && <circle cx={n.x + NW - 8} cy={n.y + 8} r={3.2} fill={n.device.status === "ready" ? "var(--ok)" : "var(--warn)"} />}
         </g>;
@@ -235,7 +236,7 @@ export default function NetworkTopologyGraph({ devices, links, switches, clients
       <span><i className="topo-dot" />Warning</span>
       <span className="muted">Read-only; click a device for all clients.</span>
     </div>
-    {selected && <div className="topo-detail">
+    {selected && <div className="topo-detail" aria-live="polite">
       <div>
         <b>{selected.label}</b>
         <small>{selected.device ? `${roleText(selected.device)} · ${selected.device.address} · ${statusText[selected.device.status]}${selected.device.release ? " · OpenWrt " + selected.device.release : ""}` : selected.sw ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}` : "Unmanaged switch"}</small>
@@ -244,6 +245,7 @@ export default function NetworkTopologyGraph({ devices, links, switches, clients
       {selected.sw ? <small className="muted">Shown as one box. OpenManage does not read this switch's ports or clients.</small>
         : selectedClients.length > 0 ? <ul className="topo-clients">
           {selectedClients.slice(0, 20).map(c => <li key={c.key}><span>{c.label}</span><small>{c.detail}</small></li>)}
+          {selectedClients.length > 20 && <li className="muted">+{selectedClients.length - 20} more; open the device page for the full list.</li>}
         </ul>
           : <small className="muted">No clients are attached directly to this device.</small>}
       {selected.device && <button type="button" className="secondary" onClick={() => navigate("/devices/" + selected.device!.device_id)}>Open device</button>}
