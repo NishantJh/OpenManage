@@ -1,4 +1,4 @@
-import { timeAgo, Tabs } from "./ui";
+import { timeAgo, Tabs, RefreshButton } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
@@ -121,7 +121,7 @@ export default function Ipam({role}:{role:Role}){
 
   {tab==="addresses"&&<>
    <div className="section-head"><div><h2>Addresses</h2><p>Each address and which sources know about it. MACs are partly hidden.</p></div>
-    <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div></div>
+    <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><RefreshButton onRefresh={()=>load()} /></div></div>
    {subnetCIDRs.length>1&&<div className="tools" style={{margin:"8px 0"}}><button className={subnetFilter?"secondary":"primary"} onClick={()=>setSubnetFilter("")}>All</button>{subnetCIDRs.map(c=><button key={c} className={subnetFilter===c?"primary":"secondary"} onClick={()=>setSubnetFilter(c)}>{c}</button>)}</div>}
    {isAdmin&&<div style={{margin:"12px 0"}}>{noteEdit?.isNew?noteEditor:<button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</button>}</div>}
    <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>NAME</th><th>STATUS</th><th>LAST SEEN</th>{isAdmin&&<th></th>}</tr></thead><tbody>

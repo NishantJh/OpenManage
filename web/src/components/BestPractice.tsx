@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AppliedFix, ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
+import { RefreshButton } from "./ui";
 
 function offlineSince(iso:string){
  const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
@@ -62,7 +63,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
  }
  const f=report?.findings??[],d=report?.dismissed??[];
  return <div className="table-card best-practice">
-  <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Check again</button></div>
+  <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><RefreshButton onRefresh={load} label="Check again" disabled={loading} /></div>
   {error&&<div className="error">{error}</div>}
   {result&&<div className="notice">{result}</div>}
   {report?.offline?.map(o=><div key={o.device_id} className="error"><AlertTriangle size={14}/> <b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</div>)}

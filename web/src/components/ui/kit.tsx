@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
+import { RefreshCw } from "lucide-react";
 
 export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray" | "indigo" | "cyan" | "pink" | "orange" | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
@@ -162,4 +163,28 @@ export function BarStrip({ values, tone = "blue" }: { values: number[]; tone?: T
 export function SplitMeter({ down, up }: { down: number; up: number }) {
   const total = Math.max(1, down + up);
   return <span className="ui-split"><i style={{ width: `${down / total * 100}%` }} /><i style={{ width: `${up / total * 100}%` }} /></span>;
+}
+
+// A refresh control that always acknowledges the click: it disables, spins and says
+// "Refreshing…" for at least half a second, so a fast re-fetch with unchanged data is visible.
+export function RefreshButton({ onRefresh, label = "Refresh", icon, className = "", disabled = false }: {
+  onRefresh: () => unknown; label?: string; icon?: ReactNode; className?: string; disabled?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    if (busy || disabled) return;
+    setBusy(true);
+    const started = Date.now();
+    try { await onRefresh(); }
+    catch { /* the caller shows its own error */ }
+    finally {
+      const left = 550 - (Date.now() - started);
+      if (left > 0) await new Promise(r => setTimeout(r, left));
+      setBusy(false);
+    }
+  }
+  return <button type="button" className={`secondary ui-refresh${className ? " " + className : ""}`} disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => void run()}>
+    {busy ? <span className="ui-spinner" aria-hidden="true" /> : (icon ?? <RefreshCw size={15} />)}
+    {busy ? "Refreshing…" : label}
+  </button>;
 }
