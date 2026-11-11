@@ -715,8 +715,8 @@ type wifiClientView struct {
 	// InterfaceLabel is "SSID · band" for the client's wireless interface when the AP reported
 	// it on its last poll (for example "HomeWiFi · 5 GHz"); empty after a restart until then.
 	InterfaceLabel string `json:"interface_label,omitempty"`
-	// RoomID and RoomSource say which room a calibrated match or a pin forces ("calibrated" or
-	// "pin"). Empty: the room of the estimated access point.
+	// RoomID and RoomSource say which room a Home Assistant area mapping, a calibrated match or a
+	// pin forces ("home_assistant", "calibrated" or "pin"). Empty: the room of the estimated AP.
 	RoomID       string `json:"room_id"`
 	RoomSource   string `json:"room_source"`
 	PinnedRoomID string `json:"pinned_room_id"`
@@ -747,10 +747,15 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
 			s.connected_since, s.last_seen,
 			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only'),
-			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,'')
+			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), COALESCE(ha.room_id,'')
 		FROM wifi_client_state s
 		JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
+		LEFT JOIN LATERAL (
+			SELECT ar.room_id FROM ha_anchors n JOIN ha_areas ar USING (area_id)
+			JOIN ha_api_settings st ON st.id=TRUE AND st.enabled
+			WHERE n.mac_key=s.client_key AND NOT n.excluded AND ar.room_id IS NOT NULL
+		) ha ON TRUE
 		WHERE s.last_seen > NOW() - ($1 * INTERVAL '1 second')
 		ORDER BY s.last_seen DESC LIMIT 500`, int(clientVisibleFor.Seconds()))
 	if err != nil {
@@ -761,19 +766,23 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	out := []wifiClientView{}
 	for rows.Next() {
 		var v wifiClientView
+		var haRoom string
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
-			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID); err != nil {
+			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 			return
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
-		// A connected device is placed by calibration when it matched; a device that is not
-		// connected is shown in its pinned room.
+		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
+		// manual choices and win over an automatic match. The pin also applies while connected,
+		// so the dot, the room counts and the stays agree.
 		switch {
+		case haRoom != "":
+			v.RoomID, v.RoomSource = haRoom, "home_assistant"
+		case v.PinnedRoomID != "":
+			v.RoomID, v.RoomSource = v.PinnedRoomID, "pin"
 		case v.Connected && v.RoomID != "":
 			v.RoomSource = "calibrated"
-		case !v.Connected && v.PinnedRoomID != "":
-			v.RoomID, v.RoomSource = v.PinnedRoomID, "pin"
 		default:
 			v.RoomID = ""
 		}

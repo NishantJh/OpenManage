@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { RefreshCw, Home } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HAPlacement } from "../types";
 
@@ -32,7 +32,6 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
  const set=(k:string)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  const areaName=new Map((s?.areas??[]).map(a=>[a.area_id,a.name]));
  return <form className="table-card settings-form" onSubmit={save}>
-  <div className="ha-head"><span className="ui-tile ui-tile-blue"><Home size={18}/></span><div><b>Home Assistant room hints</b><small>Optional. Read-only, so OpenManage never changes your smart home.</small></div></div>
   <details className="ha-guide" open={!s?.token_set}>
    <summary>How to connect Home Assistant (3 steps)</summary>
    <ol>
@@ -47,7 +46,7 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last read worked":"Last read failed"}: {s.message} <small>(last success {when(s.last_sync_at)})</small></div>}
   <label><input type="checkbox" checked={form.enabled} onChange={e=>setForm(f=>({...f,enabled:e.target.checked}))}/> Use Home Assistant devices to place Wi-Fi devices in rooms</label>
   <div className="form-grid">
-   <label>Home Assistant address<input aria-label="Home Assistant address" value={form.url} onChange={set("url")} placeholder="http://homeassistant.local:8123" maxLength={300}/></label>
+   <label>Home Assistant address<input aria-label="Home Assistant address" value={form.url} onChange={set("url")} placeholder="http://192.168.1.11:8123" maxLength={300}/></label>
    <label><span>Access token{s?.token_set&&<small> (set)</small>}</span><input aria-label="Home Assistant access token" type="password" autoComplete="new-password" value={form.token} onChange={set("token")} placeholder={s?.token_set?"leave empty to keep":"long-lived access token"} disabled={form.clear}/></label>
   </div>
   {s?.token_set&&<label><input type="checkbox" checked={form.clear} onChange={e=>setForm(f=>({...f,clear:e.target.checked}))}/> Remove the saved token</label>}
@@ -58,12 +57,15 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
   <div className="row-actions"><button type="submit" disabled={busy!==""}>Save</button>
    <button type="button" className="secondary" disabled={busy!==""||!s?.url||!s?.token_set} onClick={sync}><RefreshCw size={14}/> Read areas now</button></div>
   <p className="field-help">Create the token in Home Assistant under your profile, Security, Long-lived access tokens. It must belong to an administrator, because only administrators can list areas and devices. Areas and devices are read again about every hour.</p>
-  {s&&(s.areas??[]).length>0&&<><span className="fp-image-title">Match Home Assistant areas to floor plan rooms</span>
-   {(s.rooms??[]).length===0&&<small>Add rooms to the floor plan first.</small>}
+  {s&&(s.areas??[]).length>0&&<>
+   <h3 className="ha-block-title">Match Home Assistant areas to rooms</h3>
+   <p className="ha-block-help">Pick the floor plan room for each Home Assistant area. Devices in a matched area that OpenManage also sees on Wi-Fi train that room's Wi-Fi signature. Areas left on <b>Not used</b> are ignored.</p>
+   {(s.rooms??[]).length===0&&<p className="ha-block-help">Add rooms to the floor plan first.</p>}
    <ul className="fp-cal-list">{(s.areas??[]).map(a=><li key={a.area_id}><span>{a.name}</span><small>{a.devices} device{a.devices===1?"":"s"}</small>
     <select className="secondary" aria-label={"Room for "+a.name} disabled={busy!==""} value={a.room_id??""} onChange={e=>mapArea(a.area_id,e.target.value)}><option value="">Not used</option>{(s.rooms??[]).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></li>)}</ul></>}
-  {s&&(s.anchors??[]).length>0&&<><span className="fp-image-title">Devices used to train rooms</span>
-   <small>Only devices that OpenManage also sees on Wi-Fi are used. Untick a device that moves around, such as a phone or a laptop.</small>
+  {s&&(s.anchors??[]).length>0&&<>
+   <h3 className="ha-block-title">Devices used to train rooms</h3>
+   <p className="ha-block-help">These Home Assistant devices can train a room. Only ones OpenManage also sees on Wi-Fi are used. Untick a device that moves around, such as a phone or a laptop.</p>
    <ul className="fp-cal-list">{(s.anchors??[]).map(n=><li key={n.id}><label><input type="checkbox" disabled={busy!==""} checked={!n.excluded} onChange={e=>exclude(n.id,!e.target.checked)}/> {n.name}</label><small>{areaName.get(n.area_id)??""}{n.matched?"":" · not seen on Wi-Fi"}</small></li>)}</ul></>}
  </form>;
 }

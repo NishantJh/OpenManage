@@ -604,6 +604,18 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		return
 	}
 	defer tx.Rollback(r.Context())
+	var locked int
+	if err := tx.QueryRow(r.Context(), lockDeviceSQL, run.RouterDeviceID).Scan(&locked); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if msg, err := vlanDeviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	} else if msg != "" {
+		writeError(w, http.StatusConflict, msg)
+		return
+	}
 	var live int
 	if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM vlan_apply_runs WHERE status IN ('applying','undoing')`).Scan(&live); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")

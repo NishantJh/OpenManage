@@ -68,7 +68,7 @@ func calReq(method, target string, body any, role string) *http.Request {
 }
 
 // Calibrate two rooms with a phone, then a phone connected to the hall AP whose signals match
-// the bedroom is placed in the bedroom; a pinned room shows only while it is not connected.
+// the bedroom is placed in the bedroom; a pinned room is a manual override and always wins.
 func TestCalibrationEndToEnd(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
@@ -135,10 +135,10 @@ func TestCalibrationEndToEnd(t *testing.T) {
 		t.Fatalf("expected the calibrated bedroom: %+v", got[0])
 	}
 	l, _ := a.loadFloorLayout(ctx)
-	if r, _ := roomForClient(l, id, ids["AP1"], ids["AP1"], "bed", "", ""); r.ID != "bed" {
+	if r, _ := roomForClient(l, id, "", ids["AP1"], ids["AP1"], "bed", "", ""); r.ID != "bed" {
 		t.Fatalf("stays must follow the calibrated room: %+v", r)
 	}
-	// Pin: ignored while connected.
+	// Pin: a manual room, applied while connected too.
 	rec = httptest.NewRecorder()
 	req := calReq("PATCH", "/api/wifi-clients/"+id, map[string]string{"pinned_room_id": "hall"}, "operator")
 	req.SetPathValue("id", id)
@@ -147,8 +147,8 @@ func TestCalibrationEndToEnd(t *testing.T) {
 		t.Fatalf("pin: %d %s", rec.Code, rec.Body)
 	}
 	_, got = rawClientList(t, a)
-	if got[0].PinnedRoomID != "hall" || got[0].RoomSource != "calibrated" {
-		t.Fatalf("pin must not override a connected device: %+v", got[0])
+	if got[0].PinnedRoomID != "hall" || got[0].RoomID != "hall" || got[0].RoomSource != "pin" {
+		t.Fatalf("pin must override a connected device: %+v", got[0])
 	}
 	rec = httptest.NewRecorder()
 	req = calReq("PATCH", "/api/wifi-clients/"+id, map[string]string{"pinned_room_id": "ghost"}, "operator")

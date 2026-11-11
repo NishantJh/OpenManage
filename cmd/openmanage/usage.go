@@ -53,6 +53,15 @@ func withUsageOutput(op operation) operation {
 
 var usageIfaceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,32}$`)
 
+// Virtual interfaces (PPPoE, IFB for traffic shaping, tunnels, container links) are not physical
+// ports and their counters repeat traffic that a real port already reports. They are skipped,
+// except when one is the WAN device itself (a PPPoE uplink), which the Usage page needs.
+var usageVirtualIface = regexp.MustCompile(`^(ifb|pppoe|ppp|tun|tap|wg|veth|docker|dummy|macvlan|ipvlan|sit|gre|ip6tnl|ip6gre|6in4|6to4|he-|ip6)`)
+
+func virtualUsageIface(name, wan string) bool {
+	return name != wan && usageVirtualIface.MatchString(name)
+}
+
 type ifaceCounter struct {
 	Name   string
 	RX, TX int64
@@ -67,6 +76,9 @@ func parseUsage(output string) (wan string, counters []ifaceCounter) {
 		case len(f) == 2 && f[0] == "wan" && usageIfaceName.MatchString(f[1]):
 			wan = f[1]
 		case len(f) == 4 && f[0] == "if" && usageIfaceName.MatchString(f[1]) && len(counters) < usageMaxInterfaces:
+			if virtualUsageIface(f[1], wan) {
+				continue
+			}
 			rx, err1 := strconv.ParseInt(f[2], 10, 64)
 			tx, err2 := strconv.ParseInt(f[3], 10, 64)
 			if err1 == nil && err2 == nil && rx >= 0 && tx >= 0 {
@@ -187,6 +199,20 @@ func applyUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string, counters [
 	return nil
 }
 
+// deleteVirtualUsage removes counters and hourly rows that an older version stored for virtual
+// interfaces, so they stop counting toward the device totals after the next poll. The current WAN
+// interface is kept even when it is virtual (PPPoE).
+func deleteVirtualUsage(ctx context.Context, tx pgx.Tx, deviceID, wan string) error {
+	const pattern = `^(ifb|pppoe|ppp|tun|tap|wg|veth|docker|dummy|macvlan|ipvlan|sit|gre|ip6tnl|ip6gre|6in4|6to4|he-|ip6)`
+	if _, err := tx.Exec(ctx, `DELETE FROM usage_hourly WHERE device_id=$1 AND iface <> $2 AND iface ~ $3`,
+		deviceID, wan, pattern); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM usage_counters WHERE device_id=$1 AND iface <> $2 AND iface ~ $3`,
+		deviceID, wan, pattern)
+	return err
+}
+
 // lastPolled is when the device was last polled (zero if never), for oldest-first ordering.
 func (t *pollTracker) lastPolled(id string) time.Time {
 	t.mu.Lock()
@@ -251,6 +277,9 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	}
 	defer tx.Rollback(ctx)
 	err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
+	if err == nil {
+		err = deleteVirtualUsage(ctx, tx, deviceID, wan)
+	}
 	for name := range conduits {
 		if err == nil && name != wan {
 			err = deleteUsageIface(ctx, tx, deviceID, name)
@@ -328,9 +357,10 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
-			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(c.label, '')
+			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(NULLIF(pl.label, ''), c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
 		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
+		LEFT JOIN device_port_labels pl ON pl.device_id=u.device_id AND pl.port=u.iface
 		LEFT JOIN device_port_counts pc ON pc.device_id=u.device_id
 		LEFT JOIN device_uplinks ul ON ul.device_id=u.device_id
 		WHERE u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'

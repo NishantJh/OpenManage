@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"sort"
@@ -31,16 +32,26 @@ import (
 const (
 	vlanPathBodyLimit    = 2 << 10
 	vlanPathPreviewTTL   = 10 * time.Minute
-	vlanPathRunBudget    = 2 * time.Minute
+	vlanPathRunBudget    = 3 * time.Minute
 	vlanPathIface        = "omvtest"
 	vlanPathVLAN1Section = "omvtest_vlan1"
 	vlanPathRouterIP     = "169.254.255.1"
 	vlanPathAPIP         = "169.254.255.2"
 	vlanPathNetmask      = "255.255.255.252"
-	vlanPathStaleAfter   = 2 * time.Minute
-	// The ping may run until this long after the router apply; the rollback timer is 60 seconds.
-	vlanPathPingWindow = 40 * time.Second
-	vlanPathPingGap    = 3 * time.Second
+	vlanPathStaleAfter   = 4 * time.Minute
+	// The router keeps its temporary VLAN longer than the AP so a slow AP apply and the
+	// ping loop cannot race the router's rollback timer. The old equal 60 s timers made a
+	// correct path fail when the AP took more than about 20 s to come back.
+	vlanPathRouterRollbackSeconds = 2 * changeRollbackSeconds
+	vlanPathAPRollbackSeconds     = changeRollbackSeconds + changeRollbackSeconds/2
+	// The ping runs after the AP apply and is bounded by the router timer above. Keep a
+	// margin for the management check and the explicit rollback.
+	vlanPathPingWindow    = 40 * time.Second
+	vlanPathPingGap       = 3 * time.Second
+	vlanPathCleanupMargin = 30 * time.Second
+	// At least this much ping time must remain after a slow AP apply; less than this is a
+	// slow-device failure, not a VLAN failure.
+	vlanPathMinimumPingWindow = 10 * time.Second
 )
 
 type vlanPathTest struct {
@@ -83,7 +94,13 @@ type vlanPathDevicePlan struct {
 	// VLAN1Ports is set when the device has no VLAN 1 yet (a fresh DSA bridge). The test
 	// then adds it untagged/PVID on every bridge port, in the same rolled-back apply.
 	VLAN1Ports string
-	Changes    []configChange
+	// TogglesFiltering is set when the device has no VLANs yet, so the test switches VLAN
+	// filtering on (and off again on rollback), which briefly rebuilds the whole bridge.
+	TogglesFiltering bool
+	// RollbackSeconds is how long the device keeps the temporary configuration before it
+	// restores the old one by itself if OpenManage stops.
+	RollbackSeconds int
+	Changes         []configChange
 }
 
 const vlanPathTestColumns = `id,vlan_id,router_device_id::text,ap_device_id::text,router_name,ap_name,
@@ -135,6 +152,13 @@ func uciPackageDigest(cfg uciConfig, pkg string) string {
 type vlanPathRequest struct {
 	VLANID *int   `json:"vlan_id"`
 	APID   string `json:"ap_device_id,omitempty"`
+}
+
+// vlanPathRunRequest is the optional body of the run call. A device with no bridge-vlan
+// sections has VLAN filtering off; the test turns it on and later off again, and each switch
+// rebuilds the LAN bridge for about a minute. The run is refused without this opt-in.
+type vlanPathRunRequest struct {
+	AcceptLANDrop bool `json:"accept_lan_drop"`
 }
 
 // buildVLANPathPreview reads the live inputs and prepares the temporary changes. The
@@ -238,11 +262,11 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
 		}
 	}
-	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net)
+	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net, router.Obs)
 	if !routerOK {
 		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is incomplete on the router; finish the plan first.")
 	}
-	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net)
+	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net, ap.Obs)
 	if !apOK {
 		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is incomplete on this access point; finish the plan first.")
 	}
@@ -270,10 +294,22 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	plan.Router = vlanPathDevicePlan{
 		DeviceID: router.ID, Name: router.Name, Bridge: router.Net.Bridge, Port: routerPort,
 		IP: vlanPathRouterIP, Section: routerSection, VLAN1Ports: routerVLAN1, Digest: uciPackageDigest(router.Cfg, "network"),
+		RollbackSeconds: vlanPathRouterRollbackSeconds,
 	}
 	plan.AP = vlanPathDevicePlan{
 		DeviceID: ap.ID, Name: ap.Name, Bridge: ap.Net.Bridge, Port: apPort,
 		IP: vlanPathAPIP, Section: apSection, VLAN1Ports: apVLAN1, Digest: uciPackageDigest(ap.Cfg, "network"),
+		RollbackSeconds: vlanPathAPRollbackSeconds,
+	}
+	plan.Router.TogglesFiltering = !router.Net.HasVLANS
+	plan.AP.TogglesFiltering = !ap.Net.HasVLANS
+	for _, d := range []struct {
+		id, name string
+		on       bool
+	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
+		if d.on {
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and again off at rollback; each switch rebuilds its LAN bridge, so every device behind it can lose network for about a minute. Run it only when that is acceptable.")
+		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
 	plan.AP.Changes = tempVLANChanges(ap.Cfg, plan.AP, vlanID)
@@ -294,34 +330,62 @@ func vlan1Ready(cfg uciConfig, netInfo networkConfigInfo) bool {
 	return checkManagementVLAN(netInfo) == ""
 }
 
-// vlanPathVLAN1 returns the VLAN 1 port list the test must add on a bridge that has no
-// VLAN 1 yet (a fresh DSA bridge has no bridge-vlan sections). It is empty when VLAN 1 is
-// already complete. ok is false when VLAN 1 exists but is incomplete or the result would
-// not be complete: the test never edits an existing section, it only adds one.
-func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo) (ports string, ok bool) {
-	if vlan1Ready(cfg, netInfo) {
-		return "", true
+// vlanPathLiveMembers lists the kernel's members of the bridge (wired ports, Wi-Fi
+// interfaces) that the config does not name. Turning on VLAN filtering strips untagged
+// traffic from any member without VLAN 1, so each of them must be in the VLAN 1 section.
+func vlanPathLiveMembers(netInfo networkConfigInfo, obs vlanObservation) []string {
+	var out []string
+	for name, bridge := range obs.MemberBridge {
+		if bridge == netInfo.Bridge && name != netInfo.Bridge && !strings.Contains(name, ".") {
+			out = append(out, name)
+		}
 	}
+	return uniqueSorted(out)
+}
+
+// vlanPathVLAN1 returns the VLAN 1 port list the test must add so that every bridge member,
+// configured or live, stays untagged/PVID once filtering is on. It is empty when VLAN 1
+// already covers them all. ok is false when VLAN 1 exists but is incomplete: the test never
+// edits an existing section, it only adds one.
+func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo, obs vlanObservation) (ports string, ok bool) {
 	if netInfo.Bridge == "" || len(netInfo.BridgePorts) == 0 {
 		return "", false
 	}
-	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
-		if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
-			return "", false
+	ready := vlan1Ready(cfg, netInfo)
+	if !ready {
+		for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+			if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
+				return "", false
+			}
 		}
 	}
-	tokens := make([]string, 0, len(netInfo.BridgePorts))
-	for _, port := range uniqueSorted(netInfo.BridgePorts) {
-		tokens = append(tokens, port+":u*")
+	covered := map[string]bool{}
+	if ready {
+		for _, v := range netInfo.VLANs {
+			if v.ID == 1 && vlanOnBridge(v, netInfo.Bridge) {
+				for _, p := range v.Ports {
+					if !p.Tagged && p.PVID {
+						covered[p.Port] = true
+					}
+				}
+			}
+		}
+	}
+	want := uniqueSorted(append(append([]string(nil), netInfo.BridgePorts...), vlanPathLiveMembers(netInfo, obs)...))
+	tokens := make([]string, 0, len(want))
+	for _, port := range want {
+		if !covered[port] {
+			tokens = append(tokens, port+":u*")
+		}
+	}
+	if len(tokens) == 0 {
+		return "", true
 	}
 	ports = strings.Join(tokens, "\n")
 	after := cloneUCI(cfg)
 	addSection(after, "network", vlanPathVLAN1Section, "bridge-vlan", map[string]string{
 		"device": netInfo.Bridge, "vlan": "1", "ports": ports,
 	})
-	if !vlan1Ready(after, parseNetworkConfig(after)) {
-		return "", false
-	}
 	return ports, true
 }
 
@@ -465,6 +529,16 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "a device config changed since the preview; preview again")
 		return
 	}
+	if plan.Router.TogglesFiltering || plan.AP.TogglesFiltering {
+		var in vlanPathRunRequest
+		if raw, err := io.ReadAll(io.LimitReader(r.Body, vlanPathBodyLimit)); err == nil && len(raw) > 0 {
+			_ = json.Unmarshal(raw, &in)
+		}
+		if !in.AcceptLANDrop {
+			writeError(w, http.StatusConflict, "this test turns VLAN filtering on and off, which can drop the LAN for about a minute each time; confirm that first")
+			return
+		}
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
@@ -472,6 +546,25 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	// Lock both device rows in a stable order, then check for any write already running on
+	// either device. Router applies, AP applies and Wi-Fi mappings take the same lock, so a
+	// path test cannot stage its temporary VLAN under another change.
+	lockIDs := []string{plan.Router.DeviceID, plan.AP.DeviceID}
+	sort.Strings(lockIDs)
+	for _, id := range lockIDs {
+		var locked int
+		if err := tx.QueryRow(r.Context(), lockDeviceSQL, id).Scan(&locked); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not start the path test")
+			return
+		}
+		if msg, err := vlanDeviceBusy(r.Context(), tx, id); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not start the path test")
+			return
+		} else if msg != "" {
+			writeError(w, http.StatusConflict, msg)
+			return
+		}
+	}
 	var running int
 	if err := tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM vlan_path_tests WHERE status='running'`).Scan(&running); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the path test")
@@ -578,24 +671,48 @@ func (a *app) listVLANPathTests(w http.ResponseWriter, r *http.Request) {
 // runVLANPathDevices applies the temporary sections, pings across and rolls both devices
 // back. Status is passed/failed; cleanup is verified or timer.
 func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string) {
+	routerStart := time.Now()
 	routerHandle, msg := a.applyVLANPathDevice(ctx, plan.Router, plan.VLANID, userID)
 	if msg != "" {
 		return "failed", msg, ""
 	}
-	routerApplied := time.Now()
 	apHandle, msg := a.applyVLANPathDevice(ctx, plan.AP, plan.VLANID, userID)
 	if msg != "" {
-		routerCleanup := rollbackVLANPathDevice(routerHandle)
-		if !routerCleanup {
-			return "failed", msg + "; the router rollback timer will clean up", "timer"
+		if rollbackVLANPathDevice(routerHandle) {
+			return "failed", msg, "verified"
 		}
-		return "failed", msg, "verified"
+		return "failed", msg + "; the router rollback timer will clean up", "timer"
 	}
-	// Applying is asynchronous on the device: netifd and the Wi-Fi driver can take 20 seconds
-	// or more to rebuild the bridge. Keep pinging until shortly before the router's 60 second
-	// rollback timer ends instead of giving up after two quick attempts.
+	// Both handles exist from here on, so every exit rolls both devices back.
+	rollbackAll := func() string {
+		apOK := rollbackVLANPathDevice(apHandle)
+		routerOK := rollbackVLANPathDevice(routerHandle)
+		if !apOK || !routerOK {
+			return "timer"
+		}
+		if !a.vlanPathClean(context.Background(), plan) {
+			return "timer"
+		}
+		return "verified"
+	}
+	routerExpiry := routerStart.Add(time.Duration(vlanPathRouterRollbackSeconds) * time.Second)
+
+	// The ping window starts after the AP apply, but it must never run past the router's
+	// rollback timer. routerStart is taken before the router apply, so this deadline is
+	// conservative; the margin covers the management check and the explicit rollback. A
+	// slow AP previously let the router revert mid-test, which looked like a VLAN failure.
+	deadline := vlanPathPingDeadline(time.Now(), routerStart)
+	if !time.Now().Add(vlanPathMinimumPingWindow).Before(deadline) {
+		return "failed", "the access point apply took longer than the router's temporary VLAN window; retry when the device is idle", rollbackAll()
+	}
+
+	// The test turns on VLAN filtering. The management check runs after the ping window, once
+	// netifd has settled: a switch that drops VLAN 1 must fail here even when the test VLAN
+	// itself carries traffic.
+	//
+	// Reconnect for each attempt: netifd and the Wi-Fi driver can take 20 seconds or more to
+	// rebuild the bridge.
 	pinged, lastPing := false, ""
-	deadline := routerApplied.Add(vlanPathPingWindow)
 	for first := true; !pinged && ctx.Err() == nil && (first || time.Now().Before(deadline)); first = false {
 		if !first {
 			time.Sleep(vlanPathPingGap)
@@ -618,27 +735,109 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 			lastPing = firstNonEmpty(res.Error, "ping failed") + ": " + truncate(res.Output, 200)
 		}
 	}
-	// Read the evidence while the temporary configuration still exists.
-	evidence := ""
+	if !time.Now().Before(routerExpiry) {
+		// The timer may already have restored the router; never report a switch fault or a
+		// management pass from a test that outlived its window.
+		return "failed", "the router's temporary VLAN window ran out before the test finished; retry when the devices are idle", rollbackAll()
+	}
+	if ctx.Err() != nil {
+		return "failed", "the path test ran out of time before the management check; the device rollback timers will clean up", rollbackAll()
+	}
+	mgmtCtx, mgmtCancel := context.WithDeadline(ctx, routerExpiry)
+	lost, why := a.vlanPathManagementLost(mgmtCtx, plan)
+	mgmtCancel()
+	if lost != "" {
+		message := fmt.Sprintf("the management address of %s stopped answering during the test", lost)
+		if why != "" {
+			message = fmt.Sprintf("the management address of %s could not be checked: %s", lost, why)
+		} else {
+			message += "; " + vlanPathSwitchHint(plan)
+		}
+		return "failed", message, rollbackAll()
+	}
 	if !pinged {
-		evidence = a.vlanPathEvidence(ctx, plan, lastPing)
+		// Read the evidence while the temporary configuration still exists.
+		evidence := a.vlanPathEvidence(ctx, plan, lastPing)
+		return "failed", fmt.Sprintf("no traffic over VLAN %d; %s\n%s", plan.VLANID, vlanPathSwitchHint(plan), evidence), rollbackAll()
 	}
-	apOK := rollbackVLANPathDevice(apHandle)
-	routerOK := rollbackVLANPathDevice(routerHandle)
-	cleanup = "verified"
-	if !apOK || !routerOK {
-		cleanup = "timer"
-	} else if !a.vlanPathClean(context.Background(), plan) {
-		cleanup = "timer"
-	}
-	if !pinged {
-		return "failed", fmt.Sprintf("no traffic over VLAN %d; check the switch ports and run again\n%s", plan.VLANID, evidence), cleanup
-	}
+	cleanup = rollbackAll()
 	detail = fmt.Sprintf("VLAN %d works between %s and %s; the temporary configuration was removed", plan.VLANID, plan.Router.Name, plan.AP.Name)
 	if cleanup == "timer" {
-		detail += "; a device rollback timer will finish the cleanup within 60 seconds"
+		detail += "; a device rollback timer will finish the cleanup within two minutes"
 	}
 	return "passed", detail, cleanup
+}
+
+// vlanPathPingDeadline clamps the ping window so it ends before the router's rollback
+// timer, leaving vlanPathCleanupMargin for the management check and rollback.
+func vlanPathPingDeadline(now, routerStart time.Time) time.Time {
+	deadline := now.Add(vlanPathPingWindow)
+	routerLimit := routerStart.Add(time.Duration(vlanPathRouterRollbackSeconds)*time.Second - vlanPathCleanupMargin)
+	if deadline.After(routerLimit) {
+		return routerLimit
+	}
+	return deadline
+}
+
+// vlanPathSwitchHint names the external setting that most often breaks the test. The
+// switch is never configured by OpenManage, so the failure must say what to set by hand.
+func vlanPathSwitchHint(plan vlanPathPlan) string {
+	return fmt.Sprintf("Check every switch or access point between %s port %s and %s port %s: VLAN %d must be tagged at both ends of the link, and VLAN 1 must stay untagged/PVID. On a switch with Access/Trunk/Hybrid modes use Hybrid, or a trunk that keeps VLAN 1 untagged as its native VLAN; a Trunk mode that tags VLAN 1 cuts management.",
+		plan.Router.Name, plan.Router.Port, plan.AP.Name, plan.AP.Port, plan.VLANID)
+}
+
+// vlanPathManagementLost opens a fresh SSH session to each device after the temporary
+// configuration is live. It returns the device name whose management address stopped
+// answering, plus a reason when the failure was not a network dial (a credential or
+// host-key problem must not be blamed on the switch). Three attempts cover the short gap
+// while netifd rebuilds the bridge; a real VLAN 1 cut stays lost.
+func (a *app) vlanPathManagementLost(ctx context.Context, plan vlanPathPlan) (string, string) {
+	mctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	device, reason := "", ""
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-mctx.Done():
+				return device, reason
+			case <-time.After(2 * time.Second):
+			}
+		}
+		if device, reason = a.vlanPathManagementLostOnce(mctx, plan); device == "" {
+			return "", ""
+		}
+		if mctx.Err() != nil {
+			return device, "the management check ran out of time"
+		}
+	}
+	return device, reason
+}
+
+func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan) (string, string) {
+	for _, d := range []vlanPathDevicePlan{plan.Router, plan.AP} {
+		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+		target, err := a.loadDeviceTarget(cctx, d.DeviceID)
+		if err != nil {
+			cancel()
+			return d.Name, "the device credential could not be loaded"
+		}
+		session, err := openDeviceSession(cctx, target, 8*time.Second)
+		if err != nil {
+			cancel()
+			var dialErr *sshDialError
+			if errors.As(err, &dialErr) {
+				return d.Name, ""
+			}
+			var timeout interface{ Timeout() bool }
+			if errors.As(err, &timeout) && timeout.Timeout() {
+				return d.Name, ""
+			}
+			return d.Name, "SSH authentication or the pinned host key failed"
+		}
+		session.Close()
+		cancel()
+	}
+	return "", ""
 }
 
 type vlanPathHandle struct {
@@ -663,7 +862,7 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 	if _, fail := a.captureSnapshot(ctx, d.DeviceID, userID, false); fail != nil {
 		return closeWith("could not take a baseline snapshot on " + d.Name)
 	}
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
+	res := session.runWrite(opSessionCreate, map[string]int{"timeout": d.RollbackSeconds + changeRollbackSeconds})
 	var rpc struct {
 		ID string `json:"ubus_rpc_session"`
 	}
@@ -705,8 +904,8 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 			return fail("could not stage the temporary configuration on " + d.Name)
 		}
 	}
-	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return fail("the device did not confirm the temporary configuration; its 60 second rollback timer will restore the old configuration if it was applied")
+	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": d.RollbackSeconds}); res.Status != "ok" {
+		return fail("the device did not confirm the temporary configuration; its rollback timer will restore the old configuration if it was applied")
 	}
 	return handle, ""
 }
