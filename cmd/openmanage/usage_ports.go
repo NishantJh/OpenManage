@@ -152,6 +152,17 @@ func deleteUsageIface(ctx context.Context, tx pgx.Tx, deviceID, iface string) er
 	return err
 }
 
+// portClientsAreLocal reports whether the bridge FDB entries on one port belong to devices
+// plugged into that port. An access point's uplink port carries the whole LAN behind the router,
+// so its FDB entries are the router's clients, not clients of the AP. Without a wired uplink port
+// on record there is no safe way to tell the two apart, so an AP reports no port clients at all.
+func portClientsAreLocal(role, port, uplinkPort string) bool {
+	if role != "access_point" {
+		return true
+	}
+	return uplinkPort != "" && port != uplinkPort
+}
+
 // fillPortClients adds the devices behind each wired port, named from the user's label, the Wi-Fi
 // client table or a DHCP lease; unnamed ones show the masked MAC. Hidden devices are left out.
 func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
@@ -159,9 +170,24 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		i   int
 		mac string
 	}
+	roles := map[string]string{}
+	uplinkPorts := map[string]string{}
+	if rows, err := a.db.Query(ctx, `SELECT d.id::text, d.role, COALESCE(ul.local_port, '')
+		FROM devices d LEFT JOIN device_uplinks ul ON ul.device_id=d.id`); err == nil {
+		for rows.Next() {
+			var id, role, uplink string
+			if rows.Scan(&id, &role, &uplink) == nil {
+				roles[id], uplinkPorts[id] = role, uplink
+			}
+		}
+		rows.Close()
+	}
 	var refs []ref
 	for i := range list {
 		if list[i].Kind != "port" {
+			continue
+		}
+		if !portClientsAreLocal(roles[list[i].DeviceID], list[i].Name, uplinkPorts[list[i].DeviceID]) {
 			continue
 		}
 		for _, m := range a.portClients.get(list[i].DeviceID, list[i].Name) {
