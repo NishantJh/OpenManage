@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
-import type { ClientUsage, ClientUsageView, Device, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
 import { wifiLabel } from "./ui";
@@ -53,6 +53,10 @@ function portValue(i:UsageInterface,k:PortKey):string|number{
   case "total":return i.rx_bytes+i.tx_bytes;
  }
  return "";
+}
+
+function deviceValue(c:DeviceUsage,k:ClientKey|"kind"):string|number{
+ return k==="kind"?(c.wifi?"Wi-Fi":"Wired"):clientValue(c,k as ClientKey);
 }
 
 function clientValue(c:ClientUsage,k:ClientKey):string|number{
@@ -143,18 +147,19 @@ function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[]
 
 // Opt-in traffic totals from the devices' interface counters and per-client Wi-Fi byte counters. View only.
 export default function Usage({role,devices}:{role:Role;devices:Device[]}){
- const [hours,setHours]=useState(24),[usage,setUsage]=useState<UsageView|null>(null),[clients,setClients]=useState<ClientUsageView|null>(null);
+ const [hours,setHours]=useState(24),[usage,setUsage]=useState<UsageView|null>(null),[clients,setClients]=useState<ClientUsageView|null>(null),[devUsage,setDevUsage]=useState<DeviceUsageView|null>(null);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [portSort,setPortSort]=useState<SortState<PortKey>>({key:"total",dir:"desc"});
  const [clientSort,setClientSort]=useState<SortState<ClientKey>>({key:"total",dir:"desc"});
+ const [devSort,setDevSort]=useState<SortState<ClientKey|"kind">>({key:"total",dir:"desc"});
  const [view,setView]=useState<"cards"|"table">("cards");
  const isAdmin=role==="admin",canView=role==="admin"||role==="operator";
  async function load(h=hours){
   if(!canView){setLoading(false);return}
   setLoading(true);setError("");
   try{
-   const [u,c]=await Promise.all([apiJSON<UsageView>("/api/usage?hours="+h,"GET",undefined,"Could not load usage"),apiJSON<ClientUsageView>("/api/usage/clients?hours="+h,"GET",undefined,"Could not load client usage")]);
-   setUsage(u);setClients(c);
+   const [u,c,d]=await Promise.all([apiJSON<UsageView>("/api/usage?hours="+h,"GET",undefined,"Could not load usage"),apiJSON<ClientUsageView>("/api/usage/clients?hours="+h,"GET",undefined,"Could not load client usage"),apiJSON<DeviceUsageView>("/api/usage/devices?hours="+h,"GET",undefined,"Could not load device usage")]);
+   setUsage(u);setClients(c);setDevUsage(d);
   }catch(e){setError(e instanceof Error?e.message:"Could not load usage")}
   finally{setLoading(false)}
  }
@@ -182,6 +187,8 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
  const hasWan=list.some(i=>i.kind==="wan"),hasData=list.length>0;
  const portRows=sortRows(list,portSort,portValue,i=>i.device_name+"\u0000"+i.name);
  const clientRows=sortRows(clients?.clients??[],clientSort,clientValue,c=>(c.name||"")+"\u0000"+c.mac_hint);
+ const devRows=sortRows(devUsage?.devices??[],devSort,deviceValue,c=>(c.name||"")+"\u0000"+c.mac_hint);
+ const devSortBy=(k:ClientKey|"kind",n:boolean)=>setDevSort(s=>nextSort(s,k,n));
  const portSortBy=(k:PortKey,n:boolean)=>setPortSort(s=>nextSort(s,k,n));
  const clientSortBy=(k:ClientKey,n:boolean)=>setClientSort(s=>nextSort(s,k,n));
  const deviceMap=new Map(devices.map(d=>[d.id,d]));
@@ -199,7 +206,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
     {isAdmin&&<button className="secondary" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}.{usage?.offload_hardware?" Hardware offload is on, so counters may read low.":""}</p></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}.{usage?.offload_hardware?" Hardware offload is on, so counters may read low.":""}{devUsage?.available&&devUsage.matched_percent!==undefined?" "+Math.round(devUsage.matched_percent)+"% of Internet traffic matched to devices.":""}</p></div>
    <div className="tools" role="group" aria-label="Time range">{ranges.map(r=><button key={r.hours} className={r.hours===hours?"primary":"secondary"} aria-pressed={r.hours===hours} onClick={()=>setHours(r.hours)}>{r.label}</button>)}</div></div>
   {hasWan?<div className="table-card" style={{padding:16}}>
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
@@ -223,7 +230,20 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Top devices (Internet)</h2><p>Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out.</p></div></div>
+  {devUsage&&!devUsage.available?<div className="notice">To see wired devices too, add the nlbwmon package on the main router.</div>
+  :<div className="table-card table-scroll"><table><thead><tr>
+   <SortTh label="Device" k="name" sort={devSort} onSort={devSortBy} numeric={false}/>
+   <SortTh label="IP" k="ip" sort={devSort} onSort={devSortBy} numeric={false}/>
+   <SortTh label="Type" k="kind" sort={devSort} onSort={devSortBy} numeric={false}/>
+   <SortTh label="Downloaded" k="down" sort={devSort} onSort={devSortBy} numeric/>
+   <SortTh label="Uploaded" k="up" sort={devSort} onSort={devSortBy} numeric/>
+   <SortTh label="Total" k="total" sort={devSort} onSort={devSortBy} numeric/>
+  </tr></thead><tbody>
+   {devRows.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td>{c.wifi?"Wi-Fi":"Wired"}</td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
+   {devRows.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
+  </tbody></table></div>}
+  <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period, including traffic inside the home, so numbers can be higher than above. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="name" sort={clientSort} onSort={clientSortBy} numeric={false}/>
    <SortTh label="IP" k="ip" sort={clientSort} onSort={clientSortBy} numeric={false}/>
