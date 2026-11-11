@@ -136,6 +136,17 @@ func (c *portClientCache) get(deviceID, port string) []string {
 	return append([]string(nil), c.data[deviceID][port]...)
 }
 
+// snapshot returns the current per-device, per-port address lists for cross-device ownership.
+func (c *portClientCache) snapshot() map[string]portMACs {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make(map[string]portMACs, len(c.data))
+	for device, ports := range c.data {
+		out[device] = ports
+	}
+	return out
+}
+
 type portClientView struct {
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
@@ -182,7 +193,38 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		}
 		rows.Close()
 	}
+	// A MAC seen on a local port of another enrolled device is behind that device, not plugged
+	// into this port. An AP's local port wins over a router's uplink port so a wired device
+	// attached to an AP is not also reported on the router. Connected Wi-Fi clients are never
+	// wired clients, even though a router learns them on the port that faces their AP.
+	owners := map[string]string{}
+	for device, ports := range a.portClients.snapshot() {
+		for port, macs := range ports {
+			if !portClientsAreLocal(roles[device], port, uplinkPorts[device]) {
+				continue
+			}
+			for _, mac := range macs {
+				if owners[mac] == "" || roles[device] == "access_point" {
+					owners[mac] = device
+				}
+			}
+		}
+	}
+	key, keyErr := encryptionKey()
+	wireless := map[string]bool{}
+	if keyErr == nil {
+		if rows, err := a.db.Query(ctx, `SELECT client_key FROM wifi_client_state WHERE connected`); err == nil {
+			for rows.Next() {
+				var k []byte
+				if rows.Scan(&k) == nil {
+					wireless[string(k)] = true
+				}
+			}
+			rows.Close()
+		}
+	}
 	var refs []ref
+	keyOf := map[string]string{}
 	for i := range list {
 		if list[i].Kind != "port" {
 			continue
@@ -191,6 +233,16 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 			continue
 		}
 		for _, m := range a.portClients.get(list[i].DeviceID, list[i].Name) {
+			if owners[m] != "" && owners[m] != list[i].DeviceID {
+				continue
+			}
+			if keyErr == nil {
+				k := clientKey(key, m)
+				if wireless[string(k)] {
+					continue
+				}
+				keyOf[m] = string(k)
+			}
 			refs = append(refs, ref{i, m})
 		}
 	}
@@ -202,13 +254,10 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		hidden bool
 	}
 	byKey := map[string]known{}
-	keyOf := map[string]string{}
-	if key, err := encryptionKey(); err == nil {
+	if keyErr == nil {
 		var keys [][]byte
 		for _, r := range refs {
-			k := clientKey(key, r.mac)
-			keyOf[r.mac] = string(k)
-			keys = append(keys, k)
+			keys = append(keys, []byte(keyOf[r.mac]))
 		}
 		if rows, err := a.db.Query(ctx, `SELECT client_key, COALESCE(NULLIF(label,''), dhcp_name, ''), hidden FROM wifi_clients WHERE client_key = ANY($1::bytea[])`, keys); err == nil {
 			for rows.Next() {
