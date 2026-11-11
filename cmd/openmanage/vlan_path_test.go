@@ -44,7 +44,7 @@ func TestBuildVLANPathPreview(t *testing.T) {
 	}
 	// Only temporary sections are added.
 	for _, change := range append(append([]configChange{}, test.RouterChanges...), test.APChanges...) {
-		if !strings.HasPrefix(change.Path, "network.omvtest") && !strings.HasPrefix(change.Path, "firewall.omvtest_zone") {
+		if change.Path != "network.lan.device" && !strings.HasPrefix(change.Path, "network.omvtest") && !strings.HasPrefix(change.Path, "firewall.omvtest_zone") {
 			t.Fatalf("unexpected change %#v", change)
 		}
 	}
@@ -96,6 +96,7 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 			}
 			cfg[k] = v
 		}
+		cfg["network.lan.device"] = "br-lan" // no VLANs yet: the address is on the bare bridge
 		for _, sec := range uciSections(devices[i].Cfg, "network", "bridge-vlan") {
 			for k := range cfg {
 				if strings.HasPrefix(k, "network."+sec) {
@@ -126,12 +127,21 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 		t.Fatalf("ap vlan1 %#v", c)
 	}
 	for _, change := range append(append([]configChange{}, test.RouterChanges...), test.APChanges...) {
-		if strings.HasPrefix(change.Path, "network.lan") {
+		if strings.HasPrefix(change.Path, "network.lan") && change.Path != "network.lan.device" {
 			t.Fatalf("touched lan: %#v", change)
 		}
-		if !strings.HasPrefix(change.Path, "network.omvtest") && !strings.HasPrefix(change.Path, "firewall.omvtest_zone") {
+		if change.Path != "network.lan.device" && !strings.HasPrefix(change.Path, "network.omvtest") && !strings.HasPrefix(change.Path, "firewall.omvtest_zone") {
 			t.Fatalf("unexpected change %#v", change)
 		}
+	}
+	// Filtering turning on moves the address to <bridge>.1, and only then.
+	for name, changes := range map[string][]configChange{"router": test.RouterChanges, "ap": test.APChanges} {
+		if c, ok := planChange(changes, "network.lan.device"); !ok || c.Old != "br-lan" || c.New != "br-lan.1" {
+			t.Fatalf("%s lan device not moved: %#v", name, c)
+		}
+	}
+	if len(plan.Router.MoveIfaces) != 1 || plan.Router.MoveIfaces[0] != "lan" {
+		t.Fatalf("move list %#v", plan.Router.MoveIfaces)
 	}
 	// A device that already has a complete VLAN 1 gets no extra section.
 	_, plan, _ = buildVLANPathPreview(vlanPlanTestInputs(), 20, "", time.Now())

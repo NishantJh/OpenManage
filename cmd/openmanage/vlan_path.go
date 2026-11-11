@@ -95,8 +95,11 @@ type vlanPathDevicePlan struct {
 	// then adds it untagged/PVID on every bridge port, in the same rolled-back apply.
 	VLAN1Ports string
 	// TogglesFiltering is set when the device has no VLANs yet, so the test switches VLAN
-	// filtering on (and off again on rollback), which briefly rebuilds the whole bridge.
+	// filtering on (and off again on rollback) and moves the bare-bridge address to <bridge>.1.
 	TogglesFiltering bool
+	// MoveIfaces are the interfaces on the bare bridge. With filtering turned on they move
+	// to <bridge>.1 for the test, or the device's own address stops answering.
+	MoveIfaces []string
 	// RollbackSeconds is how long the device keeps the temporary configuration before it
 	// restores the old one by itself if OpenManage stops.
 	RollbackSeconds int
@@ -156,7 +159,7 @@ type vlanPathRequest struct {
 
 // vlanPathRunRequest is the optional body of the run call. A device with no bridge-vlan
 // sections has VLAN filtering off; the test turns it on and later off again, and each switch
-// rebuilds the LAN bridge for about a minute. The run is refused without this opt-in.
+// moves the address to <bridge>.1 for a few seconds each way. The run is refused without this opt-in.
 type vlanPathRunRequest struct {
 	AcceptLANDrop bool `json:"accept_lan_drop"`
 }
@@ -303,12 +306,18 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	}
 	plan.Router.TogglesFiltering = !router.Net.HasVLANS
 	plan.AP.TogglesFiltering = !ap.Net.HasVLANS
+	if plan.Router.TogglesFiltering {
+		plan.Router.MoveIfaces = bareBridgeInterfaces(router.Cfg, plan.Router.Bridge)
+	}
+	if plan.AP.TogglesFiltering {
+		plan.AP.MoveIfaces = bareBridgeInterfaces(ap.Cfg, plan.AP.Bridge)
+	}
 	for _, d := range []struct {
 		id, name string
 		on       bool
 	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
 		if d.on {
-			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and again off at rollback; each switch rebuilds its LAN bridge, so every device behind it can lose network for about a minute. Run it only when that is acceptable.")
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
 		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
@@ -406,6 +415,11 @@ func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configCh
 	addSection(after, "network", d.Section, "bridge-vlan", map[string]string{
 		"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t",
 	})
+	if d.TogglesFiltering {
+		for _, sec := range d.MoveIfaces {
+			after["network."+sec+".device"] = d.Bridge + ".1"
+		}
+	}
 	addSection(after, "network", vlanPathIface, "interface", map[string]string{
 		"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
 		"ipaddr": d.IP, "netmask": vlanPathNetmask,
@@ -535,7 +549,7 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 			_ = json.Unmarshal(raw, &in)
 		}
 		if !in.AcceptLANDrop {
-			writeError(w, http.StatusConflict, "this test turns VLAN filtering on and off, which can drop the LAN for about a minute each time; confirm that first")
+			writeError(w, http.StatusConflict, "this test turns VLAN filtering on and off, and moves the device address to <bridge>.1; the address does not answer for a few seconds each time. Confirm that first")
 			return
 		}
 	}
@@ -751,7 +765,11 @@ func (a *app) runVLANPathDevices(ctx context.Context, plan vlanPathPlan, userID 
 		if why != "" {
 			message = fmt.Sprintf("the management address of %s could not be checked: %s", lost, why)
 		} else {
-			message += "; " + vlanPathSwitchHint(plan)
+			if plan.Router.TogglesFiltering || plan.AP.TogglesFiltering {
+				message += "; the test moved the device address to the VLAN 1 interface, so check that first (a rollback restores it), then " + vlanPathSwitchHint(plan)
+			} else {
+				message += "; " + vlanPathSwitchHint(plan)
+			}
 		}
 		return "failed", message, rollbackAll()
 	}
@@ -891,6 +909,14 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 		// so management stays untagged when filtering turns on. The rollback removes it.
 		staged = append(staged, stagedSection{"network", "bridge-vlan", vlanPathVLAN1Section,
 			map[string]any{"device": d.Bridge, "vlan": "1", "ports": uciTokens(d.VLAN1Ports)}})
+	}
+	if d.TogglesFiltering {
+		for _, sec := range d.MoveIfaces {
+			if res = session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpc.ID, "config": "network",
+				"section": sec, "values": map[string]any{"device": d.Bridge + ".1"}}); res.Status != "ok" {
+				return fail("could not stage the temporary configuration on " + d.Name)
+			}
+		}
 	}
 	for _, section := range append(staged, []stagedSection{
 		{"network", "bridge-vlan", d.Section, map[string]any{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
