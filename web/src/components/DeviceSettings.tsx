@@ -6,6 +6,7 @@ import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSch
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
+import { RefreshButton, useAutoClear } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 
@@ -62,6 +63,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
+ useAutoClear(message?.tone==="notice",()=>setMessage(null));
  const [typedName,setTypedName]=useState(""),[addressChange,setAddressChange]=useState(false),[managementChange,setManagementChange]=useState(false);
  const enrolled=useMemo(()=>devices.filter(d=>d.has_key),[devices]);
 
@@ -196,7 +198,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  }
 
  return <div className="device-settings">
-  <div className="settings-toolbar"><div><h2>Device settings</h2><p>Change this device's settings here. You see a preview first, and anything that goes wrong is undone automatically within a minute.</p></div><div className="tools">{!deviceId&&<label>Device<select aria-label="Settings device" className="secondary" value={deviceId} onChange={e=>selectDevice(e.target.value)}><option value="">Select an enrolled device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}</select></label>}<span className="read-only-tag"><ShieldCheck size={14}/> {role==="admin"?"Changes are protected by automatic undo":"View only"}</span><button className="secondary" onClick={()=>void refreshSettings()} disabled={!deviceId||loadingSettings||busy}><RefreshCw size={15}/> Reload</button></div></div>
+  <div className="settings-toolbar"><div><h2>Device settings</h2><p>Change this device's settings here. You see a preview first, and anything that goes wrong is undone automatically within a minute.</p></div><div className="tools">{!deviceId&&<label>Device<select aria-label="Settings device" className="secondary" value={deviceId} onChange={e=>selectDevice(e.target.value)}><option value="">Select an enrolled device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}</select></label>}<span className="read-only-tag"><ShieldCheck size={14}/> {role==="admin"?"Changes are protected by automatic undo":"View only"}</span><RefreshButton onRefresh={()=>{setMessage(null);return refreshSettings()}} label="Reload" disabled={!deviceId||loadingSettings||busy} /></div></div>
  {!enrolled.length&&<div className="notice">Enroll a device before viewing its settings.</div>}
   {error&&<div className="error">{error}<button className="secondary" onClick={()=>selectDevice(deviceId)}>Retry</button></div>}
    {deviceId&&!error&&loadingSettings&&<div className="health-loading"><RefreshCw size={16}/> Reading device settings…</div>}

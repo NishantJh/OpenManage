@@ -30,15 +30,23 @@
 .ui-card{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card)}
 .ui-card-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 0}
 .ui-card-title{flex:1;min-width:0}
-.ui-card-title h2{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:700;color:var(--text)}
+.ui-card-title h2{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-h3);font-weight:var(--fw-bold);color:var(--text)}
 .ui-card-title p{margin:3px 0 0;color:var(--muted);font-size:var(--fs-small)}
 .ui-card-action{flex:none}
 .ui-card-body{padding:14px 20px 20px}
 .ui-card-body>p{margin:0 0 12px;color:var(--muted);font-size:var(--fs-small);line-height:1.55}
 
+/* Layout primitives: the container owns the gap/inset; children never add their own margins. */
+.ui-stack{display:flex;flex-direction:column;gap:var(--stack-gap)}
+.ui-stack>*{margin-block:0}
+.ui-cluster{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+.ui-cluster>*{margin:0}
+.ui-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--grid-gap)}
+.ui-card-body>.ui-stack,.ui-card-body>.ui-grid,.ui-card-body>.ui-cluster{margin:0}
+
 .ui-page-head{display:flex;align-items:flex-end;gap:14px;margin:4px 0 24px}
 .ui-page-title{flex:1;min-width:0}
-.ui-page-title h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.5px;color:var(--text)}
+.ui-page-title h1{margin:0;font-size:var(--fs-h1);font-weight:var(--fw-bold);letter-spacing:-.5px;line-height:var(--lh-tight);color:var(--text)}
 .ui-page-title p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small)}
 .ui-page-actions{display:flex;gap:10px;flex-wrap:wrap}
 

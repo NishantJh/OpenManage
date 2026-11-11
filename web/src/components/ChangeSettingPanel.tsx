@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Eye, ShieldCheck } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { ConfigChangeRecord, Device, WritableSetting } from "../types";
+import { useAutoClear } from "./ui";
 
 const statusTone:Record<ConfigChangeRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const statusText:Record<ConfigChangeRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};
@@ -12,6 +13,7 @@ const statusText:Record<ConfigChangeRecord["status"],string>={previewed:"PREVIEW
 export default function ChangeSettingPanel({device,onChanged}:{device:Device;onChanged:()=>void}){
  const [settings,setSettings]=useState<WritableSetting[]>([]),[setting,setSetting]=useState(""),[value,setValue]=useState("");
  const [preview,setPreview]=useState<ConfigChangeRecord|null>(null),[history,setHistory]=useState<ConfigChangeRecord[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
+ useAutoClear(message?.tone==="notice",()=>setMessage(null));
  async function loadHistory(){try{const r=await apiFetch("/api/devices/"+device.id+"/config-changes");if(r.ok)setHistory(await r.json())}catch{/* history is optional */}}
  useEffect(()=>{void (async()=>{try{const data=await apiJSON<WritableSetting[]>("/api/config-settings","GET",undefined,"Could not load settings");setSettings(data);if(data[0])setSetting(data[0].key)}catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not load settings"})}})();void loadHistory()},[device.id]);
  async function doPreview(e:FormEvent){e.preventDefault();setBusy(true);setMessage(null);setPreview(null);try{setPreview(await apiJSON<ConfigChangeRecord>("/api/devices/"+device.id+"/config-changes","POST",{setting,value},"Could not preview the change"));void loadHistory()}catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not preview the change"})}finally{setBusy(false)}}

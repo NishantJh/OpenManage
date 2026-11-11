@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
+import { RefreshButton } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],
@@ -149,7 +150,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
 
   if(!canRead)return null;
   return <section className="firmware-rollouts">
-    <div className="section-head"><div><h2>Update several devices</h2><p>Update one device first. If it works, update the rest in small groups. Nothing starts until you say so.</p></div><div className="tools">{canAdmin&&<button className="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close":"New update plan"}</button>}<button className="secondary" disabled={loading||busy} onClick={()=>void refresh()}>Refresh</button></div></div>
+    <div className="section-head"><div><h2>Update several devices</h2><p>Update one device first. If it works, update the rest in small groups. Nothing starts until you say so.</p></div><div className="tools">{canAdmin&&<button className="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close":"New update plan"}</button>}<RefreshButton onRefresh={()=>refresh()} disabled={loading||busy} /></div></div>
     {error&&<div className="error backup-message">{error}</div>}
     {notice&&<div className="notice backup-message">{notice}</div>}
     {showCreate&&canAdmin&&<div className="table-card rollout-create">

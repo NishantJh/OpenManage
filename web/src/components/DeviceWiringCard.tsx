@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Cable, Check, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device } from "../types";
-import { Button, Card } from "./ui";
+import { Button, Card, useAutoClear } from "./ui";
 
 type Wiring={port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;local_port:string};
 
@@ -12,6 +12,7 @@ type Wiring={port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:
 export default function DeviceWiringCard({device,onSaved}:{device:Device;onSaved?:()=>void}){
  const [wiring,setWiring]=useState<Wiring>({port_count:0,uplink_kind:"auto",uplink_name:"",uplink_port:"",local_port:""});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
+ useAutoClear(Boolean(message),()=>setMessage(""));
  useEffect(()=>{
   let live=true;
   setLoading(true);setError("");

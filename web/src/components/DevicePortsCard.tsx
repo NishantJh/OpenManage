@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
-import { Button, Card, EmptyState } from "./ui";
+import { Button, Card, EmptyState, useAutoClear } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
@@ -18,6 +18,7 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useAutoClear(Boolean(notice), () => setNotice(""));
   const canEdit = role === "admin";
 
   useEffect(() => {

@@ -40,10 +40,27 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --fs-h1: 26px;
+  --fs-h2: 18px;
+  --fs-h3: 16px;
+  --fs-h4: 14px;
+  --fs-micro: 11px;
+  --lh-tight: 1.25;
+  --lh-body: 1.55;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
   --elev-1: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px -8px rgba(16, 24, 40, 0.08);
   --elev-2: 0 20px 48px -12px rgba(16, 24, 40, 0.22);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
   --focus-outline: 2px solid var(--accent);
+  /* Layout contract: containers own their content inset and vertical rhythm. */
+  --card-pad-x: 18px;
+  --card-pad-y: 14px;
+  --stack-gap: 16px;
+  --grid-gap: 16px;
+  --gutter: 14px;
   color-scheme: light;
 
   /* Design tokens: the v2 light palette. The dark palette is in the block below. */
@@ -907,9 +924,10 @@ nav a.active svg { color: var(--accent); }
 }
 .heading h1 {
   font-family: var(--font-head);
-  font-size: 26px;
+  font-size: var(--fs-h1);
   letter-spacing: -0.6px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
   margin: 0 0 4px;
   color: var(--text);
 }
@@ -918,9 +936,10 @@ nav a.active svg { color: var(--accent); }
 .section-head { align-items: flex-start; gap: 16px; }
 .section-head h2 {
   font-family: var(--font-head);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
   letter-spacing: -0.3px;
+  line-height: var(--lh-tight);
   color: var(--text);
 }
 .section-head h3 { font-family: var(--font-head); font-weight: 600; color: var(--text); }
@@ -969,6 +988,26 @@ nav a.active svg { color: var(--accent); }
 .plan-details-chevron { color: var(--faint); transition: transform var(--ease), color var(--ease); flex: none; }
 .plan-details > summary:hover .plan-details-chevron { color: var(--text-soft); }
 .plan-details[open] > summary { border-bottom-color: var(--line); }
+
+/* Disclosures everywhere: hide the raw browser marker and draw one consistent chevron, except
+   for summaries that already show their own icon or marker. */
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details > summary::before {
+  content: ""; display: inline-block; flex: none;
+  width: 0; height: 0; margin-right: 7px;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  vertical-align: middle;
+  transition: transform var(--ease);
+}
+details[open] > summary::before { transform: rotate(90deg); }
+.plan-details > summary::before,
+.ui-disclosure > summary::before,
+.ipam-menu > summary::before,
+.settings-more > summary::before,
+.table-card > summary::before { content: none; }
 .plan-details[open] .plan-details-chevron { transform: rotate(180deg); color: var(--accent); }
 @media (max-width: 720px) { .plan-details-copy { display: none; } }
 
@@ -1130,7 +1169,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 10px 14px;
   font-size: var(--fs-small);
   line-height: 1.5;
-  margin: 12px 14px;
+  margin: 12px var(--gutter, 14px);
   width: fit-content;
   max-width: min(100%, 72ch);
   overflow-wrap: anywhere;
@@ -1210,7 +1249,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tile-bad { background: var(--bad-soft); color: var(--bad-ink); }
 .tile-acc { background: var(--accent-soft); color: var(--accent); }
 .home-card { padding: 20px; }
-.home-card h3 { font-family: var(--font-head); font-size: 16px; color: var(--text); }
+.home-card h3 { font-family: var(--font-head); font-size: var(--fs-h3); color: var(--text); }
 .home-row { padding: 12px 0; }
 .home-row + .home-row { border-top: 1px solid var(--line-soft); }
 .home-grow b { color: var(--text); }

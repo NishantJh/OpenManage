@@ -332,7 +332,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 /* Device page */
 .device-back{display:inline-flex;align-items:center;gap:6px;color:var(--gray-100);font-size:var(--fs-small);margin-bottom:14px}.device-back:hover{color:var(--gray-143)}
 .device-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
-.device-head h1{font:600 clamp(22px,2.2vw,28px) var(--font);margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.device-head h1{font-family:var(--font-head);font-size:var(--fs-h1);font-weight:var(--fw-semibold);line-height:var(--lh-tight);margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .device-head p{margin:0;color:var(--gray-100);font-size:var(--fs-body)}
 .device-actions{display:flex;gap:10px;flex-wrap:wrap}
 .device-page .section-tabs a{display:inline-flex;align-items:center;gap:8px}
@@ -493,15 +493,15 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-bay-head>span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .usage-bay-badge{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 .usage-bay-badge b{color:var(--text-2);font-weight:600}
-.usage-ports{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.usage-ports{display:flex;gap:8px;flex-wrap:nowrap;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:thin}
 .usage-port-rows{display:grid;gap:8px}
-.usage-port{position:relative;width:78px;min-height:96px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
+.usage-port{position:relative;flex:1 1 0;width:auto;min-width:54px;max-width:112px;min-height:96px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
 .usage-port.wan{border-color:rgba(34,211,238,.35)}
 .usage-port.wifi{border-color:rgba(167,139,250,.35)}
 .usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .usage-port.idle{opacity:.72}
-.usage-port small{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.04em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.usage-port em{display:block;font-style:normal;font-size:10px;color:var(--text-2);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.usage-port small{display:block;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage-port em{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--text);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 .usage-port.no-label em{margin-top:6px}
 .usage-port.unknown em{color:var(--faint)}
 .usage-port-no{position:absolute;top:5px;left:6px;min-width:13px;height:13px;padding:0 3px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);font-size:8.5px;font-weight:600;line-height:11px;color:var(--muted)}
@@ -615,7 +615,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 [data-theme="dark"] .usage-port.uplink{border-color:rgba(45,212,191,.5);background:linear-gradient(180deg,#13322b,#0d231f)}
 [data-theme="dark"] .usage-port.idle{opacity:.82}
 [data-theme="dark"] .usage-port.unknown{background:#0f1a28;border-color:#334862}
-.usage-port.wifi{width:98px}
+.usage-port.wifi{max-width:132px}
 .applied-fix{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:9px 12px;border:1px solid var(--primary-a0160);border-radius:9px;background:var(--primary-soft);color:var(--text-2);font-size:11px}
 .applied-fix b{color:var(--text)}
 .applied-fix small{color:var(--muted)}
@@ -641,7 +641,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
    their own colours. */
 .notice{background:var(--primary-a0160);border-color:var(--primary-a0250);color:var(--text-2)}
 /* Page-level banners size to their message rather than stretching across the page. */
-.content > .notice,.content > .error,.content > .warning{margin:0 0 16px}
+.content > .notice,.content > .error,.content > .warning{margin-block:0 16px;margin-inline:0}
 /* Inline actions read as quiet buttons and sit at the end of the banner. */
 .notice > button:not(.primary):not(.secondary),
 .error > button:not(.primary):not(.secondary),
@@ -651,6 +651,24 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .warning > button:not(.primary):not(.secondary):hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
 :root:not([data-theme="dark"]) .notice{background:rgba(59,91,253,.12);border-color:rgba(59,91,253,.32);color:#25324a}
 [data-theme="dark"] .notice{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.36);color:#d7e2ee}
+
+/* Layout contract: a container owns its content inset via --gutter (see theme.css tokens), so
+   banners and disclosures derive their inset from the parent instead of setting their own. */
+.table-card, .ui-card{--gutter:var(--card-pad-x)}
+.ui-card-body, .modal{--gutter:0}
+.table-card > details{border-top:1px solid var(--line-soft)}
+.table-card > .table-meta + details{border-top:0}
+.table-card > details > summary{display:flex;align-items:center;gap:9px;padding:12px var(--gutter,var(--card-pad-x));margin:0;list-style:none;cursor:pointer;color:var(--text-soft);font-size:var(--fs-small);font-weight:600;transition:background var(--ease),color var(--ease)}
+.table-card > details > summary::-webkit-details-marker{display:none}
+.table-card > details > summary::before{content:"";flex:none;width:0;height:0;border-left:5px solid var(--muted);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform var(--ease)}
+.table-card > details[open] > summary::before{transform:rotate(90deg)}
+.table-card > details > summary:hover{background:var(--surface-2);color:var(--text)}
+.table-card > details > summary:focus-visible{outline:2px solid var(--accent-line);outline-offset:-2px}
+.table-card > details .notice, .table-card > details .error{margin-inline:var(--gutter,var(--card-pad-x))}
+.best-practice .notice > details, .best-practice .error > details{flex:1 1 100%;min-width:0;margin:2px 0 0}
+.best-practice .notice details > summary, .best-practice .error details > summary{cursor:pointer;color:var(--text-soft);font-size:var(--fs-label);font-weight:600}
+.best-practice .notice details > small, .best-practice .error details > small{display:block;margin-top:4px}
+.best-practice .applied-fix{margin-inline:var(--gutter,var(--card-pad-x))}
 
 /* Network topology graph */
 .topo-wrap{margin:6px 0 2px;overflow-x:auto}
