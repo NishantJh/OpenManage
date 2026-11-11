@@ -124,16 +124,17 @@ Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
 
 ## 6. Bandwidth and flow tracking (Section 13)
 
-Design: [docs/bandwidth-design.md](docs/bandwidth-design.md). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. 30-day hourly rollups, off by default, view-only.
+Design: [docs/bandwidth-design.md](docs/bandwidth-design.md); B2/B3 build plan: [docs/bandwidth-b2-b3.md](docs/bandwidth-b2-b3.md). Per AP/radio from interface counters; per Wi-Fi client from the client poll; per device via opt-in `nlbwmon`; flows from the connection table. 30-day hourly rollups, off by default, view-only.
 
-Done: B0 probe on the main router (25.12.6): read WAN from the physical port, not pppoe-wan; nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet). IPs shown next to devices on the Usage page (latest router leases/neighbours, in memory). Both Usage tables sort by any column, including down, up and total (#351).
+Done: B0 probe on the main router (25.12.6): WAN must be read from the physical port, not pppoe-wan (finding only; code change is B2a); nlbwmon sees offloaded traffic. B1a interface counters, B1b per-client bytes, B1c Usage page; DSA CPU port (eth0) hidden, devices behind each wired port listed (bridge forwarding table, in memory; not run on a real AP yet). IPs shown next to devices on the Usage page (latest router leases/neighbours, in memory). Both Usage tables sort by any column, including down, up and total (#351).
 
 Open:
 
 - [ ] B0 on the 24.10 lab image (design exit criterion; still pending).
 - [ ] B1b real-AP check (hostapd `bytes`).
-- [ ] B2 nlbwmon: opt-in per-device totals, incl. wired.
-- [ ] B3 conntrack flows (admin, view-only).
+- [ ] B2a WAN total from the physical port (code still reads pppoe-wan).
+- [ ] B2b nlbwmon per-device totals incl. wired (backend); B2c Usage page section.
+- [ ] B3a live connections (admin, view-only, nothing stored); B3b UI card.
 
 ## 6b. UI redesign
 

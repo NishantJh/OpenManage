@@ -1,6 +1,6 @@
 # Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Status: B1a-B1c are built; B2 and B3 remain. B0 still needs the 24.10 lab run. Design notes below cover the remaining phases.
+Pillar 6, plan Section 13. Status: B1a-B1c are built; B2 and B3 remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](bandwidth-b2-b3.md); where it differs from the notes below, it wins.
 
 ## Goal
 
@@ -35,7 +35,7 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 ## Privacy and access
 
 - Per-device totals: operator and above. Destinations and flows: admin only, audited on view.
-- MACs hashed and masked as elsewhere; no DNS names or URLs stored; flows keep destination IP and port only, 7 days.
+- MACs hashed and masked as elsewhere; no DNS names or URLs stored; flows are read live and never stored (changed 2026-11-11, see the build plan).
 - Export and deletion: "delete usage data" button for admins (audited).
 
 ## UI (Usage page, new)
@@ -52,8 +52,8 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 - **B1c UI pass (built 2026-11-10):** the by-port view is device cards with a boxed port faceplate (live LED, clients and totals) and a table toggle. Wi-Fi interfaces use the SSID and band from the device's wireless status (`HomeWiFi · 5 GHz`) instead of `phy0-ap0`. A per-device Wiring card stores an optional physical port count (0 = auto, readable ports only) and the uplink target (auto/router/switch with an optional switch name and port), so APs behind a switch are not mislabelled as router uplinks. Names in Top Wi-Fi devices link to `/floor-plan?device=<hashed client ID>`: that device's dot turns orange, and a device that is not on the plan gets an explanatory note instead of silence. Access-point names stay plain text.
 - **B1c port tiles (built 2026-11-10):** an Ethernet port is a tile with the `EthernetPort` icon and its port number (`lan2` -> `2`), so the name line can carry the note. An AP's uplink is not a second tile: the readable row for the uplink port (or its bridge) is labelled `UPLINK` and shows the far end, and a stand-in tile appears only when no row represents it. The device page shows the same bay and lets an administrator click an Ethernet port to edit its note in place; notes are `device_port_labels`, the value already shown under Network -> Devices and ports and used by Usage, so the two pages stay in sync. Only role labels (`WAN`, `UPLINK`) and the SSID are printed; plain Ethernet tiles rely on the icon, the port number and the note. Bridge and virtual interfaces are never drawn as physical ports. Saving wiring on the device page refetches its port card, and the Usage query reads `device_port_labels` directly, so a note saved on either page appears on the other without a second source of truth.
 - **B1 (whole):** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
-- **B2:** nlbwmon opt-in install, per-device totals incl. wired, attributed share.
-- **B3:** conntrack flows (admin). View-only; no alerts.
+- **B2:** WAN total from the physical port (found but not yet built), nlbwmon per-device totals incl. wired, matched share. Slices B2a-B2d in the build plan.
+- **B3:** live connections from the connection table (admin, view-only, nothing stored, no alerts). Slices B3a-B3b.
 
 ## B0 measurement
 
