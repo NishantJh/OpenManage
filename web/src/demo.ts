@@ -90,6 +90,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(m&&method==="GET")return [200,[]];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
  if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
+ if(/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p)&&method==="GET")return [200,{keys:[],max_lifetime:"6h"}];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
  if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
