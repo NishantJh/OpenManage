@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"sort"
@@ -93,6 +94,9 @@ type vlanPathDevicePlan struct {
 	// VLAN1Ports is set when the device has no VLAN 1 yet (a fresh DSA bridge). The test
 	// then adds it untagged/PVID on every bridge port, in the same rolled-back apply.
 	VLAN1Ports string
+	// TogglesFiltering is set when the device has no VLANs yet, so the test switches VLAN
+	// filtering on (and off again on rollback), which briefly rebuilds the whole bridge.
+	TogglesFiltering bool
 	// RollbackSeconds is how long the device keeps the temporary configuration before it
 	// restores the old one by itself if OpenManage stops.
 	RollbackSeconds int
@@ -148,6 +152,13 @@ func uciPackageDigest(cfg uciConfig, pkg string) string {
 type vlanPathRequest struct {
 	VLANID *int   `json:"vlan_id"`
 	APID   string `json:"ap_device_id,omitempty"`
+}
+
+// vlanPathRunRequest is the optional body of the run call. A device with no bridge-vlan
+// sections has VLAN filtering off; the test turns it on and later off again, and each switch
+// rebuilds the LAN bridge for about a minute. The run is refused without this opt-in.
+type vlanPathRunRequest struct {
+	AcceptLANDrop bool `json:"accept_lan_drop"`
 }
 
 // buildVLANPathPreview reads the live inputs and prepares the temporary changes. The
@@ -251,11 +262,11 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
 		}
 	}
-	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net)
+	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net, router.Obs)
 	if !routerOK {
 		add("blocker", "router_vlan1", router.ID, router.Name, "VLAN 1 is incomplete on the router; finish the plan first.")
 	}
-	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net)
+	apVLAN1, apOK := vlanPathVLAN1(ap.Cfg, ap.Net, ap.Obs)
 	if !apOK {
 		add("blocker", "ap_vlan1", ap.ID, ap.Name, "VLAN 1 is incomplete on this access point; finish the plan first.")
 	}
@@ -290,6 +301,16 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		IP: vlanPathAPIP, Section: apSection, VLAN1Ports: apVLAN1, Digest: uciPackageDigest(ap.Cfg, "network"),
 		RollbackSeconds: vlanPathAPRollbackSeconds,
 	}
+	plan.Router.TogglesFiltering = !router.Net.HasVLANS
+	plan.AP.TogglesFiltering = !ap.Net.HasVLANS
+	for _, d := range []struct {
+		id, name string
+		on       bool
+	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
+		if d.on {
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and again off at rollback; each switch rebuilds its LAN bridge, so every device behind it can lose network for about a minute. Run it only when that is acceptable.")
+		}
+	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
 	plan.AP.Changes = tempVLANChanges(ap.Cfg, plan.AP, vlanID)
 	t.RouterChanges, t.APChanges = plan.Router.Changes, plan.AP.Changes
@@ -309,34 +330,62 @@ func vlan1Ready(cfg uciConfig, netInfo networkConfigInfo) bool {
 	return checkManagementVLAN(netInfo) == ""
 }
 
-// vlanPathVLAN1 returns the VLAN 1 port list the test must add on a bridge that has no
-// VLAN 1 yet (a fresh DSA bridge has no bridge-vlan sections). It is empty when VLAN 1 is
-// already complete. ok is false when VLAN 1 exists but is incomplete or the result would
-// not be complete: the test never edits an existing section, it only adds one.
-func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo) (ports string, ok bool) {
-	if vlan1Ready(cfg, netInfo) {
-		return "", true
+// vlanPathLiveMembers lists the kernel's members of the bridge (wired ports, Wi-Fi
+// interfaces) that the config does not name. Turning on VLAN filtering strips untagged
+// traffic from any member without VLAN 1, so each of them must be in the VLAN 1 section.
+func vlanPathLiveMembers(netInfo networkConfigInfo, obs vlanObservation) []string {
+	var out []string
+	for name, bridge := range obs.MemberBridge {
+		if bridge == netInfo.Bridge && name != netInfo.Bridge && !strings.Contains(name, ".") {
+			out = append(out, name)
+		}
 	}
+	return uniqueSorted(out)
+}
+
+// vlanPathVLAN1 returns the VLAN 1 port list the test must add so that every bridge member,
+// configured or live, stays untagged/PVID once filtering is on. It is empty when VLAN 1
+// already covers them all. ok is false when VLAN 1 exists but is incomplete: the test never
+// edits an existing section, it only adds one.
+func vlanPathVLAN1(cfg uciConfig, netInfo networkConfigInfo, obs vlanObservation) (ports string, ok bool) {
 	if netInfo.Bridge == "" || len(netInfo.BridgePorts) == 0 {
 		return "", false
 	}
-	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
-		if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
-			return "", false
+	ready := vlan1Ready(cfg, netInfo)
+	if !ready {
+		for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+			if cfg["network."+sec+".vlan"] == "1" && cfg["network."+sec+".device"] == netInfo.Bridge {
+				return "", false
+			}
 		}
 	}
-	tokens := make([]string, 0, len(netInfo.BridgePorts))
-	for _, port := range uniqueSorted(netInfo.BridgePorts) {
-		tokens = append(tokens, port+":u*")
+	covered := map[string]bool{}
+	if ready {
+		for _, v := range netInfo.VLANs {
+			if v.ID == 1 && vlanOnBridge(v, netInfo.Bridge) {
+				for _, p := range v.Ports {
+					if !p.Tagged && p.PVID {
+						covered[p.Port] = true
+					}
+				}
+			}
+		}
+	}
+	want := uniqueSorted(append(append([]string(nil), netInfo.BridgePorts...), vlanPathLiveMembers(netInfo, obs)...))
+	tokens := make([]string, 0, len(want))
+	for _, port := range want {
+		if !covered[port] {
+			tokens = append(tokens, port+":u*")
+		}
+	}
+	if len(tokens) == 0 {
+		return "", true
 	}
 	ports = strings.Join(tokens, "\n")
 	after := cloneUCI(cfg)
 	addSection(after, "network", vlanPathVLAN1Section, "bridge-vlan", map[string]string{
 		"device": netInfo.Bridge, "vlan": "1", "ports": ports,
 	})
-	if !vlan1Ready(after, parseNetworkConfig(after)) {
-		return "", false
-	}
 	return ports, true
 }
 
@@ -479,6 +528,16 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 	if plan.Router.Digest != stored.routerDigest || plan.AP.Digest != stored.apDigest {
 		writeError(w, http.StatusConflict, "a device config changed since the preview; preview again")
 		return
+	}
+	if plan.Router.TogglesFiltering || plan.AP.TogglesFiltering {
+		var in vlanPathRunRequest
+		if raw, err := io.ReadAll(io.LimitReader(r.Body, vlanPathBodyLimit)); err == nil && len(raw) > 0 {
+			_ = json.Unmarshal(raw, &in)
+		}
+		if !in.AcceptLANDrop {
+			writeError(w, http.StatusConflict, "this test turns VLAN filtering on and off, which can drop the LAN for about a minute each time; confirm that first")
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
