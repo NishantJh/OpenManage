@@ -875,7 +875,7 @@ nav a.active svg { color: var(--accent); }
   position: sticky;
   top: 0;
   z-index: 30;
-  background: var(--bg-a0780);
+  background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -1122,11 +1122,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .role-tag { background: var(--accent-soft); color: var(--accent); }
 
 .notice, .error, .warning {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   border-radius: 10px;
-  padding: 11px 14px;
+  padding: 10px 14px;
   font-size: var(--fs-small);
   line-height: 1.5;
+  margin: 12px 14px;
+  width: fit-content;
+  max-width: min(100%, 72ch);
+  overflow-wrap: anywhere;
 }
+.notice > svg, .error > svg, .warning > svg { flex: none; margin-top: 1px; }
+.notice > button, .error > button, .warning > button { flex: none; margin-left: auto; align-self: center; }
+.notice > ul, .error > ul, .warning > ul,
+.notice > .field-help, .error > .field-help, .warning > .field-help { flex: 1 1 100%; min-width: 0; }
+.notice > ul, .error > ul, .warning > ul { margin: 0; padding-left: 18px; }
 .notice { background: var(--primary-a0080); border: 1px solid var(--primary-a0220); color: var(--teal-05); }
 .warning { background: var(--warn-a0080); border: 1px solid var(--warn-a0240); color: var(--orange-14); }
 .error { background: var(--bad-a0080); border: 1px solid var(--bad-a0240); color: var(--red-15); }
@@ -1239,7 +1252,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .advanced-block .adv-tag { background: var(--surface-3); color: var(--muted); border-radius: 6px; }
 .empty { color: var(--muted); }
 .empty b { color: var(--text); }
-.mobile-nav { background: var(--bg-a0940); border-top: 1px solid var(--line); backdrop-filter: blur(12px); }
+.mobile-nav { background: var(--bg); border-top: 1px solid var(--line); backdrop-filter: blur(12px); }
 .mobile-nav a.active { color: var(--accent); }
 
 .breadcrumb, .signed-in { letter-spacing: 0.01em; }
@@ -1412,7 +1425,7 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
   align-items: center;
   gap: 16px;
   padding: 0 32px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
 }
 .global-search {

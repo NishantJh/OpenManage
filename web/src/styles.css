@@ -493,12 +493,12 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-bay-head>span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .usage-bay-badge{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 .usage-bay-badge b{color:var(--text-2);font-weight:600}
-.usage-ports{display:flex;gap:8px;flex-wrap:wrap}
+.usage-ports{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
 .usage-port-rows{display:grid;gap:8px}
-.usage-port{position:relative;width:78px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
+.usage-port{position:relative;width:78px;min-height:96px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
 .usage-port.wan{border-color:rgba(34,211,238,.35)}
 .usage-port.wifi{border-color:rgba(167,139,250,.35)}
-.usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint)}
+.usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .usage-port.idle{opacity:.72}
 .usage-port small{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.04em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usage-port em{display:block;font-style:normal;font-size:10px;color:var(--text-2);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
@@ -639,9 +639,16 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 /* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
    The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
    their own colours. */
-.notice{margin-left:14px;margin-right:14px;background:var(--primary-a0160);border-color:var(--primary-a0250);color:var(--text-2)}
-.error{margin-left:14px;margin-right:14px}
-.content > .notice,.content > .error{margin-left:0;margin-right:0}
+.notice{background:var(--primary-a0160);border-color:var(--primary-a0250);color:var(--text-2)}
+/* Page-level banners size to their message rather than stretching across the page. */
+.content > .notice,.content > .error,.content > .warning{margin:0 0 16px}
+/* Inline actions read as quiet buttons and sit at the end of the banner. */
+.notice > button:not(.primary):not(.secondary),
+.error > button:not(.primary):not(.secondary),
+.warning > button:not(.primary):not(.secondary){flex:none;margin-left:auto;align-self:center;border:1px solid currentColor;background:transparent;color:inherit;border-radius:var(--r-ctl);padding:4px 10px;font:600 var(--fs-label) var(--font);white-space:nowrap;opacity:.8;transition:opacity var(--ease),background var(--ease)}
+.notice > button:not(.primary):not(.secondary):hover,
+.error > button:not(.primary):not(.secondary):hover,
+.warning > button:not(.primary):not(.secondary):hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
 :root:not([data-theme="dark"]) .notice{background:rgba(59,91,253,.12);border-color:rgba(59,91,253,.32);color:#25324a}
 [data-theme="dark"] .notice{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.36);color:#d7e2ee}
 
