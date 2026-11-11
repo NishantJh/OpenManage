@@ -332,7 +332,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 /* Device page */
 .device-back{display:inline-flex;align-items:center;gap:6px;color:var(--gray-100);font-size:var(--fs-small);margin-bottom:14px}.device-back:hover{color:var(--gray-143)}
 .device-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
-.device-head h1{font:600 clamp(22px,2.2vw,28px) var(--font);margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.device-head h1{font-family:var(--font-head);font-size:var(--fs-h1);font-weight:var(--fw-semibold);line-height:var(--lh-tight);margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .device-head p{margin:0;color:var(--gray-100);font-size:var(--fs-body)}
 .device-actions{display:flex;gap:10px;flex-wrap:wrap}
 .device-page .section-tabs a{display:inline-flex;align-items:center;gap:8px}
@@ -500,8 +500,8 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-port.wifi{border-color:rgba(167,139,250,.35)}
 .usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint);display:flex;flex-direction:column;align-items:center;justify-content:center}
 .usage-port.idle{opacity:.72}
-.usage-port small{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.04em;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.usage-port em{display:block;font-style:normal;font-size:10px;color:var(--text-2);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.usage-port small{display:block;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage-port em{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--text);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 .usage-port.no-label em{margin-top:6px}
 .usage-port.unknown em{color:var(--faint)}
 .usage-port-no{position:absolute;top:5px;left:6px;min-width:13px;height:13px;padding:0 3px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);font-size:8.5px;font-weight:600;line-height:11px;color:var(--muted)}
