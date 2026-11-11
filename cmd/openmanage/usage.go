@@ -298,11 +298,17 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 		return
 	}
 	result := session.run(usageOperation)
-	session.Close()
 	if result.Status != "ok" {
+		session.Close()
 		return
 	}
 	wan, counters := parseUsage(result.Output)
+	// Only the router that owns the WAN is asked for per-device totals (nlbwmon), so a second
+	// cascaded router never counts a device twice.
+	if wan != "" && len(counters) > 0 {
+		a.pollDeviceUsage(ctx, session, deviceID)
+	}
+	session.Close()
 	if len(counters) == 0 {
 		return
 	}
@@ -353,6 +359,8 @@ func (a *app) pruneUsage(parent context.Context) {
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_client_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_client_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_device_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_device_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
 }
 
 type usagePoint struct {
@@ -500,6 +508,12 @@ func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `DELETE FROM usage_client_counters`)
+	}
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_device_hourly`)
+	}
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_device_counters`)
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "usage.clear", "usage", "", map[string]any{"rows": tag.RowsAffected()})
