@@ -15,6 +15,10 @@ function deviceFromPath(){
  try{return decodeURIComponent(match[1])}catch{return match[1]}
 }
 
+function pageFromQuery(){
+ return new URLSearchParams(window.location.search).get("page")??"";
+}
+
 function fieldValue(settings:DeviceSettings|null,field:SettingField){
  const section=settings?.packages[field.config]?.sections.find(s=>s.name===field.section);
  if(!section)return "Not available on this device";
@@ -51,7 +55,7 @@ const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewe
 
 export default function DeviceSettings({devices,role}:{devices:Device[];role:string}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
- const [pageKey,setPageKey]=useState("interfaces"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
+ const [pageKey,setPageKey]=useState(()=>pageFromQuery()||"interfaces"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
@@ -59,7 +63,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const enrolled=useMemo(()=>devices.filter(d=>d.has_key),[devices]);
 
  useEffect(()=>{
-  const onPop=()=>setDeviceId(deviceFromPath());
+  const onPop=()=>{setDeviceId(deviceFromPath());setPageKey(pageFromQuery()||"interfaces")};
   window.addEventListener("popstate",onPop);
   return()=>window.removeEventListener("popstate",onPop);
  },[]);
@@ -170,8 +174,18 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
 
  function selectDevice(id:string){
   setDrafts({});setUnlockedFields({});setPreview(null);setMessage(null);setAckDisruption(false);setTypedName("");setAddressChange(false);setManagementChange(false);
+  setPageKey("interfaces");
   setDeviceId(id);
   navigate(id?"/settings/"+encodeURIComponent(id):"/settings");
+ }
+
+ // The sub-page is part of the address, so Raw UCI (and every other section) can be reloaded,
+ // bookmarked and reached with the browser's back button instead of living only in component state.
+ function selectPage(key:string){
+  setPageKey(key);setPreview(null);setUnlockedFields({});setAckDisruption(false);setMessage(null);
+  const url=new URL(window.location.href);
+  if(key==="interfaces")url.searchParams.delete("page");else url.searchParams.set("page",key);
+  if(url.href!==window.location.href)window.history.pushState(null,"",url);
  }
 
  return <div className="device-settings">
@@ -184,7 +198,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
   {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
   {schema&&<div className="settings-layout">
    <nav className="settings-menu" aria-label="Device settings sections">
-     {pages.map(p=><button type="button" key={p.key} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>{setPageKey(p.key);setPreview(null);setUnlockedFields({});setAckDisruption(false);setMessage(null)}}>{p.label}</button>)}
+     {pages.map(p=><button type="button" key={p.key} aria-current={p.key===(current?.key??pageKey)?"page":undefined} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>selectPage(p.key)}>{p.label}</button>)}
    </nav>
    <section className="settings-content" aria-label={current?.label??"Settings"}>
      <div className="settings-content-head"><div><div className="eyebrow">{current?.group.toUpperCase()}</div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"Advanced configuration is displayed read-only; editing is not available yet.":"Values are read live. Secret values stay hidden; passphrase changes are on Wi-Fi > Networks."}</p></div>{settings&&<small>Read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
@@ -212,7 +226,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
        </div>)}
       </div>;
      })}
-     {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
+     {packageNames.length===0&&current?.key==="advanced"&&<div className="settings-empty"><p>This device returned no UCI configuration to display.</p></div>}
      {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span>Settings change history</span><span>Newest first · latest 50</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>
