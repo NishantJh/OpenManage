@@ -41,6 +41,26 @@ const confidenceOpacity:Record<string,number>={high:1,medium:.8,low:.55,"associa
 const confidenceText:Record<string,string>={high:"High confidence",medium:"Medium confidence",low:"Low confidence","associated-only":"Room of the connected access point"};
 const bars=(dbm:number|null)=>dbm===null?0:dbm>-55?4:dbm>-65?3:dbm>-75?2:1;
 
+// Room names are drawn at a fixed screen size; in a narrow room a single line would run into the
+// neighbouring room. Shrink to fit the longest word, wrap at word boundaries, and let the caller
+// clip the result to the room as a final guard.
+function fitRoomName(name:string,availPx:number){
+ const words=name.toUpperCase().split(/\s+/).filter(Boolean);
+ if(!words.length)return {fontPx:11,lines:[""]};
+ const longest=Math.max(...words.map(w=>w.length));
+ const fontPx=Math.max(7,Math.min(11,availPx/(longest*0.78)));
+ const maxChars=Math.max(1,Math.floor(availPx/(fontPx*0.78)));
+ const lines:string[]=[];
+ let cur="";
+ for(const w of words){
+  if(!cur)cur=w;
+  else if((cur+" "+w).length<=maxChars)cur+=" "+w;
+  else{lines.push(cur);cur=w}
+ }
+ if(cur)lines.push(cur);
+ return {fontPx,lines:lines.slice(0,3)};
+}
+
 // A feet field (the plan itself is in metres) that can be typed into freely (empty or
 // half-typed values are kept as text) and only changes the plan once the text is a valid size.
 function SizeInput({label,value,onCommit,minFt=MIN_FT}:{label:string;value:number;onCommit:(v:number)=>void;minFt?:number}){
@@ -250,11 +270,11 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
        <rect x={img.fullX+(draft.x+draft.w)*img.fullW-P(5)} y={img.fullY+(draft.y+draft.h)*img.fullH-P(5)} width={P(10)} height={P(10)} rx={P(2)} className="fp-handle show img" onPointerDown={e=>start(e,"cropb","crop",0,0)}><title>Drag to move the bottom-right edge of the crop</title></rect></>:<>
        <svg x={img.x} y={img.y} width={img.width_m} height={img.h} overflow="hidden" className="fp-plan-image" onPointerDown={e=>adjust&&start(e,"image","img",img.x,img.y)}><image href={"/api/floor-plan/image?v="+(img.version??"")} x={-img.cr.x*img.fullW} y={-img.cr.y*img.fullH} width={img.fullW} height={img.fullH} preserveAspectRatio="none"/></svg>
        {canEdit&&adjust&&<><rect x={img.x} y={img.y} width={img.width_m} height={img.h} className="fp-image-frame" pointerEvents="none"/><rect x={img.x+img.width_m-P(5)} y={img.y+img.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className="fp-handle show img" onPointerDown={e=>start(e,"imgsize","img",0,0)}><title>Drag to scale the image</title></rect></>}</>}</g>}
-     {plan.rooms.map(r=><g key={r.id} onPointerEnter={()=>setHoverRoom(r.id)} onPointerLeave={()=>setHoverRoom("")}>
-      <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={P(3)} className="fp-room" onPointerDown={e=>start(e,"room",r.id,r.x,r.y)} style={{cursor:canEdit?"move":"default"}}/>
-      <text x={r.x+P(14)} y={r.y+P(24)} className={canEdit?"fp-room-name edit":"fp-room-name"} style={{fontSize:P(11)}} onClick={()=>canEdit&&renameRoom(r.id)}>{canEdit&&<title>Click to rename</title>}{r.name.toUpperCase()}</text>
-      <text x={r.x+P(14)} y={r.y+r.h-P(12)} className="fp-room-size" style={{fontSize:P(10)}}>{toFt(r.w)} × {toFt(r.h)} ft</text>
-      {canEdit&&<rect x={r.x+r.w-P(5)} y={r.y+r.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className={hoverRoom===r.id||drag?.key===r.id?"fp-handle show":"fp-handle"} onPointerDown={e=>start(e,"size",r.id,0,0)}><title>Drag to resize (hold Shift for free sizing)</title></rect>}</g>)}
+     {plan.rooms.map((r,ri)=>{const clipId="fp-room-"+ri,availPx=Math.max(18,r.w/px-24),{fontPx,lines}=fitRoomName(r.name,availPx);return <g key={r.id} onPointerEnter={()=>setHoverRoom(r.id)} onPointerLeave={()=>setHoverRoom("")}>
+      <clipPath id={clipId}><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={P(3)}/></clipPath><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={P(3)} className="fp-room" onPointerDown={e=>start(e,"room",r.id,r.x,r.y)} style={{cursor:canEdit?"move":"default"}}/>
+      <text x={r.x+P(12)} y={r.y+P(20)} className={canEdit?"fp-room-name edit":"fp-room-name"} style={{fontSize:P(fontPx)}} clipPath={"url(#"+clipId+")"} onClick={()=>canEdit&&renameRoom(r.id)}>{canEdit&&<title>Click to rename</title>}{lines.map((line,i)=><tspan key={i} x={r.x+P(12)} dy={i===0?0:P(fontPx*1.25)}>{line}</tspan>)}</text>
+      <text x={r.x+P(12)} y={r.y+r.h-P(12)} className="fp-room-size" style={{fontSize:P(10)}} clipPath={"url(#"+clipId+")"}>{toFt(r.w)} × {toFt(r.h)} ft</text>
+      {canEdit&&<rect x={r.x+r.w-P(5)} y={r.y+r.h-P(5)} width={P(10)} height={P(10)} rx={P(2)} className={hoverRoom===r.id||drag?.key===r.id?"fp-handle show":"fp-handle"} onPointerDown={e=>start(e,"size",r.id,0,0)}><title>Drag to resize (hold Shift for free sizing)</title></rect>}</g>})}
      {plan.placements.map(a=><g key={a.device_id} className="fp-ap-g" onPointerDown={e=>start(e,"ap",a.device_id,a.x,a.y)} style={{cursor:canEdit?"grab":"default"}}>
       {showRange&&<><circle cx={a.x} cy={a.y} r={RANGE_M} fill="url(#fp-coverage)" pointerEvents="none"/><circle cx={a.x} cy={a.y} r={RANGE_M} className="fp-range-ring" pointerEvents="none"/></>}
       <circle cx={a.x} cy={a.y} r={P(8)} className="fp-ap"/><circle cx={a.x} cy={a.y} r={P(3)} fill="var(--violet)" pointerEvents="none"/>
