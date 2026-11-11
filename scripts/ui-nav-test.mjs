@@ -159,7 +159,7 @@ try {
   assert.ok(await ssidInput.isDisabled(), "existing SSID stays locked until explicit unlock");
   await page.getByLabel("Unlock this existing SSID to edit it").check();
   await page.getByRole("textbox", { name: "SSID", exact: true }).fill("new-network");
-  const previewButton = page.getByRole("button", { name: /Preview 1 change/ });
+  const previewButton = page.getByRole("button", { name: /Review 1 change/ });
   assert.ok(await previewButton.isDisabled(), "disruptive edit requires an explicit acknowledgement");
   await page.getByLabel(/I understand these changes/).check();
   await previewButton.click();
