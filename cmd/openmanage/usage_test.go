@@ -202,3 +202,21 @@ func TestUsageOutputFitsForwardingRows(t *testing.T) {
 		t.Fatalf("limit %d too small for forwarding rows", usageOperation.OutputLimit)
 	}
 }
+
+func TestParseWANPhysAndOffload(t *testing.T) {
+	out := "wan pppoe-wan\nwanphys eth0\noffload 1 0\nif pppoe-wan 100 200\nif eth0 1 2\n"
+	if got := parseWANPhys(out); got != "eth0" {
+		t.Fatalf("phys=%q", got)
+	}
+	if sw, hw := parseOffload(out); !sw || hw {
+		t.Fatalf("offload %v %v", sw, hw)
+	}
+	for _, o := range []string{"wan eth1\nwanphys eth1\n", "wanphys eth0\n", "wan pppoe-wan\nwanphys bad name\n", "wan x\nwanphys ../e\n"} {
+		if got := parseWANPhys(o); got != "" {
+			t.Errorf("%q: phys=%q", o, got)
+		}
+	}
+	if sw, hw := parseOffload("offload 1\n"); sw || hw {
+		t.Fatal("bad offload line accepted")
+	}
+}

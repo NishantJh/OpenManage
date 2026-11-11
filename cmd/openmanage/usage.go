@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,14 @@ const (
 var usageOperation = withUsageOutput(withTimeout(usageTimeout, readOperation("interface_counters", "Interface byte counters",
 	`w=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); `+
 		`[ -n "$w" ] && echo "wan $w"; `+
+		// The physical port under the WAN device: software offload hides most traffic from a
+		// PPPoE or VLAN device but not from the port. Follow lower_* only while the lower
+		// device has a single upper, so a port shared with the LAN is never picked.
+		`p=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.device' 2>/dev/null); `+
+		`while [ -n "$p" ]; do set -- /sys/class/net/$p/lower_*; [ -e "$1" ] || break; l=${1##*/lower_}; `+
+		`set -- /sys/class/net/$l/upper_*; [ $# -eq 1 ] && [ -e "$1" ] || break; p=$l; done; `+
+		`[ -n "$w" ] && [ -n "$p" ] && echo "wanphys $p"; `+
+		`echo "offload $(uci -q get firewall.@defaults[0].flow_offloading || echo 0) $(uci -q get firewall.@defaults[0].flow_offloading_hw || echo 0)"; `+
 		`for d in /sys/class/net/*; do n=${d##*/}; [ "$n" = lo ] && continue; `+
 		`[ -e "$d/dsa/tagging" ] && echo "conduit $n"; `+
 		`echo "if $n $(cat $d/statistics/rx_bytes 2>/dev/null) $(cat $d/statistics/tx_bytes 2>/dev/null)"; done; `+
@@ -87,6 +96,37 @@ func parseUsage(output string) (wan string, counters []ifaceCounter) {
 		}
 	}
 	return wan, counters
+}
+
+// parseWANPhys returns the physical port under the WAN device, or "" when it is absent or the
+// same as the WAN device. This is the port whose counters are correct with software offload on.
+func parseWANPhys(output string) string {
+	wan, phys := "", ""
+	for _, line := range strings.Split(output, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 && usageIfaceName.MatchString(f[1]) {
+			switch f[0] {
+			case "wan":
+				wan = f[1]
+			case "wanphys":
+				phys = f[1]
+			}
+		}
+	}
+	if wan == "" || phys == wan {
+		return ""
+	}
+	return phys
+}
+
+// parseOffload returns the software and hardware flow offload flags the device printed.
+func parseOffload(output string) (software, hardware bool) {
+	for _, line := range strings.Split(output, "\n") {
+		if f := strings.Fields(line); len(f) == 3 && f[0] == "offload" {
+			return f[1] == "1", f[2] == "1"
+		}
+	}
+	return false, false
 }
 
 // counterDelta is the bytes moved since the last read. A lower value than before means the
@@ -266,6 +306,19 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	if len(counters) == 0 {
 		return
 	}
+	// A PPPoE or VLAN WAN device misses offloaded traffic, so the physical port under it is the
+	// WAN. The virtual device is dropped (and its old rows deleted below).
+	if phys := parseWANPhys(result.Output); phys != "" {
+		kept := counters[:0]
+		for _, c := range counters {
+			if c.Name != wan {
+				kept = append(kept, c)
+			}
+		}
+		counters, wan = kept, phys
+	}
+	sw, hw := parseOffload(result.Output)
+	a.usageOffload.set(deviceID, sw, hw)
 	// On a DSA switch the CPU port (eth0) carries every user port's traffic, so it would show
 	// each byte twice. Hide it, unless it is the Internet port itself.
 	conduits := parseConduits(result.Output)
@@ -334,6 +387,33 @@ type usageView struct {
 	Enabled    bool             `json:"enabled"`
 	Hours      int              `json:"hours"`
 	Interfaces []usageInterface `json:"interfaces"`
+	// OffloadSoftware/Hardware: any device with flow offloading on (from the last read).
+	OffloadSoftware bool `json:"offload_software"`
+	OffloadHardware bool `json:"offload_hardware"`
+}
+
+// usageOffloadCache keeps each device's last offload flags (memory only).
+type usageOffloadCache struct {
+	mu   sync.Mutex
+	data map[string][2]bool
+}
+
+func (c *usageOffloadCache) set(id string, sw, hw bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.data == nil {
+		c.data = map[string][2]bool{}
+	}
+	c.data[id] = [2]bool{sw, hw}
+}
+
+func (c *usageOffloadCache) any() (sw, hw bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, v := range c.data {
+		sw, hw = sw || v[0], hw || v[1]
+	}
+	return sw, hw
 }
 
 // getUsage returns per-interface totals and hourly series for the last ?hours= (1 to 720,
@@ -352,6 +432,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		hours = n
 	}
 	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
+	out.OffloadSoftware, out.OffloadHardware = a.usageOffload.any()
 	if err := a.db.QueryRow(r.Context(), `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
