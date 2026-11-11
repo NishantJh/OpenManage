@@ -122,3 +122,4 @@
 .settings-empty b{color:var(--text);font-size:var(--fs-body)}
 .settings-batch-history td,.settings-batch-history th{font-size:var(--fs-small)}
 @media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-menu{position:static;display:flex;overflow:auto;gap:4px}.settings-menu-group{display:none}.settings-field{grid-template-columns:1fr}}
+.settings-pending{margin-left:auto;min-width:20px;padding:1px 7px;border-radius:var(--r-pill);background:var(--warn-soft);color:var(--warn-ink,#b54708);font-size:11px;font-weight:700;text-align:center}

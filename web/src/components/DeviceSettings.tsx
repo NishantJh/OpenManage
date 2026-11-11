@@ -25,7 +25,7 @@ function fieldValue(settings:DeviceSettings|null,field:SettingField){
  const option=section?.options.find(o=>o.name===field.option);
  if(field.secret||option?.secret)return "Hidden · secret value";
  if(!option)return "Not set";
- return option.value??"(empty)";
+ return nice(option.value??"(empty)");
 }
 
 function rawFieldValue(settings:DeviceSettings,field:SettingField):string|null{
@@ -41,16 +41,18 @@ function SettingInput({field,value,disabled,onChange}:{field:SettingField;value:
  if(field.kind==="enum"){
    const options=field.options??[];
   return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
-   {!options.includes(value)&&<option value={value} disabled={!value}>{value||"Choose a value"} (current)</option>}
-   {options.map(option=><option key={option} value={option}>{option}</option>)}
+   {!options.includes(value)&&<option value={value} disabled={!value}>{value?nice(value)+" (current)":"Choose a value"}</option>}
+   {options.map(option=><option key={option} value={option}>{nice(option)}</option>)}
   </select>;
  }
- if(field.kind==="bool")return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}><option value="0">Disabled</option><option value="1">Enabled</option></select>;
+ if(field.kind==="bool")return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{!["0","1"].includes(value)&&<option value={value} disabled>Not set</option>}<option value="0">Off</option><option value="1">On</option></select>;
  if(field.kind==="list")return <textarea aria-label={field.label} rows={3} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
  return <input aria-label={field.label} type={field.kind==="int"?"number":"text"} inputMode={field.kind==="ipv4"?"decimal":undefined} min={field.min} max={field.max} step={field.kind==="int"?1:undefined} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
 }
 
 const pageIcons:Record<string,typeof Router>={interfaces:Network,dhcp:Router,wireless:Wifi,system:SlidersHorizontal,firewall:Flame,software:Package,advanced:Wrench};
+const friendly:Record<string,string>={psk2:"WPA2",psk:"WPA",sae:"WPA3","sae-mixed":"WPA2/WPA3 mixed",none:"Open (no password)",HT20:"20 MHz",HT40:"40 MHz",VHT20:"20 MHz",VHT40:"40 MHz",VHT80:"80 MHz",VHT160:"160 MHz",HE20:"20 MHz",HE40:"40 MHz",HE80:"80 MHz",HE160:"160 MHz",static:"Fixed address",dhcp:"Automatic (DHCP)",pppoe:"PPPoE (internet login)",auto:"Automatic"};
+const nice=(v:string)=>friendly[v]??v;
 const batchStatusTone:Record<ConfigChangeBatchRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};
 
@@ -105,6 +107,8 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
  const pageFields=current?.key==="wireless"?(settings?.fields??[]):current?.key==="interfaces"?(settings?.interface_fields??[]):current?.key==="dhcp"?(settings?.dhcp_fields??[]):(current?.fields??[]);
+ const fieldsFor=(key:string,fallback?:SettingField[])=>key==="wireless"?(settings?.fields??[]):key==="interfaces"?(settings?.interface_fields??[]):key==="dhcp"?(settings?.dhcp_fields??[]):(fallback??[]);
+ const pendingFor=(key:string,fallback?:SettingField[])=>settings?fieldsFor(key,fallback).filter(f=>{const v=rawFieldValue(settings,f);return f.editable&&v!==null&&drafts[f.key]!==undefined&&drafts[f.key]!==v}).length:0;
  const pageEditableFields=pageFields.filter(f=>f.editable);
  const changedFields=pageEditableFields.filter(f=>{
   if(!settings)return false;
@@ -199,7 +203,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
    {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
   {schema&&<div className="settings-layout">
    <nav className="settings-menu" aria-label="Device settings sections">
-     {pages.map((p,i)=>{const Icon=pageIcons[p.key]??SlidersHorizontal;return <Fragment key={p.key}>{p.group!==pages[i-1]?.group&&<span className="settings-menu-group">{p.group}</span>}<button type="button" aria-current={p.key===(current?.key??pageKey)?"page":undefined} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>selectPage(p.key)}><Icon size={16}/>{p.label}</button></Fragment>})}
+     {pages.map((p,i)=>{const Icon=pageIcons[p.key]??SlidersHorizontal;return <Fragment key={p.key}>{p.group!==pages[i-1]?.group&&<span className="settings-menu-group">{p.group}</span>}<button type="button" aria-current={p.key===(current?.key??pageKey)?"page":undefined} className={p.key===(current?.key??pageKey)?"active":""} onClick={()=>selectPage(p.key)}><Icon size={16}/>{p.label}{pendingFor(p.key,p.fields)>0&&p.key!==current?.key&&<span className="settings-pending" title="You have unsaved edits here">{pendingFor(p.key,p.fields)}</span>}</button></Fragment>})}
    </nav>
    <section className="settings-content" aria-label={current?.label??"Settings"}>
      <div className="settings-content-head"><div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"The full device configuration, for experts. This is view-only; nothing here can be changed.":"Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}</p></div>{settings&&<small>Last read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
@@ -218,7 +222,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
       <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Review {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
-     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><button className="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
+     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><button className="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
      {packageNames.length>0&&<details className="settings-more settings-tech"><summary><Wrench size={16}/> <span><b>Technical details</b><small>The raw configuration behind this page (view only)</small></span></summary>{packageNames.map(name=>{
       const pkg=settings.packages[name];if(!pkg)return null;
       return <div className="table-card settings-package" key={name}><div className="table-meta"><span>{name} configuration</span><code title="Keyed HMAC token for stale-view detection; it does not reveal package values">{pkg.version.slice(0,12)}…</code></div>
@@ -229,7 +233,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
      })}</details>}
      {packageNames.length===0&&current?.key==="advanced"&&<div className="settings-empty"><p>This device returned no UCI configuration to display.</p></div>}
      {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
-     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span><History size={15}/> Recent changes</span><span>Newest first</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(empty)"}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
+     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span><History size={15}/> Recent changes</span><span>Newest first</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>
   </div>}
