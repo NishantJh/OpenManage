@@ -117,7 +117,7 @@ Built: E1 QR for an existing guest network across every device that carries it (
 
 Open:
 
-- [ ] E3: real Telegram bot test; E3c list and remove UI (built 2026-11-11, #PR).
+- [ ] E3: real Telegram bot test; E3c list and remove UI (built 2026-11-11, #411).
 - [ ] E4: bot command creates a guest network. Needs Section 9 secret writes and a guest zone (router only until VLANs). Per-device opt-in, create-only, cap 2 per device, expiry, kill switch. Spec in docs/plan-details.md.
 
 Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
