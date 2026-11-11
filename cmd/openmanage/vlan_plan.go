@@ -889,17 +889,60 @@ func planVLAN1(t vlanPlanTarget, d *vlanPlanDevice) {
 	}
 	want := strings.Join(tokens, "\n")
 	if existing == "" {
+		// First bridge-vlan on this bridge: filtering turns on and the bridge's own
+		// untagged traffic is dropped, so the addressed interfaces move to <bridge>.1.
+		moved := moveBareBridgeInterfaces(t.cfg, t.bridge)
 		section := freeSectionName(t.cfg, "network", "vlan1")
 		addSection(t.cfg, "network", section, "bridge-vlan", map[string]string{
 			"device": t.bridge, "vlan": "1", "ports": want,
 		})
 		d.Summary = append(d.Summary, "Add VLAN 1 untagged (PVID) on every bridge port.")
+		if len(moved) > 0 {
+			d.Summary = append(d.Summary, fmt.Sprintf("Move %s to %s.1 (same address; needed once VLAN filtering is on).", strings.Join(moved, ", "), t.bridge))
+		}
 		return
 	}
 	if t.cfg["network."+existing+".ports"] != want {
 		t.cfg["network."+existing+".ports"] = want
 		d.Summary = append(d.Summary, "Complete VLAN 1 on every bridge port (existing port modes are kept).")
 	}
+}
+
+// bridgeHasVLANSections reports whether any bridge-vlan section targets the bridge.
+func bridgeHasVLANSections(cfg uciConfig, bridge string) bool {
+	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+		if cfg["network."+sec+".device"] == bridge {
+			return true
+		}
+	}
+	return false
+}
+
+// bareBridgeInterfaces lists interface sections whose device is the bare bridge.
+func bareBridgeInterfaces(cfg uciConfig, bridge string) []string {
+	var out []string
+	for _, sec := range uciSections(cfg, "network", "interface") {
+		if cfg["network."+sec+".device"] == bridge {
+			out = append(out, sec)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// moveBareBridgeInterfaces points every interface on the bare bridge at <bridge>.1 when
+// the bridge has no bridge-vlan section yet. With VLAN filtering on, the bridge's own
+// port is VLAN 1 tagged on OpenWrt 25.12, so an address left on the bare bridge stops
+// answering. A bridge that already filters is left alone. It returns the moved names.
+func moveBareBridgeInterfaces(cfg uciConfig, bridge string) []string {
+	if bridge == "" || bridgeHasVLANSections(cfg, bridge) {
+		return nil
+	}
+	moved := bareBridgeInterfaces(cfg, bridge)
+	for _, sec := range moved {
+		cfg["network."+sec+".device"] = bridge + ".1"
+	}
+	return moved
 }
 
 // bridgeVLANPortToken rewrites one parsed port mode without changing its tagged/PVID

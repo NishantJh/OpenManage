@@ -29,7 +29,7 @@ config bridge-vlan
 	list ports 'lan2:u*'
 
 config interface 'lan'
-	option device 'br-lan'
+	option device 'br-lan.1'
 	option proto 'static'
 	option ipaddr '192.168.1.1'
 	option netmask '255.255.255.0'
@@ -66,7 +66,7 @@ config bridge-vlan
 	list ports 'lan1:u*'
 
 config interface 'lan'
-	option device 'br-lan'
+	option device 'br-lan.1'
 	option proto 'static'
 	option ipaddr '192.168.1.10'
 	option netmask '255.255.255.0'

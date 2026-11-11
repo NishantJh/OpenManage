@@ -135,7 +135,7 @@ config bridge-vlan
 	list ports 'lan2:t'
 
 config interface 'lan'
-	option device 'br-lan'
+	option device 'br-lan.1'
 	option proto 'static'
 	option ipaddr '192.168.1.1'
 
@@ -179,7 +179,7 @@ func TestParseNetworkConfigDSA(t *testing.T) {
 	if info.Networks[0].Name != "guest" || !info.Networks[0].Disabled {
 		t.Fatalf("guest %#v", info.Networks[0])
 	}
-	if info.Networks[1].Name != "lan" || info.Networks[1].Device != "br-lan" {
+	if info.Networks[1].Name != "lan" || info.Networks[1].Device != "br-lan.1" {
 		t.Fatalf("lan %#v", info.Networks[1])
 	}
 	if info.Networks[2].Name != "wan" || info.Networks[2].Device != "eth1" {
@@ -508,5 +508,20 @@ config bridge-vlan
 	top := buildVLANTopology(inputs, time.Now())
 	if len(top.Devices) != 1 || len(top.Devices[0].Warnings) == 0 {
 		t.Fatalf("expected a management-VLAN warning: %#v", top.Devices)
+	}
+}
+
+// With bridge-vlan sections, an addressed interface left on the bare bridge is flagged.
+func TestCheckManagementVLANFlagsBareBridgeAddress(t *testing.T) {
+	cfg, err := parseUCIExport(strings.Replace(vlanRouterConfig, "option device 'br-lan.1'", "option device 'br-lan'", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := checkManagementVLAN(parseNetworkConfig(cfg))
+	if !strings.Contains(got, "without a VLAN") {
+		t.Fatalf("bare bridge address not flagged: %q", got)
+	}
+	if vlan1Ready(cfg, parseNetworkConfig(cfg)) {
+		t.Fatal("VLAN 1 must not be ready while the address is on the bare bridge")
 	}
 }

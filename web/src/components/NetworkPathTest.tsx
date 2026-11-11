@@ -117,7 +117,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && <>
         <div className="network-plan-device"><b>{preview.router_name}</b><ConfigDiff changes={preview.router_changes} /></div>
         <div className="network-plan-device"><b>{preview.ap_name}</b><ConfigDiff changes={preview.ap_changes} /></div>
-        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> {warned ? "I understand VLAN filtering will be switched on and off, which can drop the whole LAN for about a minute each time." : "I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes."}</label>
+        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> {warned ? "I understand VLAN filtering will be switched on and off, and the device address moves to its VLAN 1 interface, so it does not answer for a few seconds each time." : "I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes."}</label>
         <Button variant="primary" icon={<Play size={15} />} disabled={!ack || running} busy={loading} onClick={() => void start()}>Run test</Button>
       </>}
       {preview.status === "running" && <div className="muted">Running. The router is pinging the access point over the test VLAN; both devices roll back automatically.</div>}

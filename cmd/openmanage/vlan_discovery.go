@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"regexp"
@@ -662,6 +663,13 @@ func versionSupportsVLAN(release string) bool {
 // PVID on every bridge port. A DSA device that violates it is still readable, but the
 // plan must repair it before adding anything.
 func checkManagementVLAN(cfg networkConfigInfo) string {
+	if cfg.HasVLANS && !cfg.Swconfig && cfg.Bridge != "" {
+		for _, n := range cfg.Networks {
+			if n.Device == cfg.Bridge && n.Proto != "none" && !n.Disabled {
+				return fmt.Sprintf("This device's address is on %s without a VLAN; it stops answering when VLAN filtering is on. Move %q to %s.1 first.", cfg.Bridge, n.Name, cfg.Bridge)
+			}
+		}
+	}
 	expected := append([]string(nil), cfg.BridgePorts...)
 	var vlan1 *deviceVLAN
 	for i := range cfg.VLANs {
