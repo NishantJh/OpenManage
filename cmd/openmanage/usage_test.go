@@ -59,6 +59,32 @@ func TestUsageKind(t *testing.T) {
 	}
 }
 
+// Virtual interfaces (PPPoE, IFB, tunnels) repeat traffic that a physical port already reports.
+// The WAN device itself is kept even when it is a PPPoE interface.
+func TestParseUsageSkipsVirtualInterfaces(t *testing.T) {
+	_, counters := parseUsage(`wan pppoe-wan
+if pppoe-wan 100 200
+if ifb4pppoe-100 10 20
+if eth0 1 2
+if br-lan 3 4
+if wg0 5 6
+if docker0 7 8`)
+	got := map[string]bool{}
+	for _, c := range counters {
+		got[c.Name] = true
+	}
+	for _, want := range []string{"pppoe-wan", "eth0", "br-lan"} {
+		if !got[want] {
+			t.Errorf("missing %s: %+v", want, counters)
+		}
+	}
+	for _, bad := range []string{"ifb4pppoe-100", "wg0", "docker0"} {
+		if got[bad] {
+			t.Errorf("virtual interface %s was kept: %+v", bad, counters)
+		}
+	}
+}
+
 func TestUsageStoreAndAPI(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
@@ -97,12 +123,16 @@ func TestUsageStoreAndAPI(t *testing.T) {
 	if _, err := a.db.Exec(ctx, `UPDATE usage_hourly SET hour = hour - INTERVAL '1000 days' + (date_trunc('hour', NOW()) - TIMESTAMPTZ '2026-11-09 11:00+00')`); err != nil {
 		t.Fatal(err)
 	}
+	// A port note is the label the Usage and device pages show, ahead of the interface name.
+	if _, err := a.db.Exec(ctx, `INSERT INTO device_port_labels(device_id,port,label) VALUES($1,'eth1','Living room TV')`, id); err != nil {
+		t.Fatal(err)
+	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/usage?hours=48", nil)
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "operator"}))
 	a.getUsage(rec, req)
 	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(body, `"kind":"wan"`) || !strings.Contains(body, `"rx_bytes":650`) || !strings.Contains(body, `"enabled":false`) {
+	if rec.Code != http.StatusOK || !strings.Contains(body, `"kind":"wan"`) || !strings.Contains(body, `"rx_bytes":650`) || !strings.Contains(body, `"enabled":false`) || !strings.Contains(body, `"label":"Living room TV"`) {
 		t.Fatalf("get: %d %s", rec.Code, body)
 	}
 	bad := httptest.NewRecorder()

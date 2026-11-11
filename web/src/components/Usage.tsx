@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { Cable, Router as RouterIcon, Wifi } from "lucide-react";
+import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
+import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
+import { bytesText } from "./ui/format";
 import { wifiLabel } from "./ui";
+
+export { bytesText } from "./ui/format";
 
 const ranges=[{hours:24,label:"24 hours"},{hours:168,label:"7 days"},{hours:720,label:"30 days"}];
 const kindLabel:Record<string,string>={wan:"Internet (WAN)",wifi:"Wi-Fi",bridge:"Network bridge",port:"Port"};
@@ -63,13 +67,6 @@ function clientValue(c:ClientUsage,k:ClientKey):string|number{
  return "";
 }
 
-export function bytesText(n:number){
- if(n<1000)return n+" B";
- const u=["KB","MB","GB","TB"];let v=n/1000,i=0;
- while(v>=1000&&i<u.length-1){v/=1000;i++}
- return v.toFixed(v<10?2:v<100?1:0)+" "+u[i];
-}
-
 // Download/upload of all Internet (WAN) ports together. A day's range shows hourly
 // buckets; 7 and 30 days show daily buckets, so the bars keep a readable width and
 // cover the whole chart. Missing hours count as zero.
@@ -107,46 +104,17 @@ function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"d
  </svg>;
 }
 
-const uplinkLabel=(kind:string,name:string)=>kind==="router"?"Router":kind==="switch"?(name?"Switch · "+name:"Switch"):"Uplink";
-
-const friendlyIface=(row:UsageInterface)=>{
- if(row.label)return row.label;
- if(row.kind==="wifi")return "Wi-Fi";
- if(row.kind==="wan")return "Internet (WAN)";
- if(row.kind==="bridge")return row.name==="br-lan"?"LAN bridge":row.name.startsWith("br-")?row.name.slice(3)+" bridge":row.name;
- return row.name;
-};
-
 const wifiName=(row:UsageInterface)=>{
  if(!row.label)return "Wi-Fi";
  return wifiLabel(row.label);
 };
 
-function PortTile({row,localPort}:{row:UsageInterface;localPort?:string}){
- const live=(row.clients?.length??0)>0||row.rx_bytes+row.tx_bytes>0;
- const label=row.kind==="wifi"?"WI-FI":row.kind==="wan"?"WAN":"PORT";
- const name=row.kind==="wifi"?wifiName(row):row.kind==="wan"&&localPort?localPort:friendlyIface(row);
- const sub=row.kind==="wifi"?(row.clients?.length??0)+(row.clients?.length===1?" client":" clients"):row.clients?.length?row.clients.length+(row.clients.length===1?" client":" clients"):bytesText(row.rx_bytes+row.tx_bytes);
- return <div className={"usage-port"+(row.kind==="wan"?" wan":"")+(row.kind==="wifi"?" wifi":"")+(live?"":" idle")} title={row.name}>
-  <span className={"usage-led "+(live?"on":"idle")}/>
-  {row.kind==="wifi"?<Wifi size={18}/>:row.kind==="wan"?<Cable size={18}/>:<span className="usage-rj45"/>}
-  <small>{label}</small><em className={row.kind==="wifi"?"wifi-name":undefined}>{name}</em><span className="usage-port-sub">{sub}</span>
- </div>;
-}
-
 function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[];device?:Device;onWiring:()=>void;fleetPeak:number}){
- const physical=rows.filter(r=>r.kind!=="wifi"&&r.kind!=="wan"&&r.kind!=="bridge");
+ const physical=physicalPorts(rows);
  const radios=rows.filter(r=>r.kind==="wifi");
- const wan=rows.filter(r=>r.kind==="wan");
- const bridge=rows.find(r=>r.kind==="bridge");
- const isAP=wan.length===0;
- const uplinkBridge=isAP?bridge:undefined;
  const portCount=rows[0]?.port_count??0;
- const unknown=Math.max(0,portCount-physical.length);
  const rx=rows.reduce((s,r)=>s+r.rx_bytes,0),tx=rows.reduce((s,r)=>s+r.tx_bytes,0);
  const clientKeys=new Set(rows.flatMap(r=>(r.clients??[]).map(c=>c.mac_hint))).size;
- const meta=rows[0];
- const bridgeTiles=isAP?[]:rows.filter(r=>r.kind==="bridge");
  return <section className="usage-device-card">
   <header className="usage-device-head">
    <span className={"ui-tile "+(device?.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{device?.role==="router"?<RouterIcon size={20}/>:<Wifi size={20}/>}</span>
@@ -162,19 +130,10 @@ function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[]
    <div><b>{clientKeys}</b><span>Clients</span></div>
   </div>
   <div className="usage-bay">
-   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{physical.length+wan.length+radios.length+(isAP?1:bridgeTiles.length)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
-   <div className="usage-ports">
-    {[...wan,...bridgeTiles,...physical,...radios].map(r=><PortTile key={r.name} row={r} localPort={r.kind==="wan"?meta?.uplink_local_port:undefined}/>)}
-    {isAP&&<div className="usage-port uplink">
-     <span className={"usage-led "+(uplinkBridge||meta?.uplink_kind!=="auto"?"on":"idle")}/><Cable size={18}/>
-     <small>UPLINK</small>
-     <em>{uplinkBridge?"LAN bridge":meta?uplinkLabel(meta.uplink_kind,meta.uplink_name):"Not set"}</em>
-     <span className="usage-port-sub">{(()=>{const local=meta?.uplink_local_port;const far=meta?.uplink_kind==="switch"?(meta.uplink_name?"Switch · "+meta.uplink_name:"Switch"):meta?.uplink_kind==="router"?"Router":"";const parts=[local,far].filter(Boolean);return parts.length?parts.join(" → "):uplinkBridge?"LAN bridge":"not seen"})()}</span>
-    </div>}
-    {Array.from({length:Math.min(unknown,12)}).map((_,i)=><div className="usage-port unknown" key={"u"+i}><span className="usage-led unknown"/><span className="usage-rj45"/><small>PORT</small><em>not read</em></div>)}
-   </div>
+   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{portTileCount(rows)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
+   <PortsGrid rows={rows}/>
    <div className="usage-bay-foot">
-    <span>{portCount?`${physical.length} of ${portCount} ports readable.`:"Only readable ports are shown."}</span>
+    <span>{portCount?`${physical.length} of ${portCount} port${portCount===1?"":"s"} readable.`:"Only readable ports are shown."}</span>
     <button type="button" className="usage-link" onClick={onWiring}>Edit wiring</button>
    </div>
   </div>

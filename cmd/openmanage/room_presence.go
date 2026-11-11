@@ -97,16 +97,21 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 	return roomRef{ID: room.ID, Name: room.Name}, true
 }
 
-// roomForClient is the room a client is placed in: its calibrated room (R6) when one matched
-// and still exists on the plan, else the room the administrator pinned, else the room its name
+// roomForClient is the room a client is placed in. A Home Assistant area mapped to a floor plan
+// room is the administrator's manual choice, so it wins. Then the room the administrator pinned
+// ("Usually in"), which is also manual and applies while the device is connected, then its
+// calibrated room (R6) when one matched and still exists on the plan, else the room its name
 // suggests ("br1" -> Bedroom 1, as the map does), else that of its estimated AP, or of the AP it
 // is associated with when the estimated one is not on the plan.
-func roomForClient(l floorLayout, clientID, estimatedDevice, associatedDevice, calibratedRoom, pinnedRoom, clientName string) (roomRef, bool) {
-	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
-		return roomRef{ID: calibratedRoom, Name: name}, true
+func roomForClient(l floorLayout, clientID, haRoom, estimatedDevice, associatedDevice, calibratedRoom, pinnedRoom, clientName string) (roomRef, bool) {
+	if name, ok := layoutRoomName(l, haRoom); ok && haRoom != "" {
+		return roomRef{ID: haRoom, Name: name}, true
 	}
 	if name, ok := layoutRoomName(l, pinnedRoom); ok && pinnedRoom != "" {
 		return roomRef{ID: pinnedRoom, Name: name}, true
+	}
+	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
+		return roomRef{ID: calibratedRoom, Name: name}, true
 	}
 	if r, ok := roomByName(l, clientName); ok {
 		return r, true
@@ -261,8 +266,14 @@ func (a *app) loadFloorLayout(ctx context.Context) (floorLayout, error) {
 // also keeps it out of the stays and the Home Assistant counts.
 func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval, seenWithin time.Duration, now time.Time) ([]presenceClient, error) {
 	rows, err := a.db.Query(ctx, `SELECT s.client_key, s.device_id::text, COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_room_id,''),
-			COALESCE(c.pinned_room_id,''), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), s.connected, s.last_seen
+			COALESCE(c.pinned_room_id,''), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), s.connected, s.last_seen,
+			COALESCE(ha.room_id,'')
 		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
+		LEFT JOIN LATERAL (
+			SELECT ar.room_id FROM ha_anchors n JOIN ha_areas ar USING (area_id)
+			JOIN ha_api_settings st ON st.id=TRUE AND st.enabled
+			WHERE n.mac_key=s.client_key AND NOT n.excluded AND ar.room_id IS NOT NULL
+		) ha ON TRUE
 		WHERE NOT c.hidden AND s.last_seen > $1 ORDER BY s.client_key`, now.Add(-seenWithin))
 	if err != nil {
 		return nil, err
@@ -271,20 +282,14 @@ func (a *app) loadPresence(ctx context.Context, layout floorLayout, pollInterval
 	var out []presenceClient
 	for rows.Next() {
 		var p presenceClient
-		var assoc, est, calRoom, pinnedRoom, name string
+		var assoc, est, calRoom, pinnedRoom, haRoom, name string
 		var connected bool
-		if err := rows.Scan(&p.Key, &assoc, &est, &calRoom, &pinnedRoom, &name, &connected, &p.LastSeen); err != nil {
+		if err := rows.Scan(&p.Key, &assoc, &est, &calRoom, &pinnedRoom, &name, &connected, &p.LastSeen, &haRoom); err != nil {
 			return nil, err
 		}
 		p.ID = hexString(p.Key)
 		p.Connected = connected && now.Sub(p.LastSeen) <= 2*pollInterval
-		// The map only uses the "Usually in" pin for a device that is not connected; a connected
-		// device is placed by calibration, its name or its access point. Room stays must agree
-		// with the dot, so ignore the pin while the device is connected.
-		if p.Connected {
-			pinnedRoom = ""
-		}
-		p.Room, p.HaveRoom = roomForClient(layout, p.ID, est, assoc, calRoom, pinnedRoom, name)
+		p.Room, p.HaveRoom = roomForClient(layout, p.ID, haRoom, est, assoc, calRoom, pinnedRoom, name)
 		out = append(out, p)
 	}
 	return out, rows.Err()
