@@ -628,6 +628,13 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	if err == nil && wifiBusy {
 		return batch, nil, http.StatusConflict, wifiChangeBusyMessage
 	}
+	var vlanBusy bool
+	if err == nil {
+		err = tx.QueryRow(ctx, vlanChangeBusySQL, deviceID).Scan(&vlanBusy)
+	}
+	if err == nil && vlanBusy {
+		return batch, nil, http.StatusConflict, vlanChangeBusyMessage
+	}
 	if err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}

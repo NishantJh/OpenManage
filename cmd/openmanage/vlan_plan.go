@@ -515,6 +515,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 			fmt.Sprintf("On %s, port %s: VLAN 1 untagged, VLAN %d tagged.", router.Name, apRouterPorts[ap.ID], id),
 			fmt.Sprintf("On %s, port %s: VLAN 1 untagged, VLAN %d tagged.", ap.Name, apUplinks[ap.ID], id),
 			"If a managed switch sits between them, set VLAN " + strconv.Itoa(id) + " tagged on its port to the router and its port to the AP, and keep VLAN 1 untagged.",
+			"If the switch offers Access, Trunk and Hybrid port modes, use Hybrid, or a trunk that keeps VLAN 1 untagged as its native VLAN. A Trunk mode that tags VLAN 1 cuts management.",
 			"An unmanaged switch normally passes tagged frames; the tagged-path test (V3) proves it per access point.",
 		}
 		plan.Switches = append(plan.Switches, vlanSwitchInstruction{
@@ -729,6 +730,16 @@ func dhcpPool(n *net.IPNet) (start, limit int) {
 	return start, limit
 }
 
+// zoneBlocksValue reports whether a zone input/forward policy blocks new connections.
+// An empty value uses the OpenWrt default (REJECT); REJECT and DROP are both safe.
+func zoneBlocksValue(v string) bool {
+	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case "", "REJECT", "DROP":
+		return true
+	}
+	return false
+}
+
 func containsToken(values []string, want string) bool {
 	for _, v := range values {
 		if v == want {
@@ -808,6 +819,13 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	}
 	if z := zoneForNetwork(router.Firewall, name); z != nil && !containsToken(z.Networks, name) {
 		return block(fmt.Sprintf("A firewall zone named %q already exists for another network.", name))
+	} else if z != nil {
+		// Reusing a zone is only safe when it still locks the router settings. An omitted
+		// input/forward uses the OpenWrt default (REJECT); REJECT and DROP both block.
+		sec := z.Section
+		if !zoneBlocksValue(router.Cfg["firewall."+sec+".input"]) || !zoneBlocksValue(router.Cfg["firewall."+sec+".forward"]) {
+			return block(fmt.Sprintf("The existing firewall zone %q does not block input and forwarding; change it before adding this network.", name))
+		}
 	}
 	start, limit := dhcpPool(subnet)
 	addSection(after, "dhcp", name, "dhcp", map[string]string{
@@ -915,6 +933,11 @@ func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, f
 	}
 	if len(ports) == 0 {
 		d.Status, d.Reason = "blocked", "No wired trunk port was found on this access point."
+		add(d.Reason)
+		return d
+	}
+	if deviceHasVLAN(ap.Net, id) {
+		d.Status, d.Reason = "blocked", fmt.Sprintf("VLAN %d already exists on this access point.", id)
 		add(d.Reason)
 		return d
 	}

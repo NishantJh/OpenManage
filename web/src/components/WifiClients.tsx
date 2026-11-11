@@ -12,7 +12,7 @@ export default function WifiClients({devices}:{devices:Device[]}){
  return <Card icon={<Users size={16}/>} tone="violet" title="Wi-Fi clients" subtitle={clients?connected+" connected of "+clients.length+" tracked":"Client tracking may be off"}>
   {error&&<div className="error">{error}</div>}
   <DataTable rows={clients??[]} rowKey={c=>c.id} empty={clients?<EmptyState icon={<Users size={20}/>} tone="violet" title="No Wi-Fi clients tracked yet. Turn on client tracking on the Map page."/>:<div className="muted">Loading clients.</div>} columns={[
-   {key:"client",label:"Client",render:c=><div><b>{c.name||c.label||"Unnamed device"}</b><small className="muted mono">{c.mac_hint}</small></div>},
+   {key:"client",label:"Client",render:c=><div><b>{c.label||c.name||"Unnamed device"}</b><small className="muted mono">{c.mac_hint}</small></div>},
    {key:"ap",label:"Access point",render:c=>apName(c.device_id)},
    {key:"status",label:"Status",render:c=><StatusPill tone={c.connected?"ok":"mute"}>{c.connected?"Connected":"Seen recently"}</StatusPill>},
    {key:"signal",label:"Signal",className:"num",render:c=>c.signal_dbm===null?"-":c.signal_dbm+" dBm"},

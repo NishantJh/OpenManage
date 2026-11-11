@@ -9,7 +9,7 @@ type Wiring={port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:
 // Optional wiring metadata: the physical port count for the Usage cards and where the uplink
 // goes (router or a switch OpenManage does not inventory). Auto means use the topology when
 // it points at another enrolled device.
-export default function DeviceWiringCard({device}:{device:Device}){
+export default function DeviceWiringCard({device,onSaved}:{device:Device;onSaved?:()=>void}){
  const [wiring,setWiring]=useState<Wiring>({port_count:0,uplink_kind:"auto",uplink_name:"",uplink_port:"",local_port:""});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  useEffect(()=>{
@@ -26,7 +26,7 @@ export default function DeviceWiringCard({device}:{device:Device}){
   try{
    const body=device.role==="router"?{...wiring,uplink_kind:"auto" as const,uplink_name:"",uplink_port:""}:wiring;
    const saved=await apiJSON<Wiring>("/api/devices/"+encodeURIComponent(device.id)+"/wiring","PUT",body,"Could not save the wiring");
-   setWiring(saved);setMessage("Wiring saved. The Usage cards and Network page use it now.");
+   setWiring(saved);setMessage("Wiring saved. The Usage cards and Network page use it now.");onSaved?.();
   }catch(e){setError(e instanceof Error?e.message:"Could not save the wiring")}
   finally{setBusy(false)}
  }
