@@ -634,3 +634,19 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .content > .notice,.content > .error{margin-left:0;margin-right:0}
 :root:not([data-theme="dark"]) .notice{background:rgba(59,91,253,.12);border-color:rgba(59,91,253,.32);color:#25324a}
 [data-theme="dark"] .notice{background:rgba(45,212,191,.14);border-color:rgba(45,212,191,.36);color:#d7e2ee}
+
+/* Network topology graph */
+.topo-wrap{margin:6px 0 2px;overflow-x:auto}
+.topo-graph{display:block;width:100%;height:auto;min-width:680px}
+.topo-node{cursor:pointer;outline:none}
+.topo-node:hover rect,.topo-node:focus-visible rect{stroke:var(--primary)}
+.topo-legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px;font-size:10.5px;color:var(--muted)}
+.topo-line{display:inline-block;width:18px;height:0;border-top:2px solid var(--edge);margin-right:5px;vertical-align:middle}
+.topo-line.wifi{border-top:2px dashed var(--violet)}
+.topo-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:5px}
+.topo-detail{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;justify-content:space-between;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.topo-detail small{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
+.topo-clients{list-style:none;margin:0;padding:0;flex:1;min-width:220px;max-height:150px;overflow:auto;font-size:10.5px}
+.topo-clients li{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.topo-clients small{color:var(--muted)}
+@media(max-width:700px){.topo-graph{min-width:560px}}

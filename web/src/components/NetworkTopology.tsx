@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import type { NetworkPort, NetworkSwitch, NetworkTopology, Role } from "../types";
+import type { NetworkPort, NetworkSwitch, NetworkTopology, Role, WifiClient } from "../types";
 import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo } from "./ui";
+import NetworkTopologyGraph from "./NetworkTopologyGraph";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
 const statusText = { ready: "Ready", unsupported: "Not supported", unreadable: "Unreadable" } as const;
@@ -67,6 +68,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
+  const [clients, setClients] = useState<WifiClient[]>([]);
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
@@ -74,8 +76,13 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   async function load() {
     if (!isAdmin) return;
     setLoading(true); setError("");
-    try { setTopology(await apiJSON<NetworkTopology>("/api/network/topology", "GET", undefined, "Could not read the network topology")); }
-    catch (e) { setError(e instanceof Error ? e.message : "Could not read the network topology"); }
+    try {
+      const [t, c] = await Promise.all([
+        apiJSON<NetworkTopology>("/api/network/topology", "GET", undefined, "Could not read the network topology"),
+        apiJSON<WifiClient[]>("/api/wifi-clients", "GET", undefined, "Could not load Wi-Fi clients"),
+      ]);
+      setTopology(t); setClients(c);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not read the network topology"); }
     finally { setLoading(false); }
   }
   async function loadSwitches() {
@@ -148,6 +155,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       {topology?.warnings?.map(w => <Callout key={w} tone="warn" icon={<AlertTriangle size={15} />}>{w}</Callout>)}
       {!topology && !loading && !error && <EmptyState icon={<Cable size={18} />} title="No topology read yet." />}
       {topology && devices.length === 0 && <EmptyState icon={<Cable size={18} />} title="No enrolled devices. Add and enroll a device first." />}
+      {topology && devices.length > 0 && <NetworkTopologyGraph devices={devices} links={links} switches={switches} clients={clients} />}
       {topology && devices.length > 0 && <p className="muted">
         {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN planning.
         Management stays on the untagged default VLAN; a new VLAN is only added.
