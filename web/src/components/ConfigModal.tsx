@@ -4,12 +4,14 @@ import { apiFetch, apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { CaptureResult, ConfigSnapshot, Device, SnapshotChanges } from "../types";
 import ChangeSettingPanel from "./ChangeSettingPanel";
+import { useAutoClear } from "./ui";
 import DeviceRoleCard from "./DeviceRoleCard";
 
 // Read-only configuration snapshots for one device. Values the server treats as
 // secret arrive redacted; the raw configuration is never sent to the browser.
 export default function ConfigModal({device,onClose,onChanged}:{device:Device;onClose:()=>void;onChanged:()=>void}){
  const [snapshots,setSnapshots]=useState<ConfigSnapshot[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
+ useAutoClear(message?.tone==="notice",()=>setMessage(null));
  const [selected,setSelected]=useState<number|null>(null),[changes,setChanges]=useState<SnapshotChanges|null>(null),[changesError,setChangesError]=useState("");
  async function load(){setLoading(true);try{const r=await apiFetch("/api/devices/"+device.id+"/config-snapshots");if(!r.ok)throw Error();setSnapshots(await r.json())}catch{setMessage({text:"Could not load configuration snapshots.",tone:"error"})}finally{setLoading(false)}}
  async function showChanges(id:number){setSelected(id);setChanges(null);setChangesError("");try{setChanges(await apiJSON<SnapshotChanges>("/api/devices/"+device.id+"/config-snapshots/"+id+"/changes","GET",undefined,"Could not load changes"))}catch(e){setChangesError(e instanceof Error?e.message:"Could not load changes")}}
