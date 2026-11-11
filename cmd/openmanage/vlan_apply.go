@@ -220,6 +220,39 @@ func vlanListOption(option string) bool {
 	return option == "ports" || option == "network" || option == "addresses"
 }
 
+// vlanUndoReverseMove reports why an undo must not run: its stored inverse moves an
+// addressed interface from <bridge>.1 back to the bare bridge while another bridge-vlan
+// section on that bridge (not one this undo removes) keeps VLAN filtering on. That is the
+// exact lockout shape this feature exists to prevent, so the undo is refused and the
+// administrator is asked to undo the newer change first.
+func vlanUndoReverseMove(cfg uciConfig, undo []vlanApplyOp) string {
+	removed := map[string]bool{}
+	for _, op := range undo {
+		if op.Kind == "delete_section" && op.Config == "network" {
+			removed[op.Section] = true
+		}
+	}
+	for _, op := range undo {
+		if op.Kind != "set_option" || op.Config != "network" || op.Option != "device" {
+			continue
+		}
+		bridge := op.Value
+		if bridge == "" || cfg["network."+op.Section+".device"] != bridge+".1" {
+			continue
+		}
+		for path, typ := range cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "network" || typ != "bridge-vlan" || removed[parts[1]] {
+				continue
+			}
+			if cfg[path+".device"] == bridge {
+				return "another VLAN still uses " + bridge + "; undo that change first"
+			}
+		}
+	}
+	return ""
+}
+
 func vlanApplyGrantObjects(ops []vlanApplyOp) [][]string {
 	configs := map[string]bool{}
 	for _, op := range ops {
@@ -597,6 +630,12 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 	if len(ops) == 0 {
 		writeError(w, http.StatusConflict, "this change has no recorded operations to run")
 		return
+	}
+	if undo {
+		if msg := vlanUndoReverseMove(cfg, ops); msg != "" {
+			writeError(w, http.StatusConflict, msg)
+			return
+		}
 	}
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {

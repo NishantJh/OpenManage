@@ -154,6 +154,59 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	}
 }
 
+// A VLAN section on another bridge (br-guest) does not mean br-lan filters: the first
+// bridge-vlan on br-lan still toggles filtering, so the test must move the address and
+// require the LAN-drop acknowledgement even though the device already has VLANs.
+func TestBuildVLANPathPreviewDetectsFilteringPerBridge(t *testing.T) {
+	devices := vlanPlanTestInputs()
+	cfg, err := parseUCIExport(`package network
+
+config device
+	option name 'br-guest'
+	option type 'bridge'
+	list ports 'lan3'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan1'
+	list ports 'lan2'
+
+config bridge-vlan
+	option device 'br-guest'
+	option vlan '30'
+	list ports 'lan3:u*'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+config interface 'wan'
+	option device 'eth0'
+	option proto 'dhcp'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices[0].Cfg = cfg
+	devices[0].Net = parseNetworkConfig(cfg)
+	test, plan, msg := buildVLANPathPreview(devices, 20, "", time.Now())
+	if msg != "" || test.Status != "previewed" {
+		t.Fatalf("two-bridge preview: %#v %q", test, msg)
+	}
+	if !plan.Router.TogglesFiltering || !hasCode(test.Findings, "lan_drop") {
+		t.Fatalf("first bridge-vlan on br-lan must toggle filtering: %#v", test.Findings)
+	}
+	if len(plan.Router.MoveIfaces) != 1 || plan.Router.MoveIfaces[0] != "lan" {
+		t.Fatalf("move list %#v", plan.Router.MoveIfaces)
+	}
+	if c, ok := planChange(test.RouterChanges, "network.lan.device"); !ok || c.Old != "br-lan" || c.New != "br-lan.1" {
+		t.Fatalf("router address not moved: %#v", c)
+	}
+}
+
 // An existing but incomplete VLAN 1 section is never edited by the test: it stays a blocker.
 func TestBuildVLANPathPreviewKeepsIncompleteVLAN1Blocker(t *testing.T) {
 	devices := vlanPlanTestInputs()

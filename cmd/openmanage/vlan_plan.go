@@ -918,11 +918,19 @@ func bridgeHasVLANSections(cfg uciConfig, bridge string) bool {
 	return false
 }
 
-// bareBridgeInterfaces lists interface sections whose device is the bare bridge.
+// bareBridgeInterfaces lists enabled, addressed interface sections whose device (or legacy
+// ifname) is the bare bridge. A proto-none or disabled interface holds no address, so moving
+// it would change nothing; the discovery warning skips the same set.
 func bareBridgeInterfaces(cfg uciConfig, bridge string) []string {
 	var out []string
 	for _, sec := range uciSections(cfg, "network", "interface") {
-		if cfg["network."+sec+".device"] == bridge {
+		if cfg["network."+sec+".disabled"] == "1" {
+			continue
+		}
+		if proto := cfg["network."+sec+".proto"]; proto == "" || proto == "none" {
+			continue
+		}
+		if cfg["network."+sec+".device"] == bridge || cfg["network."+sec+".ifname"] == bridge {
 			out = append(out, sec)
 		}
 	}
@@ -930,8 +938,8 @@ func bareBridgeInterfaces(cfg uciConfig, bridge string) []string {
 	return out
 }
 
-// moveBareBridgeInterfaces points every interface on the bare bridge at <bridge>.1 when
-// the bridge has no bridge-vlan section yet. With VLAN filtering on, the bridge's own
+// moveBareBridgeInterfaces points every addressed interface on the bare bridge at <bridge>.1
+// when the bridge has no bridge-vlan section yet. With VLAN filtering on, the bridge's own
 // port is VLAN 1 tagged on OpenWrt 25.12, so an address left on the bare bridge stops
 // answering. A bridge that already filters is left alone. It returns the moved names.
 func moveBareBridgeInterfaces(cfg uciConfig, bridge string) []string {
@@ -941,6 +949,9 @@ func moveBareBridgeInterfaces(cfg uciConfig, bridge string) []string {
 	moved := bareBridgeInterfaces(cfg, bridge)
 	for _, sec := range moved {
 		cfg["network."+sec+".device"] = bridge + ".1"
+		if cfg["network."+sec+".ifname"] == bridge {
+			delete(cfg, "network."+sec+".ifname")
+		}
 	}
 	return moved
 }
