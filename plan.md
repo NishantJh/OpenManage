@@ -133,7 +133,8 @@ Open:
 - [ ] B0 on the 24.10 lab image (design exit criterion; still pending).
 - [ ] B1b real-AP check (hostapd `bytes`).
 - [x] B2a WAN total from the physical port (built; check on main router: hour total matches eth0 within 2%, still open).
-- [ ] B2b nlbwmon per-device totals incl. wired (backend); B2c Usage page section.
+- [x] B2b nlbwmon per-device totals incl. wired (backend: `GET /api/usage/devices`, migration 074; check on main router: wired PC and phone named, 1 GB download raises down, matched 90-100%, nlbwmon rx = download, still open).
+- [ ] B2c Usage page section.
 - [ ] B3a live connections (admin, view-only, nothing stored); B3b UI card.
 
 ## 6b. UI redesign

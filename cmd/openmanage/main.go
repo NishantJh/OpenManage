@@ -50,6 +50,8 @@ type app struct {
 	portClients portClientCache
 	// usageOffload holds each device's flow offload flags (in memory only).
 	usageOffload usageOffloadCache
+	// usageNlbw remembers which routers have nlbwmon (memory only).
+	usageNlbw usageNlbwCache
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
@@ -445,6 +447,7 @@ func main() {
 	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
 	mux.HandleFunc("GET /api/usage", a.getUsage)
 	mux.HandleFunc("GET /api/usage/clients", a.getClientUsage)
+	mux.HandleFunc("GET /api/usage/devices", a.getDeviceUsage)
 	mux.HandleFunc("DELETE /api/usage", a.clearUsage)
 	radiusDone := make(chan struct{})
 	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {
