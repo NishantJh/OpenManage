@@ -20,11 +20,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # PG major needs dump/restore; prod pinned to 17 (#313).
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # PG major needs dump/restore; prod pinned to 17 (#313).
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
