@@ -167,6 +167,8 @@
 .ui-table tr.clickable{cursor:pointer}
 .ui-table tr.clickable:hover td{background:var(--surface-2)}
 .ui-table-empty{padding:22px 14px!important;text-align:center;color:var(--muted)}
+/* Visually hidden but available to screen readers (labels for icon-only / empty headers). */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .ui-table-foot{border-top:1px solid var(--line);padding:10px 14px;color:var(--muted);font-size:var(--fs-label)}
 
 .ui-chart{display:block;width:100%;height:auto}

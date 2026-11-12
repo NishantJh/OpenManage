@@ -12,6 +12,6 @@ export default function TimezoneInput({value,onChange,disabled}:{value:string;on
    <option value="">Common city...</option>
    {COMMON_ZONES.map(z=><option key={z.id} value={z.id}>{z.label}</option>)}
   </select>
-  <input aria-label="Value" value={value} disabled={disabled} placeholder="POSIX TZ, city, or UTC+5:30" onFocus={()=>setTyped(false)} onChange={e=>{setTyped(true);onChange(e.target.value)}} onBlur={()=>{if(!typed)return;const next=normalizeTimezone(value);if(!next.error&&next.value!==value)onChange(next.value);setTyped(false)}}/>
+  <input aria-label="Time zone (POSIX TZ, city, or UTC offset)" value={value} disabled={disabled} placeholder="POSIX TZ, city, or UTC+5:30" onFocus={()=>setTyped(false)} onChange={e=>{setTyped(true);onChange(e.target.value)}} onBlur={()=>{if(!typed)return;const next=normalizeTimezone(value);if(!next.error&&next.value!==value)onChange(next.value);setTyped(false)}}/>
  </div>;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import type { Device, PackageInstall, PackageReinstall, PackageReinstallBatch, PackageSource, PackageUpdateCheck, Role } from "../types";
+import { RefreshButton, useAutoClear } from "./ui";
 
 const kib=(b:number)=>b<1024*1024?(b/1024).toFixed(1)+" KiB":(b/1024/1024).toFixed(1)+" MiB";
 const msg=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
@@ -18,6 +19,7 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
  const [updates,setUpdates]=useState<Record<number,PackageUpdateCheck>>({});
  const [deviceId,setDeviceId]=useState(""),[installs,setInstalls]=useState<PackageInstall[]>([]),[reinstalls,setReinstalls]=useState<PackageReinstall[]>([]),[batches,setBatches]=useState<PackageReinstallBatch[]>([]),[all,setAll]=useState(false);
  const [pick,setPick]=useState<PackageSource|null>(null),[typedName,setTypedName]=useState(""),[scriptsOk,setScriptsOk]=useState(false);
+ useAutoClear(Boolean(notice),()=>setNotice(""));
  const file=useRef<HTMLInputElement>(null),current=useRef(""),device=enrolled.find(d=>d.id===deviceId)??null,running=installs.some(i=>i.status==="running")||batches.some(b=>b.status==="running");
  useEffect(()=>{if(!device&&enrolled.length)setDeviceId(enrolled[0].id)},[enrolled.map(d=>d.id).join()]);
  async function loadSources(){if(!canRead)return;try{setSources(await apiJSON<PackageSource[]>("/api/package-sources","GET",undefined,"Could not load package sources"))}catch(e){setError(msg(e,"Could not load package sources"))}}
@@ -53,11 +55,11 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
   {admin?<div className="snapshot-controls"><input aria-label="Repeat the SHA-256 to confirm" placeholder="Repeat the SHA-256 above to confirm" value={typedHash} onChange={e=>setTypedHash(e.target.value)} style={{minWidth:320}}/><button className="primary" disabled={busy||typedHash.trim().toLowerCase()!==review.sha256} onClick={confirm}>Confirm package</button><button className="secondary" disabled={busy} onClick={()=>remove(review)}>Discard</button></div>:<p className="empty-line">Only an administrator can confirm.</p>}
  </div></div>}
  {admin&&pending.length>0&&<p className="firmware-read">{pending.length} more package{pending.length>1?"s":""} waiting for review: {pending.map(s=><button key={s.id} className="secondary" onClick={()=>{setReview(s);setTypedHash("")}}>{s.name} {s.version}</button>)}</p>}
- <div className="table-card"><div className="table-meta"><span>● &nbsp; Confirmed packages &nbsp; <b>{confirmed.length}</b></span><button className="secondary" onClick={()=>void loadSources()}><RefreshCw size={14}/></button></div>
+ <div className="table-card"><div className="table-meta"><span>● &nbsp; Confirmed packages &nbsp; <b>{confirmed.length}</b></span><RefreshButton onRefresh={loadSources} /></div>
   {confirmed.length===0?<p className="empty-line">None yet.{admin?" Add a package above.":""}</p>:<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>VERSION</th><th>TYPE</th><th>FROM</th><th></th></tr></thead><tbody>{confirmed.map(s=>{const u=updates[s.id];return <tr key={s.id}><td>{s.name}</td><td><code>{s.version}</code></td><td>{s.format} · {s.arch}</td><td><small>{s.origin}</small>{u&&<small>{u.status==="up_to_date"?"This is the latest release ("+u.tag+").":"Newer release "+u.tag+" is available."}</small>}</td>
    <td>{admin&&<>{u?.status==="newer"&&u.url&&<button className="secondary" disabled={busy} onClick={()=>addLink(u.url!)}>Download {u.tag} for review</button>} {s.origin.startsWith("https://github.com/")&&<button className="secondary" disabled={busy} onClick={()=>check(s)}>Check for update</button>} <button className="secondary" disabled={busy||!device} onClick={()=>{setPick(s);setTypedName("");setScriptsOk(false)}}>Install…</button> <button className="row-action" aria-label={"Delete "+s.name} disabled={busy} onClick={()=>remove(s)}><Trash2 size={14}/></button></>}</td></tr>})}</tbody></table></div>}
  </div>
- <div className="section-head" style={{marginTop:24}}><div><h2>On a device</h2><p>Installs from the sources above, and third-party packages that need reinstalling after a flash.</p></div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="secondary" aria-label="Refresh" onClick={()=>void loadDevice()}><RefreshCw size={14}/></button></div></div>
+ <div className="section-head" style={{marginTop:24}}><div><h2>On a device</h2><p>Installs from the sources above, and third-party packages that need reinstalling after a flash.</p></div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><RefreshButton onRefresh={loadDevice} disabled={!deviceId} /></div></div>
  {pick&&device&&<div className="table-card"><div className="table-meta"><span>● &nbsp; Install {pick.name} {pick.version} on {device.name}</span></div><div className="upgrade-body">
   <p>The device is checked first (format, architecture, free space, and that nothing it already has would be replaced). The file's hash is verified on the device before it is installed.</p>
   {pick.info.scripts.length>0&&<label className="check-row"><input type="checkbox" checked={scriptsOk} onChange={e=>setScriptsOk(e.target.checked)}/> I read the install scripts. They run as root on {device.name}.</label>}

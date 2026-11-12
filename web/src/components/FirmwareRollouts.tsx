@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
-import { RefreshButton } from "./ui";
+import { RefreshButton, useAutoClear } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],
@@ -34,6 +34,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
   const [releases,setReleases]=useState<FirmwareRelease[]>([]);
   const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false);
   const [error,setError]=useState(""),[notice,setNotice]=useState("");
+  useAutoClear(Boolean(notice),()=>setNotice(""));
   const [showCreate,setShowCreate]=useState(false);
   const [version,setVersion]=useState(""),[canaryID,setCanaryID]=useState("");
   const [assignments,setAssignments]=useState<Record<string,number>>({});

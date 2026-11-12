@@ -1,7 +1,7 @@
 import { Activity, CircleCheck, Clock, RefreshCw, Router } from "lucide-react";
 import type { MonitoringCheck } from "../types";
 import { navigate } from "../nav";
-import { Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo } from "./ui";
+import { Button, Card, DataTable, EmptyState, KpiTile, RefreshButton, StatusPill, timeAgo } from "./ui";
 
 const tone:Record<MonitoringCheck["status"],"ok"|"warn"|"bad">={online:"ok",degraded:"warn",offline:"bad",error:"bad"};
 
@@ -18,7 +18,7 @@ export default function MonitoringHistory({monitorHistory,onRefresh}:{monitorHis
    <KpiTile compact label="Devices watched" value={devices} icon={<Router size={16}/>} tone="indigo" footer={<span>{devices?"Per-device history below":"No checks yet"}</span>}/>
    <KpiTile compact label="Last check" value={last?timeAgo(last.finished_at):"-"} icon={<Clock size={16}/>} tone="violet" footer={<span>{last?last.device_name:"Waiting for the first check"}</span>}/>
   </div>
-  <Card icon={<Activity size={16}/>} tone="blue" title="Monitoring history" subtitle="Persisted server-side checks, newest first." action={<Button size="sm" icon={<RefreshCw size={14}/>} onClick={onRefresh}>Refresh</Button>}>
+  <Card icon={<Activity size={16}/>} tone="blue" title="Monitoring history" subtitle="Persisted server-side checks, newest first." action={<RefreshButton onRefresh={onRefresh} />}>
    <DataTable rows={monitorHistory} rowKey={c=>c.id} empty={checks?undefined:<EmptyState icon={<Activity size={20}/>} tone="blue" title="No checks recorded yet. Turn on automatic checks in Settings." action={<Button onClick={()=>navigate("/preferences")}>Open Settings</Button>}/>} columns={[
     {key:"device",label:"Device",render:c=><div><b>{c.device_name}</b><small className="muted">{c.device_id}</small></div>},
     {key:"result",label:"Result",render:c=><StatusPill tone={tone[c.status]}>{c.status}</StatusPill>},

@@ -169,7 +169,7 @@ export default function NetworkTopologyGraph({ devices, links, switches, clients
   };
 
   return <div className="topo-wrap">
-    <svg className="topo-graph" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tiered network topology">
+    <svg className="topo-graph" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Tiered network topology">
       {nodes.flatMap(n => {
         if (!n.device) return [];
         const list = clientsByDevice.get(n.device.device_id) ?? [];

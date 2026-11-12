@@ -38,7 +38,7 @@ export function PortTile({ row, localPort, uplink, uplinkName, uplinkSub, onEdit
   const wifi = row.kind === "wifi";
   const parts = wifi ? wifiParts(row.label) : null;
   const number = row.kind === "wan" ? portNumber(localPort || row.name) : row.kind === "port" ? portNumber(row.name) : undefined;
-  const name = uplink ? (uplinkName || friendlyIface(row)) : wifi ? parts!.band : row.kind === "wan" && localPort ? localPort : friendlyIface(row);
+  const name = uplink ? (uplinkName || row.name) : wifi ? parts!.band : row.kind === "wan" ? (localPort || row.name) : friendlyIface(row);
   const sub = uplink ? (uplinkSub || "not seen") : wifi || row.clients?.length ? clientsText(row) : bytesText(row.rx_bytes + row.tx_bytes);
   const label = uplink ? "UPLINK" : row.kind === "wan" ? "WAN" : wifi ? (row.label ? parts!.ssid : "") : "";
   const title = [row.name, row.label].filter(Boolean).join(" · ");
@@ -106,6 +106,25 @@ export function portTileCount(rows: UsageInterface[]): number {
   return rows.length + (hasUplinkRow ? 0 : 1);
 }
 
+// The widest row of tiles in the bay, so a card with more ports can grow horizontally instead of
+// shrinking the tiles or wrapping them.
+export function portGridColumns(rows: UsageInterface[]): number {
+  const physical = physicalPorts(rows);
+  const radios = rows.filter(r => r.kind === "wifi").length;
+  const wan = rows.filter(r => r.kind === "wan");
+  const isAP = wan.length === 0;
+  const bridge = rows.find(r => r.kind === "bridge");
+  const meta = rows[0];
+  const portCount = meta?.port_count ?? 0;
+  const uplinkRow = isAP ? rows.find(r => Boolean(meta?.uplink_local_port) && r.name === meta!.uplink_local_port) ?? bridge : undefined;
+  const wanPorts = new Set(wan.map(r => meta?.uplink_local_port || r.name));
+  const rest = physical.filter(r => r.name !== uplinkRow?.name && !(!isAP && wanPorts.has(r.name)));
+  const ethernet = wan.length + rest.length;
+  const uplink = (uplinkRow || isAP) ? 1 : 0;
+  const unknown = Math.max(0, portCount - ethernet - uplink);
+  return Math.max(ethernet + uplink + unknown, radios, 1);
+}
+
 // The bay itself: WAN, bridge, Ethernet ports, radios and placeholders for ports the device
 // reports but OpenManage cannot read. Shared by Usage and the device page. On an access point the
 // uplink is one of the Ethernet ports (or its bridge), so that row is labelled UPLINK in place
@@ -118,7 +137,6 @@ export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEdit
   const bridge = rows.find(r => r.kind === "bridge");
   const meta = rows[0];
   const portCount = meta?.port_count ?? 0;
-  const unknown = Math.max(0, portCount - physical.length);
   const uplinkRow = isAP ? rows.find(r => Boolean(meta?.uplink_local_port) && r.name === meta!.uplink_local_port) ?? bridge : undefined;
   // A router's bridge row is not a physical port; the counters on the port rows already carry
   // its traffic. The WAN tile stands for the Ethernet port that carries it, so that port is not
@@ -129,14 +147,31 @@ export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEdit
     ? <PortTile key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
       uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined}
       onEdit={onEditPort && uplinkRow.kind === "port" ? () => onEditPort(uplinkRow) : undefined} />
-    : isAP ? <UplinkTile meta={meta} bridge={bridge} /> : null;
+    : isAP ? <UplinkTile key="uplink" meta={meta} bridge={bridge} /> : null;
   const ethernet = [...wan, ...rest];
+  const unknown = Math.max(0, portCount - ethernet.length - (uplink ? 1 : 0));
+  // Physical order: WAN first, then ports by their number (lan1, lan2, …), so the tiles match the
+  // device's own port layout and connections are easier to identify.
+  const order = (name: string, kind?: string) => {
+    if (kind === "wan") return -1;
+    const m = /(\d+)(?:\.\d+)*$/.exec(name);
+    return m ? Number(m[1]) : 9999;
+  };
+  const tiles = [
+    ...wan.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <PortTile key={r.name} row={r}
+      localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
+      onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} /> })),
+    ...rest.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <PortTile key={r.name} row={r}
+      onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} /> })),
+  ];
+  if (uplink) {
+    const uplinkName = uplinkRow ? (uplinkRow.kind === "bridge" ? (meta?.uplink_local_port || uplinkRow.name) : uplinkRow.name) : (meta?.uplink_local_port || "");
+    tiles.push({ key: "uplink", order: order(uplinkName, uplinkRow?.kind), node: uplink });
+  }
+  tiles.sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
   return <div className="usage-port-rows">
     {(ethernet.length > 0 || uplink || unknown > 0) && <div className="usage-ports">
-      {ethernet.map(r => <PortTile key={r.name} row={r}
-        localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
-        onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} />)}
-      {uplink}
+      {tiles.map(t => t.node)}
       {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown no-label" key={"u" + i}>
         <span className="usage-led unknown" />
         <EthernetPort size={18} />

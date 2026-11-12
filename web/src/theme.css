@@ -942,7 +942,7 @@ nav a.active svg { color: var(--accent); }
   line-height: var(--lh-tight);
   color: var(--text);
 }
-.section-head h3 { font-family: var(--font-head); font-weight: 600; color: var(--text); }
+.section-head h3 { font-family: var(--font-head); font-size: var(--fs-h3); font-weight: var(--fw-semibold); color: var(--text); }
 .section-head p { color: var(--muted); font-size: var(--fs-small); }
 
 /* ---------- Surfaces ---------- */
@@ -1070,13 +1070,14 @@ td small, td .muted { color: var(--muted); }
   transition: background var(--ease), border-color var(--ease), color var(--ease), transform var(--ease);
 }
 .primary, button.primary, a.primary {
-  background: linear-gradient(180deg, var(--teal-02), var(--accent));
-  border: 1px solid var(--accent-strong);
-  color: var(--accent-ink);
-  box-shadow: 0 8px 22px var(--primary-a0160);
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: var(--primary-ink);
+  box-shadow: 0 6px 16px var(--primary-a0160);
 }
 .primary:hover, button.primary:hover, a.primary:hover {
-  background: linear-gradient(180deg, var(--teal-03), var(--primary-hover));
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
   transform: translateY(-1px);
 }
 .secondary, button.secondary, a.secondary {
@@ -1279,7 +1280,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: var(--shadow-pop);
 }
 .modal-head { border-bottom: 1px solid var(--line-soft); padding-bottom: 14px; margin-bottom: 16px; }
-.modal-head h2 { font-family: var(--font-head); letter-spacing: -0.3px; color: var(--text); }
+.modal-head h2 { font-family: var(--font-head); font-size: var(--fs-h2); font-weight: var(--fw-semibold); letter-spacing: -0.3px; color: var(--text); }
 .modal-head .eyebrow { color: var(--accent); letter-spacing: 0.12em; }
 .close { color: var(--muted); border-radius: 8px; }
 .close:hover { background: var(--surface-3); color: var(--text); }
@@ -1403,6 +1404,9 @@ select, select.secondary, .modal select, .profile-row select, .snapshot-controls
   cursor: pointer;
 }
 select option { background: var(--surface); color: var(--text); }
+/* A select is a form control, not a button: strip the .secondary button look when both are used. */
+select.secondary{display:inline-block;background:var(--bg-elevated);border:1px solid var(--line);border-radius:var(--r-ctl);color:var(--text);font-weight:400;justify-content:flex-start;text-align:left}
+select.secondary:hover{background:var(--bg-elevated);border-color:var(--line-strong);color:var(--text)}
 
 /* Inset the inner panels so their borders never sit on the card border. */
 .table-card > .roaming-network, .table-card > .fp-cal-list {
