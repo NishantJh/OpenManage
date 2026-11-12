@@ -18,6 +18,7 @@ For administrators who run the web interface, and for anyone who calls the API.
 - [Addresses and DHCP (IPAM)](ipam.md): subnets, the address list, conflict checks, fixed-IP detection, the free-address hint, reservations, the DHCP pool suggestion, guided "Check my DHCP" cleanup and opt-in stale-reservation removal. The page is split into Overview, Addresses, Reservations, Address plan and Automatic tabs.
 - [Guest Wi-Fi QR](guest-wifi-qr.md): the guest-network rule, who can show a code, and what is audited.
 - [VLANs (pillar 8)](vlan-design.md): discovery, read-only plan, tagged-path test and router apply/undo; firewall rules per preset and OpenManage never configures switches.
+- [Guided network care (pillar 11)](updateplan.md): the plan for the attention feed, combined Wi-Fi optimize with trial-and-keep, coverage advice, the guest wizard, client verdicts, symptom runbooks and simple mode.
 - [VLAN tagging through managed switches](vlan-switch-setup.md): why the first live path test failed, safe step order for Access/Trunk switches with a check and recovery per step, and the lab that runs it.
 - [VLAN firewall editor (spec)](vlan-firewall-editor.md): pick-and-choose uses, Ask before any block, locked router rows and an advanced rule view (after V4).
 - [Wi-Fi floor plan and clients](device-location-map.md): the floor plan, client dots, roaming history, the Map / Edit rooms / Room calibration tabs, and privacy notes.
