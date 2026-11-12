@@ -64,6 +64,7 @@ tr.selected td{background:var(--gray-23)}
 .fp-dot.on{background:var(--green-03);box-shadow:0 0 0 3px var(--rgba-52-211-153-a0180)}
 .fp-dot.off{border:2px solid var(--red-08);background:transparent}
 .fp-dot.ap{background:var(--violet);box-shadow:0 0 0 3px var(--violet-a0200)}
+.fp-dot.wired{background:transparent;border:2px solid var(--orange);border-radius:2px}
 .fp-track{display:flex;align-items:center;gap:9px}
 .fp-track-label{font-size:11px;color:var(--gray-128)}
 .fp-switch{position:relative;width:34px;height:20px;padding:0;border:0;border-radius:999px;background:var(--gray-68);cursor:pointer;transition:background .15s}
@@ -531,6 +532,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 /* Map focus from Usage. The SVG is white in both themes, so use fixed map colours.
    Only a Wi-Fi client dot is recoloured; no AP marker, ring or label is added. */
 .fp-client.focus{fill:var(--orange)}
+.fp-client.wired{fill:var(--orange);stroke:var(--white);stroke-width:1px;vector-effect:non-scaling-stroke}
 .fp-focus-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 16px;border-bottom:1px solid var(--line);background:var(--accent-soft);color:var(--text-soft);font-size:12px}
 .fp-focus-note b{color:var(--text)}
 .fp-focus-clear{margin-left:auto;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--primary);cursor:pointer}

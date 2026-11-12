@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -145,6 +146,30 @@ func TestUsageStoreAndAPI(t *testing.T) {
 	a.getUsage(ro, rr)
 	if bad.Code != http.StatusBadRequest || ro.Code != http.StatusForbidden {
 		t.Fatalf("bad=%d readonly=%d", bad.Code, ro.Code)
+	}
+}
+
+func TestUsagePortClientsKeepTheMapClientID(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	// A router's ports are all local; an access point with no uplink on record reports none.
+	if _, err := a.db.Exec(ctx, `UPDATE devices SET role='router' WHERE id=$1`, ids["AP1"]); err != nil {
+		t.Fatal(err)
+	}
+	const mac = "aa:bb:cc:dd:ee:ff"
+	a.portClients.set(ids["AP1"], portMACs{"lan1": []string{mac}})
+	list := []usageInterface{{DeviceID: ids["AP1"], DeviceName: "AP1", Name: "lan1", Kind: "port"}}
+	a.fillPortClients(ctx, list)
+	if len(list[0].Clients) != 1 {
+		t.Fatalf("clients %#v", list[0].Clients)
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := hex.EncodeToString(clientKey(key, mac))
+	if got := list[0].Clients[0].ID; got != want {
+		t.Fatalf("wired client id %q, want the map client id %q", got, want)
 	}
 }
 
