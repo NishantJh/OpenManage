@@ -11,7 +11,7 @@
 .settings-menu button:hover,.settings-menu button.active{background:var(--gray-33);color:var(--violet-20)}
 .settings-content{min-width:0}
 .settings-content-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 14px}
-.settings-content-head h2{margin:3px 0;font:600 18px var(--font)}
+.settings-content-head h2{margin:3px 0;font-family:var(--font-head);font-size:var(--fs-h3);font-weight:var(--fw-semibold)}
 .settings-content-head p{margin:4px 0;color:var(--gray-96);font-size:10px;line-height:1.6}
 .settings-content-head>small{color:var(--gray-88);font-size:9px;white-space:nowrap}
 .settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
@@ -63,7 +63,7 @@
 /* v2 polish: use the app's light tokens, larger type, one-column rows. */
 .device-settings{display:grid;gap:16px;margin:8px 0 24px}
 .settings-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:0}
-.settings-toolbar h2{margin:0 0 4px;font:700 20px var(--font);color:var(--text)}
+.settings-toolbar h2{margin:0 0 4px;font-family:var(--font-head);font-size:var(--fs-h2);font-weight:var(--fw-semibold);color:var(--text)}
 .settings-toolbar p{margin:0;max-width:560px;color:var(--muted);font-size:var(--fs-small);line-height:1.5}
 .settings-toolbar .tools{align-items:center;flex-wrap:wrap}
 .settings-toolbar label{color:var(--muted);font-size:var(--fs-label);font-weight:600}
@@ -79,7 +79,7 @@
 .settings-menu button.active svg{color:var(--primary)}
 .settings-content{display:grid;gap:14px;align-content:start}
 .settings-content-head{margin:0}
-.settings-content-head h2{margin:0 0 4px;font:700 18px var(--font);color:var(--text)}
+.settings-content-head h2{margin:0 0 4px;font-family:var(--font-head);font-size:var(--fs-h3);font-weight:var(--fw-semibold);color:var(--text)}
 .settings-content-head p{margin:0;color:var(--muted);font-size:var(--fs-small);line-height:1.5}
 .settings-content-head>small{color:var(--faint);font-size:var(--fs-label)}
 .settings-fields{display:block;margin:0;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);overflow:hidden}

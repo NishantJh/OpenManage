@@ -8,6 +8,10 @@ const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"}
 const statusText:Record<string,string>={ready:"Will change",unchanged:"Already set",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading access points…",preparing:"Reading access points…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
 const kb=(n:number)=>n>=1024?(n/1024).toFixed(1)+" MB":n+" KB";
 const val=(v:string|null)=>v===null?"(not set)":v;
+// Dismissed run notes persist across reloads; a note is keyed by run id + text so it never
+// reappears for that run.
+const DISMISS_KEY="om_roaming_dismissed";
+function loadDismissed():Set<string>{try{return new Set(JSON.parse(localStorage.getItem(DISMISS_KEY)||"[]"))}catch{return new Set()}}
 
 function upgradeNote(e:RoamingEntry){
  const u=e.package_upgrade;
@@ -46,6 +50,8 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
  const [ssids,setSsids]=useState<string[]>([]),[ssid,setSsid]=useState(""),[preview,setPreview]=useState<RoamingRun|null>(null),[runs,setRuns]=useState<RoamingRun[]>([]);
  const [previewId,setPreviewId]=useState<number|null>(null);
  const [ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[undoing,setUndoing]=useState<number|null>(null),[undoAck,setUndoAck]=useState(false);
+ const [dismissed,setDismissed]=useState<Set<string>>(()=>loadDismissed());
+ function dismiss(key:string){const next=new Set(dismissed);next.add(key);setDismissed(next);try{localStorage.setItem(DISMISS_KEY,JSON.stringify([...next]))}catch{/* storage may be unavailable */}}
  const loadRuns=useCallback(async()=>{
   try{setRuns(await apiJSON<RoamingRun[]>("/api/wifi/roaming-profile/runs","GET",undefined,"Could not load the roaming profile history"))}
   catch(e){setError(e instanceof Error?e.message:"Could not load the roaming profile history")}
@@ -121,7 +127,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     return <div className="roaming-network" key={r.id}>
     <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
     {r.detail&&<small>{r.detail}</small>}
-    {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
+    {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><div className="notice" key={w}><Info size={14}/> {w}<button type="button" onClick={()=>dismiss(r.id+":"+w)} aria-label="Dismiss note">Dismiss</button></div>)}
     <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
     {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><button className="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running}><Undo2 size={14}/> Undo roaming profile</button></div>}
     {r.kind==="apply"&&undoing===r.id&&<div className="notice">

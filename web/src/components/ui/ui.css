@@ -1,6 +1,6 @@
 /* UI v2 kit. Every value comes from a token in theme.css. */
 
-.ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ctl-h);padding:0 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text-2);font:600 var(--fs-small) var(--font);cursor:pointer;white-space:nowrap;transition:background var(--ease),border-color var(--ease),color var(--ease)}
+.ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ctl-h);padding:0 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2);color:var(--text-2);font:600 var(--fs-small) var(--font);cursor:pointer;white-space:nowrap;transition:background var(--ease),border-color var(--ease),color var(--ease)}
 .ui-btn:hover{background:var(--surface-3);color:var(--text)}
 .ui-btn-primary{border-color:var(--primary);background:var(--primary);color:var(--primary-ink)}
 .ui-btn-primary:hover{border-color:var(--primary-hover);background:var(--primary-hover);color:var(--primary-ink)}
@@ -152,10 +152,10 @@
 .ui-device-link:hover>svg{color:var(--primary)}
 
 .ui-modal-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:var(--rgba-4-8-13-a0720);backdrop-filter:blur(6px)}
-.ui-modal{width:min(560px,100%);max-height:calc(100vh - 36px);overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow-pop)}
+.ui-modal{width:min(560px,100%);max-height:calc(100vh - 36px);overflow:auto;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-pop)}
 .ui-modal-wide{width:min(880px,100%)}
 .ui-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 0}
-.ui-modal-head h2{margin:0;font-size:18px;color:var(--text)}
+.ui-modal-head h2{margin:0;font-size:var(--fs-h2);font-weight:var(--fw-semibold);color:var(--text)}
 .ui-modal-head p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small)}
 .ui-modal-body{padding:16px 22px 22px}
 
@@ -283,8 +283,8 @@
 /* Compact status bubbles so they fit their card and filter holders on every page. */
 .ui-pill{height:22px;padding:0 8px}
 .ui-chip{height:30px;padding:0 10px}
-.status{padding:4px 8px;font-size:10px !important}
-.pill{font-size:10px !important;padding:1px 7px}
+.status{padding:4px 9px;font-size:var(--fs-label) !important}
+.pill{font-size:var(--fs-label) !important;padding:2px 8px}
 .ui-tabs{max-width:100%;flex-wrap:wrap}
 .ui-tabs button{flex:0 1 auto;white-space:nowrap}
 @media(max-width:760px){.ui-tabs{display:flex;width:100%}.ui-tabs button{height:30px;padding:0 10px;font-size:11px}}
