@@ -490,7 +490,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-device-stats span{font-size:10.5px;color:var(--muted)}
 .usage-bay{margin:14px 16px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px}
 .usage-bay-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
-.usage-bay-head>span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.usage-bay-head>span:first-child{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-soft)}
 .usage-bay-badge{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 .usage-bay-badge b{color:var(--text-2);font-weight:600}
 .usage-ports{display:flex;gap:8px;flex-wrap:nowrap;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:thin}
