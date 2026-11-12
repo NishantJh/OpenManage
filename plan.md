@@ -35,7 +35,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
 | 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Lab checks, W1 management verify, review fixes |
-| 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Real-device core test; then V6/V7/editor |
+| 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Lab core test (docs/lab-setup.md), then real device; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 
@@ -189,7 +189,7 @@ Open:
 - [ ] Pick-and-choose firewall editor: build after V4 (spec in docs/vlan-firewall-editor.md): uses checklist, Ask before any block, locked rows, advanced rule view; no whole-LAN or router-admin access.
 - [x] V5a AP apply: tagged uplink and address-less interface, one AP at a time via the same apply/undo engine (#364).
 - [x] V5b SSID mapping: a new SSID per AP radio mapped to the VLAN interface, passphrase sealed at rest and shown once when generated; one AP at a time, with client-reconnect acknowledgement. Existing-SSID moves stay with V7.
-- [x] User-run DNS/NTP/DHCP servers: optional lists of `address` or `address:port`, including several resolvers on one machine and non-53 ports; router stays the default; external DHCP outside the subnet warns about a relay.
+- [x] User-run DNS/NTP/DHCP servers: optional lists of `address` or `address:port`, including several resolvers on one machine and non-53 ports; router stays default; external DHCP outside the subnet warns about a relay.
 - [ ] V6 access ports (opt-in).
 - [ ] V7 move an existing SSID to a VLAN (opt-in).
 - [ ] V8 swconfig support (after a swconfig lab device).
