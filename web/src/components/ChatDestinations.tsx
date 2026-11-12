@@ -158,7 +158,7 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
    <BotChats dest={botDest} onChanged={onChanged}/>
   </div>}
   {showAdd&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false)}}><form className="modal" onSubmit={add} autoComplete="off">
-   <div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>Add a chat destination</h2><p>The token or webhook is stored encrypted and is never shown again.</p></div><button type="button" className="close" onClick={()=>setShowAdd(false)}>×</button></div>
+   <div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>Add a chat destination</h2><p>The token or webhook is stored encrypted and is never shown again.</p></div><button type="button" className="close" aria-label="Close" onClick={()=>setShowAdd(false)}>×</button></div>
    <label>Service<select value={form.kind} onChange={e=>{setFound(null);setFindMsg("");setForm({...empty,label:form.label,kind:e.target.value as Kind})}}><option value="telegram">Telegram</option><option value="discord">Discord</option><option value="ntfy">ntfy (alerts)</option><option value="gotify">Gotify (alerts)</option></select></label>
    <SetupGuide kind={form.kind}/>
    <label>Name<input required autoFocus maxLength={60} value={form.label} onChange={e=>setForm({...form,label:e.target.value})} placeholder="e.g. Family chat"/></label>

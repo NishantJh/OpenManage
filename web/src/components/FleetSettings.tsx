@@ -105,7 +105,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
-   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>
+   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={()=>{if(window.confirm("Remove the "+entryLabel(e)+" setting for "+scopeName(e)+"? Devices keep their current value."))void remove(e)}} disabled={busy}>Remove</button></li>)}</ul>
    {resolutions.length>0&&<details className="ui-check-list"><summary>Which value wins on each device</summary>
     <div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>SETTING</th><th>VALUE</th><th>WHY</th></tr></thead><tbody>
      {resolutions.map(r=><tr key={r.device_id+r.key}><td>{r.device_name}</td><td>{r.label}</td><td className="config-value">{val(r.value)}</td><td>{r.reason}</td></tr>)}

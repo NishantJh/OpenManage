@@ -66,7 +66,7 @@ const refreshRuns=useCallback(async()=>{
    <button className="secondary" onClick={()=>void save()} disabled={busy||ssid===""||(needsPassphrase&&passphrase.length<8)}>Save network</button>
   </div>
   <small><LockKeyhole size={12}/> 8 to 63 printable characters. The passphrase is never shown again; change it on the all-devices entry. A router- or device-scoped entry can reuse the saved passphrase.</small>
-  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={()=>void remove(p)}>Remove</button></li>)}</ul>}
+  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={()=>{if(window.confirm("Remove "+p.ssid+" ("+bandLabel[p.band]+") for "+scopeName(p)+"? The saved passphrase is erased and cannot be recovered."))void remove(p)}}>Remove</button></li>)}</ul>}
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.status==="previewed"?"Preview":statusText[preview.status]??preview.status}</b></div>
    {preview.warnings.map(w=><div className="notice" key={w}>{w}</div>)}

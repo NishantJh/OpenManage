@@ -99,12 +99,12 @@ export default function Ipam({role}:{role:Role}){
   {tab==="overview"&&<>
    <div className="section-head" style={{marginTop:16}}><div><h2>Networks</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14}}>
-    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;const kv=(k:string,v:React.ReactNode)=><div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"6px 0",borderTop:"1px solid var(--border, #e5e7eb)"}}><span className="muted">{k}</span><span style={{textAlign:"right"}}>{v}</span></div>;return <div className="table-card" style={{padding:18}} key={s.device_id+s.interface+s.cidr}>
+    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;const kv=(k:string,v:React.ReactNode)=><div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"6px 0",borderTop:"1px solid var(--line)"}}><span className="muted">{k}</span><span style={{textAlign:"right"}}>{v}</span></div>;return <div className="table-card" style={{padding:18}} key={s.device_id+s.interface+s.cidr}>
      <div style={{fontSize:18,fontWeight:700}}>{s.cidr}</div>
      <div className="muted" style={{marginBottom:12}}>{s.device_name} · {s.interface}</div>
      {kv("Router",<code>{s.router_address}</code>)}
      {kv("DHCP pool",s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>)}
-     <div role="img" aria-label={`${n} of ${sz} addresses in use`} style={{height:10,borderRadius:5,background:"var(--border, #e5e7eb)",margin:"14px 0 6px",overflow:"hidden"}}><div style={{width:Math.max(pct,n?3:0)+"%",height:"100%",borderRadius:5,background:"var(--accent, #4f46e5)"}}/></div>
+     <div role="img" aria-label={`${n} of ${sz} addresses in use`} style={{height:10,borderRadius:5,background:"var(--line)",margin:"14px 0 6px",overflow:"hidden"}}><div style={{width:Math.max(pct,n?3:0)+"%",height:"100%",borderRadius:5,background:"var(--primary)"}}/></div>
      <div style={{display:"flex",justifyContent:"space-between"}}><span><strong>{n}</strong> <span className="muted">in use</span></span><span><strong>{Math.max(0,sz-n)}</strong> <span className="muted">free</span></span></div></div>})}
     {view&&view.subnets.length===0&&!loading&&<div className="muted">No subnets found yet.</div>}
    </div>
@@ -131,7 +131,7 @@ export default function Ipam({role}:{role:Role}){
      <td><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span></td>
      <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
      {isAdmin&&<td onClick={e=>e.stopPropagation()}><details className="ipam-menu" style={{position:"relative"}}><summary aria-label={"Actions for "+a.ip} style={{cursor:"pointer",listStyle:"none"}}>⋯</summary>
-      <div style={{display:"grid",gap:4,padding:8,position:"absolute",right:0,zIndex:5,background:"var(--surface, #fff)",border:"1px solid var(--border, #ddd)",borderRadius:8,minWidth:190}}>
+      <div style={{display:"grid",gap:4,padding:8,position:"absolute",right:0,zIndex:5,background:"var(--surface)",border:"1px solid var(--line)",borderRadius:8,minWidth:190}}>
        <button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}}>{a.label||a.note?"Edit note":"Add note"}</button>
        {reservable(a)&&<button className="secondary" onClick={()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
        {a.reservation_device_id&&<><button className="secondary" onClick={()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Edit reservation</button><button className="secondary" onClick={()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}>Remove reservation</button></>}

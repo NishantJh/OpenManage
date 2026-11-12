@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { useDialog } from "./dialog";
 
 export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray" | "indigo" | "cyan" | "pink" | "orange" | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
@@ -121,9 +122,11 @@ export function DevicePicker({ devices, onPick }: { devices: { id: string; name:
 }
 
 export function Modal({ title, subtitle, action, children, onClose, wide = false }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+  const titleId = useId();
+  const ref = useDialog<HTMLDivElement>(onClose ?? (() => {}));
   return <div className="ui-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}>
-    <div className={`ui-modal${wide ? " ui-modal-wide" : ""}`} role="dialog" aria-modal="true">
-      <header className="ui-modal-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>
+    <div ref={ref} className={`ui-modal${wide ? " ui-modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <header className="ui-modal-head"><div><h2 id={titleId}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>
       <div className="ui-modal-body">{children}</div>
     </div>
   </div>;
@@ -134,8 +137,8 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty 
   rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; footer?: ReactNode; empty?: ReactNode;
 }) {
   return <div className="ui-table-wrap">
-    <table className="ui-table"><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label}</th>)}</tr></thead>
-      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined}>
+    <table className="ui-table"><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label || <span className="sr-only">{c.key}</span>}</th>)}</tr></thead>
+      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}>
         {columns.map(c => <td key={c.key} className={c.className}>{c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}</td>)}
       </tr>)}</tbody>
     </table>

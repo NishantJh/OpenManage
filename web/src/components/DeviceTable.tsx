@@ -39,7 +39,7 @@ export default function DeviceTable({devices,filtered,loading,query,role,healthB
     {key:"firmware",label:"Firmware",className:"mono",render:d=>d.firmware||"-"},
     {key:"seen",label:"Last seen",render:d=>d.status==="unknown"?"Never":timeAgo(d.last_seen_at)},
     {key:"open",label:"",render:()=><span className="ui-row-open">Open <ChevronRight size={14}/></span>},
-   ]} empty={error?<div><b>Could not load devices</b><p>{error}</p></div>:loading?<div>Loading inventory.</div>:<EmptyState icon={<Router size={20}/>} tone="indigo" title={query?"No devices match that search.":"No devices yet. Add your first OpenWrt router or access point."} action={query?undefined:<Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>}/>} footer={<span>Showing <b>{visible.length}</b> of <b>{devices.length}</b> devices</span>}/>
+   ]} empty={loading?<div>Loading inventory.</div>:<EmptyState icon={<Router size={20}/>} tone="indigo" title={query?"No devices match that search.":"No devices yet. Add your first OpenWrt router or access point."} action={query?undefined:<Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>}/>} footer={<span>Showing <b>{visible.length}</b> of <b>{devices.length}</b> devices</span>}/>
    {error&&<div className="error">{error}</div>}
   </Card>
  </div>;
