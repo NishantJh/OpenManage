@@ -662,8 +662,8 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .table-card > .table-meta + details{border-top:0}
 .table-card > details > summary{display:flex;align-items:center;gap:9px;padding:12px var(--gutter,var(--card-pad-x));margin:0;list-style:none;cursor:pointer;color:var(--text-soft);font-size:var(--fs-small);font-weight:600;transition:background var(--ease),color var(--ease)}
 .table-card > details > summary::-webkit-details-marker{display:none}
-.table-card > details > summary::before{content:"";flex:none;width:0;height:0;border-left:5px solid var(--muted);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform var(--ease)}
-.table-card > details[open] > summary::before{transform:rotate(90deg)}
+.table-card > details > summary::before{content:"";flex:none;width:8px;height:8px;margin-right:0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--ease)}
+.table-card > details[open] > summary::before{transform:rotate(45deg)}
 .table-card > details > summary:hover{background:var(--surface-2);color:var(--text)}
 .table-card > details > summary:focus-visible{outline:2px solid var(--accent-line);outline-offset:-2px}
 .table-card > details .notice, .table-card > details .error{margin-inline:var(--gutter,var(--card-pad-x))}
