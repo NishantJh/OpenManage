@@ -62,6 +62,9 @@ type app struct {
 	// ipamObs holds each device's latest lease and neighbour observations for the address
 	// list. In memory only: empty after a restart until the next client poll.
 	ipamObs ipamObservations
+	// attention caches the computed attention feed for 30 seconds. Dismissals are per user
+	// and applied after this cache.
+	attention attentionCache
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
 	// reservationDeps replaces the device-side effects of a reservation or pool change; tests
@@ -302,6 +305,9 @@ func main() {
 	mux.HandleFunc("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
 	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
 	mux.HandleFunc("GET /api/wifi/advisor/radio-plan", a.wifiAdvisorRadioPlan)
+	mux.HandleFunc("GET /api/attention", a.listAttention)
+	mux.HandleFunc("POST /api/attention/{key}/dismiss", a.dismissAttention)
+	mux.HandleFunc("DELETE /api/attention/{key}", a.restoreAttention)
 	mux.HandleFunc("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
 	mux.HandleFunc("GET /api/shared-settings", a.listSharedSettings)
 	mux.HandleFunc("GET /api/shared-settings/drift", a.sharedSettingsDrift)
