@@ -138,7 +138,7 @@ Done when: unit tests reject `abc`, `0`, `30s`, `12` and `12 h` as lease times a
    - Not healthy by the deadline means rollback, with a plain reason: "Wi-Fi did not come back up; the old settings were restored".
 4. Same health step in the passphrase path (`wifi_secret.go`), since a passphrase change restarts the radio.
 
-**Open decision (his call): DFS channels.** A DFS channel keeps the radio down for about 60 s, longer than the rollback window, so the health step would always roll it back. Options: (a) refuse DFS channels in the editor for now with a plain message (recommended; auto-channel already has its own DFS switch); (b) lengthen the rollback window to 120 s for a batch that picks a DFS channel. Pillar 11 G2 has the same question (`allow_dfs`).
+**Decided 2026-11-12 (Nishant): DFS channels are refused in the editor for now.** A DFS channel keeps the radio down for about 60 s, longer than the rollback window, so the health step would always roll it back. The guard refuses a DFS channel (52-144 on 5g) at preview with a plain message; auto-channel keeps its own DFS switch. Revisit with Pillar 11 G2 (`allow_dfs`).
 
 Done when: a batch with a channel the radio does not list is refused at preview; a batch that stops dnsmasq is `rolled_back` with DHCP serving again; a batch that leaves a radio down is `rolled_back` with the radio back up; a healthy channel change is `applied`.
 
@@ -158,7 +158,7 @@ Design overlap, to build once:
 - **"Wait for the AP to return" in G2** is the same check as the PR D radio health step. Pillar 11 should call that helper, not write a second one.
 - **Live radio read.** Pillar 11 needs live transmit power from `iwinfo` (audit finding); PR D needs `iwinfo freqlist`. Make one typed read operation that returns both.
 - **Timing.** P1-1 adds 5 to 15 s per device apply. G2 applies one AP at a time, so a three-AP run grows by up to 45 s. The G2 text should say so; preview expiry (review item P2-3) matters more once applies are slower.
-- **DFS.** Same open decision as above; settle it once for both.
+- **DFS.** Refused in the editor for now (decided above). G2 `allow_dfs` needs its own answer when it is built.
 - **Lab limit.** Both need a real radio for the wireless tests; both wait on the spare-router lab.
 
 ## Not in scope
