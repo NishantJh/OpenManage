@@ -1,0 +1,483 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Each source reads only stored data (database or the in-memory observations the last poll
+// left), except the optional firmware check, which reads the public release list; no source
+// opens an SSH session or changes a device. Text is plain-language and never includes a MAC,
+// passphrase, key or raw UCI value.
+
+const (
+	// One day past the longest scheduled backup interval (30 days), so a device on that
+	// schedule is not flagged just before its next backup.
+	attentionStaleBackupAfter = 31 * 24 * time.Hour
+	attentionBackupGrace      = 24 * time.Hour
+	attentionIPAMConflictCap  = 12
+	attentionFirmwareTimeout  = 3 * time.Second
+)
+
+// attentionKeyPart makes a value safe for one URL path segment in an item key.
+func attentionKeyPart(value string) string {
+	value = strings.TrimSpace(value)
+	value = strings.NewReplacer("/", "_", " ", "_", "\t", "_", "\n", "_").Replace(value)
+	if value == "" {
+		return "unknown"
+	}
+	return value
+}
+
+func (a *app) attentionDeviceItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	var monitoring bool
+	if err := a.db.QueryRow(ctx, `SELECT enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&monitoring); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	rows, err := a.db.Query(ctx, `SELECT id::text, name, status, last_seen_at
+		FROM devices ORDER BY name, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name, status string
+		var lastSeen time.Time
+		if err := rows.Scan(&id, &name, &status, &lastSeen); err != nil {
+			return nil, err
+		}
+		var title, detail, key string
+		switch status {
+		case "offline":
+			key = "device_offline:" + id
+			title = name + " is offline"
+			detail = "OpenManage could not reach this device."
+			if !lastSeen.IsZero() {
+				detail = "It last answered on " + lastSeen.UTC().Format("2 Jan 2006 15:04 UTC") + ". Check its power and network cable."
+			}
+		case "degraded":
+			key = "device_degraded:" + id
+			title = name + " needs attention"
+			detail = "The last health check returned a warning or a partial response. Open the device to see which check failed."
+		case "unknown":
+			// A device that has never answered is only meaningful once checks are on.
+			if !monitoring || now.Sub(lastSeen) < 24*time.Hour {
+				continue
+			}
+			key = "device_never:" + id
+			title = name + " has not been reached yet"
+			detail = "OpenManage has not reached this device since it was added. Check its address and credentials."
+		default:
+			continue
+		}
+		out = append(out, attentionItem{
+			Key: key, Severity: "warning", Source: "devices", Title: title, Detail: detail,
+			Devices:     []attentionDevice{{ID: id, Name: name}},
+			Evidence:    attentionEvidence{From: attentionTime(lastSeen), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/devices/" + id, Label: "Open device"},
+			Since:       lastSeen,
+			Dismissible: false,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (a *app) attentionDriftItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT cs.device_id::text, d.name, MIN(cs.captured_at), MAX(cs.captured_at), COUNT(*)
+		FROM config_snapshots cs JOIN devices d ON d.id=cs.device_id
+		WHERE cs.drift AND cs.acknowledged_at IS NULL
+		GROUP BY cs.device_id, d.name
+		ORDER BY d.name, cs.device_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		var first, last time.Time
+		var count int
+		if err := rows.Scan(&id, &name, &first, &last, &count); err != nil {
+			return nil, err
+		}
+		out = append(out, attentionItem{
+			Key: "drift:" + id, Severity: "warning", Source: "drift",
+			Title:   name + " has unreviewed configuration changes",
+			Detail:  fmt.Sprintf("%d saved snapshot%s differ%s from the previous baseline. If you did not make the change, review it before changing the device.", count, attentionPlural(count), attentionPluralVerb(count)),
+			Devices: []attentionDevice{{ID: id, Name: name}},
+			Evidence: attentionEvidence{From: attentionTime(first), To: attentionTime(last),
+				Figures: []attentionFigure{{Label: "Unreviewed snapshots", Value: float64(count)}}},
+			Action:      attentionAction{Kind: "navigate", Path: "/devices/" + id, Label: "Review changes"},
+			Since:       first,
+			Dismissible: false,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (a *app) attentionBestPracticeItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	key, err := encryptionKey()
+	if err != nil {
+		// The setup source explains the missing key; without it snapshots cannot be read.
+		return nil, nil
+	}
+	devices, status, msg := a.loadPracticeDevices(ctx, key)
+	if status != 0 {
+		return nil, errors.New(msg)
+	}
+	report := analyzePractice(devices)
+	if report.Findings == nil {
+		return nil, nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT device_id::text, code FROM best_practice_dismissals`)
+	if err != nil {
+		return nil, err
+	}
+	dismissed := map[[2]string]bool{}
+	for rows.Next() {
+		var id, code string
+		if err := rows.Scan(&id, &code); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		dismissed[[2]string{id, code}] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	applyDismissals(&report, dismissed)
+	captured := map[string]time.Time{}
+	for _, d := range devices {
+		captured[d.ID] = d.CapturedAt
+	}
+	out := make([]attentionItem, 0, len(report.Findings))
+	for _, f := range report.Findings {
+		since := captured[f.DeviceID]
+		if since.IsZero() {
+			since = now
+		}
+		out = append(out, attentionItem{
+			Key: "best_practice:" + f.DeviceID + ":" + f.Code, Severity: f.Severity, Source: "best_practice",
+			Title: f.Title, Detail: f.Reason,
+			Devices:     []attentionDevice{{ID: f.DeviceID, Name: f.DeviceName}},
+			Evidence:    attentionEvidence{From: attentionTime(since), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/configuration", Label: "Review checks"},
+			Since:       since,
+			Dismissible: false,
+		})
+	}
+	return out, nil
+}
+
+// attentionFirmwareItems compares each device with the newest stable release on its own
+// branch. It reads the public build-server release list (not a device) with a short timeout;
+// a disabled server is a silent skip, while a broken one is reported in `unavailable`.
+func (a *app) attentionFirmwareItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	serverURL, err := a.firmwareBuildServer(ctx)
+	if errors.Is(err, errBuildServerDisabled) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	fctx, cancel := context.WithTimeout(ctx, attentionFirmwareTimeout)
+	defer cancel()
+	ov, err := fetchOverview(fctx, serverURL)
+	if err != nil {
+		return nil, err
+	}
+	latestByBranch := map[string]string{}
+	for _, rel := range overviewReleases(ov) {
+		if rel.Snapshot || rel.RC {
+			continue
+		}
+		branch := releaseBranch(rel.Version)
+		if _, ok := latestByBranch[branch]; !ok {
+			latestByBranch[branch] = rel.Version
+		}
+	}
+	if len(latestByBranch) == 0 {
+		return nil, nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT id::text, name, firmware FROM devices
+		WHERE firmware <> '' AND status <> 'offline' ORDER BY name, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name, firmware string
+		if err := rows.Scan(&id, &name, &firmware); err != nil {
+			return nil, err
+		}
+		if !releaseVersionPattern.MatchString(firmware) {
+			continue
+		}
+		latest := latestByBranch[releaseBranch(firmware)]
+		if latest == "" || compareReleases(firmware, latest) >= 0 {
+			continue
+		}
+		out = append(out, attentionItem{
+			Key: "firmware:" + id, Severity: "note", Source: "firmware",
+			Title:    "Firmware update available for " + name,
+			Detail:   fmt.Sprintf("It runs %s; %s is available on the same release branch. Review the upgrade plan before flashing.", firmware, latest),
+			Devices:  []attentionDevice{{ID: id, Name: name}},
+			Evidence: attentionEvidence{From: attentionTime(now), To: attentionTime(now)},
+			Action:   attentionAction{Kind: "navigate", Path: "/firmware", Label: "Open firmware updates"},
+			Since:    now, Dismissible: true,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (a *app) attentionIPAMItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	if _, err := encryptionKey(); err != nil {
+		// The setup source explains the missing key; without it snapshots cannot be read.
+		return nil, nil
+	}
+	in, status, _ := a.loadIPAMInputs(ctx)
+	if status != 0 {
+		return nil, errors.New("could not read the address data")
+	}
+	v := buildIPAMView(in)
+	ipamSince := now
+	for _, router := range v.Routers {
+		t := router.SnapshotCapturedAt
+		if t == nil {
+			t = router.PolledAt
+		}
+		if t != nil && t.Before(ipamSince) {
+			ipamSince = *t
+		}
+	}
+	out := []attentionItem{}
+	for i, c := range v.Conflicts {
+		if i >= attentionIPAMConflictCap {
+			out = append(out, attentionItem{
+				Key: "ipam_conflict:more", Severity: "warning", Source: "ipam",
+				Title:  "More address conflicts need review",
+				Detail: fmt.Sprintf("%d more conflicts are listed on the Addresses page.", len(v.Conflicts)-attentionIPAMConflictCap),
+				Action: attentionAction{Kind: "navigate", Path: "/addresses", Label: "Open addresses"},
+				Since:  ipamSince, Dismissible: false,
+			})
+			break
+		}
+		where := c.Subnet
+		if c.IP != "" {
+			where = c.IP
+		}
+		title := "Address conflict on " + where
+		if where == "" {
+			title = "Address conflict"
+		}
+		out = append(out, attentionItem{
+			Key:      "ipam_conflict:" + attentionKeyPart(c.Kind) + ":" + attentionKeyPart(c.IP) + ":" + attentionKeyPart(c.Subnet),
+			Severity: c.Severity, Source: "ipam", Title: title, Detail: c.Message,
+			Evidence:    attentionEvidence{From: attentionTime(ipamSince), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/addresses", Label: "Review addresses"},
+			Since:       ipamSince,
+			Dismissible: c.Severity == "note",
+		})
+	}
+	for _, s := range v.Subnets {
+		if !s.hasPool || s.network == nil || s.poolHi < s.poolLo {
+			continue
+		}
+		size := int(s.poolHi-s.poolLo) + 1
+		used := 0
+		for _, addr := range v.Addresses {
+			n, ok := ip4Uint(net.ParseIP(addr.IP))
+			if ok && n >= s.poolLo && n <= s.poolHi {
+				used++
+			}
+		}
+		if used < size && used*100 < size*90 {
+			continue
+		}
+		severity, title := "note", "DHCP pool is almost full on "+s.DeviceName
+		if used >= size {
+			severity, title = "warning", "DHCP pool is full on "+s.DeviceName
+		}
+		poolSince := ipamSince
+		for _, router := range v.Routers {
+			if router.DeviceID != s.DeviceID {
+				continue
+			}
+			if router.SnapshotCapturedAt != nil {
+				poolSince = *router.SnapshotCapturedAt
+			} else if router.PolledAt != nil {
+				poolSince = *router.PolledAt
+			}
+		}
+		out = append(out, attentionItem{
+			Key:      "ipam_pool:" + s.DeviceID + ":" + attentionKeyPart(s.CIDR),
+			Severity: severity, Source: "ipam", Title: title,
+			Detail:  fmt.Sprintf("%d of %d addresses in the pool (%s to %s) are in use. New devices may not get an address.", used, size, s.PoolStart, s.PoolEnd),
+			Devices: []attentionDevice{{ID: s.DeviceID, Name: s.DeviceName}},
+			Evidence: attentionEvidence{From: attentionTime(poolSince), To: attentionTime(now),
+				Figures: []attentionFigure{{Label: "Addresses in use", Value: float64(used)}, {Label: "Pool size", Value: float64(size)}}},
+			Action:      attentionAction{Kind: "navigate", Path: "/addresses", Label: "Review the pool"},
+			Since:       poolSince,
+			Dismissible: severity == "note",
+		})
+	}
+	return out, nil
+}
+
+func (a *app) attentionBackupItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.created_at, MIN(dc.created_at), MAX(b.captured_at)
+		FROM devices d
+		JOIN device_credentials dc ON dc.device_id=d.id
+		LEFT JOIN device_backups b ON b.device_id=d.id
+		GROUP BY d.id, d.name, d.created_at
+		ORDER BY d.name, d.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		var created, enrolled time.Time
+		var last *time.Time
+		if err := rows.Scan(&id, &name, &created, &enrolled, &last); err != nil {
+			return nil, err
+		}
+		graceFrom := created
+		if enrolled.After(graceFrom) {
+			graceFrom = enrolled
+		}
+		if last == nil {
+			if now.Sub(graceFrom) < attentionBackupGrace {
+				continue
+			}
+			out = append(out, attentionItem{
+				Key: "backup_missing:" + id, Severity: "warning", Source: "backups",
+				Title:    "No configuration backup for " + name,
+				Detail:   "OpenManage has no backup of this device. A backup lets you restore it if a change goes wrong.",
+				Devices:  []attentionDevice{{ID: id, Name: name}},
+				Evidence: attentionEvidence{From: attentionTime(graceFrom), To: attentionTime(now)},
+				Action:   attentionAction{Kind: "navigate", Path: "/devices/" + id + "/backups", Label: "Create a backup"},
+				Since:    graceFrom, Dismissible: false,
+			})
+			continue
+		}
+		age := now.Sub(*last)
+		if age <= attentionStaleBackupAfter {
+			continue
+		}
+		out = append(out, attentionItem{
+			Key: "backup_stale:" + id, Severity: "note", Source: "backups",
+			Title:   "Backup for " + name + " is older than a month",
+			Detail:  "The last backup is from " + last.UTC().Format("2 Jan 2006") + ". Take a fresh one before the next change.",
+			Devices: []attentionDevice{{ID: id, Name: name}},
+			Evidence: attentionEvidence{From: attentionTime(*last), To: attentionTime(now),
+				Figures: []attentionFigure{{Label: "Days since the last backup", Value: float64(int(age.Hours() / 24))}}},
+			Action:      attentionAction{Kind: "navigate", Path: "/devices/" + id + "/backups", Label: "Open backups"},
+			Since:       *last,
+			Dismissible: true,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	out := []attentionItem{}
+	if _, err := encryptionKey(); err != nil {
+		detail := "OpenManage cannot read stored snapshots, backups or saved settings until OPENMANAGE_ENCRYPTION_KEY is set."
+		if !errors.Is(err, errEncryptionKeyMissing) {
+			detail = "OPENMANAGE_ENCRYPTION_KEY is not valid. It must be base64 encoding of exactly 32 random bytes."
+		}
+		out = append(out, attentionItem{
+			Key: "setup:encryption_key", Severity: "note", Source: "setup",
+			Title: "The server encryption key is not configured", Detail: detail,
+			Evidence:    attentionEvidence{To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
+			Since:       now,
+			Dismissible: true,
+		})
+	}
+	var routers int
+	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM devices WHERE role='router'`).Scan(&routers); err != nil {
+		return nil, err
+	}
+	if routers == 0 {
+		out = append(out, attentionItem{
+			Key: "setup:router_role", Severity: "note", Source: "setup",
+			Title:       "No device is set as the router",
+			Detail:      "Some network and address features need one device marked as the router. Open a device and set its role.",
+			Evidence:    attentionEvidence{To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/devices", Label: "Open devices"},
+			Since:       now,
+			Dismissible: true,
+		})
+	}
+	var monitoring, snapshots, tracking bool
+	var updated time.Time
+	err := a.db.QueryRow(ctx, `SELECT enabled, snapshots_enabled, client_tracking_enabled, updated_at
+		FROM monitoring_settings WHERE id=TRUE`).Scan(&monitoring, &snapshots, &tracking, &updated)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	since := updated
+	if since.IsZero() {
+		since = now
+	}
+	if !monitoring {
+		out = append(out, attentionItem{
+			Key: "setup:monitoring", Severity: "note", Source: "setup",
+			Title:       "Device checks are off",
+			Detail:      "OpenManage will not notice a device going offline until regular checks are on.",
+			Evidence:    attentionEvidence{From: attentionTime(since), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/monitoring", Label: "Open checks"},
+			Since:       since,
+			Dismissible: true,
+		})
+	}
+	if !snapshots {
+		out = append(out, attentionItem{
+			Key: "setup:snapshots", Severity: "note", Source: "setup",
+			Title:       "Scheduled snapshots are off",
+			Detail:      "Configuration drift and best-practice checks need saved snapshots; without them those checks have no fresh data.",
+			Evidence:    attentionEvidence{From: attentionTime(since), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/monitoring", Label: "Open checks"},
+			Since:       since,
+			Dismissible: true,
+		})
+	}
+	if !tracking {
+		out = append(out, attentionItem{
+			Key: "setup:tracking", Severity: "note", Source: "setup",
+			Title:       "Device tracking is off",
+			Detail:      "Wi-Fi roaming and coverage advice need client tracking; without it the app cannot see where devices are.",
+			Evidence:    attentionEvidence{From: attentionTime(since), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/floor-plan", Label: "Open the map"},
+			Since:       since,
+			Dismissible: true,
+		})
+	}
+	return out, nil
+}
+
+func attentionPlural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+func attentionPluralVerb(n int) string {
+	if n == 1 {
+		return "s"
+	}
+	return ""
+}
