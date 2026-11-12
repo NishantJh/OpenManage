@@ -477,8 +477,8 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .network-path-ack{display:flex;align-items:flex-start;gap:8px;margin:12px 0;font-size:12px;color:var(--gray-118)}
 
 /* Usage device cards (ports in one faceplate per device) */
-.usage-devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
-.usage-device-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);overflow:hidden}
+.usage-devices{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.usage-device-card{flex:0 1 auto;width:clamp(340px,calc(var(--port-cols,4) * 90px + 56px),100%);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);overflow:hidden}
 .usage-device-head{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--line-soft)}
 .usage-device-title{min-width:0;display:grid;gap:2px}
 .usage-device-name{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:14.5px;color:var(--text);text-align:left}
@@ -495,10 +495,10 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-bay-badge b{color:var(--text-2);font-weight:600}
 .usage-ports{display:flex;gap:8px;flex-wrap:nowrap;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:thin}
 .usage-port-rows{display:grid;gap:8px}
-.usage-port{position:relative;flex:1 1 0;width:auto;min-width:54px;max-width:112px;min-height:96px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
+.usage-port{position:relative;flex:0 0 auto;width:82px;min-height:96px;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 6px;text-align:center;color:var(--text-2)}
 .usage-port.wan{border-color:rgba(34,211,238,.35)}
 .usage-port.wifi{border-color:rgba(167,139,250,.35)}
-.usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.usage-port.unknown{border-style:dashed;background:var(--surface);color:var(--faint)}
 .usage-port.idle{opacity:.72}
 .usage-port small{display:block;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usage-port em{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--text);margin-top:1px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
@@ -519,7 +519,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-meter-bar{flex:1;height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .usage-meter-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--cyan))}
 .usage-meter span{font-size:10.5px;color:var(--muted);white-space:nowrap}
-@media(max-width:620px){.usage-devices{grid-template-columns:1fr}.usage-device-stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:620px){.usage-device-card{width:100%}.usage-device-stats{grid-template-columns:repeat(3,1fr)}}
 
 /* Device wiring card */
 .wiring-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
@@ -615,7 +615,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 [data-theme="dark"] .usage-port.uplink{border-color:rgba(45,212,191,.5);background:linear-gradient(180deg,#13322b,#0d231f)}
 [data-theme="dark"] .usage-port.idle{opacity:.82}
 [data-theme="dark"] .usage-port.unknown{background:#0f1a28;border-color:#334862}
-.usage-port.wifi{max-width:132px}
+.usage-port.wifi{width:98px}
 .applied-fix{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:9px 12px;border:1px solid var(--primary-a0160);border-radius:9px;background:var(--primary-soft);color:var(--text-2);font-size:11px}
 .applied-fix b{color:var(--text)}
 .applied-fix small{color:var(--muted)}

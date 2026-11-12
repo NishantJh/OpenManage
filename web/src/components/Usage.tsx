@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
-import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
+import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
 import { wifiLabel } from "./ui";
 
@@ -119,7 +120,7 @@ function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[]
  const portCount=rows[0]?.port_count??0;
  const rx=rows.reduce((s,r)=>s+r.rx_bytes,0),tx=rows.reduce((s,r)=>s+r.tx_bytes,0);
  const clientKeys=new Set(rows.flatMap(r=>(r.clients??[]).map(c=>c.mac_hint))).size;
- return <section className="usage-device-card">
+ return <section className="usage-device-card" style={{"--port-cols":portGridColumns(rows)} as CSSProperties}>
   <header className="usage-device-head">
    <span className={"ui-tile "+(device?.role==="router"?"ui-tile-blue":"ui-tile-violet")}>{device?.role==="router"?<RouterIcon size={20}/>:<Wifi size={20}/>}</span>
    <div className="usage-device-title">
