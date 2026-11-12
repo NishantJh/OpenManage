@@ -16,7 +16,7 @@ Target: after the current VLAN verification work, delivered in small PRs from Se
 
 - **Section 2** is the current-state inventory the plan is built on; do not duplicate those features.
 - **Section 3** is the feasibility verdict per idea, with the exact files/tables to reuse.
-- **Section 5** is the implementation spec, one workstream per user outcome. Each workstream lists data model, API, server/UI files, jobs, safety, tests and acceptance criteria.
+- **Section 5** is the implementation spec, one workstream per user outcome. Names G1-G9 are local to this pillar; pillar 7 uses W1-W4. Each workstream lists data model, API, server/UI files, jobs, safety, tests and acceptance criteria.
 - **Section 6** is the delivery order: small, single-purpose PRs with dependencies.
 - Anything marked **P0/P1/P2** is priority; **S/M/L** is effort.
 - The plan assumes the existing rules in `AGENTS.md`: typed operations only, no arbitrary shell, user-started changes, secrets never logged, additive migrations, real-device evidence before claiming a device feature verified.
@@ -37,7 +37,7 @@ Success looks like:
 
 | Area | Already built | Evidence |
 |---|---|---|
-| Safe change engine | preview, stale guard, baseline snapshot, 60 s rollback, fresh read-back, confirm, undo, audit | `vlan_apply.go`, `dhcp_reservation_run.go`, `config_change_batches` API |
+| Safe change engine | preview, stale guard, baseline snapshot, 60 s rollback, fresh read-back, confirm, undo, audit | `vlan_apply.go`, `dhcp_reservation_changes.go`, `/api/devices/{id}/config-change-batches` |
 | Per-client data | client identity, per-AP signals, placement confidence, room, roam/connect/disconnect events, hourly signal summaries | `wifi_clients`, `wifi_client_state`, `wifi_client_signals`, `wifi_client_events`, `wifi_signal_hourly` |
 | Room calibration | per-room fingerprints (device → smoothed dBm), ready state, client room estimate | `wifi_room_samples`, `wifi_calibration.go` |
 | Wi-Fi advisor | sticky clients, weak coverage, AP overlap, ping-pong, channel clash; evidence with figures | `wifi_advisor.go`, `GET /api/wifi/advisor` |
@@ -53,24 +53,24 @@ Success looks like:
 | Preferences | UI theme client-side; no per-user server preferences | `web/src`, `users` table |
 | Periodic jobs | monitoring loop is the scheduler; DB slot claiming prevents double runs | `main.go` (`monitorLoop`), `maybeRunAutoChannel` |
 
-Known gaps this plan addresses (verified in code): no unified attention feed, no combined optimize flow, no trial/evaluate/revert loop beyond the 60 s apply, no per-room coverage verdict, no guest-network creation UI, no client verdict endpoint, no symptom runbooks, no simple mode, no per-user preferences, no i18n.
+Known gaps this plan addresses (verified in code; the app has no per-device write lock beyond the device refusing a second apply): no unified attention feed, no combined optimize flow, no trial/evaluate/revert loop beyond the 60 s apply, no per-room coverage verdict, no guest-network creation UI, no client verdict endpoint, no symptom runbooks, no simple mode, no per-user preferences, no i18n.
 
 ## 3. Feasibility summary
 
 | # | Idea | Verdict | Reuse | New pieces | Effort | Risk |
 |---|---|---|---|---|---|---|
-| W1 | Attention feed + Home | Feasible now | health, drift, best practice, firmware, IPAM, advisor, monitoring | `GET /api/attention`, dismissals, Home card | S–M | Low |
-| W2 | Combined "Make my Wi-Fi better" | Feasible now | advisor + radio plan, roaming profile, auto-channel preview, best practice, batch engine | run/items tables, orchestration endpoint, apply UI | M | Medium (multi-device orchestration) |
-| W3 | Trial-and-keep | Feasible; highest complexity | auto-channel change/revert, batches, `wifi_signal_hourly`, `wifi_client_events` | trials table, evaluation job, thresholds, UI | M–L | Medium (metric noise) |
-| W4 | Autopilot + weekly digest | Feasible after W3 | auto-channel settings/loop, `ipam_auto_rules` pattern, alert destinations | rule table, more actions, digest settings/job | M–L | Medium–high (autonomy) |
-| W5 | Coverage and placement | Feasible now, read-only | `wifi_room_samples` fingerprints, `wifi_client_state`, floor plan rooms/placements | aggregation endpoint, map overlay, hints | M | Low |
-| W6 | Guest Wi-Fi wizard | Feasible with limits | V2 guest plan, V4/V5a/V5b applies, sealed passphrases, guest pattern | wizard run/step tables, composite preview/apply, readiness gates | M | Medium (isolation, AP wiring) |
-| W7 | Client verdict + runbooks | Feasible now | client data, leases/usage, IPAM, topology, typed device ops | diagnosis endpoint, 3 runbooks, UI | M–L | Medium (typed checks) |
-| W8 | Simple mode + outcome wording | Feasible now | nav model, risk flags, existing help text | per-user pref, nav filtering, copy pass | S–M | Low |
-| W9 | Whole-home presets, replace/retire | Feasible | plan models, template copy, address moves, backups | preset composer, replace/retire run | M | Medium |
+| G1 | Attention feed + Home | Feasible now | health, drift, best practice, firmware, IPAM, advisor, monitoring | `GET /api/attention`, dismissals, Home card | S–M | Low |
+| G2 | Combined "Make my Wi-Fi better" | Feasible now | advisor + radio plan, roaming profile, auto-channel preview, best practice, batch engine | run/items tables, orchestration endpoint, apply UI | M | Medium (multi-device orchestration) |
+| G3 | Trial-and-keep | Feasible; highest complexity | auto-channel change/revert, batches, `wifi_signal_hourly`, `wifi_client_events` | trials table, evaluation job, thresholds, UI | M–L | Medium (metric noise) |
+| G4 | Autopilot + weekly digest | Feasible after G3 | auto-channel settings/loop, `ipam_auto_rules` pattern, alert destinations | rule table, more actions, digest settings/job | M–L | Medium–high (autonomy) |
+| G5 | Coverage and placement | Feasible now, read-only | `wifi_room_samples` fingerprints, `wifi_client_state`, floor plan rooms/placements | aggregation endpoint, map overlay, hints | M | Low |
+| G6 | Guest Wi-Fi wizard | Feasible with limits | V2 guest plan, V4/V5a/V5b applies, sealed passphrases, guest pattern | wizard run/step tables, composite preview/apply, readiness gates | M | Medium (isolation, AP wiring) |
+| G7 | Client verdict + runbooks | Feasible now | client data, leases/usage, IPAM, topology, typed device ops | diagnosis endpoint, 3 runbooks, UI | M–L | Medium (typed checks) |
+| G8 | Simple mode + outcome wording | Feasible now | nav model, risk flags, existing help text | per-user pref, nav filtering, copy pass | S–M | Low |
+| G9 | Whole-home presets, replace/retire | Feasible | plan models, template copy, address moves, backups | preset composer, replace/retire run | M | Medium |
 | — | i18n | Feasible but large | none | string extraction + library + server message keys | L | Low risk, high cost |
 
-Recommended order: W1 → W8 (simple mode) → W2 → W3 → W5 → W6 → W7 → W4 → W9 → i18n.
+Recommended order: G1 → G8 (simple mode) → G2 → G3 → G5 → G6 → G7 → G4 → G9 → i18n.
 
 ---
 
@@ -81,7 +81,7 @@ Recommended order: W1 → W8 (simple mode) → W2 → W3 → W5 → W6 → W7 �
 1. Outcomes over knobs: every proposal says what the user will notice, not which UCI option changes.
 2. Evidence or silence: no recommendation without the data behind it, a time window and a confidence.
 3. Safe by construction: reuse the Section 3 workflow; no new write path; every automatic action is opt-in, bounded, audited, reversible.
-4. Never touch identity or reachability automatically: no SSID, encryption, passphrase, management address, firewall zone, VLAN or firmware change in W2–W4.
+4. Never touch identity or reachability automatically: no SSID, encryption, passphrase, management address, firewall zone, VLAN or firmware change in G2–G4.
 5. Built features stay: simple mode hides, it does not remove.
 6. Experts are not punished: every hidden page is reachable via Advanced, and every preview can show the exact UCI diff.
 
@@ -97,15 +97,18 @@ Recommended order: W1 → W8 (simple mode) → W2 → W3 → W5 → W6 → W7 �
 
 ## 5. Workstreams
 
-### W1. Attention feed and Home (P0, S–M)
+### G1. Attention feed and Home (P0, S–M)
 
 **Outcome.** One ranked list answers "is anything wrong?" across the fleet, in plain words, with a fix or a link.
 
 **Scope**
 
 - New `attention` package: compute suggestions from stored data only (no live SSH), one item per problem.
-- Home card replaces the current three-issue list; the existing items become sources.
+- Home card replaces the current list (Home.tsx builds issues from devices, shows six); the existing items become sources.
 - Dismiss/restore per item, with an expiry (for "note" items only).
+- Best-practice items keep using `best_practice_dismissals` (per device, global; migration 040), so the feed does not hide or un-hide them separately.
+- Filter sources by role: best-practice findings need the config-export role today, so read-only users must not see them.
+- Sources that need opt-in data (monitoring, snapshots, client tracking) show "can't check yet, turn on X" above the list, not "Nothing needs you".
 
 **Sources (each maps to an existing query)**
 
@@ -118,8 +121,8 @@ Recommended order: W1 → W8 (simple mode) → W2 → W3 → W5 → W6 → W7 �
 | IPAM | conflicts, pool exhausted, stale reservations rule paused | warning |
 | advisor | sticky clients, AP overlap, ping-pong | warning/note |
 | backups | no recent backup / stale | warning |
-| trials | trial awaiting decision (W3) | warning |
-| autopilot | paused after a failure (W4) | warning |
+| trials | trial awaiting decision (G3) | warning |
+| autopilot | paused after a failure (G4) | warning |
 | setup | encryption key missing, no router role, monitoring off | note |
 
 **Data model** (migration `075_attention.sql`; adjust number to the current max)
@@ -148,19 +151,20 @@ CREATE TABLE IF NOT EXISTS attention_dismissals (
 
 **Tests:** unit tests for ranking and dismissal expiry; DB test for per-user dismissals; `ui-nav-test.mjs` still passes; Home demo fixture in `web/src/demo.ts`.
 
-**Acceptance:** with a test fleet (one offline, one drifted, one outdated, one IPAM conflict), the feed shows exactly those four, in that order, each with a working action; dismissing hides one for that user only.
+**Acceptance:** with a test fleet (one offline, one drifted, one outdated, one IPAM conflict), the feed shows exactly those four, in the order severity then age (so the IPAM conflict and the offline device, both warnings, come before the outdated firmware note), each with a working action; dismissing hides one for that user only.
 
 ---
 
-### W2. Combined "Make my Wi-Fi better" (P0, M)
+### G2. Combined "Make my Wi-Fi better" (P0, M)
 
 **Outcome.** One action collects low-risk Wi-Fi advice, explains it in outcomes, and applies it device by device with the normal rollback.
 
 **Scope**
 
-- Compose existing sources: advisor radio plan (power/channel), roaming profile changes, auto-channel preview (channel), width change only when explicitly requested.
+- Compose existing sources: advisor radio plan (channel; power only where a fixed value exists, see note), roaming profile changes, auto-channel preview (channel). No existing source yields width; it is new logic and is out of v1.
+- Power note: OpenWrt's default is automatic power (`txpower` unset or 0). The advisor skips such radios, so power advice is empty on a default fleet. Read live power (typed read) before proposing it.
 - Never include SSID/passphrase, VLAN, firewall, management address or firmware.
-- Per-item opt-in in the UI; default selection = "safe" items only (power/roaming); channel/width are opt-in because clients reconnect.
+- Every item restarts a radio and drops its clients, so every item is `disconnect` risk. Nothing is pre-selected. One reconnect acknowledgement covers the run, as roaming runs already do (`roaming_profile_runs.go`).
 
 **Data model** (migration `076_wifi_optimize.sql`)
 
@@ -192,27 +196,27 @@ CREATE TABLE IF NOT EXISTS wifi_optimize_items (
 
 **API**
 
-- `POST /api/wifi/optimize/preview` body `{devices?:[uuid], include?:["power","roaming","channel","width"], allow_dfs?:bool}` → creates a run `previewed`, returns per-item outcome text, risk (`disconnect`/`none`), evidence and the exact `configChange[]`; expires in 10 min.
-- `POST /api/wifi/optimize/{id}/apply` body `{items?:[id], acknowledge_disruption:true}` → applies APs first, at most two concurrent, stop on first failure; each item uses the existing batch engine; records per-item status.
+- `POST /api/wifi/optimize/preview` body `{devices?:[uuid], include?:["power","roaming","channel","width"], allow_dfs?:bool}` → creates a run `previewed`, returns per-item outcome text, risk (always `disconnect` for wireless items; the code marks every wireless field disruptive), evidence and the exact `configChange[]`; expires in 10 min.
+- `POST /api/wifi/optimize/{id}/apply` body `{items?:[id], acknowledge_disruption:true}` → applies one AP at a time, stop on first failure; each item uses the existing batch engine; records per-item status.
 - `GET /api/wifi/optimize` / `GET /api/wifi/optimize/{id}` — history and status.
 - `POST /api/wifi/optimize/{id}/undo` — reverses applied items in reverse order using each batch's undo.
 
 **Orchestration rules**
 
-- Re-read each device immediately before its apply; refuse the whole run if any selected device changed since preview (same digest check as batches).
-- If a device is unreachable or busy, mark its items `skipped` with a reason; do not fail the whole run for a later device.
+- Before the first write, re-read every selected device and check its digest. If any changed since preview, refuse the whole run. After the first write, the run no longer refuses: a changed or unreachable device is `skipped`, an apply failure stops the run.
 - All items for one device are one batch; split when the batch engine's four-section cap would be exceeded, sequentially.
-- Route through the existing "one change per device" lock; never bypass it.
+- Apply one AP at a time for any wireless change, and wait for it to return and clients to reconnect before the next. Two restarting together can take most of a home offline.
+- There is no app-wide per-device lock today. Add a one-live index for optimize runs (as in migration 067) and rely on the device refusing a second apply.
 
 **UI:** `OptimizeWifi.tsx` panel on Wi-Fi page and a card on Home ("Make my Wi-Fi better"); item checkboxes with outcome text; result view with per-device status and Undo.
 
-**Tests:** unit tests for item selection and risk labelling; `wifi_optimize_test.go` for ordering/stop rules; DB test for run state; lab suite scenario that previews and applies a power change on the lab AP, then undoes it; demo data.
+**Tests:** unit tests for item selection and risk labelling; `wifi_optimize_test.go` for ordering/stop rules; DB test for run state; lab scenario for orchestration, stop rules and undo through the rollback shim (the lab OpenWrt has no radio, see `scripts/openwrt-lab-test.sh`); radio effects on the hardware lab (spare router plus AX23); demo data.
 
 **Acceptance:** on the lab pair, a preview lists power and roaming proposals with evidence; applying changes only the selected items on the selected devices; a mid-run failure leaves earlier devices applied with per-device undo, later devices untouched; undo restores the original values.
 
 ---
 
-### W3. Trial-and-keep (P0, M–L)
+### G3. Trial-and-keep (P0, M–L)
 
 **Outcome.** A tuning change is applied as a timed experiment: measure, keep if it helps, revert automatically if it does not, and say which happened.
 
@@ -220,20 +224,20 @@ CREATE TABLE IF NOT EXISTS wifi_optimize_items (
 
 - Kinds: `channel` (reuse the auto-channel change/revert machinery) and `power` (single AP, one radio).
 - One active trial per device and radio; at most two concurrent trials fleet-wide.
-- Trial length 6 h, minimum 2 h of data and 5 connected client-hours before judging; one 6 h extension if data is thin.
+- Trial length 24 h, minimum about 50 connected client-hours before judging; one 24 h extension if data is thin. Figures are provisional until a lab week of data confirms the thresholds (open decision 1).
 - No trial of SSID/passphrase/VLAN/firewall/management/firmware/width in v1.
 
 **Measurement (existing data only)**
 
-For the radio under trial, over the baseline window (6 h before apply) and the trial window:
+Storage has no per-radio history: `wifi_signal_hourly` and `wifi_client_events` are keyed by client and device only, and `wifi_client_signals` keeps only the latest value. v1 therefore judges the whole home, per client, and needs a band/radio column (own migration) before a per-radio verdict. Compare the trial window with the same clock hours on earlier days (24 h+ trial), not the 6 h before apply, because evening and night load differ.
 
 - `bad_client_hours`: connected client-hours with smoothed signal below `-72 dBm` (from `wifi_signal_hourly` histogram / `wifi_client_signals`).
 - `roams` and `ping_pong` roams (from `wifi_client_events`, using the advisor's window).
-- `disconnects` per connected client-hour.
+- `disconnects` per connected client-hour. Count a disconnect only if the client reappears within a few minutes; a phone asleep or out of the house is not a disconnect. Ignore the first poll after each apply and revert.
 - Optional throughput delta from `usage_client_hourly` when tracking is on; never required.
 
 Composite score per 100 client-hours: `+1.0 * bad_client_hours% + 0.5 * ping_pong_per_100ch + 0.5 * disconnects_per_100ch`.
-Verdict rules: improve if score drops ≥8% and absolute bad-hours drop; worsen if it rises ≥10%; otherwise neutral. Inconclusive after extension → **keep** (avoid churn) and label "no clear change".
+Verdict rules: improve if score drops ≥8% and absolute bad-hours drop; worsen if it rises ≥10%; otherwise neutral. Auto-revert costs a second drop of every client, so revert only on a clear worsening. Inconclusive after extension → **keep** (avoid churn) and label "no clear change".
 
 **Data model** (migration `077_wifi_trials.sql`)
 
@@ -273,26 +277,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS wifi_trials_one_live
 
 - The trial stores the exact inverse before applying; a failed apply marks the trial failed and leaves the device as the normal rollback left it.
 - Auto-revert uses the same typed path and is audited as `wifi.trial.revert`.
-- If the device changed outside OpenManage during the trial (digest mismatch), do not revert; mark failed with a plain explanation.
+- If the trialled option changed outside OpenManage during the trial (compare that option only, not the whole device), do not revert; mark failed with a plain explanation.
+- Auto channel and autopilot skip any radio that has a running trial.
 - No trial while another change or trial is running on the device.
 
 **UI:** `TrialBanner.tsx` at the top of Wi-Fi/Home: "Trying channel 44 on Living room AP — improves? keeping until 18:30" with Keep now / Revert. Trial history table with before/after charts (reuse Usage chart primitives if suitable).
 
-**Tests:** unit tests for the score and verdict thresholds (synthetic rows); DB test for one-live-trial index and claiming; lab scenario: start a trial on the lab AP, force the evaluation with a short window, assert revert restores the old channel/power and audit; clock-injection for `evaluate_at`.
+**Tests:** unit tests for the score and verdict thresholds (synthetic rows); DB test for one-live-trial index and claiming; orchestration in the lab with the shim; a real radio trial on the hardware lab, since the lab has no radio; clock-injection for `evaluate_at`.
 
 **Acceptance:** starting a power trial records the inverse, the UI shows it, a deliberately worse synthetic result auto-reverts and the device returns to the old value, a better result keeps it, and no trial can start while another write is running.
 
 ---
 
-### W4. Opt-in Wi-Fi autopilot and weekly digest (P1, M–L; after W3)
+### G4. Opt-in Wi-Fi autopilot and weekly digest (P1, M–L; after G3)
 
 **Outcome.** "Keep my Wi-Fi healthy" runs the same bounded actions on a schedule, with quiet hours, caps, a pause switch and a weekly plain-language report.
 
 **Scope**
 
-- Rule kinds: `channel` (existing auto-channel), `power` (reduce only, floor 6 dBm, requires advisor overlap evidence), `roaming_refresh` (re-apply the saved roaming profile when its keys drift), `notify` (digest-only).
-- Hard limits: max two device writes per cycle, at most one radio change per device per 24 h, quiet hours, no action while any change runs, pause on any failed apply, daily cap, audit every action.
+- Rule kinds: `channel` (existing auto-channel settings, not a new table), `power` (reduce only, floor 6 dBm, total cut capped at 6 dB from the starting value, step back up allowed, requires advisor overlap evidence), `notify` (digest-only). `roaming_refresh` is notify-only: the user applies it, because it restarts radios and can fight a manual change.
+- Hard limits: max two device writes per cycle, at most one radio change per radio per 24 h, quiet hours, no action while any change runs, pause on any failed apply, daily cap, audit every action.
 - No SSID/passphrase/VLAN/firewall/management firmware in autopilot, ever.
+- Quiet hours and the digest hour use the server's `TZ`. Compose does not set it, so the default is UTC; document `TZ` and show the server time next to these settings.
 - Weekly digest goes to the configured alert destination (ntfy/Gotify/chat); plain text only, no secrets.
 
 **Data model** (migration `078_wifi_autopilot.sql`)
@@ -300,7 +306,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS wifi_trials_one_live
 ```sql
 CREATE TABLE IF NOT EXISTS wifi_auto_rules (
     id BIGSERIAL PRIMARY KEY,
-    kind TEXT NOT NULL CHECK (kind IN ('channel','power','roaming_refresh','notify')),
+    kind TEXT NOT NULL CHECK (kind IN ('power','notify')),  -- channel stays in wifi_auto_channel_settings
     enabled BOOLEAN NOT NULL DEFAULT FALSE,
     scope JSONB NOT NULL DEFAULT '{}',        -- device ids, roles, bands
     limits JSONB NOT NULL DEFAULT '{}',       -- max_per_day, min_evidence_hours, cooldown_hours
@@ -325,7 +331,7 @@ ALTER TABLE monitoring_settings
 - `GET /api/wifi/autopilot/history` — actions with outcome and links to trial/change rows.
 - `GET/PUT /api/monitoring/settings` gains the digest fields (same handler).
 
-**Job:** `maybeRunAutopilot` in `monitorLoop`, after auto-channel; claim per rule in SQL; reuse `runAutoChannelCycle` for channel and the W3 trial evaluator for power (a power action with a built-in trial is the safe default). Digest: `maybeSendDigest` weekly, claims `digest_last_sent_at`, composes from attention + trials + autopilot + firmware + monitoring.
+**Job:** `maybeRunAutopilot` in `monitorLoop`, after auto-channel; claim per rule in SQL; reuse `runAutoChannelCycle` for channel and the G3 trial evaluator for power (a power action with a built-in trial is the safe default). Digest: `maybeSendDigest` weekly, claims `digest_last_sent_at`, composes from attention + trials + autopilot + firmware + monitoring.
 
 **UI:** `AutopilotSettings.tsx` on Wi-Fi page with explicit acknowledgement text, quiet hours, caps, pause; digest settings on Settings → Monitoring.
 
@@ -337,7 +343,7 @@ ALTER TABLE monitoring_settings
 
 ---
 
-### W5. Coverage and placement (P0, M, read-only)
+### G5. Coverage and placement (P0, M, read-only)
 
 **Outcome.** A non-expert can see which rooms are well covered and whether to move or add an AP, without reading signal tables.
 
@@ -358,9 +364,9 @@ ALTER TABLE monitoring_settings
 
 1. For each room, aggregate the latest up to 20 calibration samples per AP: median dBm per AP.
 2. Verdict per room: good ≥ -60, fair -60..-67, weak -67..-75, none < -75 or no AP.
-3. Room coverage uses the best AP; "no strong AP" when the best is weak.
+3. Room coverage uses the best AP; "no strong AP" when the best is weak. A missing reading is unknown, not weak: an AP that heard nothing from the calibrating phone is not a coverage gap.
 4. Hints: a room weak from every AP → "consider an AP near <room>"; an AP that is best for ≥N rooms but weak in most → "move closer"; rooms with no samples → "calibrate this room" (link to Room calibration).
-5. Never claims precision: show "based on N samples from <date>".
+5. Never claims precision: show "based on N samples from <date>". Samples are what each AP hears from the calibrating phone, which is weaker than the reverse and mixes bands. Label "estimate from <phone>". Do not advise "add an AP" from one phone's samples.
 
 **API**
 
@@ -375,18 +381,19 @@ ALTER TABLE monitoring_settings
 
 ---
 
-### W6. Guest Wi-Fi creation wizard (P1, M)
+### G6. Guest Wi-Fi creation wizard (P1, M)
 
 **Outcome.** "Create guest Wi-Fi" produces an isolated guest network with one QR code, without the user learning VLANs or firewall zones.
 
 **Scope and readiness gates**
 
 - Requires a router role and a VLAN-capable router (V1/V2); otherwise the wizard refuses and links to the existing VLAN guest plan with an explanation.
-- APs are included only when wired (existing `uplink_kind`); wireless-backhaul APs wait for V10 and are listed as skipped.
+- The steps are router, path test, APs, SSIDs. The path test (V3) runs before any SSID is created.
+- Per AP, decide from the live V1 topology read (`device_uplinks.kind` is only auto/router/switch and does not say wired or wireless): AP on the router: continue. AP behind a switch: stop and show the tested switch steps (#416), then require a passed path test (V3) before its SSID step. Wireless-backhaul AP: skip and list it (V10 needed).
 - Reuses: V2 guest preset plan, V4 router apply, V5a AP apply, V5b SSID apply, sealed passphrase handling, guest QR.
 - Does not modify existing SSIDs or passphrases; does not remove anything on failure.
 
-**Data model** (migration `079_guest_wizard.sql`)
+**Data model** (migration `079_guest_wizard.sql`). The passphrase column is wiped when the run reaches `applied`, `failed` or `expired`.
 
 ```sql
 CREATE TABLE IF NOT EXISTS guest_network_runs (
@@ -411,19 +418,19 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 - `POST /api/guest-network/{id}/undo` → reverse order.
 - `GET /api/guest-network` / `{id}` — status/history (no passphrase).
 
-**Isolation check (must be automated):** the router preview must create the guest zone with no forwarding to LAN/admin and the plan's pinholes only; the wizard must refuse to proceed if the plan does not include a separated interface/zone.
+**Isolation check (must be automated):** the router preview must create the guest zone with no forwarding to LAN/admin and the plan's pinholes only; the wizard must refuse to proceed if the plan does not include a separated interface/zone. Also check: the guest SSID has client isolation on; guests cannot reach the router admin page or OpenManage; DNS reaches the chosen resolver (a LAN AdGuard needs a pinhole or the router's DNS).
 
-**Tests:** unit tests for readiness refusals (no router, wireless AP, existing guest); DB test for run state and secret wipe; lab end-to-end: create, join from the lab client, verify internet works and LAN/OpenManage do not, undo and verify removal; assert no passphrase in logs/audit/DB outside the sealed column.
+**Tests:** unit tests for readiness refusals (no router, wireless AP, existing guest); DB test for run state and secret wipe; hardware-lab end-to-end: create, join from a test client, verify internet works and LAN/OpenManage do not, undo and verify removal; assert no passphrase in logs/audit/DB outside the sealed column.
 
-**Acceptance:** on a wired lab pair, the wizard creates the guest network in one flow, the QR works, a guest cannot reach the LAN, and undo removes every step with a clear report.
+**Acceptance:** on the hardware lab (a wired AX23 behind the router, plus a path-test pass), the wizard creates the guest network in one flow, the QR works, a guest cannot reach the LAN, and undo removes every step with a clear report.
 
 ---
 
-### W7. Client verdict and symptom runbooks (P1, M–L)
+### G7. Client verdict and symptom runbooks (P1, M–L)
 
 **Outcome.** "Why is this device slow / why won't it connect?" gives a plain verdict with evidence, and three common symptoms get guided checks.
 
-**W7a. Client diagnosis (read-only)**
+**G7a. Client diagnosis (read-only)**
 
 - `GET /api/clients/{id}/diagnosis` (id = the opaque `WifiClient.id`) returns:
   - current AP, room, signal, placement confidence, connected since;
@@ -435,10 +442,10 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 - Rules are deterministic and tested: far AP while a stronger one was in range; many disconnects; no lease; guest isolation; known sticky type; weak signal for most of the window.
 - UI: "Why?" on each client row opens a drawer with the verdict; links to the AP, room and relevant preview.
 
-**W7b. Runbooks**
+**G7b. Runbooks**
 
-- `GET /api/triage/runbooks` and `POST /api/triage/{id}/run` (admin), one at a time.
-- Runbooks: `internet_down`, `wifi_drops`, `device_missing`.
+- `GET /api/triage/runbooks` and `POST /api/triage/{id}/run` (admin only, matching the roles section below), one at a time.
+- Runbooks: `internet_down`, `wifi_drops`, `device_missing`. `internet_down` finds the default-route interface from `network.interface dump`, not a fixed `wan` name, and judges on public ping plus DNS together; a failed gateway ping alone is not a verdict, since many PPPoE ISP gateways do not answer ping. Access points have no WAN.
 - Checks are typed and bounded: server-side TCP/HTTP to the router, device-side `ubus call network.interface.wan status`, `ubus call system info`, ping to the WAN gateway and one fixed public address with `-c 3 -W 2`, DNS lookup of a fixed name via the device resolver, neighbour/lease tables. No arbitrary targets; validate private IPs; timeout 5–10 s per check.
 - Results are shown step by step (SSE or polling like the path test) and end in a verdict plus one safe action (open preview, re-enroll, check the modem).
 - Store only an audit event (`triage.run` with runbook id and verdict code), not raw command output.
@@ -449,7 +456,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ---
 
-### W8. Simple mode and outcome wording (P0, S–M)
+### G8. Simple mode and outcome wording (P0, S–M)
 
 **Outcome.** A new user sees outcomes, not protocol names; an expert can switch to the full UI.
 
@@ -457,7 +464,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 - Per-user server preference `ui_prefs JSONB NOT NULL DEFAULT '{}'` on `users` (migration `080_user_ui_prefs.sql`), API `GET/PUT /api/preferences/ui` body `{simple_mode:bool}`.
 - Default: **off** for existing users; the first-run/onboarding can turn it on.
-- Nav marks advanced pages (`/network/plan`, `/network/path-test`, `/firmware/software`, `/firmware/packages`, `/firmware/rollouts`, `/activity` filters?) and hides them in simple mode behind "Advanced" in Settings; the device Settings sub-tab "Raw UCI" is hidden but reachable.
+- Nav marks advanced pages (`/network/plan`, `/network/path-test`, `/firmware/software`, `/firmware/packages`, `/firmware/rollouts`) and hides them in simple mode behind "Advanced" in Settings; the device Settings sub-tab "Raw UCI" is hidden but reachable.
 - Outcome wording pass: previews and acknowledgement text lead with what the user will notice ("phones reconnect for about 20 seconds"), with the technical detail one click away. Central helpers, no duplicated strings.
 - A glossary tooltip for terms that remain (VLAN, DHCP, DFS).
 
@@ -469,11 +476,11 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ---
 
-### W9. Conveniences (P2, M)
+### G9. Conveniences (P2, M)
 
-**W9a. Whole-home presets.** `POST /api/presets/preview` with `{preset:"apartment"|"house"|"custom", keep_ssids:true}` composes existing models (S1/F1 keys, roaming profile, advisor power, channel width, optional guest) into one preview with per-item opt-in and the normal apply. Reuses W2's run/items tables rather than a new engine.
+**G9a. Whole-home presets.** `POST /api/presets/preview` with `{preset:"apartment"|"house"|"custom", keep_ssids:true}` composes existing models (S1/F1 keys, roaming profile, advisor power, channel width, optional guest) into one preview with per-item opt-in and the normal apply. Reuses G2 run/items tables rather than a new engine.
 
-**W9b. Replace/retire a device.** `POST /api/devices/{id}/replace/preview` (enroll target, template copy, move name/role/room/labels/uplink) and `/apply`; `POST /api/devices/{id}/retire` (revoke credential, mark retired, keep audit). New `device_replacements` table; never moves the management address silently (uses W1 address-move flow with typed name).
+**G9b. Replace/retire a device.** `POST /api/devices/{id}/replace/preview` (enroll target, template copy, move name/role/room/labels/uplink) and `/apply`; `POST /api/devices/{id}/retire` (revoke credential, mark retired, keep audit). Revoke needs the device reachable; a dead device is retired without a revoke, and the step says so. New `device_replacements` table; never moves the management address silently (uses the pillar 7 W1 address-move flow with typed name).
 
 **Acceptance:** replace an AP on the lab, keep clients working, then retire the old one; logs/audit contain no keys or passphrases.
 
@@ -481,7 +488,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ## 6. Delivery order and PR slicing
 
-Each row is one PR unless marked. "Depends" is hard; do not start a PR before its dependency is merged.
+Each row is one PR unless marked. Pillar 11 items are numbered G1-G9 here. "Depends" is hard; do not start a PR before its dependency is merged.
 
 | Order | PR | Scope | Depends | Effort |
 |---|---|---|---|---|
@@ -511,7 +518,7 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 
 **Data and migrations**
 
-- Additive, idempotent, numbered after the current maximum (074 at the time of writing; check before branching). The repo already has duplicate numbers from parallel PRs (066, 068); do not repeat that.
+- Additive, idempotent, numbered after the current maximum (074 at the time of writing; check before branching). Duplicate numbers already exist (031, 063, 066, 068); do not add more.
 - Every migration documents old/new app behaviour and what a rollback loses. New tables are unused by an old app; new columns default safely.
 - No secret in a new table except sealed values; no MAC in plain text; reuse the keyed client hash.
 
@@ -520,7 +527,7 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 - Diagnosis/coverage/attention are read-only and must not expose raw MACs, passphrases, keys or raw UCI.
 - Trial/optimize/autopilot store only configuration changes, never secrets; audit details carry run ids, device ids, item kinds and outcome codes.
 - Runbook checks are typed commands with fixed targets and timeouts; never interpolate user input into a command; validate private addresses; no output persisted.
-- Roles: read-only can view attention/coverage/diagnosis; operator can dismiss and run read-only runbooks; admin-only for optimize/trial/autopilot/guest.
+- Roles: read-only can view attention/coverage/diagnosis; operator can dismiss and run read-only runbooks; admin-only for optimize/trial/autopilot/guest. Runbooks are admin-only (G7b); operator is not allowed to run them.
 
 **Reliability**
 
@@ -546,7 +553,7 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 |---|---|---|
 | Trial metrics are noisy; a wrong verdict churns channels | Clients reconnect for no reason | Conservative thresholds, minimum data, default keep on inconclusive, one trial per radio, cooldown |
 | Autopilot reduces power into a coverage hole | Weak rooms get worse | Floor 6 dBm, only with advisor overlap evidence, trial-evaluate, auto-revert, weekly digest |
-| Combined optimize applies too much at once | Hard to attribute a failure | Per-item opt-in, one device at a time, stop on failure, per-device undo, never identity settings |
+| Combined optimize applies too much at once | Hard to attribute a failure | Per-item opt-in, one AP at a time, stop on first failure, per-device undo, never identity settings |
 | Guest wizard creates an isolated-looking but reachable network | Guest can reach the LAN | Automated isolation gate on the plan; refuse without a separated zone; lab assertion from the guest side |
 | Runbooks become a shell by the back door | Security review failure | Fixed runbook ids, fixed checks, validated private targets, no output storage |
 | Simple mode hides what an expert needs | Support burden | Advanced switch always available, deep links unaffected, docs |
@@ -568,15 +575,15 @@ without its tests and, for device writes, real-device or lab evidence.
 
 | Workstream | Status | PRs | Evidence / notes |
 |---|---|---|---|
-| W1 attention feed | Not started | | |
-| W2 combined optimize | Not started | | |
-| W3 trial-and-keep | Not started | | |
-| W4 autopilot + digest | Not started | | Blocked by W3 |
-| W5 coverage | Not started | | |
-| W6 guest wizard | Not started | | Needs VLAN applies verified on hardware |
-| W7 client verdict + runbooks | Not started | | |
-| W8 simple mode | Not started | | |
-| W9 presets / replace | Not started | | |
+| G1 attention feed | Not started | | |
+| G2 combined optimize | Not started | | |
+| G3 trial-and-keep | Not started | | |
+| G4 autopilot + digest | Not started | | Blocked by G3 |
+| G5 coverage | Not started | | |
+| G6 guest wizard | Not started | | Needs VLAN applies verified on hardware |
+| G7 client verdict + runbooks | Not started | | |
+| G8 simple mode | Not started | | |
+| G9 presets / replace | Not started | | |
 
 ## 11. Definition of done (per workstream)
 
