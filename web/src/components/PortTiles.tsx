@@ -147,15 +147,31 @@ export function PortsGrid({ rows, onEditPort }: { rows: UsageInterface[]; onEdit
     ? <PortTile key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
       uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined}
       onEdit={onEditPort && uplinkRow.kind === "port" ? () => onEditPort(uplinkRow) : undefined} />
-    : isAP ? <UplinkTile meta={meta} bridge={bridge} /> : null;
+    : isAP ? <UplinkTile key="uplink" meta={meta} bridge={bridge} /> : null;
   const ethernet = [...wan, ...rest];
   const unknown = Math.max(0, portCount - ethernet.length - (uplink ? 1 : 0));
+  // Physical order: WAN first, then ports by their number (lan1, lan2, …), so the tiles match the
+  // device's own port layout and connections are easier to identify.
+  const order = (name: string, kind?: string) => {
+    if (kind === "wan") return -1;
+    const m = /(\d+)(?:\.\d+)*$/.exec(name);
+    return m ? Number(m[1]) : 9999;
+  };
+  const tiles = [
+    ...wan.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <PortTile key={r.name} row={r}
+      localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
+      onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} /> })),
+    ...rest.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <PortTile key={r.name} row={r}
+      onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} /> })),
+  ];
+  if (uplink) {
+    const uplinkName = uplinkRow ? (uplinkRow.kind === "bridge" ? (meta?.uplink_local_port || uplinkRow.name) : uplinkRow.name) : (meta?.uplink_local_port || "");
+    tiles.push({ key: "uplink", order: order(uplinkName, uplinkRow?.kind), node: uplink });
+  }
+  tiles.sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
   return <div className="usage-port-rows">
     {(ethernet.length > 0 || uplink || unknown > 0) && <div className="usage-ports">
-      {ethernet.map(r => <PortTile key={r.name} row={r}
-        localPort={r.kind === "wan" ? meta?.uplink_local_port : undefined}
-        onEdit={onEditPort && r.kind === "port" ? () => onEditPort(r) : undefined} />)}
-      {uplink}
+      {tiles.map(t => t.node)}
       {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <div className="usage-port unknown no-label" key={"u" + i}>
         <span className="usage-led unknown" />
         <EthernetPort size={18} />
