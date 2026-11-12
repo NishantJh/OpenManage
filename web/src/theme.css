@@ -9,7 +9,7 @@
   --text: #101828;
   --text-soft: #344054;
   --muted: #667085;
-  --faint: #6a7182;
+  --faint: #5f6573; /* AA floor for small labels (can read a touch darker than --muted) */
   --accent: #3b5bfd;
   --accent-strong: #2f4be0;
   --accent-ink: #ffffff;
