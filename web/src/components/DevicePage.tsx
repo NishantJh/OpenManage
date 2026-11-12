@@ -13,7 +13,7 @@ import MaintenanceCard from "./MaintenanceCard";
 import DeviceWiringCard from "./DeviceWiringCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
-import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, timeAgo, wifiLabel } from "./ui";
+import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, Tabs, timeAgo, wifiLabel } from "./ui";
 
 const tabs:{key:DeviceTab;label:string;icon:ReactNode}[]=[
  {key:"overview",label:"Overview",icon:<LayoutDashboard size={16}/>},
@@ -91,7 +91,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    <div className="tools"><Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>{setConfirmRemove(false);onRemove(device)}}>Remove permanently</Button><Button variant="ghost" onClick={()=>setConfirmRemove(false)}>Cancel</Button></div>
   </div>}
 
-  <div role="navigation" className="section-tabs" aria-label="Device pages">{tabs.map(t=><a key={t.key} href={deviceTabPath(device.id,t.key)} className={t.key===tab?"active":""} aria-current={t.key===tab?"page":undefined} onClick={go(deviceTabPath(device.id,t.key))}>{t.icon} {t.label}</a>)}</div>
+  <div className="page-tabs"><Tabs label="Device pages" value={tab} onChange={k=>navigate(deviceTabPath(device.id,k))} items={tabs.map(t=>({key:t.key,label:t.label,icon:t.icon,href:deviceTabPath(device.id,t.key)}))}/></div>
 
   {tab==="overview"&&<div className="ui-device-overview">
    {device.config_drift&&<Card icon={<GitCompareArrows size={17}/>} tone="amber" title="Changed outside OpenManage" subtitle="Its settings differ from the last saved snapshot." action={<Button size="sm" variant="primary" icon={<Eye size={14}/>} onClick={()=>onReviewChanges(device)}>Review changes</Button>}>

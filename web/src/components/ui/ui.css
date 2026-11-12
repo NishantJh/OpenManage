@@ -81,8 +81,9 @@
 .ui-switch-text small{display:block;color:var(--muted);font-size:var(--fs-label)}
 
 .ui-tabs{display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:var(--surface-3)}
-.ui-tabs button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 var(--fs-label) var(--font);cursor:pointer}
-.ui-tabs button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-card)}
+.page-tabs{margin:0 0 var(--space-6)}
+.ui-tabs button,.ui-tabs a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 var(--fs-label) var(--font);cursor:pointer;text-decoration:none}
+.ui-tabs button.on,.ui-tabs a.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-card)}
 .ui-tab-count{background:var(--surface-3);color:var(--muted);border-radius:var(--r-pill);padding:0 6px;font-size:10px}
 
 .ui-chips{display:flex;gap:8px;flex-wrap:wrap}

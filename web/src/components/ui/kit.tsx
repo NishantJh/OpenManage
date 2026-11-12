@@ -59,11 +59,14 @@ export function Toggle({ label, checked, onChange, disabled = false, stateText }
   </div>;
 }
 
-export function Tabs<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; icon?: ReactNode; count?: number }[]; value: T; onChange: (key: T) => void; label?: string }) {
+export function Tabs<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; icon?: ReactNode; count?: number; href?: string }[]; value: T; onChange: (key: T) => void; label?: string }) {
   return <div className="ui-tabs" role="tablist" aria-label={label}>
-    {items.map(item => <button key={item.key} type="button" role="tab" aria-selected={item.key === value} className={item.key === value ? "on" : ""} onClick={() => onChange(item.key)}>
-      {item.icon}{item.label}{item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}
-    </button>)}
+    {items.map(item => {
+      const content = <>{item.icon}{item.label}{item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}</>;
+      return item.href
+        ? <a key={item.key} href={item.href} role="tab" aria-selected={item.key === value} aria-current={item.key === value ? "page" : undefined} className={item.key === value ? "on" : ""} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); onChange(item.key); }}>{content}</a>
+        : <button key={item.key} type="button" role="tab" aria-selected={item.key === value} className={item.key === value ? "on" : ""} onClick={() => onChange(item.key)}>{content}</button>;
+    })}
   </div>;
 }
 
