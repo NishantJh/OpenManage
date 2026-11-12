@@ -189,7 +189,7 @@ Open:
 - [ ] Pick-and-choose firewall editor: build after V4 (spec in docs/vlan-firewall-editor.md): uses checklist, Ask before any block, locked rows, advanced rule view; no whole-LAN or router-admin access.
 - [x] V5a AP apply: tagged uplink and address-less interface, one AP at a time via the same apply/undo engine (#364).
 - [x] V5b SSID mapping: a new SSID per AP radio mapped to the VLAN interface, passphrase sealed at rest and shown once when generated; one AP at a time, with client-reconnect acknowledgement. Existing-SSID moves stay with V7.
-- [x] User-run DNS/NTP/DHCP servers: optional lists of `address` or `address:port`, including several resolvers on one machine and non-53 ports; router stays default; external DHCP outside the subnet warns about a relay.
+- [x] User-run DNS/NTP/DHCP servers: optional lists of `address` or `address:port`, including several resolvers on one machine and non-53 ports; router stays the default; external DHCP outside the subnet warns about a relay.
 - [ ] V6 access ports (opt-in).
 - [ ] V7 move an existing SSID to a VLAN (opt-in).
 - [ ] V8 swconfig support (after a swconfig lab device).
