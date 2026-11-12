@@ -98,7 +98,17 @@ Also confirm the home LAN still works: `ping 192.168.1.1` and `ping 192.168.1.3`
 Pass: all pings reply, OpenManage health loads for the lab AX23, home devices
 unchanged.
 
-## 8. Rollback
+## 8. Test order
+
+1. **Direct first.** AX23 cabled straight into a spare router LAN port. No
+   spare switch, no VLAN. Run sections 6 and 7 and the lab Phase 1-2 checks.
+   Pass required before step 2.
+2. **VLAN through the switch.** Spare switch between spare router and AX23.
+   Run VLAN Phase 4 steps 4.2-4.6 in [tests/ax23-full-run-plan.md](../tests/ax23-full-run-plan.md)
+   (path test, router apply, AP apply, SSID, cleanup) using the switch per
+   section 5.
+
+## 9. Rollback
 
 - Remove the static route on the main router. Lab becomes unreachable from
   OpenManage, home LAN unaffected.
