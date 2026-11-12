@@ -38,6 +38,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Real-device core test; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
+| 11 | Guided network care | 17 | Not started | Attention feed, optimize + trials, coverage, guest wizard, client verdict |
 
 Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (router only until then); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -232,6 +233,10 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 - [ ] MAC authentication.
 - [ ] Push AP RADIUS settings via the Section 3 workflow.
 - [ ] Dynamic VLAN per user (after pillar 8).
+
+## 11. Guided network care (Section 17)
+
+Make the app own the expertise for non-experts: one attention feed, one "Make my Wi-Fi better" action with trial-and-keep, per-room coverage advice, a guest-network wizard, client verdicts, symptom runbooks and a simple mode. Every automatic action is opt-in, bounded, audited and reversible; never SSID/passphrase/VLAN/firewall/management/firmware. Design, data model and PR order: [docs/updateplan.md](docs/updateplan.md).
 
 ## Deferred
 
