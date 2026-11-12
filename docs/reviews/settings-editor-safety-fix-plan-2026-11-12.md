@@ -148,9 +148,9 @@ Test:
 - Lab VM: dnsmasq kill case. PR C refuses bad lease times, so drive it with a lab-only wrapper as the forced-rollback test does (`scripts/openwrt-lab-test.sh:673`).
 - Real radio only (lab VM has none; it uses a ubus shim at `scripts/openwrt-lab-test.sh:462`): channel refused at preview, radio-down rollback, healthy change. Run in the spare-router lab, then AX23.
 
-## Overlap with Pillar 11 (docs/updateplan.md, PR #433 open)
+## Overlap with Pillar 11 (docs/updateplan.md, as fixed by #433)
 
-No file conflict: #433 changes `docs/updateplan.md` and the pillar 11 row in `plan.md`; this plan changes one other line of `plan.md`.
+No file conflict: #433 (merged 2026-11-12) changed `docs/updateplan.md` and the pillar 11 row in `plan.md`; this plan changes one other line of `plan.md`.
 
 Design overlap, to build once:
 
