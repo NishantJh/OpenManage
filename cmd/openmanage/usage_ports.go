@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"net"
 	"regexp"
 	"sort"
@@ -148,6 +149,9 @@ func (c *portClientCache) snapshot() map[string]portMACs {
 }
 
 type portClientView struct {
+	// ID is the same keyed client hash the map and Usage links use; empty when no
+	// encryption key is configured. It lets a wired device open on the floor plan.
+	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
 	IP      string `json:"ip,omitempty"`
@@ -280,7 +284,11 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		if name == "" {
 			name = a.leaseNames.lookup(r.mac)
 		}
-		list[r.i].Clients = append(list[r.i].Clients, portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac]})
+		view := portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac]}
+		if k := keyOf[r.mac]; k != "" {
+			view.ID = hex.EncodeToString([]byte(k))
+		}
+		list[r.i].Clients = append(list[r.i].Clients, view)
 	}
 	for i := range list {
 		c := list[i].Clients

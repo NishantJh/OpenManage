@@ -6,7 +6,11 @@ import ApPollStatus from "./ApPollStatus";
 import RoomCalibration from "./RoomCalibration";
 import { Tabs } from "./ui";
 import type { ReactNode } from "react";
-import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, WifiClient, WifiClientEvent } from "../types";
+import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, UsageView, WifiClient, WifiClientEvent } from "../types";
+
+// A wired device cannot be placed by Wi-Fi signal. It is shown in the room of the device
+// whose port it is plugged into, resolved from the same keyed client id Usage links with.
+type WiredFocus={id:string;deviceId:string;deviceName:string;port:string;name:string;macHint:string;ip?:string};
 
 // Plans are stored and drawn in metres; people see and type feet, snapped to quarter feet (hold Shift while dragging for no snapping).
 type MapTab="map"|"edit"|"calibration";
@@ -129,6 +133,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(true);
  const [drag,setDrag]=useState<{kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";key:string;dx:number;dy:number;extent:{x:number;y:number}}|null>(null),[pick,setPick]=useState("");
  const [settings,setSettings]=useState<MonitoringSettings|null>(null),[clients,setClients]=useState<WifiClient[]>([]),[events,setEvents]=useState<WifiClientEvent[]>([]),[trackBusy,setTrackBusy]=useState(false);
+ const [wiredFocus,setWiredFocus]=useState<WiredFocus|null>(null),[wiredFocusState,setWiredFocusState]=useState<"idle"|"loading"|"found"|"missing">("idle");
  const [tab,setTab]=useState<MapTab>("map");
  const svg=useRef<SVGSVGElement>(null),editCard=useRef<HTMLDivElement>(null),[focusRoom,setFocusRoom]=useState(""),[hover,setHover]=useState(""),[hoverRoom,setHoverRoom]=useState(""),[width,setWidth]=useState(900);
  const tracking=Boolean(settings?.client_tracking_enabled);
@@ -148,6 +153,28 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  // The map is reachable as /floor-plan?device=<id>. Follow URL changes (Map nav, back/forward)
  // so the highlight can never drift from the address bar.
  useEffect(()=>{const on=()=>setFocusId(new URLSearchParams(window.location.search).get("device")??"");window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
+ // A wired device is not in /api/wifi-clients, so resolve the focused id through the current
+ // port snapshot. This runs only when Usage opens the map with ?device=; normal map loads do
+ // not pay for it. The id is the same keyed hash in both places.
+ useEffect(()=>{
+  if(!focusId||!clientsReady||clients.some(c=>c.id===focusId)){setWiredFocus(null);setWiredFocusState("idle");return}
+  let live=true;
+  setWiredFocus(null);setWiredFocusState("loading");
+  void (async()=>{
+   try{
+    const r=await apiFetch("/api/usage?hours=1");
+    if(!r.ok)throw Error();
+    const v:UsageView=await r.json();
+    const hit=v.interfaces.flatMap(i=>(i.clients??[]).filter(c=>c.id===focusId).map(c=>({c,i})))[0];
+    if(!live)return;
+    if(hit?.c.id){
+     setWiredFocus({id:hit.c.id,deviceId:hit.i.device_id,deviceName:hit.i.device_name,port:hit.i.label||hit.i.name,name:hit.c.name,macHint:hit.c.mac_hint,ip:hit.c.ip});
+     setWiredFocusState("found");
+    }else{setWiredFocusState("missing")}
+   }catch{if(live)setWiredFocusState("missing")}
+  })();
+  return()=>{live=false}
+ },[focusId,clientsReady,clients]);
  useEffect(()=>{if(!focusRoom)return;const el=editCard.current?.querySelector<HTMLInputElement>(`input[data-room="${focusRoom}"]`);el?.focus();el?.select();setFocusRoom("")},[focusRoom,tab]);
  const nameOf=(id:string)=>devices.find(d=>d.id===id)?.name??"Unknown access point";
  // The shown part of the picture is `cr` (fractions); the full picture is drawn larger and clipped to it.
@@ -207,23 +234,33 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const dotAnchor=(c:WifiClient)=>apFor(c)??(roomFor(c)?{x:roomFor(c)!.x+roomFor(c)!.w/2,y:roomFor(c)!.y+roomFor(c)!.h/2}:undefined);
  const onMap=clients.filter(c=>!c.hidden&&dotAnchor(c));
  const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:roomFor(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
+ // A wired device sits in the room of the device it is plugged into; usagePages resolve the
+ // id to that device and port before this point.
+ const wiredAnchor=wiredFocus?plan.placements.find(a=>a.device_id===wiredFocus.deviceId):undefined;
+ const wiredPos=wiredFocus&&wiredAnchor?placeDots(plan.rooms,[{id:wiredFocus.id,ap:wiredAnchor}],P(16)).get(wiredFocus.id):undefined;
+ const wiredDot=wiredFocus&&wiredPos?{...wiredFocus,...wiredPos}:undefined;
+ const focusWiredName=wiredFocus?(wiredFocus.name||wiredFocus.macHint):undefined;
  const unplaced=devices.filter(d=>!plan.placements.some(a=>a.device_id===d.id));
- // Usage links here with ?device=<hashed client ID>; only a tracked Wi-Fi client is highlighted.
+ // Usage links here with ?device=<hashed client ID>, for a tracked Wi-Fi client or a wired one.
  const focusDot=dots.find(d=>d.c.id===focusId),focusClient=clients.find(c=>c.id===focusId);
  const focusName=focusDot?(focusDot.c.label||focusDot.c.name||"Unknown device"):focusClient?(focusClient.label||focusClient.name||"Unknown device"):undefined;
  // Usage ranges reach back further than the 24 h the map keeps, so an ID can be valid and still
  // have no dot. Say which case it is instead of implying the plan is wrong.
  const focusIsClient=/^[0-9a-f]{64}$/.test(focusId);
+ const focusIsWired=Boolean(focusId)&&!focusDot&&!focusClient;
  let focusText:ReactNode=null;
  if(focusId){
   if(!planReady||!clientsReady)focusText="Finding the device…";
   else if(!planOk)focusText="Could not read the floor plan.";
-  else if(focusIsClient&&!clientsOk)focusText="Could not read tracked devices.";
   else if(focusDot)focusText=<>Showing <b>{focusName}</b> on the map. It is highlighted in orange.</>;
   else if(focusClient?.hidden)focusText=<>{focusName||"This device"} is hidden from the map. Use Show on map in the Devices list.</>;
   else if(focusClient)focusText=<>{focusName} is tracked but has no room on the map yet. Place the access point it uses under Edit rooms and access points.</>;
-  else if(focusIsClient)focusText=<>This device has not been seen in the last 24 hours, so it has no position. Open a shorter Usage range or wait for the next poll.</>;
-  else focusText=<>Only Wi-Fi devices can be highlighted. Open Usage, then click a name under Top Wi-Fi devices.</>;
+  else if(focusIsWired&&(wiredFocusState==="idle"||wiredFocusState==="loading"))focusText="Finding the device…";
+  else if(wiredDot)focusText=<>Showing <b>{focusWiredName}</b> on the map. It is wired to <b>{wiredFocus!.deviceName}</b> ({wiredFocus!.port}), so it is placed in that device's room; wired devices have no signal estimate.</>;
+  else if(wiredFocus)focusText=<>{focusWiredName} is wired to {wiredFocus.deviceName}, but that device is not placed on the map yet. Place it under Edit rooms and access points.</>;
+  else if(!clientsOk)focusText="Could not read tracked devices.";
+  else if(wiredFocusState==="missing"||focusIsClient)focusText=<>This device has no current position: it was not seen on Wi-Fi in the last 24 hours and it is not on a wired port now. Open a shorter Usage range or wait for the next poll.</>;
+  else focusText=<>Open Usage, then click a device name to show it on the map.</>;
  }
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
@@ -238,7 +275,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
   <div className="fp-grid">
    <div className="fp-card fp-map">
     <div className="fp-toolbar">
-     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><label className="fp-chip fp-range-toggle" title="Typical indoor range of about 30 ft. Walls are not taken into account."><input type="checkbox" checked={showRange} onChange={e=>setShowRange(e.target.checked)}/>Estimated range</label></div>
+     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span><label className="fp-chip fp-range-toggle" title="Typical indoor range of about 30 ft. Walls are not taken into account."><input type="checkbox" checked={showRange} onChange={e=>setShowRange(e.target.checked)}/>Estimated range</label></div>
      <div className="fp-track">
       <button type="button" role="switch" aria-checked={tracking} aria-label="Device tracking" className={"fp-switch"+(tracking?" on":"")} disabled={!isAdmin||!settings||trackBusy} onClick={()=>settings&&void saveTracking(!tracking,settings.client_poll_interval_seconds)}><span/></button>
       <span className="fp-track-label">{tracking?"Tracking devices":"Tracking off"}</span>
@@ -283,12 +320,17 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       <circle cx={x} cy={y} r={P(c.connected?9:6)} fill={c.id===focusId?"url(#fp-glow-focus)":c.connected?"url(#fp-glow-on)":"url(#fp-glow-off)"} pointerEvents="none"/>
       <circle cx={x} cy={y} r={P(c.connected?2.6:2.2)} className={(c.connected?"fp-client on":"fp-client off")+(c.id===focusId?" focus":"")} pointerEvents="none"/>
       <circle cx={x} cy={y} r={P(9)} fill="transparent" className="fp-hit"/></g>)}
+     {wiredDot&&<g className="fp-wired-g" onPointerEnter={()=>setHover(wiredDot.id)} onPointerLeave={()=>setHover("")}>
+      <circle cx={wiredDot.x} cy={wiredDot.y} r={P(9)} fill="url(#fp-glow-focus)" pointerEvents="none"/>
+      <rect x={wiredDot.x-P(2.4)} y={wiredDot.y-P(2.4)} width={P(4.8)} height={P(4.8)} rx={P(1)} className="fp-client wired focus" pointerEvents="none"/>
+      <circle cx={wiredDot.x} cy={wiredDot.y} r={P(9)} fill="transparent" className="fp-hit"/></g>}
      <g className="fp-scale" pointerEvents="none" aria-label={"Scale: "+scaleFt+" ft"}><path d={`M${-PAD+P(12)} ${extentY-P(16)}v${P(6)}h${scaleFt*FT}v${-P(6)}`}/><text x={-PAD+P(12)} y={extentY-P(20)} style={{fontSize:P(10)}}>{scaleFt} ft</text></g>
     </svg>
     {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
+    {wiredDot&&hover===wiredDot.id&&(()=>{const fx=(wiredDot.x+PAD)/(extentX+PAD),fy=(wiredDot.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{wiredDot.name||wiredDot.macHint}</b><span>Wired to {wiredDot.deviceName}{wiredDot.port?" · "+wiredDot.port:""}{wiredDot.room?" · "+wiredDot.room:""}</span><small>{wiredDot.macHint} · room of the port, not a measured position</small></div>})()}
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{tab!=="edit"&&<button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
-    <p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). Fainter dots are less certain. This is not a measured position.</p>
+    <p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p>
    </div>
    <aside className="fp-card fp-side">
     <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<button className="secondary" aria-label="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={14}/> Clear</button>}</div>

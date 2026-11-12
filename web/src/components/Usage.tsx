@@ -93,11 +93,17 @@ export function wanHours(list:UsageInterface[],hours:number,now=Date.now()){
 }
 
 // Devices last seen behind a wired port: names first, then the count of the rest.
-export function portClients(i:UsageInterface){
+// A client with an ID opens on the floor plan like a Wi-Fi device does.
+export function portClients(i:UsageInterface,openMap:(id:string)=>void){
  const c=i.clients??[];
  if(c.length===0)return "";
- const shown=c.slice(0,3).map(x=>(x.name||x.mac_hint)+(x.ip?" ("+x.ip+")":"")).join(", ");
- return c.length>3?shown+" +"+(c.length-3)+" more":shown;
+ const shown=c.slice(0,3),rest=c.length-shown.length;
+ return <>
+  {shown.map((x,idx)=><span key={(x.id||x.mac_hint)+idx}>{idx>0&&", "}
+   {x.id?<button type="button" className="usage-link" onClick={()=>openMap(x.id!)} title="Show on the map">{x.name||x.mac_hint}</button>:(x.name||x.mac_hint)}
+   {x.ip?" ("+x.ip+")":""}</span>)}
+  {rest>0?" +"+rest+" more":""}
+ </>;
 }
 
 function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"day"}){
@@ -228,10 +234,10 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <SortTh label="Up" k="up" sort={portSort} onSort={portSortBy} numeric/>
    <SortTh label="Total" k="total" sort={portSort} onSort={portSortBy} numeric/>
   </tr></thead><tbody>
-   {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
+   {portRows.map(i=><tr key={i.device_id+i.name}><td>{i.device_name}</td><td title={i.name}>{i.kind==="wifi"?wifiName(i):(i.label||i.name)}</td><td>{kindLabel[i.kind]??i.kind}</td><td>{portClients(i,openMap)}</td><td>{bytesText(i.rx_bytes)}</td><td>{bytesText(i.tx_bytes)}</td><td>{bytesText(i.rx_bytes+i.tx_bytes)}</td></tr>)}
    {portRows.length===0&&<tr><td colSpan={7} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
-  <div className="section-head" style={{marginTop:24}}><div><h2>Top devices (Internet)</h2><p>Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out.</p></div></div>
+  <div className="section-head" style={{marginTop:24}}><div><h2>Top devices (Internet)</h2><p>Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>
   {devUsage&&!devUsage.available?<div className="notice">To see wired devices too, add the nlbwmon package on the main router.</div>
   :<div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="name" sort={devSort} onSort={devSortBy} numeric={false}/>
@@ -241,7 +247,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <SortTh label="Uploaded" k="up" sort={devSort} onSort={devSortBy} numeric/>
    <SortTh label="Total" k="total" sort={devSort} onSort={devSortBy} numeric/>
   </tr></thead><tbody>
-   {devRows.map(c=><tr key={c.id}><td>{c.name||"Unnamed device"}</td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td>{c.wifi?"Wi-Fi":"Wired"}</td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
+   {devRows.map(c=><tr key={c.id}><td><button type="button" className="usage-link" onClick={()=>openMap(c.id)} title="Show on the map">{c.name||"Unnamed device"}</button></td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td>{c.wifi?"Wi-Fi":"Wired"}</td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
    {devRows.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Top Wi-Fi devices</h2><p>Biggest users over the same period, including traffic inside the home, so numbers can be higher than above. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map.</p></div></div>
