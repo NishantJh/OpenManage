@@ -2,15 +2,15 @@ import { useState } from "react";
 import { ChevronRight, CircleCheck, GitCompareArrows, Plus, Router, Search, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { navigate } from "../nav";
 import type { Device } from "../types";
-import { Button, Card, Chips, DataTable, EmptyState, KpiTile, StatusPill, timeAgo } from "./ui";
+import { Button, Card, Chips, DataTable, EmptyState, KpiTile, RefreshButton, StatusPill, timeAgo } from "./ui";
 
 type StatusFilter="all"|"online"|"offline"|"needs";
 type RoleFilter="all"|"router"|"access_point";
 const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
 const statusTone:Record<Device["status"],"ok"|"bad"|"warn"|"mute">={online:"ok",offline:"bad",degraded:"warn",unknown:"mute"};
 
-export default function DeviceTable({devices,filtered,loading,query,role,healthBusy,error,onHealthCheck,onEnroll,onRemove,onAdd,onConfig,onQuery}:{
- devices:Device[];filtered:Device[];loading:boolean;query:string;role:string;healthBusy:boolean;error?:string;
+export default function DeviceTable({devices,filtered,loading,query,role,healthBusy,error,onRefresh,onHealthCheck,onEnroll,onRemove,onAdd,onConfig,onQuery}:{
+ devices:Device[];filtered:Device[];loading:boolean;query:string;role:string;healthBusy:boolean;error?:string;onRefresh?:()=>void;
  onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onAdd:()=>void;onConfig:(d:Device)=>void;onQuery:(query:string)=>void;
 }){
  const [status,setStatus]=useState<StatusFilter>("all");
@@ -26,7 +26,7 @@ export default function DeviceTable({devices,filtered,loading,query,role,healthB
    <KpiTile compact label="Needs you" value={needsCount} icon={<TriangleAlert size={16}/>} tone={needsCount?"red":"gray"} footer={<span>{needsCount?"Offline, degraded or changed":"All clear"}</span>}/>
   </div>
 
-  <Card icon={<Router size={16}/>} tone="indigo" title="All devices" subtitle={loading?"Loading inventory.":visible.length+" of "+devices.length+" devices"} action={<div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search by name, model or IP" value={query} onChange={e=>onQuery(e.target.value)}/></div>}>
+  <Card icon={<Router size={16}/>} tone="indigo" title="All devices" subtitle={loading?"Loading inventory.":visible.length+" of "+devices.length+" devices"} action={<div className="ui-card-actions" style={{alignItems:"center"}}><div className="search"><Search size={16}/><input aria-label="Search devices" placeholder="Search by name, model or IP" value={query} onChange={e=>onQuery(e.target.value)}/></div>{onRefresh&&<RefreshButton onRefresh={()=>onRefresh()} />}</div>}>
    <div className="ui-device-filters">
     <Chips items={[{key:"all",label:"All",count:devices.length},{key:"online",label:"Online",count:online},{key:"offline",label:"Offline",count:offline},{key:"needs",label:"Needs you",count:needsCount}]} value={status} onChange={setStatus}/>
     <Chips items={[{key:"all",label:"All roles"},{key:"router",label:"Routers"},{key:"access_point",label:"Access points"}]} value={roleFilter} onChange={setRoleFilter}/>

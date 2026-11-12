@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { wifiLabel } from "./ui";
+import { EmptyState, wifiLabel } from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -219,12 +219,12 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
    <Chart data={wan} unit={hours<=24?"hour":"day"}/>
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
-   :<div className="muted">{enabled?(loading?"Loading...":"No Internet port seen yet."):"Nothing to show."}</div>}
+   :<EmptyState title={enabled?(loading?"Loading…":"No Internet port seen yet."):"Nothing to show."}/>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period.</p></div>
    <div className="tools" role="group" aria-label="Usage view"><button className={view==="cards"?"primary":"secondary"} aria-pressed={view==="cards"} onClick={()=>setView("cards")}>Cards</button><button className={view==="table"?"primary":"secondary"} aria-pressed={view==="table"} onClick={()=>setView("table")}>Table</button></div></div>
   {view==="cards"?<div className="usage-devices">
    {cards.map(c=><DeviceUsageCard key={c.id} rows={c.rows} device={c.device} fleetPeak={fleetPeak} onWiring={()=>openWiring(c.id)}/>)}
-   {cards.length===0&&<div className="muted">{loading?"Loading...":"No data."}</div>}
+   {cards.length===0&&<EmptyState title={loading?"Loading…":"No data yet."}/>}
   </div>:<div className="table-card table-scroll"><table><thead><tr>
    <SortTh label="Device" k="device" sort={portSort} onSort={portSortBy} numeric={false}/>
    <SortTh label="Port" k="port" sort={portSort} onSort={portSortBy} numeric={false}/>
