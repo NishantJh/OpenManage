@@ -38,7 +38,7 @@ export function PortTile({ row, localPort, uplink, uplinkName, uplinkSub, onEdit
   const wifi = row.kind === "wifi";
   const parts = wifi ? wifiParts(row.label) : null;
   const number = row.kind === "wan" ? portNumber(localPort || row.name) : row.kind === "port" ? portNumber(row.name) : undefined;
-  const name = uplink ? (uplinkName || friendlyIface(row)) : wifi ? parts!.band : row.kind === "wan" && localPort ? localPort : friendlyIface(row);
+  const name = uplink ? (uplinkName || row.name) : wifi ? parts!.band : row.kind === "wan" ? (localPort || row.name) : friendlyIface(row);
   const sub = uplink ? (uplinkSub || "not seen") : wifi || row.clients?.length ? clientsText(row) : bytesText(row.rx_bytes + row.tx_bytes);
   const label = uplink ? "UPLINK" : row.kind === "wan" ? "WAN" : wifi ? (row.label ? parts!.ssid : "") : "";
   const title = [row.name, row.label].filter(Boolean).join(" · ");
