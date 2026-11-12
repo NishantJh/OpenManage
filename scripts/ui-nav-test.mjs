@@ -53,7 +53,7 @@ try {
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
-    if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".section-tabs a.active", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".page-tabs a.on", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
@@ -65,7 +65,7 @@ try {
     if (p.direct) await page.goto(baseUrl + p.path);
     else {
       await page.locator(`aside nav a[data-label="${p.section}"]`).click();
-      if (p.tab) await page.locator(".section-tabs a", { hasText: p.label }).click();
+      if (p.tab) await page.locator(".page-tabs a", { hasText: p.label }).click();
     }
     await check(p);
   }
@@ -97,12 +97,12 @@ try {
   assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
   await page.getByText("Changed outside OpenManage").waitFor();
   for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Firmware", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
-    await page.locator(".device-page .section-tabs a", { hasText: tab }).click();
+    await page.locator(".device-page .page-tabs a", { hasText: tab }).click();
     assert.equal(new URL(page.url()).pathname, path, `device tab ${tab}`);
     await page.locator("h1", { hasText: "Hall AP" }).waitFor();
   }
   await page.goto(baseUrl + "/devices/d1/backups"); // deep link keeps the tab
-  await page.locator(".device-page .section-tabs a.active", { hasText: "Backups" }).waitFor();
+  await page.locator(".device-page .page-tabs a.on", { hasText: "Backups" }).waitFor();
   await page.getByRole("link", { name: "All devices" }).click();
   await page.locator("h2", { hasText: "All devices" }).waitFor();
   await page.unrouteAll({ behavior: "ignoreErrors" });
