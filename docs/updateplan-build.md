@@ -96,10 +96,19 @@ PR #442). Short form:
 
 ---
 
-## 1. Decisions needed from Nishant (slices marked BLOCKED wait for these)
+## 1. Decisions (answered by Nishant 2026-11-13)
 
-| # | Question | Recommended | Blocks |
-|---|---|---|---|
+| # | Decision | Applies to |
+|---|---|---|
+| D1 | Simple mode is on for brand-new installs. Every existing user keeps their current view but can turn simple mode on (or off) at any time from Settings. | S8b, S8c |
+| D2 | Between APs: wait until the device answers, then a fixed 90 s settle. No live client poll in v1. | S2b |
+| D3 | An AP may restart twice in one run (roaming, then radio) in v1; the tick text says "up to twice". | S2b, S2c |
+| D4 | Build the read-only home score (S3a) first and watch it for a week. No trial code before that. | S3a-S3d |
+| D5 | No power autopilot in v1. G4 = weekly digest + notify only; channel autopilot stays the existing auto channel. | S4a, S4b |
+| D6 | Guest wizard creates a guest VLAN only (refuses otherwise). Also a second, separate flow to set up and share new guest QR codes on an existing guest network (S6c). | S6a-S6c |
+| D7 | Runbooks may add 3 typed read-only device checks (route dump, ping a fixed address, DNS lookup of a fixed name). Admin-only, review required. | S7c |
+
+---|---|---|---|
 | D1 | Simple mode default for brand-new installs | On for new installs, off for existing users | S8c only (first-run toggle) |
 | D2 | G2 wait between APs: fixed settle time or wait until clients come back? | Fixed: device answers + 90 s settle. Waiting for clients needs a live client poll per AP; later | S2b |
 | D3 | G2: an AP can restart twice (roaming run, then radio batch). OK for v1, or merge into one batch per AP first? | OK for v1, say "up to twice" in the tick text | S2b |
@@ -122,23 +131,24 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 2 | S1b | Home attention card | S1a | ready |
 | 3 | S8a | UI preference API (simple mode flag) | — | ready |
 | 4 | S8b | Simple mode nav + Settings toggle | S8a | ready |
-| 5 | S8c | First-run default | S8b, D1 | BLOCKED |
+| 5 | S8c | First-run default (new installs on) | S8b | ready |
 | 6 | S8d | Outcome wording helpers | S8b | ready |
 | 7 | S7a | Client diagnosis API | — | ready |
 | 8 | S7b | "Why?" drawer | S7a | ready |
 | 9 | S5a | Coverage API | — | ready |
 | 10 | S5b | Coverage on the Map | S5a | ready |
 | 11 | S2a | Optimize run: preview on the server | S1a | ready [review] |
-| 12 | S2b | Optimize apply + undo, one AP at a time | S2a, D2, D3 | BLOCKED [review] |
+| 12 | S2b | Optimize apply + undo, one AP at a time | S2a | after S2a [review] |
 | 13 | S2c | Wi-Fi page uses optimize runs | S2b | after S2b |
-| 14 | S7c | Runbooks backend | S7a, D7 | BLOCKED [review] |
+| 14 | S7c | Runbooks backend | S7a | after S7a [review] |
 | 15 | S7d | Runbooks UI | S7c | after S7c |
 | 16 | S3a | Home score (read-only) | — | ready |
-| 17 | S3b-S3d | Trials | S3a + a week of data, D4 | BLOCKED |
+| 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
 | 18 | S4a | Weekly digest | S1a | ready |
-| 19 | S4b | Autopilot notify rules | S3d, D5 | BLOCKED |
-| 20 | S6a-S6b | Guest wizard | VLAN applies verified on hardware lab, D6 | BLOCKED |
-| 21 | S9 | Presets, replace/retire | S2c | later |
+| 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |
+| 20 | S6a-S6b | Guest VLAN wizard | VLAN applies verified on hardware lab | BLOCKED |
+| 21 | S6c | Share guest QR codes (existing guest network) | — | ready |
+| 22 | S9 | Presets, replace/retire | S2c | later |
 
 ---
 
@@ -264,10 +274,12 @@ UI checklist. Never remove a page.
 
 ---
 
-## S8c. First-run default — BLOCKED on D1
+## S8c. First-run default (D1)
 
-When D1 answered "on for new installs": in the first-admin creation path, set
-`ui_prefs = '{"simple_mode":true}'`. Existing users untouched. One DB test.
+In the first-admin creation path (fresh install only), set `ui_prefs = '{"simple_mode":true}'`.
+Users created later by an admin also start with simple mode on. Existing users are untouched
+(`{}` = off) and can switch it on from Settings (S8b toggle is for every role, including `readonly`).
+DB tests: fresh first admin = on; existing user row = off; toggle works for a readonly user.
 
 ---
 
@@ -459,7 +471,7 @@ Done when: tests pass; review done; `docs/api.md`. No apply code in this PR.
 
 ---
 
-## S2b. Optimize apply + undo [review] — BLOCKED on D2, D3
+## S2b. Optimize apply + undo [review] (D2, D3)
 
 **Branch** `feat/wifi-optimize-apply`. **Files** `wifi_optimize.go` (+ `wifi_optimize_apply.go` if > 400 lines), tests, `main.go`.
 
@@ -484,8 +496,7 @@ Apply rules (A8, A9):
      `executeConfigChangeBatch(ctx, deviceID, changeID, userID)` (`config_change_batch.go:384,541`).
    - Unreachable or changed device after the first write → item `skipped`, continue.
    - Apply failure → item `failed`, run `partially_applied` (or `failed` if nothing applied), stop.
-   - After each AP write: wait until the device answers again, then the settle time from D2 (90 s
-     default) before the next AP. Never start the next AP early.
+   - After each AP write: wait until the device answers again, then a fixed 90 s settle (D2) before the next AP. Never start the next AP early.
 6. Audit `wifi.optimize.apply` with run id, item ids, kinds, outcome codes. No values.
 7. Undo: reverse position order; config batches via the existing undo
    (`/config-change-batches/{change}/undo` handler logic), roaming via `startRoamingUndo`.
@@ -525,7 +536,7 @@ Done when: screenshots each step, phone; axe; UI checklist; manual lab click-thr
 
 ---
 
-## S7c. Runbooks backend [review] — BLOCKED on D7
+## S7c. Runbooks backend [review] (D7 approved)
 
 **Files** new `cmd/openmanage/triage.go`, `triage_checks.go`, tests, `main.go`.
 - `GET /api/triage/runbooks` (admin), `POST /api/triage/runbooks/{id}/run` (admin, one run at a time,
@@ -588,14 +599,16 @@ tests; Settings → Checks UI: `Toggle` + weekday and hour pickers (kit `Select`
 - Hour uses the server clock. Show "Server time now: <time> (<TZ>)" next to the setting; document
   `TZ` in `.env.example` and compose docs (A16).
 
-## S4b. Autopilot notify rules — BLOCKED (D5, S3d)
+## S4b. Autopilot notify rules — BLOCKED (S3d)
+
+Notify only (D5): rules raise attention items and digest lines; they never write to a device.
 
 ---
 
-## S6a-S6b. Guest wizard — BLOCKED
+## S6a-S6b. Guest VLAN wizard — BLOCKED
 
 Blocked until VLAN router/AP/SSID applies pass on the hardware lab (spare router + AX23,
-`docs/lab-setup.md`) and D6. Spec fixes to carry (A6, A24, A25):
+`docs/lab-setup.md`). VLAN-only (D6): no VLAN-capable router → refuse and offer S6c instead. Spec fixes to carry (A6, A24, A25):
 - Steps: router → path test (V3) → each AP → SSIDs. No SSID step before a passed path test.
 - Per AP from the live topology read: on the router → go; behind a switch → stop, show the
   lab-tested switch steps (#416), require a passed path test; wireless backhaul → skip and list it.
@@ -604,6 +617,36 @@ Blocked until VLAN router/AP/SSID applies pass on the hardware lab (spare router
   admin or OpenManage, DNS reaches the chosen resolver (LAN AdGuard needs a pinhole).
 - Passphrase sealed; wiped on `applied`, `failed`, `expired`.
 Write the full slice spec here before S6a starts.
+
+## S6c. Share guest QR codes (existing guest network)
+
+**Goal (D6).** A newbie with a guest network already on the APs can set up and share a new guest
+QR code in one flow, without VLANs. Reuses built features only: guest network list
+(`GET /api/guest-wifi`), per-guest pass keys (`/api/devices/{id}/guest-pass-keys`), QR
+(`/guest-wifi/{section}/qr.svg`) and send (`/guest-wifi/{section}/send`), routes `main.go:337-362`.
+No new backend unless a step below says so. No SSID or main passphrase change.
+
+**Branch** `feat/guest-share-flow`. **Files** new `web/src/components/guest/ShareGuestFlow.tsx`,
+`guest/useShareGuest.ts`; `GuestWifiPage.tsx` gets one primary button "Share guest Wi-Fi" + mount only.
+
+Flow (one card per step, `Stepper` on top):
+1. Pick network: guest groups from `/api/guest-wifi`. None → `EmptyState` "No guest network yet" with
+   "Create guest network" (S6a when built; until then link to `/network/plan`, deep link works in simple mode).
+2. Choose what to share: `Segmented` "Shared password" (existing QR, no device write) or
+   "Personal pass" (new guest pass key, has an expiry `Select`: 1 day, 7 days, 30 days).
+   A personal pass reloads the guest radio's key file: show the disconnect notice from `outcomes.ts`
+   and require the ack `Checkbox` only if the existing pass-key API says the change reloads the radio
+   (check its response/handler before building; if unclear, STOP and ask).
+3. Show the QR (`qr.svg`) large, with SSID text under it and "Print" / "Download" buttons.
+4. Send (optional): pick a configured chat destination and send via the existing send endpoint.
+   No destination → `Callout` "Add a chat destination in Settings to send codes" with link.
+5. Done: closure line "Shared. Guests scan the code to join." Personal pass shows its expiry and a
+   "Remove pass" action in a `Menu` (`ConfirmDialog` first).
+Never show a passphrase in text after creation except inside the QR and once at creation.
+Four states per step; UI rules 0.3; demo data for every call.
+
+Done when: screenshots per step (desktop + phone, both themes); axe clean; UI checklist; manual run
+on the demo, and on the AX23 guest network only after Nishant OKs that test (it writes a pass key).
 
 ## S9. Presets, replace/retire — later
 
