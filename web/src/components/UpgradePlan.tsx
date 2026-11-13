@@ -29,6 +29,7 @@ export default function UpgradePlan({deviceId,deviceName,deviceRole,inventory,ro
  :!canPlan?<div className="table-card"><p className="empty-line">Operators and administrators can view upgrade plans.</p></div>
  :<>
   {error&&<div className="error backup-message">{error}</div>}
+  {/^http:/i.test(settings?.build_server_url??"")&&<div className="warning plan-warnings">This build server uses plain http. Anyone on your network could swap the firmware image it sends. Use https unless it is your own server on a trusted network.</div>}
   {busy&&!plan&&<div className="table-card"><p className="empty-line">Asking the build server…</p></div>}
   {plan&&<>
    <div className="firmware-facts table-card">

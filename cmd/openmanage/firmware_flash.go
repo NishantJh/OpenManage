@@ -569,8 +569,12 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		WHERE id=$1 RETURNING `+firmwareUpgradeColumns, id), &up)
 	if err == nil {
 		imageHash = up.ImageSHA256
+		// An http:// build server sends the image hash over the same channel as the image.
+		var buildURL string
+		_ = tx.QueryRow(r.Context(), `SELECT build_server_url FROM firmware_settings`).Scan(&buildURL)
 		err = insertAuditEvent(r.Context(), tx, user.ID, "device.firmware_upgrade_flash", "device", deviceID,
-			map[string]any{"upgrade_id": id, "version": up.Version, "image_sha256": imageHash, "warnings_acknowledged": len(plan.Warnings)})
+			map[string]any{"upgrade_id": id, "version": up.Version, "image_sha256": imageHash, "warnings_acknowledged": len(plan.Warnings),
+				"insecure_build_server": strings.HasPrefix(strings.ToLower(strings.TrimSpace(buildURL)), "http://")})
 	}
 	if err == nil && rolloutID > 0 {
 		tag, updateErr := tx.Exec(r.Context(), `UPDATE firmware_rollout_devices SET status='flashing',updated_at=NOW()
