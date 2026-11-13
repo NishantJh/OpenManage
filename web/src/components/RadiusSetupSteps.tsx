@@ -2,7 +2,7 @@ import { AlertTriangle, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import type { RadiusStatus } from "../types";
-import { Field, TextInput } from "./ui";
+import { Checkbox, Field, TextInput } from "./ui";
 
 const quote=(s:string)=>"'"+s.replace(/'/g,"'\\''")+"'";
 // wideModal fits the commands on screen; long dialogs scroll inside the overlay.
@@ -57,7 +57,7 @@ export default function RadiusSetupSteps({deviceName,deviceAddress,secret}:{devi
    <li>Check that it can do WPA2-Enterprise. If this shows <code>wpad-basic-…</code>, install <code>wpad-mbedtls</code> first (System, Software in LuCI):<Block label="Check command" text={checkCommand}/></li>
    <li>Save its current Wi-Fi settings, so you can go back:<Block label="Backup command" text={backupCommand}/></li>
    <li>Before switching, prepare a phone so you can rejoin: in OpenManage open Wi-Fi, then Advanced: Wi-Fi sign-in (RADIUS), add a Wi-Fi user, then in the Server certificate card download the setup profile for {ssids.length?"the network":"your network's name"} and install it on the iPhone (Settings, General, VPN &amp; Device Management).</li>
-   <li>Turn on RADIUS on {ssids.length?"the listed networks":"its existing Wi-Fi networks"}. Paste all lines at once; it prints each network it changed:<label style={{display:"flex",alignItems:"flex-start",gap:8,margin:"6px 0 8px"}}><input type="checkbox" style={{width:"auto",height:"auto",margin:"2px 0 0"}} checked={understood} onChange={e=>setUnderstood(e.target.checked)}/><span>I understand that every device on {ssids.length?"these networks":"this device's Wi-Fi networks"} disconnects and can only rejoin with a Wi-Fi user. Devices without a username and password field, such as most smart-home devices, cannot rejoin.</span></label>{understood&&<Block label="AP setup commands" text={apCommands({server:server||"<OpenManage LAN address>",port,secret,ssids})}/>}</li>
+   <li>Turn on RADIUS on {ssids.length?"the listed networks":"its existing Wi-Fi networks"}. Paste all lines at once; it prints each network it changed:<Checkbox checked={understood} onChange={setUnderstood} label={"I understand that every device on "+(ssids.length?"these networks":"this device's Wi-Fi networks")+" disconnects and can only rejoin with a Wi-Fi user. Devices without a username and password field, such as most smart-home devices, cannot rejoin."}/>{understood&&<Block label="AP setup commands" text={apCommands({server:server||"<OpenManage LAN address>",port,secret,ssids})}/>}</li>
    <li>On the iPhone, open Settings, Wi-Fi, tap ⓘ next to the network, choose Forget This Network, then join it again and sign in with the Wi-Fi user's password.</li>
   </ol>
   <p style={small}>To undo, put back the saved settings:</p><Block label="Undo commands" text={undoCommands}/>
