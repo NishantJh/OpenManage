@@ -83,7 +83,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
    <div className="ui-page-actions">
     {device.has_key?<Button icon={<Stethoscope size={16}/>} disabled={healthBusy} onClick={()=>onHealthCheck(device)}>Run check</Button>:<Button variant="primary" icon={<KeyRound size={16}/>} disabled={!device.enrollable||!canWrite} onClick={()=>onEnroll(device)}>Connect device</Button>}
-    {device.has_key&&<Button variant="ghost" icon={<Terminal size={16}/>} onClick={()=>setActivityOpen(true)}>Activity{activityRunning&&<i className="activity-dot"/>}</Button>}
+    {device.has_key&&<Button variant="ghost" ariaExpanded={activityOpen} icon={<Terminal size={16}/>} onClick={()=>setActivityOpen(true)}>Activity{activityRunning&&<><span className="sr-only"> — a command is running</span><i className="activity-dot" aria-hidden="true"/></>}</Button>}
     {device.has_key&&<Button icon={<DatabaseBackup size={16}/>} onClick={()=>navigate(deviceTabPath(device.id,"backups"))}>Back up now</Button>}
     {role==="admin"&&<Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>setConfirmRemove(true)}>Remove</Button>}
    </div>

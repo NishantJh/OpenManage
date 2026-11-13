@@ -1515,7 +1515,7 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
 .top-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .topbar-section { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 var(--fs-body) var(--font); }
 .icon-btn.mobile-search-toggle { display: none; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text-2); }
-.mobile-search { position: fixed; left: 0; right: 0; top: 0; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.mobile-search { position: fixed; left: 0; right: 0; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .mobile-search .global-search { display: flex; flex: 1; width: auto; max-width: none; }
 .mobile-search .search-results { top: 56px; }
 .icon-btn { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text-2); cursor: pointer; text-decoration: none; }
