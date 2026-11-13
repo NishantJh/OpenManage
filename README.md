@@ -69,7 +69,7 @@ OpenManage is designed to run in Docker Compose inside a Proxmox LXC. The [home 
    docker compose logs -f app
    ```
 
-   To use the prebuilt image instead, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` in `.env`, then run `docker compose pull && docker compose up -d`.
+   To use the prebuilt image instead, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` in `.env`, then run `docker compose pull && docker compose up -d`. To verify the image was built by this repository's workflow: `cosign verify ghcr.io/nishantjh/openmanage:latest --certificate-identity-regexp "^https://github.com/NishantJh/OpenManage/\.github/workflows/publish-image\.yml@" --certificate-oidc-issuer https://token.actions.githubusercontent.com`.
 
 The app runs its SQL migrations at startup. Its data is kept in the `openmanage_db` volume. Read [Backup and recovery](docs/backup-recovery.md) before upgrades and before you enroll devices.
 
