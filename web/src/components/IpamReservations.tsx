@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button, Checkbox, Field, Select, TextInput } from "./ui";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
 
@@ -48,25 +49,25 @@ export default function IpamReservations({draft,routers,suggested,onChange,onClo
  const needsAck=impact.length>0;
  const canApply=record!==null&&(!needsAck||record.client_impact_acknowledged);
  return <div className="ipam-reservation">
-  <div className="section-head"><div><h2>{title}</h2><p>Reservations are written to the router's DHCP settings with a 60 second rollback. Nothing happens until you press Apply.</p></div><button className="secondary" onClick={onClose} disabled={busy}>Close</button></div>
-  {draft.op!=="remove"&&<div className="ipam-free">
-   <select aria-label="Router" value={draft.deviceId} disabled={draft.op!=="add"} onChange={e=>set({deviceId:e.target.value})}>{routers.map(r=><option key={r.device_id} value={r.device_id}>{r.name}</option>)}</select>
-   <input aria-label="IP address" placeholder="IP address" value={draft.ip} onChange={e=>set({ip:e.target.value})}/>
-   {suggested&&draft.ip!==suggested&&<button className="secondary" type="button" onClick={()=>set({ip:suggested})}>Use suggested {suggested}</button>}
-   <input aria-label="Name (optional)" placeholder="Name (optional)" value={draft.name} onChange={e=>set({name:e.target.value})}/>
-   {draft.fromIP&&!draft.macs?<><span className="muted">MAC taken from the device at {draft.fromIP}</span>{error&&<button className="secondary" type="button" onClick={()=>set({fromIP:undefined})}>Type the MAC instead</button>}</>:<input aria-label="MAC address" placeholder={draft.op==="edit"?"MAC (blank keeps current)":"MAC address"} value={draft.macs} onChange={e=>set({macs:e.target.value})}/>}
+  <div className="section-head"><div><h2>{title}</h2><p>Reservations are written to the router's DHCP settings with a 60 second rollback. Nothing happens until you press Apply.</p></div><Button variant="secondary" onClick={onClose} disabled={busy}>Close</Button></div>
+  {draft.op!=="remove"&&<div className="ui-controls-row">
+   <Select label="Router" value={draft.deviceId} disabled={draft.op!=="add"} onChange={v=>set({deviceId:v})} options={routers.map(r=>({value:r.device_id,label:r.name}))}/>
+   <Field label="IP address"><TextInput placeholder="192.168.1.50" value={draft.ip} onChange={v=>set({ip:v})}/></Field>
+   {suggested&&draft.ip!==suggested&&<Button size="sm" variant="secondary" onClick={()=>set({ip:suggested})}>Use suggested {suggested}</Button>}
+   <Field label="Name" help="Optional."><TextInput placeholder="e.g. living-room-tv" value={draft.name} onChange={v=>set({name:v})}/></Field>
+   {draft.fromIP&&!draft.macs?<><span className="muted">MAC taken from the device at {draft.fromIP}</span>{error&&<Button size="sm" variant="secondary" onClick={()=>set({fromIP:undefined})}>Type the MAC instead</Button>}</>:<Field label="MAC address"><TextInput placeholder={draft.op==="edit"?"Blank keeps the current MAC":"e.g. aa:bb:cc:dd:ee:ff"} value={draft.macs} onChange={v=>set({macs:v})}/></Field>}
   </div>}
   {draft.op==="remove"&&<p>Remove the reservation for <code>{draft.targetIP}</code>.</p>}
-  <div className="tools"><button className="secondary" onClick={()=>void preview(false)} disabled={busy||(draft.op!=="remove"&&!draft.ip.trim())}>{busy&&!record?"Checking…":"Preview"}</button></div>
+  <div className="tools"><Button variant="secondary" onClick={()=>void preview(false)} disabled={busy||(draft.op!=="remove"&&!draft.ip.trim())}>{busy&&!record?"Checking…":"Preview"}</Button></div>
   {error&&<div className="error">{error}</div>}
   {dupName&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>Name already used</b><div>{dupName}.</div>
-   <label className="settings-risk-ack"><input type="checkbox" checked={dupAck} disabled={busy} onChange={e=>{setDupAck(e.target.checked);if(e.target.checked)void preview(ack,true)}}/> Use this name anyway.</label></div>}
+   <Checkbox checked={dupAck} onChange={v=>{setDupAck(v);if(v)void preview(ack,true)}} disabled={busy} label="Use this name anyway."/></div>}
   {impact.length>0&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <label className="settings-risk-ack"><input type="checkbox" checked={ack||(record?.client_impact_acknowledged??false)} disabled={busy||record!==null} onChange={e=>{setAck(e.target.checked);if(e.target.checked)void preview(true)}}/> {ackText}.</label></div>}
+   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label={ackText+"."}/></div>}
   {record&&<div className="ipam-diff">
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After" v={record.new}/></div>
    {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}
-   <div className="tools" style={{marginTop:12}}><button className="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</button><span className="muted">Preview expires {new Date(record.expires_at).toLocaleTimeString()}.</span></div>
+   <div className="tools" style={{marginTop:12}}><Button variant="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</Button><span className="muted">Preview expires {new Date(record.expires_at).toLocaleTimeString()}.</span></div>
   </div>}
   {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Applied":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
  </div>;

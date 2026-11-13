@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { DhcpReservationRecord, PoolSuggestion } from "../types";
+import { Checkbox } from "./ui";
 
 const last=(ip:string)=>ip.split(".").pop()??ip;
 
@@ -46,7 +47,7 @@ function Card({s,isAdmin,onDone}:{s:PoolSuggestion;isAdmin:boolean;onDone:()=>vo
    <div>Full range: <code>{sg.start}</code> to <code>{sg.end}</code> ({sg.size} addresses).</div></div>}
   {error&&<div className="error">{error}</div>}
   {needsAck&&<div className="warning" style={{display:"block",margin:"8px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <label className="settings-risk-ack"><input type="checkbox" checked={ack||(record?.client_impact_acknowledged??false)} disabled={busy||record!==null} onChange={e=>{setAck(e.target.checked);if(e.target.checked)void preview(true)}}/> I understand a connected device may get a new address when it renews.</label></div>}
+   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label="I understand a connected device may get a new address when it renews."/></div>}
   {record&&<div style={{margin:"8px 0"}}>{record.warnings.map(w=><div className="warning" key={w}>{w}</div>)}<div className="muted">Checked. If the router breaks, it goes back by itself after 60 seconds.</div></div>}
   {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Done":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
   {!result&&<div className="tools">
