@@ -136,6 +136,9 @@ func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liv
 	if liveHardware != "" && b.HardwareID != "" && liveHardware != b.HardwareID {
 		return refuse(http.StatusConflict, "hardware_mismatch", "this backup was taken on different hardware; a backup can only be restored to the device it came from")
 	}
+	if liveHardware == "" && b.HardwareID != "" && !acceptRelease {
+		return refuse(http.StatusConflict, "hardware_unreadable", "the device's hardware address could not be read, so only the board name protects against restoring onto a sibling device; confirm again to continue")
+	}
 	if (b.Release == "" || liveBoard.Release == "") && !acceptRelease {
 		return refuse(http.StatusConflict, "release_mismatch", "the backup or device has no recorded OpenWrt release; confirm again to continue")
 	}

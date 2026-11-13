@@ -60,15 +60,16 @@ func TestRestorePreflight(t *testing.T) {
 		wantCode string
 	}{
 		"ok":                  {good, live, "aa:bb:cc:dd:ee:ff", false, ""},
-		"ok without hardware": {good, live, "", false, ""},
-		"board":               {good, backupBoard{Name: "other", Release: "24.10.4"}, "", false, "board_mismatch"},
+		"hardware unreadable": {good, live, "", false, "hardware_unreadable"},
+		"unreadable accepted": {good, live, "", true, ""},
+		"board":               {good, backupBoard{Name: "other", Release: "24.10.4"}, "aa:bb:cc:dd:ee:ff", false, "board_mismatch"},
 		"hardware":            {good, live, "11:22:33:44:55:66", false, "hardware_mismatch"},
-		"release":             {good, backupBoard{Name: "tplink,c7", Release: "23.05.5"}, "", false, "release_mismatch"},
-		"release accepted":    {good, backupBoard{Name: "tplink,c7", Release: "23.05.5"}, "", true, ""},
-		"key removed":         {archiveInfo{AuthorizedKeys: []byte("\n"), HostKeyFingerprint: "SHA256:pinned"}, live, "", false, "lockout_key"},
-		"no authorized_keys":  {archiveInfo{HostKeyFingerprint: "SHA256:pinned"}, live, "", false, "lockout_key"},
-		"host key differs":    {archiveInfo{AuthorizedKeys: keys, HostKeyFingerprint: "SHA256:other"}, live, "", false, "lockout_host_key"},
-		"no host key":         {archiveInfo{AuthorizedKeys: keys}, live, "", false, "lockout_host_key"},
+		"release":             {good, backupBoard{Name: "tplink,c7", Release: "23.05.5"}, "aa:bb:cc:dd:ee:ff", false, "release_mismatch"},
+		"release accepted":    {good, backupBoard{Name: "tplink,c7", Release: "23.05.5"}, "aa:bb:cc:dd:ee:ff", true, ""},
+		"key removed":         {archiveInfo{AuthorizedKeys: []byte("\n"), HostKeyFingerprint: "SHA256:pinned"}, live, "aa:bb:cc:dd:ee:ff", false, "lockout_key"},
+		"no authorized_keys":  {archiveInfo{HostKeyFingerprint: "SHA256:pinned"}, live, "aa:bb:cc:dd:ee:ff", false, "lockout_key"},
+		"host key differs":    {archiveInfo{AuthorizedKeys: keys, HostKeyFingerprint: "SHA256:other"}, live, "aa:bb:cc:dd:ee:ff", false, "lockout_host_key"},
+		"no host key":         {archiveInfo{AuthorizedKeys: keys}, live, "aa:bb:cc:dd:ee:ff", false, "lockout_host_key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := restorePreflight(b, tc.info, target, tc.board, tc.hw, tc.accept)

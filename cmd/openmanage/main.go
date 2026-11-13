@@ -759,6 +759,26 @@ func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// errDeviceAddressTaken means another device already uses the address.
+var errDeviceAddressTaken = errors.New("a device with this address already exists")
+
+// claimDeviceAddress serialises concurrent adds of one address (transaction-scoped advisory
+// lock) and reports errDeviceAddressTaken when a device already has it, so two requests
+// cannot create two rows that manage the same device (security review S12).
+func claimDeviceAddress(ctx context.Context, tx pgx.Tx, address string) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('device-address:' || $1))", address); err != nil {
+		return err
+	}
+	var n int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM devices WHERE address=$1", address).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return errDeviceAddressTaken
+	}
+	return nil
+}
+
 func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator") {
 		return
@@ -801,6 +821,13 @@ func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	if err = claimDeviceAddress(r.Context(), tx, in.Address); errors.Is(err, errDeviceAddressTaken) {
+		writeError(w, http.StatusConflict, "a device with this address already exists")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not create device")
+		return
+	}
 	var d device
 	err = tx.QueryRow(r.Context(), `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host) VALUES($1,$2,$3,$4,'unknown',$5,$6) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`, in.Name, in.Address, in.Model, in.Firmware, in.Role, in.DHCPHost).
 		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
