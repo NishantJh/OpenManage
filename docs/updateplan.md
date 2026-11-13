@@ -580,7 +580,7 @@ without its tests and, for device writes, real-device or lab evidence.
 
 | Workstream | Status | PRs | Evidence / notes |
 |---|---|---|---|
-| G1 attention feed | Backend built | | `GET /api/attention` + per-user dismissals and the core read-only sources; Home card and advisor source next |
+| G1 attention feed | Backend + Home card built | #437 | `GET /api/attention` + per-user dismissals + Home `AttentionCard`; advisor source (S1a) next |
 | G2 combined optimize | Not started | | |
 | G3 trial-and-keep | Not started | | |
 | G4 autopilot + digest | Not started | | Blocked by G3 |
