@@ -152,6 +152,29 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 	}
 	_, _ = db.Exec(ctx, `UPDATE firmware_upgrades SET expires_at=NOW()+INTERVAL '10 minutes' WHERE id=$1`, id)
 
+	// A VLAN path test or a Wi-Fi key change on the device blocks the flash (S3).
+	if _, err := db.Exec(ctx, `INSERT INTO vlan_path_tests
+		(vlan_id,router_device_id,ap_device_id,router_name,ap_name,status,expires_at,started_at)
+		VALUES (20,$1,$1,'R','A','running',NOW()+INTERVAL '10 minutes',NOW())`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+		t.Fatalf("flash during a VLAN path test: %d", c)
+	}
+	_, _ = db.Exec(ctx, `DELETE FROM vlan_path_tests`)
+	var wifiID int64
+	if err := db.QueryRow(ctx, `INSERT INTO wifi_secret_changes (device_id,section,ssid,options,generated,status,created_by)
+		VALUES($1,'default_radio0','Home',ARRAY['key']::text[],false,'applying',$2) RETURNING id`, deviceID, userID).Scan(&wifiID); err != nil {
+		t.Fatal(err)
+	}
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+		t.Fatalf("flash during a Wi-Fi key change: %d", c)
+	}
+	_, _ = db.Exec(ctx, `DELETE FROM wifi_secret_changes WHERE id=$1`, wifiID)
+	if s, _ := status(); s != "ready" {
+		t.Fatalf("a busy refusal must leave the job ready, status = %q", s)
+	}
+
 	// The claim succeeds; the device has no credentials here, so the job ends as stopped
 	// before any command is sent, and releases the backup it pinned.
 	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusAccepted {

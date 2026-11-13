@@ -325,6 +325,13 @@ const vlanChangeBusyMessage = "a VLAN change is running on this device"
 // vlanDeviceBusy reports another write that must not overlap with a VLAN change on this
 // device. It covers the shared Section 3 writes, Wi-Fi changes and both VLAN scopes.
 func vlanDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string, error) {
+	return deviceBusy(ctx, tx, deviceID, false)
+}
+
+// deviceBusy is the one list of jobs that must not overlap on a device. Call it after
+// lockDeviceSQL. The firmware flash passes skipUpgrade because its own upgrade row is open
+// by then; every other claim (and device delete) passes false.
+func deviceBusy(ctx context.Context, tx pgx.Tx, deviceID string, skipUpgrade bool) (string, error) {
 	queries := []struct {
 		sql string
 		msg string
@@ -340,6 +347,9 @@ func vlanDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string, er
 		{`SELECT EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`, "a tagged-path test is running on this device"},
 	}
 	for _, q := range queries {
+		if skipUpgrade && q.sql == openUpgradeSQL {
+			continue
+		}
 		var busy bool
 		if err := tx.QueryRow(ctx, q.sql, deviceID).Scan(&busy); err != nil {
 			return "", err
