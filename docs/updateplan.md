@@ -564,6 +564,8 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 
 ## 9. Open decisions
 
+Answered 2026-11-13 (D1-D7 in [updateplan-build.md](updateplan-build.md) Section 1): 2 no power autopilot in v1; 3 VLAN-only wizard plus a separate share-QR flow; 4 on for new installs, existing users can switch it on. 1 waits for a week of home-score data.
+
 1. Trial length and thresholds (24 h+, same clock hours on earlier days, about 50 client-hours) — confirm after one week of the read-only home score (build guide S3a).
 2. Should power autopilot be allowed at all, or only trial-and-keep? (Recommend trial only in v1, autopilot later.)
 3. Guest wizard: create a guest **VLAN** only, or also support an existing guest zone without VLANs? (Recommend VLAN-only, refuse otherwise.)
