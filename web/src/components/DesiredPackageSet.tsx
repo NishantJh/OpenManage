@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
+import { useConfirm } from "./ui";
 
 type DraftSource = { name: string; mode: "pinned" | "latest"; source_id?: number };
 const splitNames = (value: string) => value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
@@ -16,6 +17,7 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
  const [trackingMode, setTrackingMode] = useState<"pinned" | "latest">("pinned");
  const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false), [restoring, setRestoring] = useState<number | null>(null);
  const [error, setError] = useState(""), [notice, setNotice] = useState("");
+ const { confirm, dialog } = useConfirm();
  const current = data?.current;
  const requestRef = useRef(0);
  const confirmedSources = useMemo(() => sources.filter(s => s.status === "confirmed"), [sources]);
@@ -62,7 +64,7 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
   finally { setSaving(false); }
  };
  const restore = async (revision: DevicePackageSetRevision) => {
-  if (!window.confirm("Restore revision " + revision.revision + " for " + deviceName + "? This creates a new revision; history is not rewritten. It does not change the device.")) return;
+  if (!await confirm({ title: "Restore revision?", body: "Restore revision " + revision.revision + " for " + deviceName + "? This creates a new revision; history is not rewritten. It does not change the device.", confirmLabel: "Restore revision" })) return;
   setRestoring(revision.revision); setError(""); setNotice("");
   try {
    const updated = await apiJSON<DevicePackageSet>("/api/devices/" + deviceId + "/package-set/revisions/" + revision.revision + "/restore", "POST", {}, "Could not restore this revision");
@@ -98,5 +100,6 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
     {!data?.revisions.length ? <p className="empty-line">No revisions recorded yet.</p> : <div className="table-scroll"><table><thead><tr><th>REVISION</th><th>CREATED</th><th>BASED ON</th><th>CONTENTS</th>{admin&&<th></th>}</tr></thead><tbody>{data.revisions.map(r=><tr key={r.revision}><td><b>#{r.revision}</b>{r.revision===data.current_revision&&<span className="drift-tag">CURRENT</span>}</td><td>{new Date(r.created_at).toLocaleString()}<small>{r.created_by ? "Actor ID: "+r.created_by : "System actor"}</small></td><td>{r.based_on_revision ? "#"+r.based_on_revision : "—"}</td><td><small>{r.official_packages.length} official additions · {r.removed_defaults.length} default removals · {r.sources.length} custom sources</small></td>{admin&&<td><button className="secondary" disabled={restoring!==null||r.revision===data.current_revision} onClick={()=>void restore(r)}>{restoring===r.revision?"Restoring…":"Restore"}</button></td>}</tr>)}</tbody></table></div>}
    </div>
   </>}
+  {dialog}
  </section>;
 }
