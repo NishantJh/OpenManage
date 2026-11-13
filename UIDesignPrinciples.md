@@ -109,3 +109,16 @@ Principle #14: Progressive Disclosure
 Show users only what they need at each step. Advanced options, detailed settings, and edge-case features can be hidden behind expandable sections, “Advanced” links, or secondary screens.
 
 Progressive disclosure keeps the interface simple for most users while still providing power and flexibility for those who need it. It’s a practical application of the simplicity principle — you’re not removing features, you’re organizing them by frequency of use.
+
+---
+
+# Development rules for large, complex UI
+
+Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md) (section S0).
+
+1. **Design system.** No hex colours, rgba, pixel font sizes below 11 px or z-index numbers in new code. Use theme tokens. Reuse `components/ui` before writing markup. Use an 8 pt spacing scale. Build mobile first with `rem`, `%`, `dvh`. Use container queries for reusable widgets.
+2. **Structure.** Keep components under 150-200 lines (and under 12 KB). Separate presentational components (props in, callbacks out) from containers and hooks that call the API. Type all props explicitly: no `any`, no spreading unvalidated `...rest` onto DOM elements. Do not add new dependencies without approval.
+3. **State.** Model multi-step flows as a union (`idle | loading | success | error`), not overlapping booleans. Keep server data out of global stores. Put shareable UI state (tab, filter, range, search) in the URL.
+4. **Four states on every data view.** Loading uses a layout-matched skeleton. Empty shows a message and one primary action. Error shows a readable message with Retry, inside an error boundary per widget. Populated handles long text (ellipsis), missing avatars, and long lists (paginate or virtualise over 100 rows). Every mutation shows busy feedback. Destructive actions use an in-app confirm, never `window.confirm`.
+5. **Accessibility.** No click handlers on `div` or `span`; use `button`, `a`, `input` or `dialog`. Meet WCAG AA: 4.5:1 text, 3:1 large text and interactive borders. Every interactive element has a visible `:focus-visible`. Modals trap focus and restore it. Icon-only buttons have `aria-label`. Status is never shown by colour alone.
+6. **Workflow.** Outline the component tree, state and edge cases before coding a new view. Before a PR: type-check, build, no unused imports, no `console.log`, no leftover `TODO`. State the manual checks in the PR body if there is no test runner.
