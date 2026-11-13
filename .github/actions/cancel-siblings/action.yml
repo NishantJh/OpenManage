@@ -1,5 +1,5 @@
 name: Cancel sibling runs
-description: On a failed pull_request check, cancel the other queued/running runs for the same commit so scarce runners stop wasting time. Use as the last step with `if: failure() && github.event_name == 'pull_request'`.
+description: "On a failed pull_request check, cancel the other queued or running runs for the same commit so scarce runners stop wasting time. Use as the last step of a job."
 runs:
   using: composite
   steps:
