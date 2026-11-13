@@ -66,7 +66,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
   </div>;
 }
 
-export function Menu({ label, icon, items, className = "" }: { label: ReactNode; icon?: ReactNode; className?: string; items: { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean }[] }) {
+export function Menu({ label, icon, items, className = "", ariaLabel, footer }: { label: ReactNode; icon?: ReactNode; className?: string; ariaLabel?: string; footer?: ReactNode; items: { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean }[] }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null), trigger = useRef<HTMLButtonElement>(null), itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
@@ -89,9 +89,12 @@ export function Menu({ label, icon, items, className = "" }: { label: ReactNode;
   }
   function close() { setOpen(false); trigger.current?.focus() }
   return <span className={"ui-menu " + className} ref={wrap}>
-    <Button variant="secondary" size="sm" icon={icon} ariaExpanded={open} ariaHasPopup="menu" onClick={() => setOpen(v => !v)}>{label}<ChevronDown size={13} aria-hidden="true"/></Button>
-    {open && <span className="ui-menu-pop" role="menu">
-      {items.map((item, i) => <button key={item.label} ref={el => { itemRefs.current[i] = el; }} type="button" role="menuitem" tabIndex={-1} disabled={item.disabled} className={item.danger ? "danger" : ""} onClick={() => { setOpen(false); item.onSelect() }} onKeyDown={e => move(e, i)}>{item.label}</button>)}
+    <Button variant="secondary" size="sm" icon={icon} ariaLabel={ariaLabel} ariaExpanded={open} ariaHasPopup="menu" onClick={() => setOpen(v => !v)}>{label}{label ? <ChevronDown size={13} aria-hidden="true"/> : null}</Button>
+    {open && <span className="ui-menu-pop">
+      <span role="menu">
+        {items.map((item, i) => <button key={item.label} ref={el => { itemRefs.current[i] = el; }} type="button" role="menuitem" tabIndex={-1} disabled={item.disabled} className={item.danger ? "danger" : ""} onClick={() => { setOpen(false); item.onSelect() }} onKeyDown={e => move(e, i)}>{item.label}</button>)}
+      </span>
+      {footer && <span className="ui-menu-footer">{footer}</span>}
     </span>}
   </span>;
 }
