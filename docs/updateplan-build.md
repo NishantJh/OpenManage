@@ -127,9 +127,9 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 
 | Order | Slice | What | Depends | Status |
 |---|---|---|---|---|
-| 1 | S1a | Attention: advisor source | — | built (#460) |
+| 1 | S1a | Attention: advisor source | - | built (#460) |
 | 2 | S1b | Home attention card | S1a | built (#454) |
-| 3 | S8a | UI preference API (simple mode flag) | — | ready |
+| 3 | S8a | UI preference API (simple mode flag) | - | built (#464) |
 | 4 | S8b | Simple mode nav + Settings toggle | S8a | ready |
 | 5 | S8c | First-run default (new installs on) | S8b | ready |
 | 6 | S8d | Outcome wording helpers | S8b | ready |

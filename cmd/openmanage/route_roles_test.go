@@ -18,6 +18,7 @@ func TestWriteRoutesRefuseReadonlyUsers(t *testing.T) {
 		"POST /api/auth/logout":               "own session",
 		"POST /api/auth/password":             "own password",
 		"POST /api/devices/{id}/health-check": "read-only device check (healthOperations allows readonly)",
+		"PUT /api/preferences/ui":             "own UI preference",
 	}
 	type route struct {
 		pattern string
