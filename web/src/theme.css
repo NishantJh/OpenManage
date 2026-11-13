@@ -71,6 +71,7 @@
   --primary: #3b5bfd;
   --primary-hover: #2f4be0;
   --primary-soft: #eef1ff;
+  --primary-text: #2f4be0;
   --primary-ink: #ffffff;
   --ok-soft: #e8f8ef;
   --warn-soft: #fff4e5;
@@ -78,12 +79,15 @@
   --info-soft: #eaf4ff;
   --violet: #7a5af8;
   --violet-soft: #f2eeff;
+  --violet-ink: #5b3fd9;
   --teal: #0e9384;
   --teal-soft: #e6f7f5;
   --indigo: #6366f1;
   --indigo-soft: #eef0ff;
+  --indigo-ink: #4338ca;
   --pink: #ee46bc;
   --pink-soft: #fdeaf7;
+  --pink-ink: #a3157a;
   --orange: #f97316;
   --orange-soft: #fff1e8;
   --cyan: #06aed4;
@@ -460,6 +464,7 @@
   --primary: #2dd4bf;
   --primary-hover: #22c8b5;
   --primary-soft: rgba(45, 212, 191, 0.12);
+  --primary-text: #8fb0ff;
   --primary-ink: #04211d;
   --ok-soft: rgba(74, 222, 154, 0.12);
   --warn-soft: rgba(242, 184, 75, 0.12);
@@ -467,12 +472,15 @@
   --info-soft: rgba(107, 168, 255, 0.12);
   --violet: #8d78f5;
   --violet-soft: rgba(141, 120, 245, 0.14);
+  --violet-ink: #c4b5fd;
   --teal: #2dd4bf;
   --teal-soft: rgba(45, 212, 191, 0.12);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.14);
+  --indigo-ink: #a5b4fc;
   --pink: #f472b6;
   --pink-soft: rgba(244, 114, 182, 0.12);
+  --pink-ink: #f9a8d4;
   --orange: #fb923c;
   --orange-soft: rgba(251, 146, 60, 0.12);
   --cyan: #22d3ee;
@@ -1524,7 +1532,7 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
 .badge { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--bad); color: var(--white); font-size: 10px; font-weight: 700; }
 .account { position: relative; }
 .account-btn { display: flex; align-items: center; gap: 8px; height: 42px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--text-2); cursor: pointer; font: 600 var(--fs-label) var(--font); }
-.account-btn .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--violet-soft); color: var(--violet); font-size: 11px; font-weight: 700; }
+.account-btn .avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--violet-soft); color: var(--primary-text); font-size: 11px; font-weight: 700; }
 .account-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-menu { position: absolute; right: 0; top: 48px; z-index: 40; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-pop); }
 .account-role { display: block; padding: 6px 8px; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }

@@ -1,4 +1,4 @@
-import { timeAgo, Tabs, RefreshButton } from "./ui";
+import { Button, timeAgo, Tabs, RefreshButton } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { apiJSON } from "../api";
@@ -124,13 +124,13 @@ export default function Ipam({role}:{role:Role}){
     <div className="tools"><div className="search"><Search size={16}/><input aria-label="Filter addresses" placeholder="Filter addresses..." value={query} onChange={e=>setQuery(e.target.value)}/></div><RefreshButton onRefresh={()=>load()} /></div></div>
    {subnetCIDRs.length>1&&<div className="tools" style={{margin:"8px 0"}}><button className={subnetFilter?"secondary":"primary"} onClick={()=>setSubnetFilter("")}>All</button>{subnetCIDRs.map(c=><button key={c} className={subnetFilter===c?"primary":"secondary"} onClick={()=>setSubnetFilter(c)}>{c}</button>)}</div>}
    {isAdmin&&<div style={{margin:"12px 0"}}>{noteEdit?.isNew?noteEditor:<button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</button>}</div>}
-   <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>NAME</th><th>STATUS</th><th>LAST SEEN</th>{isAdmin&&<th></th>}</tr></thead><tbody>
-    {filtered.map(a=><Fragment key={a.ip}><tr onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)} style={{cursor:"pointer"}}>
-     <td><code>{a.ip}</code></td>
+   <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>NAME</th><th>STATUS</th><th>LAST SEEN</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
+    {filtered.map(a=><Fragment key={a.ip}><tr>
+     <td><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button></td>
      <td>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted" style={{whiteSpace:"pre-wrap"}}>{a.note}</div>}</td>
      <td><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span></td>
      <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
-     {isAdmin&&<td onClick={e=>e.stopPropagation()}><details className="ipam-menu" style={{position:"relative"}}><summary aria-label={"Actions for "+a.ip} style={{cursor:"pointer",listStyle:"none"}}>⋯</summary>
+     {isAdmin&&<td><details className="ipam-menu" style={{position:"relative"}}><summary aria-label={"Actions for "+a.ip} style={{cursor:"pointer",listStyle:"none"}}>⋯</summary>
       <div style={{display:"grid",gap:4,padding:8,position:"absolute",right:0,zIndex:5,background:"var(--surface)",border:"1px solid var(--line)",borderRadius:8,minWidth:190}}>
        <button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}}>{a.label||a.note?"Edit note":"Add note"}</button>
        {reservable(a)&&<button className="secondary" onClick={()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}>Reserve this address</button>}
@@ -167,7 +167,7 @@ export default function Ipam({role}:{role:Role}){
    <IpamPlanPanel plan={plan} routers={routers} addresses={view?.addresses??[]} isAdmin={isAdmin} onDraft={reserve} onChanged={()=>void load()}/>
    {untagged.length>0&&<>
     <div className="section-head" style={{marginTop:16}}><div><h3>Devices without a role</h3><p>Guessed from the device name. Nothing changes until you click.</p></div></div>
-    <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ADDRESS</th><th></th></tr></thead><tbody>
+    <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ADDRESS</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
      {untagged.map(s=>{const a=view?.addresses.find(x=>x.ip===s.ip);return <tr key={s.ip}><td>{hostOf(s.ip)||<span className="muted">no name</span>}</td><td><code>{s.ip}</code></td><td>{a&&<button className="secondary" onClick={()=>void setRole(a,s.role)}>Use {s.role}</button>}</td></tr>})}
     </tbody></table></div></>}
   </>}

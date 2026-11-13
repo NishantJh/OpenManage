@@ -139,7 +139,7 @@
 
 .ui-feed{display:grid;gap:14px}
 .ui-feed-row{display:flex;gap:12px;align-items:flex-start}
-.ui-feed-avatar{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--primary-soft);color:var(--primary);font-size:var(--fs-label);font-weight:700}
+.ui-feed-avatar{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--primary-soft);color:var(--primary-text);font-size:var(--fs-label);font-weight:700}
 .ui-feed-row p{margin:0;color:var(--text-2);font-size:var(--fs-small);line-height:1.5}
 .ui-feed-row small{color:var(--muted);font-size:var(--fs-label)}
 
@@ -290,7 +290,7 @@
 .ui-card-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ui-confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .ui-more-link{width:100%;justify-content:flex-start;min-height:44px}
-.ui-avatar{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink);font-size:11px;font-weight:700}
+.ui-avatar{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink-ink);font-size:11px;font-weight:700}
 
 /* Guest Wi-Fi (U10/U12 polish) */
 .guest-wifi-qr{padding-bottom:16px}
@@ -329,7 +329,7 @@
 .pill{font-size:var(--fs-label) !important;padding:2px 8px}
 .ui-tabs{max-width:100%;flex-wrap:wrap}
 .ui-tabs button{flex:0 1 auto;white-space:nowrap}
-@media(max-width:760px){.ui-tabs{display:flex;width:100%}.ui-tabs button{height:30px;padding:0 10px;font-size:11px}}
+@media(max-width:760px){.ui-tabs{display:flex;width:100%}.ui-tabs button,.ui-tabs a{height:auto;min-height:44px;padding:0 10px;font-size:11px}}
 
 /* Map: keep the device list inside its own column so the page below stays visible. */
 .fp-devices{max-height:46vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}
@@ -340,6 +340,7 @@
 .ui-table-wrap{max-width:100%}
 .ui-chips{flex-wrap:wrap}
 @media(max-width:760px){
+  .ui-chip{height:auto;min-height:44px}
   .ui-home-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .ui-home-split{grid-template-columns:1fr;gap:16px}
   .ui-home-chart{height:180px}
