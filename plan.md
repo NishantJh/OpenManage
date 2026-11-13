@@ -33,7 +33,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
-| 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check |
+| 6b | UI redesign | all | Design done; U0-U13 built | Real-device UI check; UI review fixes S1-S13 |
 | 7 | Central settings | 9, 14 | Viewer, batch writes, C1 checks, S1, S2, S3, S4 built; W1-W4 built; F1-F4 built; T new device from template built | Lab checks, W1 management verify, review fixes |
 | 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Lab core test (docs/lab-setup.md), then real device; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
@@ -148,6 +148,7 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 Open:
 
 - [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
+- [ ] UI review fixes (2026-11-13): 13 slices S1-S13 in [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md). S1 phone layout and S2 contrast/keyboard first.
 
 ## 7. Central settings (Sections 9, 14)
 

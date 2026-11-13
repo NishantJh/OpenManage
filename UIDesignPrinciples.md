@@ -109,3 +109,40 @@ Principle #14: Progressive Disclosure
 Show users only what they need at each step. Advanced options, detailed settings, and edge-case features can be hidden behind expandable sections, “Advanced” links, or secondary screens.
 
 Progressive disclosure keeps the interface simple for most users while still providing power and flexibility for those who need it. It’s a practical application of the simplicity principle — you’re not removing features, you’re organizing them by frequency of use.
+
+---
+
+# Development rules for large, complex UI
+
+Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md) (section S0).
+
+0. **Same job, same component.** One job has one kit component and one look on every page: dropdown `Select`, text `TextInput`, search `SearchInput`, on/off setting `Toggle`, list/ack tick `Checkbox`, 2-5 options `Segmented`, filters with counts `Chips`, row actions `Menu`, status `StatusPill`, buttons `Button`, lists `DataTable`, messages `Callout`, confirms `ConfirmDialog`. No raw `select`, `input`, checkbox or `details` menu in pages. If the kit lacks the control, add it to `components/ui` first. Pages never restyle kit controls. Inventory and migration: S15 in the review file.
+1. **Design system.** No hex colours, rgba, pixel font sizes below 11 px or z-index numbers in new code. Use theme tokens. Reuse `components/ui` before writing markup. Use an 8 pt spacing scale. Build mobile first with `rem`, `%`, `dvh`. Use container queries for reusable widgets.
+2. **Structure.** Keep components under 150-200 lines (and under 12 KB). Separate presentational components (props in, callbacks out) from containers and hooks that call the API. Type all props explicitly: no `any`, no spreading unvalidated `...rest` onto DOM elements. Do not add new dependencies without approval.
+3. **State.** Model multi-step flows as a union (`idle | loading | success | error`), not overlapping booleans. Keep server data out of global stores. Put shareable UI state (tab, filter, range, search) in the URL.
+4. **Four states on every data view.** Loading uses a layout-matched skeleton. Empty shows a message and one primary action. Error shows a readable message with Retry, inside an error boundary per widget. Populated handles long text (ellipsis), missing avatars, and long lists (paginate or virtualise over 100 rows). Every mutation shows busy feedback. Destructive actions use an in-app confirm, never `window.confirm`.
+5. **Accessibility.** No click handlers on `div` or `span`; use `button`, `a`, `input` or `dialog`. Meet WCAG AA: 4.5:1 text, 3:1 large text and interactive borders. Every interactive element has a visible `:focus-visible`. Modals trap focus and restore it. Icon-only buttons have `aria-label`. Status is never shown by colour alone.
+6. **Workflow.** Outline the component tree, state and edge cases before coding a new view. Before a PR: type-check, build, no unused imports, no `console.log`, no leftover `TODO`. State the manual checks in the PR body if there is no test runner.
+
+---
+
+# Element checklist (applies to every element, on every page)
+
+Every button, link, field, dropdown, toggle, tab, chip, card, table, pill, menu, dialog, chart, tile and message must pass all of these before a PR merges. Reviewers check the elements the PR adds or touches.
+
+1. **Component:** it is the kit component for its job (rule 0). No raw control, no page-level restyle.
+2. **Tokens:** colours, sizes, radius and spacing come from tokens. No literals.
+3. **Label (P1):** visible, plain-word label or text; buttons name their action; icons have text or `aria-label`.
+4. **Same as elsewhere (P2):** same look, wording and behaviour as the same element on other pages (same status words, same date format, same confirm).
+5. **Hierarchy (P3):** at most one primary action per card or page area; destructive actions are not next to everyday ones at the same weight.
+6. **Feedback (P4):** shows hover, focus, pressed, busy, success and error states.
+7. **Accessible (P5):** keyboard reachable, visible focus ring, 4.5:1 text and 3:1 borders, not colour-only, 44 px tap target on phones.
+8. **Necessary (P6, P14):** it serves the page's goal; advanced options sit behind a disclosure; no duplicate of something already on the page.
+9. **Responsive (P7):** works at 390 px and 1440 px without sideways page scroll.
+10. **Safe (P8, P10):** constrained input where choices are known, sensible default, inline validation, in-app confirm for destructive actions, undo or cancel where possible.
+11. **Looks like what it does (P9, P12):** clickable things look clickable; read-only text does not look like a field; familiar icons.
+12. **Fast (P11):** remembers last choices where useful; no extra steps.
+13. **Ends clearly (P13):** a finished action says it is done and what is next.
+14. **Four states:** loading, empty (with next step), error (with Retry) and populated (long text, many rows) are handled.
+
+A PR that touches web/ includes this checklist in its body with each item ticked or an exception noted.

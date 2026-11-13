@@ -1,6 +1,6 @@
 # Instructions for coding agents and contributors
 
-Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before any change: it is the short quality standard (think first, simplicity, surgical changes, verified goals). This file is the repository-specific guide; where they overlap, this file wins. Long-form rules, CI details and check commands: [docs/agent-details.md](docs/agent-details.md). For any UI work, follow UIDesignPrinciples.md. 
+Any change under web/ must follow [UIDesignPrinciples.md](UIDesignPrinciples.md) (14 principles, development rules, and the element checklist) for every element it adds or touches; list any exception with a reason in the PR body. Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before any change: it is the short quality standard (think first, simplicity, surgical changes, verified goals). This file is the repository-specific guide; where they overlap, this file wins. Long-form rules, CI details and check commands: [docs/agent-details.md](docs/agent-details.md). For any UI work, follow UIDesignPrinciples.md. 
 
 ## Workflow
 
