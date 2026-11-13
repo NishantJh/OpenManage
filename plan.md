@@ -60,7 +60,7 @@ Built: hardening, enrollment (pinned host key), typed operations and health, enc
 Open:
 
 - [ ] Real-device check: health detail and named maintenance operations.
-- [ ] **Security review fixes (2026-11-12).** Findings in [docs/reviews/security-review-2026-11-12.md](docs/reviews/security-review-2026-11-12.md): no critical; S1 first (device delete wipes backups, operator may do it), then shared busy check, password re-check on flash, migration version table. S6 before the image goes public.
+- [ ] **Security review fixes (2026-11-12).** Findings in [docs/reviews/security-review-2026-11-12.md](docs/reviews/security-review-2026-11-12.md): no critical; S1 done (#PR: admin-only, typed name, busy check, backups opt-in), next: shared busy check, password re-check on flash, migration version table. S6 before the image goes public.
 
 Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 

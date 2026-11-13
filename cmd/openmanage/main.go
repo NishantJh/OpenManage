@@ -834,13 +834,29 @@ func (a *app) getDevice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
+// deleteDeviceRequest is the optional body of DELETE /api/devices/{id}. The device name
+// must be repeated, and backups are removed only when delete_backups is true.
+type deleteDeviceRequest struct {
+	ConfirmName   string `json:"confirm_name"`
+	DeleteBackups bool   `json:"delete_backups"`
+}
+
 func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !requireAnyRole(w, r, "admin") {
 		return
 	}
-	if !validUUID(r.PathValue("id")) {
+	id := r.PathValue("id")
+	if !validUUID(id) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
+	}
+	var req deleteDeviceRequest
+	if r.ContentLength != 0 {
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request")
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
@@ -849,16 +865,43 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	tag, err := tx.Exec(r.Context(), "DELETE FROM devices WHERE id=$1", r.PathValue("id"))
+	var name string
+	err = tx.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 FOR NO KEY UPDATE`, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not delete device")
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "device not found")
+	if req.ConfirmName != name {
+		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
-	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.delete", "device", r.PathValue("id"), map[string]string{"id": r.PathValue("id")}); err == nil {
+	busy, err := vlanDeviceBusy(r.Context(), tx, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete device")
+		return
+	}
+	if busy != "" {
+		writeError(w, http.StatusConflict, busy+"; wait for it to finish before removing the device")
+		return
+	}
+	var backups int
+	if err = tx.QueryRow(r.Context(), `SELECT count(*) FROM device_backups WHERE device_id=$1`, id).Scan(&backups); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete device")
+		return
+	}
+	if backups > 0 && !req.DeleteBackups {
+		writeError(w, http.StatusConflict, fmt.Sprintf("this device has %d backup(s), which would be deleted with it; confirm to delete them too", backups))
+		return
+	}
+	if _, err = tx.Exec(r.Context(), "DELETE FROM devices WHERE id=$1", id); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete device")
+		return
+	}
+	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.delete", "device", id, map[string]any{"id": id, "backups_deleted": backups}); err == nil {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {
