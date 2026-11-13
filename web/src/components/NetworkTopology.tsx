@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { NetworkPort, NetworkSwitch, NetworkTopology, Role, UsageInterface, UsageView, WifiClient } from "../types";
-import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo } from "./ui";
+import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo, useConfirm } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
@@ -75,6 +75,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     if (!isAdmin) return;
@@ -112,7 +113,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     finally { setSwitchBusy(false); }
   }
   async function removeSwitch(s: NetworkSwitch) {
-    if (!window.confirm(`Remove "${s.name}" from the switch inventory? Access points keep their wiring.`)) return;
+    if (!await confirm({ title: "Remove switch?", body: `Remove "${s.name}" from the switch inventory? Access points keep their wiring.`, confirmLabel: "Remove switch", danger: true })) return;
     setSwitchError("");
     try {
       await apiJSON<{ ok: boolean }>(`/api/network/switches/${s.id}`, "DELETE", undefined, "Could not remove the switch");
@@ -270,5 +271,6 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     {isAdmin && <Callout tone="info" title="Read-only discovery.">
       Ports and VLANs are read from each device. VLAN plans and applies are on the Network page's other tabs; OpenManage never configures a switch.
     </Callout>}
+    {dialog}
   </div>;
 }

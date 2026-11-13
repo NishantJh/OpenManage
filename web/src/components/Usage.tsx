@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { EmptyState, wifiLabel } from "./ui";
+import { EmptyState, useConfirm, wifiLabel } from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -160,6 +160,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
  const [clientSort,setClientSort]=useState<SortState<ClientKey>>({key:"total",dir:"desc"});
  const [devSort,setDevSort]=useState<SortState<ClientKey|"kind">>({key:"total",dir:"desc"});
  const [view,setView]=useState<"cards"|"table">("cards");
+ const {confirm,dialog}=useConfirm();
  const isAdmin=role==="admin",canView=role==="admin"||role==="operator";
  async function load(h=hours){
   if(!canView){setLoading(false);return}
@@ -182,7 +183,7 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
   finally{setBusy(false)}
  }
  async function clearAll(){
-  if(!window.confirm("Delete all stored usage data? This cannot be undone."))return;
+  if(!await confirm({title:"Delete usage data?",body:"All stored usage totals will be erased. This cannot be undone.",confirmLabel:"Delete data",danger:true}))return;
   setBusy(true);setError("");setNotice("");
   try{await apiJSON("/api/usage","DELETE",undefined,"Could not delete usage data");setNotice("Usage data deleted.");await load()}
   catch(e){setError(e instanceof Error?e.message:"Could not delete usage data")}
@@ -262,5 +263,6 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
    {clientRows.map(c=><tr key={c.id}><td><button type="button" className="usage-link" onClick={()=>openMap(c.id)} title="Show on the map">{c.name||"Unnamed device"}</button></td><td>{c.ip?<code>{c.ip}</code>:<span className="muted">unknown</span>}</td><td><code>{c.mac_hint}</code></td><td>{bytesText(c.down_bytes)}</td><td>{bytesText(c.up_bytes)}</td><td>{bytesText(c.down_bytes+c.up_bytes)}</td></tr>)}
    {clientRows.length===0&&<tr><td colSpan={6} className="muted">{loading?"Loading...":"No data."}</td></tr>}
   </tbody></table></div>
+ {dialog}
  </div>;
 }

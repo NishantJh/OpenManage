@@ -6,7 +6,7 @@ import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSch
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
-import { RefreshButton, useAutoClear } from "./ui";
+import { RefreshButton, useAutoClear, useConfirm } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 
@@ -64,6 +64,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  const [unlockedFields,setUnlockedFields]=useState<Record<string,boolean>>({});
  const [ackDisruption,setAckDisruption]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  useAutoClear(message?.tone==="notice",()=>setMessage(null));
+ const {confirm,dialog}=useConfirm();
  const [typedName,setTypedName]=useState(""),[addressChange,setAddressChange]=useState(false),[managementChange,setManagementChange]=useState(false);
  const enrolled=useMemo(()=>devices.filter(d=>d.has_key),[devices]);
 
@@ -162,7 +163,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
    setPreview(data);await loadHistory();
   }catch(e){
    const text=e instanceof Error?e.message:"Could not preview the undo";
-   if(!acknowledge&&text.startsWith("acknowledge that")&&window.confirm("Undoing this may make Wi-Fi clients reconnect. Continue to the preview?")){await undoBatch(id,true);return}
+   if(!acknowledge&&text.startsWith("acknowledge that")&&await confirm({title:"Preview the undo?",body:"Undoing this may make Wi-Fi clients reconnect. Continue to the preview?",confirmLabel:"Continue"})){await undoBatch(id,true);return}
    setMessage({tone:"error",text});
   }
   finally{setBusy(false)}
@@ -240,5 +241,6 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
    </section>
   </div>}
  {role==="admin"&&selectedDevice&&<details className="settings-more"><summary><Copy size={16}/> <span><b>Copy setup from another device</b><small>Use a working device as a template for this one. Secrets are never copied.</small></span></summary><TemplateCopy device={selectedDevice} devices={devices} onChanged={()=>void refreshSettings()}/></details>}
+ {dialog}
  </div>;
 }
