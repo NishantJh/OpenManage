@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
-import { useDialog } from "./ui";
+import { Button, Checkbox, Field, TextInput, useDialog } from "./ui";
 import type { Device, DeviceBackup, DeviceRestore } from "../types";
 
 // Restoring replaces the device's configuration and reboots it. The server enforces the
@@ -20,9 +20,9 @@ export default function RestoreModal({device,backup,onClose,onStarted}:{device:D
   <li>If the backup has a different IP address or SSH port, the device may come back where OpenManage cannot reach it.</li>
   <li>OpenManage refuses a backup that would lock it out of the device.</li>
  </ul></div>
- {needRelease&&<div className="warning backup-warning">{releaseMsg||"This backup was taken on a different OpenWrt release than the device is running."} Old settings can misbehave on a newer release.<label className="check"><input type="checkbox" checked={acceptRelease} onChange={e=>setAcceptRelease(e.target.checked)}/> I understand and want to restore anyway</label></div>}
- <label className="backup-field">Type the device name <code>{device.name}</code> to confirm<input autoFocus required autoComplete="off" value={confirmName} onChange={e=>setConfirmName(e.target.value)}/></label>
- <label className="backup-field">Your password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><small className="field-help">Restoring is recorded in the audit log.</small></label>
+ {needRelease&&<div className="warning backup-warning">{releaseMsg||"This backup was taken on a different OpenWrt release than the device is running."} Old settings can misbehave on a newer release.<Checkbox checked={acceptRelease} onChange={setAcceptRelease} label="I understand and want to restore anyway"/></div>}
+ <Field label={<>Type <code>{device.name}</code> to confirm</>}><TextInput autoFocus required autoComplete="off" value={confirmName} onChange={setConfirmName}/></Field>
+ <Field label="Your password" help="Restoring is recorded in the audit log."><TextInput type="password" autoComplete="current-password" required value={password} onChange={setPassword}/></Field>
  {error&&<div className="error">{error}</div>}
- <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary danger" disabled={busy||!ready}>{busy?"Starting…":<><RotateCcw size={15}/> Restore and reboot</>}</button></div></form></div>;
+ <div className="modal-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="danger" type="submit" disabled={busy||!ready}>{busy?"Starting…":<><RotateCcw size={15}/> Restore and reboot</>}</Button></div></form></div>;
 }

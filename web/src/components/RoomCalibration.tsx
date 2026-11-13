@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
-import { useConfirm } from "./ui";
+import { Button, Select, useConfirm } from "./ui";
 import type { CalibrationRoom, FloorRoom, WifiClient } from "../types";
 
 // R6: stand in a room with a tracked device and press Calibrate. Each press stores what the
@@ -57,9 +57,9 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
    <p className="fp-cal-desc">Stand in a room with a tracked phone, pick the device and the room, then press Calibrate. Three or more presses from different spots let devices be placed in that room even when two rooms share one access point. Save the floor plan first if you just added the room.</p>
   </div>
   <div className="fp-cal-controls">
-   <select className="secondary" aria-label="Device to calibrate with" value={client} onChange={e=>setClient(e.target.value)}><option value="">Device in your hand…</option>{tracked.map(c=><option key={c.id} value={c.id}>{(c.label||c.name||c.mac_hint)+" · "+apText(c.signals?.length??0)}</option>)}</select>
-   <select className="secondary" aria-label="Room you are in" value={room} onChange={e=>setRoom(e.target.value)}><option value="">Room you are in…</option>{rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
-   <button className={eligible?"primary":"secondary"} disabled={!eligible} title={disabledTitle} onClick={()=>void add()}>Calibrate</button>
+   <Select ariaLabel="Device to calibrate with" value={client} onChange={setClient} options={[{value:"",label:"Device in your hand…"},...tracked.map(c=>({value:c.id,label:(c.label||c.name||c.mac_hint)+" · "+apText(c.signals?.length??0)}))]}/>
+   <Select ariaLabel="Room you are in" value={room} onChange={setRoom} options={[{value:"",label:"Room you are in…"},...rooms.map(r=>({value:r.id,label:r.name}))]}/>
+   <Button variant={eligible?"primary":"secondary"} disabled={!eligible} title={disabledTitle} onClick={()=>void add()}>Calibrate</Button>
   </div>
   {tracked.length===0?<div className="fp-cal-empty">No connected device is tracked right now. Turn on device tracking on the Map tab and wait for the next poll.</div>:picked&&pickedSignals<2?<div className="fp-cal-hint">{ (picked.label||picked.name||"This device")+" is heard by "+apText(pickedSignals)+(heardBy?" ("+heardBy+")":"")+". Calibration needs two; another access point must report it." }</div>:usable.length===0?<div className="fp-cal-hint">No connected device is heard by two access points right now. Another access point must report it; the usteer line on the Map tab says which APs share data.</div>:null}
   {msg&&<div className={"fp-cal-msg fp-cal-msg-"+msg.tone} role="status" aria-live="polite">{msg.tone==="notice"?<Check size={15} aria-hidden="true"/>:<AlertTriangle size={15} aria-hidden="true"/>}<span>{msg.text}</span></div>}
