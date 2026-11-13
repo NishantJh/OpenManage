@@ -35,3 +35,8 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 - Scripted click audit: `node scripts/ui-click-audit.mjs <base-url> [username] [password]` walks every page, internal link and tab, and fails when a URL changes but the content does not. Needs Playwright and Chromium.
 - Restore drill: `scripts/restore-drill.sh`. Lab UI checks: `scripts/ui-add-ap-test.mjs`, `scripts/ui-backups-test.mjs`, run by `scripts/openwrt-lab-test.sh` against a disposable OpenWrt container with throwaway credentials.
 - CI prepares embedded frontend assets before Go tests and Docker build; a standalone local Docker build failure is not an app defect until those assets are prepared.
+
+## Migrations
+- Each file under `cmd/openmanage/migrations/` runs once and is recorded in `schema_migrations`. Use the next free number (a test rejects new duplicates).
+- Never write a `DROP CONSTRAINT` / `ADD CONSTRAINT` pair for a status or kind list: it fails on the day a later migration allows a new value. Add a new constraint under a new name instead.
+- A binary refuses to start if the database lists a migration it does not have, so rollbacks to an older image need a database backup restore.

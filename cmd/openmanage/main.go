@@ -150,19 +150,81 @@ type auditEvent struct {
 	CreatedAt    time.Time       `json:"created_at"`
 }
 
-// applyMigrations runs every embedded migration in name order.
+// migrationLockKey is the advisory lock that serialises migrations between app instances.
+const migrationLockKey int64 = 0x4f4d4d4947 // "OMMIG"
+
+// applyMigrations applies each embedded migration once, in name order, and records it in
+// schema_migrations. A database that predates the table (every file has been re-run on
+// every start until now) gets one more full run, which is safe because those files are
+// re-runnable, and is then recorded. Startup fails if the database lists a migration this
+// binary does not have (an older app against a newer schema).
 func applyMigrations(ctx context.Context, db *pgxpool.Pool) error {
-	migrations, err := fs.Glob(migrationFS, "migrations/*.sql")
+	files, err := fs.Glob(migrationFS, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
-	sort.Strings(migrations)
-	for _, name := range migrations {
-		sql, err := migrationFS.ReadFile(name)
+	sort.Strings(files)
+	conn, err := db.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+		return fmt.Errorf("migration lock: %w", err)
+	}
+	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey) }()
+	if _, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
+		return fmt.Errorf("migration table: %w", err)
+	}
+	rows, err := conn.Query(ctx, "SELECT name FROM schema_migrations")
+	if err != nil {
+		return err
+	}
+	applied := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err = rows.Scan(&n); err != nil {
+			rows.Close()
+			return err
+		}
+		applied[n] = true
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, f := range files {
+		known[strings.TrimPrefix(f, "migrations/")] = true
+	}
+	for n := range applied {
+		if !known[n] {
+			return fmt.Errorf("the database was migrated by a newer OpenManage (%s is unknown to this version); start the newer image or restore a database backup", n)
+		}
+	}
+	for _, f := range files {
+		name := strings.TrimPrefix(f, "migrations/")
+		if applied[name] {
+			continue
+		}
+		sql, err := migrationFS.ReadFile(f)
 		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
-		if _, err = db.Exec(ctx, string(sql)); err != nil {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, string(sql)); err == nil {
+			_, err = tx.Exec(ctx, "INSERT INTO schema_migrations(name) VALUES($1)", name)
+		}
+		if err == nil {
+			err = tx.Commit(ctx)
+		} else {
+			_ = tx.Rollback(ctx)
+		}
+		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
 	}
