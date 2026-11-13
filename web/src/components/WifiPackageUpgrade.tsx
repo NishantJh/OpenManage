@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, WifiPackagePreview, WifiPackageUpgrade as Upgrade } from "../types";
+import { Checkbox, TextInput } from "./ui";
 
 const kib=(kb:number)=>kb<1024?kb+" KiB":(kb/1024).toFixed(kb<10240?1:0)+" MiB";
 const tag:Record<string,string>={ok:"OK",warning:"CHECK",failed:"FAILED"};
@@ -33,9 +34,9 @@ export default function WifiPackageUpgrade({device,onChanged}:{device:Device;onC
     <ul className="check-list">{preview.checks.map((c,i)=><li key={i} className={"check-"+c.status}><b>{tag[c.status]??c.status}</b> {c.name}: {c.detail}</li>)}</ul>
     {preview.eligible?<>
      <p><b>What happens:</b> the new package and the installed one are downloaded and checked on the device, then swapped in one step from those files. Wi-Fi restarts for a short time and clients reconnect. If Wi-Fi does not come back with BSS transition support, the old package is reinstalled automatically.</p>
-     <div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+device.name+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/></div>
-     <label className="check-row"><input type="checkbox" checked={applyNow} onChange={e=>setApplyNow(e.target.checked)}/> Apply now: replace the package on this device immediately.</label>
-     <label className="check-row"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand Wi-Fi restarts on this access point and its clients reconnect.</label>
+     <div className="snapshot-controls"><TextInput ariaLabel="Device name" placeholder={"Type "+device.name+" to confirm"} value={typed} onChange={setTyped}/></div>
+     <Checkbox checked={applyNow} onChange={setApplyNow} label="Apply now: replace the package now, with a 60 second automatic rollback."/>
+     <Checkbox checked={ack} onChange={setAck} label="I understand Wi-Fi restarts on this device and its clients reconnect."/>
      <div className="snapshot-controls"><button className="primary" disabled={!canStart} onClick={()=>void start()}>Upgrade to full Wi-Fi package</button></div>
     </>:<div className="notice">Not offered for this access point until the failed checks above are resolved.</div>}
    </>}
