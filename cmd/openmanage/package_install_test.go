@@ -113,7 +113,7 @@ func TestInstallPackageSourceRequests(t *testing.T) {
 		return rec
 	}
 	body := func(id int64, name string, ack bool) string {
-		b, _ := json.Marshal(packageInstallRequest{SourceID: id, ConfirmName: name, AcknowledgeScripts: ack})
+		b, _ := json.Marshal(packageInstallRequest{SourceID: id, ConfirmName: name, AcknowledgeScripts: ack, AdminPassword: testAdminPassword})
 		return string(b)
 	}
 	for _, role := range []string{"operator", "readonly"} {

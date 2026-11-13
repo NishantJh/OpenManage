@@ -18,7 +18,7 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 
 - ci.yml runs on trusted pushes to main on the persistent Ubuntu runner (`self-hosted, Linux, X64, openmanage-ci`): gofmt, `npm ci` frontend build, `go mod tidy -diff`, embedded assets, Go tests, Docker build, full smoke test with browser navigation.
 - pr-validation.yml runs on PRs on GitHub-hosted runners only: gofmt, vet, staticcheck, `go test -race`, `docker compose config`, Docker build, smoke test, disposable PostgreSQL. Skips heavy steps for docs-only PRs but still reports `validate`. The repo is public, so PR authors can edit workflow definitions: an in-workflow condition is not a safe boundary for the persistent runner.
-- security-checks: PR scans GitHub-hosted; trusted main/scheduled scans on the persistent runner. Dependency-lockfile generator and opt-in OpenWrt lab/VM workflows also use it. publish-image.yml publishes the GHCR image nightly (if main changed) and on `v*` tags from the persistent runner. See docs/ci-runners.md.
+- security-checks: PR scans GitHub-hosted; trusted main/scheduled scans on the persistent runner. Dependency-lockfile generator and opt-in OpenWrt lab/VM workflows also use it. publish-image.yml publishes the GHCR image nightly (if main changed) and on `v*` tags on a GitHub-hosted runner only, with provenance and a keyless cosign signature. See docs/ci-runners.md.
 - dependency-lockfiles.yml: only trusted `main` pushes trigger it; generator has `contents: read` and no persisted credentials; only the separate publish job has `contents: write`, must not install dependencies or run project scripts. Both jobs use the exact triggering `github.sha`; the artifact contains only `go.mod`, `go.sum`, `web/package-lock.json`.
 - Never run PR workflow definitions or PR code on the persistent runner; every `workflow_dispatch` job targeting it gates `github.ref == 'refs/heads/main'`; never `pull_request_target` to execute PR code.
 - Runner accounts stay unprivileged: no blanket passwordless sudo. The QEMU VM test may use only root-owned `scripts/openwrt-vm-net-helper.sh` at `/usr/local/sbin/openmanage-vm-net` with exact-command sudoers entries for `setup` and `cleanup` (docs/ci-runners.md). Never make `/dev/kvm` world-writable.
@@ -35,3 +35,8 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 - Scripted click audit: `node scripts/ui-click-audit.mjs <base-url> [username] [password]` walks every page, internal link and tab, and fails when a URL changes but the content does not. Needs Playwright and Chromium.
 - Restore drill: `scripts/restore-drill.sh`. Lab UI checks: `scripts/ui-add-ap-test.mjs`, `scripts/ui-backups-test.mjs`, run by `scripts/openwrt-lab-test.sh` against a disposable OpenWrt container with throwaway credentials.
 - CI prepares embedded frontend assets before Go tests and Docker build; a standalone local Docker build failure is not an app defect until those assets are prepared.
+
+## Migrations
+- Each file under `cmd/openmanage/migrations/` runs once and is recorded in `schema_migrations`. Use the next free number (a test rejects new duplicates).
+- Never write a `DROP CONSTRAINT` / `ADD CONSTRAINT` pair for a status or kind list: it fails on the day a later migration allows a new value. Add a new constraint under a new name instead.
+- A binary refuses to start if the database lists a migration it does not have, so rollbacks to an older image need a database backup restore.

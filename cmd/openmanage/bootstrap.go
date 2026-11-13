@@ -275,6 +275,10 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := a.storeBootstrap(ctx, user.ID, req, ciphertext)
+	if errors.Is(err, errDeviceAddressTaken) {
+		writeErrorCode(w, http.StatusConflict, "device_exists", "A device with this address was added at the same time. The key was installed on the device; remove the openmanage line from /etc/dropbear/authorized_keys if you do not use the other entry.")
+		return
+	}
 	if err != nil {
 		writeErrorCode(w, http.StatusInternalServerError, enrollCodeServerError, "The key was installed on the device but could not be saved; remove the openmanage line from /etc/dropbear/authorized_keys and try again")
 		return
@@ -376,7 +380,7 @@ func (a *app) storeBootstrap(ctx context.Context, userID string, req bootstrapRe
 		err = tx.QueryRow(ctx, `UPDATE devices SET status='online', role=$2, dhcp_host=COALESCE($3,dhcp_host), last_seen_at=NOW() WHERE id=$1 RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`,
 			req.DeviceID, req.Role, req.DHCPHost).
 			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
-	} else {
+	} else if err = claimDeviceAddress(ctx, tx, req.Address); err == nil {
 		err = tx.QueryRow(ctx, `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host,last_seen_at) VALUES($1,$2,'','','online',$3,COALESCE($4,FALSE),NOW()) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`,
 			req.Name, req.Address, req.Role, req.DHCPHost).
 			Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)

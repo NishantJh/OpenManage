@@ -785,13 +785,7 @@ func (a *app) startFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return
 	}
-	var busy string
-	err = tx.QueryRow(r.Context(), `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying') THEN '`+wifiChangeBusyMessage+`'
-		WHEN `+packageInstallRunningSQL+` THEN '`+packageInstallBusyMessage+`'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return

@@ -125,6 +125,7 @@ type packageRemovalRequest struct {
 	ConfirmName        string `json:"confirm_name"`
 	ApplyNow           bool   `json:"apply_now"`
 	AcknowledgeScripts bool   `json:"acknowledge_scripts"`
+	AdminPassword      string `json:"admin_password"`
 }
 
 func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
@@ -172,6 +173,9 @@ func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm package removal")
+		return
+	}
+	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	busy := ""

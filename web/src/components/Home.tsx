@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
-import { Activity, ArrowUpRight, Bell, ChartColumn, ChevronRight, CircleCheck, Download, GitCompareArrows, History, Plus, RefreshCw, Router, ShieldCheck, Stethoscope, TriangleAlert, Users, Wifi, WifiOff } from "lucide-react";
+import { Activity, ArrowUpRight, ChartColumn, ChevronRight, Download, History, Plus, RefreshCw, Router, TriangleAlert, Users, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { activityText } from "../activity";
 import { navigate } from "../nav";
 import type { AuditEvent, Device, MonitoringCheck, Role, UsageView, WifiClient } from "../types";
 import { bytesText, wanHours } from "./Usage";
-import { ActivityFeed, Button, Card, DataTable, EmptyState, KpiTile, ListRow, PageHeader, StatusPill, timeAgo } from "./ui";
+import { ActivityFeed, Button, Card, DataTable, EmptyState, KpiTile, PageHeader, StatusPill, WidgetBoundary, timeAgo } from "./ui";
+import AttentionCard from "./attention/AttentionCard";
+import { useAttention } from "./attention/useAttention";
 
 const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
 const statusTone:Record<Device["status"],"ok"|"bad"|"warn"|"mute">={online:"ok",offline:"bad",degraded:"warn",unknown:"mute"};
-
-type Issue={id:string;tone:"blue"|"green"|"amber"|"red"|"violet"|"teal"|"gray"|"indigo"|"cyan"|"pink"|"orange"|"slate";icon:ReactNode;title:string;detail:string;action:ReactNode};
 
 function greeting(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"}
 function go(path:string){return (e:React.MouseEvent)=>{e.preventDefault();navigate(path)}}
@@ -21,6 +20,7 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
 }){
  const [clients,setClients]=useState<WifiClient[]|null>(null);
  const [usage,setUsage]=useState<UsageView|null>(null);
+ const attention=useAttention();
  const canSeeUsage=role==="admin"||role==="operator";
  useEffect(()=>{
   let live=true;
@@ -36,13 +36,8 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
  const offline=devices.filter(d=>d.status==="offline").length;
  const routers=devices.filter(d=>d.role==="router").length;
  const clientsNow=clients?.filter(c=>c.connected).length??null;
- const issues:Issue[]=devices.flatMap(d=>{
-  const out:Issue[]=[];
-  if(d.status==="offline")out.push({id:d.id+"o",tone:"red",icon:<WifiOff size={18}/>,title:d.name+" is offline",detail:d.last_seen_at?"Last seen "+timeAgo(d.last_seen_at):"It has not been reached yet",action:<Button size="sm" icon={<Stethoscope size={14}/>} onClick={()=>navigate("/devices/"+d.id)}>Check</Button>});
-  else if(d.status==="degraded")out.push({id:d.id+"g",tone:"amber",icon:<TriangleAlert size={18}/>,title:d.name+" needs attention",detail:"A health check found a warning or a partial response",action:<Button size="sm" icon={<Stethoscope size={14}/>} onClick={()=>navigate("/devices/"+d.id)}>Check</Button>});
-  if(d.config_drift)out.push({id:d.id+"d",tone:"amber",icon:<GitCompareArrows size={18}/>,title:d.name+" changed outside OpenManage",detail:"Its settings differ from the last saved snapshot",action:<Button size="sm" variant="primary" icon={<ShieldCheck size={14}/>} onClick={()=>onReviewChanges(d)}>Review</Button>});
-  return out;
- });
+ const attentionCount=attention.state.phase==="ready"?attention.state.data.items.filter(i=>i.source!=="setup").length:null;
+ const attentionSubtitle=attentionCount===null?"":attentionCount?` ${attentionCount} ${attentionCount===1?"thing needs":"things need"} you.`:" Nothing needs you.";
  const wan=usage?wanHours(usage.interfaces,24):[];
  const midnight=new Date();midnight.setHours(0,0,0,0);
  const today=wan.filter(d=>d.t>=midnight.getTime());
@@ -56,7 +51,7 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
  </div>;
 
  return <div>
-  <PageHeader icon={<Router size={22}/>} tone="blue" title={greeting()+", "+username} subtitle={loading||loadError?"Loading your network.":devices.length+" devices, "+(clientsNow??0)+" Wi-Fi clients."+(issues.length?" "+issues.length+" "+(issues.length===1?"thing needs":"things need")+" you.":" Nothing needs you.")} actions={<>
+  <PageHeader icon={<Router size={22}/>} tone="blue" title={greeting()+", "+username} subtitle={loading||loadError?"Loading your network.":devices.length+" devices, "+(clientsNow??0)+" Wi-Fi clients."+attentionSubtitle} actions={<>
    <Button icon={<RefreshCw size={16}/>} onClick={()=>navigate("/monitoring")}>Checks</Button>
    <Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>
   </>}/>
@@ -78,10 +73,9 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
     </>:<EmptyState icon={<ChartColumn size={20}/>} tone="cyan" title={canSeeUsage?"Usage tracking is off. Turn it on to see traffic for your network.":"An administrator can turn on usage tracking."} action={canSeeUsage?<Button onClick={()=>navigate("/usage")}>Open Usage</Button>:undefined}/>}
    </Card>
 
-   <Card icon={<Bell size={16}/>} tone="red" title={<>Needs you {issues.length>0&&<StatusPill tone="bad">{issues.length}</StatusPill>}</>} subtitle={issues.length?"Fix these first":"Nothing needs you"}>
-    {loading?<p className="muted">Loading.</p>:issues.length===0?<ListRow icon={<CircleCheck size={18}/>} tone="green" title="All clear" subtitle="Every device is reachable and nothing changed outside OpenManage."/>:issues.slice(0,6).map(i=><ListRow key={i.id} icon={i.icon} tone={i.tone} title={i.title} subtitle={i.detail} action={i.action}/>)}
-    {issues.length>6&&<p className="muted">and {issues.length-6} more</p>}
-   </Card>
+   <WidgetBoundary name="Needs you">
+    <AttentionCard state={attention.state} role={role} devices={devices} onReload={() => void attention.reload()} onDismiss={attention.dismiss} onRestore={attention.restore} onReviewChanges={onReviewChanges} />
+   </WidgetBoundary>
   </div>
 
   <div className="ui-home-split">

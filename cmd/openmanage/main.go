@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -150,23 +151,327 @@ type auditEvent struct {
 	CreatedAt    time.Time       `json:"created_at"`
 }
 
-// applyMigrations runs every embedded migration in name order.
+// migrationLockKey is the advisory lock that serialises migrations between app instances.
+const migrationLockKey int64 = 0x4f4d4d4947 // "OMMIG"
+
+// applyMigrations applies each embedded migration once, in name order, and records it in
+// schema_migrations. A database that predates the table (every file has been re-run on
+// every start until now) gets one more full run, which is safe because those files are
+// re-runnable, and is then recorded. Startup fails if the database lists a migration this
+// binary does not have (an older app against a newer schema).
 func applyMigrations(ctx context.Context, db *pgxpool.Pool) error {
-	migrations, err := fs.Glob(migrationFS, "migrations/*.sql")
+	files, err := fs.Glob(migrationFS, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
-	sort.Strings(migrations)
-	for _, name := range migrations {
-		sql, err := migrationFS.ReadFile(name)
+	sort.Strings(files)
+	conn, err := db.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+		return fmt.Errorf("migration lock: %w", err)
+	}
+	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey) }()
+	if _, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
+		return fmt.Errorf("migration table: %w", err)
+	}
+	rows, err := conn.Query(ctx, "SELECT name FROM schema_migrations")
+	if err != nil {
+		return err
+	}
+	applied := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err = rows.Scan(&n); err != nil {
+			rows.Close()
+			return err
+		}
+		applied[n] = true
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, f := range files {
+		known[strings.TrimPrefix(f, "migrations/")] = true
+	}
+	for n := range applied {
+		if !known[n] {
+			return fmt.Errorf("the database was migrated by a newer OpenManage (%s is unknown to this version); start the newer image or restore a database backup", n)
+		}
+	}
+	for _, f := range files {
+		name := strings.TrimPrefix(f, "migrations/")
+		if applied[name] {
+			continue
+		}
+		sql, err := migrationFS.ReadFile(f)
 		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
-		if _, err = db.Exec(ctx, string(sql)); err != nil {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, string(sql)); err == nil {
+			_, err = tx.Exec(ctx, "INSERT INTO schema_migrations(name) VALUES($1)", name)
+		}
+		if err == nil {
+			err = tx.Commit(ctx)
+		} else {
+			_ = tx.Rollback(ctx)
+		}
+		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
 	}
 	return nil
+}
+
+// registerRoutes lists every API route once. main passes the real mux; tests pass a recorder
+// to check each write route refuses a read-only user (security review C1).
+func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWriter, *http.Request))) {
+	handle("GET /api/healthz", a.health)
+	handle("POST /api/auth/login", a.login)
+	handle("GET /api/auth/me", a.me)
+	handle("POST /api/auth/logout", a.logout)
+	handle("GET /api/audit", a.listAudit)
+	handle("GET /api/devices", a.listDevices)
+	handle("POST /api/devices", a.createDevice)
+	handle("GET /api/devices/{id}", a.getDevice)
+	handle("DELETE /api/devices/{id}", a.deleteDevice)
+	handle("PATCH /api/devices/{id}", a.updateDeviceRole)
+	handle("PUT /api/devices/{id}/wifi-absent", a.setWifiAbsent)
+	handle("GET /api/devices/{id}/wiring", a.getDeviceWiring)
+	handle("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
+	handle("PATCH /api/devices/{id}/wiring/ports", a.patchDevicePortLabel)
+	handle("POST /api/devices/{id}/enroll", a.enrollDevice)
+	handle("POST /api/device-bootstrap/probe", a.bootstrapProbe)
+	handle("POST /api/device-bootstrap", a.bootstrapDevice)
+	handle("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
+	handle("GET /api/devices/{id}/activity", a.deviceActivity)
+	handle("GET /api/maintenance-ops", a.listMaintenanceOps)
+	handle("GET /api/devices/{id}/maintenance-ops", a.listDeviceMaintenanceOps)
+	handle("POST /api/devices/{id}/maintenance", a.runMaintenanceOp)
+	handle("POST /api/devices/{id}/config-snapshots", a.captureConfigSnapshot)
+	handle("GET /api/devices/{id}/config-snapshots", a.listConfigSnapshots)
+	handle("GET /api/devices/{id}/config-snapshots/{snapshot}/changes", a.configSnapshotChanges)
+	handle("POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge", a.acknowledgeConfigDrift)
+	handle("POST /api/devices/{id}/backups", a.createDeviceBackup)
+	handle("GET /api/devices/{id}/backups", a.listDeviceBackups)
+	handle("POST /api/devices/{id}/backups/{backup}/download", a.downloadDeviceBackup)
+	handle("DELETE /api/devices/{id}/backups/{backup}", a.deleteDeviceBackup)
+	handle("POST /api/devices/{id}/backups/{backup}/restore", a.restoreDeviceBackup)
+	handle("GET /api/devices/{id}/restores", a.listDeviceRestores)
+	handle("POST /api/devices/{id}/firmware-inventory", a.captureFirmwareInventory)
+	handle("GET /api/devices/{id}/firmware-inventory", a.getFirmwareInventory)
+	handle("GET /api/devices/{id}/firmware-plan", a.getFirmwarePlan)
+	handle("GET /api/devices/{id}/firmware-stock-diff", a.getFirmwareStockDiff)
+	handle("GET /api/package-sources", a.listPackageSources)
+	handle("POST /api/package-sources", a.createPackageSource)
+	handle("POST /api/package-sources/{id}/confirm", a.confirmPackageSource)
+	handle("POST /api/package-sources/{id}/check-update", a.checkPackageSourceUpdate)
+	handle("DELETE /api/package-sources/{id}", a.deletePackageSource)
+	handle("GET /api/devices/{id}/firmware-upgrades", a.listFirmwareUpgrades)
+	handle("POST /api/devices/{id}/firmware-upgrades", a.startFirmwareUpgrade)
+	handle("POST /api/devices/{id}/firmware-upgrades/{job}/cancel", a.cancelFirmwareUpgrade)
+	handle("POST /api/devices/{id}/firmware-upgrades/{job}/flash", a.flashFirmwareUpgrade)
+	handle("POST /api/devices/{id}/firmware-upgrades/{job}/acknowledge", a.acknowledgeFirmwareUpgrade)
+	handle("GET /api/devices/{id}/package-set", a.getDevicePackageSet)
+	handle("PUT /api/devices/{id}/package-set", a.putDevicePackageSet)
+	handle("POST /api/devices/{id}/package-set/revisions/{revision}/restore", a.restoreDevicePackageSetRevision)
+	handle("GET /api/devices/{id}/package-installs", a.listPackageInstalls)
+	handle("POST /api/devices/{id}/package-installs", a.installPackageSource)
+	handle("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
+	handle("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
+	handle("GET /api/devices/{id}/wifi-package", a.getWifiPackagePreview)
+	handle("GET /api/devices/{id}/wifi-package-upgrades", a.listWifiPackageUpgrades)
+	handle("POST /api/devices/{id}/wifi-package-upgrades", a.startWifiPackageUpgrade)
+	handle("POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel", a.cancelWifiPackageUpgrade)
+	handle("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
+	handle("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
+	handle("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
+	handle("GET /api/firmware/settings", a.getFirmwareSettings)
+	handle("PUT /api/firmware/settings", a.updateFirmwareSettings)
+	handle("GET /api/firmware/releases", a.listFirmwareReleases)
+	handle("GET /api/firmware/rollouts", a.listFirmwareRollouts)
+	handle("POST /api/firmware/rollouts", a.createFirmwareRollout)
+	handle("GET /api/firmware/rollouts/{rollout}", a.getFirmwareRollout)
+	handle("POST /api/firmware/rollouts/{rollout}/preview", a.previewFirmwareRollout)
+	handle("GET /api/firmware/rollouts/{rollout}/qualification-status", a.getFirmwareRolloutQualificationStatus)
+	handle("POST /api/firmware/rollouts/{rollout}/start", a.startFirmwareRollout)
+	handle("POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare", a.prepareFirmwareRolloutDevice)
+	handle("POST /api/firmware/rollouts/{rollout}/advance", a.advanceFirmwareRollout)
+	handle("POST /api/firmware/rollouts/{rollout}/pause", a.pauseFirmwareRollout)
+	handle("POST /api/firmware/rollouts/{rollout}/resume", a.resumeFirmwareRollout)
+	handle("POST /api/firmware/rollouts/{rollout}/cancel", a.cancelFirmwareRollout)
+	handle("GET /api/firmware/hardware-qualifications", a.listFirmwareHardwareQualifications)
+	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
+	handle("GET /api/config-settings", a.listWritableSettings)
+	handle("GET /api/config-schema", a.getConfigSchema)
+	handle("GET /api/wifi/roaming-check", a.roamingCheck)
+	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
+	handle("GET /api/settings/best-practice", a.practiceCheck)
+	handle("POST /api/settings/best-practice/dismissals", a.practiceDismiss)
+	handle("DELETE /api/settings/best-practice/dismissals", a.practiceDismiss)
+	handle("POST /api/settings/best-practice/fix", a.practiceFixPreview)
+	handle("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
+	handle("GET /api/wifi/advisor", a.wifiAdvisor)
+	handle("GET /api/wifi/advisor/radio-plan", a.wifiAdvisorRadioPlan)
+	handle("GET /api/attention", a.listAttention)
+	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
+	handle("DELETE /api/attention/{key}", a.restoreAttention)
+	handle("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
+	handle("GET /api/shared-settings", a.listSharedSettings)
+	handle("GET /api/shared-settings/drift", a.sharedSettingsDrift)
+	handle("GET /api/shared-wifi", a.listSharedWifi)
+	handle("PUT /api/shared-wifi", a.putSharedWifi)
+	handle("DELETE /api/shared-wifi", a.deleteSharedWifi)
+	handle("POST /api/shared-wifi/preview", a.previewSharedWifi)
+	handle("GET /api/shared-wifi/runs", a.listSharedWifiRuns)
+	handle("POST /api/shared-wifi/runs/{run}/apply", a.applySharedWifi)
+	handle("GET /api/shared-wifi/drift", a.sharedWifiDrift)
+	handle("GET /api/shared-settings/wifi", a.listWifiSharedSettings)
+	handle("POST /api/shared-settings/adopt", a.adoptSharedSetting)
+	handle("PUT /api/shared-settings", a.putSharedSetting)
+	handle("DELETE /api/shared-settings", a.deleteSharedSetting)
+	handle("POST /api/shared-settings/preview", a.previewSharedSettings)
+	handle("GET /api/shared-settings/runs", a.listSharedRuns)
+	handle("POST /api/shared-settings/runs/{run}/apply", a.applySharedSettings)
+	handle("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
+	handle("GET /api/wifi/auto-channel", a.autoChannelStatus)
+	handle("PUT /api/wifi/auto-channel", a.updateAutoChannel)
+	handle("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	handle("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
+	handle("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
+	handle("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
+	handle("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
+	handle("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
+	handle("GET /api/guest-wifi", a.listGuestWifiGroups)
+	handle("POST /api/devices/{id}/wifi-secret", a.previewWifiSecret)
+	handle("GET /api/devices/{id}/wifi-secret", a.listWifiSecrets)
+	handle("POST /api/devices/{id}/wifi-secret/{change}/apply", a.applyWifiSecret)
+	handle("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
+	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)
+	handle("GET /api/devices/{id}/template/runs", a.listDeviceTemplateRuns)
+	handle("POST /api/devices/{id}/template/runs/{run}/release-backup", a.releaseTemplateBackup)
+	handle("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
+	handle("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
+	handle("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)
+	handle("POST /api/devices/{id}/guest-pass-keys", a.createGuestPassKey)
+	handle("GET /api/devices/{id}/guest-pass-keys/{key}", a.getGuestPassKey)
+	handle("DELETE /api/devices/{id}/guest-pass-keys/{key}", a.removeGuestPassKey)
+	handle("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
+	handle("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
+	handle("GET /api/chat-destinations", a.listChatDestinations)
+	handle("POST /api/chat-destinations", a.createChatDestination)
+	handle("PATCH /api/chat-destinations/{id}", a.updateChatDestination)
+	handle("DELETE /api/chat-destinations/{id}", a.deleteChatDestination)
+	handle("POST /api/chat-destinations/telegram/find-chats", a.findTelegramChats)
+	handle("GET /api/bot-chats/{destination}", a.listBotChatRoles)
+	handle("POST /api/bot-chats/{destination}", a.createBotChatRole)
+	handle("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
+	handle("GET /api/guest-bot", a.getGuestBot)
+	handle("PUT /api/guest-bot", a.putGuestBot)
+	handle("GET /api/network/topology", a.getNetworkTopology)
+	handle("GET /api/network/switches", a.listNetworkSwitches)
+	handle("POST /api/network/switches", a.createNetworkSwitch)
+	handle("PATCH /api/network/switches/{id}", a.updateNetworkSwitch)
+	handle("DELETE /api/network/switches/{id}", a.deleteNetworkSwitch)
+	handle("POST /api/network/vlan-plan", a.postVLANPlan)
+	handle("POST /api/network/vlan-path-tests/preview", a.previewVLANPathTest)
+	handle("POST /api/network/vlan-path-tests/{id}/run", a.runVLANPathTest)
+	handle("GET /api/network/vlan-path-tests", a.listVLANPathTests)
+	handle("POST /api/network/vlan-applies/preview", a.previewVLANApply)
+	handle("POST /api/network/vlan-applies/{id}/apply", a.applyVLANApply)
+	handle("POST /api/network/vlan-applies/{id}/undo", a.undoVLANApply)
+	handle("GET /api/network/vlan-applies", a.listVLANApplies)
+	handle("POST /api/network/vlan-ap-applies/preview", a.previewVLANAPApply)
+	handle("POST /api/network/vlan-ap-applies/{id}/apply", a.applyVLANAPApply)
+	handle("POST /api/network/vlan-ap-applies/{id}/undo", a.undoVLANAPApply)
+	handle("GET /api/network/vlan-ap-applies", a.listVLANAPApplies)
+	handle("POST /api/network/vlan-ssid-applies/preview", a.previewVLANSSID)
+	handle("POST /api/network/vlan-ssid-applies/{id}/apply", a.applyVLANSSID)
+	handle("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
+	handle("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
+	handle("GET /api/ipam", a.listIPAM)
+	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
+	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
+	handle("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
+	handle("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
+	handle("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
+	handle("POST /api/dhcp-reservation-changes/{change}/apply", a.applyDHCPReservation)
+	handle("POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo", a.undoDHCPReservation)
+	handle("GET /api/ipam/plan", a.getIPAMPlan)
+	handle("GET /api/devices/{id}/dhcp-check", a.getDHCPCheck)
+	handle("PUT /api/devices/{id}/ipam-plan/roles/{name}", a.putPlanRole)
+	handle("DELETE /api/devices/{id}/ipam-plan/roles/{name}", a.deletePlanRole)
+	handle("PUT /api/devices/{id}/ipam-plan/tags", a.putPlanTag)
+	handle("GET /api/ipam/plan/auto", a.listPlanAuto)
+	handle("PUT /api/devices/{id}/ipam-plan/auto", a.putPlanAuto)
+	handle("DELETE /api/ipam/plan/auto-changes/{id}", a.forgetPlanAutoChange)
+	handle("GET /api/ipam/auto", a.listAutoIPAM)
+	handle("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
+	handle("GET /api/ipam/stale-rules", a.listStaleRules)
+	handle("PUT /api/devices/{id}/ipam-stale-rule", a.putStaleRule)
+	handle("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
+	handle("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
+	handle("GET /api/devices/{id}/settings", a.getDeviceSettings)
+	handle("GET /api/devices/{id}/config-changes", a.listConfigChanges)
+	handle("POST /api/devices/{id}/config-changes", a.previewConfigChange)
+	handle("POST /api/devices/{id}/config-changes/{change}/apply", a.applyConfigChange)
+	handle("GET /api/devices/{id}/config-change-batches", a.listConfigChangeBatches)
+	handle("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
+	handle("POST /api/devices/{id}/config-change-batches/{change}/apply", a.applyConfigChangeBatch)
+	handle("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
+	handle("POST /api/auth/password", a.changeOwnPassword)
+	handle("GET /api/users", a.listUsers)
+	handle("POST /api/users", a.createUser)
+	handle("PATCH /api/users/{id}", a.updateUser)
+	handle("POST /api/users/{id}/password", a.resetUserPassword)
+	handle("GET /api/network-users", a.listNetworkUsers)
+	handle("POST /api/network-users", a.createNetworkUser)
+	handle("PATCH /api/network-users/{id}", a.updateNetworkUser)
+	handle("POST /api/network-users/{id}/password", a.resetNetworkUserPassword)
+	handle("GET /api/radius", a.getRADIUSStatus)
+	handle("PUT /api/radius/settings", a.updateRADIUSSettings)
+	handle("GET /api/radius/ca.pem", a.downloadRADIUSCA)
+	handle("GET /api/radius/apple-profile", a.downloadAppleWiFiProfile)
+	handle("POST /api/devices/{id}/radius-secret", a.rotateRADIUSSecret)
+	handle("DELETE /api/devices/{id}/radius-secret", a.deleteRADIUSSecret)
+	handle("GET /api/floor-plan", a.getFloorPlan)
+	handle("PUT /api/floor-plan", a.putFloorPlan)
+	handle("GET /api/floor-plan/image", a.getFloorPlanImage)
+	handle("PUT /api/floor-plan/image", a.putFloorPlanImage)
+	handle("DELETE /api/floor-plan/image", a.deleteFloorPlanImage)
+	handle("GET /api/wifi-clients", a.listWifiClients)
+	handle("GET /api/wifi-clients/status", a.wifiPollStatus)
+	handle("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
+	handle("DELETE /api/wifi-clients", a.clearWifiClients)
+	handle("GET /api/wifi-client-events", a.listWifiClientEvents)
+	handle("GET /api/wifi/room-stays", a.wifiRoomStays)
+	handle("GET /api/wifi/calibration", a.listCalibration)
+	handle("POST /api/wifi/calibration", a.addCalibration)
+	handle("DELETE /api/wifi/calibration", a.resetCalibration)
+	handle("GET /api/home-assistant", a.getHomeAssistant)
+	handle("PUT /api/home-assistant", a.putHomeAssistant)
+	handle("POST /api/home-assistant/test", a.testHomeAssistant)
+	handle("GET /api/home-assistant/api", a.getHAAPI)
+	handle("PUT /api/home-assistant/api", a.putHAAPI)
+	handle("POST /api/home-assistant/api/sync", a.syncHAAPI)
+	handle("PUT /api/home-assistant/api/areas/{id}", a.putHAAPIArea)
+	handle("PUT /api/home-assistant/api/anchors/{id}", a.putHAAPIAnchor)
+	handle("GET /api/monitoring/settings", a.getMonitoringSettings)
+	handle("PUT /api/monitoring/settings", a.updateMonitoringSettings)
+	handle("GET /api/monitoring/history", a.listMonitoringHistory)
+	handle("GET /api/usage", a.getUsage)
+	handle("GET /api/usage/clients", a.getClientUsage)
+	handle("GET /api/usage/devices", a.getDeviceUsage)
+	handle("DELETE /api/usage", a.clearUsage)
 }
 
 func main() {
@@ -216,245 +521,10 @@ func main() {
 		log.Fatalf("admin bootstrap: %v", err)
 	}
 
+	trustedProxies = parseTrustedProxies(env("OPENMANAGE_TRUSTED_PROXY", ""))
 	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/healthz", a.health)
-	mux.HandleFunc("POST /api/auth/login", a.login)
-	mux.HandleFunc("GET /api/auth/me", a.me)
-	mux.HandleFunc("POST /api/auth/logout", a.logout)
-	mux.HandleFunc("GET /api/audit", a.listAudit)
-	mux.HandleFunc("GET /api/devices", a.listDevices)
-	mux.HandleFunc("POST /api/devices", a.createDevice)
-	mux.HandleFunc("GET /api/devices/{id}", a.getDevice)
-	mux.HandleFunc("DELETE /api/devices/{id}", a.deleteDevice)
-	mux.HandleFunc("PATCH /api/devices/{id}", a.updateDeviceRole)
-	mux.HandleFunc("PUT /api/devices/{id}/wifi-absent", a.setWifiAbsent)
-	mux.HandleFunc("GET /api/devices/{id}/wiring", a.getDeviceWiring)
-	mux.HandleFunc("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
-	mux.HandleFunc("PATCH /api/devices/{id}/wiring/ports", a.patchDevicePortLabel)
-	mux.HandleFunc("POST /api/devices/{id}/enroll", a.enrollDevice)
-	mux.HandleFunc("POST /api/device-bootstrap/probe", a.bootstrapProbe)
-	mux.HandleFunc("POST /api/device-bootstrap", a.bootstrapDevice)
-	mux.HandleFunc("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
-	mux.HandleFunc("GET /api/devices/{id}/activity", a.deviceActivity)
-	mux.HandleFunc("GET /api/maintenance-ops", a.listMaintenanceOps)
-	mux.HandleFunc("GET /api/devices/{id}/maintenance-ops", a.listDeviceMaintenanceOps)
-	mux.HandleFunc("POST /api/devices/{id}/maintenance", a.runMaintenanceOp)
-	mux.HandleFunc("POST /api/devices/{id}/config-snapshots", a.captureConfigSnapshot)
-	mux.HandleFunc("GET /api/devices/{id}/config-snapshots", a.listConfigSnapshots)
-	mux.HandleFunc("GET /api/devices/{id}/config-snapshots/{snapshot}/changes", a.configSnapshotChanges)
-	mux.HandleFunc("POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge", a.acknowledgeConfigDrift)
-	mux.HandleFunc("POST /api/devices/{id}/backups", a.createDeviceBackup)
-	mux.HandleFunc("GET /api/devices/{id}/backups", a.listDeviceBackups)
-	mux.HandleFunc("POST /api/devices/{id}/backups/{backup}/download", a.downloadDeviceBackup)
-	mux.HandleFunc("DELETE /api/devices/{id}/backups/{backup}", a.deleteDeviceBackup)
-	mux.HandleFunc("POST /api/devices/{id}/backups/{backup}/restore", a.restoreDeviceBackup)
-	mux.HandleFunc("GET /api/devices/{id}/restores", a.listDeviceRestores)
-	mux.HandleFunc("POST /api/devices/{id}/firmware-inventory", a.captureFirmwareInventory)
-	mux.HandleFunc("GET /api/devices/{id}/firmware-inventory", a.getFirmwareInventory)
-	mux.HandleFunc("GET /api/devices/{id}/firmware-plan", a.getFirmwarePlan)
-	mux.HandleFunc("GET /api/devices/{id}/firmware-stock-diff", a.getFirmwareStockDiff)
-	mux.HandleFunc("GET /api/package-sources", a.listPackageSources)
-	mux.HandleFunc("POST /api/package-sources", a.createPackageSource)
-	mux.HandleFunc("POST /api/package-sources/{id}/confirm", a.confirmPackageSource)
-	mux.HandleFunc("POST /api/package-sources/{id}/check-update", a.checkPackageSourceUpdate)
-	mux.HandleFunc("DELETE /api/package-sources/{id}", a.deletePackageSource)
-	mux.HandleFunc("GET /api/devices/{id}/firmware-upgrades", a.listFirmwareUpgrades)
-	mux.HandleFunc("POST /api/devices/{id}/firmware-upgrades", a.startFirmwareUpgrade)
-	mux.HandleFunc("POST /api/devices/{id}/firmware-upgrades/{job}/cancel", a.cancelFirmwareUpgrade)
-	mux.HandleFunc("POST /api/devices/{id}/firmware-upgrades/{job}/flash", a.flashFirmwareUpgrade)
-	mux.HandleFunc("POST /api/devices/{id}/firmware-upgrades/{job}/acknowledge", a.acknowledgeFirmwareUpgrade)
-	mux.HandleFunc("GET /api/devices/{id}/package-set", a.getDevicePackageSet)
-	mux.HandleFunc("PUT /api/devices/{id}/package-set", a.putDevicePackageSet)
-	mux.HandleFunc("POST /api/devices/{id}/package-set/revisions/{revision}/restore", a.restoreDevicePackageSetRevision)
-	mux.HandleFunc("GET /api/devices/{id}/package-installs", a.listPackageInstalls)
-	mux.HandleFunc("POST /api/devices/{id}/package-installs", a.installPackageSource)
-	mux.HandleFunc("GET /api/devices/{id}/package-removals", a.listPackageRemovals)
-	mux.HandleFunc("POST /api/devices/{id}/package-removals", a.removeDevicePackage)
-	mux.HandleFunc("GET /api/devices/{id}/wifi-package", a.getWifiPackagePreview)
-	mux.HandleFunc("GET /api/devices/{id}/wifi-package-upgrades", a.listWifiPackageUpgrades)
-	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades", a.startWifiPackageUpgrade)
-	mux.HandleFunc("POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel", a.cancelWifiPackageUpgrade)
-	mux.HandleFunc("GET /api/devices/{id}/package-reinstalls", a.getPackageReinstalls)
-	mux.HandleFunc("GET /api/devices/{id}/package-reinstall-batches", a.listPackageReinstallBatches)
-	mux.HandleFunc("POST /api/devices/{id}/package-reinstall-batches", a.startPackageReinstallBatch)
-	mux.HandleFunc("GET /api/firmware/settings", a.getFirmwareSettings)
-	mux.HandleFunc("PUT /api/firmware/settings", a.updateFirmwareSettings)
-	mux.HandleFunc("GET /api/firmware/releases", a.listFirmwareReleases)
-	mux.HandleFunc("GET /api/firmware/rollouts", a.listFirmwareRollouts)
-	mux.HandleFunc("POST /api/firmware/rollouts", a.createFirmwareRollout)
-	mux.HandleFunc("GET /api/firmware/rollouts/{rollout}", a.getFirmwareRollout)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/preview", a.previewFirmwareRollout)
-	mux.HandleFunc("GET /api/firmware/rollouts/{rollout}/qualification-status", a.getFirmwareRolloutQualificationStatus)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/start", a.startFirmwareRollout)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/devices/{device}/prepare", a.prepareFirmwareRolloutDevice)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/advance", a.advanceFirmwareRollout)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/pause", a.pauseFirmwareRollout)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/resume", a.resumeFirmwareRollout)
-	mux.HandleFunc("POST /api/firmware/rollouts/{rollout}/cancel", a.cancelFirmwareRollout)
-	mux.HandleFunc("GET /api/firmware/hardware-qualifications", a.listFirmwareHardwareQualifications)
-	mux.HandleFunc("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
-	mux.HandleFunc("GET /api/config-settings", a.listWritableSettings)
-	mux.HandleFunc("GET /api/config-schema", a.getConfigSchema)
-	mux.HandleFunc("GET /api/wifi/roaming-check", a.roamingCheck)
-	mux.HandleFunc("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
-	mux.HandleFunc("GET /api/settings/best-practice", a.practiceCheck)
-	mux.HandleFunc("POST /api/settings/best-practice/dismissals", a.practiceDismiss)
-	mux.HandleFunc("DELETE /api/settings/best-practice/dismissals", a.practiceDismiss)
-	mux.HandleFunc("POST /api/settings/best-practice/fix", a.practiceFixPreview)
-	mux.HandleFunc("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
-	mux.HandleFunc("GET /api/wifi/advisor", a.wifiAdvisor)
-	mux.HandleFunc("GET /api/wifi/advisor/radio-plan", a.wifiAdvisorRadioPlan)
-	mux.HandleFunc("GET /api/attention", a.listAttention)
-	mux.HandleFunc("POST /api/attention/{key}/dismiss", a.dismissAttention)
-	mux.HandleFunc("DELETE /api/attention/{key}", a.restoreAttention)
-	mux.HandleFunc("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
-	mux.HandleFunc("GET /api/shared-settings", a.listSharedSettings)
-	mux.HandleFunc("GET /api/shared-settings/drift", a.sharedSettingsDrift)
-	mux.HandleFunc("GET /api/shared-wifi", a.listSharedWifi)
-	mux.HandleFunc("PUT /api/shared-wifi", a.putSharedWifi)
-	mux.HandleFunc("DELETE /api/shared-wifi", a.deleteSharedWifi)
-	mux.HandleFunc("POST /api/shared-wifi/preview", a.previewSharedWifi)
-	mux.HandleFunc("GET /api/shared-wifi/runs", a.listSharedWifiRuns)
-	mux.HandleFunc("POST /api/shared-wifi/runs/{run}/apply", a.applySharedWifi)
-	mux.HandleFunc("GET /api/shared-wifi/drift", a.sharedWifiDrift)
-	mux.HandleFunc("GET /api/shared-settings/wifi", a.listWifiSharedSettings)
-	mux.HandleFunc("POST /api/shared-settings/adopt", a.adoptSharedSetting)
-	mux.HandleFunc("PUT /api/shared-settings", a.putSharedSetting)
-	mux.HandleFunc("DELETE /api/shared-settings", a.deleteSharedSetting)
-	mux.HandleFunc("POST /api/shared-settings/preview", a.previewSharedSettings)
-	mux.HandleFunc("GET /api/shared-settings/runs", a.listSharedRuns)
-	mux.HandleFunc("POST /api/shared-settings/runs/{run}/apply", a.applySharedSettings)
-	mux.HandleFunc("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
-	mux.HandleFunc("GET /api/wifi/auto-channel", a.autoChannelStatus)
-	mux.HandleFunc("PUT /api/wifi/auto-channel", a.updateAutoChannel)
-	mux.HandleFunc("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
-	mux.HandleFunc("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
-	mux.HandleFunc("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
-	mux.HandleFunc("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
-	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
-	mux.HandleFunc("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
-	mux.HandleFunc("GET /api/guest-wifi", a.listGuestWifiGroups)
-	mux.HandleFunc("POST /api/devices/{id}/wifi-secret", a.previewWifiSecret)
-	mux.HandleFunc("GET /api/devices/{id}/wifi-secret", a.listWifiSecrets)
-	mux.HandleFunc("POST /api/devices/{id}/wifi-secret/{change}/apply", a.applyWifiSecret)
-	mux.HandleFunc("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
-	mux.HandleFunc("POST /api/devices/{id}/template", a.applyDeviceTemplate)
-	mux.HandleFunc("GET /api/devices/{id}/template/runs", a.listDeviceTemplateRuns)
-	mux.HandleFunc("POST /api/devices/{id}/template/runs/{run}/release-backup", a.releaseTemplateBackup)
-	mux.HandleFunc("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
-	mux.HandleFunc("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
-	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)
-	mux.HandleFunc("POST /api/devices/{id}/guest-pass-keys", a.createGuestPassKey)
-	mux.HandleFunc("GET /api/devices/{id}/guest-pass-keys/{key}", a.getGuestPassKey)
-	mux.HandleFunc("DELETE /api/devices/{id}/guest-pass-keys/{key}", a.removeGuestPassKey)
-	mux.HandleFunc("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
-	mux.HandleFunc("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
-	mux.HandleFunc("GET /api/chat-destinations", a.listChatDestinations)
-	mux.HandleFunc("POST /api/chat-destinations", a.createChatDestination)
-	mux.HandleFunc("PATCH /api/chat-destinations/{id}", a.updateChatDestination)
-	mux.HandleFunc("DELETE /api/chat-destinations/{id}", a.deleteChatDestination)
-	mux.HandleFunc("POST /api/chat-destinations/telegram/find-chats", a.findTelegramChats)
-	mux.HandleFunc("GET /api/bot-chats/{destination}", a.listBotChatRoles)
-	mux.HandleFunc("POST /api/bot-chats/{destination}", a.createBotChatRole)
-	mux.HandleFunc("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
-	mux.HandleFunc("GET /api/guest-bot", a.getGuestBot)
-	mux.HandleFunc("PUT /api/guest-bot", a.putGuestBot)
-	mux.HandleFunc("GET /api/network/topology", a.getNetworkTopology)
-	mux.HandleFunc("GET /api/network/switches", a.listNetworkSwitches)
-	mux.HandleFunc("POST /api/network/switches", a.createNetworkSwitch)
-	mux.HandleFunc("PATCH /api/network/switches/{id}", a.updateNetworkSwitch)
-	mux.HandleFunc("DELETE /api/network/switches/{id}", a.deleteNetworkSwitch)
-	mux.HandleFunc("POST /api/network/vlan-plan", a.postVLANPlan)
-	mux.HandleFunc("POST /api/network/vlan-path-tests/preview", a.previewVLANPathTest)
-	mux.HandleFunc("POST /api/network/vlan-path-tests/{id}/run", a.runVLANPathTest)
-	mux.HandleFunc("GET /api/network/vlan-path-tests", a.listVLANPathTests)
-	mux.HandleFunc("POST /api/network/vlan-applies/preview", a.previewVLANApply)
-	mux.HandleFunc("POST /api/network/vlan-applies/{id}/apply", a.applyVLANApply)
-	mux.HandleFunc("POST /api/network/vlan-applies/{id}/undo", a.undoVLANApply)
-	mux.HandleFunc("GET /api/network/vlan-applies", a.listVLANApplies)
-	mux.HandleFunc("POST /api/network/vlan-ap-applies/preview", a.previewVLANAPApply)
-	mux.HandleFunc("POST /api/network/vlan-ap-applies/{id}/apply", a.applyVLANAPApply)
-	mux.HandleFunc("POST /api/network/vlan-ap-applies/{id}/undo", a.undoVLANAPApply)
-	mux.HandleFunc("GET /api/network/vlan-ap-applies", a.listVLANAPApplies)
-	mux.HandleFunc("POST /api/network/vlan-ssid-applies/preview", a.previewVLANSSID)
-	mux.HandleFunc("POST /api/network/vlan-ssid-applies/{id}/apply", a.applyVLANSSID)
-	mux.HandleFunc("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
-	mux.HandleFunc("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
-	mux.HandleFunc("GET /api/ipam", a.listIPAM)
-	mux.HandleFunc("GET /api/ipam/free", a.ipamFreeAddressHandler)
-	mux.HandleFunc("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
-	mux.HandleFunc("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
-	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
-	mux.HandleFunc("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
-	mux.HandleFunc("POST /api/dhcp-reservation-changes/{change}/apply", a.applyDHCPReservation)
-	mux.HandleFunc("POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo", a.undoDHCPReservation)
-	mux.HandleFunc("GET /api/ipam/plan", a.getIPAMPlan)
-	mux.HandleFunc("GET /api/devices/{id}/dhcp-check", a.getDHCPCheck)
-	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/roles/{name}", a.putPlanRole)
-	mux.HandleFunc("DELETE /api/devices/{id}/ipam-plan/roles/{name}", a.deletePlanRole)
-	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/tags", a.putPlanTag)
-	mux.HandleFunc("GET /api/ipam/plan/auto", a.listPlanAuto)
-	mux.HandleFunc("PUT /api/devices/{id}/ipam-plan/auto", a.putPlanAuto)
-	mux.HandleFunc("DELETE /api/ipam/plan/auto-changes/{id}", a.forgetPlanAutoChange)
-	mux.HandleFunc("GET /api/ipam/auto", a.listAutoIPAM)
-	mux.HandleFunc("PUT /api/devices/{id}/ipam-auto-rule", a.putAutoRule)
-	mux.HandleFunc("GET /api/ipam/stale-rules", a.listStaleRules)
-	mux.HandleFunc("PUT /api/devices/{id}/ipam-stale-rule", a.putStaleRule)
-	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
-	mux.HandleFunc("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
-	mux.HandleFunc("GET /api/devices/{id}/settings", a.getDeviceSettings)
-	mux.HandleFunc("GET /api/devices/{id}/config-changes", a.listConfigChanges)
-	mux.HandleFunc("POST /api/devices/{id}/config-changes", a.previewConfigChange)
-	mux.HandleFunc("POST /api/devices/{id}/config-changes/{change}/apply", a.applyConfigChange)
-	mux.HandleFunc("GET /api/devices/{id}/config-change-batches", a.listConfigChangeBatches)
-	mux.HandleFunc("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
-	mux.HandleFunc("POST /api/devices/{id}/config-change-batches/{change}/apply", a.applyConfigChangeBatch)
-	mux.HandleFunc("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
-	mux.HandleFunc("POST /api/auth/password", a.changeOwnPassword)
-	mux.HandleFunc("GET /api/users", a.listUsers)
-	mux.HandleFunc("POST /api/users", a.createUser)
-	mux.HandleFunc("PATCH /api/users/{id}", a.updateUser)
-	mux.HandleFunc("POST /api/users/{id}/password", a.resetUserPassword)
-	mux.HandleFunc("GET /api/network-users", a.listNetworkUsers)
-	mux.HandleFunc("POST /api/network-users", a.createNetworkUser)
-	mux.HandleFunc("PATCH /api/network-users/{id}", a.updateNetworkUser)
-	mux.HandleFunc("POST /api/network-users/{id}/password", a.resetNetworkUserPassword)
-	mux.HandleFunc("GET /api/radius", a.getRADIUSStatus)
-	mux.HandleFunc("PUT /api/radius/settings", a.updateRADIUSSettings)
-	mux.HandleFunc("GET /api/radius/ca.pem", a.downloadRADIUSCA)
-	mux.HandleFunc("GET /api/radius/apple-profile", a.downloadAppleWiFiProfile)
-	mux.HandleFunc("POST /api/devices/{id}/radius-secret", a.rotateRADIUSSecret)
-	mux.HandleFunc("DELETE /api/devices/{id}/radius-secret", a.deleteRADIUSSecret)
-	mux.HandleFunc("GET /api/floor-plan", a.getFloorPlan)
-	mux.HandleFunc("PUT /api/floor-plan", a.putFloorPlan)
-	mux.HandleFunc("GET /api/floor-plan/image", a.getFloorPlanImage)
-	mux.HandleFunc("PUT /api/floor-plan/image", a.putFloorPlanImage)
-	mux.HandleFunc("DELETE /api/floor-plan/image", a.deleteFloorPlanImage)
-	mux.HandleFunc("GET /api/wifi-clients", a.listWifiClients)
-	mux.HandleFunc("GET /api/wifi-clients/status", a.wifiPollStatus)
-	mux.HandleFunc("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
-	mux.HandleFunc("DELETE /api/wifi-clients", a.clearWifiClients)
-	mux.HandleFunc("GET /api/wifi-client-events", a.listWifiClientEvents)
-	mux.HandleFunc("GET /api/wifi/room-stays", a.wifiRoomStays)
-	mux.HandleFunc("GET /api/wifi/calibration", a.listCalibration)
-	mux.HandleFunc("POST /api/wifi/calibration", a.addCalibration)
-	mux.HandleFunc("DELETE /api/wifi/calibration", a.resetCalibration)
-	mux.HandleFunc("GET /api/home-assistant", a.getHomeAssistant)
-	mux.HandleFunc("PUT /api/home-assistant", a.putHomeAssistant)
-	mux.HandleFunc("POST /api/home-assistant/test", a.testHomeAssistant)
-	mux.HandleFunc("GET /api/home-assistant/api", a.getHAAPI)
-	mux.HandleFunc("PUT /api/home-assistant/api", a.putHAAPI)
-	mux.HandleFunc("POST /api/home-assistant/api/sync", a.syncHAAPI)
-	mux.HandleFunc("PUT /api/home-assistant/api/areas/{id}", a.putHAAPIArea)
-	mux.HandleFunc("PUT /api/home-assistant/api/anchors/{id}", a.putHAAPIAnchor)
-	mux.HandleFunc("GET /api/monitoring/settings", a.getMonitoringSettings)
-	mux.HandleFunc("PUT /api/monitoring/settings", a.updateMonitoringSettings)
-	mux.HandleFunc("GET /api/monitoring/history", a.listMonitoringHistory)
-	mux.HandleFunc("GET /api/usage", a.getUsage)
-	mux.HandleFunc("GET /api/usage/clients", a.getClientUsage)
-	mux.HandleFunc("GET /api/usage/devices", a.getDeviceUsage)
-	mux.HandleFunc("DELETE /api/usage", a.clearUsage)
+	registerRoutes(a, mux.HandleFunc)
 	radiusDone := make(chan struct{})
 	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {
 		key, keyErr := encryptionKey()
@@ -495,7 +565,7 @@ func main() {
 	go a.guestPassExpiryLoop(ctx)
 	go a.guestBotLoop(ctx)
 
-	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
+	handler := securityHeadersWith(frontendFallback(apiDeadline(a.authMiddleware(mux))), a.secureCookie)
 	srv := &http.Server{
 		Addr:              env("LISTEN_ADDR", ":8080"),
 		Handler:           handler,
@@ -571,10 +641,11 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		}
 		hash := tokenHash(cookie.Value)
 		var user authUser
+		var csrfHash string
 		err = a.db.QueryRow(r.Context(), `
-			SELECT u.id::text,u.username,u.role
+			SELECT u.id::text,u.username,u.role,s.csrf_hash
 			FROM sessions s JOIN users u ON u.id=s.user_id
-			WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.disabled_at IS NULL`, hash).Scan(&user.ID, &user.Username, &user.Role)
+			WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.disabled_at IS NULL`, hash).Scan(&user.ID, &user.Username, &user.Role, &csrfHash)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "session expired or invalid")
 			return
@@ -583,7 +654,8 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 			csrfCookie, cookieErr := r.Cookie("om_csrf")
 			csrfHeader := r.Header.Get("X-CSRF-Token")
 			if cookieErr != nil || csrfCookie.Value == "" || csrfHeader == "" ||
-				subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 {
+				subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 ||
+				(csrfHash != "" && subtle.ConstantTimeCompare([]byte(tokenHash(csrfHeader)), []byte(csrfHash)) != 1) {
 				writeError(w, http.StatusForbidden, "CSRF validation failed")
 				return
 			}
@@ -623,22 +695,31 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "username or password is too long")
 		return
 	}
-	clientIP := loginClientIP(r.RemoteAddr)
-	if blocked, retryAfter := loginAttempts.isBlocked(clientIP, time.Now()); blocked {
-		writeLoginRateLimited(w, retryAfter)
-		return
+	clientIP := requestClientIP(r)
+	nameKey := "user:" + strings.ToLower(in.Username)
+	for _, key := range []string{clientIP, nameKey} {
+		if blocked, retryAfter := loginAttempts.isBlocked(key, time.Now()); blocked {
+			writeLoginRateLimited(w, retryAfter)
+			return
+		}
 	}
 	var user authUser
 	var passwordHash string
 	err := a.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM users WHERE username=$1 AND disabled_at IS NULL", in.Username).
 		Scan(&user.ID, &user.Username, &user.Role, &passwordHash)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil {
+	if err != nil {
+		// Same bcrypt work for an unknown name, so the response time does not reveal it.
+		passwordHash = dummyPasswordHash()
+	}
+	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil || err != nil {
 		loginAttempts.recordFailure(clientIP, time.Now())
+		loginAttempts.recordFailure(nameKey, time.Now())
 		time.Sleep(300 * time.Millisecond)
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
 	loginAttempts.clear(clientIP)
+	loginAttempts.clear(nameKey)
 
 	sessionToken, err := randomToken(32)
 	if err != nil {
@@ -657,7 +738,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	if _, err = tx.Exec(r.Context(), "DELETE FROM sessions WHERE expires_at <= NOW()"); err == nil {
-		_, err = tx.Exec(r.Context(), "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '12 hours')", tokenHash(sessionToken), user.ID)
+		_, err = tx.Exec(r.Context(), "INSERT INTO sessions(token_hash,user_id,expires_at,csrf_hash) VALUES($1,$2,NOW()+INTERVAL '12 hours',$3)", tokenHash(sessionToken), user.ID, tokenHash(csrfToken))
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "auth.login", "session", user.ID, map[string]string{})
@@ -759,6 +840,26 @@ func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// errDeviceAddressTaken means another device already uses the address.
+var errDeviceAddressTaken = errors.New("a device with this address already exists")
+
+// claimDeviceAddress serialises concurrent adds of one address (transaction-scoped advisory
+// lock) and reports errDeviceAddressTaken when a device already has it, so two requests
+// cannot create two rows that manage the same device (security review S12).
+func claimDeviceAddress(ctx context.Context, tx pgx.Tx, address string) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('device-address:' || $1))", address); err != nil {
+		return err
+	}
+	var n int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM devices WHERE address=$1", address).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return errDeviceAddressTaken
+	}
+	return nil
+}
+
 func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator") {
 		return
@@ -801,6 +902,13 @@ func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	if err = claimDeviceAddress(r.Context(), tx, in.Address); errors.Is(err, errDeviceAddressTaken) {
+		writeError(w, http.StatusConflict, "a device with this address already exists")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not create device")
+		return
+	}
 	var d device
 	err = tx.QueryRow(r.Context(), `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host) VALUES($1,$2,$3,$4,'unknown',$5,$6) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`, in.Name, in.Address, in.Model, in.Firmware, in.Role, in.DHCPHost).
 		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
@@ -873,10 +981,45 @@ func (a *app) listAudit(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
+	// Optional paging and filters: before (RFC 3339 time of the oldest event already shown),
+	// device (resource id), action (prefix, e.g. "device."), limit (1-200, default 100).
+	q := r.URL.Query()
+	limit := 100
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v >= 1 && v <= 200 {
+		limit = v
+	}
+	var before any
+	if v := q.Get("before"); v != "" {
+		t, err := time.Parse(time.RFC3339Nano, v)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "before must be an RFC 3339 time")
+			return
+		}
+		before = t
+	}
+	var device any
+	if v := q.Get("device"); v != "" {
+		if !validUUID(v) {
+			writeError(w, http.StatusBadRequest, "invalid device filter")
+			return
+		}
+		device = strings.ToLower(v)
+	}
+	var action any
+	if v := q.Get("action"); v != "" {
+		if len(v) > 64 || strings.ContainsAny(v, "%_\\") {
+			writeError(w, http.StatusBadRequest, "invalid action filter")
+			return
+		}
+		action = v + "%"
+	}
 	rows, err := a.db.Query(r.Context(), `
 		SELECT e.id, COALESCE(u.username,'system'),e.action,e.resource_type,e.resource_id::text,e.details,e.created_at
 		FROM audit_events e LEFT JOIN users u ON u.id=e.user_id
-		ORDER BY e.created_at DESC LIMIT 100`)
+		WHERE ($1::timestamptz IS NULL OR e.created_at < $1)
+		  AND ($2::text IS NULL OR e.resource_id::text = $2)
+		  AND ($3::text IS NULL OR e.action LIKE $3)
+		ORDER BY e.created_at DESC LIMIT $4`, before, device, action, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not query audit events")
 		return
@@ -979,12 +1122,18 @@ func frontendHandler() http.Handler {
 	return http.FileServer(http.FS(sub))
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+func securityHeaders(next http.Handler) http.Handler { return securityHeadersWith(next, false) }
+
+// securityHeadersWith adds HSTS when the deployment serves cookies as Secure (HTTPS).
+func securityHeadersWith(next http.Handler, hsts bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hsts {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}

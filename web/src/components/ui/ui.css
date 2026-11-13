@@ -331,3 +331,8 @@
 .wifi-secret-once{display:grid;gap:8px;margin:12px 0;padding:14px 16px;border:1px solid var(--warn-line,var(--line));border-radius:12px;background:var(--warn-soft)}
 .wifi-secret-once b{color:var(--warn-ink);font-size:var(--fs-small)}
 .wifi-secret-once code{font-size:16px;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere;color:var(--text)}
+
+.ui-skeleton{display:grid;gap:8px}
+.ui-skeleton-bar{display:block;height:1rem;border-radius:8px;background:var(--surface-2);animation:ui-pulse 1.2s ease-in-out infinite}
+@keyframes ui-pulse{50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}
