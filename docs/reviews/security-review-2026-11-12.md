@@ -172,3 +172,10 @@ Severity: **High** = fix before wider use. **Medium** = fix soon. **Low** = fix 
 5. S5, S9, S14 as one auth-hardening PR.
 6. S6 before the image goes public.
 7. The rest when nearby. C3 before Pillar 11 adds apply paths.
+
+## Fix status (2026-11-13)
+
+Fixed in PRs #445 (S1), #446 (S3, S10), #447 (S2), #448 (S5, S9, S14), #449 (S4, C2 number check), #450 (S6), #451 (S8, S13), #452 (S11 part, S12 part), #455 (S7, C1, C4).
+Not done: C2 status-list DB test, C3 structure, S11 RSA/ECDSA host keys and backup flag, S12 key cleanup after a failed bootstrap, S13 rotation procedure, audit retention, password re-check on enroll and reboot (S2 list).
+Deviations: S4 re-runs every file once on an existing database before recording; S12 uses an advisory lock, not a unique index (production may hold duplicates).
+New setting: `OPENMANAGE_TRUSTED_PROXY` ([docs/https.md](../https.md)).
