@@ -17,15 +17,14 @@ Only these pairs exist (installed -> replacement). Anything else is refused.
 
 Already-full builds are reported as nothing to do. Zero or several wpad packages installed is refused.
 
-## opkg only (OpenWrt 24.10); apk is refused
+## opkg and apk
 
-Devices that use apk (OpenWrt 25.12 and later) are refused at the first check. Checked against apk-tools 3.0.5 (the version OpenWrt 25.12 builds) and OpenWrt's package rules:
+opkg (OpenWrt 24.10) is hardware-validated. apk (25.12 and later, apk-tools 3.0.5) is built but **not yet validated on hardware** (plan.md Section 4); the AX23 already runs a full `wpad-openssl`, so it cannot exercise the swap without first being put on a basic build. Differences:
 
-- OpenWrt does not sign packages one by one (only the index), so `apk add` refuses a local `.apk` as untrusted unless `--allow-untrusted` is given.
-- `apk add` of a local file puts it in `/etc/apk/world` pinned by checksum, and `apk fetch --recursive` returns the whole dependency closure (libc included), so every one of those would be pinned.
-- `apk del` of the basic build also removes dependencies only it needed (for example `hostapd-common`), which the offline rollback set would not contain.
-
-Supporting apk needs a different swap design (for example one `apk add` transaction that replaces the world entry, served from a local cache that apk verifies against the signed index). That is an open decision.
+- Staging: `apk fetch --recursive` for the full build, then files for packages the device already has at that version are deleted (using `/lib/apk/db/installed`); the old build is fetched alone at its installed version. Files are named `<name>_<version>.apk`. `apk fetch` checks each package against the signed index.
+- Swap: one `apk add --no-network --allow-untrusted <staged files> '!<old>'` transaction, so nothing the new build needs (`hostapd-common`) is removed on the way. `--allow-untrusted` is needed because OpenWrt signs the index, not each package; the staged files are checked against hashes recorded at staging before the script runs.
+- apk pins a local file in `/etc/apk/world` by checksum (`name><hash`), which would block later upgrades, so the script rewrites those entries to the bare name and deletes the leftover `!name` line.
+- Rollback is the same transaction in reverse from the staged old build.
 
 ## Flow
 
