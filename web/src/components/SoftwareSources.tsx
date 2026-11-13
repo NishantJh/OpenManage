@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import type { Device, PackageInstall, PackageReinstall, PackageReinstallBatch, PackageSource, PackageUpdateCheck, Role } from "../types";
-import { RefreshButton, useAutoClear } from "./ui";
+import { RefreshButton, useAutoClear, useConfirm } from "./ui";
 
 const kib=(b:number)=>b<1024*1024?(b/1024).toFixed(1)+" KiB":(b/1024/1024).toFixed(1)+" MiB";
 const msg=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
@@ -16,6 +16,7 @@ const msg=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
 export default function SoftwareSources({devices,role}:{devices:Device[];role:Role}){
  const admin=role==="admin",canRead=admin||role==="operator",enrolled=devices.filter(d=>d.status!=="unknown");
  const [sources,setSources]=useState<PackageSource[]>([]),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const {confirm:ask,dialog}=useConfirm();
  const [link,setLink]=useState(""),[review,setReview]=useState<PackageSource|null>(null),[typedHash,setTypedHash]=useState("");
  const [updates,setUpdates]=useState<Record<number,PackageUpdateCheck>>({});
  const [deviceId,setDeviceId]=useState(""),[installs,setInstalls]=useState<PackageInstall[]>([]),[reinstalls,setReinstalls]=useState<PackageReinstall[]>([]),[batches,setBatches]=useState<PackageReinstallBatch[]>([]),[all,setAll]=useState(false);
@@ -34,7 +35,7 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
  const upload=()=>{const f=file.current?.files?.[0];if(!f)return;const form=new FormData();form.append("file",f);void run(async()=>{await register(fetchUpload(form));if(file.current)file.current.value=""},"Could not register the package")};
  const addLink=(url:string)=>void run(async()=>{await register(apiFetch("/api/package-sources","POST",{url}));setLink("")},"Could not register the package");
  const confirm=()=>review&&void run(async()=>{const pw=await askAdminPassword("Confirming a package lets it run as root on devices.");if(!pw)return;await apiJSON("/api/package-sources/"+review.id+"/confirm","POST",{sha256:typedHash.trim(),admin_password:pw},"Could not confirm the package");setNotice(review.name+" "+review.version+" is confirmed and can be installed.");setReview(null);await loadSources()},"Could not confirm the package");
- const remove=(s:PackageSource)=>{if(!window.confirm("Delete "+s.name+" "+s.version+" from the registered sources? Packages already on devices stay installed."))return;void run(async()=>{await apiJSON("/api/package-sources/"+s.id,"DELETE",undefined,"Could not delete the package source");if(review?.id===s.id)setReview(null);await loadSources()},"Could not delete the package source")};
+ const remove=async(s:PackageSource)=>{if(!await ask({title:"Delete package source?",body:"Delete "+s.name+" "+s.version+" from the registered sources? Packages already on devices stay installed.",confirmLabel:"Delete source",danger:true}))return;void run(async()=>{await apiJSON("/api/package-sources/"+s.id,"DELETE",undefined,"Could not delete the package source");if(review?.id===s.id)setReview(null);await loadSources()},"Could not delete the package source")};
  const check=(s:PackageSource)=>void run(async()=>{const c=await apiJSON<PackageUpdateCheck>("/api/package-sources/"+s.id+"/check-update","POST",undefined,"Could not check for an update");setUpdates(u=>({...u,[s.id]:c}))},"Could not check for an update");
  const install=()=>pick&&device&&void run(async()=>{const pw=await askAdminPassword("Installing "+pick.name+" runs it as root on "+device.name+".");if(!pw)return;await apiJSON("/api/devices/"+device.id+"/package-installs","POST",{source_id:pick.id,confirm_name:typedName,acknowledge_scripts:scriptsOk||pick.info.scripts.length===0,admin_password:pw},"Could not start the install");setPick(null);setTypedName("");setScriptsOk(false);await loadDevice()},"Could not start the install");
  if(!canRead)return null;
@@ -76,7 +77,9 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
  {reinstalls.length>0&&<div className="table-card"><div className="table-meta"><span>● &nbsp; Needs reinstalling &nbsp; <b>{reinstalls.length}</b></span><span>nothing is reinstalled automatically</span></div>{admin&&fitting.length>1&&!all&&<div className="upgrade-body"><button className="primary" disabled={busy||running} onClick={()=>{setAll(true);setPick(null);setTypedName("");setScriptsOk(false)}}>Reinstall all ({fitting.length})…</button></div>}<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>CONFIRMED SOURCE</th><th></th></tr></thead><tbody>{reinstalls.map(r=>{const src=confirmed.find(s=>s.id===r.source_id);return <tr key={r.name}><td>{r.name}</td><td>{src?<>{src.name} <code>{src.version}</code></>:<small>{r.reason||"No confirmed source fits this device."}</small>}</td><td>{admin&&src&&<button className="secondary" disabled={busy||running} onClick={()=>{setPick(src);setTypedName("");setScriptsOk(false)}}>Install…</button>}</td></tr>})}</tbody></table></div></div>}
  <div className="table-card"><div className="table-meta"><span>● &nbsp; Installs on {device?.name??"this device"} &nbsp; <b>{installs.length}</b></span></div>
   {installs.length===0?<p className="empty-line">No packages installed from a source yet.</p>:<div className="upgrade-body">{installs.map(i=><div key={i.id}><p><b>{i.name} {i.version}</b> · <span className={"job-"+i.status}>{i.status==="running"?(i.step||"working").toUpperCase():i.status.toUpperCase()}</span> · {new Date(i.created_at).toLocaleString()}{i.detail&&" · "+i.detail}</p>{i.status!=="running"&&i.checks.length>0&&<ul className="check-list">{i.checks.map(c=><li key={c.name}><span className={"drift-tag check-"+c.status}>{c.status.toUpperCase()}</span> <b>{c.name}</b> {c.detail}</li>)}</ul>}</div>)}</div>}
- </div></div>;
+ </div>
+ {dialog}
+ </div>;
 }
 
 function fetchUpload(form:FormData){return fetch("/api/package-sources",{method:"POST",headers:{"X-CSRF-Token":csrfToken()},body:form})}

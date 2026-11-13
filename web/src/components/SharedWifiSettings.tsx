@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LockKeyhole, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedWifiDriftItem, SharedWifiProfile, SharedWifiRun } from "../types";
-import { Card } from "./ui";
+import { Card, useConfirm } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 const statusText:Record<string,string>={previewing:"Reading devices",previewed:"Previewed",applying:"Applying",applied:"Done",partial:"Stopped part way",failed:"Failed",expired:"Expired",ready:"Will change",skipped:"Skipped",not_attempted:"Not changed",in_sync:"In sync",drifted:"Differs",no_snapshot:"No snapshot"};
@@ -11,6 +11,7 @@ export default function SharedWifiSettings({devices,onChanged}:{devices:Device[]
  const [profiles,setProfiles]=useState<SharedWifiProfile[]>([]),[runs,setRuns]=useState<SharedWifiRun[]>([]),[drift,setDrift]=useState<SharedWifiDriftItem[]>([]);
  const [ssid,setSsid]=useState(""),[band,setBand]=useState("5g"),[encryption,setEncryption]=useState("psk2"),[passphrase,setPassphrase]=useState(""),[scope,setScope]=useState("all");
  const [preview,setPreview]=useState<SharedWifiRun|null>(null),[ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const {confirm,dialog}=useConfirm();
  const load=useCallback(async()=>{
   try{
    const [p,rs,d]=await Promise.all([
@@ -66,7 +67,7 @@ const refreshRuns=useCallback(async()=>{
    <button className="secondary" onClick={()=>void save()} disabled={busy||ssid===""||(needsPassphrase&&passphrase.length<8)}>Save network</button>
   </div>
   <small><LockKeyhole size={12}/> 8 to 63 printable characters. The passphrase is never shown again; change it on the all-devices entry. A router- or device-scoped entry can reuse the saved passphrase.</small>
-  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={()=>{if(window.confirm("Remove "+p.ssid+" ("+bandLabel[p.band]+") for "+scopeName(p)+"? The saved passphrase is erased and cannot be recovered."))void remove(p)}}>Remove</button></li>)}</ul>}
+  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove shared network?",body:"Remove "+p.ssid+" ("+bandLabel[p.band]+") for "+scopeName(p)+"? The saved passphrase is erased and cannot be recovered.",confirmLabel:"Remove network",danger:true}))void remove(p)}}>Remove</button></li>)}</ul>}
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.status==="previewed"?"Preview":statusText[preview.status]??preview.status}</b></div>
    {preview.warnings.map(w=><div className="notice" key={w}>{w}</div>)}
@@ -78,5 +79,6 @@ const refreshRuns=useCallback(async()=>{
    {drift.map(d=><tr key={d.key+d.device_id}><td>{d.device_name}</td><td>{d.ssid} ({bandLabel[d.band]})</td><td>{statusText[d.status]??d.status}{d.reason?" — "+d.reason:""}</td><td>{d.status==="drifted"&&<button className="secondary" title="This preview covers every device carrying the network" onClick={()=>void doPreview(d.key)}>Preview correction</button>}</td></tr>)}
   </tbody></table></div></details>}
   {runs.length>0&&<details className="ui-check-list"><summary>History</summary><ul>{runs.slice(0,10).map(r=><li key={r.id}>#{r.id} · {statusText[r.status]??r.status} · {new Date(r.created_at).toLocaleString()}{r.detail?" — "+r.detail:""}</li>)}</ul></details>}
+  {dialog}
  </Card>;
 }

@@ -5,7 +5,7 @@ import { apiFetch, apiJSON } from "../api";
 import type { Device, NetworkUser, RadiusStatus } from "../types";
 import PasswordModal from "./PasswordModal";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
-import { RefreshButton, useAutoClear } from "./ui";
+import { RefreshButton, useAutoClear, useConfirm } from "./ui";
 
 // Administrator-only. Wi-Fi users are checked by the built-in RADIUS listener and
 // cannot sign in to OpenManage. AP secrets are shown once, when created or rotated.
@@ -13,13 +13,14 @@ export default function WifiSection({devices,onChanged}:{devices:Device[];onChan
  const [users,setUsers]=useState<NetworkUser[]>([]),[status,setStatus]=useState<RadiusStatus|null>(null),[loading,setLoading]=useState(true),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null),[busyId,setBusyId]=useState("");
  const [showAdd,setShowAdd]=useState(false),[form,setForm]=useState({username:"",password:""}),[saving,setSaving]=useState(false),[resetTarget,setResetTarget]=useState<NetworkUser|null>(null),[shownSecret,setShownSecret]=useState<{device:string;address:string;secret:string}|null>(null),[copied,setCopied]=useState(false),[profileSSID,setProfileSSID]=useState(""),[profileUser,setProfileUser]=useState(""),[adv,setAdv]=useState<boolean|null>(null);
  useAutoClear(message?.tone==="notice",()=>setMessage(null));
+ const {confirm,dialog}=useConfirm();
  async function load(){setLoading(true);try{const [u,s]=await Promise.all([apiFetch("/api/network-users"),apiFetch("/api/radius")]);if(!u.ok||!s.ok)throw Error();setUsers(await u.json());setStatus(await s.json())}catch{setMessage({tone:"error",text:"Could not load Wi-Fi sign-in settings."})}finally{setLoading(false)}}
  useEffect(()=>{void load()},[]);
  function fail(e:unknown,fallback:string){setMessage({tone:"error",text:e instanceof Error?e.message:fallback})}
  async function toggle(u:NetworkUser){setBusyId(u.id);setMessage(null);try{const data=await apiJSON<NetworkUser>("/api/network-users/"+u.id,"PATCH",{disabled:!u.disabled},"Could not update "+u.username);setUsers(prev=>prev.map(x=>x.id===u.id?data:x));setMessage({tone:"notice",text:u.username+(u.disabled?" can join Wi-Fi again.":" can no longer join Wi-Fi.")});onChanged()}catch(e){fail(e,"Could not update "+u.username)}finally{setBusyId("")}}
  async function add(e:FormEvent){e.preventDefault();setSaving(true);setMessage(null);try{const data=await apiJSON<NetworkUser>("/api/network-users","POST",form,"Could not add Wi-Fi user");setUsers(prev=>[...prev,data].sort((a,b)=>a.username.localeCompare(b.username)));setShowAdd(false);setForm({username:"",password:""});setMessage({tone:"notice",text:"Wi-Fi user "+data.username+" added."});onChanged()}catch(e){fail(e,"Could not add Wi-Fi user")}finally{setSaving(false);setForm(prev=>({...prev,password:""}))}}
- async function rotate(d:Device,existing:boolean){if(existing&&!window.confirm("Replace the RADIUS secret for "+d.name+"? The AP stops authenticating Wi-Fi users until you enter the new secret on it."))return;setBusyId(d.id);setMessage(null);setCopied(false);try{const data=await apiJSON<{secret:string}>("/api/devices/"+d.id+"/radius-secret","POST",undefined,"Could not create the RADIUS secret");setShownSecret({device:d.name,address:d.address,secret:data.secret});void load();onChanged()}catch(e){fail(e,"Could not create the RADIUS secret")}finally{setBusyId("")}}
- async function remove(d:Device){if(!window.confirm("Remove the RADIUS secret for "+d.name+"? OpenManage will stop answering this AP."))return;setBusyId(d.id);setMessage(null);try{await apiJSON("/api/devices/"+d.id+"/radius-secret","DELETE",undefined,"Could not remove the RADIUS secret");setMessage({tone:"notice",text:"RADIUS secret removed for "+d.name+"."});void load();onChanged()}catch(e){fail(e,"Could not remove the RADIUS secret")}finally{setBusyId("")}}
+ async function rotate(d:Device,existing:boolean){if(existing&&!await confirm({title:"Replace RADIUS secret?",body:"Replace the RADIUS secret for "+d.name+"? The AP stops authenticating Wi-Fi users until you enter the new secret on it.",confirmLabel:"Replace secret",danger:true}))return;setBusyId(d.id);setMessage(null);setCopied(false);try{const data=await apiJSON<{secret:string}>("/api/devices/"+d.id+"/radius-secret","POST",undefined,"Could not create the RADIUS secret");setShownSecret({device:d.name,address:d.address,secret:data.secret});void load();onChanged()}catch(e){fail(e,"Could not create the RADIUS secret")}finally{setBusyId("")}}
+ async function remove(d:Device){if(!await confirm({title:"Remove RADIUS secret?",body:"Remove the RADIUS secret for "+d.name+"? OpenManage will stop answering this AP.",confirmLabel:"Remove secret",danger:true}))return;setBusyId(d.id);setMessage(null);try{await apiJSON("/api/devices/"+d.id+"/radius-secret","DELETE",undefined,"Could not remove the RADIUS secret");setMessage({tone:"notice",text:"RADIUS secret removed for "+d.name+"."});void load();onChanged()}catch(e){fail(e,"Could not remove the RADIUS secret")}finally{setBusyId("")}}
  async function copy(){if(!shownSecret)return;try{await navigator.clipboard.writeText(shownSecret.secret);setCopied(true)}catch{setCopied(false)}}
  // A picked user who has since been disabled falls back to "Ask on the device".
  const pickedUser=users.some(u=>u.username===profileUser&&!u.disabled)?profileUser:"";
@@ -44,5 +45,6 @@ export default function WifiSection({devices,onChanged}:{devices:Device[];onChan
  {shownSecret&&<div className="overlay"><div className="modal" style={wideModal}><div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>RADIUS secret for {shownSecret.device}</h2><p>Set up RADIUS on the AP with the steps below.</p></div></div>
  <RadiusSetupSteps deviceName={shownSecret.device} deviceAddress={shownSecret.address} secret={shownSecret.secret}/>
  <div className="modal-actions"><button type="button" className="secondary" onClick={()=>void copy()}><Copy size={15}/> {copied?"Copied":"Copy secret"}</button><button type="button" className="primary" onClick={()=>{setShownSecret(null);setCopied(false)}}>I have saved it</button></div></div></div>}
+ {dialog}
  </div>;
 }

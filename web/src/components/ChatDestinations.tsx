@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Plus, Trash2, AlertTriangle, Bell, Bot, MessageCircle, Send, UserPlus } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
+import { useConfirm } from "./ui";
 
 type Kind="telegram"|"discord"|"ntfy"|"gotify";
 const KIND_NAME:Record<Kind,string>={telegram:"Telegram",discord:"Discord",ntfy:"ntfy",gotify:"Gotify"};
@@ -43,6 +44,7 @@ function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
  const [items,setItems]=useState<BotChatRole[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState("");
  const [chatID,setChatID]=useState(""),[name,setName]=useState(""),[role,setRole]=useState<"qr_only"|"qr_and_create">("qr_and_create");
  const [found,setFound]=useState<FoundChat[]|null>(null),[findMsg,setFindMsg]=useState("");
+ const {confirm,dialog}=useConfirm();
  async function load(){setLoading(true);setError("");try{setItems(await apiJSON<BotChatRole[]>("/api/bot-chats/"+dest.id,"GET",undefined,"Could not load the allowed chats"))}catch(e){setError(e instanceof Error?e.message:"Could not load the allowed chats")}finally{setLoading(false)}}
  useEffect(()=>{void load()},[dest.id]);
  async function add(e:FormEvent){
@@ -52,7 +54,7 @@ function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
   finally{setBusy("")}
  }
  async function remove(r:BotChatRole){
-  if(!window.confirm("Remove \""+r.label+"\" from the allowlist? It will stop getting replies."))return;
+  if(!await confirm({title:"Remove allowed chat?",body:"Remove \""+r.label+"\" from the allowlist? It will stop getting replies.",confirmLabel:"Remove chat",danger:true}))return;
   setBusy(r.id);setError("");
   try{const res=await apiFetch("/api/bot-chats/"+dest.id+"/"+r.id,"DELETE");if(!res.ok){let m="Could not remove the chat";try{m=(await res.json()).error||m}catch{/* keep default */}throw Error(m)}onChanged();await load()}
   catch(err){setError(err instanceof Error?err.message:"Could not remove the chat")}
@@ -82,6 +84,7 @@ function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
    {findMsg&&<div className="error">{findMsg}</div>}
    {found&&<div className="chat-found" role="group" aria-label="Chats found">{found.map(c=><button type="button" key={c.chat_id} className="secondary" onClick={()=>{setChatID(c.chat_id);setFound(null)}}>{c.title||"(no name)"} · {c.type}</button>)}</div>}
   </form>
+  {dialog}
  </div>;
 }
 
@@ -93,6 +96,7 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
  const empty={kind:"telegram" as Kind,label:"",bot_token:"",chat_id:"",webhook_url:"",token:""};
  const [form,setForm]=useState(empty);
  const [found,setFound]=useState<FoundChat[]|null>(null),[findMsg,setFindMsg]=useState("");
+ const {confirm,dialog}=useConfirm();
  async function load(){setLoading(true);setError("");try{setItems(await apiJSON<ChatDestination[]>("/api/chat-destinations","GET",undefined,"Could not load chat destinations"))}catch(e){setError(e instanceof Error?e.message:"Could not load chat destinations")}finally{setLoading(false)}}
  const [mon,setMon]=useState<MonitoringSettings|null>(null),[alertMsg,setAlertMsg]=useState("");
  async function loadMon(){try{setMon(await apiJSON<MonitoringSettings>("/api/monitoring/settings","GET",undefined,"Could not load monitoring settings"))}catch{setMon(null)}}
@@ -127,14 +131,14 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
  async function toggleKeyText(d:ChatDestination){await patchDest(d,{bot_key_text:!d.bot_key_text},"Could not change the bot setting")}
  async function toggleKill(){
   if(!bot)return;
-  if(!bot.killed&&!window.confirm("Stop every bot and remove all bot-created guest keys now? People with a live temporary key will lose it."))return;
+  if(!bot.killed&&!await confirm({title:"Stop every bot?",body:"Stop every bot and remove all bot-created guest keys now? People with a live temporary key will lose it.",confirmLabel:"Stop bots and remove keys",danger:true}))return;
   setBusy("kill");setError("");
   try{await apiJSON<{killed:boolean;expired_bot_keys:number}>("/api/guest-bot","PUT",{killed:!bot.killed},"Could not change the bot setting");await loadBot();await load();onChanged()}
   catch(e){setError(e instanceof Error?e.message:"Could not change the bot setting")}
   finally{setBusy("")}
  }
  async function remove(d:ChatDestination){
-  if(!window.confirm("Delete the chat destination \""+d.label+"\"? Its saved token or webhook is erased."))return;
+  if(!await confirm({title:"Delete chat destination?",body:"Delete the chat destination \""+d.label+"\"? Its saved token or webhook is erased.",confirmLabel:"Delete destination",danger:true}))return;
   setBusy(d.id);setError("");
   try{const r=await apiFetch("/api/chat-destinations/"+d.id,"DELETE");if(!r.ok){let m="Could not delete the chat destination";try{m=(await r.json()).error||m}catch{/* keep default */}throw Error(m)}onChanged();await load()}
   catch(e){setError(e instanceof Error?e.message:"Could not delete the chat destination")}
@@ -174,5 +178,6 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
    {(form.kind==="telegram"||form.kind==="discord")&&<div className="notice"><AlertTriangle size={14}/> Anyone who can read the chat will see every Wi-Fi QR sent to it.</div>}
    <div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowAdd(false)}>Cancel</button><button className="primary" disabled={busy==="add"}>{busy==="add"?"Saving…":<><Plus size={15}/> Add destination</>}</button></div>
   </form></div>}
+  {dialog}
  </div>;
 }
