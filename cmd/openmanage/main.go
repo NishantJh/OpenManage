@@ -150,19 +150,81 @@ type auditEvent struct {
 	CreatedAt    time.Time       `json:"created_at"`
 }
 
-// applyMigrations runs every embedded migration in name order.
+// migrationLockKey is the advisory lock that serialises migrations between app instances.
+const migrationLockKey int64 = 0x4f4d4d4947 // "OMMIG"
+
+// applyMigrations applies each embedded migration once, in name order, and records it in
+// schema_migrations. A database that predates the table (every file has been re-run on
+// every start until now) gets one more full run, which is safe because those files are
+// re-runnable, and is then recorded. Startup fails if the database lists a migration this
+// binary does not have (an older app against a newer schema).
 func applyMigrations(ctx context.Context, db *pgxpool.Pool) error {
-	migrations, err := fs.Glob(migrationFS, "migrations/*.sql")
+	files, err := fs.Glob(migrationFS, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
-	sort.Strings(migrations)
-	for _, name := range migrations {
-		sql, err := migrationFS.ReadFile(name)
+	sort.Strings(files)
+	conn, err := db.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+		return fmt.Errorf("migration lock: %w", err)
+	}
+	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey) }()
+	if _, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
+		return fmt.Errorf("migration table: %w", err)
+	}
+	rows, err := conn.Query(ctx, "SELECT name FROM schema_migrations")
+	if err != nil {
+		return err
+	}
+	applied := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err = rows.Scan(&n); err != nil {
+			rows.Close()
+			return err
+		}
+		applied[n] = true
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, f := range files {
+		known[strings.TrimPrefix(f, "migrations/")] = true
+	}
+	for n := range applied {
+		if !known[n] {
+			return fmt.Errorf("the database was migrated by a newer OpenManage (%s is unknown to this version); start the newer image or restore a database backup", n)
+		}
+	}
+	for _, f := range files {
+		name := strings.TrimPrefix(f, "migrations/")
+		if applied[name] {
+			continue
+		}
+		sql, err := migrationFS.ReadFile(f)
 		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
-		if _, err = db.Exec(ctx, string(sql)); err != nil {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, string(sql)); err == nil {
+			_, err = tx.Exec(ctx, "INSERT INTO schema_migrations(name) VALUES($1)", name)
+		}
+		if err == nil {
+			err = tx.Commit(ctx)
+		} else {
+			_ = tx.Rollback(ctx)
+		}
+		if err != nil {
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
 	}
@@ -216,6 +278,7 @@ func main() {
 		log.Fatalf("admin bootstrap: %v", err)
 	}
 
+	trustedProxies = parseTrustedProxies(env("OPENMANAGE_TRUSTED_PROXY", ""))
 	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", a.health)
@@ -495,7 +558,7 @@ func main() {
 	go a.guestPassExpiryLoop(ctx)
 	go a.guestBotLoop(ctx)
 
-	handler := securityHeaders(frontendFallback(apiDeadline(a.authMiddleware(mux))))
+	handler := securityHeadersWith(frontendFallback(apiDeadline(a.authMiddleware(mux))), a.secureCookie)
 	srv := &http.Server{
 		Addr:              env("LISTEN_ADDR", ":8080"),
 		Handler:           handler,
@@ -571,10 +634,11 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		}
 		hash := tokenHash(cookie.Value)
 		var user authUser
+		var csrfHash string
 		err = a.db.QueryRow(r.Context(), `
-			SELECT u.id::text,u.username,u.role
+			SELECT u.id::text,u.username,u.role,s.csrf_hash
 			FROM sessions s JOIN users u ON u.id=s.user_id
-			WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.disabled_at IS NULL`, hash).Scan(&user.ID, &user.Username, &user.Role)
+			WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.disabled_at IS NULL`, hash).Scan(&user.ID, &user.Username, &user.Role, &csrfHash)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "session expired or invalid")
 			return
@@ -583,7 +647,8 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 			csrfCookie, cookieErr := r.Cookie("om_csrf")
 			csrfHeader := r.Header.Get("X-CSRF-Token")
 			if cookieErr != nil || csrfCookie.Value == "" || csrfHeader == "" ||
-				subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 {
+				subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 ||
+				(csrfHash != "" && subtle.ConstantTimeCompare([]byte(tokenHash(csrfHeader)), []byte(csrfHash)) != 1) {
 				writeError(w, http.StatusForbidden, "CSRF validation failed")
 				return
 			}
@@ -623,22 +688,31 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "username or password is too long")
 		return
 	}
-	clientIP := loginClientIP(r.RemoteAddr)
-	if blocked, retryAfter := loginAttempts.isBlocked(clientIP, time.Now()); blocked {
-		writeLoginRateLimited(w, retryAfter)
-		return
+	clientIP := requestClientIP(r)
+	nameKey := "user:" + strings.ToLower(in.Username)
+	for _, key := range []string{clientIP, nameKey} {
+		if blocked, retryAfter := loginAttempts.isBlocked(key, time.Now()); blocked {
+			writeLoginRateLimited(w, retryAfter)
+			return
+		}
 	}
 	var user authUser
 	var passwordHash string
 	err := a.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM users WHERE username=$1 AND disabled_at IS NULL", in.Username).
 		Scan(&user.ID, &user.Username, &user.Role, &passwordHash)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil {
+	if err != nil {
+		// Same bcrypt work for an unknown name, so the response time does not reveal it.
+		passwordHash = dummyPasswordHash()
+	}
+	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil || err != nil {
 		loginAttempts.recordFailure(clientIP, time.Now())
+		loginAttempts.recordFailure(nameKey, time.Now())
 		time.Sleep(300 * time.Millisecond)
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
 	loginAttempts.clear(clientIP)
+	loginAttempts.clear(nameKey)
 
 	sessionToken, err := randomToken(32)
 	if err != nil {
@@ -657,7 +731,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	if _, err = tx.Exec(r.Context(), "DELETE FROM sessions WHERE expires_at <= NOW()"); err == nil {
-		_, err = tx.Exec(r.Context(), "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '12 hours')", tokenHash(sessionToken), user.ID)
+		_, err = tx.Exec(r.Context(), "INSERT INTO sessions(token_hash,user_id,expires_at,csrf_hash) VALUES($1,$2,NOW()+INTERVAL '12 hours',$3)", tokenHash(sessionToken), user.ID, tokenHash(csrfToken))
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "auth.login", "session", user.ID, map[string]string{})
@@ -1022,12 +1096,18 @@ func frontendHandler() http.Handler {
 	return http.FileServer(http.FS(sub))
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+func securityHeaders(next http.Handler) http.Handler { return securityHeadersWith(next, false) }
+
+// securityHeadersWith adds HSTS when the deployment serves cookies as Secure (HTTPS).
+func securityHeadersWith(next http.Handler, hsts bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hsts {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}

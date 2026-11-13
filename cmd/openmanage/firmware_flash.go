@@ -372,6 +372,7 @@ func (a *app) loadUpgradeRecord(ctx context.Context, id int64) (upgradeRecord, e
 type flashRequest struct {
 	ConfirmName         string `json:"confirm_name"`
 	AcknowledgeWarnings bool   `json:"acknowledge_warnings"`
+	AdminPassword       string `json:"admin_password"`
 }
 
 // flashFirmwareUpgrade claims a ready job for flashing and starts it. It returns at once.
@@ -435,6 +436,9 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the flash")
+		return
+	}
+	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	var status, upgradeVersion, upgradeInventoryDigest string
@@ -549,12 +553,7 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var busy string
-	err = tx.QueryRow(r.Context(), `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN `+packageInstallRunningSQL+` THEN '`+packageInstallBusyMessage+`'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID, true)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the flash")
 		return
@@ -672,7 +671,7 @@ func (a *app) runFlash(id int64) {
 	// Recorded before the command is sent: from here on the device may have flashed, and
 	// a restarted server must verify rather than assume nothing happened.
 	sent := time.Now()
-	if _, err := a.db.Exec(ctx, `UPDATE firmware_upgrades SET flash_sent_at=$2, step='flashing' WHERE id=$1 AND status='flashing'`, id, sent); err != nil {
+	if tag, err := a.db.Exec(ctx, `UPDATE firmware_upgrades SET flash_sent_at=$2, step='flashing' WHERE id=$1 AND status='flashing'`, id, sent); err != nil || tag.RowsAffected() != 1 {
 		session.Close()
 		stopUnflashed("could not record the flash")
 		return

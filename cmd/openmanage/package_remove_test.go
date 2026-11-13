@@ -78,7 +78,7 @@ func TestRemoveDevicePackageRequest(t *testing.T) {
 	}
 	valid := packageRemovalRequest{
 		PackageName: "luci-theme-example", ConfirmPackageName: "luci-theme-example",
-		ConfirmName: "test-router", ApplyNow: true, AcknowledgeScripts: true,
+		ConfirmName: "test-router", ApplyNow: true, AcknowledgeScripts: true, AdminPassword: testAdminPassword,
 	}
 	if got := post("operator", valid).Code; got != http.StatusForbidden {
 		t.Fatalf("operator status=%d, want forbidden", got)
@@ -147,7 +147,7 @@ func TestRemoveDevicePackageRequest(t *testing.T) {
 		strings.Repeat("a", 64)).Scan(&sourceID); err != nil {
 		t.Fatal(err)
 	}
-	installBody, _ := json.Marshal(packageInstallRequest{SourceID: sourceID, ConfirmName: "test-router", AcknowledgeScripts: true})
+	installBody, _ := json.Marshal(packageInstallRequest{SourceID: sourceID, ConfirmName: "test-router", AcknowledgeScripts: true, AdminPassword: testAdminPassword})
 	installReq := httptest.NewRequest(http.MethodPost, "/x", bytes.NewReader(installBody))
 	installReq.SetPathValue("id", deviceID)
 	installReq = installReq.WithContext(context.WithValue(installReq.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))

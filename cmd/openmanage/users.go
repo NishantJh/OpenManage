@@ -80,9 +80,10 @@ func (a *app) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Username string `json:"username"`
-		Role     string `json:"role"`
-		Password string `json:"password"`
+		Username      string `json:"username"`
+		Role          string `json:"role"`
+		Password      string `json:"password"`
+		AdminPassword string `json:"admin_password"`
 	}
 	if err := decodeJSONBody(w, r, userBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid user")
@@ -106,6 +107,9 @@ func (a *app) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
+	if !a.verifyUserPassword(w, r, actor.ID, in.AdminPassword, "your password is incorrect") {
+		return
+	}
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not create user")
@@ -161,8 +165,9 @@ func (a *app) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Role     *string `json:"role"`
-		Disabled *bool   `json:"disabled"`
+		Role          *string `json:"role"`
+		Disabled      *bool   `json:"disabled"`
+		AdminPassword string  `json:"admin_password"`
 	}
 	if err := decodeJSONBody(w, r, userBodyLimit, &in); err != nil || (in.Role == nil && in.Disabled == nil) {
 		writeError(w, http.StatusBadRequest, "request must set role or disabled")
@@ -173,6 +178,10 @@ func (a *app) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
+	// A role change can grant admin, so it re-checks the password; disabling does not.
+	if in.Role != nil && !a.verifyUserPassword(w, r, actor.ID, in.AdminPassword, "your password is incorrect") {
+		return
+	}
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not update user")
@@ -240,7 +249,8 @@ func (a *app) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Password string `json:"password"`
+		Password      string `json:"password"`
+		AdminPassword string `json:"admin_password"`
 	}
 	if err := decodeJSONBody(w, r, userBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid password request")
@@ -251,6 +261,9 @@ func (a *app) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
+	if !a.verifyUserPassword(w, r, actor.ID, in.AdminPassword, "your password is incorrect") {
+		return
+	}
 	if err := a.setPassword(r.Context(), actor.ID, id, in.Password, "", "user.password_reset"); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "user not found")
@@ -328,7 +341,7 @@ func (a *app) setPassword(ctx context.Context, actorID, userID, password, keepSe
 // limit, so these endpoints cannot be used to guess a password from a stolen session.
 // It writes the error response itself and returns false when the check fails.
 func (a *app) verifyUserPassword(w http.ResponseWriter, r *http.Request, userID, password, wrongMessage string) bool {
-	clientIP := loginClientIP(r.RemoteAddr)
+	clientIP := requestClientIP(r)
 	if blocked, retryAfter := loginAttempts.isBlocked(clientIP, time.Now()); blocked {
 		writeLoginRateLimited(w, retryAfter)
 		return false

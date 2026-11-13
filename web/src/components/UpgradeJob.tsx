@@ -1,3 +1,4 @@
+import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
@@ -45,7 +46,7 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,device
     <p>A backup was taken and is kept until you acknowledge the result.{job.expires_at&&" The staged image expires at "+new Date(job.expires_at).toLocaleTimeString()+"."}</p>
     {job.plan&&job.plan.packages.length>0&&<details className="plan-details"><summary>Final package list ({job.plan.packages.length})</summary><p><code>{job.plan.packages.join(" ")}</code></p></details>}
     {jobWarnings.length>0&&<div className="warning plan-warnings">{jobWarnings.map(w=><label key={w} className="check-row"><input type="checkbox" checked={seen.includes(w)} onChange={e=>setSeen(s=>e.target.checked?[...s,w]:s.filter(x=>x!==w))}/> {w}</label>)}</div>}
-    {canFlash?<div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/><button className="primary danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen},"Could not start the update")}><Rocket size={15}/> Update {deviceName}</button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
+    {canFlash?<div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/><button className="primary danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void askAdminPassword("Updating "+deviceName+" restarts it.").then(pw=>{if(pw)return call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen,admin_password:pw},"Could not start the update")})}><Rocket size={15}/> Update {deviceName}</button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
     {role==="admin"&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel update</button></div>}
    </>}
    {job.status==="stopped"&&<p>{job.detail||"Stopped."} Nothing was installed.</p>}

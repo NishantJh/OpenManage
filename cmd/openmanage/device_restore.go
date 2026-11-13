@@ -310,36 +310,12 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = tx.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
 	}
-	var changing bool
+	var busy string
 	if err == nil {
-		err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, deviceID).Scan(&changing)
+		busy, err = deviceBusy(r.Context(), tx, deviceID, false)
 	}
-	if err == nil && changing {
-		writeError(w, http.StatusConflict, "a configuration change is being applied to this device; wait for it to finish")
-		return
-	}
-	var installing bool
-	if err == nil {
-		err = tx.QueryRow(r.Context(), `SELECT `+packageInstallRunningSQL, deviceID).Scan(&installing)
-	}
-	if err == nil && installing {
-		writeError(w, http.StatusConflict, packageInstallBusyMessage)
-		return
-	}
-	var upgrading bool
-	if err == nil {
-		err = tx.QueryRow(r.Context(), openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		writeError(w, http.StatusConflict, openUpgradeMessage)
-		return
-	}
-	var wifiBusy bool
-	if err == nil {
-		err = tx.QueryRow(r.Context(), wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
-	}
-	if err == nil && wifiBusy {
-		writeError(w, http.StatusConflict, wifiChangeBusyMessage)
+	if err == nil && busy != "" {
+		writeError(w, http.StatusConflict, busy)
 		return
 	}
 	if err == nil {

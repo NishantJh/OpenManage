@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"golang.org/x/crypto/bcrypt"
 	"net"
 	"os"
 	"strings"
@@ -177,13 +178,21 @@ func newEnrollmentTestDB(t *testing.T) *pgxpool.Pool {
 	return db
 }
 
+// testAdminPassword is the password of the user seedDeviceAndUser creates, for endpoints
+// that re-check it.
+const testAdminPassword = "test-admin-password"
+
 func seedDeviceAndUser(t *testing.T, db *pgxpool.Pool) (deviceID, userID string) {
 	t.Helper()
 	ctx := context.Background()
 	if err := db.QueryRow(ctx, "INSERT INTO devices(name,address) VALUES('test-router','192.168.1.1') RETURNING id").Scan(&deviceID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRow(ctx, "INSERT INTO users(username,password_hash,role) VALUES('admin','not-a-real-hash','admin') RETURNING id").Scan(&userID); err != nil {
+	hash, err := bcrypt.GenerateFromPassword([]byte(testAdminPassword), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, "INSERT INTO users(username,password_hash,role) VALUES('admin',$1,'admin') RETURNING id", string(hash)).Scan(&userID); err != nil {
 		t.Fatal(err)
 	}
 	return deviceID, userID

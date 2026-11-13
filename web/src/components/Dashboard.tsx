@@ -37,6 +37,7 @@ import NetworkPathTest from "./NetworkPathTest";
 import Home from "./Home";
 import FloorPlan from "./FloorPlan";
 import PasswordModal from "./PasswordModal";
+import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import DeviceSettings from "./DeviceSettings";
 import AppSettings from "./AppSettings";
 import GlobalSearch from "./GlobalSearch";
@@ -141,6 +142,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {enrollingDevice&&<EnrollModal enrollingDevice={enrollingDevice} enrollForm={enrollForm} setEnrollForm={setEnrollForm} enrollError={enrollError} enrollSaving={enrollSaving} enroll={enroll} closeEnrollment={closeEnrollment}/>}
  {configDevice&&<ConfigModal device={configDevice} onClose={()=>setConfigDevice(null)} onChanged={()=>{void load(true);void loadAudit()}}/>}
  {backupAsk&&<Modal title="Delete backups too?" subtitle={backupAsk.d.name} onClose={()=>setBackupAsk(null)}><p>{backupAsk.msg}.</p><div className="tools"><Button variant="danger" onClick={()=>void remove(backupAsk.d,true)}>Delete device and backups</Button><Button variant="ghost" onClick={()=>setBackupAsk(null)}>Cancel</Button></div></Modal>}
+ <AdminPasswordPrompt/>
  {changingPassword&&<PasswordModal target={null} onClose={()=>setChangingPassword(false)} onDone={text=>{setChangingPassword(false);setNotice(text);if(role==="admin")void loadAudit()}}/>}
  {showWizard&&<AddApWizard existing={wizardDevice} onClose={()=>setShowWizard(false)} onAdvanced={()=>{setShowWizard(false);if(wizardDevice)openEnrollment(wizardDevice);else setShowAdd(true)}} onAdded={d=>{setShowWizard(false);setDevices(prev=>prev.some(x=>x.id===d.id)?prev.map(x=>x.id===d.id?d:x):[d,...prev]);void loadAudit();void runHealthCheck(d);setNotice((wizardDevice?"Set up ":"Added ")+d.name+". Key installed and connection verified.")}}/>}
  {radiusShown&&<div className="overlay"><div className="modal" style={wideModal}><div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>RADIUS secret for {radiusShown.device.name}</h2><p>Set up RADIUS on the device with the steps below.</p></div></div><RadiusSetupSteps deviceName={radiusShown.device.name} deviceAddress={radiusShown.device.address} secret={radiusShown.secret}/><div className="modal-actions"><button type="button" className="primary" onClick={()=>setRadiusShown(null)}>I have saved it</button></div></div></div>}
