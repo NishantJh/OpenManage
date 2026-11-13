@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
-import { Card, Checkbox, Select } from "./ui";
+import { Card, Checkbox, Select }, shortTime } } from "./ui";
 
 const runStatus:Record<string,string>={applying:"Copying",applied:"Copied",partial:"Partly copied",failed:"Failed",pending:"Waiting",not_attempted:"Not tried",unchanged:"Already matched",skipped:"Skipped"};
 
@@ -75,7 +75,7 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
   </div>}
   {runs.length>0&&<details className="ui-check-list"><summary>Copy history</summary>
    <ul>{runs.slice(0,5).map(r=><li key={r.id}>
-    #{r.id} · {runStatus[r.status]??r.status} · {new Date(r.created_at).toLocaleString()}{r.detail?" — "+r.detail:""}
+    #{r.id} · {runStatus[r.status]??r.status} · {shortTime(r.created_at)}{r.detail?" — "+r.detail:""}
     {r.plan?.results&&r.plan.results.length>0&&<ul>{r.plan.results.map(x=><li key={x.key}>{x.key}: {runStatus[x.status]??x.status}{x.detail?" — "+x.detail:""}</li>)}</ul>}
     {r.backup_id&&<small> Pre-apply backup {r.backup_id.slice(0,8)} is {r.backup_released_at?"released":"pinned"} in Backups.</small>}
     {r.backup_id&&!r.backup_released_at&&(r.status==="failed"||r.status==="partial")&&<> <button onClick={()=>void releaseBackup(r.id)}>I have seen this, release the backup</button></>}

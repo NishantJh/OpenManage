@@ -1,10 +1,11 @@
+import { shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Checkbox } from "./ui";
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, Wrench, Ruler, XCircle } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AdvisorRadioPlan, AdvisorReport, AdvisorSuggestion, RoamingReport, RoamingRun, Role } from "../types";
 
-const when=(s:string)=>new Date(s).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const when=(s:string)=>shortTime(s);
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 const busyRun=(r:RoamingRun)=>r.status==="previewing"||r.status==="preparing"||r.status==="applying";
 const finalRun=(r:RoamingRun)=>!busyRun(r);
@@ -24,7 +25,7 @@ export default function WifiAdvisor({role}:{role:Role}){
  const [ack,setAck]=useState(false),[results,setResults]=useState<ApplyResult[]>([]),[stopReason,setStopReason]=useState("");
  async function load(){
   setLoading(true);setError("");
-  try{setReport(await apiJSON<AdvisorReport>("/api/wifi/advisor","GET",undefined,"Could not load roaming suggestions"));setUpdated(new Date().toLocaleTimeString())}
+  try{setReport(await apiJSON<AdvisorReport>("/api/wifi/advisor","GET",undefined,"Could not load roaming suggestions"));setUpdated(shortTime(new Date().toISOString()))}
   catch(e){setError(e instanceof Error?e.message:"Could not load roaming suggestions")}
   finally{setLoading(false)}
  }

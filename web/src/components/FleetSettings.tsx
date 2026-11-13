@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -128,7 +129,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   {runs.some(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status))&&<div className="roaming-network">
    <b>History</b>
    {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
-    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
+    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{shortTime(r.finished_at??r.started_at??r.created_at)}</small></div>
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
     <details open={r.status==="applying"}><summary>Devices</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>

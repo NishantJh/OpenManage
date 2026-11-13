@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Send } from "lucide-react";
@@ -5,7 +6,7 @@ import { apiJSON } from "../api";
 import type { HomeAssistantSettings as Settings } from "../types";
 import { Checkbox, Field, TextInput } from "./ui";
 
-const when=(s:string|null)=>s?new Date(s).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"never";
+const when=(s:string|null)=>s?shortTime(s):"never";
 
 // Administrator-only. Opt-in room counts for Home Assistant over MQTT. Outbound only: the app
 // connects to the one broker below and sends how many tracked devices are in each room, never

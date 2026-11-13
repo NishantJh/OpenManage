@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Checkbox, Field, Select, TextInput } from "./ui";
 import type { FormEvent } from "react";
@@ -5,7 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HAPlacement } from "../types";
 
-const when=(s:string|null)=>s?new Date(s).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"never";
+const when=(s:string|null)=>s?shortTime(s):"never";
 const path="/api/home-assistant/api";
 
 // Administrator-only. Read-only link to the Home Assistant API: areas and devices are read, and

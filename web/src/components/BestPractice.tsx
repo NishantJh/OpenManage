@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AppliedFix, ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
-import { RefreshButton, useAutoClear, Checkbox } from "./ui";
+import { RefreshButton, useAutoClear, Checkbox }, shortTime } } from "./ui";
 
 function offlineSince(iso:string){
  const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
  const h=Math.floor(mins/60),dur=mins<1?"under 1m":h<1?mins+"m":h<24?h+"h "+(mins%60)+"m":Math.floor(h/24)+"d "+(h%24)+"h";
- return t.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" · "+dur;
+ return shortTime(iso)+" · "+dur;
 }
 
 // Read-only best-practice checks from each device's latest saved snapshot. Changes nothing;
@@ -64,7 +64,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
  }
  const f=report?.findings??[],d=report?.dismissed??[];
  return <div className="table-card best-practice">
-  <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</span><RefreshButton onRefresh={()=>{setResult("");setError("");return load()}} label="Check again" disabled={loading} /></div>
+  <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {shortTime(report.oldest_snapshot_at)}</>}</span><RefreshButton onRefresh={()=>{setResult("");setError("");return load()}} label="Check again" disabled={loading} /></div>
   {error&&<div className="error">{error}</div>}
   {result&&<div className="notice">{result}</div>}
   {report?.offline?.map(o=><div key={o.device_id} className="error"><AlertTriangle size={14}/> <b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</div>)}
@@ -91,7 +91,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   </div>)}
   {(report?.applied_fixes?.length??0)>0&&<details open><summary>Fixes you applied ({report!.applied_fixes!.length})</summary>
    {report!.applied_fixes!.map(x=><div key={x.change_id} className="applied-fix">
-    <b>{x.device_name}</b>: {x.changes.map(c=>c.label+" "+(c.old_value||"(not set)")+" → "+c.new_value).join(", ")} <small>({new Date(x.applied_at).toLocaleString()})</small>
+    <b>{x.device_name}</b>: {x.changes.map(c=>c.label+" "+(c.old_value||"(not set)")+" → "+c.new_value).join(", ")} <small>({shortTime(x.applied_at)})</small>
     {undoing?.change_id!==x.change_id&&<button className="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}
     {undoing?.change_id===x.change_id&&<div className="notice">
      {!preview&&<>

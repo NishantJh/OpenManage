@@ -1,4 +1,4 @@
-import { Button, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo } from "./ui";
+import { Button, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo }, timeAgo, shortTime } } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -129,7 +129,7 @@ export default function Ipam({role}:{role:Role}){
      <td><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button></td>
      <td>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted" style={{whiteSpace:"pre-wrap"}}>{a.note}</div>}</td>
      <td><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span></td>
-     <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
+     <td title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
      {isAdmin&&<td onClick={e=>e.stopPropagation()}><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
       {label:a.label||a.note?"Edit note":"Add note",disabled:noteBusy,onSelect:()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}},
       ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}]:[]),

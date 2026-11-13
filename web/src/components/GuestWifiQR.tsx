@@ -5,7 +5,7 @@ import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
-import { Button, Checkbox, Field, Select, StatusPill } from "./ui";
+import { Button, Checkbox, Field, Select, StatusPill }, StatusPill, shortTime } } from "./ui";
 
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
 // Nothing is sent to a device. The image is held only as a blob URL in memory while shown;
@@ -80,7 +80,7 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
      :!member?.qr_supported?<div className="notice">{member?.qr_unsupported_reason||"A QR code is not available for this network."}</div>
      :shownHere?<div className="guest-qr-result"><img src={shown.url} alt={"Wi-Fi QR code for "+g.ssid} width={256} height={256}/><button className="secondary" onClick={()=>setShown(null)}><EyeOff size={14}/> Hide QR</button></div>
      :<div className="tools"><button disabled={busy!==""} onClick={()=>void show(g)}><QrCode size={14}/> {busy===g.key?"Making...":"Show QR"}</button> <button className="secondary" onClick={()=>void openSend(g)}><Send size={14}/> Send to chat.</button></div>}
-    {member&&g.uniform&&<small className="guest-network-from">Read from {member.device_name}'s latest stored snapshot{member.snapshot_captured_at?<> ({new Date(member.snapshot_captured_at).toLocaleString()})</>:null}. If the guest Wi-Fi changed since, capture a new snapshot first.</small>}
+    {member&&g.uniform&&<small className="guest-network-from">Read from {member.device_name}'s latest stored snapshot{member.snapshot_captured_at?<> ({shortTime(member.snapshot_captured_at)})</>:null}. If the guest Wi-Fi changed since, capture a new snapshot first.</small>}
    </div>
   })}
   {passDevice&&<GuestPassPreview deviceID={passDevice}/>}

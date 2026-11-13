@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Field, Select } from "./ui";
 import { Clock, RefreshCw } from "lucide-react";
@@ -6,7 +7,7 @@ import type { RoomStays } from "../types";
 
 const RANGES:[string,string,number][]=[["24h","Last 24 hours",24],["7d","Last 7 days",168],["30d","Last 30 days",720]];
 const dur=(s:number)=>{const m=Math.round(s/60);if(m<1)return s>0?"under 1 min":"0 min";if(m<60)return m+" min";const h=Math.floor(m/60);return h+" h"+(m%60?" "+(m%60)+" min":"")};
-const at=(iso:string)=>new Date(iso).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const at=(iso:string)=>shortTime(iso);
 
 // Time spent in each room, from the placement the floor plan already shows (the room of the
 // access point that hears a device best, after the hold that stops flicker). Read-only; any

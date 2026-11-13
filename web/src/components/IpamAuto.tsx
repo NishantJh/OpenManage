@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, Select, TextInput, timeAgo } from "./ui";
+import { Button, Checkbox, Field, Select, TextInput, timeAgo }, timeAgo, fullTime } } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAuto, IpamAutoChange, IpamAutoRule, IpamStaleRule, Role } from "../types";
@@ -86,7 +86,7 @@ function ChangeRow({c,isAdmin,onDone}:{c:IpamAutoChange;isAdmin:boolean;onDone:(
   <td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td>
   <td>{ruleLabel[c.rule]??c.rule}</td>
   <td><b>{statusLabel[c.status]??c.status}</b><small>{c.detail}</small></td>
-  <td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td>
+  <td title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</td>
   {isAdmin&&<td>
    {c.can_undo&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</Button>}
    {c.can_rearm&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</Button>}

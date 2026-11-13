@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { EmptyState, Segmented, useConfirm, wifiLabel } from "./ui";
+import { EmptyState, Segmented, useConfirm, wifiLabel }, wifiLabel, shortDate, shortTime } } from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -109,7 +109,7 @@ export function portClients(i:UsageInterface,openMap:(id:string)=>void){
 function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"day"}){
  const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
  return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={"Internet traffic per "+unit} preserveAspectRatio="none" style={{width:"100%",height:140}}>
-  {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{(unit==="day"?new Date(d.t).toLocaleDateString():new Date(d.t).toLocaleString())}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
+  {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{(unit==="day"?shortDate(d.t):shortTime(d.t))}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
    <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="var(--primary)"/>
    <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="var(--violet)"/></g>})}
  </svg>;

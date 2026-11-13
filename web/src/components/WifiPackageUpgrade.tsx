@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
@@ -41,7 +42,7 @@ export default function WifiPackageUpgrade({device,onChanged}:{device:Device;onC
     </>:<div className="notice">Not offered for this access point until the failed checks above are resolved.</div>}
    </>}
   </div></div>}
- {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; Last upgrade &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{new Date(job.finished_at).toLocaleString()}</span>}</div>
+ {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; Last upgrade &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{shortTime(job.finished_at)}</span>}</div>
   <div className="upgrade-body">
    {running&&<p><b>{job.step||"Working"}</b>{job.swap_started_at?" · the swap has started and can no longer be cancelled":""}</p>}
    {job.detail&&<p>{job.detail}</p>}

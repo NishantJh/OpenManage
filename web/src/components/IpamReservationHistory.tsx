@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
@@ -53,7 +54,7 @@ export default function IpamReservationHistory({routers,reloadKey,onDone}:{route
  return <div className="ipam-reservation-history">
   <div className="section-head" style={{marginTop:24}}><div><h2>Recent reservation changes</h2><p>Undo puts the old values back. You see what changes before anything is applied.</p></div></div>
   <div className="table-card table-scroll"><table><thead><tr><th>CHANGE</th><th>DEVICE</th><th>WHEN</th><th></th></tr></thead><tbody>
-   {items.map(c=><tr key={c.id}><td>{opText[c.op]??c.op} <code>{(c.new??c.old)?.ip}</code>{c.undo_of&&<small className="muted"> (undo)</small>}</td><td>{(c.new??c.old)?.name||<span className="muted">No name</span>}<div className="muted">{(c.new??c.old)?.mac_hints.join(", ")}</div><small className="muted">on {name(c.device_id)}</small></td><td className="last-seen">{new Date(c.finished_at??c.created_at).toLocaleString()}</td><td>{c.can_undo&&<button className="secondary" disabled={busy||target!==null} onClick={()=>void preview(c,false)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}</td></tr>)}
+   {items.map(c=><tr key={c.id}><td>{opText[c.op]??c.op} <code>{(c.new??c.old)?.ip}</code>{c.undo_of&&<small className="muted"> (undo)</small>}</td><td>{(c.new??c.old)?.name||<span className="muted">No name</span>}<div className="muted">{(c.new??c.old)?.mac_hints.join(", ")}</div><small className="muted">on {name(c.device_id)}</small></td><td className="last-seen">{shortTime(c.finished_at??c.created_at)}</td><td>{c.can_undo&&<button className="secondary" disabled={busy||target!==null} onClick={()=>void preview(c,false)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}</td></tr>)}
   </tbody></table></div>
   {error&&<div className="error">{error}</div>}
   {target&&impact.length>0&&!record&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
@@ -62,7 +63,7 @@ export default function IpamReservationHistory({routers,reloadKey,onDone}:{route
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After undo" v={record.new}/></div>
    {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}
    {record.client_impact.length>0&&<div className="warning" style={{margin:"8px 0"}}>{record.client_impact.join(" ")}</div>}
-   <div className="tools" style={{marginTop:12}}><button className="primary" onClick={()=>void apply()} disabled={busy}>{busy?"Applying…":"Undo now"}</button><button className="secondary" onClick={cancel} disabled={busy}>Cancel</button><span className="muted">Preview expires {new Date(record.expires_at).toLocaleTimeString()}. Applying arms a 60 second rollback.</span></div>
+   <div className="tools" style={{marginTop:12}}><button className="primary" onClick={()=>void apply()} disabled={busy}>{busy?"Applying…":"Undo now"}</button><button className="secondary" onClick={cancel} disabled={busy}>Cancel</button><span className="muted">Preview expires {shortTime(record.expires_at)}. Applying arms a 60 second rollback.</span></div>
   </div>}
   {target&&!record&&impact.length===0&&error&&<button className="secondary" onClick={cancel}>Close</button>}
   {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Undone":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}

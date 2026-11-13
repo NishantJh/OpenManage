@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
-import { Button, Card, Select, Stepper } from "./ui";
+import { Button, Card, Select, Stepper }, Stepper, shortTime } } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 
@@ -42,7 +42,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  {view==="advanced"&&device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
  {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>
   {view==="update"?<>
-   <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {new Date(inventory!.captured_at).toLocaleString()}.</p>
+   <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {shortTime(inventory!.captured_at)}.</p>
    {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
    <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} deviceRole={device?.role} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
   </>:<>
@@ -54,7 +54,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
    <div><small>FREE FLASH</small><b>{space(m.overlay_free_kb)}</b><span>of {space(m.overlay_total_kb)}</span></div>
    <div><small>FREE MEMORY</small><b>{space(m.mem_available_kb)}</b><span>of {space(m.mem_total_kb)}</span></div>
   </div>
-  <p className="firmware-read">Read {new Date(inventory!.captured_at).toLocaleString()} · last matched {new Date(inventory!.last_verified_at).toLocaleString()}</p>
+  <p className="firmware-read">Read {shortTime(inventory!.captured_at)} · last matched {shortTime(inventory!.last_verified_at)}</p>
   {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
   {!m.rom_known&&<div className="notice">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</div>}
   {stock&&<p className="firmware-read">Compared with the official OpenWrt {stock.release} image for {stock.profile_title||stock.profile} ({stock.stock_count} default packages). Packages you installed and later removed do not appear.{stock.note?" "+stock.note:""}</p>}
