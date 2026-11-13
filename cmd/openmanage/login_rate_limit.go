@@ -23,9 +23,8 @@ type loginAttempt struct {
 	lastSeen     time.Time
 }
 
-// loginRateLimiter bounds memory usage and tracks failed logins by the network
-// peer address. It deliberately does not trust forwarded headers; deployments
-// behind a reverse proxy should rate-limit at that proxy as well.
+// loginRateLimiter bounds memory usage and tracks failed logins by client
+// address (see requestClientIP: the forwarded header counts only from a trusted proxy).
 type loginRateLimiter struct {
 	mu          sync.Mutex
 	entries     map[string]loginAttempt
@@ -146,4 +145,58 @@ func writeLoginRateLimited(w http.ResponseWriter, retryAfter time.Duration) {
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(seconds))
 	writeError(w, http.StatusTooManyRequests, "too many login attempts; try again later")
+}
+
+// trustedProxies lists the reverse proxies (OPENMANAGE_TRUSTED_PROXY, comma-separated IPs
+// or CIDRs) whose X-Forwarded-For header is believed. Empty means never trust the header.
+var trustedProxies []*net.IPNet
+
+func parseTrustedProxies(list string) []*net.IPNet {
+	var out []*net.IPNet
+	for _, part := range strings.Split(list, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if !strings.Contains(part, "/") {
+			ip := net.ParseIP(part)
+			if ip == nil {
+				continue
+			}
+			bits := 32
+			if ip.To4() == nil {
+				bits = 128
+			}
+			part = ip.String() + "/" + strconv.Itoa(bits)
+		}
+		if _, n, err := net.ParseCIDR(part); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// requestClientIP is the address the login limiter keys on. Only when the socket peer is
+// a trusted proxy is the last X-Forwarded-For hop (the one that proxy appended) used.
+func requestClientIP(r *http.Request) string {
+	peer := loginClientIP(r.RemoteAddr)
+	ip := net.ParseIP(peer)
+	if ip == nil || len(trustedProxies) == 0 {
+		return peer
+	}
+	trusted := false
+	for _, n := range trustedProxies {
+		if n.Contains(ip) {
+			trusted = true
+			break
+		}
+	}
+	if !trusted {
+		return peer
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	if forwarded := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); forwarded != nil {
+		return forwarded.String()
+	}
+	return peer
 }
