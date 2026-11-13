@@ -61,6 +61,7 @@
   --stack-gap: 16px;
   --grid-gap: 16px;
   --gutter: 14px;
+  --z-search: 40;
   color-scheme: light;
 
   /* Design tokens: the v2 light palette. The dark palette is in the block below. */
@@ -1514,8 +1515,7 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
 .search-empty { padding: 10px; color: var(--muted); font-size: var(--fs-small); }
 .top-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .topbar-section { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 var(--fs-body) var(--font); }
-.icon-btn.mobile-search-toggle { display: none; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text-2); }
-.mobile-search { position: fixed; left: 0; right: 0; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.mobile-search { position: fixed; left: 0; right: 0; top: 0; z-index: var(--z-search); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .mobile-search .global-search { display: flex; flex: 1; width: auto; max-width: none; }
 .mobile-search .search-results { top: 56px; }
 .icon-btn { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text-2); cursor: pointer; text-decoration: none; }
@@ -1536,7 +1536,6 @@ nav a .count { background: var(--surface-3); color: var(--muted); }
   .account-name { display: none; }
   .topbar { padding: 0 16px; }
   .topbar-section { display: block; }
-  .icon-btn.mobile-search-toggle { display: grid; }
 }
 
 /* Segmented section tabs (U4), applied to both route tabs and in-page tabs. */

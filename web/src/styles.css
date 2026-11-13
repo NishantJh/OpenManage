@@ -365,8 +365,8 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .mobile-nav a svg{flex:none}
 @media(max-width:760px){
  .mobile-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;width:100%;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;overflow:visible;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--gray-07);border-top:1px solid var(--gray-50);border-bottom:0}
- .mobile-nav a,.mobile-nav .mobile-nav-more{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;text-align:center;font-size:10px;line-height:1.15;font-weight:400;white-space:normal;border:0;border-radius:8px;background:transparent;color:inherit}
- .mobile-nav a.active,.mobile-nav .mobile-nav-more.active{background:var(--gray-38);color:var(--violet-19)}
+ .mobile-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;text-align:center;font-size:var(--fs-micro,11px);line-height:1.15;border-radius:8px}
+ .mobile-nav a.active{background:var(--gray-38);color:var(--violet-19)}
  .main{padding-bottom:76px}
  .logout-label{display:none}
  .logout{padding:9px 11px}
