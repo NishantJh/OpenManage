@@ -5,7 +5,7 @@ import { Plus, RefreshCw, KeyRound, UserX, UserCheck, Users } from "lucide-react
 import { apiFetch, apiJSON } from "../api";
 import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
-import { Button, Card, DataTable, EmptyState, StatusPill, timeAgo, useAutoClear, useConfirm } from "./ui";
+import { Button, Card, DataTable, EmptyState, StatusPill, timeAgo, useAutoClear, useConfirm, Field, Select, TextInput } from "./ui";
 
 const roleLabel:Record<Role,string>={admin:"Administrator",operator:"Operator",readonly:"Read-only"};
 
@@ -25,16 +25,16 @@ export default function UsersSection({currentUsername,onChanged}:{currentUsernam
  {message&&<div className={message.tone}>{message.text}<button onClick={()=>setMessage(null)}>Dismiss</button></div>}
  <DataTable rows={users} rowKey={u=>u.id} empty={loading?<div className="muted">Loading users.</div>:<EmptyState icon={<Users size={20}/>} tone="pink" title="No people yet." action={<Button variant="primary" icon={<Plus size={16}/>} onClick={()=>setShowAdd(true)}>Add user</Button>}/>} columns={[
   {key:"user",label:"User",render:u=>{const self=u.username===currentUsername;return <div className="ui-home-device"><span className="ui-avatar">{u.username.slice(0,2).toUpperCase()}</span><span><b>{u.username}</b>{self&&<small>You</small>}</span></div>}},
-  {key:"role",label:"Role",render:u=>{const self=u.username===currentUsername;return <select aria-label={"Role for "+u.username} className="secondary" value={u.role} disabled={self||busyId===u.id} title={self?"Ask another administrator to change your role":undefined} onChange={async e=>{const next=e.target.value as Role;if(!await confirm({title:"Change role?",body:"Change "+u.username+"'s role to "+roleLabel[next]+"? Their sessions will be signed out.",confirmLabel:"Change role"})){e.target.value=u.role;return}void update(u,{role:next},u.username+" is now "+roleLabel[next].toLowerCase()+".")}}>{(Object.keys(roleLabel) as Role[]).map(r=><option key={r} value={r}>{roleLabel[r]}</option>)}</select>}},
+  {key:"role",label:"Role",render:u=>{const self=u.username===currentUsername;return <Select ariaLabel={"Role for "+u.username} value={u.role} disabled={self||busyId===u.id} title={self?"Ask another administrator to change your role":undefined} onChange={next=>{void (async()=>{if(!await confirm({title:"Change role?",body:"Change "+u.username+"'s role to "+roleLabel[next]+"? Their sessions will be signed out.",confirmLabel:"Change role"}))return;void update(u,{role:next},u.username+" is now "+roleLabel[next].toLowerCase()+".")})()}} options={(Object.keys(roleLabel) as Role[]).map(r=>({value:r,label:roleLabel[r]}))}/>}},
   {key:"status",label:"Status",render:u=><StatusPill tone={u.disabled?"bad":"ok"}>{u.disabled?"Disabled":"Active"}</StatusPill>},
   {key:"created",label:"Created",render:u=>timeAgo(u.created_at)},
   {key:"actions",label:"",render:u=>{const self=u.username===currentUsername;return <div className="row-actions">{!self&&<button className="row-action" title="Reset password" aria-label={"Reset password for "+u.username} onClick={()=>{setMessage(null);setResetTarget(u)}}><KeyRound size={15}/></button>}{!self&&<button className="row-action" title={u.disabled?"Re-enable":"Disable"} aria-label={(u.disabled?"Enable ":"Disable ")+u.username} disabled={busyId===u.id} onClick={()=>void update(u,{disabled:!u.disabled},u.username+(u.disabled?" re-enabled.":" disabled and signed out."))}>{u.disabled?<UserCheck size={15}/>:<UserX size={15}/>}</button>}</div>}},
  ]}/>
  </Card>
  {showAdd&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false)}}><form className="modal" onSubmit={add}><div className="modal-head"><div><div className="eyebrow">ACCESS</div><h2>Add a user</h2><p>Share the password with them through a trusted channel.</p></div><button type="button" className="close" aria-label="Close" onClick={()=>setShowAdd(false)}>×</button></div>
- <label>Username<input required autoFocus maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" value={form.username} onChange={e=>setForm({...form,username:e.target.value})} placeholder="e.g. alex"/><small className="field-help">Letters, digits, dots, dashes and underscores.</small></label>
- <label>Role<select className="secondary" value={form.role} onChange={e=>setForm({...form,role:e.target.value as Role})}>{(Object.keys(roleLabel) as Role[]).map(r=><option key={r} value={r}>{roleLabel[r]}</option>)}</select></label>
- <label>Initial password<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><small className="field-help">12 to 72 characters. They can change it after signing in.</small></label>
+ <Field label="Username" help="Letters, digits, dots, dashes and underscores."><TextInput required autoFocus maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" value={form.username} onChange={v=>setForm({...form,username:v})} placeholder="e.g. alex"/></Field>
+ <Field label="Role"><Select value={form.role} onChange={v=>setForm({...form,role:v as Role})} options={(Object.keys(roleLabel) as Role[]).map(r=>({value:r,label:roleLabel[r]}))}/></Field>
+ <Field label="Initial password" help="12 to 72 characters. They can change it after signing in."><TextInput type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={form.password} onChange={v=>setForm({...form,password:v})}/></Field>
  <div className="modal-actions"><button type="button" className="secondary" onClick={()=>setShowAdd(false)}>Cancel</button><button className="primary" disabled={saving}>{saving?"Saving…":<><Plus size={15}/> Add user</>}</button></div></form></div>}
  {resetTarget&&<PasswordModal target={resetTarget} onClose={()=>setResetTarget(null)} onDone={text=>{setResetTarget(null);setMessage({tone:"notice",text});onChanged()}}/>}
  {dialog}

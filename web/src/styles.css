@@ -44,7 +44,7 @@
 .config-value{font-family:ui-monospace,monospace;font-size:10px;white-space:pre-wrap;word-break:break-all;max-width:240px}
 tr.selected td{background:var(--gray-23)}
 .snapshot-controls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 9px}.drift-tag{display:inline-block;margin-left:7px;font-size:8px;letter-spacing:.6px;color:var(--blue-06);background:var(--gray-43);padding:3px 5px;border-radius:4px;vertical-align:middle}
-.modal select{display:block;width:100%;margin-top:7px;height:39px}td select{padding:6px 8px}
+
 .change-panel{margin-top:20px;border-top:1px solid var(--gray-50);padding-top:16px}.change-panel h3{font:600 15px var(--font);margin:0 0 4px}.change-form{display:grid;grid-template-columns:1fr 1.4fr auto;gap:12px;align-items:start;margin:12px 0}.change-form label{margin:0}.change-form>button{margin-top:22px}.change-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--gray-69);background:var(--gray-17);border-radius:9px;padding:12px 14px;margin-bottom:12px}.change-diff{margin-top:6px;font-size:12px}@media(max-width:760px){.change-form{grid-template-columns:1fr}.change-form>button{margin-top:0}.change-preview{flex-direction:column;align-items:stretch}}
 .table-card+.table-card{margin-top:15px}
 .cert-card{margin-bottom:15px}.cert-card .secondary{text-decoration:none;padding:6px 10px}.cert-card dl{display:grid;grid-template-columns:max-content 1fr;gap:9px 18px;margin:0;padding:15px 18px 4px;font-size:11px}.cert-card dt{color:var(--gray-85)}.cert-card dd{margin:0;color:var(--gray-135);overflow-wrap:anywhere}.cert-card code{font-family:ui-monospace,monospace;font-size:10px}.cert-card p{margin:0;padding:8px 18px 15px;font-size:10px;line-height:1.6;color:var(--gray-95)}

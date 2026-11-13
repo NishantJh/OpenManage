@@ -32,6 +32,7 @@
 .ui-input[aria-invalid="true"],.ui-select[aria-invalid="true"]{border-color:var(--bad)}
 .ui-select-wrap{position:relative;display:block;min-width:0}
 .ui-select{appearance:none;padding-right:34px;cursor:pointer}
+.ui-select option{background:var(--surface);color:var(--text)}
 .ui-select-wrap>svg{position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
 .ui-search{display:flex;align-items:center;gap:8px;flex:1 1 220px;max-width:320px;min-width:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
 .ui-search>svg{flex:none;color:var(--muted)}

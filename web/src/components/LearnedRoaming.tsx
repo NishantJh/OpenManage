@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Checkbox } from "./ui";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { LearnedReport, RoamingRun } from "../types";
@@ -56,7 +57,7 @@ export default function LearnedRoaming(){
     {run.warnings.map(w=><div className="warning" key={w}><AlertTriangle size={14}/> {w}</div>)}
     <ul>{run.entries.map(e=><li key={e.device_id}>{e.device_name}: {e.status==="ready"?"will change":e.status==="unchanged"?"already set":e.reason||e.status}</li>)}</ul>
     {run.status==="previewed"&&ready.length>0?<>
-     <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
+     <Checkbox checked={ack} onChange={setAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
      <div className="tools"><button className="primary" onClick={()=>void applyRun()} disabled={!ack||busy==="apply"}>{busy==="apply"?"Applying…":"Apply roaming profile"}</button><button className="secondary" onClick={()=>setRun(null)} disabled={busy==="apply"}>Cancel</button></div>
     </>:<div className="notice"><Info size={14}/> Nothing to apply for this network.</div>}
    </div>}
