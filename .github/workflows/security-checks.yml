@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # fail-fast: cancel sibling runs of the same commit
 
 concurrency:
   group: openmanage-security-${{ github.event.pull_request.number || github.ref }}
@@ -34,6 +35,9 @@ jobs:
       - name: Scan Go dependencies and reachable code
         run: |
           "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Fail fast, cancel other checks
+        if: failure() && github.event_name == 'pull_request'
+        uses: ./.github/actions/cancel-siblings
 
   frontend-dependency-audit:
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
@@ -67,6 +71,9 @@ jobs:
           done
           echo "::error::npm audit endpoint was unavailable after 3 attempts"
           exit 1
+      - name: Fail fast, cancel other checks
+        if: failure() && github.event_name == 'pull_request'
+        uses: ./.github/actions/cancel-siblings
 
   static-analysis:
     # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
@@ -105,3 +112,6 @@ jobs:
             "semgrep/semgrep:${SEMGREP_VERSION}" semgrep scan --config /rules/go \
             --metrics=off --disable-version-check --error --quiet \
             --exclude node_modules --exclude web .
+      - name: Fail fast, cancel other checks
+        if: failure() && github.event_name == 'pull_request'
+        uses: ./.github/actions/cancel-siblings
