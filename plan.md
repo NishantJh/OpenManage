@@ -143,7 +143,7 @@ Open:
 
 Design: [docs/ui-v2/design-system.md](docs/ui-v2/design-system.md). Light default with dark toggle.
 
-Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity and People, U12 login and guest-network polish, U13 cleanup, phone and focus pass.
+Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 Settings, U6 Home, U7 Devices, U8 Device page, U9 Firmware updates, U10 Wi-Fi rework, U11 Activity and People, U12 login and guest-network polish, U13 cleanup, phone and focus pass. UI control gate in PR Validation (`scripts/ui-control-gate.sh`): raw controls outside `components/ui` can only go down; after a cleanup run it with `--update` and commit the baseline.
 
 Open:
 
