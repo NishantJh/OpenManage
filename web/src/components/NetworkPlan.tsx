@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, ListChecks, Network, Play, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkPlan as Plan, NetworkPlanFinding, Role, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../types";
-import { Button, Callout, Card, DataTable, Disclosure, StatusPill, timeAgo } from "./ui";
+import { Button, Callout, Card, Checkbox, DataTable, Disclosure, Field, Select, StatusPill, TextInput, timeAgo } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 
 const presets = [
@@ -284,58 +284,35 @@ export default function NetworkPlan({ role }: { role: Role }) {
     <Card icon={<Network size={18} />} title="What to separate" tone="green"
       subtitle="Pick a preset and let OpenManage work out the VLAN. This only reads the devices.">
       <div className="network-plan-form">
-        <label>Preset
-          <select value={preset} onChange={e => {
-            const next = e.target.value;
-            setPreset(next);
-            if (next === "iot") { setInternet(true); setLANReach(true); setLANReaches(true); }
-            else if (next === "cameras") { setInternet(false); setLANReach(false); setLANReaches(true); }
-            else { setInternet(false); setLANReach(false); setLANReaches(false); }
-          }}>
-            {presets.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-        </label>
+        <Select label="Preset" value={preset} onChange={next=>{
+          setPreset(next);
+          if (next === "iot") { setInternet(true); setLANReach(true); setLANReaches(true); }
+          else if (next === "cameras") { setInternet(false); setLANReach(false); setLANReaches(true); }
+          else { setInternet(false); setLANReach(false); setLANReaches(false); }
+        }} options={presets.map(p=>({value:p.key,label:p.label}))}/>
         <p className="muted">{presets.find(p => p.key === preset)?.description}</p>
         <div className="network-plan-fields">
-          <label>Name <span className="muted">(optional)</span>
-            <input value={name} maxLength={12} placeholder="guest" onChange={e => setName(e.target.value)} />
-          </label>
-          <label>VLAN id <span className="muted">(optional)</span>
-            <input value={vlanID} inputMode="numeric" placeholder="suggested" onChange={e => setVLANID(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-          </label>
-          <label>Subnet <span className="muted">(optional)</span>
-            <input value={subnet} placeholder="suggested, e.g. 192.168.20.0/24" onChange={e => setSubnet(e.target.value)} />
-          </label>
+          <Field label="Name" help="Optional, up to 12 characters."><TextInput value={name} maxLength={12} placeholder="guest" onChange={setName}/></Field>
+          <Field label="VLAN id" help="Optional. Suggested when left empty."><TextInput value={vlanID} inputMode="numeric" placeholder="suggested" onChange={v=>setVLANID(v.replace(/\D/g, "").slice(0, 4))}/></Field>
+          <Field label="Subnet" help="Optional. Suggested when left empty."><TextInput value={subnet} placeholder="suggested, e.g. 192.168.20.0/24" onChange={setSubnet}/></Field>
         </div>
         {(preset === "iot" || preset === "custom") && <div className="network-plan-fields">
-          <label>Home Assistant address <span className="muted">(optional pinhole target)</span>
-            <input value={homeAssistantIP} placeholder="for example 192.168.1.50" onChange={e => setHomeAssistantIP(e.target.value.trim())} />
-          </label>
+          <Field label="Home Assistant address" help="Optional pinhole target."><TextInput value={homeAssistantIP} placeholder="for example 192.168.1.50" onChange={v=>setHomeAssistantIP(v.trim())}/></Field>
         </div>}
         {(preset === "cameras" || preset === "custom") && <div className="network-plan-fields">
-          <label>NVR address <span className="muted">(optional pinhole target)</span>
-            <input value={nvrIP} placeholder="for example 192.168.1.60" onChange={e => setNVRIP(e.target.value.trim())} />
-          </label>
-          <label>NVR ports <span className="muted">(default 554)</span>
-            <input value={nvrPorts} placeholder="554" onChange={e => setNVRPorts(e.target.value)} />
-          </label>
+          <Field label="NVR address" help="Optional pinhole target."><TextInput value={nvrIP} placeholder="for example 192.168.1.60" onChange={v=>setNVRIP(v.trim())}/></Field>
+          <Field label="NVR ports" help="Default 554."><TextInput value={nvrPorts} placeholder="554" onChange={setNVRPorts}/></Field>
         </div>}
         <div className="network-plan-fields">
-          <label>DNS servers <span className="muted">(optional; router is default)</span>
-            <input value={dnsServers} placeholder="192.168.1.53, 192.168.1.53:5353" onChange={e => setDNSServers(e.target.value)} />
-          </label>
-          <label>NTP servers <span className="muted">(optional; router is default)</span>
-            <input value={ntpServers} placeholder="192.168.1.53" onChange={e => setNTPServers(e.target.value)} />
-          </label>
-          <label>DHCP servers <span className="muted">(optional; router is default)</span>
-            <input value={dhcpServers} placeholder="192.168.1.54" onChange={e => setDHCPServers(e.target.value)} />
-          </label>
+          <Field label="DNS servers" help="Optional; the router is the default."><TextInput value={dnsServers} placeholder="192.168.1.53, 192.168.1.53:5353" onChange={setDNSServers}/></Field>
+          <Field label="NTP servers" help="Optional; the router is the default."><TextInput value={ntpServers} placeholder="192.168.1.53" onChange={setNTPServers}/></Field>
+          <Field label="DHCP servers" help="Optional; the router is the default."><TextInput value={dhcpServers} placeholder="192.168.1.54" onChange={setDHCPServers}/></Field>
         </div>
         <p className="muted">Add servers as <code>address</code> or <code>address:port</code>, comma separated. A non-53 DNS port is only reachable by clients configured to use it; DHCP option 6 cannot carry a port. A DHCP server outside this VLAN needs a relay on the router.</p>
         {preset !== "guest" && <div className="network-plan-checks">
-          <label><input type="checkbox" checked={internet} onChange={e => setInternet(e.target.checked)} /> Internet access</label>
-          <label><input type="checkbox" checked={lanReach} onChange={e => setLANReach(e.target.checked)} /> This network may reach Home Assistant / chosen targets (pinholes only)</label>
-          <label><input type="checkbox" checked={lanReaches} onChange={e => setLANReaches(e.target.checked)} /> The main LAN may reach this network</label>
+          <Checkbox checked={internet} onChange={setInternet} label="Internet access"/>
+          <Checkbox checked={lanReach} onChange={setLANReach} label="This network may reach Home Assistant / chosen targets (pinholes only)"/>
+          <Checkbox checked={lanReaches} onChange={setLANReaches} label="The main LAN may reach this network"/>
         </div>}
         {preset === "guest" && <p className="muted">Guest is fixed to Internet only: the LAN cannot reach guests and guests cannot reach the LAN.</p>}
         <div><Button variant="primary" icon={<ListChecks size={15} />} busy={loading} onClick={() => void build()}>Build plan</Button></div>
@@ -384,13 +361,13 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {applyPreview && applyPreview.status === "previewed" && <>
           <p className="muted">Router: <b>{applyPreview.router_name}</b>. {applyPreview.changes.length} configuration change{applyPreview.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.{movesAddress(applyPreview.changes) ? " It also moves the router's own address to br-lan.1 (same address), which does not answer for a few seconds." : ""}</p>
           <ConfigDiff changes={applyPreview.changes} />
-          <label className="network-path-ack"><input type="checkbox" checked={applyAck} onChange={e => setApplyAck(e.target.checked)} /> I understand the router network configuration is written now, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Checkbox checked={applyAck} onChange={setApplyAck} label="I understand the router network configuration is written now, with a 60 second automatic rollback and a fresh-connection check."/>
           <Button variant="primary" icon={<Play size={15} />} disabled={!applyAck || applying} busy={loading} onClick={() => void startApply()}>Apply on router</Button>
         </>}
         {applyPreview && (applyPreview.status === "applying" || applyPreview.status === "undoing") && <div className="muted">{applyPreview.status === "undoing" ? "Undoing the applied changes…" : "Applying on the router…"}</div>}
         {applyPreview && applyPreview.status === "applied" && <>
           <div className="notice"><CheckCircle2 size={15} />{applyPreview.detail || "Applied."}</div>
-          <label className="network-path-ack"><input type="checkbox" checked={undoAck} onChange={e => setUndoAck(e.target.checked)} /> I understand undo restores the exact previous router configuration, with a 60 second automatic rollback too.</label>
+          <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand undo restores the exact previous router configuration, with a 60 second automatic rollback too."/>
           <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!undoAck || applying} busy={loading} onClick={() => void undoApply()}>Undo on router</Button>
         </>}
         {applyPreview && ["failed", "rolled_back", "undone"].includes(applyPreview.status) && <div className={applyPreview.status === "undone" ? "notice" : "error"}>
@@ -414,18 +391,8 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {appliedRouterRuns.length === 0 && <div className="notice">Apply the router first; the access-point step extends an applied router VLAN.</div>}
         {!apApply && appliedRouterRuns.length > 0 && <>
           <div className="network-plan-fields">
-            <label>Applied router run
-              <select value={routerRunID} onChange={e => setRouterRunID(e.target.value)}>
-                <option value="">Choose an applied router run</option>
-                {appliedRouterRuns.map(a => <option key={a.id} value={a.id}>#{a.id} · {a.name} · VLAN {a.vlan_id}</option>)}
-              </select>
-            </label>
-            <label>Access point
-              <select value={apTarget} onChange={e => { setAPTarget(e.target.value); setAPAck(false) }}>
-                <option value="">Choose an access point</option>
-                {apDevices.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </label>
+            <Select label="Applied router run" value={routerRunID} onChange={setRouterRunID} options={[{value:"",label:"Choose an applied router run"},...appliedRouterRuns.map(a=>({value:String(a.id),label:"#"+a.id+" · "+a.name+" · VLAN "+a.vlan_id}))]}/>
+            <Select label="Access point" value={apTarget} onChange={v=>{setAPTarget(v);setAPAck(false)}} options={[{value:"",label:"Choose an access point"},...apDevices.map(d=>({value:d.id,label:d.name}))]}/>
           </div>
           <Button variant="secondary" icon={<Play size={15} />} disabled={!apTarget || !routerRunID} busy={loading} onClick={() => void prepareAPApply()}>Preview AP apply</Button>
         </>}
@@ -433,13 +400,13 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {apApply && apApply.status === "previewed" && <>
           <p className="muted">Access point: <b>{apApply.ap_name}</b> · {apApply.name} · VLAN {apApply.vlan_id}. {apApply.changes.length} configuration change{apApply.changes.length === 1 ? "" : "s"}; the 60 second automatic rollback is armed first.{movesAddress(apApply.changes) ? " It also moves the access point's own address to br-lan.1 (same address), which does not answer for a few seconds." : ""}</p>
           <ConfigDiff changes={apApply.changes} />
-          <label className="network-path-ack"><input type="checkbox" checked={apAck} onChange={e => setAPAck(e.target.checked)} /> I understand this writes the access point network configuration now, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Checkbox checked={apAck} onChange={setAPAck} label="I understand this writes the access point network configuration now, with a 60 second automatic rollback and a fresh-connection check."/>
           <Button variant="primary" icon={<Play size={15} />} disabled={!apAck || apApplying} busy={loading} onClick={() => void startAPApply()}>Apply on this AP</Button>
         </>}
         {apApply && (apApply.status === "applying" || apApply.status === "undoing") && <div className="muted">{apApply.status === "undoing" ? "Undoing the AP change…" : "Applying on the access point…"}</div>}
         {apApply && apApply.status === "applied" && <>
           <div className="notice"><CheckCircle2 size={15} />{apApply.detail || "Applied."}</div>
-          <label className="network-path-ack"><input type="checkbox" checked={apUndoAck} onChange={e => setAPUndoAck(e.target.checked)} /> I understand undo restores the previous access point configuration, with a 60 second automatic rollback too.</label>
+          <Checkbox checked={apUndoAck} onChange={setAPUndoAck} label="I understand undo restores the previous access point configuration, with a 60 second automatic rollback too."/>
           <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!apUndoAck || apApplying} busy={loading} onClick={() => void undoAPApply()}>Undo on this AP</Button>
         </>}
         {apApply && ["failed", "rolled_back", "undone"].includes(apApply.status) && <div className={apApply.status === "undone" ? "notice" : "error"}>
@@ -462,18 +429,9 @@ export default function NetworkPlan({ role }: { role: Role }) {
         {ssidNotice && <div className="notice">{ssidNotice}</div>}
         {!ssidApply && <>
           <div className="network-plan-fields">
-            <label>Applied AP run
-              <select value={ssidSource} onChange={e => setSSIDSource(e.target.value)}>
-                <option value="">Choose an applied AP run</option>
-                {appliedAPRuns.map(a => <option key={a.id} value={a.id}>#{a.id} · {a.ap_name} · VLAN {a.vlan_id}</option>)}
-              </select>
-            </label>
-            <label>SSID
-              <input value={ssid} maxLength={32} placeholder="for example Guest Wi-Fi" onChange={e => setSSID(e.target.value)} />
-            </label>
-            <label>Passphrase <span className="muted">(blank generates one)</span>
-              <input value={passphrase} maxLength={63} onChange={e => setPassphrase(e.target.value)} />
-            </label>
+            <Select label="Applied AP run" value={ssidSource} onChange={setSSIDSource} options={[{value:"",label:"Choose an applied AP run"},...appliedAPRuns.map(a=>({value:String(a.id),label:"#"+a.id+" · "+a.ap_name+" · VLAN "+a.vlan_id}))]}/>
+            <Field label="SSID"><TextInput value={ssid} maxLength={32} placeholder="for example Guest Wi-Fi" onChange={setSSID}/></Field>
+            <Field label="Passphrase" help="Leave blank to generate one."><TextInput value={passphrase} maxLength={63} onChange={setPassphrase}/></Field>
           </div>
           <Button variant="secondary" icon={<Play size={15} />} disabled={!ssidSource || !ssid.trim()} busy={loading} onClick={() => void prepareSSID()}>Preview SSID</Button>
         </>}
@@ -481,14 +439,14 @@ export default function NetworkPlan({ role }: { role: Role }) {
           <p className="muted"><b>{ssidApply.ssid}</b> · {ssidApply.name} · VLAN {ssidApply.vlan_id} on {ssidApply.ap_name}. {ssidApply.changes.length} configuration change{ssidApply.changes.length === 1 ? "" : "s"}.</p>
           {ssidApply.passphrase && <div className="notice"><b>New passphrase (shown once):</b> <code>{ssidApply.passphrase}</code><br /><small>Write it down or send it before applying. It is not shown again.</small></div>}
           <ConfigDiff changes={ssidApply.changes} />
-          <label className="network-path-ack"><input type="checkbox" checked={ssidAck} onChange={e => setSSIDAck(e.target.checked)} /> I understand Wi-Fi clients on this AP may briefly reconnect, with a 60 second automatic rollback and a fresh-connection check.</label>
+          <Checkbox checked={ssidAck} onChange={setSSIDAck} label="I understand Wi-Fi clients on this AP may briefly reconnect, with a 60 second automatic rollback and a fresh-connection check."/>
           <Button variant="primary" icon={<Play size={15} />} disabled={!ssidAck || ssidApplying} busy={loading} onClick={() => void startSSID()}>Apply SSID</Button>
           <Button variant="secondary" onClick={() => { setSSIDApply(null); setSSIDNotice("") }}>Preview another SSID</Button>
         </>}
         {ssidApply && (ssidApply.status === "applying" || ssidApply.status === "undoing") && <div className="muted">{ssidApply.status === "undoing" ? "Removing the SSID…" : "Applying the SSID…"}</div>}
         {ssidApply && ssidApply.status === "applied" && <>
           <div className="notice"><CheckCircle2 size={15} />{ssidApply.detail || "Applied."}</div>
-          <label className="network-path-ack"><input type="checkbox" checked={ssidUndoAck} onChange={e => setSSIDUndoAck(e.target.checked)} /> I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too.</label>
+          <Checkbox checked={ssidUndoAck} onChange={setSSIDUndoAck} label="I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too."/>
           <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!ssidUndoAck || ssidApplying} busy={loading} onClick={() => void undoSSID()}>Remove SSID</Button>
         </>}
         {ssidApply && ["failed", "undone", "expired"].includes(ssidApply.status) && <div className={ssidApply.status === "undone" ? "notice" : "error"}>
@@ -496,7 +454,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
         </div>}
         {ssidApply && ssidApply.status === "failed" && <>
           <p className="muted">The apply failed. The SSID may still be live on the access point if the rollback could not run; remove it here.</p>
-          <label className="network-path-ack"><input type="checkbox" checked={ssidUndoAck} onChange={e => setSSIDUndoAck(e.target.checked)} /> I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too.</label>
+          <Checkbox checked={ssidUndoAck} onChange={setSSIDUndoAck} label="I understand removing the SSID disconnects its clients, with a 60 second automatic rollback too."/>
           <Button variant="secondary" icon={<Undo2 size={15} />} disabled={!ssidUndoAck || ssidApplying} busy={loading} onClick={() => void undoSSID()}>Remove SSID</Button>
         </>}
         {ssidApply && ["applied", "failed", "undone", "expired"].includes(ssidApply.status) && <Button variant="secondary" onClick={() => { setSSIDApply(null); setSSIDNotice("") }}>Preview another SSID</Button>}
