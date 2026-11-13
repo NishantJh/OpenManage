@@ -6,7 +6,7 @@ OpenManage serves plain HTTP on its own port. Put a TLS reverse proxy in front f
 
 1. Keep `OPENMANAGE_PORT=127.0.0.1:8080` (loopback only). The proxy runs on the same host and is the only thing reachable from the LAN.
 2. Set `OPENMANAGE_COOKIE_SECURE=true` in `.env`, then `docker compose up -d`.
-3. Set `OPENMANAGE_TRUSTED_PROXY` to the proxy's IP or CIDR (comma-separated for several). Without it every user shares the proxy's address, so ten wrong logins lock everyone out. Only that peer's `X-Forwarded-For` is believed. HSTS is sent when cookies are Secure.
+- Set `OPENMANAGE_TRUSTED_PROXY` to the proxy's IP or CIDR (comma-separated for several). Without it every user shares the proxy's address, so ten wrong logins lock everyone out. Only that peer's `X-Forwarded-For` is believed. HSTS is sent when cookies are Secure.
 3. Run a reverse proxy with a certificate your browsers trust. Caddy example (`Caddyfile`):
 
    ```
