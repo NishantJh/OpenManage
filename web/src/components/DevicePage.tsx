@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Antenna, ArrowLeft, ChevronDown, ChevronRight, CircleCheck, DatabaseBackup, Download, Eye, GitCompareArrows, KeyRound, LayoutDashboard, Package, Router, SlidersHorizontal, Stethoscope, Trash2, Users, Wifi } from "lucide-react";
+import { Antenna, ArrowLeft, ChevronDown, ChevronRight, CircleCheck, DatabaseBackup, Download, Eye, GitCompareArrows, KeyRound, LayoutDashboard, Package, Router, SlidersHorizontal, Stethoscope, Terminal, Trash2, Users, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
 import { deviceTabPath, navigate } from "../nav";
@@ -33,6 +33,8 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
  const [checks,setChecks]=useState<MonitoringCheck[]>([]);
  const [portsRefresh,setPortsRefresh]=useState(0);
  const [confirmRemove,setConfirmRemove]=useState(false);
+ const [activityOpen,setActivityOpen]=useState(false),[activityRunning,setActivityRunning]=useState(false);
+ useEffect(()=>{setActivityOpen(false);setActivityRunning(false)},[device?.id]);
  useEffect(()=>{
   if(!device)return;
   let live=true;
@@ -81,6 +83,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
    <div className="ui-page-actions">
     {device.has_key?<Button icon={<Stethoscope size={16}/>} disabled={healthBusy} onClick={()=>onHealthCheck(device)}>Run check</Button>:<Button variant="primary" icon={<KeyRound size={16}/>} disabled={!device.enrollable||!canWrite} onClick={()=>onEnroll(device)}>Connect device</Button>}
+    {device.has_key&&<Button variant="ghost" ariaExpanded={activityOpen} icon={<Terminal size={16}/>} onClick={()=>setActivityOpen(true)}>Activity{activityRunning&&<><span className="sr-only"> — a command is running</span><i className="activity-dot" aria-hidden="true"/></>}</Button>}
     {device.has_key&&<Button icon={<DatabaseBackup size={16}/>} onClick={()=>navigate(deviceTabPath(device.id,"backups"))}>Back up now</Button>}
     {role==="admin"&&<Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>setConfirmRemove(true)}>Remove</Button>}
    </div>
@@ -145,6 +148,6 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
   {tab==="settings"&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
   {tab==="backups"&&<DeviceBackups devices={single} role={role} settings={savedSettings} onChanged={onChanged}/>}
   {tab==="updates"&&<><DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged}/>{role==="admin"&&device.has_key&&device.role!=="router"&&<WifiPackageUpgrade device={device} onChanged={onChanged}/>}<details className="table-card plan-details"><summary className="table-meta"><span className="plan-details-title"><Package size={15}/> Advanced: installed software</span><span className="plan-details-hint"><span className="plan-details-copy">Packages, feeds and the desired package set</span><ChevronDown size={16} className="plan-details-chevron"/></span></summary><DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged}/></details></>}
-  <ActivityWindow device={device}/>
+  <ActivityWindow device={device} open={activityOpen} onOpenChange={setActivityOpen} onRunningChange={setActivityRunning}/>
  </div>;
 }

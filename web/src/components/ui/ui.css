@@ -27,7 +27,7 @@
 .ui-tile-orange{background:var(--orange-soft);color:var(--orange)}
 .ui-tile-slate{background:var(--slate-soft);color:var(--slate)}
 
-.ui-card{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card)}
+.ui-card{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-card);min-width:0}
 .ui-card-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 0}
 .ui-card-title{flex:1;min-width:0}
 .ui-card-title h2{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-h3);font-weight:var(--fw-bold);color:var(--text)}
@@ -160,7 +160,7 @@
 .ui-modal-head p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small)}
 .ui-modal-body{padding:16px 22px 22px}
 
-.ui-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ui-table-wrap{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .ui-table{width:100%;border-collapse:separate;border-spacing:0}
 .ui-table th{background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 .ui-table td{padding:12px 14px;border-bottom:1px solid var(--line-soft);color:var(--text-2);font-size:var(--fs-small);vertical-align:middle}
@@ -250,6 +250,7 @@
 .ui-stack{display:grid;gap:16px}
 .ui-card-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ui-confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.ui-more-link{width:100%;justify-content:flex-start;min-height:44px}
 .ui-avatar{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink);font-size:11px;font-weight:700}
 
 /* Guest Wi-Fi (U10/U12 polish) */
@@ -311,6 +312,9 @@
   .ui-page-actions .ui-btn{flex:1 1 auto}
   .ui-card-actions{width:100%}
   .ui-card-actions .ui-btn{flex:1 1 auto}
+  .ui-card-head{flex-wrap:wrap}
+  .ui-card-action{width:100%}
+  .ui-card-action .search{width:100%}
   .ui-device-links{grid-template-columns:1fr}
   .ui-facts>div{flex-direction:column;gap:3px}
   .ui-facts dd{text-align:left}

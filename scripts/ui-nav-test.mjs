@@ -74,14 +74,24 @@ try {
   await page.goto(baseUrl + "/monitoring"); // deep link / reload must hit the SPA fallback
   await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
   await check(pages.find(p => p.path === "/monitoring"));
-  // Phone width hides the sidebar; the page switcher must still reach every page.
+  // Phone width hides the sidebar; the page switcher must still reach every page. Four sections
+  // are anchors in the bottom bar; the rest open from the More sheet.
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(!(await page.locator("aside.sidebar").isVisible()), "sidebar hidden on mobile");
-  for (const p of pages.filter(p => !p.tab && sectionFirst[p.section] === p)) {
-    await page.locator(`.mobile-nav a[data-label="${p.section}"]`).click();
+  const goMobile = async p => {
+    const anchor = page.locator(`.mobile-nav a[data-label="${p.section}"]`);
+    if (await anchor.count()) await anchor.click();
+    else {
+      await page.locator(".mobile-nav-more").click();
+      const sheet = page.locator(".ui-modal");
+      await sheet.waitFor();
+      await sheet.getByRole("button", { name: p.section, exact: true }).click();
+      await sheet.waitFor({ state: "detached" });
+    }
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal(new URL(page.url()).pathname, p.path, `mobile ${p.label}: URL`);
-  }
+  };
+  for (const p of pages.filter(p => !p.tab && sectionFirst[p.section] === p)) await goMobile(p);
   await page.locator(`.mobile-nav a[data-label="Devices"]`).click();
   await page.goto(baseUrl + "/backups");
   await page.locator("h1", { hasText: "Backups" }).waitFor();
