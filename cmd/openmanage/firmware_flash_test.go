@@ -158,7 +158,7 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 		VALUES (20,$1,$1,'R','A','running',NOW()+INTERVAL '10 minutes',NOW())`, deviceID); err != nil {
 		t.Fatal(err)
 	}
-	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("flash during a VLAN path test: %d", c)
 	}
 	_, _ = db.Exec(ctx, `DELETE FROM vlan_path_tests`)
@@ -167,7 +167,7 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 		VALUES($1,'default_radio0','Home',ARRAY['key']::text[],false,'applying',$2) RETURNING id`, deviceID, userID).Scan(&wifiID); err != nil {
 		t.Fatal(err)
 	}
-	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("flash during a Wi-Fi key change: %d", c)
 	}
 	_, _ = db.Exec(ctx, `DELETE FROM wifi_secret_changes WHERE id=$1`, wifiID)
