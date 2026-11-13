@@ -5,7 +5,7 @@ import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedResolution
 import TimezoneInput from "./TimezoneInput";
 import WifiFleetSettings from "./WifiFleetSettings";
 import { normalizeTimezone } from "../timezone";
-import { useConfirm } from "./ui";
+import { Button, Checkbox, Select, TextInput, useConfirm } from "./ui";
 
 const statusText:Record<string,string>={ready:"Will change",unchanged:"Already matches",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading devices…",preparing:"Reading devices…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
 const val=(v:string|null)=>v===null?"(not set)":v===""?"(empty)":v.replace(/\n/g,", ");
@@ -77,10 +77,10 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
  const canApply=!!preview&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready")&&(!preview.disruptive||ack);
  const valueInput=!info?null:info.kind==="bool"
-  ?<select aria-label="Value" className="secondary" value={value} onChange={e=>setValue(e.target.value)}><option value="">Choose…</option><option value="1">On</option><option value="0">Off</option></select>
+  ?<Select label="Value" value={value} onChange={setValue} options={[{value:"",label:"Choose…"},{value:"1",label:"On"},{value:"0",label:"Off"}]}/>
   :info.kind==="list"?<textarea aria-label="Value" rows={3} value={value} placeholder="One per line" onChange={e=>setValue(e.target.value)}/>
   :isTimezone?<TimezoneInput value={value} onChange={setValue} disabled={busy}/>
-  :<input aria-label="Value" value={value} onChange={e=>setValue(e.target.value)}/>;
+  :<TextInput label="Value" value={value} onChange={setValue}/>;
  return <div className="ui-stack"><div className="table-card wifi-roaming">
   <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
   {error&&<div className="error">{error}</div>}
@@ -95,14 +95,11 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    </div>)}
   </div>}
   <div className="roaming-network">
-   <div className="tools">
-    <select aria-label="Setting" className="secondary" value={key} onChange={e=>setKey(e.target.value)} disabled={busy}>{keys.map(k=><option key={k.key} value={k.key}>{k.label}</option>)}</select>
-    <select aria-label="Applies to" className="secondary" value={scope} onChange={e=>setScope(e.target.value)} disabled={busy}>
-     <option value="all">All devices</option><option value="router">Router only</option><option value="ap">Access points only</option>
-     {devices.map(d=><option key={d.id} value={d.id}>{d.name} only</option>)}
-    </select>
+   <div className="ui-controls-row">
+    <Select label="Setting" value={key} onChange={setKey} disabled={busy} options={keys.map(k=>({value:k.key,label:k.label}))}/>
+    <Select label="Applies to" value={scope} onChange={setScope} disabled={busy} options={[{value:"all",label:"All devices"},{value:"router",label:"Router only"},{value:"ap",label:"Access points only"},...devices.map(d=>({value:d.id,label:d.name+" only"}))]}/>
     {valueInput}
-    <button className="secondary" onClick={()=>void save()} disabled={busy||!key||value===""}>Save setting</button>
+    <Button variant="primary" onClick={()=>void save()} disabled={busy||!key||value===""}>Save setting</Button>
    </div>
    {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
@@ -114,8 +111,8 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
     </tbody></table></div>
    </details>}
    <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
-    <label><input type="checkbox" disabled={busy} checked={selected.length===devices.length} onChange={e=>setSelected(e.target.checked?devices.map(d=>d.id):[])}/> All devices</label>
-    {devices.map(d=><label key={d.id}><input type="checkbox" disabled={busy} checked={selected.includes(d.id)} onChange={e=>setSelected(prev=>e.target.checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))}/> {d.name}</label>)}
+    <Checkbox checked={selected.length===devices.length} onChange={checked=>setSelected(checked?devices.map(d=>d.id):[])} disabled={busy} label="All devices"/>
+    {devices.map(d=><Checkbox key={d.id} checked={selected.includes(d.id)} onChange={checked=>setSelected(prev=>checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))} disabled={busy} label={d.name}/>)}
    </details>
    <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>
@@ -124,7 +121,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    <div className="roaming-head"><b>{preview.summary}</b></div>
    {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
-   {preview.disruptive&&<label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand the Wi-Fi radios restart briefly and clients reconnect.</label>}
+   {preview.disruptive&&<Checkbox checked={ack} onChange={setAck} label="I understand the Wi-Fi radios restart briefly and clients reconnect."/>}
    {canApply?<div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy}>Apply to devices</button></div>
     :<div className="notice"><Info size={14}/> {blocked?"Some devices could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
   </div>}

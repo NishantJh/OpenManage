@@ -62,6 +62,7 @@
   --grid-gap: 16px;
   --gutter: 14px;
   --z-search: 40;
+  --z-popover: 40;
   color-scheme: light;
 
   /* Design tokens: the v2 light palette. The dark palette is in the block below. */
