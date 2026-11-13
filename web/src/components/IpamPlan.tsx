@@ -33,7 +33,7 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
  return <div className="ipam-plan">
   <div className="section-head" style={{marginTop:24}}><div><h2>Address plan</h2><p>Name a range for each kind of device, then tag devices in the address list. OpenManage proposes an address in the range. Nothing changes until you review and apply each one.</p></div></div>
   {error&&<div className="error">{error}</div>}
-  <div className="table-card table-scroll"><table><thead><tr><th>ROLE</th><th>ROUTER</th><th>RANGE</th><th>TAGGED NOW</th>{isAdmin&&<th></th>}</tr></thead><tbody>
+  <div className="table-card table-scroll"><table><thead><tr><th>ROLE</th><th>ROUTER</th><th>RANGE</th><th>TAGGED NOW</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
    {roles.map(r=><tr key={r.device_id+r.name}><td>{r.name}</td><td>{r.device_name}</td><td><code>{r.start} – {r.end}</code></td><td>{r.clients}</td>{isAdmin&&<td><button className="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove role?",body:"Remove "+r.name+" on "+r.device_name+" ("+r.start+" – "+r.end+")? The range is deleted; tagged devices keep their tags.",confirmLabel:"Remove role",danger:true}))void remove(r.device_id,r.name)}}>Remove role</button></td>}</tr>)}
    {roles.length===0&&<tr><td colSpan={isAdmin?5:4} className="muted">No roles yet.</td></tr>}
   </tbody></table></div>
@@ -46,7 +46,7 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
   </div>}
   <p className="field-help">A range must sit outside the DHCP pool and may not overlap another role.</p>
   {proposals.length>0&&<><div className="section-head" style={{marginTop:16}}><div><h3>Proposed reservations</h3><p>For tagged devices that have no reservation. A device already inside its range keeps its address.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ROLE</th><th>NOW</th><th>PROPOSED</th>{isAdmin&&<th></th>}</tr></thead><tbody>
+   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ROLE</th><th>NOW</th><th>PROPOSED</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
     {proposals.map(p=><tr key={p.device_id+p.current_ip}>
      <td>{hostname(p.current_ip)||<span className="muted">no name</span>} <code>{p.mac_hint}</code></td><td>{p.role}</td><td><code>{p.current_ip}</code></td>
      <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
@@ -110,9 +110,10 @@ export function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:Ipam
   {data&&data.rules.map(r=><AutoRuleCard key={r.device_id} rule={r} destinations={dests} dailyCap={data.daily_cap} onSaved={changed}/>)}
   {data&&data.changes.length>0&&<>
    <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th></th></tr></thead><tbody>
+   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
     {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<button className="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</button>} {(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</button>}</td></tr>)}
    </tbody></table></div></>}
  {dialog}
  </div>;
 }
+
