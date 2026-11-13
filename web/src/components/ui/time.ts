@@ -27,7 +27,7 @@ export function shortDate(iso:string|number):string{
 export function dayLabel(iso:string|number):string{
   const t=new Date(iso);
   if(!Number.isFinite(t.getTime()))return "Unknown date";
-  return t.toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"});
+  return t.toLocaleDateString([],{...dateParts(iso,false),weekday:"long",month:"short",day:"numeric"});
 }
 export function fullTime(iso:string|number):string{
   const t=new Date(iso);
