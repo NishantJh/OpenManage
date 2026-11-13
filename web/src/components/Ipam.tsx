@@ -126,7 +126,7 @@ export default function Ipam({role}:{role:Role}){
    {isAdmin&&<div style={{margin:"12px 0"}}>{noteEdit?.isNew?noteEditor:<button className="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</button>}</div>}
    <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>NAME</th><th>STATUS</th><th>LAST SEEN</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
     {filtered.map(a=><Fragment key={a.ip}><tr>
-     <td><Button variant="ghost" size="sm" className="ipam-row-toggle" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button></td>
+     <td><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button></td>
      <td>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted" style={{whiteSpace:"pre-wrap"}}>{a.note}</div>}</td>
      <td><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span></td>
      <td title={a.last_seen?new Date(a.last_seen).toLocaleString():undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
