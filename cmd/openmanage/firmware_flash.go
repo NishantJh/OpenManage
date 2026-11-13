@@ -372,6 +372,7 @@ func (a *app) loadUpgradeRecord(ctx context.Context, id int64) (upgradeRecord, e
 type flashRequest struct {
 	ConfirmName         string `json:"confirm_name"`
 	AcknowledgeWarnings bool   `json:"acknowledge_warnings"`
+	AdminPassword       string `json:"admin_password"`
 }
 
 // flashFirmwareUpgrade claims a ready job for flashing and starts it. It returns at once.
@@ -435,6 +436,9 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the flash")
+		return
+	}
+	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	var status, upgradeVersion, upgradeInventoryDigest string
