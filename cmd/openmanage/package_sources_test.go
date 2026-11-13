@@ -171,7 +171,7 @@ func TestPackageSourceLifecycle(t *testing.T) {
 		return out
 	}
 	confirm := func(role, id, sha string) int {
-		return call(role, http.MethodPost, "/x", "application/json", bytes.NewBufferString(`{"sha256":"`+sha+`"}`), a.confirmPackageSource, id).Code
+		return call(role, http.MethodPost, "/x", "application/json", bytes.NewBufferString(`{"sha256":"`+sha+`","admin_password":"`+testAdminPassword+`"}`), a.confirmPackageSource, id).Code
 	}
 
 	for _, role := range []string{"operator", "readonly"} {

@@ -1,3 +1,4 @@
+import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
@@ -32,10 +33,10 @@ export default function SoftwareSources({devices,role}:{devices:Device[];role:Ro
  const register=(r:Promise<Response>)=>r.then(async res=>{const d=await res.json();if(!res.ok)throw Error(d.error||"Could not register the package");setReview(d as PackageSource);setTypedHash("");await loadSources()});
  const upload=()=>{const f=file.current?.files?.[0];if(!f)return;const form=new FormData();form.append("file",f);void run(async()=>{await register(fetchUpload(form));if(file.current)file.current.value=""},"Could not register the package")};
  const addLink=(url:string)=>void run(async()=>{await register(apiFetch("/api/package-sources","POST",{url}));setLink("")},"Could not register the package");
- const confirm=()=>review&&void run(async()=>{await apiJSON("/api/package-sources/"+review.id+"/confirm","POST",{sha256:typedHash.trim()},"Could not confirm the package");setNotice(review.name+" "+review.version+" is confirmed and can be installed.");setReview(null);await loadSources()},"Could not confirm the package");
+ const confirm=()=>review&&void run(async()=>{const pw=await askAdminPassword("Confirming a package lets it run as root on devices.");if(!pw)return;await apiJSON("/api/package-sources/"+review.id+"/confirm","POST",{sha256:typedHash.trim(),admin_password:pw},"Could not confirm the package");setNotice(review.name+" "+review.version+" is confirmed and can be installed.");setReview(null);await loadSources()},"Could not confirm the package");
  const remove=(s:PackageSource)=>{if(!window.confirm("Delete "+s.name+" "+s.version+" from the registered sources? Packages already on devices stay installed."))return;void run(async()=>{await apiJSON("/api/package-sources/"+s.id,"DELETE",undefined,"Could not delete the package source");if(review?.id===s.id)setReview(null);await loadSources()},"Could not delete the package source")};
  const check=(s:PackageSource)=>void run(async()=>{const c=await apiJSON<PackageUpdateCheck>("/api/package-sources/"+s.id+"/check-update","POST",undefined,"Could not check for an update");setUpdates(u=>({...u,[s.id]:c}))},"Could not check for an update");
- const install=()=>pick&&device&&void run(async()=>{await apiJSON("/api/devices/"+device.id+"/package-installs","POST",{source_id:pick.id,confirm_name:typedName,acknowledge_scripts:scriptsOk||pick.info.scripts.length===0},"Could not start the install");setPick(null);setTypedName("");setScriptsOk(false);await loadDevice()},"Could not start the install");
+ const install=()=>pick&&device&&void run(async()=>{const pw=await askAdminPassword("Installing "+pick.name+" runs it as root on "+device.name+".");if(!pw)return;await apiJSON("/api/devices/"+device.id+"/package-installs","POST",{source_id:pick.id,confirm_name:typedName,acknowledge_scripts:scriptsOk||pick.info.scripts.length===0,admin_password:pw},"Could not start the install");setPick(null);setTypedName("");setScriptsOk(false);await loadDevice()},"Could not start the install");
  if(!canRead)return null;
  const pending=sources.filter(s=>s.status==="pending"&&s.id!==review?.id),confirmed=sources.filter(s=>s.status==="confirmed");
  const fitting=reinstalls.filter(r=>r.source_id!=null),lastBatch=batches[0];
