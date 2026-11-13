@@ -229,6 +229,12 @@ try {
   await page.locator('input[aria-label="Upload plan image"]').setInputFiles({ name: "plan.png", mimeType: "image/png", buffer: png });
   const planImg = page.locator("svg.fp-plan-image");
   await planImg.waitFor();
+  // Removing the picture asks in the in-app confirm dialog, not window.confirm.
+  const removePlanImage = async () => {
+    await page.getByRole("button", { name: "Remove plan image" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove image", exact: true }).click();
+    await planImg.waitFor({ state: "detached" });
+  };
   const geom = () => planImg.evaluate(e => ["x", "y", "width", "height"].map(k => Number(e.getAttribute(k))));
   const [ix, iy] = await geom();
   assert.ok(ix === 0 && iy === 0, `plan image should sit on the top-left corner, got ${ix},${iy}`);
@@ -263,12 +269,6 @@ try {
   const [cx, cy, cw, ch] = await geom();
   assert.ok(cx === 0 && cy === 0, `cropped image should stay on the corner, got ${cx},${cy}`);
   assert.ok(Math.abs(cw - 15 * 0.3048) < 0.3 && Math.abs(ch - cw) < 0.01, `crop should keep about half the width, got ${cw}x${ch}`);
-  // Removal asks in the in-app confirm dialog (there is no native window.confirm), so confirm it.
-  const removePlanImage = async () => {
-    await page.getByRole("button", { name: "Remove plan image" }).click();
-    await page.locator(".ui-modal").getByRole("button", { name: "Remove image", exact: true }).click();
-    await planImg.waitFor({ state: "detached" });
-  };
   await removePlanImage();
   // The scale bar stays after the picture is gone, and a new upload reuses the width that was set.
   assert.match(await page.locator("svg.fp-svg g.fp-scale text").textContent(), /^\d+ ft$/, "scale bar should show after the image is removed");

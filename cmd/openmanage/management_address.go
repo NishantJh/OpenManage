@@ -290,9 +290,13 @@ func (a *app) loadDeviceTargetAt(ctx context.Context, deviceID, address string) 
 	if err != nil {
 		return target, errTargetKeyUnavailable
 	}
-	privateKey, err := decryptSecret(key, ciphertext)
+	privateKey, resealed, err := openDeviceKey(key, ciphertext, deviceID)
 	if err != nil {
 		return target, errTargetDecrypt
+	}
+	if resealed != nil {
+		// Bind an older credential to its device on first use; losing the race is harmless.
+		_, _ = a.db.Exec(ctx, `UPDATE device_credentials SET private_key_ciphertext=$2 WHERE device_id=$1 AND private_key_ciphertext=$3`, deviceID, resealed, ciphertext)
 	}
 	if target.signer, err = ssh.ParsePrivateKey(privateKey); err != nil {
 		return target, errTargetBadCredential

@@ -194,3 +194,9 @@ export function RefreshButton({ onRefresh, label = "Refresh", icon, className = 
     {busy ? "Refreshing…" : label}
   </button>;
 }
+
+export function Skeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
+  return <div className="ui-skeleton" role="status" aria-label={label}>
+    {Array.from({ length: rows }, (_, i) => <span key={i} className="ui-skeleton-bar" />)}
+  </div>;
+}

@@ -38,7 +38,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Lab core test (docs/lab-setup.md), then real device; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
-| 11 | Guided network care | 17 | G1 attention backend built | G1 Home card, then G8 simple mode, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict |
+| 11 | Guided network care | 17 | G1 attention backend + Home card built | G1 advisor source (S1a), then G8 simple mode, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict |
 
 Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (router only until then); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -60,7 +60,7 @@ Built: hardening, enrollment (pinned host key), typed operations and health, enc
 Open:
 
 - [ ] Real-device check: health detail and named maintenance operations.
-- [ ] **Security review fixes (2026-11-12).** Findings in [docs/reviews/security-review-2026-11-12.md](docs/reviews/security-review-2026-11-12.md): no critical; S1 first (device delete wipes backups, operator may do it), then shared busy check, password re-check on flash, migration version table. S6 before the image goes public.
+- [ ] **Security review fixes (2026-11-12).** Findings in [docs/reviews/security-review-2026-11-12.md](docs/reviews/security-review-2026-11-12.md): no critical; S1 first (device delete wipes backups, operator may do it), then shared busy check, password re-check on flash, migration version table. S6 before the image goes public. S6: publish job now GitHub-hosted + provenance + cosign (verify once on first tag after merge).
 
 Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
