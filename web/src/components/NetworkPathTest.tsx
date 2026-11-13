@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkPathTest as PathTest, Role } from "../types";
-import { Button, Callout, Card, DataTable, StatusPill, fullTime, timeAgo } from "./ui";
+import { Button, Callout, Card, Checkbox, DataTable, Field, Select, StatusPill, TextInput, fullTime, timeAgo } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 
 const statusText: Record<string, string> = { previewed: "Previewed", running: "Running", passed: "Passed", failed: "Failed", blocked: "Blocked" };
@@ -92,13 +92,8 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       subtitle="OpenManage writes a temporary VLAN interface on the router and one wired access point, pings across, then rolls both back. Nothing else changes.">
       <div className="network-plan-form">
         <div className="network-plan-fields">
-          <label>VLAN id <input value={vlanID} inputMode="numeric" placeholder="for example 20" onChange={e => setVLANID(e.target.value.replace(/\D/g, "").slice(0, 4))} /></label>
-          <label>Access point
-            <select value={apID} onChange={e => setAPID(e.target.value)}>
-              <option value="">First wired access point</option>
-              {aps.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-          </label>
+          <Field label="VLAN id"><TextInput value={vlanID} inputMode="numeric" placeholder="for example 20" onChange={v=>setVLANID(v.replace(/\D/g, "").slice(0, 4))}/></Field>
+          <Select label="Access point" value={apID} onChange={setAPID} options={[{value:"",label:"First wired access point"},...aps.map(d=>({value:d.id,label:d.name}))]}/>
         </div>
         <div><Button variant="primary" icon={<Play size={15} />} busy={loading && !running} onClick={() => void buildPreview()}>Preview test</Button></div>
       </div>
@@ -117,7 +112,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && <>
         <div className="network-plan-device"><b>{preview.router_name}</b><ConfigDiff changes={preview.router_changes} /></div>
         <div className="network-plan-device"><b>{preview.ap_name}</b><ConfigDiff changes={preview.ap_changes} /></div>
-        <label className="network-path-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> {warned ? "I understand VLAN filtering will be switched on and off, and the device address moves to its VLAN 1 interface, so it does not answer for a few seconds each time." : "I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes."}</label>
+        <Checkbox checked={ack} onChange={setAck} label={warned ? "I understand VLAN filtering will be switched on and off, and the device address moves to its VLAN 1 interface, so it does not answer for a few seconds each time." : "I understand this temporarily writes a VLAN interface on both devices and rolls back within two minutes."}/>
         <Button variant="primary" icon={<Play size={15} />} disabled={!ack || running} busy={loading} onClick={() => void start()}>Run test</Button>
       </>}
       {preview.status === "running" && <div className="muted">Running. The router is pinging the access point over the test VLAN; both devices roll back automatically.</div>}
