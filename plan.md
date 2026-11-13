@@ -236,7 +236,7 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 
 ## 11. Guided network care (Section 17)
 
-Make the app own the expertise for non-experts: one attention feed, one "Make my Wi-Fi better" action with trial-and-keep, per-room coverage advice, a guest-network wizard, client verdicts, symptom runbooks and a simple mode. Every automatic action is opt-in, bounded, audited and reversible; never SSID/passphrase/VLAN/firewall/management/firmware. Design, data model and PR order: [docs/updateplan.md](docs/updateplan.md).
+Make the app own the expertise for non-experts: one attention feed, one "Make my Wi-Fi better" action with trial-and-keep, per-room coverage advice, a guest-network wizard, client verdicts, symptom runbooks and a simple mode. Every automatic action is opt-in, bounded, audited and reversible; never SSID/passphrase/VLAN/firewall/management/firmware. Design, data model and PR order: [docs/updateplan.md](docs/updateplan.md). Build steps for coding agents (slices, decisions D1-D7 open): [docs/updateplan-build.md](docs/updateplan-build.md). G1 backend built (#437); next S1a advisor source, S1b Home card.
 
 ## Deferred
 
