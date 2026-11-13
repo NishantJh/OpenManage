@@ -86,7 +86,7 @@ type attentionCache struct {
 
 // attentionKeyRe matches the keys the sources produce. A segment cannot contain a slash, so
 // the key always fits one URL path value.
-var attentionKeyRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:@\[\]-]{0,199}$`)
+var attentionKeyRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:@\[\],-]{0,199}$`)
 
 // listAttention serves GET /api/attention. Every signed-in role may read the feed; the
 // response includes the caller's own dismissed items so the UI can offer Restore.
@@ -305,6 +305,7 @@ func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, er
 		{"best_practice", a.attentionBestPracticeItems},
 		{"firmware", a.attentionFirmwareItems},
 		{"ipam", a.attentionIPAMItems},
+		{"advisor", a.attentionAdvisorItems},
 		{"backups", a.attentionBackupItems},
 		{"setup", a.attentionSetupItems},
 	}

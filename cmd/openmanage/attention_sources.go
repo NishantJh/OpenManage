@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 	"time"
 
@@ -237,6 +240,80 @@ func (a *app) attentionFirmwareItems(ctx context.Context, now time.Time) ([]atte
 		})
 	}
 	return out, rows.Err()
+}
+
+// attentionAdvisorItems turns the Wi-Fi advisor's setting suggestions into attention items.
+// It reads stored client history only; no device is contacted. Tracking off means there is
+// nothing to advise on, and the setup source already explains how to turn it on.
+func (a *app) attentionAdvisorItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	var tracking bool
+	err := a.db.QueryRow(ctx, `SELECT client_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&tracking)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if !tracking {
+		return nil, nil
+	}
+	in, err := a.loadAdvisorInput(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return advisorAttentionItems(analyzeAdvisor(in, now), now), nil
+}
+
+// advisorAttentionItems is pure so the mapping and its stable keys can be tested without a
+// database. Only setting suggestions are included; physical placement advice belongs to the
+// coverage slice. Client labels and MAC hints from the advisor evidence are never copied.
+func advisorAttentionItems(rep advisorReport, now time.Time) []attentionItem {
+	out := []attentionItem{}
+	for _, s := range rep.Suggestions {
+		if s.Kind != "setting" {
+			continue
+		}
+		switch s.Code {
+		case "sticky_clients", "ap_overlap", "ping_pong", "channel_clash":
+		default:
+			continue
+		}
+		names := append([]string(nil), s.Devices...)
+		sort.Strings(names)
+		suffix := attentionKeyPart(strings.Join(names, ","))
+		if len(suffix) > 150 {
+			sum := sha256.Sum256([]byte(suffix))
+			suffix = hex.EncodeToString(sum[:8])
+		}
+		figures := make([]attentionFigure, 0, len(s.Evidence.Figures))
+		for _, f := range s.Evidence.Figures {
+			figures = append(figures, attentionFigure(f))
+		}
+		from, to := s.Evidence.From, s.Evidence.To
+		if from.IsZero() {
+			from = rep.From
+		}
+		if to.IsZero() {
+			to = rep.To
+		}
+		if from.IsZero() {
+			from = now
+		}
+		if to.IsZero() {
+			to = now
+		}
+		devices := make([]attentionDevice, 0, len(names))
+		for _, name := range names {
+			devices = append(devices, attentionDevice{Name: name})
+		}
+		out = append(out, attentionItem{
+			Key:      "advisor:" + s.Code + ":" + suffix,
+			Severity: s.Severity, Source: "advisor", Title: s.Title, Detail: s.Detail,
+			Devices:     devices,
+			Evidence:    attentionEvidence{From: attentionTime(from), To: attentionTime(to), Figures: figures},
+			Action:      attentionAction{Kind: "navigate", Path: "/configuration", Label: "Open Wi-Fi advice"},
+			Since:       from,
+			Dismissible: s.Severity == "note",
+		})
+	}
+	return out
 }
 
 func (a *app) attentionIPAMItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
