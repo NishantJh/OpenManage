@@ -97,6 +97,16 @@ func TestAdvisorAttentionItems(t *testing.T) {
 		t.Fatalf("key changed with device order: %q vs %q", items[0].Key, again[0].Key)
 	}
 
+	// Two channel clashes on the same AP pair (2.4 and 5 GHz) must not share a key.
+	bands := advisorReport{From: from, To: to, Suggestions: []advisorSuggestion{
+		suggestion("channel_clash", "setting", "note", "Pair clash on 2.4 GHz", "A", "B"),
+		suggestion("channel_clash", "setting", "note", "Pair clash on 5 GHz", "A", "B"),
+	}}
+	bandItems := advisorAttentionItems(bands, to)
+	if len(bandItems) != 2 || bandItems[0].Key == bandItems[1].Key {
+		t.Fatalf("band clash keys collide: %+v", bandItems)
+	}
+
 	// The advisor's client labels and masked MACs never enter the feed.
 	body, err := json.Marshal(items)
 	if err != nil {

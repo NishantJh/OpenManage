@@ -282,6 +282,10 @@ func advisorAttentionItems(rep advisorReport, now time.Time) []attentionItem {
 			sum := sha256.Sum256([]byte(suffix))
 			suffix = hex.EncodeToString(sum[:8])
 		}
+		// One AP pair can clash on both bands, so the device set alone is not unique.
+		// A short title hash keeps the key stable and distinct per suggestion.
+		titleHash := sha256.Sum256([]byte(s.Title))
+		key := "advisor:" + s.Code + ":" + suffix + ":" + hex.EncodeToString(titleHash[:4])
 		figures := make([]attentionFigure, 0, len(s.Evidence.Figures))
 		for _, f := range s.Evidence.Figures {
 			figures = append(figures, attentionFigure(f))
@@ -304,7 +308,7 @@ func advisorAttentionItems(rep advisorReport, now time.Time) []attentionItem {
 			devices = append(devices, attentionDevice{Name: name})
 		}
 		out = append(out, attentionItem{
-			Key:      "advisor:" + s.Code + ":" + suffix,
+			Key:      key,
 			Severity: s.Severity, Source: "advisor", Title: s.Title, Detail: s.Detail,
 			Devices:     devices,
 			Evidence:    attentionEvidence{From: attentionTime(from), To: attentionTime(to), Figures: figures},
