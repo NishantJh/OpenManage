@@ -76,6 +76,10 @@ func TestSendPushText(t *testing.T) {
 }
 
 func TestAlertDeviceStatusSendsOnChange(t *testing.T) {
+	// The test server is on loopback, which the real client refuses; use a plain transport.
+	oldTransport := chatTransport
+	chatTransport = http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(func() { chatTransport = oldTransport })
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var hits []string

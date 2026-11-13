@@ -81,6 +81,28 @@ func decryptSecret(key, ciphertext []byte) ([]byte, error) {
 	return openSecret(key, ciphertext, sshKeyAAD)
 }
 
+// sshKeyAADFor binds an SSH key ciphertext to its device row, so one copied onto another
+// device's row fails to open (security review S13).
+func sshKeyAADFor(deviceID string) string {
+	return "openmanage:ssh-private-key:v2:" + strings.ToLower(deviceID)
+}
+
+// openDeviceKey opens a device's SSH key. A v1 ciphertext (shared AAD, written by
+// enrollment) is accepted once; resealed is then the v2 form to store in its place.
+func openDeviceKey(key, ciphertext []byte, deviceID string) (plain, resealed []byte, err error) {
+	if plain, err = openSecret(key, ciphertext, sshKeyAADFor(deviceID)); err == nil {
+		return plain, nil, nil
+	}
+	if plain, err = openSecret(key, ciphertext, sshKeyAAD); err != nil {
+		return nil, nil, err
+	}
+	resealed, sealErr := sealSecret(key, plain, sshKeyAADFor(deviceID))
+	if sealErr != nil {
+		resealed = nil
+	}
+	return plain, resealed, nil
+}
+
 // sealSecret encrypts with AES-256-GCM under a fresh nonce. aad names what the
 // plaintext is (and whose), so a ciphertext copied to another row or purpose fails
 // to decrypt.

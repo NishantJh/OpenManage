@@ -11,10 +11,12 @@ import (
 	"image/png"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -60,7 +62,11 @@ func (e chatRejectedError) Error() string { return fmt.Sprintf(chatRejectedTempl
 func newChatClient() *http.Client {
 	rt := chatTransport
 	if rt == nil {
-		rt = http.DefaultTransport.(*http.Transport).Clone()
+		t := http.DefaultTransport.(*http.Transport).Clone()
+		// An alert URL may name a LAN host, but never this machine, link-local space or the
+		// unspecified address (security review S8). Checked on the address actually dialled.
+		t.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: refuseLocalDial}).DialContext
+		rt = t
 	}
 	return &http.Client{
 		Timeout:   chatSendTimeout,
@@ -308,6 +314,10 @@ func (a *app) sendGuestWifiQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if (kind == chatKindNtfy || kind == chatKindGotify) && strings.HasPrefix(strings.ToLower(secret.WebhookURL), "http://") {
+		writeError(w, http.StatusUnprocessableEntity, "this destination is not encrypted (http://); a Wi-Fi key is only sent over https")
+		return
+	}
 	includeText := in.IncludePassphrase && ap.wifiType == "WPA"
 	ctx, cancel := context.WithTimeout(r.Context(), chatSendTimeout+5*time.Second)
 	defer cancel()
@@ -357,4 +367,18 @@ func (a *app) auditGuestQRSent(ctx context.Context, userID, deviceID string, ap 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// refuseLocalDial is a net.Dialer Control hook that rejects loopback, link-local,
+// unspecified and multicast destinations. Private LAN ranges stay allowed.
+func refuseLocalDial(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+		return errors.New("destination address is not allowed")
+	}
+	return nil
 }
