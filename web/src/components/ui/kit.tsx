@@ -8,12 +8,12 @@ export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 
 function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
 
-export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, active = false, mobileOnly = false, id }: {
+export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, active = false, mobileOnly = false, id, linkTone = "inherit" }: {
   children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon"; size?: "md" | "sm";
   icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string; type?: "button" | "submit";
-  ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; active?: boolean; mobileOnly?: boolean; id?: string;
+  ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; active?: boolean; mobileOnly?: boolean; id?: string; linkTone?: "inherit" | "primary";
 }) {
-  return <button id={id} type={type} className={`ui-btn ui-btn-${variant}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-label={ariaLabel}>
+  return <button id={id} type={type} className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-label={ariaLabel}>
     {icon}{busy && <span className="ui-spinner" aria-hidden="true" />}{children}
   </button>;
 }

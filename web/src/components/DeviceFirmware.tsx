@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
-import { Card, Stepper } from "./ui";
+import { Button, Card, Select, Stepper } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 
@@ -37,7 +37,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
   {label:"Review the plan",state:deviceId?"current":"next"},
   {label:"Prepare the image",state:"next"},
   {label:"Confirm and flash",state:"next"},
- ]}/></Card>}<div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>{canRead&&<button className="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</button>}</div></div>
+ ]}/></Card>}<div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="ui-controls-row"><Select label="Device" value={deviceId} onChange={setDeviceId} disabled={!enrolled.length} options={enrolled.map(d=>({value:d.id,label:d.name}))}/>{canRead&&<Button variant="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</Button>}</div></div>
  {message&&<div className={message.tone+" backup-message"}>{message.text}</div>}
  {view==="advanced"&&device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
  {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>
@@ -70,7 +70,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
    <List title="Custom feeds" items={m.custom_feeds} empty="None." note="credentials hidden"/>
    <List title="Files kept on upgrade" items={m.keep_list} empty="Only the standard configuration files." note="/etc/sysupgrade.conf"/>
   </div>
-  <div className="table-card firmware-all"><div className="table-meta"><span>● &nbsp; All packages &nbsp; <b>{m.packages.length}</b></span><button className="secondary" onClick={()=>setShowAll(v=>!v)}>{showAll?"Hide":"Show"}</button></div>{showAll&&<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>VERSION</th><th></th></tr></thead><tbody>{m.packages.map(p=><tr key={p.name}><td>{p.name}</td><td><code>{p.version||"—"}</code></td><td>{added.has(p.name)&&<span className="drift-tag">ADDED</span>}{!stock&&p.user_installed&&<span className="drift-tag">YOURS</span>}{p.hold&&<span className="drift-tag">HELD</span>}</td></tr>)}</tbody></table></div>}</div>
+  <div className="table-card firmware-all"><div className="table-meta"><span>● &nbsp; All packages &nbsp; <b>{m.packages.length}</b></span><Button size="sm" variant="secondary" onClick={()=>setShowAll(v=>!v)}>{showAll?"Hide":"Show"}</Button></div>{showAll&&<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>VERSION</th><th></th></tr></thead><tbody>{m.packages.map(p=><tr key={p.name}><td>{p.name}</td><td><code>{p.version||"—"}</code></td><td>{added.has(p.name)&&<span className="drift-tag">ADDED</span>}{!stock&&p.user_installed&&<span className="drift-tag">YOURS</span>}{p.hold&&<span className="drift-tag">HELD</span>}</td></tr>)}</tbody></table></div>}</div>
   </>}
  </>}
  </div>;

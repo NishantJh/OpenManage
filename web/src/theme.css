@@ -70,6 +70,7 @@
   --line-strong: #d5dae3;
   --primary: #3b5bfd;
   --primary-hover: #2f4be0;
+  --primary-text: #2f4be0;
   --primary-soft: #eef1ff;
   --primary-text: #2f4be0;
   --primary-ink: #ffffff;
@@ -463,6 +464,7 @@
   --line-strong: #2e4258;
   --primary: #2dd4bf;
   --primary-hover: #22c8b5;
+  --primary-text: #5eead4;
   --primary-soft: rgba(45, 212, 191, 0.12);
   --primary-text: #8fb0ff;
   --primary-ink: #04211d;
