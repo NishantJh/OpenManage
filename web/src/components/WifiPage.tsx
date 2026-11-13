@@ -1,17 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { Device, Role } from "../types";
+import type { Device, RoamingReport, Role } from "../types";
+import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import WifiRoaming from "./WifiRoaming";
+import WifiNetworks from "./WifiNetworks";
+import WifiSnapshotNotice from "./WifiSnapshotNotice";
 import WifiAdvisor from "./WifiAdvisor";
 import RoamingProfile from "./RoamingProfile";
 import LearnedRoaming from "./LearnedRoaming";
 import AutoChannel from "./AutoChannel";
 import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
-import SettingsLink from "./SettingsLink";
 import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
-import { KpiTile, Tabs } from "./ui";
+import { Tabs } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
 
@@ -21,6 +24,11 @@ const tabs: { key: Tab; label: string }[] = [
   { key: "roaming", label: "Roaming" },
   { key: "channels", label: "Channels" },
 ];
+const tabKeys = tabs.map(t => t.key);
+function tabFromURL(): Tab {
+  const t = new URLSearchParams(window.location.search).get("tab") ?? "";
+  return (tabKeys.includes(t as Tab) ? t : "networks") as Tab;
+}
 
 function Section({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
   return <section className="audit-section">
@@ -33,33 +41,44 @@ function Section({ title, desc, children }: { title: string; desc: string; child
 // channels, Home Assistant, fleet settings and RADIUS; each tab now owns one job.
 // Guest Wi-Fi has its own sidebar page.
 export default function WifiPage({ devices, role, onChanged }: { devices: Device[]; role: Role; onChanged: () => void }) {
-  const [tab, setTab] = useState<Tab>("networks");
+  const [tab, setTab] = useState<Tab>(tabFromURL);
+  const [report, setReport] = useState<RoamingReport | null>(null), [reportError, setReportError] = useState(""), [reportLoading, setReportLoading] = useState(true);
   const isAdmin = role === "admin", canWrite = isAdmin || role === "operator";
-  const online = devices.filter(d => d.status === "online").length;
-  const drifted = devices.filter(d => d.config_drift).length;
-  const aps = devices.filter(d => d.role === "access_point").length;
+  async function loadReport(live = false) {
+    setReportLoading(true); setReportError("");
+    try {
+      const path = live ? "/api/wifi/roaming-check/refresh" : "/api/wifi/roaming-check";
+      setReport(await apiJSON<RoamingReport>(path, live ? "POST" : "GET", undefined, "Could not run the roaming check"));
+    } catch (e) {
+      setReportError(e instanceof Error ? e.message : "Could not run the roaming check");
+    } finally { setReportLoading(false); }
+  }
+  useEffect(() => { void loadReport() }, []);
+  useEffect(() => {
+    const onPop = () => setTab(tabFromURL());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  function changeTab(next: Tab) {
+    if (next === tab) return;
+    setTab(next);
+    const u = new URL(window.location.href);
+    u.searchParams.set("tab", next);
+    window.history.pushState(null, "", u);
+  }
   return <div className="wifi-page">
-    <Tabs items={tabs} value={tab} onChange={setTab} label="Wi-Fi sections"/>
+    <Tabs items={tabs.map(t => ({ ...t, href: "/configuration?tab=" + t.key }))} value={tab} onChange={changeTab} label="Wi-Fi sections"/>
+    <WifiSnapshotNotice report={report} devices={devices} onCaptured={() => void loadReport()}/>
 
     {tab === "networks" && <>
-      <div className="ui-home-kpis">
-        <KpiTile compact label="Devices" value={devices.length} tone="violet" footer={<span>{aps} access points</span>}/>
-        <KpiTile compact label="Online" value={online} tone="green" footer={<span>{devices.length-online} offline</span>}/>
-        <KpiTile compact label="Changed outside" value={drifted} tone="amber" footer={<span>{drifted?"Review before the next change":"Nothing drifted"}</span>}/>
-      </div>
-      <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
-        <WifiRoaming />
-      </Section>
-      {isAdmin&&<WifiPassphraseCard onChanged={onChanged}/>}
+      <WifiNetworks report={report} loading={reportLoading} error={reportError} onRefresh={() => void loadReport()} onOpenRoaming={() => changeTab("roaming")}/>
+      {isAdmin && <WifiPassphraseCard onChanged={onChanged}/>}
       {isAdmin ? <>
         <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
           <BestPractice onChanged={onChanged} />
         </Section>
-        <SettingsLink tab="general">Fleet time zone and NTP</SettingsLink>
-        <SettingsLink tab="integrations">Home Assistant and room hints</SettingsLink>
-        <Section title="Wi-Fi sign-in (RADIUS)" desc="RADIUS gives each person their own Wi-Fi login instead of one shared password. Optional, off by default.">
-          <WifiSection devices={devices} onChanged={onChanged} />
-        </Section>
+        <div className="tools"><span className="muted">Related settings:</span><p className="settings-moved"><a href="/preferences?tab=general" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=general")}}>Time zone and NTP</a> · <a href="/preferences?tab=integrations" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=integrations")}}>Home Assistant</a></p></div>
+        <WifiSection devices={devices} onChanged={onChanged} />
       </> : <div className="notice">Advanced Wi-Fi settings are available to administrators.</div>}
     </>}
 
@@ -67,7 +86,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
 
     {tab === "roaming" && <>
       <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
-        <WifiRoaming />
+        <WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />
       </Section>
       {canWrite && <Section title="Roaming profile" desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo.">
         <RoamingProfile onChanged={onChanged} />

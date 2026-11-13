@@ -516,6 +516,10 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wifi-page .tools,.wifi-page .roaming-head{flex-wrap:wrap}
 .wifi-page .notice,.wifi-page .error{margin:10px 14px}
 .wifi-page .wifi-advisor .advisor-item .notice{flex-wrap:wrap}
+.wifi-passphrase-field{display:grid;gap:5px;align-self:flex-end;font-size:var(--fs-label);font-weight:600;color:var(--text-2)}
+.wifi-passphrase-field input{min-width:220px}
+.wifi-page .settings-moved{margin:0;color:var(--muted);font-size:var(--fs-small)}
+.wifi-page .settings-moved a{color:var(--primary);font-weight:600}
 .spin{animation:om-spin 1s linear infinite}
 @keyframes om-spin{to{transform:rotate(360deg)}}
 .adv-tag{font-size:10px;letter-spacing:.04em;color:var(--violet);background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.25);border-radius:999px;padding:2px 8px}
