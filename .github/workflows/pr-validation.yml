@@ -74,6 +74,11 @@ jobs:
             gofmt -d "${files[@]}"
             exit 1
           fi
+      - name: UI control gate
+        if: steps.scope.outputs.docs_only != 'true'
+        # Ratchet: no new raw select, checkbox, button, table, details menu, window.confirm or
+        # inline style outside web/src/components/ui. See UIDesignPrinciples.md rule 0.
+        run: bash scripts/ui-control-gate.sh
       - name: Build frontend
         if: steps.scope.outputs.docs_only != 'true'
         working-directory: web

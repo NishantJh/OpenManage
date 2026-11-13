@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# UI control gate (ratchet). Counts raw controls in web/src outside the shared kit
+# (web/src/components/ui/) and compares them with scripts/ui-control-baseline.txt.
+# A count above its baseline fails: new code must use the kit (UIDesignPrinciples.md rule 0).
+# A count below its baseline also fails until the baseline is lowered, so a cleanup cannot
+# silently creep back. Usage: scripts/ui-control-gate.sh [--update]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+baseline=scripts/ui-control-baseline.txt
+src=web/src
+
+count() { # $1 = extended regex
+  grep -rhoE --include='*.tsx' --include='*.ts' --exclude-dir=ui "$1" "$src" | wc -l | tr -d ' '
+}
+
+declare -A now=(
+  [raw_select]="$(count '<select\b')"
+  [raw_checkbox]="$(count 'type="checkbox"')"
+  [raw_button]="$(count '<button\b')"
+  [raw_table]="$(count '<table\b')"
+  [details_menu]="$(count '<details[^>]*menu')"
+  [window_confirm]="$(count 'window\.confirm\(')"
+  [inline_style]="$(count 'style=\{\{')"
+)
+keys=(raw_select raw_checkbox raw_button raw_table details_menu window_confirm inline_style)
+
+if [ "${1:-}" = "--update" ]; then
+  { echo "# Raw UI controls outside web/src/components/ui. Lower only; see scripts/ui-control-gate.sh."
+    for k in "${keys[@]}"; do echo "$k ${now[$k]}"; done; } > "$baseline"
+  echo "Baseline written to $baseline"; exit 0
+fi
+
+test -f "$baseline" || { echo "Missing $baseline. Run scripts/ui-control-gate.sh --update"; exit 1; }
+fail=0
+for k in "${keys[@]}"; do
+  base="$(awk -v k="$k" '$1==k{print $2}' "$baseline")"
+  base="${base:-0}"; n="${now[$k]}"
+  if [ "$n" -gt "$base" ]; then
+    echo "FAIL $k: $n (baseline $base). Use the kit component from web/src/components/ui instead (UIDesignPrinciples.md rule 0)."
+    fail=1
+  elif [ "$n" -lt "$base" ]; then
+    echo "FAIL $k: $n is below baseline $base. Good cleanup: run scripts/ui-control-gate.sh --update and commit the baseline."
+    fail=1
+  else
+    echo "ok   $k: $n"
+  fi
+done
+exit "$fail"
