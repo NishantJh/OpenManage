@@ -15,6 +15,11 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `PATCH /api/users/{id}` — changes `role` and/or `disabled`. Either change signs the user out. The last active administrator cannot be demoted or disabled. Users are disabled rather than deleted so the audit trail keeps its names. Admin.
 - `POST /api/users/{id}/password` — sets a user's password and signs them out. Admin.
 
+## Preferences
+
+- `GET /api/preferences/ui` — returns the signed-in user's preferences: `{simple_mode}`. Any signed-in role; own row only.
+- `PUT /api/preferences/ui` — body `{simple_mode: true|false}`. Merges the key into the caller's `ui_prefs` JSONB and returns the updated preferences. 400 for unknown fields or a body over 1 KB. Any signed-in role; own row only. No audit row (a display preference, like the theme).
+
 ## Devices and inventory
 
 - `GET /api/devices` - lists up to 500 inventory records. Each record includes `enrollable` (true when the address is a private IP literal that SSH enrollment accepts), `config_drift` (true while the device has configuration drift no administrator has acknowledged) and `wifi_absent` (true when an administrator acknowledged that the device has no Wi-Fi radios).

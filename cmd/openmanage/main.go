@@ -239,6 +239,8 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/auth/login", a.login)
 	handle("GET /api/auth/me", a.me)
 	handle("POST /api/auth/logout", a.logout)
+	handle("GET /api/preferences/ui", a.getUIPrefs)
+	handle("PUT /api/preferences/ui", a.putUIPrefs)
 	handle("GET /api/audit", a.listAudit)
 	handle("GET /api/devices", a.listDevices)
 	handle("POST /api/devices", a.createDevice)
