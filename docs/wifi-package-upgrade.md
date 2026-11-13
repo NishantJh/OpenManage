@@ -19,13 +19,15 @@ Already-full builds are reported as nothing to do. Zero or several wpad packages
 
 ## opkg only (OpenWrt 24.10); apk is refused
 
-Devices that use apk (OpenWrt 25.12 and later) are refused at the first check. Checked against apk-tools 3.0.5 (the version OpenWrt 25.12 builds) and OpenWrt's package rules:
+Devices that use apk (OpenWrt 25.12 and later) are refused when a swap would be needed. A device that already has a full build (for example `wpad-openssl`) is reported as nothing to do on either package manager. Checked against apk-tools 3.0.5 (the version OpenWrt 25.12 builds) and OpenWrt's package rules:
 
 - OpenWrt does not sign packages one by one (only the index), so `apk add` refuses a local `.apk` as untrusted unless `--allow-untrusted` is given.
 - `apk add` of a local file puts it in `/etc/apk/world` pinned by checksum, and `apk fetch --recursive` returns the whole dependency closure (libc included), so every one of those would be pinned.
 - `apk del` of the basic build also removes dependencies only it needed (for example `hostapd-common`), which the offline rollback set would not contain.
 
 Supporting apk needs a different swap design (for example one `apk add` transaction that replaces the world entry, served from a local cache that apk verifies against the signed index). That is an open decision.
+
+Probe of the AX23 (apk-tools 3.0.5, 25.12.5, read-only, 2026-11-13): `/etc/apk/world` names `wpad-openssl` and `hostapd-common` separately, so deleting the wpad entry would leave `hostapd-common`; the package indexes are not cached on the device (`apk add --simulate` finds no `wpad-mbedtls` until an index update), and only about 5 MiB of flash is free. The swap still needs a lab device with a basic build.
 
 ## Flow
 
