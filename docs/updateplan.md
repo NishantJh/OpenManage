@@ -5,6 +5,9 @@ Owner: Nishant. Implementers: any coding agent following [AGENTS.md](../AGENTS.m
 [UIDesignPrinciples.md](../UIDesignPrinciples.md).
 Target: after the current VLAN verification work, delivered in small PRs from Section 6.
 
+> **Building a slice?** Use [updateplan-build.md](updateplan-build.md): step-by-step PR slices
+> (files, signatures, tests, done-when, STOP rules) and the decisions still open.
+>
 > **How to use this file.** It is the implementation contract for pillar 11: read Sections 2-3
 > before proposing a shortcut, and keep the per-workstream data model, API and acceptance criteria
 > in sync with what is built. Update the status table at the end of this file and the pillar row in
@@ -212,7 +215,7 @@ CREATE TABLE IF NOT EXISTS wifi_optimize_items (
 
 **Tests:** unit tests for item selection and risk labelling; `wifi_optimize_test.go` for ordering/stop rules; DB test for run state; lab scenario for orchestration, stop rules and undo through the rollback shim (the lab OpenWrt has no radio, see `scripts/openwrt-lab-test.sh`); radio effects on the hardware lab (spare router plus AX23); demo data.
 
-**Acceptance:** on the lab pair, a preview lists power and roaming proposals with evidence; applying changes only the selected items on the selected devices; a mid-run failure leaves earlier devices applied with per-device undo, later devices untouched; undo restores the original values.
+**Acceptance:** with the rollback shim (orchestration) and on the hardware lab (radio effect), a preview lists channel, roaming and fixed-value power proposals with evidence, none pre-ticked; applying changes only the ticked items, one AP at a time; a mid-run failure leaves earlier devices applied with per-device undo, later devices untouched; undo restores the original values.
 
 ---
 
@@ -285,7 +288,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS wifi_trials_one_live
 
 **Tests:** unit tests for the score and verdict thresholds (synthetic rows); DB test for one-live-trial index and claiming; orchestration in the lab with the shim; a real radio trial on the hardware lab, since the lab has no radio; clock-injection for `evaluate_at`.
 
-**Acceptance:** starting a power trial records the inverse, the UI shows it, a deliberately worse synthetic result auto-reverts and the device returns to the old value, a better result keeps it, and no trial can start while another write is running.
+**Acceptance:** starting a channel trial (power only on a radio with a fixed value) records the inverse, the UI shows it, a deliberately worse synthetic result auto-reverts and the device returns to the old value, a better result keeps it, and no trial can start while another write is running.
 
 ---
 
@@ -488,7 +491,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ## 6. Delivery order and PR slicing
 
-Each row is one PR unless marked. Pillar 11 items are numbered G1-G9 here. "Depends" is hard; do not start a PR before its dependency is merged.
+Build slices and current order (read-only first): [updateplan-build.md](updateplan-build.md) Section 2. The table below is the original design order. Each row is one PR unless marked. Pillar 11 items are numbered G1-G9 here. "Depends" is hard; do not start a PR before its dependency is merged.
 
 | Order | PR | Scope | Depends | Effort |
 |---|---|---|---|---|
@@ -561,7 +564,9 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 
 ## 9. Open decisions
 
-1. Trial length and thresholds (6 h / 2 h minimum / 5 client-hours) — confirm after one lab week of data.
+Answered 2026-11-13 (D1-D7 in [updateplan-build.md](updateplan-build.md) Section 1): 2 no power autopilot in v1; 3 VLAN-only wizard plus a separate share-QR flow; 4 on for new installs, existing users can switch it on. 1 waits for a week of home-score data.
+
+1. Trial length and thresholds (24 h+, same clock hours on earlier days, about 50 client-hours) — confirm after one week of the read-only home score (build guide S3a).
 2. Should power autopilot be allowed at all, or only trial-and-keep? (Recommend trial only in v1, autopilot later.)
 3. Guest wizard: create a guest **VLAN** only, or also support an existing guest zone without VLANs? (Recommend VLAN-only, refuse otherwise.)
 4. Simple mode default for brand-new installs (recommend on) vs existing users (recommend off).
