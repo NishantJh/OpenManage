@@ -2,6 +2,7 @@ import { AlertTriangle, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import type { RadiusStatus } from "../types";
+import { Field, TextInput } from "./ui";
 
 const quote=(s:string)=>"'"+s.replace(/'/g,"'\\''")+"'";
 // wideModal fits the commands on screen; long dialogs scroll inside the overlay.
@@ -48,8 +49,8 @@ export default function RadiusSetupSteps({deviceName,deviceAddress,secret}:{devi
  const small={fontSize:10,lineHeight:1.6,color:"var(--gray-99)",fontWeight:400} as const;
  return <div>
   <label>RADIUS shared secret<input readOnly value={secret} onFocus={e=>e.currentTarget.select()} aria-label="RADIUS shared secret"/><small className="field-help">Shown only now. The commands below already contain it. If it is lost, rotate it on the Configuration page.</small></label>
-  <div className="form-row"><label>OpenManage LAN address<input value={server} onChange={e=>{setServer(e.target.value.trim());setSaveNote("")}} onBlur={()=>void save(server)} placeholder="e.g. 192.168.1.10" aria-label="OpenManage LAN address"/><small className="field-help">{saveNote||(saved&&saved===server?"Saved once for all devices.":"The LAN IP of the machine running OpenManage. Entered once, then saved for all devices.")}</small></label><label>RADIUS port<input value={port} onChange={e=>setPort(e.target.value.trim())} aria-label="RADIUS port"/></label></div>
-  <label>Wi-Fi networks to change<input value={networks} onChange={e=>setNetworks(e.target.value)} placeholder="All Wi-Fi networks on this device" aria-label="Wi-Fi networks to change"/><small className="field-help">Leave empty for every Wi-Fi network the device broadcasts, or list network names separated by commas.</small></label>
+  <div className="ui-controls-row"><Field label="OpenManage LAN address" help={saveNote||(saved&&saved===server?"Saved once for all devices.":"The LAN IP of the machine running OpenManage. Entered once, then saved for all devices.")}><TextInput value={server} onChange={v=>{setServer(v.trim());setSaveNote("")}} onBlur={()=>void save(server)} placeholder="e.g. 192.168.1.10"/></Field><Field label="RADIUS port"><TextInput value={port} onChange={v=>setPort(v.trim())}/></Field></div>
+  <Field label="Wi-Fi networks to change" help="Leave empty for every Wi-Fi network the device broadcasts, or list network names separated by commas."><TextInput value={networks} onChange={setNetworks} placeholder="All Wi-Fi networks on this device"/></Field>
   <div className="warning" style={{marginBottom:15}}><AlertTriangle size={15}/><span><b>Every device on these networks disconnects as soon as step 5 runs, including the phone or laptop you are using.</b> The old Wi-Fi password stops working. To rejoin, each device needs a Wi-Fi user: on the iPhone, forget the network, install the setup profile and sign in. Devices that cannot sign in with a username, such as printers or smart plugs, stay off these networks. If anything goes wrong, the undo command below restores the old settings.</span></div>
   <ol style={{paddingLeft:18,margin:"0 0 6px",color:"var(--gray-124)",fontSize:11,lineHeight:1.6}}>
    <li>Sign in to {deviceName} over SSH from a computer on your network:<Block label="SSH command" text={"ssh root@"+deviceAddress}/></li>

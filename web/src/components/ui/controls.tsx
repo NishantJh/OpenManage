@@ -11,13 +11,13 @@ export function Field({ label, help, children, htmlFor }: { label: ReactNode; he
   </label>;
 }
 
-export function Select<T extends string>({ value, onChange, options, label, help, size = "md", disabled = false, id, name, invalid = false, ariaDescribedBy, ariaLabel }: {
+export function Select<T extends string>({ value, onChange, options, label, help, size = "md", disabled = false, id, name, invalid = false, ariaDescribedBy, ariaLabel, title }: {
   value: T; onChange: (value: T) => void; options: { value: T; label: string; disabled?: boolean }[];
-  label?: ReactNode; help?: ReactNode; size?: "sm" | "md"; disabled?: boolean; id?: string; name?: string; invalid?: boolean; ariaDescribedBy?: string; ariaLabel?: string;
+  label?: ReactNode; help?: ReactNode; size?: "sm" | "md"; disabled?: boolean; id?: string; name?: string; invalid?: boolean; ariaDescribedBy?: string; ariaLabel?: string; title?: string;
 }) {
   const auto = useId(), selectId = id ?? auto;
   const control = <span className={`ui-select-wrap ui-select-${size}`}>
-    <select id={selectId} name={name} className="ui-select" value={value} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={ariaDescribedBy} aria-label={label ? undefined : ariaLabel} onChange={e => onChange(e.target.value as T)}>
+    <select id={selectId} name={name} className="ui-select" value={value} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={ariaDescribedBy} aria-label={label ? undefined : ariaLabel} title={title} onChange={e => onChange(e.target.value as T)}>
       {options.map(o => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
     </select>
     <ChevronDown size={14} aria-hidden="true" />

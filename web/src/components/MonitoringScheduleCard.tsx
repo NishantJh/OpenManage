@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { apiJSON } from "../api";
 import type { MonitoringSettings } from "../types";
-import { Button, Callout, Card, StatusPill, Toggle } from "./ui";
+import { Button, Callout, Card, StatusPill, Toggle, Select } from "./ui";
 
 const intervals:[number,string][]=[[60,"Every 1 minute"],[300,"Every 5 minutes"],[600,"Every 10 minutes"],[900,"Every 15 minutes"],[1800,"Every 30 minutes"],[3600,"Every 60 minutes"]];
 
@@ -20,7 +20,7 @@ export default function MonitoringScheduleCard({settings,isAdmin,onSaved}:{setti
  }
  return <Card icon={<Activity size={20}/>} title="Automatic checks" tone="teal" action={<StatusPill tone={enabled?"ok":"mute"}>{enabled?"On":"Off"}</StatusPill>}>
   <p>OpenManage checks every enrolled device on the interval below. Checks continue server-side when this page is closed.</p>
-  {isAdmin&&settings&&<div className="snapshot-controls"><select aria-label="Check interval" className="secondary" value={interval} onChange={e=>setInterval(Number(e.target.value))} disabled={busy}>{intervals.map(([s,l])=><option key={s} value={s}>{l}</option>)}</select>{interval!==settings.interval_seconds&&<Button onClick={()=>void save(enabled)} disabled={busy}>Save interval</Button>}<Toggle label="Automatic checks" checked={enabled} onChange={next=>void save(next)} disabled={busy} stateText={enabled?"On":"Off"}/></div>}
+  {isAdmin&&settings&&<div className="snapshot-controls"><Select ariaLabel="Check interval" value={String(interval)} onChange={v=>setInterval(Number(v))} disabled={busy} options={intervals.map(([v,l])=>({value:String(v),label:l}))}/>{interval!==settings.interval_seconds&&<Button onClick={()=>void save(enabled)} disabled={busy}>Save interval</Button>}<Toggle label="Automatic checks" checked={enabled} onChange={next=>void save(next)} disabled={busy} stateText={enabled?"On":"Off"}/></div>}
   {message&&<Callout tone={messageTone}>{message}</Callout>}
  </Card>;
 }

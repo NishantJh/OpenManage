@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AppliedFix, ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
-import { RefreshButton, useAutoClear } from "./ui";
+import { RefreshButton, useAutoClear, Checkbox } from "./ui";
 
 function offlineSince(iso:string){
  const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
@@ -78,7 +78,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
    {fixing&&fixing.device_id===x.device_id&&fixing.code===x.code&&x.fix&&<div className="notice">
     <b>{x.fix.summary}</b>
     {!preview&&<>
-     {x.fix.disruptive&&<label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand Wi-Fi clients may briefly reconnect.</label>}
+     {x.fix.disruptive&&<Checkbox checked={ack} onChange={setAck} label="I understand Wi-Fi clients may briefly reconnect."/>}
      <button onClick={()=>void doPreview()} disabled={busy||(x.fix.disruptive&&!ack)}>Preview</button> <button className="secondary" onClick={()=>setFixing(null)} disabled={busy}>Cancel</button>
     </>}
     {preview&&<>
@@ -95,7 +95,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
     {undoing?.change_id!==x.change_id&&<button className="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}
     {undoing?.change_id===x.change_id&&<div className="notice">
      {!preview&&<>
-      <label><input type="checkbox" checked={undoAck} onChange={e=>setUndoAck(e.target.checked)}/> I understand Wi-Fi clients may briefly reconnect, if this fix touched Wi-Fi.</label>
+      <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand Wi-Fi clients may briefly reconnect, if this fix touched Wi-Fi."/>
       <button onClick={()=>void undoPreview(x)} disabled={busy}>Preview undo</button> <button className="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</button>
      </>}
      {preview&&<>
