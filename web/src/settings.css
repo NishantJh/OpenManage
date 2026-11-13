@@ -23,7 +23,6 @@
 .settings-editor-control{display:grid;gap:7px;margin-top:8px}
 .settings-editor-control>small{color:var(--gray-80);font-size:9px}
 .settings-editor-control>small output{display:inline;color:var(--gray-123);font:inherit;overflow-wrap:anywhere}
-.settings-editor-control input,.settings-editor-control select{width:100%;min-width:0}
 .settings-field-unlock{display:flex;align-items:flex-start;gap:7px;color:var(--orange-09);font-size:9px;line-height:1.5}
 .settings-field-unlock input{width:auto;margin:1px 0 0;accent-color:var(--violet-13)}
 .settings-batch-editor{display:grid;gap:12px;margin:0 0 14px;padding:14px;border:1px solid var(--gray-67);border-radius:9px;background:var(--gray-13)}
@@ -94,7 +93,7 @@
 .settings-editor-control{margin:0;gap:6px}
 .settings-editor-control>small{margin:0;color:var(--faint)}
 .settings-editor-control>small output{padding:0;background:none;color:var(--text-soft)}
-.settings-editor-control input,.settings-editor-control select,.settings-editor-control textarea{min-height:var(--ctl-h);border-radius:var(--r-ctl);font-size:var(--fs-small)}
+.settings-editor-control textarea{min-height:var(--ctl-h);border-radius:var(--r-ctl);font-size:var(--fs-small)}
 .settings-field-unlock{color:var(--warn-ink,#b54708);font-size:var(--fs-label)}
 .settings-batch-editor{margin:0;padding:16px 18px;border:1px solid var(--accent-line);border-radius:var(--r-card);background:var(--primary-soft)}
 .settings-batch-editor>div>b{color:var(--text);font-size:var(--fs-body)}

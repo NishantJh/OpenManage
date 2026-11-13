@@ -463,7 +463,6 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .port-note:hover{border-color:var(--accent-line);color:var(--text)}
 .port-note>span{display:block;overflow-wrap:anywhere}
 .port-note-edit{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:210px}
-.port-note-edit input{height:30px;min-height:30px;width:150px;max-width:100%;padding:0 8px;font-size:12px}
 .port-note-edit .error-text{flex:1 1 100%;color:var(--red-06);font-size:11px}
 .device-port-note{margin-top:10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
 .device-port-note-port{font-size:11px;color:var(--muted)}
@@ -515,8 +514,6 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .usage-led.idle{background:var(--faint)}
 .usage-led.unknown{background:transparent;border:1px dashed var(--muted)}
 .usage-bay-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:10.5px;color:var(--faint)}
-.usage-link{background:none;border:0;padding:0;font:inherit;color:var(--primary-text);cursor:pointer}
-.usage-link:hover{text-decoration:underline}
 .usage-meter{display:flex;align-items:center;gap:10px;padding:12px 16px 14px}
 .usage-meter-bar{flex:1;height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .usage-meter-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--cyan))}
@@ -525,9 +522,6 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 
 /* Device wiring card */
 .wiring-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
-.wiring-field{display:grid;gap:5px;font-size:12px;color:var(--text-2)}
-.wiring-field input,.wiring-field select{min-height:var(--ctl-h);padding:7px 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text);font:inherit}
-.wiring-field small{color:var(--muted);font-size:11px}
 @media(max-width:640px){.wiring-grid{grid-template-columns:1fr}}
 
 /* Map focus from Usage. The SVG is white in both themes, so use fixed map colours.
