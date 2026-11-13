@@ -53,7 +53,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
       setReportError(e instanceof Error ? e.message : "Could not run the roaming check");
     } finally { setReportLoading(false); }
   }
-  useEffect(() => { void loadReport() }, []);
+  useEffect(() => { if (isAdmin) void loadReport(); else setReportLoading(false) }, [isAdmin]);
   useEffect(() => {
     const onPop = () => setTab(tabFromURL());
     window.addEventListener("popstate", onPop);
@@ -71,7 +71,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
     <WifiSnapshotNotice report={report} devices={devices} onCaptured={() => void loadReport()}/>
 
     {tab === "networks" && <>
-      <WifiNetworks report={report} loading={reportLoading} error={reportError} onRefresh={() => void loadReport()} onOpenRoaming={() => changeTab("roaming")}/>
+      <WifiNetworks isAdmin={isAdmin} report={report} loading={reportLoading} error={reportError} onRefresh={() => void loadReport()} onOpenRoaming={() => changeTab("roaming")}/>
       {isAdmin && <WifiPassphraseCard onChanged={onChanged}/>}
       {isAdmin ? <>
         <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
@@ -86,7 +86,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
 
     {tab === "roaming" && <>
       <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
-        <WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />
+        {isAdmin?<WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />:<div className="notice">The roaming check is available to administrators.</div>}
       </Section>
       {canWrite && <Section title="Roaming profile" desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo.">
         <RoamingProfile onChanged={onChanged} />
