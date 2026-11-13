@@ -140,7 +140,7 @@ echo "PASS: device inventory read-after-write"
 docker compose --project-name "$project" --env-file "$env_file" exec -T db psql -U openmanage -d openmanage -v ON_ERROR_STOP=1 \
   -c "CREATE FUNCTION smoke_fail_audit() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN RAISE EXCEPTION 'intentional smoke-test audit failure'; END; \$\$; CREATE TRIGGER smoke_fail_audit_trigger BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION smoke_fail_audit();"
 status="$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-  -X DELETE -b "$cookie_jar" -H "X-CSRF-Token: $csrf" "$base_url/api/devices/$device_id")"
+  -X DELETE -b "$cookie_jar" -H "X-CSRF-Token: $csrf" -H "Content-Type: application/json" --data '{"confirm_name":"smoke-test-router"}' "$base_url/api/devices/$device_id")"
 [[ "$status" == "500" ]] || { echo "ERROR: device deletion with failed audit returned HTTP $status (expected 500)" >&2; exit 1; }
 docker compose --project-name "$project" --env-file "$env_file" exec -T db psql -U openmanage -d openmanage -v ON_ERROR_STOP=1 \
   -c "DROP TRIGGER smoke_fail_audit_trigger ON audit_events; DROP FUNCTION smoke_fail_audit();"
@@ -149,7 +149,7 @@ status="$(curl --silent --show-error -o /dev/null -w '%{http_code}' -b "$cookie_
 echo "PASS: failed audit insert rolls back device deletion"
 
 status="$(curl --silent --show-error -o /dev/null -w '%{http_code}' \
-  -X DELETE -b "$cookie_jar" -H "X-CSRF-Token: $csrf" "$base_url/api/devices/$device_id")"
+  -X DELETE -b "$cookie_jar" -H "X-CSRF-Token: $csrf" -H "Content-Type: application/json" --data '{"confirm_name":"smoke-test-router"}' "$base_url/api/devices/$device_id")"
 [[ "$status" == "204" ]] || { echo "ERROR: device deletion returned HTTP $status (expected 204)" >&2; exit 1; }
 echo "PASS: authenticated device deletion"
 
