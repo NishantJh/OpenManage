@@ -249,6 +249,7 @@
 /* People (U11) */
 .ui-stack{display:grid;gap:16px}
 .ui-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ui-confirm-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .ui-avatar{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--pink-soft);color:var(--pink);font-size:11px;font-weight:700}
 
 /* Guest Wi-Fi (U10/U12 polish) */

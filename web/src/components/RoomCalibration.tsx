@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
+import { useConfirm } from "./ui";
 import type { CalibrationRoom, FloorRoom, WifiClient } from "../types";
 
 // R6: stand in a room with a tracked device and press Calibrate. Each press stores what the
@@ -8,6 +9,7 @@ import type { CalibrationRoom, FloorRoom, WifiClient } from "../types";
 // hearing the device (usteer). Changes nothing on any router.
 export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[];clients:WifiClient[];dirty:boolean}){
  const [cal,setCal]=useState<CalibrationRoom[]>([]),[client,setClient]=useState(""),[room,setRoom]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{tone:"notice"|"error";text:string}|null>(null);
+ const {confirm,dialog}=useConfirm();
  // Show every connected device so the phone in your hand is selectable; only those heard by
  // two or more access points can actually be calibrated.
  const tracked=clients.filter(c=>c.connected&&!c.hidden);
@@ -29,7 +31,7 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
   }catch(err){setMsg({tone:"error",text:err instanceof Error?err.message:"Could not calibrate the room"})}finally{setBusy(false)}
  }
  async function reset(id:string,name:string){
-  if(!window.confirm("Remove the calibration of "+name+"?"))return;
+  if(!await confirm({title:"Remove calibration?",body:"Remove the calibration of "+name+"? The room will go back to an uncalibrated match.",confirmLabel:"Remove calibration",danger:true}))return;
   setBusy(true);setMsg(null);
   try{const r=await apiFetch("/api/wifi/calibration?room_id="+encodeURIComponent(id),"DELETE");if(!r.ok)throw Error();setMsg({tone:"notice",text:"Calibration removed for "+name+"."});await load()}
   catch{setMsg({tone:"error",text:"Could not reset the room."})}finally{setBusy(false)}
@@ -63,5 +65,6 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
   {msg&&<div className={"fp-cal-msg fp-cal-msg-"+msg.tone} role="status" aria-live="polite">{msg.tone==="notice"?<Check size={15} aria-hidden="true"/>:<AlertTriangle size={15} aria-hidden="true"/>}<span>{msg.text}</span></div>}
   <div className="fp-cal-summary-wrap"><small className="fp-cal-summary">{rooms.length===0?"":readyCount===rooms.length?"All "+rooms.length+" rooms are calibrated. Devices heard by two or more access points are now matched to these rooms.":readyCount+" of "+rooms.length+" rooms have the three samples needed. More from different spots improve the match."}</small></div>
   <ul className="fp-cal-list">{rooms.filter(r=>known.has(r.id)).map(roomRow)}</ul>
+  {dialog}
  </div>;
 }

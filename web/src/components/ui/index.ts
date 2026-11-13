@@ -1,4 +1,5 @@
 export * from "./kit";
+export * from "./confirm";
 export * from "./labels";
 export * from "./time";
 export * from "./flash";

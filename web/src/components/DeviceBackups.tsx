@@ -4,7 +4,7 @@ import { apiFetch, apiJSON } from "../api";
 import type { BackupResult, Device, DeviceBackup, DeviceRestore, MonitoringSettings, Role } from "../types";
 import BackupDownloadModal from "./BackupDownloadModal";
 import RestoreModal from "./RestoreModal";
-import { RefreshButton, useAutoClear } from "./ui";
+import { RefreshButton, useAutoClear, useConfirm } from "./ui";
 
 const restoreLabel:Record<DeviceRestore["status"],string>={running:"RESTORING",done:"RESTORED",failed:"FAILED",interrupted:"INTERRUPTED"};
 const restoreTone:Record<DeviceRestore["status"],string>={running:"degraded",done:"online",failed:"offline",interrupted:"offline"};
@@ -17,6 +17,7 @@ export default function DeviceBackups({devices,role,settings,onChanged}:{devices
  const enrolled=devices.filter(d=>d.status!=="unknown");
  const [deviceId,setDeviceId]=useState(""),[backups,setBackups]=useState<DeviceBackup[]>([]),[restores,setRestores]=useState<DeviceRestore[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [downloading,setDownloading]=useState<DeviceBackup|null>(null),[restoring,setRestoring]=useState<DeviceBackup|null>(null);
+ const {confirm,dialog}=useConfirm();
  const current=useRef(""),device=enrolled.find(d=>d.id===deviceId)??null,isAdmin=role==="admin",canBackUp=role==="admin"||role==="operator";
  useAutoClear(message?.tone==="notice",()=>setMessage(null));
  useEffect(()=>{if(!device&&enrolled.length)setDeviceId(enrolled[0].id)},[enrolled.map(d=>d.id).join()]);
@@ -26,7 +27,7 @@ export default function DeviceBackups({devices,role,settings,onChanged}:{devices
  useEffect(()=>{if(!running)return;const t=window.setInterval(()=>{void load(true)},4000);return()=>window.clearInterval(t)},[running,deviceId]);
  useEffect(()=>{if(!running&&restores.length)onChanged()},[running]);
  async function backUp(){const id=deviceId;setBusy(true);setMessage(null);try{const data=await apiJSON<BackupResult>("/api/devices/"+id+"/backups","POST",undefined,"Backup failed");if(current.current!==id)return;setMessage({tone:"notice",text:data.unchanged?"The device has not changed since its newest backup, so no new copy was stored.":"Backup stored."});await load(true);onChanged()}catch(e){if(current.current===id)setMessage({tone:"error",text:e instanceof Error?e.message:"Backup failed"})}finally{if(current.current===id)setBusy(false)}}
- async function remove(b:DeviceBackup){const id=deviceId;if(!window.confirm("Delete the backup from "+new Date(b.captured_at).toLocaleString()+"? This cannot be undone."))return;setBusy(true);setMessage(null);try{const r=await apiFetch("/api/devices/"+id+"/backups/"+b.id,"DELETE");if(!r.ok){const data=await r.json().catch(()=>({}));throw Error(data.error||"Could not delete the backup")}if(current.current!==id)return;setMessage({tone:"notice",text:"Backup deleted."});await load(true);onChanged()}catch(e){if(current.current===id)setMessage({tone:"error",text:e instanceof Error?e.message:"Could not delete the backup"})}finally{if(current.current===id)setBusy(false)}}
+ async function remove(b:DeviceBackup){const id=deviceId;if(!await confirm({title:"Delete backup?",body:"Delete the backup from "+new Date(b.captured_at).toLocaleString()+"? This cannot be undone.",confirmLabel:"Delete backup",danger:true}))return;setBusy(true);setMessage(null);try{const r=await apiFetch("/api/devices/"+id+"/backups/"+b.id,"DELETE");if(!r.ok){const data=await r.json().catch(()=>({}));throw Error(data.error||"Could not delete the backup")}if(current.current!==id)return;setMessage({tone:"notice",text:"Backup deleted."});await load(true);onChanged()}catch(e){if(current.current===id)setMessage({tone:"error",text:e instanceof Error?e.message:"Could not delete the backup"})}finally{if(current.current===id)setBusy(false)}}
  const kept=backups.filter(b=>!b.pinned).length,pinned=backups.length-kept,limit=settings?.backup_retention??5,latest=restores[0];
  return <div className="device-backups"><div className="section-head"><div><h2>Device backups</h2><p>Settings and keys of each OpenWrt device, stored encrypted. Deleting a device deletes its backups.</p></div><div className="tools"><select aria-label="Device" className="secondary" value={deviceId} onChange={e=>setDeviceId(e.target.value)} disabled={!enrolled.length}>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><RefreshButton onRefresh={()=>{setMessage(null);return load()}} disabled={!deviceId} />{canBackUp&&<button className="primary" onClick={()=>void backUp()} disabled={busy||!deviceId||running}>{busy?"Working…":<><HardDriveDownload size={15}/> Back up this device</>}</button>}</div></div>
  {message&&<div className={message.tone+" backup-message"}>{message.text}</div>}
@@ -36,5 +37,6 @@ export default function DeviceBackups({devices,role,settings,onChanged}:{devices
  {restores.length>0&&<div className="table-card restore-history"><div className="table-meta"><span>● &nbsp; Restore history</span><span>Latest {restores.length}</span></div><div className="table-scroll"><table><thead><tr><th>STARTED</th><th>BACKUP</th><th>RESULT</th><th>DETAIL</th></tr></thead><tbody>{restores.map(r=><tr key={r.id}><td className="last-seen">{new Date(r.created_at).toLocaleString()}</td><td><code>{r.backup_id.slice(0,8)}</code></td><td><span className={"status "+restoreTone[r.status]}><i/>{restoreLabel[r.status]}</span></td><td className="last-seen">{r.detail||r.step||"—"}</td></tr>)}</tbody></table></div></div>}
  {downloading&&device&&<BackupDownloadModal device={device} backup={downloading} onClose={()=>setDownloading(null)} onDone={text=>{setDownloading(null);setMessage({tone:"notice",text});onChanged()}}/>}
  {restoring&&device&&<RestoreModal device={device} backup={restoring} onClose={()=>setRestoring(null)} onStarted={r=>{setRestoring(null);setRestores(prev=>[r,...prev]);setMessage({tone:"notice",text:"Restore started. The device will reboot; this page follows its progress."});onChanged()}}/>}
+ {dialog}
  </div>;
 }
