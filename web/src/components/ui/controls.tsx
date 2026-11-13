@@ -25,14 +25,14 @@ export function Select<T extends string>({ value, onChange, options, label, help
   return label ? <Field label={label} help={help} htmlFor={selectId}>{control}</Field> : control;
 }
 
-export function TextInput({ value, onChange, type = "text", placeholder, label, help, size = "md", disabled = false, invalid = false, id, name, maxLength, autoComplete, ariaLabel, inputMode, min, max, step, minLength, required = false, pattern, autoFocus = false, readOnly = false, onKeyDown }: {
+export function TextInput({ value, onChange, type = "text", placeholder, label, help, size = "md", disabled = false, invalid = false, id, name, maxLength, autoComplete, ariaLabel, inputMode, min, max, step, minLength, required = false, pattern, autoFocus = false, readOnly = false, onKeyDown, onFocus, onBlur }: {
   value: string; onChange: (value: string) => void; type?: string; placeholder?: string; label?: ReactNode; help?: ReactNode;
   size?: "sm" | "md"; disabled?: boolean; invalid?: boolean; id?: string; name?: string; maxLength?: number; autoComplete?: string; ariaLabel?: string;
   inputMode?: "text" | "decimal" | "numeric" | "search" | "tel" | "url" | "email"; min?: number; max?: number; step?: number; minLength?: number;
-  required?: boolean; pattern?: string; autoFocus?: boolean; readOnly?: boolean; onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+  required?: boolean; pattern?: string; autoFocus?: boolean; readOnly?: boolean; onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void; onFocus?: () => void; onBlur?: () => void;
 }) {
   const auto = useId(), inputId = id ?? auto;
-  const control = <input id={inputId} name={name} className={`ui-input ui-input-${size}`} type={type} value={value} placeholder={placeholder} disabled={disabled} aria-invalid={invalid || undefined} aria-label={label ? undefined : ariaLabel} maxLength={maxLength} autoComplete={autoComplete} inputMode={inputMode} min={min} max={max} step={step} minLength={minLength} required={required} pattern={pattern} autoFocus={autoFocus} readOnly={readOnly} onKeyDown={onKeyDown} onChange={e => onChange(e.target.value)} />;
+  const control = <input id={inputId} name={name} className={`ui-input ui-input-${size}`} type={type} value={value} placeholder={placeholder} disabled={disabled} aria-invalid={invalid || undefined} aria-label={label ? undefined : ariaLabel} maxLength={maxLength} autoComplete={autoComplete} inputMode={inputMode} min={min} max={max} step={step} minLength={minLength} required={required} pattern={pattern} autoFocus={autoFocus} readOnly={readOnly} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur} onChange={e => onChange(e.target.value)} />;
   return label ? <Field label={label} help={help} htmlFor={inputId}>{control}</Field> : control;
 }
 
