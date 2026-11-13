@@ -25,9 +25,9 @@ const statusText:Record<Device["status"],string>={online:"Online",offline:"Offli
 const statusTone:Record<Device["status"],"ok"|"bad"|"warn"|"mute">={online:"ok",offline:"bad",degraded:"warn",unknown:"mute"};
 function go(path:string){return (e:React.MouseEvent)=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(path)}}
 
-type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devices:Device[];savedSettings:MonitoringSettings|null;healthBusy:boolean;onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onReviewChanges:(d:Device)=>void;onSetWifiAbsent:(d:Device,absent:boolean)=>void;onChanged:()=>void};
+type Props={device:Device|undefined;loading:boolean;tab:DeviceTab;role:Role;devices:Device[];savedSettings:MonitoringSettings|null;healthBusy:boolean;simple:boolean;onHealthCheck:(d:Device)=>void;onEnroll:(d:Device)=>void;onRemove:(d:Device)=>void;onReviewChanges:(d:Device)=>void;onSetWifiAbsent:(d:Device,absent:boolean)=>void;onChanged:()=>void};
 
-export default function DevicePage({device,loading,tab,role,devices,savedSettings,healthBusy,onHealthCheck,onEnroll,onRemove,onReviewChanges,onSetWifiAbsent,onChanged}:Props){
+export default function DevicePage({device,loading,tab,role,devices,savedSettings,healthBusy,simple,onHealthCheck,onEnroll,onRemove,onReviewChanges,onSetWifiAbsent,onChanged}:Props){
  const [clients,setClients]=useState<WifiClient[]>([]);
  const [usage,setUsage]=useState<UsageInterface[]>([]);
  const [checks,setChecks]=useState<MonitoringCheck[]>([]);
@@ -145,7 +145,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>:<Card icon={<CircleCheck size={16}/>} tone="green" title="Connect this device to manage it" subtitle="Once connected you can see its settings, back it up and update it."><Button variant="primary" icon={<KeyRound size={16}/>} onClick={()=>onEnroll(device)}>Connect device</Button></Card>}
   </div>}
 
-  {tab==="settings"&&(role==="admin"?<DeviceSettings devices={devices} role={role}/>:<div className="notice">Device settings are available to administrators.</div>)}
+  {tab==="settings"&&(role==="admin"?<DeviceSettings devices={devices} role={role} simple={simple}/>:<div className="notice">Device settings are available to administrators.</div>)}
   {tab==="backups"&&<DeviceBackups devices={single} role={role} settings={savedSettings} onChanged={onChanged}/>}
   {tab==="updates"&&<><DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged}/>{role==="admin"&&device.has_key&&device.role!=="router"&&<WifiPackageUpgrade device={device} onChanged={onChanged}/>}<details className="table-card plan-details"><summary className="table-meta"><span className="plan-details-title"><Package size={15}/> Advanced: installed software</span><span className="plan-details-hint"><span className="plan-details-copy">Packages, feeds and the desired package set</span><ChevronDown size={16} className="plan-details-chevron"/></span></summary><DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged}/></details></>}
   <ActivityWindow device={device} open={activityOpen} onOpenChange={setActivityOpen} onRunningChange={setActivityRunning}/>

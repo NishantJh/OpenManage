@@ -67,6 +67,7 @@ const attentionDemoItems=[
  {key:"setup:snapshots",severity:"note",source:"setup",title:"Scheduled snapshots are off",detail:"Configuration drift and best-practice checks need saved snapshots; without them those checks have no fresh data.",evidence:{from:ago(2880),to:now()},action:{kind:"navigate",path:"/monitoring",label:"Open checks"},since:ago(2880),dismissible:true},
 ];
 let attentionDismissed:Record<string,string>={};
+let uiPrefs={simple_mode:false};
 
 function route(path:string,method:string,body:any):[number,unknown]|null{
  const p=path.split("?")[0];
@@ -128,6 +129,10 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/floor-plan"){if(method==="PUT"){floor={...floor,...body};}return [200,floor]}
  if(p==="/api/wifi-clients/status")return [200,devices.filter(d=>d.role==="access_point").map(d=>({device_id:d.id,device_name:d.name,ok:d.status==="online",last_polled_at:ago(1),clients:2,error:d.status==="online"?"":"unreachable (demo)"}))];
  if(p==="/api/wifi/roaming-learned")return [200,{generated_at:now(),progress:{ready:true,days:6,need_days:3,roams:42,need_roams:10,clients:5,need_clients:3},overall:{},suggestions:[{ssid:"Home",title:"Turn on fast roaming for Home",detail:"Devices bounce between access points.",setting:"802.11r, 802.11k and 802.11v for Home",access_points:["Hall","Upstairs AP"],evidence:[{label:"Roams",value:42,unit:""}]}],comparisons:[],notes:[]}];
+ if(p==="/api/preferences/ui"){
+  if(method==="PUT")uiPrefs={...uiPrefs,simple_mode:Boolean(body?.simple_mode)};
+  return [200,uiPrefs];
+ }
  if(p==="/api/attention"){
   const items=attentionDemoItems.filter(i=>!(i.key in attentionDismissed&&i.severity==="note"));
   const dismissed=attentionDemoItems.filter(i=>i.key in attentionDismissed&&i.severity==="note").map(i=>({...i,dismissed_until:attentionDismissed[i.key]}));

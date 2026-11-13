@@ -57,7 +57,7 @@ const nice=(v:string)=>friendly[v]??v;
 const batchStatusTone:Record<ConfigChangeBatchRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};
 
-export default function DeviceSettings({devices,role}:{devices:Device[];role:string}){
+export default function DeviceSettings({devices,role,simple=false}:{devices:Device[];role:string;simple?:boolean}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
  const [pageKey,setPageKey]=useState(()=>pageFromQuery()||"interfaces"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
@@ -105,8 +105,10 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
 
  const rawPages=schema?.pages??[];
  const groupOrder=[...new Set(rawPages.map(p=>p.group))];
- const pages=[...rawPages].sort((x,y)=>groupOrder.indexOf(x.group)-groupOrder.indexOf(y.group));
- const current=pages.find(p=>p.key===pageKey)??pages[0];
+ const allPages=[...rawPages].sort((x,y)=>groupOrder.indexOf(x.group)-groupOrder.indexOf(y.group));
+ // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
+ const pages=simple?allPages.filter(p=>p.key!=="advanced"):allPages;
+ const current=allPages.find(p=>p.key===pageKey)??pages[0];
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
  const pageFields=current?.key==="wireless"?(settings?.fields??[]):current?.key==="interfaces"?(settings?.interface_fields??[]):current?.key==="dhcp"?(settings?.dhcp_fields??[]):(current?.fields??[]);
