@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # fail-fast: cancel sibling runs of the same commit
 
 concurrency:
   group: openmanage-pr-${{ github.event.pull_request.number || github.ref }}
@@ -122,3 +123,7 @@ jobs:
       - name: Run disposable end-to-end smoke test
         if: steps.scope.outputs.docs_only != 'true'
         run: bash scripts/smoke-test.sh
+
+      - name: Fail fast, cancel other checks
+        if: failure() && github.event_name == 'pull_request'
+        uses: ./.github/actions/cancel-siblings

@@ -4,18 +4,19 @@ import { navigate, pages } from "../nav";
 import type { Device } from "../types";
 
 // Top-bar search over pages and enrolled devices. Client search belongs to the Wi-Fi page.
-export default function GlobalSearch({devices}:{devices:Device[]}){
+export default function GlobalSearch({devices,autoFocus=false,onClose}:{devices:Device[];autoFocus?:boolean;onClose?:()=>void}){
  const [query,setQuery]=useState(""),[open,setOpen]=useState(false);
- const ref=useRef<HTMLDivElement>(null);
+ const ref=useRef<HTMLDivElement>(null),inputRef=useRef<HTMLInputElement>(null);
  useEffect(()=>{const on=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))setOpen(false)};document.addEventListener("pointerdown",on);return()=>document.removeEventListener("pointerdown",on)},[]);
+ useEffect(()=>{if(autoFocus)inputRef.current?.focus()},[autoFocus]);
  const q=query.trim().toLowerCase();
  const pageHits=q?pages.filter(p=>!p.path.includes(":")&&p.label.toLowerCase().includes(q)).slice(0,4):[];
  const deviceHits=q?devices.filter(d=>[d.name,d.address,d.model,d.firmware].join(" ").toLowerCase().includes(q)).slice(0,6):[];
- function go(path:string){setOpen(false);setQuery("");navigate(path)}
+ function go(path:string){setOpen(false);setQuery("");onClose?.();navigate(path)}
  return <div className="global-search" ref={ref}>
   <Search size={16}/>
-  <input aria-label="Search devices and pages" placeholder="Search devices and pages" value={query} onChange={e=>{setQuery(e.target.value);setOpen(true)}} onFocus={()=>setOpen(true)} onKeyDown={e=>{
-   if(e.key==="Escape"){setOpen(false);e.currentTarget.blur()}
+  <input ref={inputRef} aria-label="Search devices and pages" placeholder="Search devices and pages" value={query} onChange={e=>{setQuery(e.target.value);setOpen(true)}} onFocus={()=>setOpen(true)} onKeyDown={e=>{
+   if(e.key==="Escape"){setOpen(false);if(onClose)onClose();else e.currentTarget.blur()}
    if(e.key==="Enter"){const hit=deviceHits[0]?"/devices/"+deviceHits[0].id:pageHits[0]?.path;if(hit){e.preventDefault();go(hit)}}
   }}/>
   {open&&q&&<div className="search-results" role="listbox">
