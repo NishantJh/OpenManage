@@ -341,7 +341,7 @@ func (a *app) setPassword(ctx context.Context, actorID, userID, password, keepSe
 // limit, so these endpoints cannot be used to guess a password from a stolen session.
 // It writes the error response itself and returns false when the check fails.
 func (a *app) verifyUserPassword(w http.ResponseWriter, r *http.Request, userID, password, wrongMessage string) bool {
-	clientIP := loginClientIP(r.RemoteAddr)
+	clientIP := requestClientIP(r)
 	if blocked, retryAfter := loginAttempts.isBlocked(clientIP, time.Now()); blocked {
 		writeLoginRateLimited(w, retryAfter)
 		return false
