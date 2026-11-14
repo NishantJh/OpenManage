@@ -127,6 +127,8 @@ type roamingLive struct {
 	InventoryAt *time.Time
 	Space       *roamingSpace
 	ReadErr     string
+	// NrsyncdInstalled is true when nrsyncd is running on this device.
+	NrsyncdInstalled bool
 }
 
 type roamingOptionChange struct {

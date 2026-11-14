@@ -224,22 +224,22 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string, withPackages
 		return l
 	}
 	l.Cfg = cfg
-	if !withPackages {
-		return l
-	}
-	inv := session.run(firmwareInventoryOperation)
-	if inv.Status != "ok" {
-		if cctx.Err() != nil {
-			l.PkgReadErr = "The Wi-Fi package read ran out of time, so fast-roaming support cannot be confirmed."
+	if withPackages {
+		inv := session.run(firmwareInventoryOperation)
+		if inv.Status != "ok" {
+			if cctx.Err() != nil {
+				l.PkgReadErr = "The Wi-Fi package read ran out of time, so fast-roaming support cannot be confirmed."
+			} else {
+				l.PkgReadErr = "The Wi-Fi package could not be read from this access point, so fast-roaming support cannot be confirmed."
+			}
 		} else {
-			l.PkgReadErr = "The Wi-Fi package could not be read from this access point, so fast-roaming support cannot be confirmed."
+			pkg, space, msg := roamingPackageFromInventory(inv.Output)
+			l.Pkg, l.Space, l.PkgReadErr = pkg, space, msg
+			at := time.Now().UTC()
+			l.InventoryAt = &at
 		}
-		return l
 	}
-	pkg, space, msg := roamingPackageFromInventory(inv.Output)
-	l.Pkg, l.Space, l.PkgReadErr = pkg, space, msg
-	at := time.Now().UTC()
-	l.InventoryAt = &at
+	l.NrsyncdInstalled = a.readNrsyncdStatus(cctx, id)
 	return l
 }
 
