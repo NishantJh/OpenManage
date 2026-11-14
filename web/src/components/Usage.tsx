@@ -4,7 +4,7 @@ import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
-import { physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
+import { physicalPorts, portGridColumns } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import { bytesText } from "./ui/format";
 import { Button, EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
@@ -142,13 +142,9 @@ function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[]
    <div><b>{bytesText(tx)}</b><span>Uploaded</span></div>
    <div><b>{clientKeys}</b><span>Clients</span></div>
   </div>
-  <div className="usage-bay">
-   <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{portTileCount(rows)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
-   <PortGrid rows={rows}/>
-   <div className="usage-bay-foot">
-    <span>{portCount?`${physical.length} of ${portCount} port${portCount===1?"":"s"} readable.`:"Only readable ports are shown."}</span>
-    <button type="button" className="usage-link" onClick={onWiring}>Edit wiring</button>
-   </div>
+  <div className="usage-device-ports">
+   <PortGrid rows={rows} footer={<><span>{portCount?`${physical.length} of ${portCount} port${portCount===1?"":"s"} readable.`:"Only readable ports are shown."}</span>
+    <button type="button" className="usage-link" onClick={onWiring}>Edit wiring</button></>}/>
   </div>
   <div className="usage-meter"><div className="usage-meter-bar"><i style={{width:Math.max(2,Math.round((rx+tx)/Math.max(1,fleetPeak)*100))+"%"}}/></div><span>{Math.round((rx+tx)/Math.max(1,fleetPeak)*100)}% of the busiest device</span></div>
  </section>;
