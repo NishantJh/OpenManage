@@ -53,7 +53,7 @@ const headings:Record<PageKey,[string,string]>={
  monitoring:["Checks","Scheduled health checks and their history."],
  ipam:["Addresses","Which IP addresses your network uses, and where each one comes from. Read-only."],
  usage:["Usage","How much data your devices send and receive. Off until you turn it on; view only."],
- network:["Network","Ports, VLANs and how your devices are connected. Read-only."],
+ network:["Network","Ports, VLANs and how your devices connect. OpenManage never configures a switch."],
  networkPlan:["VLAN plan","What a new VLAN would change on each device, and the switch ports to set by hand. Nothing is applied."],
  networkPathTest:["Path test","Check that a VLAN really crosses the cable and any switch, then roll both devices back. Temporary and time-limited."],
  people:["People","Who can sign in to OpenManage, and what they can do."],
