@@ -11,5 +11,5 @@ export default function SectionTabs({role,simple=false}:{role:string;simple?:boo
  const keys=(section.tabs??section.pages).filter(k=>k!=="device"&&(role==="admin"||!adminOnly.includes(k))&&(!simple||!advancedPages.includes(k)));
  if(route)return null;
  if(keys.length<2)return null;
- return <div className="page-tabs"><Tabs label={section.label+" pages"} value={page} onChange={k=>navigate(pathOf(k))} items={keys.map(k=>({key:k,label:pages.find(p=>p.key===k)!.label,href:pathOf(k)}))}/></div>;
+ return <div className="page-tabs"><Tabs label={section.label+" pages"} value={keys.includes(page)?page:keys[0]} onChange={k=>navigate(pathOf(k))} items={keys.map(k=>({key:k,label:pages.find(p=>p.key===k)!.label,href:pathOf(k)}))}/></div>;
 }
