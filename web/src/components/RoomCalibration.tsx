@@ -7,7 +7,7 @@ import type { CalibrationRoom, FloorRoom, WifiClient } from "../types";
 // R6: stand in a room with a tracked device and press Calibrate. Each press stores what the
 // access points hear from it as one fingerprint of that room. Needs at least two access points
 // hearing the device (usteer). Changes nothing on any router.
-export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[];clients:WifiClient[];dirty:boolean}){
+export default function RoomCalibration({rooms,clients,dirty,onChanged}:{rooms:FloorRoom[];clients:WifiClient[];dirty:boolean;onChanged:()=>void}){
  const [cal,setCal]=useState<CalibrationRoom[]>([]),[client,setClient]=useState(""),[room,setRoom]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{tone:"notice"|"error";text:string}|null>(null);
  const {confirm,dialog}=useConfirm();
  // Show every connected device so the phone in your hand is selectable; only those heard by
@@ -26,14 +26,14 @@ export default function RoomCalibration({rooms,clients,dirty}:{rooms:FloorRoom[]
   setBusy(true);setMsg(null);
   try{
    await apiJSON("/api/wifi/calibration","POST",{client,room_id:room},"Could not calibrate the room");
-   const data=await load(),saved=data?.find(c=>c.room_id===room),next=saved?.samples??((cal.find(c=>c.room_id===room)?.samples??0)+1);
-   setMsg({tone:"notice",text:(saved?.ready??next>=3)?roomName+" is calibrated. "+next+" samples — devices heard by two or more access points can be placed here now. Add more from other spots for a better match.":"Sample "+next+" of 3 saved for "+roomName+". Move to another spot in the room and press Calibrate again."});
+   onChanged();const data=await load(),saved=data?.find(c=>c.room_id===room),next=saved?.samples??((cal.find(c=>c.room_id===room)?.samples??0)+1);
+   setMsg({tone:"notice",text:(saved?.ready??next>=3)?roomName+" is calibrated. "+next+" samples — devices heard by two or more access points can be placed here now once a second room is calibrated too. Add more from other spots for a better match.":"Sample "+next+" of 3 saved for "+roomName+". Move to another spot in the room and press Calibrate again."});
   }catch(err){setMsg({tone:"error",text:err instanceof Error?err.message:"Could not calibrate the room"})}finally{setBusy(false)}
  }
  async function reset(id:string,name:string){
   if(!await confirm({title:"Remove calibration?",body:"Remove the calibration of "+name+"? The room will go back to an uncalibrated match.",confirmLabel:"Remove calibration",danger:true}))return;
   setBusy(true);setMsg(null);
-  try{const r=await apiFetch("/api/wifi/calibration?room_id="+encodeURIComponent(id),"DELETE");if(!r.ok)throw Error();setMsg({tone:"notice",text:"Calibration removed for "+name+"."});await load()}
+  try{const r=await apiFetch("/api/wifi/calibration?room_id="+encodeURIComponent(id),"DELETE");if(!r.ok)throw Error();setMsg({tone:"notice",text:"Calibration removed for "+name+"."});onChanged();await load()}
   catch{setMsg({tone:"error",text:"Could not reset the room."})}finally{setBusy(false)}
  }
  const known=new Set(rooms.map(r=>r.id)),byId=new Map(cal.map(c=>[c.room_id,c]));

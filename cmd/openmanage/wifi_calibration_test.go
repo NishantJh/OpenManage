@@ -50,6 +50,10 @@ func TestMatchCalibratedRoom(t *testing.T) {
 	if _, ok := matchCalibratedRoom(all, liveReadings(now.Add(-time.Hour), -61, -51), now, win); ok {
 		t.Fatal("stale readings must not match")
 	}
+	// A single trained room has no runner-up: it must not claim every nearby device.
+	if _, ok := matchCalibratedRoom(hall, liveReadings(now, -46, -70), now, win); ok {
+		t.Fatal("one trained room must not match")
+	}
 	// A room with fewer than calMinSamples fingerprints never matches.
 	if _, ok := matchCalibratedRoom(bed[:2], liveReadings(now, -61, -51), now, win); ok {
 		t.Fatal("an untrained room must not match")

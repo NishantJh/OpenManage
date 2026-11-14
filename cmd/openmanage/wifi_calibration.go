@@ -59,6 +59,7 @@ func sampleDistance(a, b map[string]float64) (float64, bool) {
 //     points are needed, otherwise the access point already decides the room.
 //   - A room needs calMinSamples fingerprints. Its score is the mean distance of its
 //     calNeighbours nearest ones.
+//   - At least two rooms must be trained, so there is a runner-up to be told apart from.
 //   - The best score must be within calMaxDistanceDB and beat the runner-up by calMinGapDB.
 func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Time, window time.Duration) (string, bool) {
 	live := map[string]float64{}
@@ -98,7 +99,9 @@ func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Ti
 		}
 		all = append(all, scored{room, sum / float64(k)})
 	}
-	if len(all) == 0 {
+	// One trained room has nothing to be told apart from: every device within the distance cap
+	// would land in it, wherever it really is. Matching starts once two rooms are trained.
+	if len(all) < 2 {
 		return "", false
 	}
 	sort.Slice(all, func(i, j int) bool {
@@ -110,7 +113,7 @@ func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Ti
 	if all[0].score > calMaxDistanceDB {
 		return "", false
 	}
-	if len(all) > 1 && all[1].score-all[0].score < calMinGapDB {
+	if all[1].score-all[0].score < calMinGapDB {
 		return "", false
 	}
 	return all[0].room, true
@@ -252,7 +255,18 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
 		return
 	}
+	a.refreshPlacements(r.Context())
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// refreshPlacements re-estimates every client right after a fingerprint changed, so the map
+// reflects it now and not at the next poll (up to ten minutes later).
+func (a *app) refreshPlacements(ctx context.Context) {
+	var secs int
+	if err := a.db.QueryRow(ctx, `SELECT client_poll_interval_seconds FROM monitoring_settings WHERE id=TRUE`).Scan(&secs); err != nil {
+		return
+	}
+	a.updatePlacements(ctx, time.Duration(secs)*time.Second, time.Now())
 }
 
 // freshClientSignals returns the smoothed dBm each access point currently hears from a client
@@ -308,6 +322,7 @@ func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not reset calibration")
 		return
 	}
+	a.refreshPlacements(r.Context())
 	w.WriteHeader(http.StatusNoContent)
 }
 

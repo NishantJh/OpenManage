@@ -368,7 +368,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
     {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><button className="secondary fp-remove" aria-label={"Remove "+nameOf(a.device_id)+" from the map"} title={"Remove this access point from the plan; press Save to apply. It stays in Devices."} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/> Remove from map</button></div>)}
     <div className="fp-place"><Select ariaLabel="Device to place" value={pick} onChange={setPick} options={[{value:"",label:"Place a device on the plan…"},...unplaced.map(d=>({value:d.id,label:d.name}))]}/><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
    </div></div>}
-   {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button></div>)}
+   {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty} onChanged={()=>void loadClients()}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button></div>)}
    {tab==="map"&&presence}
    {dialog}
  </section>;
