@@ -1,10 +1,6 @@
-<<<<<<< HEAD
-import { shortTime } from "./ui";
-import { useEffect, useState } from "react";
-=======
->>>>>>> 95004f5 (UI: make the Wi-Fi page show networks first (review S5))
 import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import type { RoamingReport } from "../types";
+import { shortTime } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 
@@ -22,34 +18,13 @@ const fixHint:Record<string,string>={
  band_missing:"If this is intentional, disable the SSID on that band on the other access points too; otherwise enable it on the missing band.",
 };
 
-<<<<<<< HEAD
-// Read-only roaming check. The first load compares each device's latest saved snapshot.
-// "Check again" reads the wireless configuration live from every device, so it reflects a
-// network that was deleted or changed since the last snapshot; nothing is stored.
-export default function WifiRoaming(){
- const [report,setReport]=useState<RoamingReport|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
- async function load(live=false){
-  setLoading(true);setError("");
-  try{
-   const path=live?"/api/wifi/roaming-check/refresh":"/api/wifi/roaming-check";
-   setReport(await apiJSON<RoamingReport>(path,live?"POST":"GET",undefined,"Could not run the roaming check"));
-  }
-  catch(e){setError(e instanceof Error?e.message:"Could not run the roaming check")}
-  finally{setLoading(false)}
- }
- useEffect(()=>{void load()},[]);
- const stale=(report?.stale_devices??[]).map(s=>s.captured_at?s.device_name+" (snapshot "+shortTime(s.captured_at)+")":s.device_name+" (no snapshot)");
- return <div className="table-card wifi-roaming">
-  <div className="table-meta"><span>{report?.live?<>Read live from {report.live_devices} device{report.live_devices===1?"":"s"} at {report.checked_at?shortTime(report.checked_at):"just now"}; nothing was saved.</>:<>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {shortTime(report.oldest_snapshot_at)}</>}</>}</span><button className="secondary" onClick={()=>void load(true)} disabled={loading}><RefreshCw size={14}/> {loading?"Checking…":"Check again"}</button></div>
-=======
 // Read-only roaming check. The report is loaded once by the Wi-Fi page so the Networks
 // and Roaming tabs agree; "Check again" reads the live wireless configuration from every
 // device, so it reflects a network changed since the last snapshot. Nothing is stored.
 export default function WifiRoaming({report,error,loading,onRefresh}:{report:RoamingReport|null;error:string;loading:boolean;onRefresh:()=>void}){
- const stale=(report?.stale_devices??[]).map(s=>s.captured_at?s.device_name+" (snapshot "+new Date(s.captured_at).toLocaleString()+")":s.device_name+" (no snapshot)");
+ const stale=(report?.stale_devices??[]).map(s=>s.captured_at?s.device_name+" (snapshot "+shortTime(s.captured_at)+")":s.device_name+" (no snapshot)");
  return <div className="table-card wifi-roaming">
-  <div className="table-meta"><span>{report?.live?<>Read live from {report.live_devices} device{report.live_devices===1?"":"s"} at {report.checked_at?new Date(report.checked_at).toLocaleString():"just now"}; nothing was saved.</>:<>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</>}</span><button className="secondary" onClick={onRefresh} disabled={loading}><RefreshCw size={14}/> {loading?"Checking…":"Check again"}</button></div>
->>>>>>> 95004f5 (UI: make the Wi-Fi page show networks first (review S5))
+  <div className="table-meta"><span>{report?.live?<>Read live from {report.live_devices} device{report.live_devices===1?"":"s"} at {report.checked_at?shortTime(report.checked_at):"just now"}; nothing was saved.</>:<>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {shortTime(report.oldest_snapshot_at)}</>}</>}</span><button className="secondary" onClick={onRefresh} disabled={loading}><RefreshCw size={14}/> {loading?"Checking…":"Check again"}</button></div>
   {error&&<div className="error">{error}</div>}
   {report?.live&&stale.length>0?<div className="notice"><Info size={14}/> Could not read live: {stale.join(", ")}. Using the last saved snapshot where one exists.</div>:null}
   {report&&report.networks.length===0&&!loading&&<div className="notice">No Wi-Fi networks found yet. {report.live?"The devices returned no Wi-Fi configuration.":"Take a snapshot of each access point first."}</div>}
