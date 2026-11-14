@@ -9,7 +9,6 @@ import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamPoolSuggest from "./IpamPoolSuggest";
 import DhcpCheck from "./DhcpCheck";
 import IpamConflictFix from "./IpamConflictFix";
-import { planFix } from "./ipamFix";
 import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
@@ -34,7 +33,10 @@ export default function Ipam({role}:{role:Role}){
  const [tab,setTab]=useState<Tab>(()=>{const t=new URLSearchParams(window.location.search).get("tab")??"";const k=(tabKeys.includes(t)?t:"overview") as Tab;return tabs.find(x=>x.key===k)?.admin&&!isAdmin?"overview":k});
  const changeTab=(t:Tab)=>{setTab(t);const u=new URL(window.location.href);u.searchParams.set("tab",t);window.history.replaceState(null,"",u)};
  const routers=view?.routers??[];
- const routerFor=(a:IpamAddress)=>routers.find(r=>a.seen_on.includes(r.name))?.device_id??routers[0]?.device_id??"";
+ // The router that owns the address's subnet; a row can be seen on several devices.
+ const routerFor=(a:IpamAddress)=>view?.subnets.find(s=>s.cidr===a.subnet&&routers.some(r=>r.device_id===s.device_id))?.device_id??routers.find(r=>a.seen_on.includes(r.name))?.device_id??routers[0]?.device_id??"";
+ // A reservation name must be a plain hostname; a display name like "Main router" is not.
+ const hostSlug=(n:string)=>n.trim().replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[^A-Za-z0-9]+|-+$/g,"").slice(0,60);
  const [freeSubnet,setFreeSubnet]=useState(""),[freeFrom,setFreeFrom]=useState(""),[freeTo,setFreeTo]=useState(""),[free,setFree]=useState<IpamFree|null>(null),[freeError,setFreeError]=useState(""),[freeBusy,setFreeBusy]=useState(false);
  async function load(){
   setLoading(true);setError("");
@@ -71,7 +73,7 @@ export default function Ipam({role}:{role:Role}){
  }
  const [fixKey,setFixKey]=useState("");
  const fixId=(c:IpamConflict)=>c.kind+"|"+(c.ip??"")+"|"+(c.ips??[]).join(",");
- const conflictRow=(c:IpamConflict,i:number)=><Callout className="ipam-conflict" tone={c.severity==="problem"?"error":c.severity==="warning"?"warn":"info"} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}{isAdmin&&routers.length>0&&planFix(c,view?.addresses??[])&&<div className="ipam-fix-open">{fixKey===fixId(c)?<IpamConflictFix conflict={c} addresses={view?.addresses??[]} routerFor={routerFor} onDraft={d=>{setFixKey("");reserve(d)}} onClose={()=>setFixKey("")}/>:<Button size="sm" variant="secondary" onClick={()=>setFixKey(fixId(c))}>Fix…</Button>}</div>}</Callout>;
+ const conflictRow=(c:IpamConflict,i:number)=><Callout className="ipam-conflict" tone={c.severity==="problem"?"error":c.severity==="warning"?"warn":"info"} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}{isAdmin&&routers.length>0&&c.fix&&<div className="ipam-fix-open">{fixKey===fixId(c)?<IpamConflictFix conflict={c} onDraft={d=>{setFixKey("");reserve(d)}} onClose={()=>setFixKey("")}/>:<Button size="sm" variant="secondary" onClick={()=>setFixKey(fixId(c))}>{c.fix.options.length>0?"Fix…":"What is this?"}</Button>}</div>}</Callout>;
  const reservable=(a:IpamAddress)=>isAdmin&&routers.length>0&&!a.reservation_device_id&&(a.sources.includes("lease")||a.sources.includes("neighbour"));
  const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
@@ -138,8 +140,8 @@ export default function Ipam({role}:{role:Role}){
      {key:"seen",label:"Last seen",render:a=><span title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</span>},
      ...(isAdmin?[{key:"actions",label:"",render:(a:IpamAddress)=><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
       {label:a.label||a.note?"Edit note":"Add note",disabled:noteBusy,onSelect:()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}},
-      ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}]:[]),
-      ...(a.reservation_device_id?[{label:"Edit reservation",onSelect:()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})},{label:"Remove reservation",onSelect:()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}]:[]),
+      ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:hostSlug(a.hostname),macs:""})}]:[]),
+      ...(a.reservation_device_id?[{label:"Edit reservation",onSelect:()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:hostSlug(a.hostname),macs:""})},{label:"Remove reservation",onSelect:()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}]:[]),
       ...(!roleOf(a.ip)&&suggestionByIP[a.ip]?[{label:"Use "+suggestionByIP[a.ip],onSelect:()=>void setRole(a,suggestionByIP[a.ip])}]:[]),
      ]} footer={(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<Select ariaLabel={"Role for "+a.ip} value={roleOf(a.ip)} onChange={v=>void setRole(a,v)} options={[{value:"",label:"No role"},...roleNames(routerFor(a)).map(n=>({value:n,label:n}))]}/>:undefined}/>}]:[]),
     ]}
@@ -153,7 +155,7 @@ export default function Ipam({role}:{role:Role}){
 
   {tab==="reservations"&&<>
    {isAdmin&&routers.length===0&&<EmptyState icon={<Network size={20}/>} tone="blue" title="No router is marked as handing out addresses yet." action={<Button onClick={()=>changeTab("overview")}>Check my DHCP</Button>}/>}
-   {isAdmin&&routers.length>0&&<div ref={formRef} className="ipam-gap-3">{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<Button variant="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</Button>}</div>}
+   {isAdmin&&routers.length>0&&<div ref={formRef} className="ipam-gap-3">{draft?<IpamReservations draft={draft} routers={routers} addresses={view?.addresses??[]} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<Button variant="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</Button>}</div>}
    <details open={!!free||undefined}><summary><strong>Find a free address for me</strong></summary>
     <p className="muted">Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p>
     <div className="ui-controls-row">

@@ -20,7 +20,7 @@ One row per IPv4 address: hostname (a reservation name beats a lease name, then 
 
 | kind | severity | meaning |
 | --- | --- | --- |
-| `ip_multiple_macs` | problem | Two or more MACs claim one address (lease, neighbour, reservation). A reservation that lists several MACs counts as one owner. |
+| `ip_multiple_macs` | problem, or warning when reserved | Two or more MACs claim one address (lease, neighbour, reservation). A reservation that lists several MACs counts as one owner, also when all of them are live. When the address is already reserved and another device is seen on it the severity is warning: the router gives the address to the reserved device only, so the other one moves when it renews. |
 | `mac_multiple_reservations` | problem | One MAC appears in two or more host entries that reserve an address, on any DHCP host. |
 | `duplicate_hostname` | warning | The same displayed hostname (case-insensitive) is on two or more addresses. |
 | `unrecorded_live_client` | note | Seen in a neighbour table on a DHCP-host subnet with no reservation and no lease. Managed devices and router addresses are skipped. |
@@ -41,7 +41,7 @@ This is a heuristic. A client whose lease has expired but is still in the neighb
 
 ## Access and privacy
 
-Admin, operator and read-only users can view. Full MACs never leave the server and there is no reveal action. Hostnames come from clients, so read-only users do not receive them. The endpoint needs `OPENMANAGE_ENCRYPTION_KEY` to decrypt snapshots. MACs, hostnames and snapshot text are not logged.
+Admin, operator and read-only users can view. Full MACs go to administrators only (`macs` on each address row), so the reservation form can show which device is being reserved and named (owner decision 2026-11-14); operators and read-only users get masked hints, and conflicts, stored records, audit events and logs stay masked for everyone. Hostnames come from clients, so read-only users do not receive them. The endpoint needs `OPENMANAGE_ENCRYPTION_KEY` to decrypt snapshots. MACs, hostnames and snapshot text are not logged.
 
 ## Reservations (I3)
 
@@ -115,6 +115,18 @@ An administrator names address ranges per DHCP host ("servers" .21-.50) and tags
 Per DHCP host, off by default, set by an administrator on the Addresses page (`PUT /api/devices/{id}/ipam-stale-rule`, `GET /api/ipam/stale-rules`; days 7 to 730; table `ipam_stale_rules`, migration 062). It is the automatic twin of the "not seen N days" card. A reservation is removed only when: no device of it is live, none has been seen for N days (same `ipam_mac_seen` data), tracking itself is at least N days old and recorded something in the last hour, nothing uses its address in any poll, the router's poll and the other DHCP hosts' polls are fresh, and it has stayed unseen across two separate polls and a further 24 hours (so an OpenManage outage cannot cause a removal). An incomplete poll (a lease or neighbour table at the output cap) also stops the rule, since a missing device would look unseen. Just before the write a fresh lease and neighbour read must still show the device and address unused, the reservation on the router must still match, and the I3 client-impact check must be empty. One removal per router per pass and the shared five-per-day cap. The change is a normal I3 remove (baseline snapshot, `uci apply` with 60 s rollback, read-back, confirm), logged in `ipam_auto_changes` with rule `stale_removal`, audited as `ipam.auto.*` and notified through the optional chat destination. Removing a reservation never disconnects anyone; the device just gets a pool address when it returns.
 
 **Undo (administrators)** adds the reservation back with its old name, address and MACs (an I3 add, checked against the live list, with the client-impact opt-in when the old address could move a device). A failed, rolled-back or undone item is not retried until an administrator re-enables it. Rollback of the migration: delete rows with `rule='stale_removal'` before restoring the old CHECK; older apps ignore `ipam_stale_rules`.
+
+## Guided conflict fix
+
+For administrators each `ip_multiple_macs`, `mac_multiple_reservations` and `duplicate_hostname` conflict carries `fix` (`cmd/openmanage/ipam_fix.go`): a `cause`, `options` and the `recommended` option key (empty means "leave it"). The planner is pure and reads the merged view only. Each option is an ordinary reservation preview request (`device_id`, `op`, `section` or `target_ip`, `ip`, `name`, `from_ip`, `from_ip_prefixes`, `add_macs`) plus what to show (`action`, masked `mac_hints`, `other_ip`, `live`, `lease`), so the Section 3 workflow (preview, client-impact tickbox, apply, rollback) is unchanged and nothing is applied in bulk. The web client only words the cause and the choices.
+
+Invariants, covered by `ipam_fix_test.go` (a pretend router: option -> request -> `planReservation` -> host list -> view again):
+
+- An option is offered only when its preview can succeed as things stand. A test walks thousands of small networks and previews every offered option.
+- The planner knows existing reservations. A reserved address with another device on it (`reserved_other`) recommends leaving it, and offers only to hand the address to the device using it now. A device reserved elsewhere is `moving`: nothing to do.
+- Unreserved address with several live MACs: private-only is nothing to do; one real MAC plus private ones reserves it for the real one; one maker reserves it for both; different makers lets the user pick, the lease holder first. A MAC whose three-byte prefix is shared with another claimant is not offered alone, because `from_ip_prefixes` could not single it out.
+- Two entries for one address, or one MAC in two entries: remove one entry (by section id; by address when the snapshot shows it unnamed and it is the only entry for that address). An entry that also lists another MAC is never offered for removal.
+- Same name on two addresses: `name_moving` (the reserved device still holds its old lease) is nothing to do; `name_other_mac` (the reserved name shows up with a new MAC) recommends `merge`, an edit with `add_macs` that keeps the old MAC and adds the new one, so the device moves back on renew; otherwise any one address can be given its own name (`rename`; the user types it).
 
 ## Check my DHCP (guided cleanup)
 
