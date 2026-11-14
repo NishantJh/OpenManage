@@ -1,3 +1,4 @@
+import { Button } from "../ui";
 import { Cable, EthernetPort, Pencil, Wifi } from "lucide-react";
 
 export type PortKind = "ethernet" | "wan" | "uplink" | "radio";
@@ -16,7 +17,9 @@ export default function PortCard({ label, kind, status, live = false, title, met
     <span className="port-card-meta"><span className={"port-led " + status + (live ? " live" : "")} aria-hidden="true" />{statusText[status]}</span>
     {meta && <span className="port-card-meta">{meta}</span>}
   </>;
-  return onEdit
-    ? <button type="button" className="port-card" data-kind={kind} data-status={status} aria-label={`Edit note for ${editName}`} title={`Edit note for ${editName}`} onClick={onEdit}>{body}</button>
-    : <div className="port-card" data-kind={kind} data-status={status} title={tip}>{body}</div>;
+  // With onEdit, a kit Button covers the whole card, so it is one real button with a clear name.
+  return <div className={"port-card" + (onEdit ? " editable" : "")} data-kind={kind} data-status={status} title={onEdit ? undefined : tip}>
+    {body}
+    {onEdit && <Button variant="tile" className="port-hit" ariaLabel={`Edit note for ${editName}`} title={`Edit note for ${editName}`} onClick={onEdit} />}
+  </div>;
 }

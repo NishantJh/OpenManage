@@ -2,6 +2,8 @@
 
 .ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ctl-h);padding:0 14px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface-2);color:var(--text-2);font:600 var(--fs-small) var(--font);cursor:pointer;white-space:nowrap;transition:background var(--ease),border-color var(--ease),color var(--ease)}
 .ui-btn:hover{background:var(--surface-3);color:var(--text)}
+/* tile: an unstyled clickable surface; the caller's className draws it (port cards) */
+.ui-btn-tile,.ui-btn-tile:hover{display:block;min-height:0;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;font-weight:inherit}
 .ui-btn-primary{border-color:var(--primary);background:var(--primary);color:var(--primary-ink)}
 .ui-btn-primary:hover{border-color:var(--primary-hover);background:var(--primary-hover);color:var(--primary-ink)}
 .ui-btn-ghost{border-color:transparent;background:transparent}

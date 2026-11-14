@@ -8,9 +8,9 @@
 .port-card[data-kind="wan"]{--port-accent:var(--cyan)}
 .port-card[data-kind="uplink"]{--port-accent:var(--teal)}
 .port-card[data-kind="ethernet"][data-status="connected"]{--port-accent:var(--ok)}
-button.port-card{cursor:pointer}
-button.port-card:hover{transform:translateY(-1px);border-color:var(--primary)}
-.port-card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.port-card.editable:hover{transform:translateY(-1px);border-color:var(--primary)}
+.port-card:has(.port-hit:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
+.port-hit{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;background:none}
 .port-card-head{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .port-card-head svg{flex:none}
 .port-card-title{display:block;font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -20,7 +20,7 @@ button.port-card:hover{transform:translateY(-1px);border-color:var(--primary)}
 .port-led.unread{background:transparent;border:1px solid var(--muted)}
 .port-led.live{animation:port-pulse 2.4s ease-in-out infinite}
 @keyframes port-pulse{0%,100%{opacity:1}50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.port-led.live{animation:none}button.port-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.port-led.live{animation:none}.port-card{transition:none}}
 .port-edit-icon{margin-left:auto}
 .port-grid-note{font-size:12px;color:var(--muted)}
 .port-bay-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
