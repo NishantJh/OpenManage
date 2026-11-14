@@ -52,6 +52,7 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
 
  return <div>
   <PageHeader icon={<Router size={22}/>} tone="blue" title={greeting()+", "+username} subtitle={loading||loadError?"Loading your network.":devices.length+" devices, "+(clientsNow??0)+" Wi-Fi clients."+attentionSubtitle} actions={<>
+   {(role==="admin"||role==="operator")&&<Button icon={<Wifi size={16}/>} onClick={()=>navigate("/configuration?tab=roaming")}>Make Wi-Fi better</Button>}
    <Button icon={<RefreshCw size={16}/>} onClick={()=>navigate("/monitoring")}>Checks</Button>
    <Button variant="primary" icon={<Plus size={16}/>} onClick={onAdd}>Add device</Button>
   </>}/>

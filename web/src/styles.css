@@ -598,6 +598,16 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .advisor-results li.failed b{color:var(--bad)}
 .advisor-results li.failed svg{color:var(--bad)}
 .advisor-results li.applied svg{color:var(--ok)}
+.optimize-panel{display:grid;align-items:start;gap:10px;flex:1 1 100%}
+.optimize-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.optimize-item{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+.optimize-item>.ui-check{margin:0}
+.optimize-item>small{margin-left:24px}
+.optimize-changes{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:11px}
+.optimize-changes li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.optimize-changes code{font-family:ui-monospace,monospace;color:var(--text-2)}
+.optimize-result li{flex-wrap:wrap}
+.optimize-item-detail{flex:1 1 100%;font-size:10px;color:var(--muted)}
 /* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
    The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
    their own colours. */
