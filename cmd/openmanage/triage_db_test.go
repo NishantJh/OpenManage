@@ -168,10 +168,10 @@ func TestTriageInternetDownNeedsRouter(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &started); err != nil {
 		t.Fatal(err)
 	}
-	// The test router has no usable credential, so the check ends as unreachable without
+	// The test router has no usable credential, so the check ends as "not ready" without
 	// opening a network connection.
 	view := waitTriageRun(t, a, started.ID)
-	if view.Verdict == nil || view.Verdict.Code != "router_unreachable" {
+	if view.Verdict == nil || view.Verdict.Code != "router_not_ready" {
 		t.Fatalf("verdict = %+v", view.Verdict)
 	}
 	if view.DeviceName != "AP3" {
@@ -191,7 +191,7 @@ func TestTriageWifiDropsUsesStoredHistory(t *testing.T) {
 		}
 	}
 	hour := time.Now().UTC().Truncate(time.Hour)
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 8; i++ {
 		hist := make([]int32, signalBins)
 		hist[signalBin(-80)] = 1
 		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_signal_hourly
@@ -202,7 +202,7 @@ func TestTriageWifiDropsUsesStoredHistory(t *testing.T) {
 	}
 	hist := make([]int32, signalBins)
 	hist[signalBin(-50)] = 1
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 8; i++ {
 		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_signal_hourly
 			(client_key,device_id,hour,samples,connected_samples,min_dbm,max_dbm,histogram)
 			VALUES($1,$2,$3,1,1,-50,-50,$4)`, healthy, ids["AP1"], hour.Add(-time.Duration(i)*time.Hour), hist); err != nil {
@@ -227,5 +227,101 @@ func TestTriageWifiDropsUsesStoredHistory(t *testing.T) {
 	}
 	if !strings.Contains(view.Verdict.Text, "Pixel") || strings.Contains(view.Verdict.Text, "TV") {
 		t.Fatalf("text = %q", view.Verdict.Text)
+	}
+
+	// A hidden client is left out of the home-wide answer, even though its history exists.
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_clients SET hidden=TRUE WHERE client_key=$1`, weak); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	req = triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/wifi_drops/run", `{}`, "")
+	req.SetPathValue("id", "wifi_drops")
+	a.startTriageRun(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("second start = %d: %s", rec.Code, rec.Body)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &started); err != nil {
+		t.Fatal(err)
+	}
+	view = waitTriageRun(t, a, started.ID)
+	if view.Verdict == nil || view.Verdict.Code != "wifi_ok" || strings.Contains(view.Verdict.Text, "Pixel") {
+		t.Fatalf("hidden client leaked: %+v", view.Verdict)
+	}
+}
+
+func TestTriageLockIsReleasedAfterRun(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	a.triageReach = func(context.Context, string) error { return nil }
+	start := func() triageRunView {
+		req := triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/device_missing/run",
+			`{"device_id":"`+ids["AP1"]+`"}`, "")
+		req.SetPathValue("id", "device_missing")
+		rec := httptest.NewRecorder()
+		a.startTriageRun(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("start = %d: %s", rec.Code, rec.Body)
+		}
+		var view triageRunView
+		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		return waitTriageRun(t, a, view.ID)
+	}
+	if view := start(); view.Status != "done" {
+		t.Fatalf("first run = %+v", view)
+	}
+	if view := start(); view.Status != "done" || view.Verdict == nil || view.Verdict.Code != "device_reachable" {
+		t.Fatalf("second run = %+v", view)
+	}
+}
+
+func TestTriageDeviceMissingSkipsPublicAddress(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	if _, err := a.db.Exec(context.Background(), `UPDATE devices SET address='8.8.8.8' WHERE id=$1`, ids["AP1"]); err != nil {
+		t.Fatal(err)
+	}
+	a.triageReach = func(context.Context, string) error {
+		t.Error("dialled a public address")
+		return nil
+	}
+	req := triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/device_missing/run",
+		`{"device_id":"`+ids["AP1"]+`"}`, "")
+	req.SetPathValue("id", "device_missing")
+	rec := httptest.NewRecorder()
+	a.startTriageRun(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("start = %d: %s", rec.Code, rec.Body)
+	}
+	var started triageRunView
+	if err := json.Unmarshal(rec.Body.Bytes(), &started); err != nil {
+		t.Fatal(err)
+	}
+	view := waitTriageRun(t, a, started.ID)
+	if view.Verdict == nil || view.Verdict.Code != "device_address" {
+		t.Fatalf("verdict = %+v", view.Verdict)
+	}
+}
+
+func TestTriageResponseHidesAddressAndOutput(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	a.triageReach = func(context.Context, string) error { return nil }
+	req := triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/device_missing/run",
+		`{"device_id":"`+ids["AP1"]+`"}`, "")
+	req.SetPathValue("id", "device_missing")
+	rec := httptest.NewRecorder()
+	a.startTriageRun(rec, req)
+	body := rec.Body.String()
+	for _, leak := range []string{"192.168.1.", "packet loss", "Address 1:", "MAC"} {
+		if strings.Contains(body, leak) {
+			t.Fatalf("start response leaked %q: %s", leak, body)
+		}
+	}
+}
+
+func TestTriageDeviceUnknownEndsWithVerdict(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	verdict := a.runDeviceMissingTriage(context.Background(), "00000000-0000-4000-8000-000000000000", func(string, string, string) {})
+	if verdict.Code != "device_unknown" {
+		t.Fatalf("verdict = %+v", verdict)
 	}
 }
