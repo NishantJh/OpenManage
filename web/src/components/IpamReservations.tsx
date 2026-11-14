@@ -59,6 +59,7 @@ export default function IpamReservations({draft,routers,addresses,suggested,onCh
  const current=draft.op==="add"?[]:macsOf(rowOf(draft.targetIP??draft.ip));
  const fromDevice=!!draft.fromIP&&!draft.macs;
  const shownMacs=[...new Set(draft.addMacs?[...current,...picked]:picked)].join(", ");
+ const guess=rowOf(draft.fromIP??draft.targetIP??draft.ip)?.device_guess;
  const typeMac=()=>set({fromIP:undefined,fromPrefixes:undefined,addMacs:undefined});
  const canApply=record!==null&&(!needsAck||record.client_impact_acknowledged);
  return <div className="ipam-reservation">
@@ -67,7 +68,7 @@ export default function IpamReservations({draft,routers,addresses,suggested,onCh
    <Select label="Router" value={draft.deviceId} disabled={draft.op!=="add"} onChange={v=>set({deviceId:v})} options={routers.map(r=>({value:r.device_id,label:r.name}))}/>
    <Field label="IP address"><TextInput placeholder="192.168.1.50" value={draft.ip} onChange={v=>set({ip:v})}/></Field>
    {suggested&&draft.ip!==suggested&&<Button size="sm" variant="secondary" onClick={()=>set({ip:suggested})}>Use suggested {suggested}</Button>}
-   <Field label={draft.needName?"New name":"Name"}><TextInput placeholder={draft.needName?"e.g. kitchen-speaker":"Optional, e.g. living-room-tv"} autoFocus={draft.needName} maxLength={60} value={draft.name} onChange={v=>set({name:v})}/></Field>
+   <Field label={draft.needName?"New name":"Name"} help={guess?`Looks like: ${guess}.`:undefined}><TextInput placeholder={draft.needName?"e.g. kitchen-speaker":"Optional, e.g. living-room-tv"} autoFocus={draft.needName} maxLength={60} value={draft.name} onChange={v=>set({name:v})}/></Field>
    {fromDevice?<Field label={draft.addMacs?"MAC addresses (current and new)":"MAC address"}><TextInput readOnly value={shownMacs||`Taken from the device at ${draft.fromIP}`} onChange={()=>{}}/></Field>
     :<Field label="MAC address"><TextInput placeholder={draft.op==="edit"?(current.length===1?`Blank keeps ${current[0]}`:"Blank keeps the current MAC"):"e.g. aa:bb:cc:dd:ee:ff"} value={draft.macs} onChange={v=>set({macs:v})}/></Field>}
    {fromDevice&&error&&<Button size="sm" variant="secondary" onClick={typeMac}>Type the MAC instead</Button>}

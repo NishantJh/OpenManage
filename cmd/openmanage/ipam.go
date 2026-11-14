@@ -353,6 +353,10 @@ type ipamAddress struct {
 	Label    string     `json:"label,omitempty"` // I4, visible to every role
 	Note     string     `json:"note,omitempty"`
 	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
+	// DeviceGuess says in plain words what the device probably is (from the MAC's maker), and
+	// NameSuggestion offers a name for a row that has none. Hints only; see ipam_device_guess.go.
+	DeviceGuess    string `json:"device_guess,omitempty"`
+	NameSuggestion string `json:"name_suggestion,omitempty"`
 	// MACs holds the full MAC addresses of the row. Administrators only: the reservation form
 	// shows them so the device can be recognised and named. Everyone else gets hints only.
 	MACs []string `json:"macs,omitempty"`
@@ -580,6 +584,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		r.ipamAddress = a
 		v.Addresses = append(v.Addresses, a)
 	}
+	suggestIPAMNames(v.Addresses)
 	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
 	planIPAMFixes(v.Conflicts, order, subnetOf, allRes)
 	for i, r := range order {
@@ -596,6 +601,37 @@ func buildIPAMView(in ipamInputs) ipamView {
 		v.Notes = append(v.Notes, "No live lease data yet. Turn on client tracking in the monitoring settings. Live data is kept in memory only and is empty after OpenManage restarts until the next poll.")
 	}
 	return v
+}
+
+// suggestIPAMNames fills in the device guess of every row and, for rows without a name, a
+// name to offer that no other row uses.
+func suggestIPAMNames(rows []ipamAddress) {
+	taken := map[string]bool{}
+	for _, a := range rows {
+		taken[strings.ToLower(a.Hostname)] = true
+	}
+	for i := range rows {
+		a := &rows[i]
+		name := ""
+		for _, m := range a.MACs {
+			if g, n := deviceGuess(m); g != "" && (a.DeviceGuess == "" || n != "") {
+				a.DeviceGuess, name = g, n // a real maker beats a private-address guess
+			}
+			if name != "" {
+				break
+			}
+		}
+		if a.Hostname != "" || name == "" {
+			continue
+		}
+		for n, try := 2, name; ; n++ {
+			if !taken[try] {
+				a.NameSuggestion, taken[try] = try, true
+				break
+			}
+			try = name + "-" + strconv.Itoa(n)
+		}
+	}
 }
 
 // ipamForRole applies per-role visibility. MACs are masked for everyone; hostnames come
@@ -618,6 +654,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 		}
 		if role != "admin" && role != "operator" {
 			a.Hostname = ""
+			a.DeviceGuess, a.NameSuggestion = "", "" // naming hints are for people who can see names
 		}
 		out.Addresses[i] = a
 	}

@@ -95,6 +95,8 @@ export default function Ipam({role}:{role:Role}){
  const filtered=rows.filter(a=>!subnetFilter||a.subnet===subnetFilter);
  const [openRow,setOpenRow]=useState("");
  const reserve=(d:ReservationDraft)=>{setDraft(d);changeTab("reservations")};
+ // A reservation without a name: open the edit form on the name, with the guessed name filled in.
+ const addName=(a:IpamAddress)=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.name_suggestion??"",macs:"",needName:true});
  const statusTone:Record<string,"ok"|"info"|"mute"|"warn">={Reserved:"ok",DHCP:"info",Fixed:"mute","Seen only":"warn"};
  const status=(a:IpamAddress)=>a.reservation_device_id||a.sources.includes("reservation")?"Reserved":a.sources.includes("lease")?"DHCP":a.fixed_ip?"Fixed":"Seen only";
  const untagged=(plan?.suggestions??[]).filter(s=>!roleOf(s.ip));
@@ -135,19 +137,19 @@ export default function Ipam({role}:{role:Role}){
    <DataTable<IpamAddress> rowKey={a=>a.ip} rows={filtered} empty={loading?"Loading…":view?.addresses.length?"No addresses match the filter.":"No addresses known yet."}
     columns={[
      {key:"ip",label:"Address",render:a=><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button>},
-     {key:"name",label:"Name",render:a=><>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted ipam-note">{a.note}</div>}</>},
+     {key:"name",label:"Name",render:a=><>{a.hostname||(isAdmin&&a.reservation_device_id?<Button variant="link" linkTone="primary" ariaLabel={"Add a name for "+a.ip} onClick={()=>addName(a)}>Add name</Button>:<span className="muted">–</span>)}{!a.hostname&&a.device_guess&&<div className="muted">{a.device_guess}</div>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted ipam-note">{a.note}</div>}</>},
      {key:"status",label:"Status",render:a=><span title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}><StatusPill tone={statusTone[status(a)]} dot={false}>{status(a)}</StatusPill></span>},
      {key:"seen",label:"Last seen",render:a=><span title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</span>},
      ...(isAdmin?[{key:"actions",label:"",render:(a:IpamAddress)=><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
       {label:a.label||a.note?"Edit note":"Add note",disabled:noteBusy,onSelect:()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}},
-      ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:hostSlug(a.hostname),macs:""})}]:[]),
-      ...(a.reservation_device_id?[{label:"Edit reservation",onSelect:()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:hostSlug(a.hostname),macs:""})},{label:"Remove reservation",onSelect:()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}]:[]),
+      ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:hostSlug(a.hostname)||(a.name_suggestion??""),macs:""})}]:[]),
+      ...(a.reservation_device_id?[{label:"Edit reservation",onSelect:()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:hostSlug(a.hostname)||(a.name_suggestion??""),macs:""})},{label:"Remove reservation",onSelect:()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}]:[]),
       ...(!roleOf(a.ip)&&suggestionByIP[a.ip]?[{label:"Use "+suggestionByIP[a.ip],onSelect:()=>void setRole(a,suggestionByIP[a.ip])}]:[]),
      ]} footer={(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<Select ariaLabel={"Role for "+a.ip} value={roleOf(a.ip)} onChange={v=>void setRole(a,v)} options={[{value:"",label:"No role"},...roleNames(routerFor(a)).map(n=>({value:n,label:n}))]}/>:undefined}/>}]:[]),
     ]}
     rowExtra={a=><>
      {openRow===a.ip&&<tr><td colSpan={isAdmin?5:4} className="muted">
-      <div>MAC: {(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><code className="ipam-mac" key={i}>{h}</code>)}{!(a.mac_hints?.length||a.mac_hint)&&"–"}</div>
+      <div>MAC: {(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><code className="ipam-mac" key={i}>{h}</code>)}{!(a.mac_hints?.length||a.mac_hint)&&"–"}{a.device_guess?` · Looks like: ${a.device_guess}`:""}</div>
       <div>Sources: {a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</div>
       <div>Seen on: {a.seen_on.join(", ")||"–"} · Subnet: {a.subnet?<code>{a.subnet}</code>:"–"}{a.in_pool?" · In DHCP pool":""}{roleOf(a.ip)?` · Role: ${roleOf(a.ip)}`:""}</div></td></tr>}
      {noteEdit&&!noteEdit.isNew&&noteEdit.ip===a.ip&&<tr><td colSpan={isAdmin?5:4}>{noteEditor}</td></tr>}</>}/>

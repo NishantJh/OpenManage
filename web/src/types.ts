@@ -77,7 +77,7 @@ export type GuestWifiGroup={key:string;ssid:string;network:string;security:strin
 export type GuestWifiGroups={groups:GuestWifiGroup[];note?:string};
 
 export type IpamSubnet={device_id:string;device_name:string;interface:string;router_address:string;cidr:string;pool_start?:string;pool_end?:string};
-export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;label?:string;note?:string;fixed_ip:boolean;reservation_device_id?:string;macs?:string[]};
+export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;label?:string;note?:string;fixed_ip:boolean;reservation_device_id?:string;macs?:string[];device_guess?:string;name_suggestion?:string};
 export type IpamFixOption={key:string;action:"reserve"|"give"|"merge"|"rename"|"remove";device_id:string;op:"add"|"edit"|"remove";section?:string;target_ip?:string;ip?:string;name?:string;from_ip?:string;from_ip_prefixes?:string[];add_macs?:boolean;mac_hints?:string[];other_ip?:string;live?:boolean;lease?:boolean};
 export type IpamFix={cause:string;options:IpamFixOption[];recommended:string};
 export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[];ips?:string[];fix?:IpamFix};

@@ -116,6 +116,10 @@ Per DHCP host, off by default, set by an administrator on the Addresses page (`P
 
 **Undo (administrators)** adds the reservation back with its old name, address and MACs (an I3 add, checked against the live list, with the client-impact opt-in when the old address could move a device). A failed, rolled-back or undone item is not retried until an administrator re-enables it. Rollback of the migration: delete rows with `rule='stale_removal'` before restoring the old CHECK; older apps ignore `ipam_stale_rules`.
 
+## Names for reservations without one
+
+Each address row carries `device_guess`: plain words for what the device probably is, from the maker of its MAC in the small vendor table (`ipam_plan_vendor.go`, about 130 prefixes; a random private MAC reads "a phone, tablet or laptop using a private Wi-Fi address"). A row with no name also gets `name_suggestion`, a hostname-safe name such as `hp-brother-printer` that no other row uses. Both are hints: most MACs are not in the table and get neither. Read-only users get neither, like hostnames. On the Addresses tab a reservation without a name shows "Add name", which opens the normal edit form on the name with the suggestion filled in; the form shows the guess under the name. Renaming moves no client, so no tickbox is needed.
+
 ## Guided conflict fix
 
 For administrators each `ip_multiple_macs`, `mac_multiple_reservations` and `duplicate_hostname` conflict carries `fix` (`cmd/openmanage/ipam_fix.go`): a `cause`, `options` and the `recommended` option key (empty means "leave it"). The planner is pure and reads the merged view only. Each option is an ordinary reservation preview request (`device_id`, `op`, `section` or `target_ip`, `ip`, `name`, `from_ip`, `from_ip_prefixes`, `add_macs`) plus what to show (`action`, masked `mac_hints`, `other_ip`, `live`, `lease`), so the Section 3 workflow (preview, client-impact tickbox, apply, rollback) is unchanged and nothing is applied in bulk. The web client only words the cause and the choices.
