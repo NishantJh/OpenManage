@@ -16,7 +16,6 @@ export const pollChoices:[number,string][]=[[60,"1 min"],[300,"5 min"],[600,"10 
 export const keepChoices:[number,string][]=[[1,"1 day"],[7,"7 days"],[30,"30 days"],[90,"90 days"],[365,"1 year"]];
 export const STEP=FT/4,snapQ=(v:number)=>Math.round(v/STEP)*STEP;
 // Without radio data an access point is drawn with a typical indoor range of about 30 ft (walls are not modelled).
-export const RANGE_M=30*FT;
 export const clamp=(v:number,hi:number)=>Math.min(Math.max(v,0),hi);
 // Rooms may touch but never overlap; moves and resizes that would overlap are not applied.
 export const EPS=0.01;

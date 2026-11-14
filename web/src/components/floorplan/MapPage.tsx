@@ -39,7 +39,7 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  const [editPrompt,setEditPrompt]=useState(false);
  const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
- const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(false);
+ const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null);
  const [drag,setDrag]=useState<Drag|null>(null),[editing,setEditing]=useState(false),[tool,setTool]=useState<Tool>("select"),[sel,setSel]=useState<Sel>(null),[wizard,setWizard]=useState(false);
  const [settings,setSettings]=useState<MonitoringSettings|null>(null),[clients,setClients]=useState<WifiClient[]>([]),[events,setEvents]=useState<WifiClientEvent[]>([]),[trackBusy,setTrackBusy]=useState(false);
  const [wiredFocus,setWiredFocus]=useState<WiredFocus|null>(null),[wiredFocusState,setWiredFocusState]=useState<"idle"|"loading"|"found"|"missing">("idle");
@@ -118,7 +118,7 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  // Back and shared links work; Escape, the breadcrumb and Fit animate home.
  function zoomToRoom(id:string){
   if(zoomRef.current===id)return;
-  const had=Boolean(zoomRef.current);zoomRef.current=id;setZoomRoom(id);
+  const had=Boolean(zoomRef.current);zoomRef.current=id;setZoomRoom(id);setCoverageRoom(null);
   const u=new URL(window.location.href);u.searchParams.set("room",id);
   if(had)window.history.replaceState(null,"",u.pathname+u.search);else{window.history.pushState(null,"",u.pathname+u.search);zoomPushed.current=true}
  }
@@ -130,6 +130,7 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
   else if(zoomWasOn.current){zoomWasOn.current=false;pz.home()}
  },[planReady,zoomRoom,plan.rooms.length]);
  useEffect(()=>{if(editing&&zoomRef.current)clearRoom()},[editing]);
+ useEffect(()=>{if(zoomRoom&&document.activeElement===document.body)document.querySelector<HTMLButtonElement>(".fp-crumb")?.focus()},[zoomRoom]);
  useEffect(()=>{if(zoomRoom||!focusBackTo.current)return;const el=document.querySelector<SVGRectElement>('rect[data-room="'+focusBackTo.current+'"]');focusBackTo.current="";el?.focus()},[zoomRoom,plan.rooms.length]);
  useEffect(()=>{const on=()=>{const id=new URLSearchParams(window.location.search).get("room")??"";if(!id&&zoomRef.current)focusBackTo.current=zoomRef.current;zoomRef.current=id;setZoomRoom(id)};window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
  useEffect(()=>{if(!zoomRoom)return;const on=(e:KeyboardEvent)=>{const t=e.target as HTMLElement;if(e.key!=="Escape"||editing||calRoom||wizard||t.closest("input,textarea,select,[contenteditable],[role=dialog]")||document.querySelector("[role=dialog]"))return;e.preventDefault();leaveRoom()};window.addEventListener("keydown",on);return()=>window.removeEventListener("keydown",on)});
@@ -165,10 +166,12 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
  // too. Otherwise the device name can suggest a room before falling back to the room of its access
  // point.
  const pinnedRoom=(c:WifiClient)=>c.pinned_room_id?plan.rooms.find(r=>r.id===c.pinned_room_id):undefined;
- const forcedRoom=(c:WifiClient)=>c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):pinnedRoom(c);
+ // Same order as the server's room presence: a Home Assistant area is authoritative, then a
+ // manual pin, then the calibrated room. The pin still wins over calibration and the old AP anchor.
+ const forcedRoom=(c:WifiClient)=>{const fromSource=c.room_source&&c.room_id?plan.rooms.find(r=>r.id===c.room_id):undefined;return c.room_source==="home_assistant"?fromSource:pinnedRoom(c)??fromSource};
  const namedRoom=(c:WifiClient)=>forcedRoom(c)?undefined:guessedRoom(c,plan.rooms);
  const roomFor=(c:WifiClient)=>forcedRoom(c)??namedRoom(c);
- const dotAnchor=(c:WifiClient)=>apFor(c)??(roomFor(c)?{x:roomFor(c)!.x+roomFor(c)!.w/2,y:roomFor(c)!.y+roomFor(c)!.h/2}:undefined);
+ const dotAnchor=(c:WifiClient)=>{const r=roomFor(c);return r?{x:r.x+r.w/2,y:r.y+r.h/2}:apFor(c)};
  const onMap=clients.filter(c=>!c.hidden&&dotAnchor(c));
  const placed=placeDots(plan.rooms,onMap.map(c=>({id:c.id,ap:dotAnchor(c)!,room:roomFor(c)?.id})),P(16)),dots=onMap.map(c=>({c,...placed.get(c.id)!}));
  // A wired device sits in the room of the device it is plugged into; usagePages resolve the
@@ -209,7 +212,7 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
    <div className="fp-card fp-map">
     {editing?<EditorToolbar {...{tool,setTool,canUndo,canRedo,undo,redo,unit,setUnit,status,dirty,done,unplaced,placeDevice}} retry={()=>void retry()} showPicture={()=>setSel(null)}/>:<div className="fp-toolbar">
      <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span></div>
-     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Estimated range" checked={showRange} onChange={setShowRange}/></span><Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage}/><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>phone?setEditPrompt(true):setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
+     <div className="fp-view-opts"><Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage}/><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>phone?setEditPrompt(true):setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
     </div>}
     <div role="status">{editPrompt&&!editing&&<Callout className="fp-edit-prompt">Editing works best on a larger screen. <Button variant="link" onClick={()=>{setEditPrompt(false);setEditing(true)}}>Edit anyway</Button> <Button variant="ghost" size="sm" onClick={()=>setEditPrompt(false)}>Not now</Button></Callout>}</div>
     {focusId&&<div className="fp-focus-note">
@@ -218,7 +221,7 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
     </div>}
     <div className="fp-stage">
      {zoomedRoom&&<Button variant="ghost" size="sm" className="fp-crumb" onClick={leaveRoom}>← Whole home · {zoomedRoom.name}</Button>}
-    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} coverage={coverageShown&&coverage.state.phase==="ready"?{view:coverage.state.data,selected:coverageRoom?.id,onPick:setCoverageRoom}:null} guides={ed.guides} drawing={ed.draw} zoomRoom={zoomRoom} zoom={zoomToRoom}/>
+    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} coverage={coverageShown&&coverage.state.phase==="ready"?{view:coverage.state.data,selected:coverageRoom?.id,onPick:setCoverageRoom,onZoom:zoomToRoom}:null} guides={ed.guides} drawing={ed.draw} zoomRoom={zoomRoom} zoom={zoomToRoom}/>
     <ZoomControls pz={pz} onFit={zoomRoom?leaveRoom:undefined}/>
     </div>
     {coverageShown&&coverage.state.phase==="ready"&&<CoverageLegend view={coverage.state.data}/>}
@@ -228,7 +231,7 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
     {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title={coverageOn?"Draw your rooms first to see coverage":"Set up your map in 2 minutes"} action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
-   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:coverageShown&&coverageRoom?<CoveragePanel room={coverageRoom} onClose={()=>setCoverageRoom(null)} onCalibrate={()=>calibrateFromCoverage(coverageRoom)}/>:zoomedRoom?<RoomDetail room={zoomedRoom} unit={unit} aps={plan.placements.filter(a=>inRoom(zoomedRoom,a.x,a.y,EPS)).map(a=>({id:a.device_id,name:nameOf(a.device_id)}))} devices={dots.filter(d=>inRoom(zoomedRoom,d.x,d.y,EPS)).map(d=>({id:d.c.id,name:d.c.label||d.c.name||"Unknown device",connected:d.c.connected}))} canEdit={canEdit} onCalibrate={()=>setCalRoom(zoomedRoom.id)}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
+   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:coverageShown&&coverageRoom?<CoveragePanel room={coverageRoom} onClose={()=>setCoverageRoom(null)} onCalibrate={()=>calibrateFromCoverage(coverageRoom)} onZoom={()=>{const id=coverageRoom.id;setCoverageRoom(null);zoomToRoom(id)}}/>:zoomedRoom?<RoomDetail room={zoomedRoom} unit={unit} aps={plan.placements.filter(a=>inRoom(zoomedRoom,a.x,a.y,EPS)).map(a=>({id:a.device_id,name:nameOf(a.device_id)}))} devices={dots.filter(d=>inRoom(zoomedRoom,d.x,d.y,EPS)).map(d=>({id:d.c.id,name:d.c.label||d.c.name||"Unknown device",connected:d.c.connected}))} canEdit={canEdit} onCalibrate={()=>setCalRoom(zoomedRoom.id)}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
   </div>
    {presence}
    {wizard&&<SetupWizard devices={devices} unit={unit} hasRooms={plan.rooms.length>0} onApply={p=>change({...plan,...p})} onPicture={()=>{setWizard(false);setEditing(true);setSel(null)}} onEmpty={()=>{setWizard(false);setEditing(true);setTool("draw")}} onFineTune={()=>{setWizard(false);setEditing(true)}} onClose={()=>setWizard(false)}/>}

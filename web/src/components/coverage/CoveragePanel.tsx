@@ -8,10 +8,11 @@ const label: Record<CoverageRoom["verdict"], string> = {
   good: "Good", fair: "Fair", weak: "Weak", none: "None", unknown: "Unknown", uncalibrated: "Not calibrated",
 };
 
-export default function CoveragePanel({ room, onClose, onCalibrate }: {
+export default function CoveragePanel({ room, onClose, onCalibrate, onZoom }: {
   room: CoverageRoom;
   onClose: () => void;
   onCalibrate: () => void;
+  onZoom: () => void;
 }) {
   return <aside className="fp-card fp-side fp-coverage-panel" aria-label={room.name + " coverage"}>
     <div className="fp-side-head"><div><h3>{room.name}</h3><small>Coverage estimate</small></div>
@@ -29,7 +30,7 @@ export default function CoveragePanel({ room, onClose, onCalibrate }: {
           <small>{ap.samples} sample{ap.samples === 1 ? "" : "s"}</small>
         </li>)}
       </ul>}
-    {room.verdict === "uncalibrated" && <div className="fp-cov-actions"><Button variant="primary" onClick={onCalibrate}>Calibrate this room</Button></div>}
+    <div className="fp-cov-actions"><Button variant="secondary" onClick={onZoom}>Zoom to room</Button>{room.verdict === "uncalibrated" && <Button variant="primary" onClick={onCalibrate}>Calibrate this room</Button>}</div>
     <small className="muted">Estimate from calibration samples. It is not a measured heat map.</small>
   </aside>;
 }

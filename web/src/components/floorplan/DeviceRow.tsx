@@ -22,9 +22,9 @@ export default function DeviceRow({c,rooms,canEdit,apName,namedRoom,patchClient}
   <div className="fp-device-meta">{c.connected&&<span className="fp-bars" title={c.signal_dbm!==null?c.signal_dbm+" dBm":"No signal reading"}>{[1,2,3,4].map(n=><i key={n} className={n<=bars(c.signal_dbm)?"on":""} style={{height:3+n*3}}/>)}</span>}<small>{c.connected?"now":timeAgo(c.last_seen)}</small></div>
   {canEdit&&<Menu label="" icon={<MoreHorizontal size={14}/>} ariaLabel={"Actions for "+shown} items={[
    {label:"Rename",onSelect:()=>{setDraft(c.label);setMode("name")}},
-   {label:"Set usual room",onSelect:()=>setMode("room"),disabled:rooms.length===0},
+   {label:"Move to room",onSelect:()=>setMode("room"),disabled:rooms.length===0},
    {label:c.hidden?"Show on map":"Hide from map",onSelect:()=>void patchClient(c,{hidden:!c.hidden})}]}/>}
-  {mode==="room"&&<div className="fp-pin"><Select size="sm" ariaLabel={"Usual room for "+shown} value={c.pinned_room_id||namedRoom?.id||""} onChange={v=>{setMode("view");void patchClient(c,{pinned_room_id:v})}} options={[{value:"",label:"no room"},...rooms.map(r=>({value:r.id,label:r.name}))]}/><Button size="sm" variant="ghost" onClick={()=>setMode("view")}>Cancel</Button></div>}
+  {mode==="room"&&<div className="fp-pin"><Select size="sm" ariaLabel={"Room for "+shown} value={c.pinned_room_id||namedRoom?.id||""} onChange={v=>{setMode("view");void patchClient(c,{pinned_room_id:v})}} options={[{value:"",label:"no room"},...rooms.map(r=>({value:r.id,label:r.name}))]}/><Button size="sm" variant="ghost" onClick={()=>setMode("view")}>Cancel</Button></div>}
   <PlacementDetail c={c}/>
   {c.hidden&&<small className="fp-room-src">Hidden from the map</small>}
   {c.room_source==="calibrated"&&<small className="fp-room-src">Room matched from calibration</small>}
