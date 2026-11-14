@@ -1,9 +1,8 @@
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, Select, shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
-import { Button, Checkbox, Field, Select } from "./ui";
 
 const optionName:Record<string,string>={ieee80211r:"Fast roaming (802.11r)",mobility_domain:"Mobility domain",ft_over_ds:"Fast roaming over DS",ft_psk_generate_local:"Local fast-roaming keys",ieee80211k:"Neighbour reports (802.11k)",bss_transition:"Network steering (802.11v)",reassociation_deadline:"Reassociation deadline"};
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
@@ -22,7 +21,7 @@ function upgradeNote(e:RoamingEntry){
  // warning above; do not repeat it as a second notice.
  if((e.warnings??[]).some(w=>w.includes("full Wi-Fi package")))return null;
  const steering=u.unlocks.includes("bss_transition");
- return <div className="notice"><Info size={14}/> {steering?"Needs the full Wi-Fi package to enable 802.11v; installing it will be offered in a later update.":"Needs a fuller Wi-Fi package; installing it will be offered in a later update."} <small>Installed: {u.from}. Suggested: {u.to}.</small></div>;
+ return <Callout tone="info" icon={<Info size={14}/>}>{steering?"Needs the full Wi-Fi package to enable 802.11v; installing it will be offered in a later update.":"Needs a fuller Wi-Fi package; installing it will be offered in a later update."} <small>Installed: {u.from}. Suggested: {u.to}.</small></Callout>;
 }
 
 function entryTone(e:RoamingEntry){
@@ -37,8 +36,8 @@ function EntryCard({e}:{e:RoamingEntry}){
  return <div className="roaming-network">
   <div className="roaming-head"><b>{e.device_name}</b><span className={"status "+entryTone(e)}><i/>{label}</span>
    <small>{e.package?<>Wi-Fi package: {e.package} ({e.variant})</>:<>Wi-Fi package: unknown</>}{e.space&&<> · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}</>}</small></div>
-  {e.reason&&<div className="notice"><Info size={14}/> {e.reason}</div>}
-  {e.warnings?.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+  {e.reason&&<Callout tone="info" icon={<Info size={14}/>}>{e.reason}</Callout>}
+  {e.warnings?.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
   {upgradeNote(e)}
   {e.sections.map(s=><div key={s.section}><small><b>{s.band?bandLabel[s.band]??s.band:s.section}</b> ({s.section})</small>
    <ul>{s.changes.map(c=><li key={c.option}>{optionName[c.option]??c.option}: <span className="config-value">{val(c.before)}</span> → <span className="config-value">{c.after===null?"removed":c.after}</span>{c.option==="ft_over_ds"&&<small className="field-help">Off uses the over-the-air fast-transition method, which is more widely compatible.</small>}</li>)}</ul></div>)}
@@ -103,7 +102,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
  const canApply=!!preview&&preview.id>0&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Turns on fast roaming (802.11r), neighbour reports (802.11k) and, where the access point supports it, network steering (802.11v) for one network on every access point that offers it.</span></div>
-  {error&&<div className="error">{error}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
   <div className="roaming-network">
    <div className="tools">
     <Select label="Network" value={ssid} onChange={v=>{setSsid(v);setPreview(null)}} disabled={busy||!!running} options={ssids.length===0?[{value:"",label:"No networks found"}]:ssids.map(s=>({value:s,label:s}))}/>
@@ -113,12 +112,12 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
   </div>
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.ssid}</b><small>Mobility domain {preview.mobility_domain}</small></div>
-   {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+   {preview.warnings.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
    {canApply?<>
     <Checkbox checked={ack} onChange={setAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
     <div className="tools"><Button variant="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</Button></div>
-   </>:<div className="notice"><Info size={14}/> {blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
+   </>:<Callout tone="info" icon={<Info size={14}/>}>{blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</Callout>}
   </div>}
   {runs.length>0&&<div className="roaming-network">
    <b>History</b>
@@ -129,14 +128,14 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     return <div className="roaming-network" key={r.id}>
     <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{shortTime(r.finished_at??r.started_at??r.created_at)}</small></div>
     {r.detail&&<small>{r.detail}</small>}
-    {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><div className="notice" key={w}><Info size={14}/> {w}<button type="button" onClick={()=>dismiss(r.id+":"+w)} aria-label="Dismiss note">Dismiss</button></div>)}
+    {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><Callout tone="info" key={w} icon={<Info size={14}/>}>{w}<Button variant="secondary" size="sm" onClick={()=>dismiss(r.id+":"+w)} ariaLabel="Dismiss note">Dismiss</Button></Callout>)}
     <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
     {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><Button variant="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running} icon={<Undo2 size={14}/>}>Undo roaming profile</Button></div>}
-    {r.kind==="apply"&&undoing===r.id&&<div className="notice">
+    {r.kind==="apply"&&undoing===r.id&&<Callout tone="info">
      <div>This puts every option the profile changed back to its original value (options that were not set are removed), one access point at a time.</div>
      <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
      <div className="tools"><Button variant="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</Button><Button variant="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</Button></div>
-    </div>}
+    </Callout>}
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
    </div>})}
   </div>}

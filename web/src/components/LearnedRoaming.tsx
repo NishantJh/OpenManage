@@ -1,6 +1,5 @@
-import { shortDate, shortTime } from "./ui";
+import { Button, Callout, Checkbox, shortDate, shortTime } from "./ui";
 import { useEffect, useState } from "react";
-import { Checkbox } from "./ui";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { LearnedReport, RoamingRun } from "../types";
@@ -43,24 +42,24 @@ export default function LearnedRoaming(){
  const p=r?.progress;
  const ready=run?.entries.filter(e=>e.status==="ready")??[];
  return <div className="table-card wifi-advisor">
-  <div className="table-meta"><span>Learned from the last 30 days of signal and roaming history. Suggestions only until you apply one.</span><span className="tools"><small className="muted">{updated?"Updated "+updated:""}</small><button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?"spin":""}/> {loading?"Refreshing…":"Refresh"}</button></span></div>
-  {error&&<div className="error">{error}</div>}
-  {p&&!p.ready&&<div className="notice"><Info size={14}/> Collecting data. Needs {p.need_days} days of history ({p.days} so far), {p.need_roams} roams ({p.roams} so far) and {p.need_clients} devices that roamed ({p.clients} so far). Turn on device tracking in the monitoring settings.</div>}
-  {r?.notes.map(n=><div className="notice" key={n}><Info size={14}/> {n}</div>)}
+  <div className="table-meta"><span>Learned from the last 30 days of signal and roaming history. Suggestions only until you apply one.</span><span className="tools"><small className="muted">{updated?"Updated "+updated:""}</small><Button variant="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?"spin":""}/> {loading?"Refreshing…":"Refresh"}</Button></span></div>
+  {error&&<Callout tone="error">{error}</Callout>}
+  {p&&!p.ready&&<Callout tone="info" icon={<Info size={14}/>}>Collecting data. Needs {p.need_days} days of history ({p.days} so far), {p.need_roams} roams ({p.roams} so far) and {p.need_clients} devices that roamed ({p.clients} so far). Turn on device tracking in the monitoring settings.</Callout>}
+  {r?.notes.map(n=><Callout tone="info" key={n} icon={<Info size={14}/>}>{n}</Callout>)}
   {r?.suggestions.map(s=><div className="advisor-item" key={s.ssid}>
    <div className="roaming-head"><b>{s.title}</b><span className="adv-tag">{s.ssid}</span></div>
    <p>{s.detail}</p>
    <small>Suggested: {s.setting}. Access points: {s.access_points.join(", ")}. Applying uses the roaming profile: preview each access point, one confirmation, a backup and undo.</small>
    <small>{s.evidence.map(f=>f.label+": "+f.value+(f.unit?" "+f.unit:"")).join("  |  ")}</small>
-   <div className="tools"><button className="secondary" onClick={()=>void previewSuggestion(s.ssid)} disabled={!!busy||!!pending}>{busy===s.ssid||pending?.ssid===s.ssid?"Reading access points…":"Apply to all access points"}</button></div>
+   <div className="tools"><Button variant="secondary" onClick={()=>void previewSuggestion(s.ssid)} disabled={!!busy||!!pending}>{busy===s.ssid||pending?.ssid===s.ssid?"Reading access points…":"Apply to all access points"}</Button></div>
    {run&&run.ssid===s.ssid&&<div className="roaming-network">
     <div className="roaming-head"><b>{run.ssid}</b><small>{ready.length} access point{ready.length===1?"":"s"} will change{run.entries.some(e=>e.status==="skipped")?" · some are skipped":""}</small></div>
-    {run.warnings.map(w=><div className="warning" key={w}><AlertTriangle size={14}/> {w}</div>)}
+    {run.warnings.map(w=><Callout tone="warn" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
     <ul>{run.entries.map(e=><li key={e.device_id}>{e.device_name}: {e.status==="ready"?"will change":e.status==="unchanged"?"already set":e.reason||e.status}</li>)}</ul>
     {run.status==="previewed"&&ready.length>0?<>
      <Checkbox checked={ack} onChange={setAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
-     <div className="tools"><button className="primary" onClick={()=>void applyRun()} disabled={!ack||busy==="apply"}>{busy==="apply"?"Applying…":"Apply roaming profile"}</button><button className="secondary" onClick={()=>setRun(null)} disabled={busy==="apply"}>Cancel</button></div>
-    </>:<div className="notice"><Info size={14}/> Nothing to apply for this network.</div>}
+     <div className="tools"><Button variant="primary" onClick={()=>void applyRun()} disabled={!ack||busy==="apply"}>{busy==="apply"?"Applying…":"Apply roaming profile"}</Button><Button variant="secondary" onClick={()=>setRun(null)} disabled={busy==="apply"}>Cancel</Button></div>
+    </>:<Callout tone="info" icon={<Info size={14}/>}>Nothing to apply for this network.</Callout>}
    </div>}
   </div>)}
   {r?.comparisons.map(c=><div className="advisor-item" key={c.run_id}>

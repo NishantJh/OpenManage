@@ -380,7 +380,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .roaming-details summary{cursor:pointer;color:var(--gray-96);font-size:12px;margin-top:6px}
 .wifi-roaming .roaming-network{display:grid;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
 .wifi-roaming .roaming-head{display:flex;align-items:center;gap:12px}
-.wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error{margin:8px 14px}
+.wifi-roaming .roaming-network .notice,.wifi-roaming .roaming-network .error,.wifi-roaming .roaming-network .ui-callout{margin:8px 14px}
 
 .ipam-source{display:inline-block;margin:0 4px 2px 0;padding:3px 6px;border-radius:5px;background:var(--gray-40);color:var(--violet-16);font-size:10px;white-space:nowrap}
 .ipam td code{white-space:nowrap}
@@ -514,7 +514,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .wifi-page{display:grid;gap:18px;align-items:start}
 .wifi-page .audit-section{margin-top:0}
 .wifi-page .tools,.wifi-page .roaming-head{flex-wrap:wrap}
-.wifi-page .notice,.wifi-page .error{margin:10px 14px}
+.wifi-page .notice,.wifi-page .error,.wifi-page .ui-callout{margin:10px 14px}
 .wifi-page .wifi-advisor .advisor-item .notice{flex-wrap:wrap}
 .wifi-passphrase-field{display:grid;gap:5px;align-self:flex-end;font-size:var(--fs-label);font-weight:600;color:var(--text-2)}
 .wifi-passphrase-field input{min-width:220px}

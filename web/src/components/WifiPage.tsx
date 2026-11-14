@@ -14,7 +14,7 @@ import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
 import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
-import { Tabs } from "./ui";
+import { Callout, Tabs } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
 
@@ -79,14 +79,14 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
         </Section>
         <div className="tools"><span className="muted">Related settings:</span><p className="settings-moved"><a href="/preferences?tab=general" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=general")}}>Time zone and NTP</a> · <a href="/preferences?tab=integrations" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=integrations")}}>Home Assistant</a></p></div>
         <WifiSection devices={devices} onChanged={onChanged} />
-      </> : <div className="notice">Advanced Wi-Fi settings are available to administrators.</div>}
+      </> : <Callout tone="info">Advanced Wi-Fi settings are available to administrators.</Callout>}
     </>}
 
     {tab === "clients" && <WifiClients devices={devices}/>}
 
     {tab === "roaming" && <>
       <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
-        {isAdmin?<WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />:<div className="notice">The roaming check is available to administrators.</div>}
+        {isAdmin?<WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />:<Callout tone="info">The roaming check is available to administrators.</Callout>}
       </Section>
       {canWrite && <Section title="Roaming profile" desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo.">
         <RoamingProfile onChanged={onChanged} />
