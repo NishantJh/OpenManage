@@ -184,7 +184,7 @@ try {
   assert.equal(await page.getByRole("textbox", { name: "SSID", exact: true }).inputValue(), "new-network");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: settings batch preview, disruption acknowledgement, secret redaction and apply flow");
-  // Floor plan rooms: sizes in feet, rename from the map, canvas follows the rooms (nothing is saved).
+  // Floor plan rooms: sizes in feet (units follow the browser language), rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
   await page.locator("h1", { hasText: "Map" }).waitFor();
   await page.getByRole("tab", { name: /edit rooms/i }).click();
@@ -303,9 +303,9 @@ try {
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
-  const mapToggle = mocked.getByRole("button", { name: "Hide Phone 0 on the map" });
-  await mapToggle.waitFor();
-  assert.match(await mapToggle.innerText(), /Hide from map/, "the map toggle explains what it does");
+  await mocked.getByRole("button", { name: "Actions for Phone 0" }).click();
+  await mocked.getByRole("menuitem", { name: "Hide from map" }).waitFor();
+  await mocked.keyboard.press("Escape");
   const perRoom = await mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = [0, 0];
@@ -354,9 +354,14 @@ try {
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
-  assert.equal(await mocked.getByLabel("Usual room for br1-clock").inputValue(), "b1", "br1 defaults to Bedroom 1");
-  assert.equal(await mocked.getByLabel("Usual room for speaker-br2").inputValue(), "b2", "a name ending in br2 defaults to Bedroom 2");
-  assert.equal(await mocked.getByLabel("Usual room for kitchen-radio").inputValue(), "", "an unrelated name has no guessed room");
+  const usualRoom = async name => {
+    await mocked.getByRole("button", { name: "Actions for " + name }).click();
+    await mocked.getByRole("menuitem", { name: "Set usual room" }).click();
+    return mocked.getByLabel("Usual room for " + name).inputValue();
+  };
+  assert.equal(await usualRoom("br1-clock"), "b1", "br1 defaults to Bedroom 1");
+  assert.equal(await usualRoom("speaker-br2"), "b2", "a name ending in br2 defaults to Bedroom 2");
+  assert.equal(await usualRoom("kitchen-radio"), "", "an unrelated name has no guessed room");
   const roomDots = await mocked.evaluate(() => {
     const rooms = [...document.querySelectorAll("rect.fp-room")].map(r => ["x", "y", "width", "height"].map(k => Number(r.getAttribute(k))));
     const n = rooms.map(() => 0);
@@ -377,7 +382,7 @@ try {
     { device_id: "1", polled_at: new Date().toISOString(), ok: true, clients: 4 },
     { device_id: "2", polled_at: new Date().toISOString(), ok: false, error: "poll failed: device output exceeded the allowed limit", clients: 0 }])));
   await page.goto(baseUrl + "/floor-plan");
-  const problems = page.locator('ul[aria-label="Access points that could not be read"]');
+  const problems = page.getByRole("alert").filter({ hasText: "AP-Two could not be read" });
   await problems.waitFor();
   assert.match(await problems.innerText(), /AP-Two could not be read: poll failed: device output exceeded/);
   assert.ok(!/AP-One/.test(await problems.innerText()), "a healthy AP is not listed");
