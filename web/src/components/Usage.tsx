@@ -4,7 +4,8 @@ import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
-import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
+import { physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
+import PortGrid from "./ports/PortGrid";
 import { bytesText } from "./ui/format";
 import { Button, EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
 
@@ -143,7 +144,7 @@ function DeviceUsageCard({rows,device,onWiring,fleetPeak}:{rows:UsageInterface[]
   </div>
   <div className="usage-bay">
    <div className="usage-bay-head"><span>{radios.length?"Radios and ports":"Ports"}</span><span className="usage-bay-badge"><b>{portTileCount(rows)}</b> live{portCount?` · ${portCount} total`:" · auto"}</span></div>
-   <PortsGrid rows={rows}/>
+   <PortGrid rows={rows}/>
    <div className="usage-bay-foot">
     <span>{portCount?`${physical.length} of ${portCount} port${portCount===1?"":"s"} readable.`:"Only readable ports are shown."}</span>
     <button type="button" className="usage-link" onClick={onWiring}>Edit wiring</button>
