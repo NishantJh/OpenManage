@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { GuestPassKey } from "../types";
-import { StatusPill, shortTime } from "./ui";
+import { Button, StatusPill, shortTime } from "./ui";
 
 // Lists a device's guest pass keys and lets an admin or operator remove one now.
 // Key material is never shown here. Hidden when the feature is off on the server.
@@ -34,8 +34,8 @@ export default function GuestPassKeys({deviceID,deviceName}:{deviceID:string;dev
    <div><b>{k.ssid||"(no name)"}</b><small>{k.source==="bot"?"Made by chat bot":"Made in OpenManage"} · made {shortTime(k.created_at)} · {k.status==="active"?"ends":k.status==="removed"&&k.removed_at?"removed":"ended"} {shortTime(k.status==="removed"&&k.removed_at?k.removed_at:k.expires_at)}</small></div>
    <StatusPill tone={tone(k.status)}>{k.status}</StatusPill>
    {k.status==="active"&&(confirm===k.id
-    ?<span className="tools"><button disabled={busy!==""} onClick={()=>void remove(k)}>{busy===k.id?"Removing...":"Yes, remove"}</button> <button className="secondary" disabled={busy!==""} onClick={()=>setConfirm("")}>Keep</button></span>
-    :<button className="secondary" disabled={busy!==""} onClick={()=>setConfirm(k.id)}><Trash2 size={14}/> Remove</button>)}
+    ?<span className="tools"><Button variant="danger" size="sm" disabled={busy!==""} onClick={()=>void remove(k)}>{busy===k.id?"Removing…":"Yes, remove"}</Button><Button variant="secondary" size="sm" disabled={busy!==""} onClick={()=>setConfirm("")}>Keep</Button></span>
+    :<Button variant="secondary" size="sm" icon={<Trash2 size={14}/>} disabled={busy!==""} onClick={()=>setConfirm(k.id)}>Remove</Button>)}
   </div>)}
  </div>;
 }

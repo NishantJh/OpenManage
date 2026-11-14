@@ -78,8 +78,8 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
     {g.note&&<div className="notice">{g.note}</div>}
     {!g.uniform?<div className="notice">A single QR code cannot be made until this guest network is the same on every device.</div>
      :!member?.qr_supported?<div className="notice">{member?.qr_unsupported_reason||"A QR code is not available for this network."}</div>
-     :shownHere?<div className="guest-qr-result"><img src={shown.url} alt={"Wi-Fi QR code for "+g.ssid} width={256} height={256}/><button className="secondary" onClick={()=>setShown(null)}><EyeOff size={14}/> Hide QR</button></div>
-     :<div className="tools"><button disabled={busy!==""} onClick={()=>void show(g)}><QrCode size={14}/> {busy===g.key?"Making...":"Show QR"}</button> <button className="secondary" onClick={()=>void openSend(g)}><Send size={14}/> Send to chat.</button></div>}
+     :shownHere?<div className="guest-qr-result"><img src={shown.url} alt={"Wi-Fi QR code for "+g.ssid} width={256} height={256}/><Button variant="secondary" icon={<EyeOff size={14}/>} onClick={()=>setShown(null)}>Hide QR</Button></div>
+     :<div className="tools"><Button variant="primary" icon={<QrCode size={14}/>} disabled={busy!==""} onClick={()=>void show(g)}>{busy===g.key?"Making…":"Show QR"}</Button><Button variant="secondary" icon={<Send size={14}/>} onClick={()=>void openSend(g)}>Send to chat</Button></div>}
     {member&&g.uniform&&<small className="guest-network-from">Read from {member.device_name}'s latest stored snapshot{member.snapshot_captured_at?<> ({shortTime(member.snapshot_captured_at)})</>:null}. If the guest Wi-Fi changed since, capture a new snapshot first.</small>}
    </div>
   })}
