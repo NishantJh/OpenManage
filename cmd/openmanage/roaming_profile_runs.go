@@ -297,14 +297,17 @@ func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the roaming profile preview")
 		return
 	}
-	go a.buildRoamingPreview(run.ID, key, user.ID, in.SSID)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
+		defer cancel()
+		a.buildRoamingPreview(ctx, run.ID, key, user.ID, in.SSID)
+	}()
 	writeJSON(w, http.StatusAccepted, run)
 }
 
-// buildRoamingPreview reads every enrolled device, plans, and completes the run.
-func (a *app) buildRoamingPreview(runID int64, key []byte, userID, ssid string) {
-	ctx, cancel := context.WithTimeout(context.Background(), roamingPrepareTimeout)
-	defer cancel()
+// buildRoamingPreview reads every enrolled device, plans, and completes the run. The caller
+// owns the time budget so the same work can run inside a larger server-side preview.
+func (a *app) buildRoamingPreview(ctx context.Context, runID int64, key []byte, userID, ssid string) {
 	devices, status, msg := a.loadRoamingDevices(ctx, key)
 	if status != 0 {
 		a.failRoamingRun(runID, msg)
