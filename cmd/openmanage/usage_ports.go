@@ -295,3 +295,70 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		sort.SliceStable(c, func(x, y int) bool { return (c[x].Name == "") != (c[y].Name == "") && c[x].Name != "" })
 	}
 }
+
+// wifiUsageClient is one connected client from the canonical wifi_client_state/wifi_clients
+// tables, reduced to what a radio tile shows.
+type wifiUsageClient struct {
+	ID, Name, MACHint   string
+	DeviceID, Interface string
+	Hidden              bool
+}
+
+// attachWifiClients adds the connected Wi-Fi clients to the radio rows of list. It matches on
+// the netdev interface and falls back to the friendly "SSID · band" label when the interface
+// names differ, so the tiles use the same client store as the Map and the device page.
+func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf func(deviceID, iface string) string) {
+	byIface := map[string][]int{}
+	byLabel := map[string][]int{}
+	for i := range list {
+		if list[i].Kind != "wifi" {
+			continue
+		}
+		byIface[list[i].DeviceID+"|"+list[i].Name] = append(byIface[list[i].DeviceID+"|"+list[i].Name], i)
+		if list[i].Label != "" {
+			byLabel[list[i].DeviceID+"|"+list[i].Label] = append(byLabel[list[i].DeviceID+"|"+list[i].Label], i)
+		}
+	}
+	if len(byIface) == 0 {
+		return
+	}
+	for _, c := range clients {
+		if c.Hidden {
+			continue
+		}
+		target := byIface[c.DeviceID+"|"+c.Interface]
+		if len(target) == 0 {
+			if lbl := labelOf(c.DeviceID, c.Interface); lbl != "" {
+				target = byLabel[c.DeviceID+"|"+lbl]
+			}
+		}
+		for _, i := range target {
+			list[i].Clients = append(list[i].Clients, portClientView{ID: c.ID, Name: c.Name, MACHint: c.MACHint})
+		}
+	}
+	for i := range list {
+		c := list[i].Clients
+		sort.SliceStable(c, func(x, y int) bool { return (c[x].Name == "") != (c[y].Name == "") && c[x].Name != "" })
+	}
+}
+
+// fillWifiClients reads the same canonical client store the Map and device page use, so a radio
+// tile shows the clients actually connected to it instead of always 0.
+func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
+	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.mac_hint, c.hidden, s.device_id::text, s.interface
+		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
+		CROSS JOIN monitoring_settings m
+		WHERE s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second')`)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	var clients []wifiUsageClient
+	for rows.Next() {
+		var c wifiUsageClient
+		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface) == nil {
+			clients = append(clients, c)
+		}
+	}
+	attachWifiClients(list, clients, a.wifiLabels.get)
+}

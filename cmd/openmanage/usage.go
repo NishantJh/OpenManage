@@ -387,7 +387,8 @@ type usageInterface struct {
 	// Label is a human-readable name for the interface, for example "HomeWiFi · 5 GHz".
 	Label  string       `json:"label"`
 	Series []usagePoint `json:"series"`
-	// Clients are the devices last seen behind this wired port (empty for Wi-Fi and the like).
+	// Clients are the connected devices on this interface: wired devices behind a port, or the
+	// Wi-Fi clients associated to a radio.
 	Clients []portClientView `json:"clients"`
 }
 
@@ -484,6 +485,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.fillPortClients(r.Context(), out.Interfaces)
+	a.fillWifiClients(r.Context(), out.Interfaces)
 	writeJSON(w, http.StatusOK, out)
 }
 
