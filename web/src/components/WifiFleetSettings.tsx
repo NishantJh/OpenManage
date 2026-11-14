@@ -5,7 +5,7 @@ import type { Device, SharedEntry, WifiSharedNetwork } from "../types";
 import { Button, Callout, Card, Field, Select, TextInput } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
-const optionLabel:Record<string,string>={ieee80211w:"802.11w",country:"Country code",htmode:"Channel width",roaming:"Roaming helpers"};
+const optionLabel:Record<string,string>={ieee80211w:"Protected management frames (802.11w)",country:"Country code",htmode:"Channel width",roaming:"Roaming helpers"};
 const pmfLabel:Record<string,string>={"0":"Off","1":"Optional","2":"Required"};
 const widths=["HT20","HT40","VHT20","VHT40","VHT80","HE20","HE40","HE80"];
 
@@ -42,9 +42,9 @@ export default function WifiFleetSettings({devices,onChanged}:{devices:Device[];
   {networks.length===0?<p className="muted">No Wi-Fi network is known from the saved snapshots yet. Capture a device snapshot first.</p>:<>
    <div className="ui-controls-row">
     <Select label="Network" value={key} onChange={setKey} disabled={busy} options={networks.map(n=>({value:n.key,label:n.ssid+" ("+(bandLabel[n.band]??n.band)+")"}))}/>
-    <Select label="Setting" value={option} onChange={changeOption} disabled={busy} options={[{value:"ieee80211w",label:"802.11w"},{value:"country",label:"Country code"},{value:"htmode",label:"Channel width"},{value:"roaming",label:"Roaming helpers"}]}/>
+    <Select label="Setting" value={option} onChange={changeOption} disabled={busy} options={[{value:"ieee80211w",label:"Protected frames (802.11w)"},{value:"country",label:"Country code"},{value:"htmode",label:"Channel width"},{value:"roaming",label:"Roaming helpers"}]}/>
     <Select label="Applies to" value={scope} onChange={setScope} disabled={busy} options={[{value:"all",label:"All devices"},{value:"router",label:"Router only"},{value:"ap",label:"Access points only"},...devices.map(d=>({value:d.id,label:d.name+" only"}))]}/>
-    {option==="ieee80211w"?<Select label="802.11w" value={value} onChange={setValue} disabled={busy} options={[{value:"0",label:"Off"},{value:"1",label:"Optional"},{value:"2",label:"Required"}]}/>
+    {option==="ieee80211w"?<Select label="Protected management frames (802.11w)" value={value} onChange={setValue} disabled={busy} options={[{value:"0",label:"Off"},{value:"1",label:"Optional"},{value:"2",label:"Required"}]}/>
      :option==="country"?<Field label="Country code"><TextInput maxLength={2} value={value} onChange={v=>setValue(v.toUpperCase())} disabled={busy}/></Field>
      :option==="roaming"?<Select label="Roaming helpers" value={value} onChange={setValue} disabled={busy} options={[{value:"1",label:"On"},{value:"0",label:"Off"}]}/>
      :<Select label="Channel width" value={value} onChange={setValue} disabled={busy} options={widths.map(w=>({value:w,label:w}))}/>}

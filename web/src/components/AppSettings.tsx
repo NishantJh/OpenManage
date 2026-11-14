@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Antenna, Bell, Clock, Plug, Router, SlidersHorizontal, TriangleAlert, Wifi } from "lucide-react";
+import { Bell, Clock, Plug, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { advancedPages, navigate, pages, pathOf } from "../nav";
@@ -52,8 +52,7 @@ export default function AppSettings({role,devices,settings,onSaved,onChanged,sim
   <Tabs items={tabs} value={tab} onChange={setTab} label="Settings sections"/>
   {tab==="general"&&<>
    <PreferencesSection simple={simple} onSimpleChange={onSimpleChange} busy={simpleBusy} error={simpleError}/>
-   <div className="settings-general-intro"><span className="ui-tile ui-tile-blue"><SlidersHorizontal size={18}/></span><div><b>Fleet defaults</b><p>Set a safe value once for every device; device and role scopes override it. The shared Wi-Fi network keeps one sealed passphrase per SSID and band.</p></div><span className="settings-illustration" aria-hidden="true"><Router size={26}/><Wifi size={22}/><Antenna size={20}/></span></div>
-   <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-violet"><Clock size={16}/></span><div><h2>Fleet time and NTP</h2><p>Set a safe key once for every device. The narrowest scope wins.</p></div></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>
+   <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-violet"><Clock size={16}/></span><div><h2>Time and NTP for all devices</h2><p>Set it once for every device. A single device overrides its role, which overrides all devices.</p></div></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>
    <section className="audit-section"><SharedWifiSettings devices={devices} onChanged={onChanged}/></section>
   </>}
   {tab==="schedules"&&<div className="settings-grid">

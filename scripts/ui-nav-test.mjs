@@ -157,7 +157,7 @@ try {
     return r.fulfill(settingsJson(batchRecord("applied")));
   });
   await page.goto(baseUrl + "/settings/" + settingsDeviceId);
-  const timezone = page.locator('input[aria-label="Time zone (POSIX TZ, city, or UTC offset)"]').first();
+  const timezone = page.getByLabel("Time zone (city or UTC offset)", { exact: true }).first();
   await timezone.fill("UTC+5:30");
   await timezone.press("Tab");
   assert.equal(await timezone.inputValue(), "UTC-5:30", "typed UTC+5:30 stores the POSIX UTC-5:30");

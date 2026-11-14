@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, DataTable, Select, TextInput, shortTime, useConfirm } from "./ui";
+import { Button, Callout, Checkbox, DataTable, Field, Select, TextInput, shortTime, useConfirm } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -78,14 +78,14 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
  const canApply=!!preview&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready")&&(!preview.disruptive||ack);
  const valueInput=!info?null:info.kind==="bool"
   ?<Select label="Value" value={value} onChange={setValue} options={[{value:"",label:"Choose…"},{value:"1",label:"On"},{value:"0",label:"Off"}]}/>
-  :info.kind==="list"?<textarea aria-label="Value" rows={3} value={value} placeholder="One per line" onChange={e=>setValue(e.target.value)}/>
+  :info.kind==="list"?<Field label="Value" help="One per line."><textarea className="ui-input ui-textarea" aria-label="Value" rows={3} value={value} placeholder="e.g. pool.ntp.org" onChange={e=>setValue(e.target.value)}/></Field>
   :isTimezone?<TimezoneInput value={value} onChange={setValue} disabled={busy}/>
   :<TextInput label="Value" value={value} onChange={setValue}/>;
  return <div className="ui-stack"><div className="table-card wifi-roaming">
-  <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
+  <div className="table-meta"><span>Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
   {error&&<Callout tone="error">{error}</Callout>}
   {drift.length>0&&<div className="roaming-network">
-   <b>Drift from profile</b>
+   <b>Different from the shared value</b>
    <small>Compared with each device's latest saved snapshot. Adopt keeps this device's value as its own profile entry; Revert applies the profile again.</small>
    {drift.map(d=><div className="roaming-network" key={d.device_id}>
     <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":d.status==="no_profile"?"No profile":d.status==="unreadable"?"Could not read":"No snapshot"}</span></div>
@@ -101,7 +101,7 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
     {valueInput}
     <Button variant="primary" onClick={()=>void save()} disabled={busy||!key||value===""}>Save setting</Button>
    </div>
-   {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
+   {info&&<small>{isTimezone?"A city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
    <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <Button variant="secondary" onClick={async()=>{if(await confirm({title:"Remove setting?",body:"Remove the "+entryLabel(e)+" setting for "+scopeName(e)+"? Devices keep their current value.",confirmLabel:"Remove setting",danger:true}))void remove(e)}} disabled={busy}>Remove</Button></li>)}</ul>

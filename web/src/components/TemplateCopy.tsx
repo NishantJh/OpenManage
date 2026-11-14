@@ -51,7 +51,7 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
  return <Card icon={<Copy size={16}/>} tone="blue" title="Copy setup from another device" subtitle="Use a working device as a template for this one. Only curated values are copied; secrets never enter the plan.">
   {error&&<div className="error">{error}</div>}
   <div className="tools" style={{flexWrap:"wrap"}}>
-   <Select ariaLabel="Source device" value={source} onChange={v=>{setSource(v);setPlan(null)}} disabled={busy} options={sources.map(d=>({value:d.id,label:d.name}))}/>
+   <Select label="Copy from" value={source} onChange={v=>{setSource(v);setPlan(null)}} disabled={busy} options={sources.map(d=>({value:d.id,label:d.name}))}/>
    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!source}>Read source setup</button>
   </div>
   {sources.length===0&&<div className="notice">Enroll another device first; a copy needs a source that OpenManage can read.</div>}
