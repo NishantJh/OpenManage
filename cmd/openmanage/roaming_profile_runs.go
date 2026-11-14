@@ -23,13 +23,16 @@ import (
 // point stops the run, so the network never loses all its access points at once.
 //
 // Network targets: the enrolled devices that carry the SSID (SSH, port 22, pinned host key).
-// Package and free-space data come from the stored firmware inventory, not a new device read.
+// The package list and free space are read live in the same SSH session as the configuration, so
+// a suggestion never relies on a firmware inventory that may be older than the device.
 
 const (
 	roamingRunBodyLimit = 4 * 1024
 	roamingRunTimeout   = 45 * time.Minute
 	roamingRunStaleness = 50 * time.Minute
-	roamingReadTimeout  = 45 * time.Second
+	// One device read covers the SSH dial, the UCI export and (for the roaming preview) the
+	// read-only package inventory; 45 s was too tight for a slow but healthy AP.
+	roamingReadTimeout = 70 * time.Second
 	// roamingPrepareTimeout is the aggregate budget for reading every access point in a
 	// preview or undo preparation; it is independent of the HTTP request.
 	roamingPrepareTimeout  = 5 * time.Minute
@@ -194,41 +197,69 @@ func (a *app) listRoamingRuns(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, runs)
 }
 
-// roamingInventoryInfo takes the Wi-Fi package and free space from the newest stored firmware
-// inventory. It makes no device read.
-func (a *app) roamingInventoryInfo(ctx context.Context, deviceID string) (wifiPackageInfo, *time.Time, *roamingSpace) {
-	var inv firmwareInventory
-	err := scanFirmwareInventory(a.db.QueryRow(ctx, `SELECT `+firmwareInventoryColumns+`
-		FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID), &inv)
-	if err != nil {
-		return wifiPackageInfo{Variant: variantUnknown}, nil, nil
-	}
-	names := make([]string, 0, len(inv.Manifest.Packages))
-	for _, p := range inv.Manifest.Packages {
-		names = append(names, p.Name)
-	}
-	var space *roamingSpace
-	if inv.Manifest.OverlayTotalKB > 0 || inv.Manifest.MemTotalKB > 0 {
-		space = &roamingSpace{FlashFreeKB: inv.Manifest.OverlayFreeKB, FlashTotalKB: inv.Manifest.OverlayTotalKB, TmpFreeKB: inv.Manifest.MemAvailableKB}
-	}
-	at := inv.CapturedAt
-	return classifyHostapd(names), &at, space
-}
-
-// readRoamingLive reads one access point's live configuration over verified SSH.
-func (a *app) readRoamingLive(ctx context.Context, id, name string) roamingLive {
-	l := roamingLive{ID: id, Name: name}
-	l.Pkg, l.InventoryAt, l.Space = a.roamingInventoryInfo(ctx, id)
+// readRoamingLive reads one access point's live configuration and, in the same verified SSH
+// session, its installed package list and free space. The package data decides whether 802.11v is
+// offered, so it must come from the device itself; a stored inventory can be older than a package
+// swap and would produce a wrong suggestion. The extra command is read-only.
+func (a *app) readRoamingLive(ctx context.Context, id, name string, withPackages bool) roamingLive {
+	l := roamingLive{ID: id, Name: name, Pkg: wifiPackageInfo{Variant: variantUnknown}}
 	cctx, cancel := context.WithTimeout(ctx, roamingReadTimeout)
 	defer cancel()
-	_, cfg, err := readDeviceUCIExport(cctx, a, id)
+	target, err := a.loadDeviceTarget(cctx, id)
+	if err != nil {
+		_, msg := settingsReadError(err)
+		l.ReadErr = "It could not be read: " + msg + "."
+		return l
+	}
+	session, err := openDeviceSession(cctx, target, changeStepTimeout)
+	if err != nil {
+		l.ReadErr = "It could not be read: could not open a verified SSH session to the device."
+		return l
+	}
+	defer session.Close()
+	cfg, err := exportDeviceConfig(session)
 	if err != nil {
 		_, msg := settingsReadError(err)
 		l.ReadErr = "It could not be read: " + msg + "."
 		return l
 	}
 	l.Cfg = cfg
+	if !withPackages {
+		return l
+	}
+	inv := session.run(firmwareInventoryOperation)
+	if inv.Status != "ok" {
+		if cctx.Err() != nil {
+			l.PkgReadErr = "The Wi-Fi package read ran out of time, so fast-roaming support cannot be confirmed."
+		} else {
+			l.PkgReadErr = "The Wi-Fi package could not be read from this access point, so fast-roaming support cannot be confirmed."
+		}
+		return l
+	}
+	pkg, space, msg := roamingPackageFromInventory(inv.Output)
+	l.Pkg, l.Space, l.PkgReadErr = pkg, space, msg
+	at := time.Now().UTC()
+	l.InventoryAt = &at
 	return l
+}
+
+// roamingPackageFromInventory turns a live firmware-inventory output into the package variant and
+// free-space numbers the roaming plan uses. A parse problem is returned as the user-facing reason
+// for a skipped entry, never as a package suggestion.
+func roamingPackageFromInventory(output string) (wifiPackageInfo, *roamingSpace, string) {
+	manifest, err := parseFirmwareInventory(output)
+	if err != nil {
+		return wifiPackageInfo{Variant: variantUnknown}, nil, "The Wi-Fi package list from this access point could not be understood, so fast-roaming support cannot be confirmed."
+	}
+	names := make([]string, 0, len(manifest.Packages))
+	for _, p := range manifest.Packages {
+		names = append(names, p.Name)
+	}
+	var space *roamingSpace
+	if manifest.OverlayTotalKB > 0 || manifest.MemTotalKB > 0 {
+		space = &roamingSpace{FlashFreeKB: manifest.OverlayFreeKB, FlashTotalKB: manifest.OverlayTotalKB, TmpFreeKB: manifest.MemAvailableKB}
+	}
+	return classifyHostapd(names), space, ""
 }
 
 // newRoamingRun stores a run row in a transient state (previewing or preparing) so the
@@ -250,7 +281,7 @@ func (a *app) failRoamingRun(runID int64, detail string) {
 
 // readRoamingLiveAll reads the given devices over verified SSH with bounded concurrency. The
 // caller's context carries the aggregate budget; each read also has its own timeout.
-func (a *app) readRoamingLiveAll(ctx context.Context, devices []roamingDevice) []roamingLive {
+func (a *app) readRoamingLiveAll(ctx context.Context, devices []roamingDevice, withPackages bool) []roamingLive {
 	out := make([]roamingLive, len(devices))
 	sem := make(chan struct{}, roamingReadConcurrency)
 	var wg sync.WaitGroup
@@ -261,7 +292,7 @@ func (a *app) readRoamingLiveAll(ctx context.Context, devices []roamingDevice) [
 			select {
 			case sem <- struct{}{}:
 				defer func() { <-sem }()
-				out[i] = a.readRoamingLive(ctx, d.ID, d.Name)
+				out[i] = a.readRoamingLive(ctx, d.ID, d.Name, withPackages)
 			case <-ctx.Done():
 				out[i] = roamingLive{ID: d.ID, Name: d.Name, ReadErr: "It could not be read: the time limit for reading access points ended."}
 			}
@@ -313,7 +344,7 @@ func (a *app) buildRoamingPreview(ctx context.Context, runID int64, key []byte, 
 		a.failRoamingRun(runID, msg)
 		return
 	}
-	live := a.readRoamingLiveAll(ctx, devices)
+	live := a.readRoamingLiveAll(ctx, devices, true)
 	if _, status, msg := a.completeRoamingPreview(ctx, key, userID, runID, ssid, live); status != 0 {
 		a.failRoamingRun(runID, msg)
 	}
@@ -726,7 +757,7 @@ func (a *app) prepareRoamingUndo(undoID int64, key []byte, userID string, source
 			devices = append(devices, roamingDevice{ID: e.DeviceID, Name: e.DeviceName})
 		}
 	}
-	live := a.readRoamingLiveAll(ctx, devices)
+	live := a.readRoamingLiveAll(ctx, devices, false)
 	for _, l := range live {
 		if l.ReadErr != "" {
 			cancel()

@@ -315,10 +315,6 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 		a.failSharedRun(runID, userID, "no enrolled devices to preview")
 		return
 	}
-	for i := range devices {
-		info, _, _ := a.roamingInventoryInfo(ctx, devices[i].ID)
-		devices[i].Variant = info.Variant
-	}
 	if deviceID != "" || len(deviceIDs) > 0 {
 		want := map[string]bool{}
 		if deviceID != "" {
@@ -343,7 +339,7 @@ func (a *app) buildSharedPreview(runID int64, key []byte, userID string, profile
 	for i, d := range devices {
 		rd[i] = roamingDevice{ID: d.ID, Name: d.Name}
 	}
-	live := a.readRoamingLiveAll(ctx, rd)
+	live := a.readRoamingLiveAll(ctx, rd, true)
 	if _, status, msg := a.completeSharedPreview(ctx, key, userID, runID, devices, profile, live); status != 0 {
 		a.failSharedRun(runID, userID, msg)
 	}
@@ -373,6 +369,7 @@ func (a *app) completeSharedPreview(ctx context.Context, key []byte, userID stri
 			run.Entries = append(run.Entries, roamingEntry{DeviceID: d.ID, DeviceName: d.Name, Variant: variantUnknown, Status: entryUnreadable, Reason: l.ReadErr, Sections: []roamingSectionPlan{}})
 			continue
 		}
+		d.Variant = l.Pkg.Variant // live, not the newest stored inventory
 		run.Entries = append(run.Entries, planSharedDeviceWithDomains(d, l.Cfg, profile, domains))
 	}
 	sortSharedEntries(run.Entries, roles)
@@ -655,7 +652,7 @@ func (a *app) prepareSharedUndo(undoID int64, key []byte, userID string, source 
 			devices = append(devices, roamingDevice{ID: e.DeviceID, Name: e.DeviceName})
 		}
 	}
-	live := a.readRoamingLiveAll(ctx, devices)
+	live := a.readRoamingLiveAll(ctx, devices, false)
 	for _, l := range live {
 		if l.ReadErr != "" {
 			cancel()
