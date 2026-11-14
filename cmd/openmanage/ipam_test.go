@@ -318,7 +318,7 @@ func TestBuildIPAMViewNotes(t *testing.T) {
 	}
 }
 
-func TestIPAMRoleFilterAndNoFullMAC(t *testing.T) {
+func TestIPAMRoleFilterAndFullMACAdminOnly(t *testing.T) {
 	const full = "aa:bb:cc:dd:ee:ff"
 	obs := ipamObservation{ObservedAt: time.Now(), Leases: []ipamLease{{MAC: full, IP: "192.168.1.30", Hostname: "secret-laptop"}}, Neigh: []ipamNeighbour{{MAC: full, IP: "192.168.1.30"}}}
 	cfg := mustCfg(t, "package dhcp\nconfig host\n\toption name 'res'\n\toption mac '"+strings.ToUpper(full)+"'\n\toption ip '192.168.1.30'\n")
@@ -333,8 +333,9 @@ func TestIPAMRoleFilterAndNoFullMAC(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := strings.ToLower(string(b))
-		if strings.Contains(s, full) || strings.Contains(s, "dd:ee:ff") {
-			t.Errorf("%s: full MAC present in JSON: %s", role, b)
+		// Full MACs go to administrators only (the reservation form shows them).
+		if strings.Contains(s, "dd:ee:ff") != (role == "admin") {
+			t.Errorf("%s: full MAC visibility wrong: %s", role, b)
 		}
 		hidden := !strings.Contains(s, "secret-laptop") && !strings.Contains(s, `"res"`)
 		if (role == "admin" || role == "operator") == hidden {

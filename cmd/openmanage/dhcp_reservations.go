@@ -55,9 +55,12 @@ type dhcpReservationRequest struct {
 	// FromIPPrefixes optionally narrows from_ip to the MACs that start with one of these
 	// three-byte prefixes (aa:bb:cc), so a guided conflict fix can pick the right device(s) when
 	// several MACs claim one address. All matching MACs are reserved together.
-	FromIPPrefixes          []string `json:"from_ip_prefixes"`
-	IP                      string   `json:"ip"`
-	AcknowledgeClientImpact bool     `json:"acknowledge_client_impact"`
+	FromIPPrefixes []string `json:"from_ip_prefixes"`
+	// AddMACs makes an edit keep the reservation's current MACs and add the ones resolved from
+	// from_ip: a device that came back with a new MAC (cable and Wi-Fi, or a private address).
+	AddMACs                 bool   `json:"add_macs"`
+	IP                      string `json:"ip"`
+	AcknowledgeClientImpact bool   `json:"acknowledge_client_impact"`
 	// Interface, PoolStart and PoolLimit are used only by op "pool": set the interface's DHCP
 	// pool to start/limit (offsets from the network address).
 	Interface string `json:"interface"`
@@ -155,6 +158,9 @@ func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationReque
 	}
 	if _, ok := strictIPv4(in.IP); !ok {
 		return in, "ip must be an IPv4 address"
+	}
+	if in.AddMACs && (in.Op != reservationOpEdit || in.FromIP == "") {
+		return in, "add_macs needs an edit with from_ip"
 	}
 	if len(in.MACs) > 0 && in.FromIP != "" {
 		return in, "give either macs or from_ip, not both"
@@ -439,6 +445,15 @@ func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipa
 			var perr *reservationPlanError
 			if macs, perr = resolveMACsFromIPPrefixed(req.FromIP, req.FromIPPrefixes, append([]*ipamObservation{obs}, others...)...); perr != nil {
 				return plan, perr
+			}
+			if req.AddMACs && plan.Old != nil {
+				set := map[string]bool{}
+				for _, m := range append(append([]string{}, plan.Old.MACs...), macs...) {
+					set[m] = true
+				}
+				if macs = sortedMACs(set); len(macs) > dhcpMaxMACs {
+					return plan, &reservationPlanError{Status: http.StatusConflict, Message: "a reservation can hold at most 4 MAC addresses"}
+				}
 			}
 		}
 		ip, _ := strictIPv4(req.IP)

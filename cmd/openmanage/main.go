@@ -324,6 +324,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/settings/best-practice/undo", a.practiceUndoPreview)
 	handle("GET /api/wifi/advisor", a.wifiAdvisor)
 	handle("GET /api/wifi/coverage", a.wifiCoverage)
+	handle("GET /api/wifi/score", a.wifiScore)
 	handle("GET /api/wifi/advisor/radio-plan", a.wifiAdvisorRadioPlan)
 	handle("POST /api/wifi/optimize/preview", a.previewWifiOptimize)
 	handle("GET /api/wifi/optimize", a.listWifiOptimize)
