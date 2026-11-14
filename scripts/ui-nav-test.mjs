@@ -279,6 +279,7 @@ try {
   assert.ok(sx === 0 && sy === 0, `plan image should snap back to the corner on load, got ${sx},${sy}`);
   await page.getByRole("button", { name: "Crop" }).click();
   const [tl, br] = await page.locator("rect.fp-handle.img").all();
+  await br.scrollIntoViewIfNeeded(); // the 30 ft picture is taller than the viewport, so its bottom handle can start off-screen
   const a = await tl.boundingBox(), z = await br.boundingBox();
   await page.mouse.move(z.x + z.width / 2, z.y + z.height / 2);
   await page.mouse.down();
