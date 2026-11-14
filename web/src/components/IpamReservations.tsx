@@ -1,6 +1,6 @@
 import { shortTime } from "./ui";
 import { useState } from "react";
-import { Button, Checkbox, Field, Select, TextInput } from "./ui";
+import { Button, Callout, Checkbox, Field, Select, TextInput } from "./ui";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
 
@@ -60,16 +60,16 @@ export default function IpamReservations({draft,routers,suggested,onChange,onClo
   </div>}
   {draft.op==="remove"&&<p>Remove the reservation for <code>{draft.targetIP}</code>.</p>}
   <div className="tools"><Button variant="secondary" onClick={()=>void preview(false)} disabled={busy||(draft.op!=="remove"&&!draft.ip.trim())}>{busy&&!record?"Checking…":"Preview"}</Button></div>
-  {error&&<div className="error">{error}</div>}
-  {dupName&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>Name already used</b><div>{dupName}.</div>
-   <Checkbox checked={dupAck} onChange={v=>{setDupAck(v);if(v)void preview(ack,true)}} disabled={busy} label="Use this name anyway."/></div>}
-  {impact.length>0&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label={ackText+"."}/></div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {dupName&&<Callout tone="warn" className="ipam-gap-3" title="Name already used"><div>{dupName}.</div>
+   <Checkbox checked={dupAck} onChange={v=>{setDupAck(v);if(v)void preview(ack,true)}} disabled={busy} label="Use this name anyway."/></Callout>}
+  {impact.length>0&&<Callout tone="warn" className="ipam-gap-3" title="This can move a connected device"><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
+   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label={ackText+"."}/></Callout>}
   {record&&<div className="ipam-diff">
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After" v={record.new}/></div>
-   {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}
-   <div className="tools" style={{marginTop:12}}><Button variant="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</Button><span className="muted">Preview expires {shortTime(record.expires_at)}.</span></div>
+   {record.warnings.map(w=><Callout tone="warn" className="ipam-gap-2" key={w}>{w}</Callout>)}
+   <div className="tools ipam-gap-3"><Button variant="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</Button><span className="muted">Preview expires {shortTime(record.expires_at)}.</span></div>
   </div>}
-  {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Applied":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
+  {result&&<Callout tone={result.status==="applied"?"ok":"error"}><b>{result.status==="applied"?"Applied":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</Callout>}
  </div>;
 }

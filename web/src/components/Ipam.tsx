@@ -1,5 +1,5 @@
-import { Button, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo, shortTime } from "./ui";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Button, Callout, DataTable, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo, shortTime } from "./ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
@@ -8,6 +8,7 @@ import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamPoolSuggest from "./IpamPoolSuggest";
 import DhcpCheck from "./DhcpCheck";
+import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
 const sourceLabel:Record<string,string>={lease:"DHCP lease",reservation:"Reservation",neighbour:"Neighbour table",managed_device:"Managed device",note:"Note only"};
@@ -66,7 +67,7 @@ export default function Ipam({role}:{role:Role}){
   catch(e){setFreeError(e instanceof Error?e.message:"Could not suggest an address")}
   finally{setFreeBusy(false)}
  }
- const conflictRow=(c:IpamConflict,i:number)=><div className={"ipam-conflict "+(c.severity==="problem"?"error":c.severity==="warning"?"warning":"notice")} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</div>;
+ const conflictRow=(c:IpamConflict,i:number)=><Callout className="ipam-conflict" tone={c.severity==="problem"?"error":c.severity==="warning"?"warn":"info"} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</Callout>;
  const reservable=(a:IpamAddress)=>isAdmin&&routers.length>0&&!a.reservation_device_id&&(a.sources.includes("lease")||a.sources.includes("neighbour"));
  const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
@@ -76,7 +77,7 @@ export default function Ipam({role}:{role:Role}){
   <Field label="Label"><TextInput placeholder="Up to 60 characters" maxLength={60} value={noteEdit.label} disabled={noteBusy} onChange={v=>setNoteEdit({...noteEdit,label:v})}/></Field>
   <Field label="Note"><textarea className="ui-input ui-textarea" aria-label="Note" placeholder="Up to 500 characters" maxLength={500} rows={3} value={noteEdit.note} disabled={noteBusy} onChange={e=>setNoteEdit({...noteEdit,note:e.target.value})}/></Field>
   <div className="muted">Kept in OpenManage only. Nothing is written to a device. Clear both to remove.</div>
-  {noteError&&<div className="error">{noteError}</div>}
+  {noteError&&<Callout tone="error">{noteError}</Callout>}
   <div><Button onClick={()=>void saveNote()} disabled={noteBusy||(noteEdit.isNew&&!noteEdit.ip)}>Save note</Button> <Button variant="secondary" onClick={()=>setNoteEdit(null)} disabled={noteBusy}>Cancel</Button></div>
  </div>;
 
@@ -92,61 +93,61 @@ export default function Ipam({role}:{role:Role}){
  const untagged=(plan?.suggestions??[]).filter(s=>!roleOf(s.ip));
  const hostOf=(ip:string)=>view?.addresses.find(a=>a.ip===ip)?.hostname??"";
  return <div className="ipam">
-  <div style={{marginBottom:20}}><Tabs items={shown} value={tab} onChange={changeTab} label="Address sections"/></div>
-  {error&&<div className="error">{error}</div>}
-  {tagError&&<div className="error">{tagError}</div>}
+  <div className="ipam-tabs"><Tabs items={shown} value={tab} onChange={changeTab} label="Address sections"/></div>
+  {error&&<Callout tone="error">{error}</Callout>}
+  {tagError&&<Callout tone="error">{tagError}</Callout>}
 
   {tab==="overview"&&<>
-   <div className="section-head" style={{marginTop:16}}><div><h2>Networks</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14}}>
-    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;const kv=(k:string,v:React.ReactNode)=><div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"6px 0",borderTop:"1px solid var(--line)"}}><span className="muted">{k}</span><span style={{textAlign:"right"}}>{v}</span></div>;return <div className="table-card" style={{padding:18}} key={s.device_id+s.interface+s.cidr}>
-     <div style={{fontSize:18,fontWeight:700}}>{s.cidr}</div>
-     <div className="muted" style={{marginBottom:12}}>{s.device_name} · {s.interface}</div>
+   <div className="section-head ipam-gap-4"><div><h2>Networks</h2><p>From each DHCP host's latest saved snapshot.</p></div></div>
+   <div className="ipam-subnets">
+    {view?.subnets.map(s=>{const n=used(s.cidr),sz=size(s.cidr),pct=sz?Math.min(100,Math.round(n*100/sz)):0;const kv=(k:string,v:React.ReactNode)=><div className="ipam-kv"><span className="muted">{k}</span><span>{v}</span></div>;return <div className="table-card ipam-subnet" key={s.device_id+s.interface+s.cidr}>
+     <div className="ipam-subnet-cidr">{s.cidr}</div>
+     <div className="muted ipam-subnet-sub">{s.device_name} · {s.interface}</div>
      {kv("Router",<code>{s.router_address}</code>)}
      {kv("DHCP pool",s.pool_start?<code>{s.pool_start} – {s.pool_end}</code>:<span className="muted">none</span>)}
-     <div role="img" aria-label={`${n} of ${sz} addresses in use`} style={{height:10,borderRadius:5,background:"var(--line)",margin:"14px 0 6px",overflow:"hidden"}}><div style={{width:Math.max(pct,n?3:0)+"%",height:"100%",borderRadius:5,background:"var(--primary)"}}/></div>
-     <div style={{display:"flex",justifyContent:"space-between"}}><span><strong>{n}</strong> <span className="muted">in use</span></span><span><strong>{Math.max(0,sz-n)}</strong> <span className="muted">free</span></span></div></div>})}
+     <progress className="ipam-bar" max={100} value={Math.max(pct,n?3:0)} aria-label={`${n} of ${sz} addresses in use`}/>
+     <div className="ipam-bar-text"><span><strong>{n}</strong> <span className="muted">in use</span></span><span><strong>{Math.max(0,sz-n)}</strong> <span className="muted">free</span></span></div></div>})}
     {view&&view.subnets.length===0&&!loading&&<div className="muted">No subnets found yet.</div>}
    </div>
-   <div className="section-head" style={{marginTop:24}}><div><h2>Needs attention{attention>0&&<span className="ipam-source" style={{marginLeft:8}}>{attention}</span>}</h2><p>Checked from the saved snapshot and recent client polls. Nothing is changed automatically.</p></div></div>
-   {view?.notes.map(n=><div className="notice" key={n}>{n}</div>)}
-   <div className="ipam-conflicts" style={{display:"grid",gap:10,margin:"8px 0 16px"}}>
+   <div className="section-head ipam-gap-6"><div><h2>Needs attention{attention>0&&<span className="ipam-source ipam-count">{attention}</span>}</h2><p>Checked from the saved snapshot and recent client polls. Nothing is changed automatically.</p></div></div>
+   {view?.notes.map(n=><Callout tone="info" key={n}>{n}</Callout>)}
+   <div className="ipam-conflicts">
     {view?.conflicts.filter(c=>c.severity!=="note").map((c,i)=>conflictRow(c,i))}
     {view&&view.conflicts.some(c=>c.severity==="note")&&<details><summary className="muted">{view.conflicts.filter(c=>c.severity==="note").length} notes (nothing to fix)</summary>{view.conflicts.filter(c=>c.severity==="note").map((c,i)=>conflictRow(c,i))}</details>}
    </div>
    <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={()=>void load()}/>
    {isAdmin&&routers.length>0&&<DhcpCheck routers={routers} onDone={()=>void load()}/>}
-   {view&&!loading&&attention===0&&<div className="notice">All good. No conflicts found.</div>}
+   {view&&!loading&&attention===0&&<Callout tone="ok">All good. No conflicts found.</Callout>}
   </>}
 
   {tab==="addresses"&&<>
    <div className="section-head"><div><h2>Addresses</h2><p>Each address and which sources know about it. MACs are partly hidden.</p></div>
     <div className="tools"><SearchInput label="Filter addresses" value={query} onChange={setQuery}/><RefreshButton onRefresh={()=>load()} /></div></div>
    {subnetCIDRs.length>1&&<div className="ipam-subnet-filter"><Segmented label="Subnet" value={subnetFilter} onChange={setSubnetFilter} options={[{value:"",label:"All"},...subnetCIDRs.map(c=>({value:c,label:c}))]}/></div>}
-   {isAdmin&&<div style={{margin:"12px 0"}}>{noteEdit?.isNew?noteEditor:<Button variant="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</Button>}</div>}
-   <div className="table-card table-scroll"><table><thead><tr><th>ADDRESS</th><th>NAME</th><th>STATUS</th><th>LAST SEEN</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
-    {filtered.map(a=><Fragment key={a.ip}><tr>
-     <td><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button></td>
-     <td>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted" style={{whiteSpace:"pre-wrap"}}>{a.note}</div>}</td>
-     <td><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span></td>
-     <td title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</td>
-     {isAdmin&&<td onClick={e=>e.stopPropagation()}><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
+   {isAdmin&&<div className="ipam-gap-3">{noteEdit?.isNew?noteEditor:<Button variant="secondary" disabled={noteBusy} onClick={()=>{setNoteError("");setNoteEdit({ip:"",label:"",note:"",isNew:true})}}>Add note to an address</Button>}</div>}
+   <DataTable<IpamAddress> rowKey={a=>a.ip} rows={filtered} empty={loading?"Loading…":view?.addresses.length?"No addresses match the filter.":"No addresses known yet."}
+    columns={[
+     {key:"ip",label:"Address",render:a=><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button>},
+     {key:"name",label:"Name",render:a=><>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted ipam-note">{a.note}</div>}</>},
+     {key:"status",label:"Status",render:a=><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span>},
+     {key:"seen",label:"Last seen",render:a=><span title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</span>},
+     ...(isAdmin?[{key:"actions",label:"",render:(a:IpamAddress)=><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
       {label:a.label||a.note?"Edit note":"Add note",disabled:noteBusy,onSelect:()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}},
       ...(reservable(a)?[{label:"Reserve this address",onSelect:()=>reserve({op:"add",deviceId:routerFor(a),fromIP:a.ip,ip:a.ip,name:a.hostname,macs:""})}]:[]),
       ...(a.reservation_device_id?[{label:"Edit reservation",onSelect:()=>reserve({op:"edit",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:a.hostname,macs:""})},{label:"Remove reservation",onSelect:()=>reserve({op:"remove",deviceId:a.reservation_device_id!,targetIP:a.ip,ip:a.ip,name:"",macs:""})}]:[]),
       ...(!roleOf(a.ip)&&suggestionByIP[a.ip]?[{label:"Use "+suggestionByIP[a.ip],onSelect:()=>void setRole(a,suggestionByIP[a.ip])}]:[]),
-     ]} footer={(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<Select ariaLabel={"Role for "+a.ip} value={roleOf(a.ip)} onChange={v=>void setRole(a,v)} options={[{value:"",label:"No role"},...roleNames(routerFor(a)).map(n=>({value:n,label:n}))]}/>:undefined}/></td>}</tr>
+     ]} footer={(reservable(a)||roleOf(a.ip)!=="")&&(roleNames(routerFor(a)).length>0||roleOf(a.ip)!=="")?<Select ariaLabel={"Role for "+a.ip} value={roleOf(a.ip)} onChange={v=>void setRole(a,v)} options={[{value:"",label:"No role"},...roleNames(routerFor(a)).map(n=>({value:n,label:n}))]}/>:undefined}/>}]:[]),
+    ]}
+    rowExtra={a=><>
      {openRow===a.ip&&<tr><td colSpan={isAdmin?5:4} className="muted">
-      <div>MAC: {(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><code key={i} style={{marginRight:6}}>{h}</code>)}{!(a.mac_hints?.length||a.mac_hint)&&"–"}</div>
+      <div>MAC: {(a.mac_hints??(a.mac_hint?[a.mac_hint]:[])).map((h,i)=><code className="ipam-mac" key={i}>{h}</code>)}{!(a.mac_hints?.length||a.mac_hint)&&"–"}</div>
       <div>Sources: {a.sources.map(s=><span className="ipam-source" key={s}>{sourceLabel[s]??s}</span>)}</div>
       <div>Seen on: {a.seen_on.join(", ")||"–"} · Subnet: {a.subnet?<code>{a.subnet}</code>:"–"}{a.in_pool?" · In DHCP pool":""}{roleOf(a.ip)?` · Role: ${roleOf(a.ip)}`:""}</div></td></tr>}
-     {noteEdit&&!noteEdit.isNew&&noteEdit.ip===a.ip&&<tr><td colSpan={isAdmin?5:4}>{noteEditor}</td></tr>}</Fragment>)}
-    {view&&filtered.length===0&&!loading&&<tr><td colSpan={isAdmin?5:4} className="muted">{view.addresses.length?"No addresses match the filter.":"No addresses known yet."}</td></tr>}
-   </tbody></table></div>
+     {noteEdit&&!noteEdit.isNew&&noteEdit.ip===a.ip&&<tr><td colSpan={isAdmin?5:4}>{noteEditor}</td></tr>}</>}/>
   </>}
 
   {tab==="reservations"&&<>
-   {isAdmin&&routers.length>0&&<div ref={formRef} style={{margin:"12px 0"}}>{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<button className="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</button>}</div>}
+   {isAdmin&&routers.length>0&&<div ref={formRef} className="ipam-gap-3">{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<Button variant="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</Button>}</div>}
    <details open={!!free||undefined}><summary><strong>Find a free address for me</strong></summary>
     <p className="muted">Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p>
     <div className="ui-controls-row">
@@ -155,8 +156,8 @@ export default function Ipam({role}:{role:Role}){
      <Field label="To address" help="Optional."><TextInput placeholder="To" value={freeTo} onChange={setFreeTo}/></Field>
      <Button variant="secondary" onClick={()=>void suggest()} disabled={freeBusy||subnetCIDRs.length===0}>Suggest</Button>
     </div>
-    {freeError&&<div className="error">{freeError}</div>}
-    {free&&(free.ip?<div className="notice">Suggested address: <code>{free.ip}</code>. {isAdmin&&routers.length>0&&(draft?"It is filled into the form above.":<button className="secondary" onClick={()=>reserve({op:"add",deviceId:routers[0].device_id,ip:free.ip!,name:"",macs:""})}>Use it</button>)}</div>:<div className="notice">{free.reason||"No free address found."}</div>)}
+    {freeError&&<Callout tone="error">{freeError}</Callout>}
+    {free&&(free.ip?<Callout tone="info">Suggested address: <code>{free.ip}</code>. {isAdmin&&routers.length>0&&(draft?"It is filled into the form above.":<Button size="sm" variant="secondary" onClick={()=>reserve({op:"add",deviceId:routers[0].device_id,ip:free.ip!,name:"",macs:""})}>Use it</Button>)}</Callout>:<Callout tone="info">{free.reason||"No free address found."}</Callout>)}
    </details>
    {isAdmin&&routers.length>0&&<IpamReservationHistory routers={routers} reloadKey={view} onDone={()=>void load()}/>}
   </>}
@@ -164,14 +165,16 @@ export default function Ipam({role}:{role:Role}){
   {tab==="plan"&&isAdmin&&<>
    <IpamPlanPanel plan={plan} routers={routers} addresses={view?.addresses??[]} isAdmin={isAdmin} onDraft={reserve} onChanged={()=>void load()}/>
    {untagged.length>0&&<>
-    <div className="section-head" style={{marginTop:16}}><div><h3>Devices without a role</h3><p>Guessed from the device name. Nothing changes until you click.</p></div></div>
-    <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ADDRESS</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-     {untagged.map(s=>{const a=view?.addresses.find(x=>x.ip===s.ip);return <tr key={s.ip}><td>{hostOf(s.ip)||<span className="muted">no name</span>}</td><td><code>{s.ip}</code></td><td>{a&&<button className="secondary" onClick={()=>void setRole(a,s.role)}>Use {s.role}</button>}</td></tr>})}
-    </tbody></table></div></>}
+    <div className="section-head ipam-gap-4"><div><h3>Devices without a role</h3><p>Guessed from the device name. Nothing changes until you click.</p></div></div>
+    <DataTable<typeof untagged[number]> rowKey={s=>s.ip} rows={untagged} columns={[
+     {key:"device",label:"Device",render:s=>hostOf(s.ip)||<span className="muted">no name</span>},
+     {key:"ip",label:"Address",render:s=><code>{s.ip}</code>},
+     {key:"actions",label:"",render:s=>{const a=view?.addresses.find(x=>x.ip===s.ip);return a?<Button variant="secondary" onClick={()=>void setRole(a,s.role)}>Use {s.role}</Button>:null}},
+    ]}/></>}
   </>}
 
   {tab==="auto"&&isAdmin&&<>
-   <div className="notice">All automatic helpers are off until you turn them on.</div>
+   <Callout tone="info">All automatic helpers are off until you turn them on.</Callout>
    <PlanAutoRules routers={routers} hostname={hostOf} onDraft={reserve} onChanged={()=>void load()}/>
    <IpamAutoRules role={role} onChanged={()=>void load()}/>
   </>}

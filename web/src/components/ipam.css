@@ -1,0 +1,27 @@
+/* Address pages (Ipam*.tsx). Spacing and colours come from theme tokens. */
+.ipam-tabs{margin-bottom:var(--space-5)}
+.ipam-gap-1{margin:6px 0}
+.ipam-gap-2{margin:var(--space-2) 0}
+.ipam-gap-3{margin:var(--space-3) 0}
+.ipam-gap-4{margin-top:var(--space-4)}
+.ipam-gap-6{margin-top:var(--space-6)}
+.ipam-head-tight{margin-bottom:var(--space-2)}
+.ipam-count{margin-left:var(--space-2)}
+.ipam-subnets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:var(--space-3)}
+.ipam-subnet{padding:var(--space-4)}
+.ipam-subnet-cidr{font-size:var(--fs-h2);font-weight:700}
+.ipam-subnet-sub{margin-bottom:var(--space-3)}
+.ipam-kv{display:flex;justify-content:space-between;gap:var(--space-3);padding:6px 0;border-top:1px solid var(--line)}
+.ipam-kv>span:last-child{text-align:right}
+.ipam-bar{display:block;width:100%;height:10px;margin:var(--space-3) 0 6px;border:0;border-radius:5px;overflow:hidden;appearance:none;background:var(--line)}
+.ipam-bar::-webkit-progress-bar{background:var(--line)}
+.ipam-bar::-webkit-progress-value{background:var(--primary);border-radius:5px}
+.ipam-bar::-moz-progress-bar{background:var(--primary);border-radius:5px}
+.ipam-bar-text{display:flex;justify-content:space-between}
+.ipam-conflicts{display:grid;gap:var(--space-2);margin:var(--space-2) 0 var(--space-4)}
+.ipam-note{white-space:pre-wrap}
+.ipam-mac{margin-right:6px}
+.ipam-auto-rule{padding:var(--space-4);margin-bottom:var(--space-3)}
+.ipam-rule-title{font-size:var(--fs-h4)}
+.ipam-auto h3,.ipam-plan h3,.ipam-plan-auto h3{margin:0}
+.ipam-pool-card{display:block;margin:var(--space-2) 0}

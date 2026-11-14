@@ -167,10 +167,13 @@
 .ui-disclosure-body{padding:0 14px 14px;color:var(--text-2);font-size:var(--fs-small)}
 
 .ui-callout{display:flex;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:var(--fs-small);line-height:1.5}
-.ui-callout b{display:block;margin-bottom:2px}
+.ui-callout-title{display:block;margin-bottom:2px}
 .ui-callout-icon{flex:none}
 .ui-callout-info{border-color:var(--info-soft);background:var(--info-soft);color:var(--info-ink)}
 .ui-callout-warn{border-color:var(--warn-soft);background:var(--warn-soft);color:var(--warn-ink)}
+.ui-callout-error{border-color:var(--bad-soft);background:var(--bad-soft);color:var(--bad-ink)}
+.ui-callout-ok{border-color:var(--ok-soft);background:var(--ok-soft);color:var(--ok-ink)}
+.ui-callout ul{margin:4px 0;padding-left:18px}
 
 .ui-empty{display:grid;justify-items:center;gap:10px;padding:30px 16px;text-align:center;color:var(--muted);font-size:var(--fs-small)}
 .ui-empty p{margin:0;max-width:420px}

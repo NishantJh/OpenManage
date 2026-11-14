@@ -1,7 +1,7 @@
-import { Button, Checkbox, Field, Select, TextInput, timeAgo, fullTime, useConfirm } from "./ui";
+import { Button, Callout, Checkbox, DataTable, Field, Select, TextInput, timeAgo, fullTime, useConfirm } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
-import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
+import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanProposal, IpamPlanRole, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
 import type { ReservationDraft } from "./IpamReservations";
 
 // Address plan, Ask mode: ranges by role, and proposed reservations for tagged devices.
@@ -31,12 +31,15 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
  const roles=plan?.roles??[],proposals=plan?.proposals??[];
  const hostname=(ip:string)=>addresses.find(a=>a.ip===ip)?.hostname??"";
  return <div className="ipam-plan">
-  <div className="section-head" style={{marginTop:24}}><div><h2>Address plan</h2><p>Name a range for each kind of device, then tag devices in the address list. OpenManage proposes an address in the range. Nothing changes until you review and apply each one.</p></div></div>
-  {error&&<div className="error">{error}</div>}
-  <div className="table-card table-scroll"><table><thead><tr><th>ROLE</th><th>ROUTER</th><th>RANGE</th><th>TAGGED NOW</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
-   {roles.map(r=><tr key={r.device_id+r.name}><td>{r.name}</td><td>{r.device_name}</td><td><code>{r.start} – {r.end}</code></td><td>{r.clients}</td>{isAdmin&&<td><Button size="sm" variant="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove role?",body:"Remove "+r.name+" on "+r.device_name+" ("+r.start+" – "+r.end+")? The range is deleted; tagged devices keep their tags.",confirmLabel:"Remove role",danger:true}))void remove(r.device_id,r.name)}}>Remove role</Button></td>}</tr>)}
-   {roles.length===0&&<tr><td colSpan={isAdmin?5:4} className="muted">No roles yet.</td></tr>}
-  </tbody></table></div>
+  <div className="section-head ipam-gap-6"><div><h2>Address plan</h2><p>Name a range for each kind of device, then tag devices in the address list. OpenManage proposes an address in the range. Nothing changes until you review and apply each one.</p></div></div>
+  {error&&<Callout tone="error">{error}</Callout>}
+  <DataTable<IpamPlanRole> rowKey={r=>r.device_id+r.name} rows={roles} empty="No roles yet." columns={[
+   {key:"name",label:"Role",render:r=>r.name},
+   {key:"router",label:"Router",render:r=>r.device_name},
+   {key:"range",label:"Range",render:r=><code>{r.start} – {r.end}</code>},
+   {key:"clients",label:"Tagged now",render:r=>r.clients},
+   ...(isAdmin?[{key:"actions",label:"",render:(r:IpamPlanRole)=><Button size="sm" variant="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove role?",body:"Remove "+r.name+" on "+r.device_name+" ("+r.start+" – "+r.end+")? The range is deleted; tagged devices keep their tags.",confirmLabel:"Remove role",danger:true}))void remove(r.device_id,r.name)}}>Remove role</Button>}]:[]),
+  ]}/>
   {isAdmin&&routers.length>0&&<div className="ui-controls-row">
    {routers.length>1&&<Select label="Router" value={device} onChange={setDev} options={routers.map(r=>({value:r.device_id,label:r.name}))}/>}
    <Field label="Role name"><TextInput placeholder="Role (servers)" maxLength={24} value={name} onChange={setName}/></Field>
@@ -45,13 +48,14 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
    <Button variant="secondary" disabled={busy||!name.trim()||!start.trim()||!end.trim()} onClick={()=>void save()}>Save role</Button>
   </div>}
   <p className="field-help">A range must sit outside the DHCP pool and may not overlap another role.</p>
-  {proposals.length>0&&<><div className="section-head" style={{marginTop:16}}><div><h3>Proposed reservations</h3><p>For tagged devices that have no reservation. A device already inside its range keeps its address.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ROLE</th><th>NOW</th><th>PROPOSED</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
-    {proposals.map(p=><tr key={p.device_id+p.current_ip}>
-     <td>{hostname(p.current_ip)||<span className="muted">no name</span>} <code>{p.mac_hint}</code></td><td>{p.role}</td><td><code>{p.current_ip}</code></td>
-     <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
-     {isAdmin&&<td>{p.ip&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</Button>}</td>}</tr>)}
-   </tbody></table></div></>}
+  {proposals.length>0&&<><div className="section-head ipam-gap-4"><div><h3>Proposed reservations</h3><p>For tagged devices that have no reservation. A device already inside its range keeps its address.</p></div></div>
+   <DataTable<IpamPlanProposal> rowKey={p=>p.device_id+p.current_ip} rows={proposals} columns={[
+    {key:"device",label:"Device",render:p=><>{hostname(p.current_ip)||<span className="muted">no name</span>} <code>{p.mac_hint}</code></>},
+    {key:"role",label:"Role",render:p=>p.role},
+    {key:"now",label:"Now",render:p=><code>{p.current_ip}</code>},
+    {key:"proposed",label:"Proposed",render:p=>p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>},
+    ...(isAdmin?[{key:"actions",label:"",render:(p:IpamPlanProposal)=>p.ip?<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip!,name:hostname(p.current_ip),macs:""})}>Review reservation</Button>:null}]:[]),
+   ]}/></>}
  {dialog}
  </div>;
 }
@@ -67,18 +71,18 @@ function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRul
   catch(e){setError(e instanceof Error?e.message:"Could not save automatic reservations")}
   finally{setBusy(false)}
  }
- return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
-  <div className="section-head" style={{marginBottom:8}}><div><h3 style={{margin:0}}>{rule.name}</h3><p>{rule.enabled?"Automatic reservations are ON":"Automatic reservations are off"}</p></div></div>
+ return <div className="ipam-auto-rule table-card">
+  <div className="section-head ipam-head-tight"><div><h3>{rule.name}</h3><p>{rule.enabled?"Automatic reservations are ON":"Automatic reservations are off"}</p></div></div>
   <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Reserve a tagged device's current address automatically on this router"/>
-  <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
+  <Callout tone="warn" className="ipam-gap-2">
    Off by default. Only a tagged device already using an address inside its role range is reserved, so no connected device is moved. A device outside its range still waits for Review. Each change uses the normal 60 second rollback, is logged, and can be undone in the reservation history. At most one change per router per check and {dailyCap} per day, shared with the automatic conflict rule.
-  </div>
+  </Callout>
   <div className="ui-controls-row">
    <Select label="Notify through" value={dest} onChange={setDest} disabled={busy} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
    <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save setting"}</Button>
   </div>
-  {error&&<div className="error">{error}</div>}
-  {saved&&<div className="notice">Saved.</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {saved&&<Callout tone="ok">Saved.</Callout>}
  </div>;
 }
 
@@ -101,15 +105,21 @@ export function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:Ipam
   try{const r=await apiFetch(`/api/ipam/plan/auto-changes/${id}`,"DELETE");if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"Could not clear the change");changed()}
   catch(e){setError(e instanceof Error?e.message:"Could not clear the change")}
  }
- return <div className="ipam-plan-auto" style={{marginTop:16}}>
+ return <div className="ipam-plan-auto ipam-gap-4">
   <div className="section-head"><div><h2>Automatic reservations</h2><p>Optional and off by default. Reserves a tagged device's current address when it is already inside its role range. Nothing that would move a device is ever done automatically.</p></div></div>
-  {error&&<div className="error">{error}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
   {data&&data.rules.map(r=><AutoRuleCard key={r.device_id} rule={r} destinations={dests} dailyCap={data.daily_cap} onSaved={changed}/>)}
   {data&&data.changes.length>0&&<>
-   <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</Button>} {(c.status==="failed"||c.status==="rolled_back")&&<Button size="sm" variant="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</Button>}</td></tr>)}
-   </tbody></table></div></>}
+   <div className="section-head ipam-gap-3"><div><h3>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
+   <DataTable<IpamPlanAutoChange> rowKey={c=>c.id} rows={data.changes} columns={[
+    {key:"router",label:"Router",render:c=>c.device_name},
+    {key:"ip",label:"Address",render:c=><code>{c.ip}</code>},
+    {key:"mac",label:"Device",render:c=><code>{c.mac_hint}</code>},
+    {key:"role",label:"Role",render:c=>c.role},
+    {key:"status",label:"Status",render:c=><><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></>},
+    {key:"when",label:"When",render:c=><span title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</span>},
+    {key:"actions",label:"",render:c=><>{c.status==="applied"&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</Button>} {(c.status==="failed"||c.status==="rolled_back")&&<Button size="sm" variant="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</Button>}</>},
+   ]}/></>}
  {dialog}
  </div>;
 }
