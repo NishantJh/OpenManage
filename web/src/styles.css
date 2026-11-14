@@ -658,3 +658,23 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
  .fp-sheet-body{display:none;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
  .fp-sheet.open .fp-sheet-body{display:block}
 }
+/* S16a: room focus and the room detail card. Durations/easings are the shared motion tokens. */
+.fp-room-g{transition:opacity var(--dur-std) var(--ease-out)}
+.fp-room-g.dim{opacity:.35}
+.fp-room-g.zoom .fp-room{stroke-width:2px}
+.fp-room-g.zoom .fp-room-name{font-weight:700}
+.fp-room:focus-visible{outline:none;stroke:var(--primary);stroke-width:2.5px}
+.fp-room-name.click{pointer-events:auto;cursor:pointer}
+.fp-room-name.click:hover{text-decoration:underline}
+.fp-stage .fp-crumb{position:absolute;top:10px;left:10px;z-index:3;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-card)}
+.fp-room-detail{display:grid;gap:14px;align-content:start;padding:16px;animation:fp-detail-in var(--dur-std) var(--ease-out)}
+@keyframes fp-detail-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.fp-room-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.fp-room-detail-head h3{margin:2px 0;font-size:16px}
+.fp-room-detail-head small{color:var(--muted)}
+.fp-detail-block{display:grid;gap:6px}
+.fp-detail-block>b{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fp-detail-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.fp-detail-list li{display:flex;align-items:center;gap:8px;font-size:12px}
+.fp-detail-empty{margin:0;color:var(--muted);font-size:12px}
+@media(prefers-reduced-motion:reduce){.fp-room-g,.fp-room-detail{transition:none;animation:none}}

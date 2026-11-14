@@ -29,6 +29,11 @@
   --fs-small: 13px;
   --fs-label: 12px;
   --ease: 150ms ease;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --dur-micro: 150ms;
+  --dur-std: 300ms;
+  --dur-camera: 600ms;
   --font-ui: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-head: var(--font);
   --font: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -442,6 +447,11 @@
   --fs-small: 13px;
   --fs-label: 12px;
   --ease: 150ms ease;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --dur-micro: 150ms;
+  --dur-std: 300ms;
+  --dur-camera: 600ms;
   --font-ui: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-head: var(--font);
   --font: "Plus Jakarta Sans", system-ui, sans-serif;
