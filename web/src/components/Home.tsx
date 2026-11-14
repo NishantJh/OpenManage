@@ -8,6 +8,7 @@ import { bytesText, wanHours } from "./Usage";
 import { ActivityFeed, Button, Card, DataTable, EmptyState, KpiTile, PageHeader, StatusPill, WidgetBoundary, timeAgo } from "./ui";
 import AttentionCard from "./attention/AttentionCard";
 import { useAttention } from "./attention/useAttention";
+import RunbooksCard from "./runbooks/RunbooksCard";
 
 const statusText:Record<Device["status"],string>={online:"Online",offline:"Offline",degraded:"Degraded",unknown:"Not checked yet"};
 const statusTone:Record<Device["status"],"ok"|"bad"|"warn"|"mute">={online:"ok",offline:"bad",degraded:"warn",unknown:"mute"};
@@ -78,6 +79,10 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
     <AttentionCard state={attention.state} role={role} devices={devices} onReload={() => void attention.reload()} onDismiss={attention.dismiss} onRestore={attention.restore} onReviewChanges={onReviewChanges} />
    </WidgetBoundary>
   </div>
+
+  {role === "admin" && <WidgetBoundary name="Something's wrong">
+   <RunbooksCard/>
+  </WidgetBoundary>}
 
   <div className="ui-home-split">
    <Card icon={<Router size={16}/>} tone="indigo" title="Your devices" subtitle="Click a device to manage it" action={<a href="/devices" className="ui-card-link" onClick={go("/devices")}>All devices <ArrowUpRight size={14}/></a>}>
