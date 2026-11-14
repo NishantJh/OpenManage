@@ -11,9 +11,13 @@ import (
 // sign-in; without the cache each would run the same queries.
 const networkStateTTL = 10 * time.Second
 
-// networkStateBuildTimeout is generous: the snapshot runs two queries over the canonical tables,
-// not any device I/O.
-const networkStateBuildTimeout = 20 * time.Second
+// networkStateBuildTimeout stays well under the 30 second server write timeout, even when a
+// caller waits behind the build that is already running.
+const networkStateBuildTimeout = 10 * time.Second
+
+// networkStateRetryDelay makes a failed build fail fast for a moment, instead of letting every
+// queued request start its own attempt against a database that is already struggling.
+const networkStateRetryDelay = 2 * time.Second
 
 // networkState is the canonical snapshot pages read instead of fetching and re-deriving the
 // same facts. GeneratedAt is when the snapshot was built, not when it was served.
@@ -24,11 +28,13 @@ type networkState struct {
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
-// not keyed by user.
+// not keyed by user. failedAt remembers a failed build for a short retry delay.
 type networkStateCache struct {
-	mu    sync.Mutex
-	at    time.Time
-	state networkState
+	mu       sync.Mutex
+	at       time.Time
+	state    networkState
+	failedAt time.Time
+	err      error
 }
 
 // networkStateFresh reports whether a snapshot built at `at` may still be served at `now`.
@@ -58,17 +64,23 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 func (a *app) cachedNetworkState(ctx context.Context) (networkState, error) {
 	a.netState.mu.Lock()
 	defer a.netState.mu.Unlock()
-	if networkStateFresh(a.netState.at, time.Now(), networkStateTTL) {
+	now := time.Now()
+	if networkStateFresh(a.netState.at, now, networkStateTTL) {
 		return a.netState.state, nil
+	}
+	if !a.netState.failedAt.IsZero() && now.Sub(a.netState.failedAt) < networkStateRetryDelay {
+		return networkState{}, a.netState.err
 	}
 	buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), networkStateBuildTimeout)
 	defer cancel()
 	state, err := a.loadNetworkState(buildCtx)
 	if err != nil {
+		a.netState.failedAt, a.netState.err = now, err
 		return networkState{}, err
 	}
-	a.netState.at = time.Now()
+	a.netState.at = now
 	a.netState.state = state
+	a.netState.failedAt, a.netState.err = time.Time{}, nil
 	return state, nil
 }
 

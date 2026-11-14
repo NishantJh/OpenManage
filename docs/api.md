@@ -35,7 +35,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 
 Pillar 12 (plan.md Section 18). One canonical, briefly cached snapshot that pages read instead of re-deriving the same facts from several endpoints.
 
-- `GET /api/network-state` - any signed-in role. Returns `{generated_at, devices, clients}`: `devices` is the same list as `GET /api/devices`, and `clients` has the same shape as `GET /api/wifi-clients`, including signal, placement, room and the connected freshness rule. `generated_at` is when the snapshot was built, not when it was served. Composed read-only from `devices` and the canonical `wifi_client_state` + `wifi_clients` store the scheduled client poll refreshes, then cached in memory for 10 seconds so pages mounting together share one build. `Cache-Control: no-store`. It never writes, contacts a device or returns secrets.
+- `GET /api/network-state` - any signed-in role. Returns `{generated_at, devices, clients}`: `devices` is the same list as `GET /api/devices`, and `clients` has the same shape as `GET /api/wifi-clients`, including signal, placement, room and the connected freshness rule. `generated_at` is when the snapshot was built, not when it was served. Composed read-only from `devices` and the canonical `wifi_client_state` + `wifi_clients` store that the scheduled client poll refreshes, then cached in memory for 10 seconds so pages mounting together share one build. `Cache-Control: no-store`. It never writes, contacts a device or returns secrets.
 
 ## Enrollment and the Add device wizard
 

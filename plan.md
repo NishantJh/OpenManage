@@ -256,7 +256,7 @@ Slices, each additive and shippable on its own:
 - [x] N2 frontend provider and the first consumer: the Wi-Fi clients card reads the snapshot instead of its own `/api/wifi-clients` fetch.
 - [ ] N3 usage: interfaces with their connected clients join the snapshot; Usage stops deriving its own view.
 - [ ] N4 wiring and rooms: ports, uplinks and room presence read the snapshot.
-- [ ] N5 shell: the provider mounts once in the authenticated shell, the dashboard device list reads `devices` from it, and mutations call `refresh()`.
+- [ ] N5 shell: the provider mounts once in the authenticated shell, the dashboard device list reads `devices` from it, and mutations call `refresh()` and invalidate the cache.
 - [ ] N6 retire fetch paths with no remaining caller and keep the demo data in step.
 
 Rules:
