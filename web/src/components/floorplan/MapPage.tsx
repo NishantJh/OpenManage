@@ -8,6 +8,8 @@ import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSetting
 import DevicesPanel from "./DevicesPanel";
 import EditPanel from "./EditPanel";
 import PlanCanvas from "./PlanCanvas";
+import ZoomControls from "./ZoomControls";
+import { usePanZoom } from "./usePanZoom";
 import TrackingSettings from "./TrackingSettings";
 import { CROP_MIN, EPS, FT, FULL_CROP, MAX, MAX_SIZE, MIN_SIZE, PAD, REFRESH_MS, clamp, guessedRoom, imageView, inRoom, isFree, latch, placeDots, placedAt, snapQ, snapToWall } from "./geometry";
 import type { WiredFocus } from "./geometry";
@@ -79,13 +81,13 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const fit={x:Math.max(6,cropping&&img?img.fullX+img.fullW+1:0,...plan.rooms.map(r=>r.x+r.w+1),...plan.placements.map(a=>a.x+1),img?img.x+img.width_m+1:0),y:Math.max(4,...plan.rooms.map(r=>r.y+r.h+1),...plan.placements.map(a=>a.y+1),cropping&&img?img.fullY+img.fullH+1:0,img?img.y+img.h+1:0)};
  // The canvas is held still while dragging so the pointer-to-plan mapping does not shift under the cursor.
  const {x:extentX,y:extentY}=drag?.extent??fit;
- const px=(extentX+PAD)/Math.max(width,200),P=(n:number)=>n*px; // P(n): n screen pixels in plan units
+ const pz=usePanZoom(svg,-PAD,-PAD,extentX+PAD,extentY+PAD,t=>adjust||cropping||(canEdit&&t instanceof Element&&Boolean(t.closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle")))),px=pz.vw/Math.max(width,200),P=(n:number)=>n*px; // P(n): n screen pixels in plan units
  // Scale bar: the longest round length that is at most about 150 screen pixels wide.
  const [unit,setUnitState]=useState<Unit>(defaultUnit),setUnit=(u:Unit)=>{setUnitState(u);saveUnit(u)};
  const scaleLen=scaleChoices(unit).find(f=>toMetres(f,unit)/px<=150)??1;
  const change=(next:Plan)=>{setPlan(next);setDirty(true)};
- function toPlan(e:{clientX:number;clientY:number}){const r=svg.current!.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*(extentX+PAD)-PAD,y:(e.clientY-r.top)/r.height*(extentY+PAD)-PAD}}
- function start(e:React.PointerEvent,kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb",key:string,ox:number,oy:number){if(!canEdit)return;const p=toPlan(e);(e.currentTarget as Element).setPointerCapture(e.pointerId);setDrag({kind,key,dx:p.x-ox,dy:p.y-oy,extent:fit})}
+ function toPlan(e:{clientX:number;clientY:number}){const r=svg.current!.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*pz.vw+pz.vx,y:(e.clientY-r.top)/r.height*pz.vh+pz.vy}}
+ function start(e:React.PointerEvent,kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb",key:string,ox:number,oy:number){if(!canEdit||e.button===1)return;const p=toPlan(e);(e.currentTarget as Element).setPointerCapture(e.pointerId);setDrag({kind,key,dx:p.x-ox,dy:p.y-oy,extent:fit})}
  function move(e:React.PointerEvent){if(!drag)return;const p=toPlan(e),snap=(v:number)=>e.shiftKey?v:snapQ(v);
   if(drag.kind==="image"&&plan.image)change({...plan,image:{...plan.image,x:clamp(p.x-drag.dx,MAX),y:clamp(p.y-drag.dy,MAX)}});
   else if((drag.kind==="cropa"||drag.kind==="cropb")&&img&&draft){
@@ -175,7 +177,8 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
      <Button variant="secondary" type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</Button>
     </div>}
     <div className="fp-stage">
-    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,drag,setDrag,extentX,extentY,px,P,scaleLen,unit,online,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}}/>
+    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,drag,setDrag,pz,px,P,scaleLen,unit,online,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}}/>
+    <ZoomControls pz={pz}/>
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{tab!=="edit"&&<Button variant="secondary" className="fp-gap-top" onClick={addRoom}><Plus size={15}/> Add room</Button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
