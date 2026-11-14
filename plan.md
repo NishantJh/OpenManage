@@ -98,7 +98,7 @@ Rules: writes are user-started or opt-in rules; reservations only to an enrolled
 
 Better roaming, and a floor plan showing where clients are. Wi-Fi stays uniform across APs and radios. Docs: [device-location-map](docs/device-location-map.md), [roaming-profile](docs/roaming-profile.md), [auto-channel](docs/auto-channel-design.md), [wifi-package-upgrade](docs/wifi-package-upgrade.md), [home-assistant](docs/home-assistant.md), [roaming-learned](docs/roaming-learned.md).
 
-Built: floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade, R2/R3 signal, R4 room time and HA counts, R5 advisor, R6 room calibration, R7 HA placement hints, R8 learned roaming (#260), R9 auto channel by congestion (#231). The Map page is split into Map, Edit rooms and access points, and Room calibration tabs, with the roaming history in a bounded scroll area (#352).
+Built: floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade, R2/R3 signal, R4 room time and HA counts, R5 advisor, R6 room calibration (fix: placements refresh at once after Calibrate/Reset; matching needs two trained rooms), R7 HA placement hints, R8 learned roaming (#260), R9 auto channel by congestion (#231). The Map page is split into Map, Edit rooms and access points, and Room calibration tabs, with the roaming history in a bounded scroll area (#352).
 
 Open:
 
