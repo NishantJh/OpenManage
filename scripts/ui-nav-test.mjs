@@ -225,7 +225,7 @@ try {
     return { x: r.left + (px - vb.x) / vb.width * r.width, y: r.top + (py - vb.y) / vb.height * r.height };
   }, [x, y]);
   await page.locator("svg.fp-svg").scrollIntoViewIfNeeded();
-  await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Draw room" }).click(); // (the R key is ignored while a field has focus)
   const from = await toScreen0(4.5, 0.5), to = await toScreen0(5.9, 2.5);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
