@@ -31,10 +31,12 @@ jobs:
       - name: Resolve Go dependencies
         run: go mod tidy
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+        # Per-job GOBIN: a shared ~/go/bin on the persistent runners holds stale or corrupt
+        # binaries ("already exists and is not an object file") and races between runners.
+        run: GOBIN="$RUNNER_TEMP/gobin" go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: Scan Go dependencies and reachable code
         run: |
-          "$(go env GOPATH)/bin/govulncheck" ./...
+          "$RUNNER_TEMP/gobin/govulncheck" ./...
       - name: Fail fast, cancel other checks
         if: failure() && github.event_name == 'pull_request'
         uses: ./.github/actions/cancel-siblings
@@ -99,8 +101,9 @@ jobs:
         # detached job goroutines, G705/G706 non-HTML responses and operator-visible logs.
         # Individual sites use `#nosec Gxxx -- reason`.
         run: |
+          export GOBIN="$RUNNER_TEMP/gobin"
           go install "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}"
-          "$(go env GOPATH)/bin/gosec" -quiet -exclude=G104,G115,G118,G705,G706 ./...
+          "$GOBIN/gosec" -quiet -exclude=G104,G115,G118,G705,G706 ./...
       - name: Run Semgrep CE
         run: |
           # Pinned official image: no host Python/venv needed, so any runner works.

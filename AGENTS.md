@@ -34,6 +34,7 @@ Any change under web/ must follow [UIDesignPrinciples.md](UIDesignPrinciples.md)
 - Keep runner accounts unprivileged: no blanket passwordless sudo; the QEMU VM test uses only the fixed-purpose helper in docs/ci-runners.md. Never make `/dev/kvm` world-writable.
 - Minimal workflow permissions; pin third-party actions to full SHAs when practical.
 - Dependency lockfile generation stays isolated (`dependency-lockfiles.yml`, trusted main only, publish job installs nothing).
+- A failed or cancelled check means find the cause in the run logs/annotations and fix it. Never just re-run. A "cancelled" check is usually fail-fast from a sibling job that really failed: open that job. Re-run only for a proven infra flake (runner offline, network), and say so in the PR. Install CI tools with a per-job `GOBIN="$RUNNER_TEMP/gobin"`, never the shared `~/go/bin`.
 - Check post-merge CI for important changes. Workflow details: docs/agent-details.md and docs/ci-runners.md.
 
 ## Reviews
