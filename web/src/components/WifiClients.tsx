@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Users } from "lucide-react";
-import { apiJSON } from "../api";
 import type { Device, WifiClient } from "../types";
+import { useNetworkState } from "../networkState";
 import { Button, Callout, Card, DataTable, EmptyState, StatusPill, timeAgo } from "./ui";
 import WhyDrawer from "./clients/WhyDrawer";
 
+// The client list comes from the shared network snapshot, not a page-specific fetch, so it is
+// the same data the Map and the device page read (plan.md Section 18).
 export default function WifiClients({devices}:{devices:Device[]}){
- const [clients,setClients]=useState<WifiClient[]|null>(null),[error,setError]=useState("");
+ const {state,error}=useNetworkState();
+ const clients=state?.clients??null;
  const [why,setWhy]=useState<WifiClient|null>(null);
- useEffect(()=>{let live=true;apiJSON<WifiClient[]>("/api/wifi-clients","GET",undefined,"Could not load Wi-Fi clients").then(c=>{if(live)setClients(c)}).catch(e=>{if(live)setError(e instanceof Error?e.message:"Could not load Wi-Fi clients")});return()=>{live=false}},[]);
  const apName=(id:string)=>devices.find(d=>d.id===id)?.name??"-";
  const connected=clients?.filter(c=>c.connected).length??0;
  return <Card icon={<Users size={16}/>} tone="violet" title="Wi-Fi clients" subtitle={clients?connected+" connected of "+clients.length+" tracked":"Client tracking may be off"}>

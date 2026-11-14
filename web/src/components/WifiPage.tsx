@@ -16,6 +16,7 @@ import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
 import WifiScore from "./WifiScore";
 import { Callout, Tabs } from "./ui";
+import { NetworkStateProvider } from "../networkState";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
 
@@ -67,7 +68,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
     u.searchParams.set("tab", next);
     window.history.pushState(null, "", u);
   }
-  return <div className="wifi-page">
+  return <NetworkStateProvider><div className="wifi-page">
     <Tabs items={tabs.map(t => ({ ...t, href: "/configuration?tab=" + t.key }))} value={tab} onChange={changeTab} label="Wi-Fi sections"/>
     <WifiSnapshotNotice report={report} devices={devices} onCaptured={() => void loadReport()}/>
 
@@ -104,5 +105,5 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
     {tab === "channels" && <Section title="Auto channel" desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change.">
       <AutoChannel onChanged={onChanged} />
     </Section>}
-  </div>;
+  </div></NetworkStateProvider>;
 }

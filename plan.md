@@ -39,6 +39,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
 | 11 | Guided network care | 17 | G1 attention backend + Home card + advisor source built; S8a UI preference API + S8b simple mode built | S8c first-run default, S8d outcome wording, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict |
+| 12 | Unified network state (cross-cutting) | 18 | N1 snapshot + N2 first consumer built | N3 usage, N4 wiring/rooms, N5 shell device list, N6 retire duplicates |
 
 Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (router only until then); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -240,6 +241,31 @@ Built into the Go app, off unless `OPENMANAGE_RADIUS_LISTEN` is set. Design: [do
 ## 11. Guided network care (Section 17)
 
 Make the app own the expertise for non-experts: one attention feed, one "Make my Wi-Fi better" action with trial-and-keep, per-room coverage advice, a guest-network wizard, client verdicts, symptom runbooks and a simple mode. Every automatic action is opt-in, bounded, audited and reversible; never SSID/passphrase/VLAN/firewall/management/firmware. Design, data model and PR order: [docs/updateplan.md](docs/updateplan.md). Build steps for coding agents (slices, decisions D1-D7 open): [docs/updateplan-build.md](docs/updateplan-build.md). G1 backend built (#437); next S1a advisor source, S1b Home card.
+
+## 12. Unified network state (Section 18)
+
+One canonical, regularly refreshed snapshot that every page reads, instead of each page fetching and re-deriving its own version of devices, clients, usage, wiring and rooms. Wrong counts and contradictory advice come from pages disagreeing about the same fact; one snapshot removes that class of bug.
+
+Design: `GET /api/network-state` returns `{generated_at, devices, clients}` to every signed-in role (admin, operator, readonly). It is composed read-only from the canonical tables — `devices`, and `wifi_client_state` + `wifi_clients` (the store the scheduled client poll already refreshes) — and cached in memory for 10 seconds so several pages mounting at once do not stampede PostgreSQL. The cache holds only the newest snapshot; a restart simply rebuilds it. Nothing in the snapshot writes, mutates or carries secrets.
+
+Frontend: `NetworkStateProvider` + `useNetworkState()` poll the snapshot every 30 seconds and refresh on window focus. Pages read the snapshot; they do not call per-entity endpoints for a fact the snapshot already answers.
+
+Slices, each additive and shippable on its own:
+
+- [x] N1 backend snapshot (devices + canonical Wi-Fi clients), role-gated, 10 s cache; `loadDevices` and `loadWifiClients` extracted so the snapshot and the old endpoints share one loader.
+- [x] N2 frontend provider and the first consumer: the Wi-Fi clients card reads the snapshot instead of its own `/api/wifi-clients` fetch.
+- [ ] N3 usage: interfaces with their connected clients join the snapshot; Usage stops deriving its own view.
+- [ ] N4 wiring and rooms: ports, uplinks and room presence read the snapshot.
+- [ ] N5 shell: the provider mounts once in the authenticated shell, the dashboard device list reads `devices` from it, and mutations call `refresh()`.
+- [ ] N6 retire fetch paths with no remaining caller and keep the demo data in step.
+
+Rules:
+
+- One canonical store per entity; the snapshot composes, it never becomes a second source.
+- Freshness is explicit: each freshness rule (for example `connected` within two client poll intervals) lives in the shared loader, not in a page.
+- Read-only and role-gated; no secrets, private keys, passphrases or backup contents in the snapshot.
+- Polling, not a socket: one extra request per 30 seconds behind a 10 second cache is cheaper than a second runtime service (see Goal → Lightweight).
+- A page may keep its own endpoint for a distinct question (history, a preview, a drill-down); it must not re-derive a fact the snapshot already answers.
 
 ## Deferred
 

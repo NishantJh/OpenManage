@@ -106,3 +106,23 @@ Full design: [vlan-design.md](vlan-design.md).
 ## 1. Hardening detail (Section 0)
 
 Atomic audit with state changes, login rate limits, request-size and timeout caps, lockfiles, formatting checks, restore drill (re-run on the production LXC before go-live), loopback default bind.
+
+## 12. Unified network state (Section 18)
+
+Why: pages used to answer the same question from different sources. The Usage radio tiles counted wired ports only and read 0, while the Map and the device page knew the real clients from `wifi_client_state`. Every such disagreement is a bug the user sees.
+
+Shape:
+
+- `GET /api/network-state` → `{generated_at, devices, clients}`. `clients` is the same shape as `/api/wifi-clients` (signal, placement, room, connected and last seen), so a page can move over without translating fields.
+- `generated_at` is when the snapshot was built, not when it was served. A page can say "as of" without guessing; a later slice can flag a snapshot that is older than a few poll intervals.
+- The cache is one mutex-guarded struct on `app`, like the attention feed. It is built with a detached context so a browser that disconnects mid-build does not leave the cache empty for the next caller.
+- Both loaders (`loadDevices`, `loadWifiClients`) are shared with the existing handlers, so the old endpoints and the snapshot cannot drift apart. N6 removes the duplicate handlers only after their last caller is gone.
+
+Failure modes:
+
+- Devices are required: without them the snapshot would silently look empty. A failure returns 500 and the page shows its normal error, never a half snapshot presented as complete.
+- Clients are required too, for the same reason: an empty list would read as "no clients" rather than "could not read".
+- The 10 second TTL bounds the cost of many tabs; a mutation calls `refresh()` rather than waiting for the next tick.
+
+What this is not: a second service, a WebSocket, an event bus or a cache in the browser. It is one read-only endpoint over the tables the polls already maintain.
+

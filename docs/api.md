@@ -31,6 +31,12 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 - `PUT /api/devices/{id}/wiring` - saves the same fields. `port_count` 0 to 96; switch name and port are short printable text. Audited (`device.wiring`). Admin.
 - `PATCH /api/devices/{id}/wiring/ports` - sets one port note `{port, label}` (1-80 printable characters; an empty label removes it). Stored in `device_port_labels`, display-only, never sent to a device. Any syntactically valid port name is accepted; it does not have to appear in the current read. `GET /api/network/topology` includes each port's `label`. Audited (`device.port_label`, without the note text). Admin.
 
+## Network state
+
+Pillar 12 (plan.md Section 18). One canonical, briefly cached snapshot that pages read instead of re-deriving the same facts from several endpoints.
+
+- `GET /api/network-state` - any signed-in role. Returns `{generated_at, devices, clients}`: `devices` is the same list as `GET /api/devices`, and `clients` has the same shape as `GET /api/wifi-clients`, including signal, placement, room and the connected freshness rule. `generated_at` is when the snapshot was built, not when it was served. Composed read-only from `devices` and the canonical `wifi_client_state` + `wifi_clients` store the scheduled client poll refreshes, then cached in memory for 10 seconds so pages mounting together share one build. `Cache-Control: no-store`. It never writes, contacts a device or returns secrets.
+
 ## Enrollment and the Add device wizard
 
 - `POST /api/devices/{id}/enroll` — verifies a pinned SSH host key and public-key login, then stores the management private key encrypted at rest. Request JSON: `username`, `private_key`, and `expected_fingerprint` (the `SHA256:...` fingerprint must be verified independently). Errors include a stable `code`: `encryption_key_missing`, `encryption_key_invalid`, `invalid_request`, `device_not_found`, `address_not_private`, `invalid_private_key`, `device_unreachable`, `host_key_mismatch`, `ssh_auth_failed`, `key_not_verified`, `server_error`. Enrollment accepts private IP literals on TCP/22 only (no DNS names, public or link-local addresses). Re-enrollment replaces the stored credential only after the new key authenticates; it does not change `authorized_keys` on the device.
