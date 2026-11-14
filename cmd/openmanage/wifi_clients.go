@@ -395,21 +395,6 @@ func (c *nrsyncdNeighbors) set(deviceID string, data map[string]int) {
 	c.at[deviceID] = time.Now()
 }
 
-func (c *nrsyncdNeighbors) get(deviceID string) map[string]int {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.byDevice[deviceID]
-}
-
-func (c *nrsyncdNeighbors) neighbors(deviceID, iface string) int {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	if m := c.byDevice[deviceID]; m != nil {
-		return m[iface]
-	}
-	return 0
-}
-
 // every AP is simply polled once.
 type pollTracker struct {
 	mu     sync.Mutex
