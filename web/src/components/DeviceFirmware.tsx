@@ -32,15 +32,17 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  const [stock,setStock]=useState<FirmwareStockDiff|null>(null),[stockError,setStockError]=useState("");
  useEffect(()=>{setStock(null);setStockError("");if(view!=="advanced"||!inventory||!canRead||!settings?.build_server_enabled)return;const id=deviceId,invID=inventory.id;let live=true;apiJSON<FirmwareStockDiff>("/api/devices/"+id+"/firmware-stock-diff","GET",undefined,"Could not compare with the official image").then(d=>{if(live&&current.current===id&&d.inventory_id===invID)setStock(d)}).catch(e=>{if(live&&current.current===id)setStockError(e instanceof Error?e.message:"Could not compare with the official image")});return()=>{live=false}},[view,inventory?.id,deviceId,settings?.build_server_enabled,canRead]);
  const added=new Set(stock?.added??[]);
+ const controls=<div className="ui-controls-row"><Select label="Device" value={deviceId} onChange={setDeviceId} disabled={!enrolled.length} options={enrolled.map(d=>({value:d.id,label:d.name}))}/>{canRead&&<Button variant="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</Button>}</div>;
+ const noInventory=Boolean(enrolled.length)&&!loading&&!m,emptyHint=<p className="muted firmware-empty-hint"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p>;
  return <div className="device-firmware">{view==="update"&&<Card icon={<Download size={16}/>} tone="orange" title="Update one device" subtitle="Nothing installs until you review the plan and type the device name." className="firmware-stepper-card"><Stepper steps={[
-  {label:"Choose device and release",state:deviceId?"done":"current"},
-  {label:"Review the plan",state:deviceId?"current":"next"},
+  {label:"Choose device and release",state:m?"done":"current"},
+  {label:"Review the plan",state:m?"current":"next"},
   {label:"Prepare the image",state:"next"},
   {label:"Confirm and flash",state:"next"},
- ]}/></Card>}<div className="section-head"><div>{view==="update"?<><h2>Update a device</h2><p>Pick a device and a release. OpenManage reads what the device has now, so nothing you installed is lost.</p></>:<><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></>}</div><div className="ui-controls-row"><Select label="Device" value={deviceId} onChange={setDeviceId} disabled={!enrolled.length} options={enrolled.map(d=>({value:d.id,label:d.name}))}/>{canRead&&<Button variant="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</Button>}</div></div>
+ ]}/><div className="section-head firmware-stepper-controls"><p className="muted">OpenManage reads what the device has now, so nothing you installed is lost.</p>{controls}</div>{noInventory&&emptyHint}</Card>}{view==="advanced"&&<><div className="section-head"><div><h2>Software on this device</h2><p>What the device runs today. Reading it changes nothing on the device.</p></div>{controls}</div>{noInventory&&emptyHint}</>}
  {message&&<div className={message.tone+" backup-message"}>{message.text}</div>}
  {view==="advanced"&&device&&<DesiredPackageSet deviceId={device.id} deviceName={device.name} role={role} onChanged={onChanged}/> }
- {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>
+ {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?null:<>
   {view==="update"?<>
    <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {shortTime(inventory!.captured_at)}.</p>
    {m.extroot&&<Callout tone="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</Callout>}
@@ -58,7 +60,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
   {m.extroot&&<Callout tone="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</Callout>}
   {!m.rom_known&&<Callout tone="info">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</Callout>}
   {stock&&<p className="firmware-read">Compared with the official OpenWrt {stock.release} image for {stock.profile_title||stock.profile} ({stock.stock_count} default packages). Packages you installed and later removed do not appear.{stock.note?" "+stock.note:""}</p>}
-  {!stock&&canRead&&(stockError?<Callout tone="info">Could not compare with the official image: {stockError}</Callout>:!settings?.build_server_enabled&&<Callout tone="info">Turn on the build server on the Updates tab to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</Callout>)}
+  {!stock&&canRead&&(stockError?<Callout tone="info">Could not compare with the official image: {stockError}</Callout>:!settings?.build_server_enabled&&<Callout tone="info">Turn on the build server in Extra packages (Firmware updates) to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</Callout>)}
   <div className="firmware-grid">
    {stock?<>
     <List title="Added to the stock image" items={stock.added} empty="None. The device has only what the official image has." note="add these to a new image"/>

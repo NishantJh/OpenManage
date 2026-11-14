@@ -77,9 +77,9 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
   <div className="section-head"><div><h2>Desired package set</h2><p>Versioned package intent for {deviceName}. Changes affect future firmware plans, not the running device.</p></div><span className="firmware-read">{data?.current_revision ? "Current revision " + data.current_revision : "No revisions yet"}</span></div>
   {error && <Callout tone="error" className="backup-message">{error}</Callout>}{notice && <Callout tone="info" className="backup-message">{notice}</Callout>}
   {loading ? <div className="table-card"><p className="empty-line">Loading desired package set…</p></div> : <>
-   <div className="table-card"><div className="table-meta"><span>● &nbsp; Package intent</span><span>{current ? "Revision " + current.revision : "Initial revision"}</span></div>
+   <div className="table-card"><div className="table-meta"><span>● &nbsp; Packages for the next firmware</span><span>{current ? "Revision " + current.revision : "Initial revision"}</span></div>
     <div className="upgrade-body">
-     <p>Enter package names separated by commas, spaces, or new lines. Names are validated by the API; a package cannot be both added and removed.</p>
+     <p>Enter package names separated by commas, spaces, or new lines. A package cannot be both added and removed.</p>
      <div className="desired-set-fields">
             <Field label="Official packages to add" help="Included only when available in the target release's official feeds."><textarea className="ui-input ui-textarea" aria-label="Official packages to add" value={official} onChange={e=>setOfficial(e.target.value)} disabled={!admin} placeholder="luci-app-example" rows={4}/></Field>
             <Field label="Firmware defaults to remove" help="Only stock defaults in the target release can be omitted from the image."><textarea className="ui-input ui-textarea" aria-label="Firmware defaults to remove" value={removed} onChange={e=>setRemoved(e.target.value)} disabled={!admin} placeholder="ppp" rows={4}/></Field>
@@ -95,7 +95,7 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
       <Select label="Confirmed package source" value={selectedSource} onChange={setSelectedSource} options={[{value:"",label:"Choose a confirmed source…"},...confirmedSources.filter(s=>!draftSources.some(d=>d.name===s.name)).map(s=>({value:String(s.id),label:sourceLabel(s)}))]}/>
       <Select label="Source tracking mode" value={trackingMode} onChange={v=>setTrackingMode(v as "pinned"|"latest")} options={[{value:"pinned",label:"Pin this exact version"},{value:"latest",label:"Follow latest confirmed version"}]}/>
       <Button variant="secondary" disabled={!selectedSource} onClick={addSource}>Add source</Button>
-      {confirmedSources.length===0&&<small>Register and confirm a package in Extra packages on the Updates tab before adding it here.</small>}
+      {confirmedSources.length===0&&<small>Register and confirm a package in Extra packages (Firmware updates) before adding it here.</small>}
      </div>}
      {admin&&<div className="modal-actions desired-actions"><span>{dirty?"Unsaved changes":"No unsaved changes"}</span><Button variant="primary" disabled={saving||!dirty} onClick={()=>void save()}>{saving?"Saving…":"Save new revision"}</Button></div>}
      {!admin&&<p className="firmware-read">Only administrators can edit or restore a desired package set.</p>}

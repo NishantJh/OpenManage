@@ -397,3 +397,6 @@
 @media(max-width:640px){.ui-dl{grid-template-columns:1fr;gap:2px}.ui-dl dd{margin-bottom:8px}}
 .ui-dl>div{display:contents}
 @media(max-width:640px){.ui-device-header{gap:12px}.ui-device-title{flex:1 1 calc(100% - 64px)}.ui-device-name h1{font-size:21px}.ui-device-header .ui-page-actions{width:100%}.ui-device-header .ui-page-actions .ui-btn{flex:1 1 auto}}
+.firmware-stepper-controls{margin:16px 0 0;align-items:flex-end}
+.firmware-stepper-controls>p{margin:0}
+.firmware-empty-hint{display:flex;align-items:center;gap:6px;margin:12px 0 0}

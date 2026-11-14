@@ -59,7 +59,7 @@ const headings:Record<PageKey,[string,string]>={
  people:["People","Who can sign in to OpenManage, and what they can do."],
  activity:["Activity","Who did what, and when."],
  backups:["Backups","Back up a device, restore it, and spot changes made outside OpenManage."],
- firmware:["Firmware updates","Update one device's firmware, with a plan, a backup, a build check and a name confirmation. Nothing is installed until you confirm."],
+ firmware:["Firmware updates","Update one device's firmware. Nothing is installed until you confirm."],
  firmwareRollouts:["Rollouts","Staged updates for several devices, one batch at a time."],
  firmwareSoftware:["Software","What a device runs today and the desired package set for future firmware."],
  firmwarePackages:["Extra packages","Third-party .ipk and .apk sources, confirmed before anything is installed."],
