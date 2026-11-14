@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, Select, TextInput, timeAgo, useConfirm }, fullTime } } from "./ui";
+import { Button, Checkbox, Field, Select, TextInput, timeAgo, fullTime, useConfirm } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";

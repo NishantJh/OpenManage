@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import type { Device, PackageInstall, PackageReinstall, PackageReinstallBatch, PackageSource, PackageUpdateCheck, Role } from "../types";
-import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear, useConfirm }, shortTime } } from "./ui";
+import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear, shortTime, useConfirm } from "./ui";
 
 const kib=(b:number)=>b<1024*1024?(b/1024).toFixed(1)+" KiB":(b/1024/1024).toFixed(1)+" MiB";
 const msg=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;

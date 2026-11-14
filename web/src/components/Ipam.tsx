@@ -1,4 +1,4 @@
-import { Button, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo }, timeAgo, shortTime } } from "./ui";
+import { Button, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo, shortTime } from "./ui";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AppliedFix, ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
-import { RefreshButton, useAutoClear, Checkbox }, shortTime } } from "./ui";
+import { RefreshButton, useAutoClear, shortTime, Checkbox } from "./ui";
 
 function offlineSince(iso:string){
  const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));

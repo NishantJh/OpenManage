@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
-import { Card, Checkbox, Select }, shortTime } } from "./ui";
+import { Card, Checkbox, shortTime, Select } from "./ui";
 
 const runStatus:Record<string,string>={applying:"Copying",applied:"Copied",partial:"Partly copied",failed:"Failed",pending:"Waiting",not_attempted:"Not tried",unchanged:"Already matched",skipped:"Skipped"};
 

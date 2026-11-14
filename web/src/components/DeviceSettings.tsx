@@ -6,7 +6,7 @@ import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSch
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
-import { Button, Checkbox, RefreshButton, Select, TextInput, useAutoClear, useConfirm }, shortTime } } from "./ui";
+import { Button, Checkbox, RefreshButton, Select, TextInput, useAutoClear, shortTime, useConfirm } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 

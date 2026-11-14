@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
-import { Button, Checkbox, Field, TextInput, useDialog }, useDialog, shortTime } } from "./ui";
+import { Button, Checkbox, Field, TextInput, useDialog, shortTime } from "./ui";
 import type { Device, DeviceBackup, DeviceRestore } from "../types";
 
 // Restoring replaces the device's configuration and reboots it. The server enforces the

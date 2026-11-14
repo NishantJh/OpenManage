@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { EmptyState, Segmented, useConfirm, wifiLabel }, wifiLabel, shortDate, shortTime } } from "./ui";
+import { EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
 
 export { bytesText } from "./ui/format";
 

@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
-import { Button, Card, Select, Stepper }, Stepper, shortTime } } from "./ui";
+import { Button, Card, Select, Stepper, shortTime } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 

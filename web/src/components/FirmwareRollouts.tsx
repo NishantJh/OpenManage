@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
-import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear }, useAutoClear, shortDate } } from "./ui";
+import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear, shortDate } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],

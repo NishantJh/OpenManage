@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Eye, ShieldCheck } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { ConfigChangeRecord, Device, WritableSetting } from "../types";
-import { Field, Select, TextInput, useAutoClear }, useAutoClear, shortTime } } from "./ui";
+import { Field, Select, TextInput, useAutoClear, shortTime } from "./ui";
 
 const statusTone:Record<ConfigChangeRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const statusText:Record<ConfigChangeRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};

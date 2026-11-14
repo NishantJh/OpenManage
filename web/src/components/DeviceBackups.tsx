@@ -4,7 +4,7 @@ import { apiFetch, apiJSON } from "../api";
 import type { BackupResult, Device, DeviceBackup, DeviceRestore, MonitoringSettings, Role } from "../types";
 import BackupDownloadModal from "./BackupDownloadModal";
 import RestoreModal from "./RestoreModal";
-import { Button, RefreshButton, Select, useAutoClear, useConfirm }, shortTime } } from "./ui";
+import { Button, RefreshButton, Select, useAutoClear, shortTime, useConfirm } from "./ui";
 
 const restoreLabel:Record<DeviceRestore["status"],string>={running:"RESTORING",done:"RESTORED",failed:"FAILED",interrupted:"INTERRUPTED"};
 const restoreTone:Record<DeviceRestore["status"],string>={running:"degraded",done:"online",failed:"offline",interrupted:"offline"};

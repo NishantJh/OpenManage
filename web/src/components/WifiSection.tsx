@@ -5,7 +5,7 @@ import { apiFetch, apiJSON } from "../api";
 import type { Device, NetworkUser, RadiusStatus } from "../types";
 import PasswordModal from "./PasswordModal";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
-import { Button, Field, RefreshButton, Select, TextInput, useAutoClear, useConfirm }, shortDate, shortTime } } from "./ui";
+import { Button, Field, RefreshButton, Select, TextInput, useAutoClear, shortDate, shortTime, useConfirm } from "./ui";
 
 // Administrator-only. Wi-Fi users are checked by the built-in RADIUS listener and
 // cannot sign in to OpenManage. AP secrets are shown once, when created or rotated.
