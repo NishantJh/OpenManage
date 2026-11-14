@@ -9,7 +9,7 @@ export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
 
 export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, ariaPressed, active = false, mobileOnly = false, id, linkTone = "inherit" }: {
-  children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon"; size?: "md" | "sm";
+  children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon" | "tile"; size?: "md" | "sm";
   icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string; type?: "button" | "submit";
   ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; ariaPressed?: boolean; active?: boolean; mobileOnly?: boolean; id?: string; linkTone?: "inherit" | "primary";
 }) {

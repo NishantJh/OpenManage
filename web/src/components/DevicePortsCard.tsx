@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cable, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
-import { physicalPorts, portTileCount } from "./PortTiles";
+import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
@@ -21,19 +21,29 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
   const [notice, setNotice] = useState("");
   useAutoClear(Boolean(notice), () => setNotice(""));
   const canEdit = role === "admin";
+  const [liveNames, setLiveNames] = useState<Set<string>>(new Set());
+  const totals = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     let live = true;
-    setLoaded(false); setLoadError(""); setNotice(""); setEdit({ phase: "idle" });
-    apiJSON<UsageView>("/api/usage?hours=24", "GET", undefined, "Could not read the device's ports")
+    totals.current = new Map();
+    setLoaded(false); setLoadError(""); setNotice(""); setEdit({ phase: "idle" }); setLiveNames(new Set());
+    const read = () => apiJSON<UsageView>("/api/usage?hours=1", "GET", undefined, "Could not read the device's ports")
       .then(v => {
         if (!live) return;
         setEnabled(v.enabled);
-        setRows(v.interfaces.filter(i => i.device_id === device.id));
-      })
-      .catch(e => { if (live) setLoadError(e instanceof Error ? e.message : "Could not read the device's ports") })
+        const mine = v.interfaces.filter(i => i.device_id === device.id);
+        setRows(mine);
+        // Pulse a port's LED only when its counters grew since the previous read.
+        const grew = new Set<string>();
+        for (const r of mine) { const t = r.rx_bytes + r.tx_bytes, was = totals.current.get(r.name); if (was !== undefined && t > was) grew.add(r.name); totals.current.set(r.name, t) }
+        setLiveNames(grew);
+      });
+    read().catch(e => { if (live) setLoadError(e instanceof Error ? e.message : "Could not read the device's ports") })
       .finally(() => { if (live) setLoaded(true) });
-    return () => { live = false };
+    // The server reads devices every 5 minutes, so re-read on that beat while the tab is visible.
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") read().catch(() => {}) }, 300000);
+    return () => { live = false; window.clearInterval(id) };
   }, [device.id, refreshKey]);
 
   function beginEdit(row: UsageInterface) {
@@ -57,7 +67,7 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
   const physical = physicalPorts(rows);
   const portCount = rows[0]?.port_count ?? 0;
   return <Card icon={<Cable size={16}/>} tone="indigo" title="Ports"
-    subtitle="The same tiles as Usage. Notes are shared with Network → Devices and ports.">
+    subtitle={canEdit ? "What is plugged into each port. Click a port to name it." : "What is plugged into each port."}>
     {(loadError || edit.phase === "error") && <div className="error">{loadError || (edit.phase === "error" ? edit.message : "")}</div>}
     {notice && <div className="notice">{notice}</div>}
     {!loaded ? <p className="muted"><RefreshCw size={14}/> Reading ports…</p>
@@ -65,15 +75,9 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
         title={enabled ? "No ports read for this device yet." : "Usage tracking is off, so ports are not read."}
         action={<Button size="sm" onClick={() => navigate("/usage")}>{enabled ? "Open Usage" : "Turn on usage tracking"}</Button>} />
       : <>
-        <div className="usage-bay device-ports-bay">
-          <div className="usage-bay-head"><span>Radios and ports</span><span className="usage-bay-badge"><b>{portTileCount(rows)}</b> live{portCount ? ` · ${portCount} total` : " · auto"}</span></div>
-          <PortGrid rows={rows} onEdit={canEdit ? beginEdit : undefined} />
-          <div className="usage-bay-foot">
-            <span>{portCount ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.` : "Only readable ports are shown."}</span>
-            <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>Open Network ports</Button>
-          </div>
-        </div>
-        {canEdit && <p className="field-help device-ports-hint">Click an Ethernet port to edit what is plugged into it.</p>}
+        <PortGrid rows={rows} onEdit={canEdit ? beginEdit : undefined} liveNames={liveNames}
+          footer={<><span>{portCount ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.` : "Only readable ports are shown."}</span>
+            <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>Open Network ports</Button></>} />
         {edit.phase !== "idle" && <PortNoteDialog key={edit.port} port={edit.port} initial={edit.text} busy={edit.phase === "saving"}
           onSave={text => void save(edit.port, text)} onCancel={() => setEdit({ phase: "idle" })} />}
       </>}

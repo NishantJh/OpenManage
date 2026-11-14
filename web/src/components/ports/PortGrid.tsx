@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import type { UsageInterface } from "../../types";
 import { bytesText } from "../ui/format";
 import { physicalPorts, portNumber, wifiParts } from "../PortTiles";
-import PortCard from "./PortCard";
+import PortCard, { type PortStatus } from "./PortCard";
+import "./ports.css";
 
 const friendlyIface = (row: UsageInterface) => {
   if (row.label) return row.label;
@@ -27,20 +29,26 @@ const uplinkText = (meta?: UsageInterface, bridge?: UsageInterface) => {
   return parts.length ? parts.join(" → ") : bridge ? "LAN bridge" : "not seen";
 };
 
-type Opts = { localPort?: string; uplink?: boolean; uplinkName?: string; uplinkSub?: string; onEdit?: () => void };
+type Opts = { localPort?: string; uplink?: boolean; uplinkName?: string; uplinkSub?: string; live?: boolean; onEdit?: () => void };
+
+const portLabel = (name: string) => { const n = portNumber(name); return n ? "LAN " + n : name };
+
+const rowStatus = (row: UsageInterface): PortStatus => (row.clients?.length ?? 0) > 0 || row.rx_bytes + row.tx_bytes > 0 ? "connected" : "nolink";
 
 // One row of data as one card. Port notes are the port's name, so the note saved under
 // Network -> Devices and ports is what the card shows.
-function RowCard({ row, localPort, uplink, uplinkName, uplinkSub, onEdit }: Opts & { row: UsageInterface }) {
-  const live = (row.clients?.length ?? 0) > 0 || row.rx_bytes + row.tx_bytes > 0;
+function RowCard({ row, localPort, uplink, uplinkName, uplinkSub, live, onEdit }: Opts & { row: UsageInterface }) {
   const wifi = row.kind === "wifi";
   const parts = wifi ? wifiParts(row.label) : null;
-  const number = row.kind === "wan" ? portNumber(localPort || row.name) : row.kind === "port" ? portNumber(row.name) : undefined;
-  const title = uplink ? (uplinkName || row.name) : wifi ? parts!.band : row.kind === "wan" ? (localPort || row.name) : friendlyIface(row);
-  const meta = uplink ? (uplinkSub || "not seen") : wifi || row.clients?.length ? clientsText(row) : bytesText(row.rx_bytes + row.tx_bytes);
-  const label = uplink ? "UPLINK" : row.kind === "wan" ? "WAN" : wifi ? (row.label ? parts!.ssid : "") : "";
+  const first = row.clients?.[0]?.name;
+  const clients = row.clients?.length ?? 0;
+  const who = row.label || (first ? first + (clients > 1 ? ` +${clients - 1}` : "") : "Nothing connected");
+  const title = uplink ? (uplinkName || row.label || row.name) : wifi ? (row.label ? parts!.ssid : "Wi-Fi") : row.kind === "wan" ? "Internet" : who;
+  const traffic = bytesText(row.rx_bytes + row.tx_bytes);
+  const meta = uplink ? (uplinkSub || "not seen") : wifi ? clientsText(row) : [clients ? clientsText(row) : "", traffic].filter(Boolean).join(" · ");
+  const label = uplink ? "Uplink" : row.kind === "wan" ? "WAN" : wifi ? parts!.band : portLabel(row.name);
   const kind = uplink ? "uplink" : wifi ? "radio" : row.kind === "wan" ? "wan" : "ethernet";
-  return <PortCard label={label} kind={kind} status={live ? "connected" : "nolink"} title={title} meta={meta} number={number}
+  return <PortCard label={label} kind={kind} status={rowStatus(row)} live={live} title={title} meta={meta}
     tip={[row.name, row.label].filter(Boolean).join(" · ")} editName={row.name} onEdit={onEdit} />;
 }
 
@@ -48,7 +56,7 @@ function RowCard({ row, localPort, uplink, uplinkName, uplinkSub, onEdit }: Opts
 // nothing to attach the uplink to, so one placeholder card stands in for it.
 function UplinkCard({ meta, bridge }: { meta?: UsageInterface; bridge?: UsageInterface }) {
   const live = Boolean(bridge) || meta?.uplink_kind !== "auto";
-  return <PortCard label="UPLINK" kind="uplink" status={live ? "connected" : "nolink"}
+  return <PortCard label="Uplink" kind="uplink" status={live ? "connected" : "nolink"}
     title={bridge ? "LAN bridge" : meta ? uplinkLabel(meta.uplink_kind, meta.uplink_name) : "Not set"} meta={uplinkText(meta, bridge)} />;
 }
 
@@ -56,7 +64,7 @@ function UplinkCard({ meta, bridge }: { meta?: UsageInterface; bridge?: UsageInt
 // reports but OpenManage cannot read. Shared by Usage and the device page. On an access point the
 // uplink is one of the Ethernet ports (or its bridge), so that row is labelled UPLINK in place
 // instead of appearing twice.
-export default function PortGrid({ rows, onEdit }: { rows: UsageInterface[]; onEdit?: (row: UsageInterface) => void }) {
+export default function PortGrid({ rows, onEdit, liveNames, footer }: { rows: UsageInterface[]; onEdit?: (row: UsageInterface) => void; liveNames?: Set<string>; footer?: ReactNode }) {
   const physical = physicalPorts(rows);
   const radios = rows.filter(r => r.kind === "wifi");
   const wan = rows.filter(r => r.kind === "wan");
@@ -70,9 +78,10 @@ export default function PortGrid({ rows, onEdit }: { rows: UsageInterface[]; onE
   // drawn a second time.
   const wanPorts = new Set(wan.map(r => meta?.uplink_local_port || r.name));
   const rest = physical.filter(r => r.name !== uplinkRow?.name && !(!isAP && wanPorts.has(r.name)));
+  const lv = (r: UsageInterface) => liveNames?.has(r.name);
   const edit = (r: UsageInterface) => onEdit && r.kind === "port" ? () => onEdit(r) : undefined;
   const uplink = uplinkRow
-    ? <RowCard key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)}
+    ? <RowCard key={uplinkRow.name} row={uplinkRow} uplink uplinkSub={uplinkText(meta, bridge)} live={lv(uplinkRow)}
       uplinkName={uplinkRow.kind === "bridge" ? meta?.uplink_local_port || undefined : undefined} onEdit={edit(uplinkRow)} />
     : isAP ? <UplinkCard key="uplink" meta={meta} bridge={bridge} /> : null;
   const ethernet = [...wan, ...rest];
@@ -85,21 +94,26 @@ export default function PortGrid({ rows, onEdit }: { rows: UsageInterface[]; onE
     return m ? Number(m[1]) : 9999;
   };
   const cards = [
-    ...wan.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <RowCard key={r.name} row={r} localPort={meta?.uplink_local_port} onEdit={edit(r)} /> })),
-    ...rest.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <RowCard key={r.name} row={r} onEdit={edit(r)} /> })),
+    ...wan.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <RowCard key={r.name} row={r} localPort={meta?.uplink_local_port} live={lv(r)} onEdit={edit(r)} /> })),
+    ...rest.map(r => ({ key: r.name, order: order(r.name, r.kind), node: <RowCard key={r.name} row={r} live={lv(r)} onEdit={edit(r)} /> })),
   ];
   if (uplink) {
     const uplinkName = uplinkRow ? (uplinkRow.kind === "bridge" ? (meta?.uplink_local_port || uplinkRow.name) : uplinkRow.name) : (meta?.uplink_local_port || "");
     cards.push({ key: "uplink", order: order(uplinkName, uplinkRow?.kind), node: uplink });
   }
   cards.sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
-  return <div className="usage-port-rows">
-    {(ethernet.length > 0 || uplink || unknown > 0) && <div className="usage-ports">
-      {cards.map(c => c.node)}
-      {Array.from({ length: Math.min(unknown, 12) }).map((_, i) => <PortCard key={"u" + i} label="" kind="ethernet" status="unread" title="not read" />)}
-    </div>}
-    {radios.length > 0 && <div className="usage-ports">
-      {radios.map(r => <RowCard key={r.name} row={r} />)}
-    </div>}
+  const all = [...cards.map(c => c.node), ...radios.map(r => <RowCard key={r.name} row={r} live={lv(r)} />)];
+  const statuses = [...ethernet, ...radios, ...(uplinkRow ? [uplinkRow] : [])].map(rowStatus);
+  const connected = statuses.filter(x => x === "connected").length + (uplink && !uplinkRow ? 1 : 0);
+  const nolink = statuses.length - statuses.filter(x => x === "connected").length;
+  return <div className="port-bay">
+    <div className="port-summary">
+      <span><i className="port-led connected" aria-hidden="true" />{connected} connected</span>
+      <span><i className="port-led nolink" aria-hidden="true" />{nolink} no link</span>
+      {unknown > 0 && <span><i className="port-led unread" aria-hidden="true" />{unknown} not read</span>}
+    </div>
+    <div className="port-grid">{all}</div>
+    {unknown > 0 && <p className="port-grid-note">{unknown} more port{unknown === 1 ? " is" : "s are"} not readable by OpenManage.</p>}
+    {footer && <div className="port-bay-foot">{footer}</div>}
   </div>;
 }
