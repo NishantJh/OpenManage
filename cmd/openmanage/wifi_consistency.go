@@ -15,19 +15,21 @@ import (
 // Passphrases are compared by keyed digest and are never returned.
 
 type roamingMember struct {
-	DeviceID   string `json:"device_id"`
-	DeviceName string `json:"device_name"`
-	Section    string `json:"section"`
-	Band       string `json:"band"`
-	Channel    string `json:"channel"`
-	Encryption string `json:"encryption"`
-	Disabled   bool   `json:"disabled"`
-	FastRoam   bool   `json:"fast_roaming"`     // 802.11r
-	Neighbors  bool   `json:"neighbor_reports"` // 802.11k
-	Steering   bool   `json:"bss_transition"`   // 802.11v
-	Domain     string `json:"mobility_domain"`
-	ssid       string
-	passDigest string
+	DeviceID     string `json:"device_id"`
+	DeviceName   string `json:"device_name"`
+	Section      string `json:"section"`
+	Band         string `json:"band"`
+	Channel      string `json:"channel"`
+	Encryption   string `json:"encryption"`
+	Disabled     bool   `json:"disabled"`
+	FastRoam     bool   `json:"fast_roaming"`     // 802.11r
+	Neighbors    bool   `json:"neighbor_reports"` // 802.11k
+	Steering     bool   `json:"bss_transition"`   // 802.11v
+	Domain       string `json:"mobility_domain"`
+	NeighborSync bool   `json:"neighbor_sync"` // nrsyncd installed and running
+	Live         bool   `json:"-"`             // true when from a live read
+	ssid         string
+	passDigest   string
 }
 
 type roamingIssue struct {
@@ -50,6 +52,9 @@ type roamingDevice struct {
 	Cfg        uciConfig
 	// Live is true when Cfg came from a live read, not a saved snapshot.
 	Live bool
+	// NeighborSync is true when nrsyncd is installed and running on this device.
+	// Only meaningful when Live is true (populated during a live refresh).
+	NeighborSync bool
 }
 
 type roamingStaleDevice struct {
@@ -132,8 +137,10 @@ func roamingMembers(d roamingDevice, key []byte) []roamingMember {
 			Band: radioBand(d.Cfg, radio), Channel: d.Cfg[radio+".channel"],
 			Encryption: get("encryption"), Disabled: get("disabled") == "1",
 			FastRoam: get("ieee80211r") == "1", Neighbors: get("ieee80211k") == "1",
-			Steering: get("ieee80211v") == "1" || get("bss_transition") == "1",
-			Domain:   get("mobility_domain"),
+			Steering:     get("ieee80211v") == "1" || get("bss_transition") == "1",
+			Domain:       get("mobility_domain"),
+			NeighborSync: d.NeighborSync,
+			Live:         d.Live,
 		}
 		m.ssid = ssid
 		if pass := firstNonEmpty(get("key"), get("sae_password")); pass != "" {
@@ -251,6 +258,28 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 	if len(k[true]) > 0 && len(k[false]) > 0 {
 		add("note", "neighbor_reports_mixed", "Neighbour reports (802.11k) are on for "+join(k[true])+" but off for "+join(k[false])+".")
 	}
+	// neighbor_sync_missing: 802.11k is on for 2+ APs but nrsyncd (neighbor report sync)
+	// is not running on any of them, so clients may not receive accurate neighbour lists.
+	// Only check when we have live data (NeighborSync is only populated during a live refresh).
+	hasLive := false
+	for _, m := range members {
+		if m.Live {
+			hasLive = true
+			break
+		}
+	}
+	if hasLive && len(k[true]) >= 2 {
+		hasSync := false
+		for _, m := range members {
+			if m.Neighbors && m.NeighborSync {
+				hasSync = true
+				break
+			}
+		}
+		if !hasSync {
+			add("note", "neighbor_sync_missing", "Neighbour reports (802.11k) are on for "+join(k[true])+" but neighbour report sync is not installed, so clients may not receive accurate neighbour lists. Install nrsyncd on these access points.")
+		}
+	}
 	if len(v[true]) > 0 && len(v[false]) > 0 {
 		add("note", "bss_transition_mixed", "Network steering (802.11v) is on for "+join(v[true])+" but off for "+join(v[false])+".")
 	}
@@ -315,7 +344,16 @@ var wirelessExportOperation = operation{
 	Audit: auditBestEffort, command: "uci export wireless",
 }
 
-// refreshRoamingCheck serves POST /api/wifi/roaming-check/refresh. It reads the wireless
+// nrsyncdStatusOperation checks whether the 802.11k neighbor report sync daemon
+// (nrsyncd) is installed and running on the device. It returns "installed" on
+// success and "not_installed" otherwise.
+var nrsyncdStatusOperation = operation{
+	Name: "nrsyncd_status", Label: "Neighbor report sync status",
+	Class: operationRead, Roles: []string{"admin"},
+	Timeout: healthCheckTimeout, OutputLimit: healthOutputLimit,
+	Audit: auditBestEffort, command: "sh -c 'ubus call nrsyncd status >/dev/null 2>&1 && echo installed || echo not_installed'",
+}
+
 // configuration live from every enrolled device, then returns the same comparison as GET.
 // Nothing is stored: no snapshot or drift entry is created. A device that cannot be read
 // keeps its last saved snapshot and is named in stale_devices. Admin-only.
@@ -352,15 +390,16 @@ func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
 // readLiveRoamingDevices reads at most three devices at a time. A failed read keeps the
 // snapshot already loaded in devices and adds the device to stale. No database write.
 func (a *app) readLiveRoamingDevices(ctx context.Context, devices []roamingDevice) ([]roamingDevice, []roamingStaleDevice) {
-	return readLiveRoamingDevices(ctx, devices, a.readLiveWireless)
+	return readLiveRoamingDevices(ctx, devices, a.readLiveWireless, a.readNrsyncdStatus)
 }
 
-func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read func(context.Context, string) (uciConfig, string)) ([]roamingDevice, []roamingStaleDevice) {
+func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read func(context.Context, string) (uciConfig, string), readNrsyncd func(context.Context, string) bool) ([]roamingDevice, []roamingStaleDevice) {
 	out := append([]roamingDevice(nil), devices...)
 	type liveResult struct {
-		cfg uciConfig
-		ok  bool
-		at  time.Time
+		cfg     uciConfig
+		nrsyncd bool
+		ok      bool
+		at      time.Time
 	}
 	results := make([]liveResult, len(devices))
 	const workers = 3
@@ -378,7 +417,11 @@ func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read f
 			}
 			defer func() { <-sem }()
 			cfg, msg := read(ctx, devices[i].ID)
-			results[i] = liveResult{cfg: cfg, ok: msg == "", at: time.Now().UTC()}
+			ns := false
+			if msg == "" && readNrsyncd != nil {
+				ns = readNrsyncd(ctx, devices[i].ID)
+			}
+			results[i] = liveResult{cfg: cfg, nrsyncd: ns, ok: msg == "", at: time.Now().UTC()}
 		}()
 	}
 	wg.Wait()
@@ -388,6 +431,7 @@ func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read f
 			out[i].Cfg = results[i].cfg
 			out[i].CapturedAt = results[i].at
 			out[i].Live = true
+			out[i].NeighborSync = results[i].nrsyncd
 			continue
 		}
 		out[i].Live = false
@@ -426,7 +470,22 @@ func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig,
 	return cfg, ""
 }
 
-// loadRoamingDevices reads every enrolled device with its latest stored snapshot. A
+// readNrsyncdStatus checks whether nrsyncd is installed and running on the device.
+// Returns true if the daemon responds to ubus.
+func (a *app) readNrsyncdStatus(ctx context.Context, deviceID string) bool {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return false
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		return false
+	}
+	defer session.Close()
+	res := session.run(nrsyncdStatusOperation)
+	return res.Status == "ok" && strings.TrimSpace(res.Output) == "installed"
+}
+
 // non-zero status is the HTTP status for the returned message.
 func (a *app) loadRoamingDevices(ctx context.Context, key []byte) ([]roamingDevice, int, string) {
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, s.captured_at, s.ciphertext

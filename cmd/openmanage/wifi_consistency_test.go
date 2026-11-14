@@ -164,7 +164,7 @@ func TestReadLiveRoamingDevicesFallsBackAndBoundsWorkers(t *testing.T) {
 		}
 		return readSlow(ctx, id)
 	}
-	live, stale := readLiveRoamingDevices(context.Background(), devices, read)
+	live, stale := readLiveRoamingDevices(context.Background(), devices, read, func(context.Context, string) bool { return false })
 	if !live[0].Live || live[1].Live || live[2].Live {
 		t.Fatalf("live flags = %v %v %v", live[0].Live, live[1].Live, live[2].Live)
 	}

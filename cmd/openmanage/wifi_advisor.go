@@ -245,6 +245,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
+	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
 	sort.SliceStable(rep.Suggestions, func(i, j int) bool {
 		a, b := rep.Suggestions[i], rep.Suggestions[j]
 		if (a.Severity == "warning") != (b.Severity == "warning") {
@@ -604,7 +605,72 @@ func advisorHasUsteer(in advisorInput, ids []string) bool {
 	return false
 }
 
-// roamingAdvice builds a checklist-based suggestion: it names the options that are actually
+// neighborSyncMissing suggests installing 802.11k neighbor report sync (nrsyncd) when
+// 802.11k is enabled on 2+ devices sharing an SSID. Without it, clients may not receive
+// accurate neighbour lists even though 802.11k is turned on.
+func neighborSyncMissing(in advisorInput) []advisorSuggestion {
+	byID := map[string]roamingDevice{}
+	for _, d := range in.Devices {
+		byID[d.ID] = d
+	}
+	// Group devices by SSID, tracking which have 802.11k enabled.
+	bySSID := map[string][]string{} // SSID -> device IDs with 802.11k on
+	for _, d := range in.Devices {
+		if d.Cfg == nil {
+			continue
+		}
+		for path, typ := range d.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+				continue
+			}
+			if mode := d.Cfg[path+".mode"]; mode != "" && mode != "ap" {
+				continue
+			}
+			if d.Cfg[path+".disabled"] == "1" {
+				continue
+			}
+			ssid := d.Cfg[path+".ssid"]
+			if ssid == "" {
+				continue
+			}
+			if d.Cfg[path+".ieee80211k"] == "1" {
+				bySSID[ssid] = append(bySSID[ssid], d.ID)
+			}
+		}
+	}
+	var out []advisorSuggestion
+	for _, ssid := range advisorKeys(bySSID) {
+		ids := bySSID[ssid]
+		if len(ids) < 2 {
+			continue
+		}
+		// Deduplicate device IDs.
+		seen := map[string]bool{}
+		var unique []string
+		for _, id := range ids {
+			if !seen[id] {
+				seen[id] = true
+				unique = append(unique, id)
+			}
+		}
+		if len(unique) < 2 {
+			continue
+		}
+		s := advisorSuggestion{
+			Code: "neighbor_sync_missing", Kind: "setting", Severity: "note",
+			Title: fmt.Sprintf("Neighbour report sync is not installed for %q", ssid),
+			Detail: fmt.Sprintf("802.11k (neighbour reports) is on for %d access points serving %q, but neighbour report sync (nrsyncd) is not installed. Without it, clients may not receive accurate neighbour lists, so 802.11k is less effective.",
+				len(unique), ssid),
+			Setting:   "Install 802.11k neighbour report sync (nrsyncd) on these access points so they share neighbour lists over the network.",
+			Devices:   in.names(unique...),
+			deviceIDs: unique,
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
 // off, mentions usteer only when it is configured, and adds the given physical hint.
 func roamingAdvice(in advisorInput, ids []string, powerHint string) string {
 	var parts []string
