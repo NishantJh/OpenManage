@@ -14,7 +14,7 @@ const srcOf=(a?:IpamAddress)=>a?" – "+(a.sources.filter(x=>x!=="note").map(x=>
 
 export function planFix(c:IpamConflict,addresses:IpamAddress[]):FixPlan|null{
  if(c.kind==="ip_multiple_macs"&&c.ip){
-  const hints=[...new Set(c.mac_hints??[])];
+  const hints=c.mac_hints??[];
   if(hints.length<2)return null;
   const priv=hints.filter(isPrivateMAC),stable=hints.filter(h=>!isPrivateMAC(h));
   const opt=(h:string):FixOption=>({key:h,label:`Keep ${c.ip} for the device ${h}`,ip:c.ip!,prefixes:[prefix(h)]});
