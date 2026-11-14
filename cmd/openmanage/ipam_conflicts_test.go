@@ -123,7 +123,7 @@ func TestIPAMConflictKinds(t *testing.T) {
 	one(conflictUnrecordedClient, "192.168.1.60", "note")
 	one(conflictFixedIPInPool, "192.168.1.130", "note")
 	one(conflictOutsideSubnets, "10.5.5.5", "note")
-	if c := one(conflictDuplicateHostname, "192.168.1.110", "warning"); !strings.Contains(c.Message, "192.168.1.112") {
+	if c := one(conflictDuplicateHostname, "192.168.1.110", "warning"); !strings.Contains(c.Message, "192.168.1.112") || len(c.IPs) != 2 {
 		t.Errorf("duplicate_hostname: %+v", c)
 	}
 	// Fixed outside the pool: flagged on the row, no conflict and no unrecorded note.
@@ -283,5 +283,17 @@ func TestIpamObsStale(t *testing.T) {
 	}
 	if !ipamObsStale(ipamObservation{ObservedAt: now.Add(-time.Hour)}, now) {
 		t.Fatal("old poll must be dropped")
+	}
+}
+
+func TestDuplicateHostnameIgnoresManagedOnlyName(t *testing.T) {
+	rows := []*ipamRow{
+		{ipamAddress: ipamAddress{IP: "192.168.1.75", Hostname: "ap2"}, leaseName: "ap2", num: ipSortKey("192.168.1.75")},
+		{ipamAddress: ipamAddress{IP: "192.168.1.223", Hostname: "ap2"}, managedName: "ap2", num: ipSortKey("192.168.1.223")},
+	}
+	for _, c := range detectIPAMConflicts(rows, nil, nil, nil, nil, nil) {
+		if c.Kind == conflictDuplicateHostname {
+			t.Fatalf("managed-only name raised a duplicate: %+v", c)
+		}
 	}
 }

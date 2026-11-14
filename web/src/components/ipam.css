@@ -25,3 +25,4 @@
 .ipam-rule-title{font-size:var(--fs-h4)}
 .ipam-auto h3,.ipam-plan h3,.ipam-plan-auto h3{margin:0}
 .ipam-pool-card{display:block;margin:var(--space-2) 0}
+.ipam-fix-open{margin-top:var(--space-2)}

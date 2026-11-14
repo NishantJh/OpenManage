@@ -4,7 +4,7 @@ import { Button, Callout, Checkbox, Field, Select, TextInput } from "./ui";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
 
-export type ReservationDraft={op:"add"|"edit"|"remove";deviceId:string;targetIP?:string;fromIP?:string;ip:string;name:string;macs:string};
+export type ReservationDraft={op:"add"|"edit"|"remove";deviceId:string;targetIP?:string;fromIP?:string;fromPrefixes?:string[];ip:string;name:string;macs:string};
 
 const ackText="I understand this can move a connected device to a new address when it renews";
 
@@ -24,7 +24,7 @@ export default function IpamReservations({draft,routers,suggested,onChange,onClo
   const macs=draft.macs.split(/[\s,]+/).filter(Boolean);
   const body:Record<string,unknown>={op:draft.op,acknowledge_client_impact:acknowledge,acknowledge_duplicate_name:dup};
   if(draft.op!=="add")body.target_ip=draft.targetIP;
-  if(draft.op!=="remove"){body.ip=draft.ip.trim();body.name=draft.name.trim();if(macs.length)body.macs=macs;else if(draft.fromIP)body.from_ip=draft.fromIP}
+  if(draft.op!=="remove"){body.ip=draft.ip.trim();body.name=draft.name.trim();if(macs.length)body.macs=macs;else if(draft.fromIP){body.from_ip=draft.fromIP;if(draft.fromPrefixes?.length)body.from_ip_prefixes=draft.fromPrefixes}}
   try{
    const r=await apiFetch(`/api/devices/${draft.deviceId}/dhcp-reservations/preview`,"POST",body);
    const data=await r.json();

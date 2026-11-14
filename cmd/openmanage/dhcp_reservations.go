@@ -46,12 +46,16 @@ type dhcpHost struct {
 }
 
 type dhcpReservationRequest struct {
-	Op                      string   `json:"op"`
-	Section                 string   `json:"section"`
-	TargetIP                string   `json:"target_ip"`
-	Name                    string   `json:"name"`
-	MACs                    []string `json:"macs"`
-	FromIP                  string   `json:"from_ip"`
+	Op       string   `json:"op"`
+	Section  string   `json:"section"`
+	TargetIP string   `json:"target_ip"`
+	Name     string   `json:"name"`
+	MACs     []string `json:"macs"`
+	FromIP   string   `json:"from_ip"`
+	// FromIPPrefixes optionally narrows from_ip to the MACs that start with one of these
+	// three-byte prefixes (aa:bb:cc), so a guided conflict fix can pick the right device(s) when
+	// several MACs claim one address. All matching MACs are reserved together.
+	FromIPPrefixes          []string `json:"from_ip_prefixes"`
 	IP                      string   `json:"ip"`
 	AcknowledgeClientImpact bool     `json:"acknowledge_client_impact"`
 	// Interface, PoolStart and PoolLimit are used only by op "pool": set the interface's DHCP
@@ -165,7 +169,20 @@ func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationReque
 		if _, ok := strictIPv4(in.FromIP); !ok {
 			return in, "from_ip must be an IPv4 address"
 		}
+		if len(in.FromIPPrefixes) > 4 {
+			return in, "too many from_ip_prefixes"
+		}
+		for i, p := range in.FromIPPrefixes {
+			p = strings.ToLower(strings.TrimSpace(p))
+			if !macPrefixPattern.MatchString(p) {
+				return in, "from_ip_prefixes must look like aa:bb:cc"
+			}
+			in.FromIPPrefixes[i] = p
+		}
 		return in, ""
+	}
+	if len(in.FromIPPrefixes) > 0 {
+		return in, "from_ip_prefixes needs from_ip"
 	}
 	macs, msg := normalizeReservationMACs(in.MACs)
 	in.MACs = macs
@@ -175,6 +192,15 @@ func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationReque
 // resolveMACsFromIP finds the MAC live at an address in the router's observation and, since
 // an address may be seen only by an access point, in every other device's observation.
 func resolveMACsFromIP(ip string, observations ...*ipamObservation) ([]string, *reservationPlanError) {
+	return resolveMACsFromIPPrefixed(ip, nil, observations...)
+}
+
+var macPrefixPattern = regexp.MustCompile(`^[0-9a-f]{2}(:[0-9a-f]{2}){2}$`)
+
+// resolveMACsFromIPPrefixed is resolveMACsFromIP with an optional prefix filter. With prefixes,
+// every live MAC at the address that matches one of them is returned (a person chose them, so
+// several are fine: one machine on Ethernet and Wi-Fi). Without, exactly one MAC must be live.
+func resolveMACsFromIPPrefixed(ip string, prefixes []string, observations ...*ipamObservation) ([]string, *reservationPlanError) {
 	set := map[string]bool{}
 	seen := false
 	for _, obs := range observations {
@@ -195,6 +221,22 @@ func resolveMACsFromIP(ip string, observations ...*ipamObservation) ([]string, *
 	}
 	if !seen {
 		return nil, &reservationPlanError{Status: http.StatusConflict, Message: "no live lease data yet; type the MAC address instead"}
+	}
+	if len(prefixes) > 0 {
+		var out []string
+		for m := range set {
+			for _, p := range prefixes {
+				if strings.HasPrefix(strings.ToLower(m), p) {
+					out = append(out, m)
+					break
+				}
+			}
+		}
+		if len(out) == 0 {
+			return nil, &reservationPlanError{Status: http.StatusConflict, Message: "none of the chosen devices is seen at that address now; type the MAC address instead"}
+		}
+		sort.Strings(out)
+		return out, nil
 	}
 	switch len(set) {
 	case 0:
@@ -395,7 +437,7 @@ func planReservation(req dhcpReservationRequest, hosts []dhcpHost, subnets []ipa
 		}
 		if req.FromIP != "" {
 			var perr *reservationPlanError
-			if macs, perr = resolveMACsFromIP(req.FromIP, append([]*ipamObservation{obs}, others...)...); perr != nil {
+			if macs, perr = resolveMACsFromIPPrefixed(req.FromIP, req.FromIPPrefixes, append([]*ipamObservation{obs}, others...)...); perr != nil {
 				return plan, perr
 			}
 		}
