@@ -484,9 +484,23 @@ type roamingApplyFunc func(ctx context.Context, e roamingEntry) (string, string)
 // runRoamingEntries applies the ready entries strictly one after another and stops at the
 // first one that does not end as applied. Later entries are marked not attempted.
 func runRoamingEntries(ctx context.Context, entries []roamingEntry, apply roamingApplyFunc, persist func([]roamingEntry)) (string, string) {
+	return runRoamingEntriesSettle(ctx, entries, apply, persist, nil)
+}
+
+// runRoamingEntriesSettle is the same with an optional wait after each applied access point,
+// used by the optimize apply so every AP gets the same 90 second settle as a radio change.
+func runRoamingEntriesSettle(ctx context.Context, entries []roamingEntry, apply roamingApplyFunc, persist func([]roamingEntry), settle func(context.Context) error) (string, string) {
 	applied := 0
 	var stoppedAt string
 	interrupted := false
+	moreReady := func(from int) bool {
+		for _, e := range entries[from:] {
+			if e.Status == entryReady {
+				return true
+			}
+		}
+		return false
+	}
 	for i := range entries {
 		e := &entries[i]
 		if e.Status != entryReady {
@@ -514,6 +528,12 @@ func runRoamingEntries(ctx context.Context, entries []roamingEntry, apply roamin
 			stoppedAt = e.DeviceName
 		}
 		persist(entries)
+		if outcome == "applied" && settle != nil && moreReady(i+1) {
+			if err := settle(ctx); err != nil {
+				interrupted = true
+				break
+			}
+		}
 	}
 	switch {
 	case interrupted && applied > 0:
@@ -539,6 +559,17 @@ func countAPs(n int) string {
 func (a *app) runRoamingRun(runID int64, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), roamingRunTimeout)
 	defer cancel()
+	a.runRoamingRunCtx(ctx, runID, userID)
+}
+
+// runRoamingRunCtx is the same work under a caller-owned context, used by the optimize apply
+// so one overall budget covers every access point in the run.
+func (a *app) runRoamingRunCtx(ctx context.Context, runID int64, userID string) {
+	a.runRoamingRunCtxSettle(ctx, runID, userID, nil)
+}
+
+// runRoamingRunCtxSettle also waits between access points when driven by an optimize run.
+func (a *app) runRoamingRunCtxSettle(ctx context.Context, runID int64, userID string, settle func(context.Context) error) {
 	var run roamingRun
 	if err := scanRoamingRun(a.db.QueryRow(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs WHERE id=$1`, runID), &run); err != nil {
 		return
@@ -556,7 +587,7 @@ func (a *app) runRoamingRun(runID int64, userID string) {
 		defer c()
 		_, _ = a.db.Exec(sctx, `UPDATE roaming_profile_runs SET entries=$2 WHERE id=$1 AND status='applying'`, runID, data)
 	}
-	status, detail := runRoamingEntries(ctx, run.Entries, apply, persist)
+	status, detail := runRoamingEntriesSettle(ctx, run.Entries, apply, persist, settle)
 	a.finishRoamingRun(runID, userID, run, status, detail)
 }
 

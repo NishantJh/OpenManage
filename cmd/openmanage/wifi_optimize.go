@@ -42,6 +42,8 @@ type optimizeItemView struct {
 	Changes    []advisorRadioItem `json:"changes"`
 	Risk       string             `json:"risk"`
 	Selected   bool               `json:"selected"`
+	Status     string             `json:"status"`
+	Detail     string             `json:"detail,omitempty"`
 }
 
 type optimizeRunView struct {
@@ -49,6 +51,7 @@ type optimizeRunView struct {
 	Status    string             `json:"status"`
 	Detail    string             `json:"detail,omitempty"`
 	ExpiresAt time.Time          `json:"expires_at"`
+	StartedAt *time.Time         `json:"started_at,omitempty"`
 	Items     []optimizeItemView `json:"items"`
 	Skipped   []advisorRadioSkip `json:"skipped"`
 	Notes     []string           `json:"notes"`
@@ -63,7 +66,7 @@ type optimizePlannedItem struct {
 	Notice       string
 }
 
-const optimizeRunColumns = `id, status, expires_at, detail, skipped, notes`
+const optimizeRunColumns = `id, status, expires_at, detail, skipped, notes, started_at`
 
 // optimizeNotice uses the S8d wording: say what people will feel, not what changes.
 func optimizeNotice(names []string) string {
@@ -534,6 +537,7 @@ func (a *app) finishOptimizePreview(ctx context.Context, runID int64, items []op
 		return err
 	}
 	defer tx.Rollback(ctx)
+	roamingIDs := []int64{}
 	for i, item := range items {
 		changes, err := json.Marshal(item.Changes)
 		if err != nil {
@@ -550,11 +554,19 @@ func (a *app) finishOptimizePreview(ctx context.Context, runID int64, items []op
 		var roamingRun any
 		if item.RoamingRunID != nil {
 			roamingRun = *item.RoamingRunID
+			roamingIDs = append(roamingIDs, *item.RoamingRunID)
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO wifi_optimize_items
 			(run_id,position,kind,device_id,ssid,roaming_run_id,changes,notice,status)
 			VALUES($1,$2,$3,$4,$5,$6,$7,$8,'planned')`,
 			runID, i+1, item.Kind, deviceID, ssid, roamingRun, changes, item.Notice); err != nil {
+			return err
+		}
+	}
+	// The child roaming previews share this run's usable window; otherwise their own TTL can
+	// expire while the admin is still reviewing the optimize preview.
+	if len(roamingIDs) > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE roaming_profile_runs SET created_at=NOW() WHERE id=ANY($1)`, roamingIDs); err != nil {
 			return err
 		}
 	}
@@ -584,6 +596,12 @@ func reapWifiOptimizeRuns(ctx context.Context, q interface {
 	_, err := q.Exec(ctx, `UPDATE wifi_optimize_runs SET status='failed',finished_at=NOW(),
 		detail='interrupted while preparing; preview again'
 		WHERE status='previewing' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int((3 * optimizePreviewTTL).Seconds()))
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `UPDATE wifi_optimize_runs SET status='failed',finished_at=NOW(),
+		detail='interrupted while applying; check each access point'
+		WHERE status IN ('applying','undoing') AND started_at < NOW() - ($1 * INTERVAL '1 second')`, int(optimizeApplyStale.Seconds()))
 	return err
 }
 
@@ -607,7 +625,7 @@ func (a *app) readOptimizeRun(ctx context.Context, id int64) (optimizeRunView, e
 	var view optimizeRunView
 	var skipped, notes []byte
 	err := a.db.QueryRow(ctx, `SELECT `+optimizeRunColumns+` FROM wifi_optimize_runs WHERE id=$1`, id).Scan(
-		&view.ID, &view.Status, &view.ExpiresAt, &view.Detail, &skipped, &notes)
+		&view.ID, &view.Status, &view.ExpiresAt, &view.Detail, &skipped, &notes, &view.StartedAt)
 	if err != nil {
 		return view, err
 	}
@@ -618,7 +636,7 @@ func (a *app) readOptimizeRun(ctx context.Context, id int64) (optimizeRunView, e
 		return view, err
 	}
 	view.Items = []optimizeItemView{}
-	rows, err := a.db.Query(ctx, `SELECT i.id,i.kind,COALESCE(i.ssid,''),COALESCE(d.name,''),i.changes,i.notice
+	rows, err := a.db.Query(ctx, `SELECT i.id,i.kind,COALESCE(i.ssid,''),COALESCE(d.name,''),i.changes,i.notice,i.status,i.detail
 		FROM wifi_optimize_items i LEFT JOIN devices d ON d.id=i.device_id
 		WHERE i.run_id=$1 ORDER BY i.position`, id)
 	if err != nil {
@@ -628,7 +646,7 @@ func (a *app) readOptimizeRun(ctx context.Context, id int64) (optimizeRunView, e
 	for rows.Next() {
 		var item optimizeItemView
 		var changes []byte
-		if err := rows.Scan(&item.ID, &item.Kind, &item.SSID, &item.DeviceName, &changes, &item.Notice); err != nil {
+		if err := rows.Scan(&item.ID, &item.Kind, &item.SSID, &item.DeviceName, &changes, &item.Notice, &item.Status, &item.Detail); err != nil {
 			return view, err
 		}
 		if err := json.Unmarshal(changes, &item.Changes); err != nil {
