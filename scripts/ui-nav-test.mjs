@@ -190,10 +190,10 @@ try {
   await page.getByRole("tab", { name: /edit rooms/i }).click();
   const box = async () => (await page.locator("svg.fp-svg").getAttribute("viewBox")).split(" ").map(Number);
   await page.getByRole("button", { name: /add room/i }).click();
-  await page.locator(".fp-room-size", { hasText: "12 × 10 ft" }).waitFor();
+  await page.locator(".fp-room-size", { hasText: "120 ft²" }).waitFor();
   const small = await box();
   await page.getByLabel(/width/i).first().fill("60");
-  await page.locator(".fp-room-size", { hasText: "60 × 10 ft" }).waitFor();
+  await page.locator(".fp-room-size", { hasText: "600 ft²" }).waitFor();
   const wide = await box();
   assert.ok(wide[2] > small[2], "canvas grows with the room");
   await page.getByLabel(/width/i).first().fill("12");
@@ -219,7 +219,7 @@ try {
   const free = await dragHandle(3, 0, true);
   assert.ok(Math.abs(free * 4 - Math.round(free * 4)) > 0.01, `Shift drag should not snap, got ${free} ft`);
   await page.getByLabel(/width/i).first().fill("12");
-  await page.locator(".fp-room-size", { hasText: "12 × 10 ft" }).waitFor();
+  await page.locator(".fp-room-size", { hasText: "120 ft²" }).waitFor();
   // A second room is placed beside the first, never on top of it.
   await page.getByRole("button", { name: /add room/i }).click();
   await page.waitForFunction(() => document.querySelectorAll("rect.fp-room").length === 2);

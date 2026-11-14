@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Disclosure, Tabs, useConfirm } from "../ui";
+import { Button, Callout, Disclosure, Segmented, Tabs, Toggle, useConfirm } from "../ui";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Save } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
@@ -11,6 +11,8 @@ import PlanCanvas from "./PlanCanvas";
 import TrackingSettings from "./TrackingSettings";
 import { CROP_MIN, EPS, FT, FULL_CROP, MAX, MAX_SIZE, MIN_SIZE, PAD, REFRESH_MS, clamp, guessedRoom, imageView, inRoom, isFree, latch, placeDots, placedAt, snapQ, snapToWall } from "./geometry";
 import type { WiredFocus } from "./geometry";
+import { defaultUnit, saveUnit, scaleChoices, toMetres } from "./units";
+import type { Unit } from "./units";
 
 type MapTab="map"|"edit"|"calibration";
 
@@ -21,7 +23,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const [focusId,setFocusId]=useState(()=>new URLSearchParams(window.location.search).get("device")??"");
  const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [plan,setPlan]=useState<Plan>({rooms:[],placements:[]}),[dirty,setDirty]=useState(false),[saving,setSaving]=useState(false),[message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
- const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(true);
+ const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(false);
  const [drag,setDrag]=useState<{kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";key:string;dx:number;dy:number;extent:{x:number;y:number}}|null>(null),[pick,setPick]=useState("");
  const [settings,setSettings]=useState<MonitoringSettings|null>(null),[clients,setClients]=useState<WifiClient[]>([]),[events,setEvents]=useState<WifiClientEvent[]>([]),[trackBusy,setTrackBusy]=useState(false);
  const [wiredFocus,setWiredFocus]=useState<WiredFocus|null>(null),[wiredFocusState,setWiredFocusState]=useState<"idle"|"loading"|"found"|"missing">("idle");
@@ -69,6 +71,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  },[focusId,clientsReady,clients]);
  useEffect(()=>{if(!focusRoom)return;const el=editCard.current?.querySelector<HTMLInputElement>(`input[data-room="${focusRoom}"]`);el?.focus();el?.select();setFocusRoom("")},[focusRoom,tab]);
  const nameOf=(id:string)=>devices.find(d=>d.id===id)?.name??"Unknown access point";
+ const online=(id:string)=>devices.find(d=>d.id===id)?.status==="online";
  // The shown part of the picture is `cr` (fractions); the full picture is drawn larger and clipped to it.
  const cr=plan.image?.crop??FULL_CROP;
  const img=imageView(plan);
@@ -77,8 +80,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  // The canvas is held still while dragging so the pointer-to-plan mapping does not shift under the cursor.
  const {x:extentX,y:extentY}=drag?.extent??fit;
  const px=(extentX+PAD)/Math.max(width,200),P=(n:number)=>n*px; // P(n): n screen pixels in plan units
- // Scale bar: the longest round length (in feet) that is at most about 150 screen pixels wide.
- const scaleFt=[100,50,20,10,5,2,1].find(f=>f*FT/px<=150)??1;
+ // Scale bar: the longest round length that is at most about 150 screen pixels wide.
+ const [unit,setUnitState]=useState<Unit>(defaultUnit),setUnit=(u:Unit)=>{setUnitState(u);saveUnit(u)};
+ const scaleLen=scaleChoices(unit).find(f=>toMetres(f,unit)/px<=150)??1;
  const change=(next:Plan)=>{setPlan(next);setDirty(true)};
  function toPlan(e:{clientX:number;clientY:number}){const r=svg.current!.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*(extentX+PAD)-PAD,y:(e.clientY-r.top)/r.height*(extentY+PAD)-PAD}}
  function start(e:React.PointerEvent,kind:"room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb",key:string,ox:number,oy:number){if(!canEdit)return;const p=toPlan(e);(e.currentTarget as Element).setPointerCapture(e.pointerId);setDrag({kind,key,dx:p.x-ox,dy:p.y-oy,extent:fit})}
@@ -97,7 +101,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
    if(ok)change({...plan,rooms:plan.rooms.map(r=>r.id===cur.id?{...r,...ok}:r)})}
   else{const pos=snapToWall(plan.rooms,clamp(snap(p.x-drag.dx),MAX),clamp(snap(p.y-drag.dy),MAX));change({...plan,placements:plan.placements.map(a=>a.device_id===drag.key?{...a,...pos}:a)})}}
  function startCrop(){setAdjust(false);setDraft({...cr})}
- function applyCrop(){if(!img||!draft)return;const w=draft.w*img.fullW;if(w<1){setMessage({tone:"error",text:"The cropped picture would be under 3 ft wide. Keep more of it."});return}
+ function applyCrop(){if(!img||!draft)return;const w=draft.w*img.fullW;if(w<1){setMessage({tone:"error",text:"The cropped picture would be too narrow. Keep more of it."});return}
   const full=draft.x<.001&&draft.y<.001&&draft.w>.999&&draft.h>.999;
   const {crop:_old,...rest}=plan.image!;
   change(latch({...plan,image:{...rest,x:img.fullX+draft.x*img.fullW,y:img.fullY+draft.y*img.fullH,width_m:w,...(full?{}:{crop:draft})}}));setDraft(null)}
@@ -107,7 +111,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  function place(){if(!pick)return;const load=(r:FloorRoom)=>plan.placements.filter(a=>inRoom(r,a.x,a.y,EPS)).length,r=[...plan.rooms].sort((a,b)=>load(a)-load(b))[0],pos=r?{x:r.x+r.w/2,y:r.y}:{x:1,y:1};change({...plan,placements:[...plan.placements,{device_id:pick,...pos}]});setPick("")}
  // Uploading stores the picture on the server at once; only its facts are merged here so
  // room edits that are not saved yet are kept.
- async function uploadImage(file:File){setImgBusy(true);setMessage(null);try{const r=await fetch("/api/floor-plan/image",{method:"PUT",headers:{"X-CSRF-Token":csrfToken()},body:file});const data=await r.json();if(!r.ok)throw Error(data.error||"Could not upload the image");setPlan(p=>latch({...p,image:p.image&&data.image?{...data.image,...(p.rooms.length||p.placements.length?{x:p.image.x,y:p.image.y}:{x:0,y:0}),width_m:p.image.width_m}:data.image&&lastWidth?{...data.image,width_m:lastWidth}:data.image}));setDirty(true);setDraft(null);setAdjust(true);setMessage({tone:"notice",text:"Plan image uploaded. Set its width in feet or drag its corner so it lines up, then draw the rooms over it."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not upload the image"})}finally{setImgBusy(false)}}
+ async function uploadImage(file:File){setImgBusy(true);setMessage(null);try{const r=await fetch("/api/floor-plan/image",{method:"PUT",headers:{"X-CSRF-Token":csrfToken()},body:file});const data=await r.json();if(!r.ok)throw Error(data.error||"Could not upload the image");setPlan(p=>latch({...p,image:p.image&&data.image?{...data.image,...(p.rooms.length||p.placements.length?{x:p.image.x,y:p.image.y}:{x:0,y:0}),width_m:p.image.width_m}:data.image&&lastWidth?{...data.image,width_m:lastWidth}:data.image}));setDirty(true);setDraft(null);setAdjust(true);setMessage({tone:"notice",text:"Plan image uploaded. Set its width or drag its corner so it lines up, then draw the rooms over it."})}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not upload the image"})}finally{setImgBusy(false)}}
  async function removeImage(){if(!await confirm({title:"Remove plan image?",body:"Remove the plan image? Rooms and access points stay.",confirmLabel:"Remove image",danger:true}))return;setImgBusy(true);try{const r=await apiFetch("/api/floor-plan/image","DELETE");if(!r.ok)throw Error();if(plan.image)setLastWidth(plan.image.width_m);setPlan(p=>({...p,image:undefined}));setAdjust(false);setDraft(null)}catch{setMessage({tone:"error",text:"Could not remove the plan image."})}finally{setImgBusy(false)}}
  async function save(){setSaving(true);setMessage(null);try{const saved=await apiJSON<Plan>("/api/floor-plan","PUT",{rooms:plan.rooms,placements:plan.placements,image:plan.image?{x:plan.image.x,y:plan.image.y,width_m:plan.image.width_m,crop:plan.image.crop}:undefined},"Could not save the floor plan");setPlan(saved);setDirty(false);setMessage({tone:"notice",text:"Floor plan saved."});onChanged()}catch(err){setMessage({tone:"error",text:err instanceof Error?err.message:"Could not save the floor plan"})}finally{setSaving(false)}}
 
@@ -153,7 +157,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
   else focusText=<>Open Usage, then click a device name to show it on the map.</>;
  }
 
- const desc=tab==="edit"?"Draw rooms, set the plan image and place access points. Sizes in feet; drawing only, nothing is changed on any router.":tab==="calibration"?"Stand in a room with a tracked device and press Calibrate. Needs two access points hearing it (usteer).":"Where your access points are and which devices are connected to them. Sizes in feet; drawing only, nothing is changed on any router.";
+ const desc=tab==="edit"?"Draw rooms, set the plan image and place access points. Drawing only, nothing is changed on any router.":tab==="calibration"?"Stand in a room with a tracked device and press Calibrate. Needs two access points hearing it (usteer).":"Where your access points are and which devices are connected to them. Drawing only, nothing is changed on any router.";
  const tabs:{key:MapTab;label:string}[]=[{key:"map",label:"Map"},{key:"edit",label:"Edit rooms and access points"},{key:"calibration",label:"Room calibration"}];
  return <section className={"audit-section fp fp-tab-"+tab}>
   <div className="section-head"><div><h2>Floor plan</h2><p>{desc}</p></div>
@@ -163,7 +167,8 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
   <div className="fp-grid">
    <div className="fp-card fp-map">
     <div className="fp-toolbar">
-     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span><span title="Typical indoor range of about 30 ft. Walls are not taken into account."><Checkbox checked={showRange} onChange={setShowRange} label="Estimated range"/></span></div>
+     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span></div>
+     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/></div>
      <TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/>
     </div>
     {focusId&&<div className="fp-focus-note">
@@ -171,14 +176,14 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
      <Button variant="secondary" type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</Button>
     </div>}
     <div className="fp-stage">
-    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,drag,setDrag,extentX,extentY,px,P,scaleFt,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}}/>
+    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,drag,setDrag,extentX,extentY,px,P,scaleLen,unit,online,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}}/>
     </div>
     {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{tab!=="edit"&&<Button variant="secondary" className="fp-gap-top" onClick={addRoom}><Plus size={15}/> Add room</Button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
    <DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}}/>
   </div>
-  {canEdit&&tab==="edit"&&<EditPanel {...{editCard,plan,change,patchRoom,addRoom,canEdit,imgBusy,uploadImage,cropping,applyCrop,setDraft,startCrop,adjust,setAdjust,removeImage,nameOf,pick,setPick,unplaced,place}}/>}
+  {canEdit&&tab==="edit"&&<EditPanel {...{unit,editCard,plan,change,patchRoom,addRoom,canEdit,imgBusy,uploadImage,cropping,applyCrop,setDraft,startCrop,adjust,setAdjust,removeImage,nameOf,pick,setPick,unplaced,place}}/>}
    {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty} onChanged={()=>void loadClients()}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><Button variant="secondary" className="fp-gap-top" onClick={addRoom}><Plus size={15}/> Add room</Button></div>)}
    {tab==="map"&&presence}
    {dialog}
