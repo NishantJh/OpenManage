@@ -25,6 +25,7 @@ const ipam={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",r
  addresses:[...devices.map((d,i)=>({ip:d.address,hostname:d.name,mac_hint:"…:0"+i+":cd",sources:["inventory"],seen_on:["d1"],last_seen:ago(1),subnet:"192.168.1.0/24",in_pool:false,fixed_ip:true})),
   {ip:"192.168.1.120",hostname:"pixel-8",mac_hint:"…:01:ab",sources:["dhcp"],seen_on:["d1"],last_seen:ago(0),subnet:"192.168.1.0/24",in_pool:true,fixed_ip:false}],
  routers:[],conflicts:[{kind:"duplicate",ip:"192.168.1.55",severity:"warning",message:"Two clients claimed 192.168.1.55 (demo data)."}],notes:["Demo data, not a real network."]};
+let demoMissingSnapshots=["Garage AP"];
 const roaming={networks:[{ssid:"HomeWiFi",uniform:false,issues:[{level:"problem",code:"ft",text:"Fast roaming is on for Living room AP but off for Upstairs AP."}],members:devices.slice(1,3).map((d,i)=>({device_id:d.id,device_name:d.name,section:"default_radio"+i,band:"5g",channel:i?"44":"36",encryption:"sae-mixed",disabled:false,fast_roaming:i===0,neighbor_reports:true,bss_transition:true,mobility_domain:"4f57"}))}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),device_count:4};
 const audit=Array.from({length:8},(_,i)=>({id:i+1,username:"demo",action:["login","device.create","snapshot.capture","backup.create"][i%4],resource_type:"device",resource_id:"d"+(1+i%4),details:{},created_at:ago(i*47)}));
 const maintenanceOps=[
@@ -106,6 +107,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
  if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
  if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
+ m=p.match(/^\/api\/devices\/([^/]+)\/config-snapshots$/);
+ if(m&&method==="POST"){const d=devices.find(x=>x.id===m![1]);if(d)demoMissingSnapshots=demoMissingSnapshots.filter(n=>n!==d.name);return [201,{first:false,changed:false,snapshot:{id:1}}]}
  if(p==="/api/maintenance-ops")return [200,maintenanceOps];
  if(p==="/api/config-schema")return [200,{pages:[{key:"interfaces",label:"Interfaces",group:"Network",packages:["network"]},{key:"dhcp",label:"DHCP and DNS",group:"Network",packages:["dhcp"]},{key:"wireless",label:"Wireless",group:"Network",packages:["wireless"]},{key:"system",label:"System",group:"System",packages:["system"],fields:settingFields},{key:"firewall",label:"Firewall",group:"Network",packages:["firewall"]},{key:"software",label:"Software",group:"Software",packages:[]},{key:"advanced",label:"Raw UCI",group:"Advanced",packages:[]}]}];
  if(p==="/api/config-settings")return [200,[]];
@@ -152,7 +155,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/ipam/plan")return [200,{mode:"ask",roles:[],tagged:[],proposals:[]}];
  if(p==="/api/ipam/auto")return [200,{rules:[],changes:[],daily_cap:5}];
  if(p==="/api/ipam/stale-rules")return [200,{rules:[],daily_cap:5,grace_hours:24}];
- if(p==="/api/wifi/roaming-check")return [200,roaming];
+ if(p==="/api/wifi/roaming-check")return [200,{...roaming,devices_without_snapshot:demoMissingSnapshots}];
  if(p==="/api/settings/best-practice")return [200,{dismissed:[],findings:[{device_id:"d1",device_name:"Upstairs AP",code:"ap_dhcp_on",severity:"warning",title:"This access point hands out addresses (DHCP)",reason:"Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate."}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),devices_checked:3,offline:[{device_id:"d4",device_name:"Garage AP",role:"access_point",since:ago(190)}]}];
  if(p==="/api/firmware/releases")return [200,{releases:[{version:"24.10.4",branch:"24.10",snapshot:false,release_candidate:false},{version:"25.12.0",branch:"25.12",snapshot:false,release_candidate:true}]}];
  if(p==="/api/firmware/settings")return [200,{build_server_enabled:true,build_server_url:"https://sysupgrade.openwrt.org",updated_at:null}];

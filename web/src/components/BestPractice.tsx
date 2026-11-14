@@ -68,7 +68,6 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
   {error&&<div className="error">{error}</div>}
   {result&&<div className="notice">{result}</div>}
   {report?.offline?.map(o=><div key={o.device_id} className="error"><AlertTriangle size={14}/> <b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</div>)}
-  {report?.devices_without_snapshot.length?<div className="notice">No snapshot yet for: {report.devices_without_snapshot.join(", ")}.</div>:null}
   {report&&!loading&&report.devices_checked>0&&f.length===0&&<div className="notice"><CheckCircle2 size={14}/> Nothing to fix on {report.devices_checked} device{report.devices_checked===1?"":"s"}.</div>}
   {report&&report.devices_checked===0&&!loading&&<div className="notice">Take a snapshot of a device first.</div>}
   {f.map(x=><div key={x.device_id+x.code} className={x.severity==="problem"?"error":"notice"}>

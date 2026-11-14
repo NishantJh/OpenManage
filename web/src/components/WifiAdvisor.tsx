@@ -184,7 +184,7 @@ function Suggestion({s}:{s:AdvisorSuggestion}){
  return <div className={"advisor-item "+(s.severity==="warning"?"adv-warn":"adv-note")}>
   <div className="roaming-head"><b>{s.title}</b>{s.severity==="warning"?<span className="status degraded"><AlertTriangle size={14}/> Worth fixing</span>:<span className="status online"><Info size={14}/> Worth a look</span>}{s.kind==="physical"?<span className="adv-tag"><Ruler size={12}/> PHYSICAL</span>:<span className="adv-tag"><Wrench size={12}/> SETTING</span>}</div>
   <p>{s.detail}</p>
-  {s.kind==="setting"&&s.setting&&<div className="notice"><div><b>Suggested setting:</b> {s.setting}<br/><small>Use “Apply all suggestions” above. It applies the roaming bundle, the safe transmit-power reduction and any free channel move together. A value the device or planner does not accept is listed under “Not changed”.</small></div></div>}
+  {s.kind==="setting"&&s.setting&&<div className="notice"><div><b>Suggested setting:</b> {s.setting}</div></div>}
   {s.kind==="physical"&&<small>Informational only: this needs a change in the building, so there is nothing to apply here.</small>}
   <details className="roaming-details"><summary>Evidence</summary>
    <small>{when(ev.from)} to {when(ev.to)}. Devices affected: {ev.client_count}{ev.clients.length>0&&<> ({ev.clients.map(c=>(c.label?c.label+" ":"")+c.mac_hint).join(", ")}{ev.client_count>ev.clients.length?", …":""})</>}. Access points: {s.devices.join(", ")}.</small>

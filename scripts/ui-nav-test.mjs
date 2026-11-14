@@ -27,7 +27,7 @@ const pages = [
   { section: "Firmware updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },
   { section: "Firmware updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
   { section: "Firmware updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
-  { section: "Wi-Fi", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Roaming check"], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },

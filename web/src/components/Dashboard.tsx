@@ -48,7 +48,7 @@ const headings:Record<PageKey,[string,string]>={
  overview:["Home","What is running, and what needs you."],
  devices:["Devices","Every device OpenManage looks after."],
  floorplan:["Map","Where your access points and devices sit, room by room."],
- configuration:["Wi-Fi","Check that phones can move between your access points. Optional sign-in with RADIUS is under Advanced."],
+ configuration:["Wi-Fi","Your Wi-Fi networks, who is connected, roaming and channels."],
  guestWifi:["Guest Wi-Fi","Show the QR code for an existing guest network and send it to a chat."],
  monitoring:["Checks","Scheduled health checks and their history."],
  ipam:["Addresses","Which IP addresses your network uses, and where each one comes from. Read-only."],
