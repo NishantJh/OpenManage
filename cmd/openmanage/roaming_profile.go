@@ -285,7 +285,7 @@ type roamingPlan struct {
 
 func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 	sort.Slice(devices, func(i, j int) bool { return devices[i].Name < devices[j].Name })
-	plan := roamingPlan{SSID: ssid, Entries: []roamingEntry{}, Warnings: []string{iotWarning}}
+	plan := roamingPlan{SSID: ssid, Entries: []roamingEntry{}, Warnings: []string{}}
 	type eligible struct {
 		live roamingLive
 		secs []apSection
@@ -357,6 +357,7 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		byID[plan.Entries[i].DeviceID] = &plan.Entries[i]
 	}
 	encs := map[string]bool{}
+	enablesR := false
 	for _, el := range ok {
 		e := byID[el.live.ID]
 		changed := false
@@ -369,6 +370,9 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 				cur, present := el.live.Cfg[path]
 				if present && roamingValueEqual(want.Option, cur, want.Value) {
 					continue
+				}
+				if want.Option == "ieee80211r" && want.Value == "1" {
+					enablesR = true
 				}
 				ch := roamingOptionChange{Option: want.Option, After: strPtr(want.Value)}
 				if present {
@@ -384,6 +388,10 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		if !changed {
 			e.Status = entryUnchanged
 		}
+	}
+	// Only warn about 802.11r's compatibility when this plan actually turns it on.
+	if enablesR {
+		plan.Warnings = append([]string{iotWarning}, plan.Warnings...)
 	}
 	if len(encs) > 1 {
 		plan.Warnings = append(plan.Warnings, "The access points use different security modes for this network. Roaming between them will not work until they match.")
