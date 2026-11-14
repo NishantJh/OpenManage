@@ -9,6 +9,7 @@ import SharedWifiSettings from "./SharedWifiSettings";
 import MonitoringScheduleCard from "./MonitoringScheduleCard";
 import BackupSettingsCard from "./BackupSettingsCard";
 import SnapshotScheduleCard from "./SnapshotScheduleCard";
+import DigestCard from "./DigestCard";
 import ChatDestinations from "./ChatDestinations";
 import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
@@ -59,6 +60,7 @@ export default function AppSettings({role,devices,settings,onSaved,onChanged,sim
    <MonitoringScheduleCard settings={settings} isAdmin onSaved={onSaved}/>
    <BackupSettingsCard settings={settings} isAdmin onSaved={onSaved}/>
    <SnapshotScheduleCard settings={settings} isAdmin onSaved={onSaved}/>
+   <DigestCard settings={settings} isAdmin onSaved={onSaved}/>
   </div>}
   {tab==="notifications"&&<section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-amber"><Bell size={16}/></span><div><h2>Notifications</h2><p>Device alerts and the chats a guest Wi-Fi QR can be sent to.</p></div></div></div><ChatDestinations onChanged={onChanged}/></section>}
   {tab==="integrations"&&<div className="settings-stack">
