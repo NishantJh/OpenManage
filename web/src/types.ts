@@ -187,3 +187,5 @@ export type VlanAPApplyRun={id:number;vlan_id:number;name:string;preset:string;a
 export type AttentionSeverity="problem"|"warning"|"note";
 export type AttentionItem={key:string;severity:AttentionSeverity;source:string;title:string;detail:string;devices?:{id?:string;name:string}[];evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action:{kind:"navigate"|"preview";path:string;label?:string};since:string;dismissible:boolean};
 export type AttentionView={items:AttentionItem[];dismissed:(AttentionItem&{dismissed_until:string})[];unavailable?:string[];generated_at:string};
+export type DiagVerdict={code:string;severity:"warning"|"note";text:string;evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action?:{kind:"navigate"|"preview";path:string;label?:string}};
+export type ClientDiagnosis={client_id:string;label:string;mac_hint:string;device_id:string;device_name:string;room_name:string;signal_dbm?:number;confidence:string;connected_since?:string;roams_24h:number;ping_pong_24h:number;disconnects_24h:number;roams_7d:number;lease_known:boolean;verdicts:DiagVerdict[];next?:DiagVerdict};
