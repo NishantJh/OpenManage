@@ -68,7 +68,7 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
   const portCount = rows[0]?.port_count ?? 0;
   return <Card icon={<Cable size={16}/>} tone="indigo" title="Ports"
     subtitle={canEdit ? "What is plugged into each port. Click a port to name it." : "What is plugged into each port."}>
-    {(loadError || edit.phase === "error") && <div className="error">{loadError || (edit.phase === "error" ? edit.message : "")}</div>}
+    {loadError && <div className="error">{loadError}</div>}
     {notice && <div className="notice">{notice}</div>}
     {!loaded ? <p className="muted"><RefreshCw size={14}/> Reading ports…</p>
       : rows.length === 0 ? <EmptyState icon={<Cable size={20}/>} tone="indigo"
@@ -78,7 +78,7 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
         <PortGrid rows={rows} onEdit={canEdit ? beginEdit : undefined} liveNames={liveNames}
           footer={<><span>{portCount ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.` : "Only readable ports are shown."}</span>
             <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>Open Network ports</Button></>} />
-        {edit.phase !== "idle" && <PortNoteDialog key={edit.port} port={edit.port} initial={edit.text} busy={edit.phase === "saving"}
+        {edit.phase !== "idle" && <PortNoteDialog key={edit.port} port={edit.port} initial={edit.text} busy={edit.phase === "saving"} error={edit.phase === "error" ? edit.message : undefined}
           onSave={text => void save(edit.port, text)} onCancel={() => setEdit({ phase: "idle" })} />}
       </>}
   </Card>;
