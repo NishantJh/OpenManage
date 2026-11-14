@@ -90,7 +90,7 @@ export default function Home({username,role,devices,monitoring,history,audit,loa
    </Card>
 
    <Card icon={<History size={16}/>} tone="violet" title="Recent activity" subtitle="Who did what" action={<a href="/activity" className="ui-card-link" onClick={go("/activity")}>All</a>}>
-    {audit.length===0?<EmptyState icon={<History size={20}/>} tone="violet" title="Nothing has happened yet."/>:<ActivityFeed items={audit.slice(0,5).map(e=>({id:e.id,avatar:e.username.slice(0,2).toUpperCase(),text:activityText(e),time:timeAgo(e.created_at)}))}/>}
+    {audit.length===0?<EmptyState icon={<History size={20}/>} tone="violet" title="Nothing has happened yet."/>:<ActivityFeed items={audit.slice(0,5).map(e=>({id:e.id,avatar:e.username.slice(0,2).toUpperCase(),text:activityText(e,Object.fromEntries(devices.map(d=>[d.id,d.name]))),time:timeAgo(e.created_at)}))}/>}
     {last&&monitoring&&<p className="ui-home-note"><Activity size={13}/> Last check: {last.device_name} was {last.status} {timeAgo(last.finished_at)}.</p>}
    </Card>
   </div>
