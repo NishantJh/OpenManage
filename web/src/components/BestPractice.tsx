@@ -88,7 +88,7 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
    </Callout>}
    <Button variant="secondary" onClick={()=>void setDismissed(x,true)} title="Hide this on this device only. Nothing is changed on the device.">Dismiss</Button>
   </Callout>)}
-  {(report?.applied_fixes?.length??0)>0&&<details open><summary>Fixes you applied ({report!.applied_fixes!.length})</summary>
+  {(report?.applied_fixes?.length??0)>0&&<details><summary>Fixes you applied ({report!.applied_fixes!.length})</summary>
    {report!.applied_fixes!.map(x=><div key={x.change_id} className="applied-fix">
     <b>{x.device_name}</b>: {x.changes.map(c=>c.label+" "+(c.old_value||"(not set)")+" → "+c.new_value).join(", ")} <small>({shortTime(x.applied_at)})</small>
     {undoing?.change_id!==x.change_id&&<Button variant="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</Button>}
