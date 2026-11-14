@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingReport, WifiSecretChange } from "../types";
-import { Button, Card, Checkbox, Field, Select, TextInput, useAutoClear } from "./ui";
+import { Button, Callout, Card, Checkbox, Field, Select, TextInput, useAutoClear } from "./ui";
 
 type Option={key:string;label:string;deviceID:string;section:string;ssid:string;band:string};
 
@@ -45,8 +45,8 @@ export default function WifiPassphraseCard({onChanged}:{onChanged?:()=>void}){
  }
  const latest=history[0];
  return <Card icon={<KeyRound size={16}/>} tone="violet" title="Wi-Fi passphrase" subtitle="Change one network's personal passphrase with a backup and the 60 second rollback. The passphrase is never stored in change history.">
-  {error&&<div className="error">{error}</div>}
-  {notice&&<div className="notice">{notice}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {notice&&<Callout tone="info">{notice}</Callout>}
   {options.length===0?<p className="muted">No access-point network is known yet. Capture a snapshot first.</p>:<>
    <div className="ui-controls-row">
     <Select label="Network" value={selected} onChange={v=>{setSelected(v);setPreview(null);setGenerated("");setNotice("")}} disabled={busy} options={options.map(o=>({value:o.key,label:o.label}))}/>
@@ -54,10 +54,10 @@ export default function WifiPassphraseCard({onChanged}:{onChanged?:()=>void}){
     <Button onClick={()=>void doPreview()} busy={busy} disabled={!option}>Preview change</Button>
    </div>
    {generated&&<div className="wifi-secret-once"><b>Copy this passphrase now. It is not shown again.</b><code>{generated}</code><Button size="sm" variant="secondary" onClick={()=>void navigator.clipboard?.writeText(generated)}>Copy</Button></div>}
-   {preview&&<div className="notice"><div><b>{preview.ssid}</b> · {preview.section} · {preview.status}</div>
+   {preview&&<Callout tone="info"><div><b>{preview.ssid}</b> · {preview.section} · {preview.status}</div>
     <Checkbox checked={ack} onChange={setAck} label="I understand this network's clients disconnect and must use the new passphrase."/>
     <div className="tools"><Button variant="primary" onClick={()=>void doApply()} busy={busy} disabled={!ack||preview.status!=="previewed"}>Apply passphrase</Button></div>
-   </div>}
+   </Callout>}
    {latest&&<div className="muted">Last change: {latest.ssid} · {latest.status}{latest.detail?": "+latest.detail:""}</div>}
   </>}
  </Card>;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AppliedFix, ConfigChangeBatchRecord, PracticeFinding, PracticeReport } from "../types";
-import { RefreshButton, useAutoClear, shortTime, Checkbox } from "./ui";
+import { Button, Callout, Checkbox, RefreshButton, shortTime, useAutoClear } from "./ui";
 
 function offlineSince(iso:string){
  const t=new Date(iso),mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
@@ -65,48 +65,48 @@ export default function BestPractice({onChanged}:{onChanged?:()=>void}){
  const f=report?.findings??[],d=report?.dismissed??[];
  return <div className="table-card best-practice">
   <div className="table-meta"><span>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {shortTime(report.oldest_snapshot_at)}</>}</span><RefreshButton onRefresh={()=>{setResult("");setError("");return load()}} label="Check again" disabled={loading} /></div>
-  {error&&<div className="error">{error}</div>}
-  {result&&<div className="notice">{result}</div>}
-  {report?.offline?.map(o=><div key={o.device_id} className="error"><AlertTriangle size={14}/> <b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</div>)}
-  {report&&!loading&&report.devices_checked>0&&f.length===0&&<div className="notice"><CheckCircle2 size={14}/> Nothing to fix on {report.devices_checked} device{report.devices_checked===1?"":"s"}.</div>}
-  {report&&report.devices_checked===0&&!loading&&<div className="notice">Take a snapshot of a device first.</div>}
-  {f.map(x=><div key={x.device_id+x.code} className={x.severity==="problem"?"error":"notice"}>
-   {x.severity==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>} <b>{x.device_name}</b>: {x.title}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {result&&<Callout tone="info">{result}</Callout>}
+  {report?.offline?.map(o=><Callout key={o.device_id} tone="error" icon={<AlertTriangle size={14}/>}><b>{o.device_name}</b> ({o.role==="router"?"router":"access point"}) is offline{o.since?" since "+offlineSince(o.since):""}. Its checks use an older snapshot.</Callout>)}
+  {report&&!loading&&report.devices_checked>0&&f.length===0&&<Callout tone="info" icon={<CheckCircle2 size={14}/>}>Nothing to fix on {report.devices_checked} device{report.devices_checked===1?"":"s"}.</Callout>}
+  {report&&report.devices_checked===0&&!loading&&<Callout tone="info">Take a snapshot of a device first.</Callout>}
+  {f.map(x=><Callout key={x.device_id+x.code} tone={x.severity==="problem"?"error":"info"} icon={x.severity==="problem"?<AlertTriangle size={14}/>:<Info size={14}/>}>
+   <b>{x.device_name}</b>: {x.title}
    <details><summary>Why it matters</summary><small>{x.reason}</small></details>
-   {x.fix&&<button onClick={()=>startFix(x)} disabled={busy||fixing!==null||undoing!==null} title="Preview first. Nothing changes until you apply.">Fix…</button>}
-   {fixing&&fixing.device_id===x.device_id&&fixing.code===x.code&&x.fix&&<div className="notice">
+   {x.fix&&<Button variant="secondary" onClick={()=>startFix(x)} disabled={busy||fixing!==null||undoing!==null} title="Preview first. Nothing changes until you apply.">Fix…</Button>}
+   {fixing&&fixing.device_id===x.device_id&&fixing.code===x.code&&x.fix&&<Callout tone="info">
     <b>{x.fix.summary}</b>
     {!preview&&<>
      {x.fix.disruptive&&<Checkbox checked={ack} onChange={setAck} label="I understand Wi-Fi clients may briefly reconnect."/>}
-     <button onClick={()=>void doPreview()} disabled={busy||(x.fix.disruptive&&!ack)}>Preview</button> <button className="secondary" onClick={()=>setFixing(null)} disabled={busy}>Cancel</button>
+     <Button variant="primary" onClick={()=>void doPreview()} disabled={busy||(x.fix.disruptive&&!ack)}>Preview</Button> <Button variant="secondary" onClick={()=>setFixing(null)} disabled={busy}>Cancel</Button>
     </>}
     {preview&&<>
      <ul>{preview.changes.map(c=><li key={c.setting}>{c.label}: <span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value}</span></li>)}</ul>
      <small>Applied with a 60 second automatic rollback, checked over a fresh connection, then confirmed. A backup snapshot is taken first.</small>
-     <div><button onClick={()=>void doApply()} disabled={busy}>Apply</button> <button className="secondary" onClick={()=>{setFixing(null);setPreview(null)}} disabled={busy}>Cancel</button></div>
+     <div><Button variant="primary" onClick={()=>void doApply()} disabled={busy}>Apply</Button> <Button variant="secondary" onClick={()=>{setFixing(null);setPreview(null)}} disabled={busy}>Cancel</Button></div>
     </>}
-   </div>}
-   <button className="secondary" onClick={()=>void setDismissed(x,true)} title="Hide this on this device only. Nothing is changed on the device.">Dismiss</button>
-  </div>)}
+   </Callout>}
+   <Button variant="secondary" onClick={()=>void setDismissed(x,true)} title="Hide this on this device only. Nothing is changed on the device.">Dismiss</Button>
+  </Callout>)}
   {(report?.applied_fixes?.length??0)>0&&<details open><summary>Fixes you applied ({report!.applied_fixes!.length})</summary>
    {report!.applied_fixes!.map(x=><div key={x.change_id} className="applied-fix">
     <b>{x.device_name}</b>: {x.changes.map(c=>c.label+" "+(c.old_value||"(not set)")+" → "+c.new_value).join(", ")} <small>({shortTime(x.applied_at)})</small>
-    {undoing?.change_id!==x.change_id&&<button className="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}
-    {undoing?.change_id===x.change_id&&<div className="notice">
+    {undoing?.change_id!==x.change_id&&<Button variant="secondary" disabled={busy||fixing!==null||undoing!==null} onClick={()=>{setFixing(null);setUndoing(x);setUndoAck(false);setPreview(null);setError("");setResult("")}} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</Button>}
+    {undoing?.change_id===x.change_id&&<Callout tone="info">
      {!preview&&<>
       <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand Wi-Fi clients may briefly reconnect, if this fix touched Wi-Fi."/>
-      <button onClick={()=>void undoPreview(x)} disabled={busy}>Preview undo</button> <button className="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</button>
+      <Button variant="primary" onClick={()=>void undoPreview(x)} disabled={busy}>Preview undo</Button> <Button variant="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</Button>
      </>}
      {preview&&<>
       <ul>{preview.changes.map(c=><li key={c.setting}>{c.label}: <span className="config-value">{c.old_value||"(not set)"}</span> → <span className="config-value">{c.new_value||"(not set)"}</span></li>)}</ul>
       <small>Applied with a 60 second automatic rollback, checked over a fresh connection, then confirmed. A backup snapshot is taken first.</small>
-      <div><button onClick={()=>void undoApply()} disabled={busy}>Undo now</button> <button className="secondary" onClick={()=>{setUndoing(null);setPreview(null)}} disabled={busy}>Cancel</button></div>
+      <div><Button variant="primary" onClick={()=>void undoApply()} disabled={busy}>Undo now</Button> <Button variant="secondary" onClick={()=>{setUndoing(null);setPreview(null)}} disabled={busy}>Cancel</Button></div>
      </>}
-    </div>}
+    </Callout>}
    </div>)}
   </details>}
   {d.length>0&&<details><summary>Dismissed ({d.length})</summary>
-   {d.map(x=><div key={x.device_id+x.code} className="notice"><b>{x.device_name}</b>: {x.title} <button className="secondary" onClick={()=>void setDismissed(x,false)}>Show again</button></div>)}
+   {d.map(x=><Callout key={x.device_id+x.code} tone="info"><b>{x.device_name}</b>: {x.title} <Button variant="secondary" size="sm" onClick={()=>void setDismissed(x,false)}>Show again</Button></Callout>)}
   </details>}
  </div>;
 }

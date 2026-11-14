@@ -391,3 +391,4 @@
 @media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}
 
 .ui-scroll-list{max-height:min(40vh,360px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;padding-right:4px}
+.table-card>.ui-table-wrap,details.table-card>.ui-table-wrap{border:0;border-radius:0}
