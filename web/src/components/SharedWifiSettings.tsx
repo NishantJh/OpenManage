@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LockKeyhole, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedWifiDriftItem, SharedWifiProfile, SharedWifiRun } from "../types";
-import { Card } from "./ui";
+import { Button, Card, Checkbox, Field, Select, TextInput, useConfirm } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 const statusText:Record<string,string>={previewing:"Reading devices",previewed:"Previewed",applying:"Applying",applied:"Done",partial:"Stopped part way",failed:"Failed",expired:"Expired",ready:"Will change",skipped:"Skipped",not_attempted:"Not changed",in_sync:"In sync",drifted:"Differs",no_snapshot:"No snapshot"};
@@ -11,6 +11,7 @@ export default function SharedWifiSettings({devices,onChanged}:{devices:Device[]
  const [profiles,setProfiles]=useState<SharedWifiProfile[]>([]),[runs,setRuns]=useState<SharedWifiRun[]>([]),[drift,setDrift]=useState<SharedWifiDriftItem[]>([]);
  const [ssid,setSsid]=useState(""),[band,setBand]=useState("5g"),[encryption,setEncryption]=useState("psk2"),[passphrase,setPassphrase]=useState(""),[scope,setScope]=useState("all");
  const [preview,setPreview]=useState<SharedWifiRun|null>(null),[ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const {confirm,dialog}=useConfirm();
  const load=useCallback(async()=>{
   try{
    const [p,rs,d]=await Promise.all([
@@ -57,26 +58,27 @@ const refreshRuns=useCallback(async()=>{
  async function doApply(){if(!preview)return;setBusy(true);setError("");try{await apiJSON("/api/shared-wifi/runs/"+preview.id+"/apply","POST",{acknowledge_disconnect:ack},"Could not apply the shared Wi-Fi network");setPreview(null);setAck(false);await load()}catch(e){setError(e instanceof Error?e.message:"Could not apply the shared Wi-Fi network")}finally{setBusy(false)}}
  return <Card icon={<Wifi size={16}/>} tone="violet" title="Shared Wi-Fi network" subtitle="One SSID and passphrase across every device that carries it. The passphrase is sealed and never returned.">
   {error&&<div className="error">{error}</div>}
-  <div className="tools" style={{flexWrap:"wrap"}}>
-   <input aria-label="SSID" placeholder="SSID" value={ssid} maxLength={32} onChange={e=>setSsid(e.target.value)} disabled={busy}/>
-   <select aria-label="Band" className="secondary" value={band} onChange={e=>setBand(e.target.value)} disabled={busy}><option value="2g">2.4 GHz</option><option value="5g">5 GHz</option><option value="6g">6 GHz</option></select>
-   <select aria-label="Encryption" className="secondary" value={encryption} onChange={e=>setEncryption(e.target.value)} disabled={busy}><option value="psk2">WPA2-PSK</option><option value="sae">WPA3-SAE</option><option value="sae-mixed">WPA2/WPA3 mixed</option></select>
-   <input aria-label="Passphrase" type="password" autoComplete="new-password" placeholder={needsPassphrase?"Passphrase":"Blank keeps the saved passphrase"} value={passphrase} maxLength={63} onChange={e=>setPassphrase(e.target.value)} disabled={busy}/>
-   <select aria-label="Applies to" className="secondary" value={scope} onChange={e=>setScope(e.target.value)} disabled={busy}><option value="all">All devices</option><option value="router">Router only</option><option value="ap">Access points only</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name} only</option>)}</select>
-   <button className="secondary" onClick={()=>void save()} disabled={busy||ssid===""||(needsPassphrase&&passphrase.length<8)}>Save network</button>
+  <div className="ui-controls-row">
+   <Field label="Network name"><TextInput value={ssid} onChange={setSsid} maxLength={32} placeholder="e.g. Home" disabled={busy}/></Field>
+   <Select label="Band" value={band} onChange={setBand} disabled={busy} options={[{value:"2g",label:"2.4 GHz"},{value:"5g",label:"5 GHz"},{value:"6g",label:"6 GHz"}]}/>
+   <Select label="Security" value={encryption} onChange={setEncryption} disabled={busy} options={[{value:"psk2",label:"WPA2-PSK"},{value:"sae",label:"WPA3-SAE"},{value:"sae-mixed",label:"WPA2/WPA3 mixed"}]}/>
+   <Field label="Passphrase" help="Leave blank to keep the saved passphrase."><TextInput type="password" autoComplete="new-password" value={passphrase} maxLength={63} onChange={setPassphrase} disabled={busy}/></Field>
+   <Select label="Applies to" value={scope} onChange={setScope} disabled={busy} options={[{value:"all",label:"All devices"},{value:"router",label:"Router only"},{value:"ap",label:"Access points only"},...devices.map(d=>({value:d.id,label:d.name+" only"}))]}/>
+   <Button variant="primary" onClick={()=>void save()} disabled={busy||ssid===""||(needsPassphrase&&passphrase.length<8)}>Save network</Button>
   </div>
   <small><LockKeyhole size={12}/> 8 to 63 printable characters. The passphrase is never shown again; change it on the all-devices entry. A router- or device-scoped entry can reuse the saved passphrase.</small>
-  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={()=>{if(window.confirm("Remove "+p.ssid+" ("+bandLabel[p.band]+") for "+scopeName(p)+"? The saved passphrase is erased and cannot be recovered."))void remove(p)}}>Remove</button></li>)}</ul>}
+  {profiles.length>0&&<ul>{profiles.map(p=><li key={p.key+p.scope_kind+p.scope_ref}>{p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)} <button className="secondary" disabled={busy} onClick={()=>void doPreview(p.key)}>Preview</button> <button className="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove shared network?",body:"Remove "+p.ssid+" ("+bandLabel[p.band]+") for "+scopeName(p)+"? The saved passphrase is erased and cannot be recovered.",confirmLabel:"Remove network",danger:true}))void remove(p)}}>Remove</button></li>)}</ul>}
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.status==="previewed"?"Preview":statusText[preview.status]??preview.status}</b></div>
    {preview.warnings.map(w=><div className="notice" key={w}>{w}</div>)}
    <ul>{preview.entries.map(e=><li key={e.device_id}>{e.device_name}: {statusText[e.status]??e.status}{e.reason?" — "+e.reason:""}</li>)}</ul>
-   <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand these networks restart briefly and their clients disconnect.</label>
+   <Checkbox checked={ack} onChange={setAck} label="I understand these networks restart briefly and their clients disconnect."/>
    <div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy||!ack||!preview.entries.some(e=>e.status==="ready")}>Apply to devices</button></div>
   </div>}
   {drift.length>0&&<details className="ui-check-list" open><summary>Passphrase drift</summary><div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>NETWORK</th><th>STATUS</th><th></th></tr></thead><tbody>
    {drift.map(d=><tr key={d.key+d.device_id}><td>{d.device_name}</td><td>{d.ssid} ({bandLabel[d.band]})</td><td>{statusText[d.status]??d.status}{d.reason?" — "+d.reason:""}</td><td>{d.status==="drifted"&&<button className="secondary" title="This preview covers every device carrying the network" onClick={()=>void doPreview(d.key)}>Preview correction</button>}</td></tr>)}
   </tbody></table></div></details>}
   {runs.length>0&&<details className="ui-check-list"><summary>History</summary><ul>{runs.slice(0,10).map(r=><li key={r.id}>#{r.id} · {statusText[r.status]??r.status} · {new Date(r.created_at).toLocaleString()}{r.detail?" — "+r.detail:""}</li>)}</ul></details>}
+  {dialog}
  </Card>;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device } from "../types";
@@ -26,8 +27,8 @@ export default function MaintenanceCard({device}:{device:Device}){
   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{ops.map(o=><button key={o.name} type="button" className={open===o.name?"primary":"secondary"} disabled={busy} onClick={()=>pick(o.name)}>{o.label}</button>)}</div>
   {sel&&<div style={{marginTop:12}}>
    <p>{sel.description}</p>
-   {sel.disruptive&&<label style={{display:"block",margin:"6px 0"}}><input type="checkbox" checked={tick} onChange={e=>setTick(e.target.checked)}/> I understand clients will disconnect</label>}
-   {sel.needs_name&&<label style={{display:"block",margin:"6px 0"}}>Type <b>{device.name}</b> to confirm <input value={typed} onChange={e=>setTyped(e.target.value)} aria-label="Device name"/></label>}
+   {sel.disruptive&&<Checkbox checked={tick} onChange={setTick} label="I understand clients will disconnect"/>}
+   {sel.needs_name&&<Field label={<>Type <b>{device.name}</b> to confirm</>}><TextInput ariaLabel="Device name" value={typed} onChange={setTyped}/></Field>}
    <button type="button" className="primary" disabled={busy||!ready} onClick={()=>void run(sel)}>{busy?"Working…":sel.label}</button>
   </div>}
   {msg&&<p>{msg}</p>}{error&&<p className="health-error">{error}</p>}

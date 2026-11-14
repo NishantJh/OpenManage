@@ -587,7 +587,7 @@ without its tests and, for device writes, real-device or lab evidence.
 | G5 coverage | Not started | | |
 | G6 guest wizard | Not started | | Needs VLAN applies verified on hardware |
 | G7 client verdict + runbooks | Not started | | |
-| G8 simple mode | UI preference API built | #464 | `GET/PUT /api/preferences/ui`; nav filtering and Settings toggle next |
+| G8 simple mode | Simple mode built | #464, #466 | `GET/PUT /api/preferences/ui` + nav filtering, advanced-page notice and Settings toggle; first-run default next |
 | G9 presets / replace | Not started | | |
 
 ## 11. Definition of done (per workstream)

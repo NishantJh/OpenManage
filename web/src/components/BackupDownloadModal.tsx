@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Download } from "lucide-react";
 import { apiFetch } from "../api";
 import type { Device, DeviceBackup } from "../types";
+import { Button, Field, TextInput } from "./ui";
 
 // A backup archive is root-equivalent for the device (it holds its password hashes, keys and
 // Wi-Fi passphrases), so the administrator re-enters their password for every download.
@@ -16,7 +17,7 @@ export default function BackupDownloadModal({device,backup,onClose,onDone}:{devi
  return <div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><form className="modal" onSubmit={submit}><div className="modal-head"><div><div className="eyebrow">BACKUP</div><h2>Download backup</h2><p>{device.name} · {new Date(backup.captured_at).toLocaleString()}</p></div><button type="button" className="close" aria-label="Close" onClick={onClose}>×</button></div>
  <div className="warning">This file contains the device's root password hash, SSH keys and Wi-Fi passphrases. Store it like a password manager export, and do not email or share it.</div>
  {insecure&&<div className="warning backup-warning">You are on plain HTTP, so the file and your password cross the network unencrypted. Use HTTPS or a trusted network before downloading.</div>}
- <label className="backup-field">Your password<input type="password" autoComplete="current-password" required autoFocus value={password} onChange={e=>setPassword(e.target.value)}/><small className="field-help">The download is recorded in the audit log.</small></label>
+ <Field label="Your password" help="The download is recorded in the audit log."><TextInput type="password" autoComplete="current-password" required autoFocus value={password} onChange={setPassword}/></Field>
  {error&&<div className="error">{error}</div>}
- <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary" disabled={busy||!password}>{busy?"Preparing…":<><Download size={15}/> Download</>}</button></div></form></div>;
+ <div className="modal-actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={busy||!password}>{busy?"Preparing…":<><Download size={15}/> Download</>}</Button></div></form></div>;
 }

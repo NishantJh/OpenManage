@@ -25,6 +25,9 @@ export const pages=[
 ] as const;
 export type PageKey=typeof pages[number]["key"];
 
+// Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
+export const advancedPages:PageKey[]=["networkPlan","networkPathTest","firmwareSoftware","firmwarePackages","firmwareRollouts"];
+
 export type SectionKey="home"|"devices"|"map"|"usage"|"updates"|"wifi"|"guests"|"network"|"people"|"activity"|"settings";
 export type SectionGroup="overview"|"manage";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.

@@ -5,7 +5,7 @@ import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
-import { StatusPill } from "./ui";
+import { Button, Checkbox, Field, Select, StatusPill } from "./ui";
 
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
 // Nothing is sent to a device. The image is held only as a blob URL in memory while shown;
@@ -89,13 +89,13 @@ export default function GuestWifiQR({devices,role}:{devices:Device[];role:string
    <div className="modal-head"><div><div className="eyebrow">GUEST WI-FI</div><h2>Send to chat</h2><p>Sends the join QR code for <b>{sendTarget.group.ssid}</b> from <b>{sendTarget.deviceName}</b> as a picture.</p></div><button type="button" className="close" aria-label="Close" onClick={closeSend}>x</button></div>
    {dests===null?<small>Loading...</small>:dests.length===0
     ?<div className="notice">{role==="admin"?"Add a chat destination in Settings (Notifications).":"No chat destination is set up. Ask an administrator."}</div>
-    :<label>Send to<select required value={destID} onChange={e=>setDestID(e.target.value)}><option value="">Choose a chat</option>{dests.map(d=><option key={d.id} value={d.id}>{d.label} ({d.kind==="telegram"?"Telegram":"Discord"})</option>)}</select></label>}
+    :<Field label="Send to"><Select value={destID} onChange={setDestID} options={[{value:"",label:"Choose a chat"},...dests.map(d=>({value:String(d.id),label:d.label+" ("+(d.kind==="telegram"?"Telegram":"Discord")+")"}))]}/></Field>}
    <div className="notice"><AlertTriangle size={14}/> The chat service (Telegram/Discord) will store this Wi-Fi password. Anyone in that chat can join your guest network.</div>
-   <label className="settings-risk-ack"><input type="checkbox" required checked={confirmLeaves} onChange={e=>setConfirmLeaves(e.target.checked)}/> I understand the Wi-Fi password leaves my network</label>
-   <label className="settings-risk-ack"><input type="checkbox" checked={withText} onChange={e=>setWithText(e.target.checked)}/> Also send the password as text</label>
+   <Checkbox checked={confirmLeaves} onChange={setConfirmLeaves} label="I understand the Wi-Fi password leaves my network"/>
+   <Checkbox checked={withText} onChange={setWithText} label="Also send the password as text"/>
    {sendError&&<div className="error">{sendError}</div>}
    {sendDone&&<div className="notice">{sendDone}</div>}
-   <div className="modal-actions"><button type="button" className="secondary" onClick={closeSend}>{sendDone?"Close":"Cancel"}</button><button className="primary" disabled={sending||!destID||!confirmLeaves}>{sending?"Sending.":<><Send size={15}/> Send</>}</button></div>
+   <div className="modal-actions"><Button variant="secondary" onClick={closeSend}>{sendDone?"Close":"Cancel"}</Button><Button variant="primary" type="submit" disabled={sending||!destID||!confirmLeaves}>{sending?"Sending.":<><Send size={15}/> Send</>}</Button></div>
   </form></div>}
  </div>;
 }

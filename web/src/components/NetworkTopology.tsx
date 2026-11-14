@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { NetworkPort, NetworkSwitch, NetworkTopology, Role, UsageInterface, UsageView, WifiClient } from "../types";
-import { Button, Callout, Card, DataTable, Disclosure, EmptyState, StatusPill, timeAgo, useConfirm } from "./ui";
+import { Button, Callout, Card, DataTable, Disclosure, EmptyState, Field, StatusPill, TextInput, timeAgo, useConfirm } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
@@ -49,8 +49,8 @@ function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: 
     {label ? <span>{label}</span> : <span className="muted">Add note…</span>}
   </button>;
   return <div className="port-note-edit">
-    <input autoFocus aria-label={`Note for ${port}`} value={text} maxLength={80} disabled={busy}
-      placeholder="e.g. Living room TV" onChange={e => setText(e.target.value)}
+    <TextInput size="sm" autoFocus ariaLabel={`Note for ${port}`} value={text} maxLength={80} disabled={busy}
+      placeholder="e.g. Living room TV" onChange={setText}
       onKeyDown={e => { if (e.key === "Escape" && !busy) { setEditing(false); setError(""); } if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
     <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
     <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setError(""); }} disabled={busy}>Cancel</Button>
@@ -195,19 +195,10 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       })}
       {isAdmin && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
         <div className="network-plan-fields">
-          <label><span>{switchForm.id ? "Edit switch" : "Add a switch"} name</span>
-            <input required value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={e => setSwitchForm({ ...switchForm, name: e.target.value })} />
-          </label>
-          <label><span>Address <span className="muted">(optional)</span></span>
-            <input type="text" value={switchForm.address} maxLength={253} placeholder="192.168.1.20" onChange={e => setSwitchForm({ ...switchForm, address: e.target.value })} />
-          </label>
-          <label><span>Ports</span>
-            <input type="text" inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="0" onChange={e => setSwitchForm({ ...switchForm, port_count: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
-          </label>
-          <label><span>Notes <span className="muted">(optional)</span></span>
-            <input type="text" value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={e => setSwitchForm({ ...switchForm, notes: e.target.value })} />
-            <small className="field-help">Do not store passwords or keys here.</small>
-          </label>
+          <Field label={switchForm.id ? "Edit switch name" : "Add a switch name"}><TextInput value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={v=>setSwitchForm({ ...switchForm, name: v })}/></Field>
+          <Field label="Address" help="Optional."><TextInput value={switchForm.address} maxLength={253} placeholder="192.168.1.20" onChange={v=>setSwitchForm({ ...switchForm, address: v })}/></Field>
+          <Field label="Ports"><TextInput inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="0" onChange={v=>setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })}/></Field>
+          <Field label="Notes" help="Optional. Do not store passwords or keys here."><TextInput value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={v=>setSwitchForm({ ...switchForm, notes: v })}/></Field>
         </div>
         <div className="row-actions">
           <Button type="submit" variant="primary" icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />} busy={switchBusy} disabled={!switchForm.name.trim()}>{switchForm.id ? "Save switch" : "Add switch"}</Button>

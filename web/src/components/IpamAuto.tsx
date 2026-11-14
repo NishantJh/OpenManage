@@ -1,4 +1,4 @@
-import { timeAgo } from "./ui";
+import { Button, Checkbox, Field, Select, TextInput, timeAgo } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAuto, IpamAutoChange, IpamAutoRule, IpamStaleRule, Role } from "../types";
@@ -20,20 +20,14 @@ function RuleCard({rule,destinations,isAdmin,dailyCap,onSaved}:{rule:IpamAutoRul
  return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
   <div className="section-head" style={{marginBottom:8}}><div><h2 style={{fontSize:14}}>{rule.name}</h2><p>{rule.enabled?"Automatic rule is ON":"Automatic rule is off"}</p></div></div>
   {isAdmin?<>
-   <label className="settings-risk-ack" style={{display:"block",marginBottom:10}}><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Resolve fixed-address clashes automatically on this router</label>
+   <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Resolve fixed-address clashes automatically on this router"/>
    <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
     Off by default. When on, OpenManage may change this router's DHCP settings without you pressing Apply, but only when a device with a fixed address sits inside the DHCP pool and no live lease holds that address. It never changes a device's address, disconnects anyone, or touches Wi-Fi names or passwords. If a lease already holds the address, or the effect is unclear, it only notifies you and waits. Each change uses the normal 60 second rollback, is logged, and can be undone below. At most one change per router per check and {dailyCap} per day.
    </div>
-   <div className="ipam-free">
-    <select aria-label="Action" value={action} disabled={busy} onChange={e=>setAction(e.target.value as IpamAutoRule["action"])}>
-     <option value="reservation">Add a DHCP reservation for the device (recommended)</option>
-     <option value="pool_exclusion">Exclude the address from the DHCP pool (pool edge only)</option>
-    </select>
-    <select aria-label="Notify through" value={dest} disabled={busy} onChange={e=>setDest(e.target.value)}>
-     <option value="">Notify in this page only</option>
-     {destinations.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>Also send to {d.label} ({d.kind})</option>)}
-    </select>
-    <button className="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save rule"}</button>
+   <div className="ui-controls-row">
+    <Select label="Action" value={action} disabled={busy} onChange={v=>setAction(v as IpamAutoRule["action"])} options={[{value:"reservation",label:"Add a DHCP reservation for the device (recommended)"},{value:"pool_exclusion",label:"Exclude the address from the DHCP pool (pool edge only)"}]}/>
+    <Select label="Notify through" value={dest} disabled={busy} onChange={setDest} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
+    <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save rule"}</Button>
    </div>
    <p className="field-help">{action==="reservation"?"The pool stays the same. The router keeps the address for that device, so it is never leased to anyone else.":"Only works when the address is the first or last in the pool; in the middle it waits for you, because excluding it would split the pool. The pool becomes one address smaller until you undo it, and a pool that would drop under 16 addresses is never shrunk."}</p>
    {error&&<div className="error">{error}</div>}
@@ -54,17 +48,14 @@ function StaleCard({rule,destinations,isAdmin,dailyCap,graceHours,onSaved}:{rule
  return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
   <div className="section-head" style={{marginBottom:8}}><div><h2 style={{fontSize:14}}>{rule.name}</h2><p>{rule.enabled?`Auto-remove is ON (after ${rule.days} days)`:"Auto-remove is off"}</p></div></div>
   {isAdmin?<>
-   <label className="settings-risk-ack" style={{display:"block",marginBottom:10}}><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Remove reservations for devices that are gone</label>
+   <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Remove reservations for devices that are gone"/>
    <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
     Off by default. When on, OpenManage may remove a DHCP reservation without you pressing Apply, but only when the device has not been on your network for the days you choose, nothing is using its address, and it stayed unseen for another {graceHours} hours. It never disconnects anyone. Each removal uses the normal 60 second rollback, is logged, and can be undone below. At most one removal per router per check and {dailyCap} automatic changes per day.
    </div>
-   <div className="ipam-free">
-    <label>Remove after <input type="number" min={7} max={730} value={days} disabled={busy} onChange={e=>setDays(e.target.value)} style={{width:80}}/> days unseen</label>
-    <select aria-label="Notify through" value={dest} disabled={busy} onChange={e=>setDest(e.target.value)}>
-     <option value="">Notify in this page only</option>
-     {destinations.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>Also send to {d.label} ({d.kind})</option>)}
-    </select>
-    <button className="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save"}</button>
+   <div className="ui-controls-row">
+    <Field label="Remove after" help="Days unseen."><TextInput type="number" min={7} max={730} value={days} disabled={busy} onChange={setDays}/></Field>
+    <Select label="Notify through" value={dest} disabled={busy} onChange={setDest} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
+    <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save"}</Button>
    </div>
    {error&&<div className="error">{error}</div>}
    {saved&&<div className="notice">Saved.</div>}
@@ -97,11 +88,11 @@ function ChangeRow({c,isAdmin,onDone}:{c:IpamAutoChange;isAdmin:boolean;onDone:(
   <td><b>{statusLabel[c.status]??c.status}</b><small>{c.detail}</small></td>
   <td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td>
   {isAdmin&&<td>
-   {c.can_undo&&<button className="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</button>}
-   {c.can_rearm&&<button className="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</button>}
+   {c.can_undo&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</Button>}
+   {c.can_rearm&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</Button>}
    {impact.length>0&&<div className="warning" style={{display:"block",margin:"8px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-    <label className="settings-risk-ack"><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/> {ackText}.</label>
-    <div className="tools" style={{marginTop:8}}><button className="primary" disabled={busy||!ack} onClick={()=>void undo(true)}>Undo anyway</button></div></div>}
+    <Checkbox checked={ack} onChange={setAck} disabled={busy} label={ackText+"."}/>
+    <div className="tools" style={{marginTop:8}}><Button variant="primary" disabled={busy||!ack} onClick={()=>void undo(true)}>Undo anyway</Button></div></div>}
    {error&&<div className="error" style={{margin:"8px 0 0"}}>{error}</div>}
   </td>}
  </tr>;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
-import { RefreshButton, useAutoClear } from "./ui";
+import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],
@@ -157,19 +157,19 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
     {showCreate&&canAdmin&&<div className="table-card rollout-create">
       <div className="table-meta"><span>● &nbsp; New update plan</span><span>Making a plan does not change any device.</span></div>
       <div className="rollout-form-grid">
-        <label>Target release<select className="secondary" value={version} onChange={e=>setVersion(e.target.value)}>{releases.filter(stableRelease).map(r=><option key={r.version} value={r.version}>{r.version} · {r.branch}</option>)}</select></label>
-        <label>Update this device first<select className="secondary" value={canaryID} onChange={e=>setCanaryID(e.target.value)}><option value="">Choose a device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.firmware||"release unknown"}</option>)}</select></label>
-        <label>Devices updated at the same time<select className="secondary" value={maxConcurrent} onChange={e=>setMaxConcurrent(e.target.value)}><option value="1">1 device</option><option value="2">2 devices (maximum)</option></select></label>
+        <Select label="Target release" value={version} onChange={setVersion} options={releases.filter(stableRelease).map(r=>({value:r.version,label:r.version+" · "+r.branch}))}/>
+        <Select label="Update this device first" value={canaryID} onChange={setCanaryID} options={[{value:"",label:"Choose a device"},...enrolled.map(d=>({value:d.id,label:d.name+" · "+(d.firmware||"release unknown")}))]}/>
+        <Select label="Devices updated at the same time" value={maxConcurrent} onChange={setMaxConcurrent} options={[{value:"1",label:"1 device"},{value:"2",label:"2 devices (maximum)"}]}/>
       </div>
       <p className="firmware-read">Tick the other devices and put them in groups. The first device is updated alone, before any group.</p>
       <div className="rollout-device-select">
         {enrolled.filter(d=>d.id!==canaryID).map(d=><div className="rollout-device-row" key={d.id}>
-          <label><input type="checkbox" checked={assignments[d.id]!==undefined} onChange={e=>setAssignments(old=>{const next={...old};if(e.target.checked)next[d.id]=1;else delete next[d.id];return next})}/><span><b>{d.name}</b><small>{d.model||"Model unknown"} · {d.firmware||"Release unknown"} · {d.status}</small></span></label>
-          {assignments[d.id]!==undefined&&<select className="secondary" aria-label={"Batch for "+d.name} value={assignments[d.id]} onChange={e=>setAssignments(old=>({...old,[d.id]:Number(e.target.value)}))}>{[1,2,3,4].map(n=><option key={n} value={n}>Batch {n}</option>)}</select>}
+          <Checkbox checked={assignments[d.id]!==undefined} onChange={checked=>setAssignments(old=>{const next={...old};if(checked)next[d.id]=1;else delete next[d.id];return next})} label={<><span>{d.name}</span><small>{d.model||"Model unknown"} · {d.firmware||"Release unknown"} · {d.status}</small></>}/>
+          {assignments[d.id]!==undefined&&<Select ariaLabel={"Batch for "+d.name} value={String(assignments[d.id])} onChange={v=>setAssignments(old=>({...old,[d.id]:Number(v)}))} options={[1,2,3,4].map(n=>({value:String(n),label:"Batch "+n}))}/>}
         </div>)}
         {!enrolled.length&&<p className="empty-line">Add devices before making an update plan.</p>}
       </div>
-      <div className="snapshot-controls"><button className="primary" disabled={busy||!version||!canaryID||!enrolled.length} onClick={()=>void createDraft()}>{busy?"Creating…":"Create plan"}</button></div>
+      <div className="snapshot-controls"><Button variant="primary" disabled={busy||!version||!canaryID||!enrolled.length} onClick={()=>void createDraft()}>{busy?"Creating…":"Create plan"}</Button></div>
     </div>}
     <div className="rollout-layout">
       <div className="table-card rollout-list">
@@ -186,14 +186,14 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
             <div className="rollout-facts"><div><small>CURRENT STEP</small><b>{currentBatchLabel}</b></div><div><small>AT THE SAME TIME</small><b>up to {selected.max_concurrent_flashes}</b></div><div><small>DEVICES</small><b>{selected.devices.length}</b></div><div><small>UPDATED FIRST</small><b>{selected.devices.find(d=>d.device_id===selected.canary_device_id)?.device_name??selected.canary_device_id}</b></div></div>
             {selected.pause_reason&&<div className="warning backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Look at the device notes below. Resume works only when no device may have been changed; a device whose update never started goes back to the queue.</p></div>}
             <div className="snapshot-controls">
-              {canPreview&&<button className="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Plan checked.")}>Check plan</button>}
-              {canStart&&<button className="primary danger" disabled={busy} onClick={()=>void action("/start",undefined,"Plan started. Get the first device ready.")}>Start plan</button>}
-              {canAdvance&&<button className="primary" disabled={busy} onClick={()=>void action("/advance",undefined,"Next group is ready.")}>Continue with next group</button>}
-              {canPause&&<button className="secondary" disabled={busy} onClick={()=>void action("/pause",{reason:pauseReason})}>Pause plan</button>}
-              {canResume&&<button className="primary" disabled={busy} onClick={()=>void action("/resume",undefined,"Plan resumed.")}>Resume plan</button>}
-              {canCancel&&<button className="secondary" disabled={busy} onClick={()=>void action("/cancel",undefined,"Plan cancelled. No device was changed.")}>Cancel plan</button>}
+              {canPreview&&<Button variant="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Plan checked.")}>Check plan</Button>}
+              {canStart&&<Button variant="danger" disabled={busy} onClick={()=>void action("/start",undefined,"Plan started. Get the first device ready.")}>Start plan</Button>}
+              {canAdvance&&<Button variant="primary" disabled={busy} onClick={()=>void action("/advance",undefined,"Next group is ready.")}>Continue with next group</Button>}
+              {canPause&&<Button variant="secondary" disabled={busy} onClick={()=>void action("/pause",{reason:pauseReason})}>Pause plan</Button>}
+              {canResume&&<Button variant="primary" disabled={busy} onClick={()=>void action("/resume",undefined,"Plan resumed.")}>Resume plan</Button>}
+              {canCancel&&<Button variant="secondary" disabled={busy} onClick={()=>void action("/cancel",undefined,"Plan cancelled. No device was changed.")}>Cancel plan</Button>}
             </div>
-            {canPause&&<label className="rollout-pause-reason">Pause reason<input value={pauseReason} maxLength={500} onChange={e=>setPauseReason(e.target.value)}/></label>}
+            {canPause&&<Field label="Pause reason"><TextInput value={pauseReason} maxLength={500} onChange={setPauseReason}/></Field>}
             {selected.status==="previewed"&&qualification&&!qualification.qualified&&<p className="empty-line">This plan cannot start until each kind of device has been tried on this hardware.</p>}
           </div>
           {selected.status!=="draft"&&<div className="table-card rollout-qualification">
@@ -202,26 +202,26 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
             {qualification?.matched.map(q=><div className="rollout-qualification-row" key={q.id}><b>{q.board_name} · {q.model}</b><span>{q.source_release} → {q.target_release}</span><small>Tested {q.tested_on} · recovery: {q.recovery_method} · evidence: {q.evidence_reference}</small></div>)}
             {qualification?.missing.map((gap,i)=><div className="rollout-qualification-row missing" key={gap.board_name+"|"+gap.model+"|"+gap.source_release}>
               <b>Not tried yet · {gap.board_name} · {gap.model}</b><span>{gap.source_release} → {gap.target_release}</span><small>{gap.device_ids.length} device(s): {gap.device_ids.map(id=>selected.devices.find(d=>d.device_id===id)?.device_name??short(id)).join(", ")}</small>
-              {canAdmin&&<button className="secondary" onClick={()=>setGapIndex(i)}>Mark as tested</button>}
+              {canAdmin&&<Button variant="secondary" onClick={()=>setGapIndex(i)}>Mark as tested</Button>}
             </div>)}
             {canAdmin&&qualification?.missing[gapIndex]&&<div className="rollout-qualification-form">
               <h3>Mark as tested</h3>
               <p>Only record a test you really did on this exact device. The record cannot be edited later and needs a note of where the proof is.</p>
               <div className="rollout-form-grid">
-                <label>Board<input value={qualificationDraft.board_name} readOnly/></label>
-                <label>Model<input value={qualificationDraft.model} readOnly/></label>
-                <label>Source release<input value={qualificationDraft.source_release} readOnly/></label>
-                <label>Target release<input value={qualificationDraft.target_release} readOnly/></label>
-                <label>Tested on<input type="date" value={qualificationDraft.tested_on} onChange={e=>updateDraft("tested_on",e.target.value)}/></label>
-                <label>Upgrade outcome<select className="secondary" value={qualificationDraft.upgrade_outcome} onChange={e=>updateDraft("upgrade_outcome",e.target.value)}><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
-                <label>Recovery method<select className="secondary" value={qualificationDraft.recovery_method} onChange={e=>updateDraft("recovery_method",e.target.value)}><option value="failsafe">Failsafe</option><option value="factory_reset">Factory reset</option><option value="serial_console">Serial console</option><option value="tftp">TFTP</option><option value="dual_image">Dual image</option><option value="not_exercised">Not exercised</option></select></label>
-                <label>Recovery outcome<select className="secondary" value={qualificationDraft.recovery_outcome} onChange={e=>updateDraft("recovery_outcome",e.target.value)}><option value="passed">Passed</option><option value="failed">Failed</option></select></label>
+                <Field label="Board"><TextInput value={qualificationDraft.board_name} readOnly onChange={()=>{}}/></Field>
+                <Field label="Model"><TextInput value={qualificationDraft.model} readOnly onChange={()=>{}}/></Field>
+                <Field label="Source release"><TextInput value={qualificationDraft.source_release} readOnly onChange={()=>{}}/></Field>
+                <Field label="Target release"><TextInput value={qualificationDraft.target_release} readOnly onChange={()=>{}}/></Field>
+                <Field label="Tested on"><TextInput type="date" value={qualificationDraft.tested_on} onChange={v=>updateDraft("tested_on",v)}/></Field>
+                <Select label="Upgrade outcome" value={qualificationDraft.upgrade_outcome} onChange={v=>updateDraft("upgrade_outcome",v)} options={[{value:"passed",label:"Passed"},{value:"failed",label:"Failed"}]}/>
+                <Select label="Recovery method" value={qualificationDraft.recovery_method} onChange={v=>updateDraft("recovery_method",v)} options={[{value:"failsafe",label:"Failsafe"},{value:"factory_reset",label:"Factory reset"},{value:"serial_console",label:"Serial console"},{value:"tftp",label:"TFTP"},{value:"dual_image",label:"Dual image"},{value:"not_exercised",label:"Not exercised"}]}/>
+                <Select label="Recovery outcome" value={qualificationDraft.recovery_outcome} onChange={v=>updateDraft("recovery_outcome",v)} options={[{value:"passed",label:"Passed"},{value:"failed",label:"Failed"}]}/>
               </div>
-              <label className="check-row"><input type="checkbox" checked={qualificationDraft.physical_hardware} onChange={e=>updateDraft("physical_hardware",e.target.checked)}/> I tested this exact board/model on physical hardware.</label>
-              <div className="rollout-checks"><b>Required upgrade checks</b>{requiredChecks.map(([key,label])=><label className="check-row" key={key}><input type="checkbox" checked={qualificationDraft.upgrade_checks.includes(key)} onChange={e=>updateDraft("upgrade_checks",e.target.checked?[...qualificationDraft.upgrade_checks,key]:qualificationDraft.upgrade_checks.filter(x=>x!==key))}/>{label}</label>)}</div>
-              <label>Where is the proof?<input value={qualificationDraft.evidence_reference} onChange={e=>updateDraft("evidence_reference",e.target.value)} placeholder="Lab run, ticket, report or test record"/></label>
-              <label>Notes<textarea value={qualificationDraft.notes} onChange={e=>updateDraft("notes",e.target.value)} rows={2}/></label>
-              <div className="snapshot-controls"><button className="primary" disabled={busy||!qualificationDraft.evidence_reference.trim()} onClick={()=>void recordQualification()}>Save test record</button></div>
+              <Checkbox checked={qualificationDraft.physical_hardware} onChange={v=>updateDraft("physical_hardware",v)} label="I tested this exact board/model on physical hardware."/>
+              <div className="rollout-checks"><b>Required upgrade checks</b>{requiredChecks.map(([key,label])=><Checkbox key={key} checked={qualificationDraft.upgrade_checks.includes(key)} onChange={checked=>updateDraft("upgrade_checks",checked?[...qualificationDraft.upgrade_checks,key]:qualificationDraft.upgrade_checks.filter(x=>x!==key))} label={label}/>)}</div>
+              <Field label="Where is the proof?"><TextInput value={qualificationDraft.evidence_reference} onChange={v=>updateDraft("evidence_reference",v)} placeholder="Lab run, ticket, report or test record"/></Field>
+              <Field label="Notes"><textarea className="ui-input ui-textarea" value={qualificationDraft.notes} onChange={e=>updateDraft("notes",e.target.value)} rows={2}/></Field>
+              <div className="snapshot-controls"><Button variant="primary" disabled={busy||!qualificationDraft.evidence_reference.trim()} onClick={()=>void recordQualification()}>Save test record</Button></div>
             </div>}
           </div>}
           <div className="table-card rollout-members">

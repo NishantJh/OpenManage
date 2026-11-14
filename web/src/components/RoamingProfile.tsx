@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
+import { Button, Checkbox, Field, Select } from "./ui";
 
 const optionName:Record<string,string>={ieee80211r:"Fast roaming (802.11r)",mobility_domain:"Mobility domain",ft_over_ds:"Fast roaming over DS",ft_psk_generate_local:"Local fast-roaming keys",ieee80211k:"Neighbour reports (802.11k)",bss_transition:"Network steering (802.11v)",reassociation_deadline:"Reassociation deadline"};
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
@@ -104,8 +105,8 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
   {error&&<div className="error">{error}</div>}
   <div className="roaming-network">
    <div className="tools">
-    <select aria-label="Network" className="secondary" value={ssid} onChange={e=>{setSsid(e.target.value);setPreview(null)}} disabled={busy||!!running}>{ssids.length===0&&<option value="">No networks found</option>}{ssids.map(s=><option key={s} value={s}>{s}</option>)}</select>
-    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running||previewId!==null}>{previewId!==null?"Reading access points…":"Preview roaming profile"}</button>
+    <Select label="Network" value={ssid} onChange={v=>{setSsid(v);setPreview(null)}} disabled={busy||!!running} options={ssids.length===0?[{value:"",label:"No networks found"}]:ssids.map(s=>({value:s,label:s}))}/>
+    <Button variant="secondary" onClick={()=>void doPreview()} disabled={busy||!ssid||!!running||previewId!==null}>{previewId!==null?"Reading access points…":"Preview roaming profile"}</Button>
    </div>
    <small>The network list comes from saved snapshots. Preview reads each access point live and changes nothing. Access points are changed one at a time, each with an automatic 60 second rollback if it stops responding.</small>
   </div>
@@ -114,8 +115,8 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
    {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
    {canApply?<>
-    <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
-    <div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</button></div>
+    <Checkbox checked={ack} onChange={setAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
+    <div className="tools"><Button variant="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</Button></div>
    </>:<div className="notice"><Info size={14}/> {blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
   </div>}
   {runs.length>0&&<div className="roaming-network">
@@ -129,11 +130,11 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><div className="notice" key={w}><Info size={14}/> {w}<button type="button" onClick={()=>dismiss(r.id+":"+w)} aria-label="Dismiss note">Dismiss</button></div>)}
     <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
-    {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><button className="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running}><Undo2 size={14}/> Undo roaming profile</button></div>}
+    {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><Button variant="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running} icon={<Undo2 size={14}/>}>Undo roaming profile</Button></div>}
     {r.kind==="apply"&&undoing===r.id&&<div className="notice">
      <div>This puts every option the profile changed back to its original value (options that were not set are removed), one access point at a time.</div>
-     <label className="check"><input type="checkbox" checked={undoAck} onChange={e=>setUndoAck(e.target.checked)}/> I understand each access point's Wi-Fi restarts briefly and devices reconnect.</label>
-     <div className="tools"><button className="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</button><button className="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</button></div>
+     <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
+     <div className="tools"><Button variant="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</Button><Button variant="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</Button></div>
     </div>}
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
    </div>})}

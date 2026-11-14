@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
+import { Checkbox } from "./ui";
 
 const opText:Record<string,string>={add:"Added",edit:"Edited",remove:"Removed",pool:"Pool changed"};
 const ackText="I understand this can move a connected device to a new address when it renews";
@@ -56,7 +57,7 @@ export default function IpamReservationHistory({routers,reloadKey,onDone}:{route
   </tbody></table></div>
   {error&&<div className="error">{error}</div>}
   {target&&impact.length>0&&!record&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <label className="settings-risk-ack"><input type="checkbox" checked={ack} disabled={busy} onChange={e=>{setAck(e.target.checked);if(e.target.checked)void preview(target,true)}}/> {ackText}.</label></div>}
+   <Checkbox checked={ack} onChange={v=>{setAck(v);if(v)void preview(target,true)}} disabled={busy} label={ackText+"."}/></div>}
   {record&&<div className="ipam-diff">
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After undo" v={record.new}/></div>
    {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}

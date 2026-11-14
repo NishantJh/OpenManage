@@ -1,4 +1,4 @@
-import { timeAgo, useConfirm } from "./ui";
+import { Button, Checkbox, Field, Segmented, Select, TextInput, Toggle, timeAgo, useConfirm } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Check, Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Save, Trash2, Upload, Wifi } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
@@ -70,7 +70,7 @@ function fitRoomName(name:string,availPx:number){
 function SizeInput({label,value,onCommit,minFt=MIN_FT}:{label:string;value:number;onCommit:(v:number)=>void;minFt?:number}){
  const [text,setText]=useState(String(toFt(value))),[focused,setFocused]=useState(false);
  useEffect(()=>{if(!focused)setText(String(toFt(value)))},[value,focused]);
- return <input aria-label={label} type="number" inputMode="decimal" min={minFt} max={MAX_FT} step={0.25} value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>{setText(e.target.value);const v=Number(e.target.value);if(e.target.value!==""&&v>=minFt&&v<=MAX_FT)onCommit(v*FT)}}/>;
+ return <TextInput ariaLabel={label} type="number" inputMode="decimal" min={minFt} max={MAX_FT} step={0.25} size="sm" value={text} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={v=>{setText(v);const n=Number(v);if(v!==""&&n>=minFt&&n<=MAX_FT)onCommit(n*FT)}}/>;
 }
 
 const WALL_SNAP=0.8,WALL_INSET=0.15,PAD=1.4; // PAD leaves room around the plan for APs on outer walls and their labels// Access points hang on walls, so a dragged AP snaps to the nearest wall of the room it is
@@ -276,12 +276,11 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
   <div className="fp-grid">
    <div className="fp-card fp-map">
     <div className="fp-toolbar">
-     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span><label className="fp-chip fp-range-toggle" title="Typical indoor range of about 30 ft. Walls are not taken into account."><input type="checkbox" checked={showRange} onChange={e=>setShowRange(e.target.checked)}/>Estimated range</label></div>
+     <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span><span title="Typical indoor range of about 30 ft. Walls are not taken into account."><Checkbox checked={showRange} onChange={setShowRange} label="Estimated range"/></span></div>
      <div className="fp-track">
-      <button type="button" role="switch" aria-checked={tracking} aria-label="Device tracking" className={"fp-switch"+(tracking?" on":"")} disabled={!isAdmin||!settings||trackBusy} onClick={()=>settings&&void saveTracking(!tracking,settings.client_poll_interval_seconds)}><span/></button>
-      <span className="fp-track-label">{tracking?"Tracking devices":"Tracking off"}</span>
-      {isAdmin&&settings&&tracking&&<div className="fp-seg" role="group" aria-label="Poll interval">{pollChoices.map(([s,l])=><button type="button" key={s} className={settings.client_poll_interval_seconds===s?"on":""} disabled={trackBusy} onClick={()=>void saveTracking(true,s)}>{l}</button>)}</div>}
-      {isAdmin&&settings&&tracking&&<label className="fp-track-label" title="How long roam history is kept before it is deleted">Keep roam history <select aria-label="Roam history retention" value={settings.roam_history_days} disabled={trackBusy} onChange={e=>void saveTracking(true,settings.client_poll_interval_seconds,Number(e.target.value))}>{keepChoices.some(([d])=>d===settings.roam_history_days)?null:<option value={settings.roam_history_days}>{settings.roam_history_days} days</option>}{keepChoices.map(([d,l])=><option key={d} value={d}>{l}</option>)}</select></label>}
+      <Toggle label={tracking?"Tracking devices":"Tracking off"} checked={tracking} disabled={!isAdmin||!settings||trackBusy} onChange={next=>settings&&void saveTracking(next,settings.client_poll_interval_seconds)}/>
+      {isAdmin&&settings&&tracking&&<Segmented label="Poll interval" value={String(settings.client_poll_interval_seconds)} onChange={v=>void saveTracking(true,Number(v))} options={pollChoices.map(([s,l])=>({value:String(s),label:l}))}/>}
+      {isAdmin&&settings&&tracking&&<Field label="Keep roam history" help="How long roam history is kept before it is deleted."><Select size="sm" value={String(settings.roam_history_days)} disabled={trackBusy} onChange={v=>void saveTracking(true,settings.client_poll_interval_seconds,Number(v))} options={[...keepChoices.some(([d])=>d===settings.roam_history_days)?[]:[{value:String(settings.roam_history_days),label:settings.roam_history_days+" days"}],...keepChoices.map(([d,l])=>({value:String(d),label:l}))]}/></Field>}
      </div>
     </div>
     {focusId&&<div className="fp-focus-note">
@@ -347,8 +346,8 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
      {c.room_source==="home_assistant"&&<small className="fp-room-src">Room set in Home Assistant</small>}
      {c.room_source==="pin"&&<small className="fp-room-src">Room set by you (Usually in)</small>}
      {namedRoom(c)&&<small className="fp-room-src">Room guessed from its name</small>}
-     {canEdit&&plan.rooms.length>0&&<label className="fp-pin">Usually in<select aria-label={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id||namedRoom(c)?.id||""} onChange={e=>void patchClient(c,{pinned_room_id:e.target.value})}><option value="">no room</option>{plan.rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-     {canEdit&&<button className="secondary fp-map-toggle" aria-label={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})}>{c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}{c.hidden?"Show on map":"Hide from map"}</button>}
+     {canEdit&&plan.rooms.length>0&&<div className="fp-pin"><Field label="Usually in"><Select size="sm" ariaLabel={"Usual room for "+(c.label||c.name||c.mac_hint)} value={c.pinned_room_id||namedRoom(c)?.id||""} onChange={v=>void patchClient(c,{pinned_room_id:v})} options={[{value:"",label:"no room"},...plan.rooms.map(r=>({value:r.id,label:r.name}))]}/></Field></div>}
+     {canEdit&&<Button size="sm" variant="secondary" className="fp-map-toggle" ariaLabel={(c.hidden?"Show ":"Hide ")+(c.label||c.name||c.mac_hint)+" on the map"} onClick={()=>void patchClient(c,{hidden:!c.hidden})} icon={c.hidden?<Eye size={14}/>:<EyeOff size={14}/>}>{c.hidden?"Show on map":"Hide from map"}</Button>}
     </li>)}</ul>
     {events.length>0&&<><h3 className="fp-sub">Roaming history</h3><ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{timeAgo(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul></>}
    </aside>
@@ -365,9 +364,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
       <button className="secondary" aria-label="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</button></>}
      <small>PNG or JPEG, up to 5 MB. Set the width of the whole picture in feet (or drag its corner) so it matches your real rooms.</small></div>
     {plan.rooms.length>0&&<div className="fp-edit-head"><span>Room</span><span>Width (ft)</span><span>Height (ft)</span><span/></div>}
-    {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><input aria-label="Room name" data-room={r.id} maxLength={60} value={r.name} onChange={e=>patchRoom(r.id,{name:e.target.value})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><button className="secondary fp-remove" aria-label={"Remove "+r.name} title={"Remove this room; press Save to apply"} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/> Remove</button></div>)}
+    {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><TextInput size="sm" ariaLabel="Room name" dataRoom={r.id} maxLength={60} value={r.name} onChange={v=>patchRoom(r.id,{name:v})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><button className="secondary fp-remove" aria-label={"Remove "+r.name} title={"Remove this room; press Save to apply"} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/> Remove</button></div>)}
     {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><button className="secondary fp-remove" aria-label={"Remove "+nameOf(a.device_id)+" from the map"} title={"Remove this access point from the plan; press Save to apply. It stays in Devices."} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/> Remove from map</button></div>)}
-    <div className="fp-place"><select className="secondary" aria-label="Device to place" value={pick} onChange={e=>setPick(e.target.value)}><option value="">Place a device on the plan…</option>{unplaced.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
+    <div className="fp-place"><Select ariaLabel="Device to place" value={pick} onChange={setPick} options={[{value:"",label:"Place a device on the plan…"},...unplaced.map(d=>({value:d.id,label:d.name}))]}/><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
    </div></div>}
    {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button></div>)}
    {tab==="map"&&presence}
