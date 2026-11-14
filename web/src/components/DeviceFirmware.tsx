@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
-import { Button, Callout, Card, DataTable, Select, Stepper, shortTime } from "./ui";
+import { rememberDevice, rememberedDevice, Button, Callout, Card, DataTable, Select, Stepper, shortTime } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 
@@ -22,7 +22,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  const [settings,setSettings]=useState<FirmwareSettings|null>(null);
  useEffect(()=>{apiJSON<FirmwareSettings>("/api/firmware/settings","GET",undefined,"Could not load firmware settings").then(setSettings).catch(()=>{})},[]);
  const current=useRef(""),device=enrolled.find(d=>d.id===deviceId)??null,canRead=role==="admin"||role==="operator";
- useEffect(()=>{if(!device&&enrolled.length)setDeviceId(enrolled[0].id)},[enrolled.map(d=>d.id).join()]);
+ useEffect(()=>{if(!device&&enrolled.length)setDeviceId(rememberedDevice(enrolled))},[enrolled.map(d=>d.id).join()]);
  async function load(){if(!deviceId)return;const id=deviceId;setLoading(true);try{const data=await apiJSON<{inventory:FirmwareInventory|null}>("/api/devices/"+id+"/firmware-inventory","GET",undefined,"Could not load the firmware inventory");if(current.current===id)setInventory(data.inventory)}catch(e){if(current.current===id)setMessage({tone:"error",text:e instanceof Error?e.message:"Could not load the firmware inventory"})}finally{if(current.current===id)setLoading(false)}}
  useEffect(()=>{current.current=deviceId;setInventory(null);setMessage(null);setBusy(false);setShowAll(false);void load()},[deviceId]);
  async function read(){const id=deviceId;setBusy(true);setMessage(null);try{const data=await apiJSON<FirmwareInventoryResult>("/api/devices/"+id+"/firmware-inventory","POST",undefined,"Could not read the device");if(current.current!==id)return;setInventory(data.inventory);setMessage({tone:"notice",text:data.first?"Inventory stored.":data.changed?"The device changed since the last read; the new inventory is stored.":"Nothing changed since the last read."});onChanged()}catch(e){if(current.current===id)setMessage({tone:"error",text:e instanceof Error?e.message:"Could not read the device"})}finally{if(current.current===id)setBusy(false)}}
@@ -32,7 +32,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  const [stock,setStock]=useState<FirmwareStockDiff|null>(null),[stockError,setStockError]=useState("");
  useEffect(()=>{setStock(null);setStockError("");if(view!=="advanced"||!inventory||!canRead||!settings?.build_server_enabled)return;const id=deviceId,invID=inventory.id;let live=true;apiJSON<FirmwareStockDiff>("/api/devices/"+id+"/firmware-stock-diff","GET",undefined,"Could not compare with the official image").then(d=>{if(live&&current.current===id&&d.inventory_id===invID)setStock(d)}).catch(e=>{if(live&&current.current===id)setStockError(e instanceof Error?e.message:"Could not compare with the official image")});return()=>{live=false}},[view,inventory?.id,deviceId,settings?.build_server_enabled,canRead]);
  const added=new Set(stock?.added??[]);
- const controls=<div className="ui-controls-row"><Select label="Device" value={deviceId} onChange={setDeviceId} disabled={!enrolled.length} options={enrolled.map(d=>({value:d.id,label:d.name}))}/>{canRead&&<Button variant="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</Button>}</div>;
+ const controls=<div className="ui-controls-row"><Select label="Device" value={deviceId} onChange={v=>{rememberDevice(v);setDeviceId(v)}} disabled={!enrolled.length} options={enrolled.map(d=>({value:d.id,label:d.name}))}/>{canRead&&<Button variant="primary" onClick={()=>void read()} disabled={busy||!deviceId}>{busy?"Reading…":<><RefreshCw size={15}/> Read from device</>}</Button>}</div>;
  const noInventory=Boolean(enrolled.length)&&!loading&&!m,emptyHint=<p className="muted firmware-empty-hint"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p>;
  return <div className="device-firmware">{view==="update"&&<Card icon={<Download size={16}/>} tone="orange" title="Update one device" subtitle="Nothing installs until you review the plan and type the device name." className="firmware-stepper-card"><Stepper steps={[
   {label:"Choose device and release",state:m?"done":"current"},
