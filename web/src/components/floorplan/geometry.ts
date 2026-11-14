@@ -1,0 +1,111 @@
+import type { FloorPlan as Plan, FloorRoom, ImageCrop, WifiClient } from "../../types";
+
+// A wired device cannot be placed by Wi-Fi signal. It is shown in the room of the device
+// whose port it is plugged into, resolved from the same keyed client id Usage links with.
+export type WiredFocus={id:string;deviceId:string;deviceName:string;port:string;name:string;macHint:string;ip?:string};
+export type DragKind="room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";
+export type Drag={kind:DragKind;key:string;dx:number;dy:number;extent:{x:number;y:number}};
+export type Dot={c:WifiClient;x:number;y:number;room:string};
+export type StartFn=(e:React.PointerEvent,kind:DragKind,key:string,ox:number,oy:number)=>void;
+
+export const FULL_CROP:ImageCrop={x:0,y:0,w:1,h:1},CROP_MIN=0.05;
+export const FT=0.3048,MAX=500,MIN_FT=2,MAX_FT=300,REFRESH_MS=60000;
+export const toFt=(m:number)=>Math.round(m/FT*100)/100;
+export const MIN_SIZE=MIN_FT*FT,MAX_SIZE=MAX_FT*FT;
+export const pollChoices:[number,string][]=[[60,"1 min"],[300,"5 min"],[600,"10 min"]];
+export const keepChoices:[number,string][]=[[1,"1 day"],[7,"7 days"],[30,"30 days"],[90,"90 days"],[365,"1 year"]];
+export const STEP=FT/4,snapQ=(v:number)=>Math.round(v/STEP)*STEP;
+// Without radio data an access point is drawn with a typical indoor range of about 30 ft (walls are not modelled).
+export const RANGE_M=30*FT;
+export const clamp=(v:number,hi:number)=>Math.min(Math.max(v,0),hi);
+// Rooms may touch but never overlap; moves and resizes that would overlap are not applied.
+export const EPS=0.01;
+export const overlaps=(a:FloorRoom,b:FloorRoom)=>a.x<b.x+b.w-EPS&&a.x+a.w>b.x+EPS&&a.y<b.y+b.h-EPS&&a.y+a.h>b.y+EPS;
+export const isFree=(r:FloorRoom,rooms:FloorRoom[])=>!rooms.some(o=>o.id!==r.id&&overlaps(r,o));
+export const inRoom=(r:FloorRoom,x:number,y:number,e=0)=>x>=r.x-e&&x<=r.x+r.w+e&&y>=r.y-e&&y<=r.y+r.h+e;
+// The AP whose room holds the dot: the strongest-signal estimate, else the AP the device is on.
+export const placedAt=(c:WifiClient)=>c.estimated_device_id||c.device_id;
+// A device whose name starts or ends with "br1" is assumed to live in Bedroom 1 (and "br2" in
+// Bedroom 2), matching either "Bedroom 1" or "BR1" room names. A pin or calibration wins.
+export const nameRoomToken=(name:string)=>name.match(/(?:^|[^a-z0-9])br(\d+)(?![0-9a-z])/i)?.[1];
+export const roomKey=(name:string)=>name.toLowerCase().replace(/[^a-z0-9]/g,"");
+export const guessedRoom=(c:WifiClient,rooms:FloorRoom[])=>{
+ const n=nameRoomToken(c.label||c.name||"");
+ if(!n||!rooms.length)return undefined;
+ const keys=new Set(["bedroom"+n,"br"+n]);
+ return rooms.find(r=>keys.has(roomKey(r.name)));
+};
+export const confidenceOpacity:Record<string,number>={high:1,medium:.8,low:.55,"associated-only":.9};
+export const confidenceText:Record<string,string>={high:"High confidence",medium:"Medium confidence",low:"Low confidence","associated-only":"Room of the connected access point"};
+export const bars=(dbm:number|null)=>dbm===null?0:dbm>-55?4:dbm>-65?3:dbm>-75?2:1;
+
+// Room names are drawn at a fixed screen size; in a narrow room a single line would run into the
+// neighbouring room. Shrink to fit the longest word, wrap at word boundaries, and let the caller
+// clip the result to the room as a final guard.
+export function fitRoomName(name:string,availPx:number){
+ const words=name.toUpperCase().split(/\s+/).filter(Boolean);
+ if(!words.length)return {fontPx:11,lines:[""]};
+ const longest=Math.max(...words.map(w=>w.length));
+ const fontPx=Math.max(7,Math.min(11,availPx/(longest*0.78)));
+ const maxChars=Math.max(1,Math.floor(availPx/(fontPx*0.78)));
+ const lines:string[]=[];
+ let cur="";
+ for(const w of words){
+  if(!cur)cur=w;
+  else if((cur+" "+w).length<=maxChars)cur+=" "+w;
+  else{lines.push(cur);cur=w}
+ }
+ if(cur)lines.push(cur);
+ return {fontPx,lines:lines.slice(0,3)};
+}
+
+export const WALL_SNAP=0.8,WALL_INSET=0.15,PAD=1.4; // PAD leaves room around the plan for APs on outer walls and their labels// Access points hang on walls, so a dragged AP snaps to the nearest wall of the room it is
+// in (or next to) when it is within WALL_SNAP metres of it. Rooms often share walls, so an AP
+// dropped inside a room is set just inside that room's wall (WALL_INSET) so it belongs to that
+// room alone; one dropped outside every room sits on the outer wall.
+export function snapToWall(rooms:FloorRoom[],x:number,y:number){
+ let best:{x:number;y:number;d:number;in:boolean}|null=null;
+ for(const r of rooms){
+  const cx=Math.min(Math.max(x,r.x),r.x+r.w),cy=Math.min(Math.max(y,r.y),r.y+r.h);
+  const inside=x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h,k=inside?Math.min(WALL_INSET,r.w/2,r.h/2):0;
+  const edges=[{x:r.x+k,y:cy,d:Math.abs(x-r.x)},{x:r.x+r.w-k,y:cy,d:Math.abs(x-r.x-r.w)},{x:cx,y:r.y+k,d:Math.abs(y-r.y)},{x:cx,y:r.y+r.h-k,d:Math.abs(y-r.y-r.h)}];
+  const near=x>=r.x-WALL_SNAP&&x<=r.x+r.w+WALL_SNAP&&y>=r.y-WALL_SNAP&&y<=r.y+r.h+WALL_SNAP;
+  if(!near)continue;
+  for(const e of edges)if(e.d<=WALL_SNAP&&(!best||(inside&&!best.in)||(inside===best.in&&e.d<best.d)))best={...e,in:inside};
+ }
+ return best?{x:best.x,y:best.y}:{x,y};
+}
+
+const hash=(s:string)=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const frac=(v:number)=>v-Math.floor(v);
+// A client's dot goes in the room that holds the AP it is associated with (the nearest room if
+// the AP sits outside every room). An AP on a wall shared by two rooms serves both, so its clients
+// are spread over those rooms instead of all landing in the first one. Each device gets its own stable spot inside that room, nudged
+// apart so dots (minD plan units) do not overlap. Not a measured position.
+export function placeDots(rooms:FloorRoom[],items:{id:string;ap:{x:number;y:number};room?:string}[],minD:number){
+ const out=new Map<string,{x:number;y:number;room:string}>(),taken=new Map<string,{x:number;y:number}[]>();
+ for(const it of [...items].sort((a,b)=>a.id<b.id?-1:1)){
+  const touching=rooms.filter(r=>inRoom(r,it.ap.x,it.ap.y,EPS)),forced=it.room?rooms.find(r=>r.id===it.room):undefined,room=forced??(touching.length?touching[hash(it.id)%touching.length]:[...rooms].sort((a,b)=>Math.hypot(a.x+a.w/2-it.ap.x,a.y+a.h/2-it.ap.y)-Math.hypot(b.x+b.w/2-it.ap.x,b.y+b.h/2-it.ap.y))[0]);
+  if(!room){out.set(it.id,{x:it.ap.x+(frac(hash(it.id)/4294967296)-0.5)*2,y:it.ap.y+0.3+0.6*frac(hash(it.id+"y")/4294967296),room:""});continue}
+  const used=taken.get(room.id)??[],m=Math.min(0.4,room.w/4,room.h/4),h1=hash(it.id)/4294967296,h2=hash(it.id+"y")/4294967296;
+  let best={x:room.x+room.w/2,y:room.y+room.h/2},bestD=-1;
+  for(let k=0;k<40;k++){
+   const x=room.x+m+frac(h1+k*0.6180339887)*(room.w-2*m),y=room.y+m+frac(h2+k*0.7548776662)*(room.h-2*m);
+   const d=used.length?Math.min(...used.map(u=>Math.hypot(u.x-x,u.y-y))):Infinity;
+   if(d>bestD){best={x,y};bestD=d}
+   if(d>=minD)break;
+  }
+  used.push(best);taken.set(room.id,used);out.set(it.id,{...best,room:room.name});
+ }
+ return out;
+}
+
+// The picture's drawn geometry: the shown part is `cr` (fractions); the full picture is drawn larger and clipped to it.
+export function imageView(plan:Plan){
+ const cr=plan.image?.crop??FULL_CROP;
+ return plan.image&&plan.image.px_w&&plan.image.px_h?(()=>{const fullW=plan.image.width_m/cr.w,fullH=fullW*plan.image.px_h/plan.image.px_w;return {...plan.image,cr,fullW,fullH,fullX:plan.image.x-cr.x*fullW,fullY:plan.image.y-cr.y*fullH,h:fullH*cr.h}})():null;
+}
+export type ImgView=NonNullable<ReturnType<typeof imageView>>;
+
+ // Moves the picture, rooms and access points together so the top-left-most thing sits on the canvas corner (also pulls back anything that ended up before the origin, e.g. after widening a crop).
+ export function latch(p:Plan):Plan{if(!p.image)return p;const dx=Math.min(p.image.x,...p.rooms.map(r=>r.x),...p.placements.map(a=>a.x)),dy=Math.min(p.image.y,...p.rooms.map(r=>r.y),...p.placements.map(a=>a.y));if(dx===0&&dy===0)return p;const mx=dx,my=dy;return {...p,image:{...p.image,x:p.image.x-mx,y:p.image.y-my},rooms:p.rooms.map(r=>({...r,x:r.x-mx,y:r.y-my})),placements:p.placements.map(a=>({...a,x:a.x-mx,y:a.y-my}))}}
