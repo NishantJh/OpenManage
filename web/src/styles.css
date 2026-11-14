@@ -72,9 +72,9 @@ tr.selected td{background:var(--gray-23)}
 .fp-room[data-tint="4"]{fill:var(--pink-soft);stroke:color-mix(in srgb,var(--pink) 60%,transparent)}
 .fp-room[data-tint="5"]{fill:var(--cyan-soft);stroke:color-mix(in srgb,var(--cyan) 60%,transparent)}
 .fp-room:hover{stroke-width:2px}
-.fp-room-name{fill:var(--text);font-weight:600;pointer-events:none}
+.fp-room-name{fill:var(--fp-room-name);font-weight:600;pointer-events:none}
 .fp-room-name.edit{pointer-events:auto;cursor:text}
-.fp-room-size{fill:var(--muted);pointer-events:none}
+.fp-room-size{fill:var(--fp-room-size);pointer-events:none}
 .fp-ap{fill:var(--surface);stroke:var(--violet);stroke-width:2px;vector-effect:non-scaling-stroke}
 .fp-ap.online{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--violet) 55%,transparent))}
 .fp-ap.offline{stroke:var(--muted)}
@@ -156,26 +156,25 @@ tr.selected td{background:var(--gray-23)}
 .device-backups{margin-bottom:24px}.device-backups td small{white-space:nowrap}.backup-warning{margin-bottom:14px}.backup-warning ul{margin:0;padding-left:18px}.backup-warning li{margin:3px 0}.backup-warning .check{display:flex;align-items:center;gap:8px;margin:10px 0 0;color:var(--orange-13)}.backup-warning .check input{width:auto;height:auto;margin:0}.backup-field{margin-top:14px}.restore-modal{width:min(560px,100%)}.primary.danger{background:var(--red-02);border-color:var(--red-05)}.primary.danger:hover{background:var(--red-03)}.inline-field{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:11px;color:var(--gray-122)}.inline-field input{width:64px;height:33px;background:var(--gray-17);border:1px solid var(--gray-65);border-radius:8px;padding:0 8px;color:var(--gray-144)}.restore-history{margin-top:14px}
 .backup-warning{flex-direction:column}.backup-warning ul{margin:0}
 
-.fp-range-ring{fill:none;stroke:var(--violet-05);stroke-opacity:.35;stroke-width:1px;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 .fp-scale path{fill:none;stroke:var(--gray-70);stroke-width:1.5px;vector-effect:non-scaling-stroke}.fp-scale text{fill:var(--gray-70);font-weight:600}
 
 /* Coverage estimate. The map surface stays white in both themes, so these tints and label
    inks are defined once instead of being theme-flipped. */
 .fp{
- --cov-good:rgba(6,118,71,.30);--cov-fair:rgba(26,95,180,.26);--cov-weak:rgba(138,75,0,.26);
- --cov-none:rgba(180,35,24,.28);--cov-unknown:rgba(91,100,116,.16);--cov-uncalibrated:rgba(91,100,116,.07);
+ --cov-good:rgba(6,118,71,.40);--cov-fair:rgba(26,95,180,.36);--cov-weak:rgba(138,75,0,.38);
+ --cov-none:rgba(180,35,24,.40);--cov-unknown:rgba(91,100,116,.24);--cov-uncalibrated:rgba(91,100,116,.10);
  --cov-ink-good:#067647;--cov-ink-fair:#1a5fb4;--cov-ink-weak:#8a4b00;--cov-ink-none:#b42318;--cov-ink-unknown:#5b6474
 }
 .fp-coverage-layer g{cursor:pointer;outline:none}
-.fp-cov{stroke:transparent;stroke-width:1px;vector-effect:non-scaling-stroke;transition:fill var(--ease),stroke var(--ease)}
+.fp-cov{stroke:transparent;stroke-width:1.5px;vector-effect:non-scaling-stroke;transition:fill var(--ease),stroke var(--ease)}
 .fp-coverage-layer g:hover .fp-cov,.fp-coverage-layer g:focus-visible .fp-cov,.fp-coverage-layer g.sel .fp-cov{stroke:var(--gray-119);stroke-width:2px}
-.fp-cov-good{fill:var(--cov-good)}
-.fp-cov-fair{fill:var(--cov-fair)}
-.fp-cov-weak{fill:var(--cov-weak)}
-.fp-cov-none{fill:var(--cov-none)}
-.fp-cov-unknown{fill:var(--cov-unknown)}
+.fp-cov-good{fill:var(--cov-good);stroke:rgba(6,118,71,.55)}
+.fp-cov-fair{fill:var(--cov-fair);stroke:rgba(26,95,180,.55)}
+.fp-cov-weak{fill:var(--cov-weak);stroke:rgba(138,75,0,.55)}
+.fp-cov-none{fill:var(--cov-none);stroke:rgba(180,35,24,.55)}
+.fp-cov-unknown{fill:var(--cov-unknown);stroke:rgba(91,100,116,.45)}
 .fp-cov-uncalibrated{fill:var(--cov-uncalibrated);stroke:var(--gray-70);stroke-dasharray:5 4}
-.fp-cov-word{font-weight:700;paint-order:stroke;stroke:var(--white);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.fp-cov-word{font-weight:700;paint-order:stroke;stroke:var(--white);stroke-width:3px;stroke-linejoin:round;pointer-events:none;vector-effect:non-scaling-stroke}
 .fp-cov-word-good{fill:var(--cov-ink-good)}
 .fp-cov-word-fair{fill:var(--cov-ink-fair)}
 .fp-cov-word-weak{fill:var(--cov-ink-weak)}
@@ -196,7 +195,7 @@ tr.selected td{background:var(--gray-23)}
 .fp-coverage-panel{display:grid;gap:10px}
 .fp-coverage-panel .fp-side-head{margin:0}
 .fp-coverage-panel p{margin:0}
-.fp-cov-actions{display:flex}
+.fp-cov-actions{display:flex;flex-wrap:wrap;gap:8px}
 .fp-cov-aps{list-style:none;margin:0;padding:0;border:1px solid var(--gray-39);border-radius:10px;overflow:hidden}
 .fp-cov-aps li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:8px 10px;border-bottom:1px solid var(--gray-39);font-size:12px;color:var(--gray-119)}
 .fp-cov-aps li:last-child{border-bottom:0}
@@ -676,7 +675,7 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .fp-zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px}
 .fp-zoom .ui-btn-icon{width:36px;height:36px;box-shadow:0 2px 8px var(--black-a0400)}
 .fp-svg.zoomed{cursor:grab}.fp-svg.zoomed:active{cursor:grabbing}.fp-svg.fp-touch-pan{touch-action:pan-y}
-.fp-room.editing{cursor:move}.fp-room.sel{stroke:var(--primary);stroke-width:2px}.fp-room.sel:focus-visible,.fp-room.editing:focus-visible{outline:none;stroke:var(--primary);stroke-width:2.5px}
+.fp-room.editing{cursor:move}.fp-room.click{cursor:pointer}.fp-room.sel{stroke:var(--primary);stroke-width:2px}.fp-room.sel:focus-visible,.fp-room.editing:focus-visible{outline:none;stroke:var(--primary);stroke-width:2.5px}
 .fp-ap-g.editing{cursor:grab}.fp-ap-g.sel .fp-ap{stroke:var(--primary);stroke-width:3px}
 .fp-svg.drawing{cursor:crosshair}.fp-svg.drawing .fp-room,.fp-svg.drawing .fp-ap-g{cursor:crosshair}
 .fp-guide{stroke:var(--primary);stroke-width:1px;vector-effect:non-scaling-stroke}
@@ -718,6 +717,9 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 }
 /* S16a: room focus and the room detail card. Durations/easings are the shared motion tokens. */
 .fp-room-g{transition:opacity var(--dur-std) var(--ease-out)}
+.fp-room-labels{transition:opacity var(--dur-std) var(--ease-out)}
+.fp-room-labels.dim{opacity:.35}
+.fp-room-labels.zoom .fp-room-name{font-weight:700}
 .fp-room-g.dim{opacity:.35}
 .fp-room-g.zoom .fp-room{stroke-width:2px}
 .fp-room-g.zoom .fp-room-name{font-weight:700}

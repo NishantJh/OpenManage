@@ -371,7 +371,7 @@ try {
   const namedClients = [
     { id: "n1", label: "", name: "br1-clock", mac_hint: "aa:11", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
     { id: "n2", label: "", name: "speaker-br2", mac_hint: "aa:12", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
-    { id: "n3", label: "", name: "kitchen-radio", mac_hint: "aa:13", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
+    { id: "n3", label: "", name: "kitchen-radio", mac_hint: "aa:13", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString(), room_source: "calibrated", room_id: "living" },
   ];
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
   await mocked.route("**/api/floor-plan", planRoute({
@@ -383,8 +383,8 @@ try {
   await mocked.locator("circle.fp-client").first().waitFor();
   const usualRoom = async name => {
     await mocked.getByRole("button", { name: "Actions for " + name }).click();
-    await mocked.getByRole("menuitem", { name: "Set usual room" }).click();
-    return mocked.getByLabel("Usual room for " + name).inputValue();
+    await mocked.getByRole("menuitem", { name: "Move to room" }).click();
+    return mocked.getByLabel("Room for " + name).inputValue();
   };
   assert.equal(await usualRoom("br1-clock"), "b1", "br1 defaults to Bedroom 1");
   assert.equal(await usualRoom("speaker-br2"), "b2", "a name ending in br2 defaults to Bedroom 2");
@@ -396,6 +396,21 @@ try {
     return n;
   });
   assert.deepEqual(roomDots.slice(1), [1, 1], `br1 and br2 clients land in their bedrooms, got ${roomDots}`);
+  // Moving a device with no guessed room from the row menu puts its dot in the chosen room, even
+  // though it is connected to an access point in another room.
+  await mocked.route("**/api/wifi-clients/*", r => {
+    if (r.request().method() !== "PATCH") return r.continue();
+    const body = JSON.parse(r.request().postData());
+    const id = new URL(r.request().url()).pathname.split("/").pop();
+    Object.assign(namedClients.find(c => c.id === id), body);
+    return r.fulfill(json(namedClients.find(c => c.id === id)));
+  });
+  await mocked.getByRole("button", { name: "Actions for kitchen-radio" }).click();
+  await mocked.getByRole("menuitem", { name: "Move to room" }).click();
+  await mocked.getByLabel("Room for kitchen-radio").selectOption("b2");
+  await mocked.waitForFunction(() => { const c = document.querySelector('circle[data-client="n3"]'); return c && Number(c.getAttribute("cx")) >= 10; });
+  await mocked.locator(".fp-devices li", { hasText: "kitchen-radio" }).getByText(/Bedroom 2/).waitFor();
+  console.log("PASS: moving a device to another room moves its dot");
   await mocked.getByText("Room guessed from its name").first().waitFor();
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: device names suggest a bedroom until the user pins a room");
@@ -485,8 +500,15 @@ try {
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
   const planSvg = mocked.locator("svg.fp-svg"), homeBox = await planSvg.getAttribute("viewBox");
-  const living = mocked.locator("text.fp-room-name").filter({ hasText: "Living" });
-  const openLiving = () => living.click({ position: { x: 4, y: 4 } });
+  const living = mocked.getByRole("button", { name: /Living, room. Press Enter to zoom in/ });
+  const openLiving = () => living.click({ position: { x: 12, y: 12 } });
+  const dragFrom = await living.boundingBox();
+  await mocked.mouse.move(dragFrom.x + 20, dragFrom.y + 20);
+  await mocked.mouse.down();
+  await mocked.mouse.move(dragFrom.x + 44, dragFrom.y + 38, { steps: 4 });
+  await mocked.mouse.up();
+  await mocked.waitForTimeout(250);
+  assert.equal(await mocked.locator(".fp-crumb").count(), 0, "dragging on a room does not zoom");
   const homeAgain = async () => {
     await mocked.locator(".fp-crumb").waitFor({ state: "detached" });
     await mocked.waitForFunction(box => document.querySelector("svg.fp-svg")?.getAttribute("viewBox") === box, homeBox);
@@ -522,6 +544,35 @@ try {
   await mocked.emulateMedia({ reducedMotion: "no-preference" });
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: room names zoom, Escape/breadcrumb/Back/Fit return, keyboard focus stays on the room");
+  // Dark theme: the map surface stays light, so labels must keep their dark ink and the range
+  // discs must never fall back to black. Coverage tints stay visible on the light surface.
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await mocked.route("**/api/floor-plan", planRoute({
+    rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
+    placements: [{ device_id: "1", x: 3, y: 2.5 }, { device_id: "2", x: 8, y: 2.5 }] }));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi/coverage", r => r.fulfill(json({ source: "Test estimate", hints: [], rooms: [
+    { id: "a", name: "Living", verdict: "good", aps: [], samples: 3, stale: false },
+    { id: "b", name: "Office", verdict: "uncalibrated", aps: [], samples: 0, stale: false }] })));
+  await mocked.evaluate(() => localStorage.setItem("om_theme", "dark"));
+  await mocked.reload();
+  const roomName = mocked.locator("text.fp-room-name").first();
+  await roomName.waitFor();
+  assert.equal(await mocked.evaluate(() => document.documentElement.dataset.theme), "dark", "the dark theme is active");
+  const nameFill = await roomName.evaluate(e => getComputedStyle(e).fill);
+  assert.ok(nameFill !== "rgb(255, 255, 255)" && nameFill !== "rgb(0, 0, 0)", `room names keep dark map ink, got ${nameFill}`);
+  await mocked.getByRole("switch", { name: /Show coverage/i }).click();
+  await mocked.locator(".fp-coverage-layer").waitFor();
+  const goodFill = await mocked.locator(".fp-cov-good").first().evaluate(e => getComputedStyle(e).fill);
+  assert.ok(goodFill !== "rgb(0, 0, 0)" && goodFill !== "rgba(0, 0, 0, 0)", `coverage tint must be visible, got ${goodFill}`);
+  assert.equal(await roomName.evaluate(e => getComputedStyle(e).fill), nameFill, "coverage does not hide room names");
+  await mocked.locator(".fp-coverage-legend").getByText("Good", { exact: true }).waitFor();
+  await mocked.evaluate(() => localStorage.setItem("om_theme", "light"));
+  await mocked.reload();
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: dark map labels and coverage tints stay readable");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
