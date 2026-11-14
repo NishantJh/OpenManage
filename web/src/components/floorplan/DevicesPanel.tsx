@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2, Wifi } from "lucide-react";
+import { ChevronUp, Trash2, Wifi } from "lucide-react";
 import { Button, Tabs, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type { Device, FloorPlan as Plan, FloorRoom, WifiClient, WifiClientEvent } from "../../types";
@@ -8,13 +8,14 @@ import DeviceRow from "./DeviceRow";
 type Panel="devices"|"roaming";
 const panelFromURL=():Panel=>new URLSearchParams(window.location.search).get("panel")==="roaming"?"roaming":"devices";
 
-// The side panel beside the map: Devices (compact rows) and Roaming history.
-export default function DevicesPanel({clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients,calibrated,calibrateNext}:{clients:WifiClient[];events:WifiClientEvent[];devices:Device[];plan:Plan;tracking:boolean;isAdmin:boolean;canEdit:boolean;nameOf:(id:string)=>string;namedRoom:(c:WifiClient)=>FloorRoom|undefined;patchClient:(c:WifiClient,change:{label?:string;hidden?:boolean;pinned_room_id?:string})=>Promise<void>;clearClients:()=>Promise<void>;calibrated:{done:number;total:number};calibrateNext?:()=>void}){
- const [panel,setPanelState]=useState<Panel>(panelFromURL);
+// The side panel beside the map: Devices (compact rows) and Roaming history. On a phone it becomes
+// a bottom sheet above the page switcher, closed until the handle is tapped.
+export default function DevicesPanel({clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients,phone,calibrated,calibrateNext}:{clients:WifiClient[];events:WifiClientEvent[];devices:Device[];plan:Plan;tracking:boolean;isAdmin:boolean;canEdit:boolean;nameOf:(id:string)=>string;namedRoom:(c:WifiClient)=>FloorRoom|undefined;patchClient:(c:WifiClient,change:{label?:string;hidden?:boolean;pinned_room_id?:string})=>Promise<void>;clearClients:()=>Promise<void>;phone:boolean;calibrated:{done:number;total:number};calibrateNext?:()=>void}){
+ const [panel,setPanelState]=useState<Panel>(panelFromURL),[open,setOpen]=useState(false);
  const setPanel=(p:Panel)=>{setPanelState(p);const u=new URL(window.location.href);if(p==="devices")u.searchParams.delete("panel");else u.searchParams.set("panel",p);window.history.replaceState(null,"",u.pathname+u.search)};
  const connectedCount=clients.filter(c=>c.connected).length;
  const eventText=(e:WifiClientEvent)=>e.kind==="roam"?"roamed"+(e.from_device_id?" from "+nameOf(e.from_device_id):"")+" to "+(e.to_device_id?nameOf(e.to_device_id):"another AP"):e.kind==="connect"?"joined "+(e.to_device_id?nameOf(e.to_device_id):"the network"):"left "+(e.from_device_id?nameOf(e.from_device_id):"the network");
- return <aside className="fp-card fp-side">
+ const body=<>
   <Tabs label="Map side panel" value={panel} onChange={setPanel} items={[{key:"devices",label:"Devices",count:clients.length},{key:"roaming",label:"Roaming",count:events.length}]}/>
   <ApPollStatus devices={devices} tracking={tracking}/>
   {panel==="devices"?<>
@@ -24,5 +25,12 @@ export default function DevicesPanel({clients,events,devices,plan,tracking,isAdm
    <ul className="fp-devices">{clients.map(c=><DeviceRow key={c.id} c={c} rooms={plan.rooms} canEdit={canEdit} apName={nameOf(c.device_id)} namedRoom={namedRoom(c)} patchClient={patchClient}/>)}</ul></>
   :events.length>0?<ul className="fp-timeline">{events.map(e=><li key={e.id} className={e.kind}><i/><div><span><b>{e.label||"Unknown device"}</b> {eventText(e)}</span><small>{timeAgo(e.at)}{e.signal_dbm!==null?" · "+e.signal_dbm+" dBm":""}</small></div></li>)}</ul>
   :<div className="fp-blank"><p>No roaming yet. Moves between access points appear here.</p></div>}
+ </>;
+ if(phone)return <aside className={"fp-card fp-side fp-sheet"+(open?" open":"")}>
+  <Button variant="ghost" className="fp-sheet-handle" ariaExpanded={open} onClick={()=>setOpen(!open)}>
+   <span>{clients.length===1?"1 device":clients.length+" devices"}</span><ChevronUp size={16} aria-hidden="true"/>
+  </Button>
+  <div id="fp-sheet-body" className="fp-sheet-body">{body}</div>
  </aside>;
+ return <aside className="fp-card fp-side">{body}</aside>;
 }

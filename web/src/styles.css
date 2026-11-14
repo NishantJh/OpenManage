@@ -644,3 +644,17 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .fp-cal-step{display:grid;gap:12px}.fp-cal-ask{margin:0}.fp-cal-capture{display:flex;align-items:center;gap:14px}
 .fp-cal-dots{display:inline-flex;gap:6px}.fp-cal-dots i{width:10px;height:10px;border-radius:50%;background:var(--line-strong)}.fp-cal-dots i.on{background:var(--ok)}
 .fp-cal-ok{display:inline-flex;align-items:center;gap:4px;color:var(--ok-ink);font-weight:600}
+@media(max-width:760px){
+ /* Keep the map sheet above the 65 px page switcher. The sheet styles are scoped under .fp-sheet
+    because ui.css loads after this file and would win at equal specificity. */
+ .fp-edit-prompt{margin:10px 12px 0}
+ .fp-edit-prompt>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+ .fp-edit-prompt .ui-btn-link{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
+ .fp-sheet{position:fixed;left:8px;right:8px;bottom:calc(65px + env(safe-area-inset-bottom));z-index:19;display:flex;flex-direction:column;max-height:min(70vh,520px);padding:0;border-radius:14px;box-shadow:0 -10px 34px var(--black-a0400)}
+ .fp-sheet .fp-sheet-handle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:13px 16px;border:0;border-radius:14px;background:transparent;color:var(--text);font-weight:600}
+ .fp-sheet .fp-sheet-handle svg{transition:transform .15s ease}
+ .fp-sheet.open .fp-sheet-handle{border-radius:14px 14px 0 0;border-bottom:1px solid var(--line)}
+ .fp-sheet.open .fp-sheet-handle svg{transform:rotate(180deg)}
+ .fp-sheet-body{display:none;overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
+ .fp-sheet.open .fp-sheet-body{display:block}
+}

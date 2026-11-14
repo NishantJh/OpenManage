@@ -35,7 +35,7 @@ import NetworkTopology from "./NetworkTopology";
 import NetworkPlan from "./NetworkPlan";
 import NetworkPathTest from "./NetworkPathTest";
 import Home from "./Home";
-import FloorPlan from "./FloorPlan";
+import FloorPlan from "./floorplan/MapPage";
 import PasswordModal from "./PasswordModal";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import DeviceSettings from "./DeviceSettings";
