@@ -39,6 +39,8 @@ type ipamConflict struct {
 	Severity string   `json:"severity"`
 	Message  string   `json:"message"`
 	MACHints []string `json:"mac_hints,omitempty"`
+	// IPs lists every address of a duplicate-hostname conflict, for the guided fix.
+	IPs []string `json:"ips,omitempty"`
 
 	num uint32
 }
@@ -157,7 +159,10 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 			out = append(out, ipamConflict{Kind: conflictOutsideSubnets, IP: ip, Severity: severityNote,
 				Message: ip + " is outside every known subnet.", num: r.num})
 		}
-		if r.Hostname != "" {
+		// Only a name from a reservation or a lease counts. A name that comes only from the
+		// managed-device list is inventory, not DHCP, and an out-of-date address there must not
+		// raise a duplicate-name warning.
+		if r.Hostname != "" && (r.resName != "" || r.leaseName != "") {
 			key := strings.ToLower(r.Hostname)
 			names[key] = append(names[key], r)
 		}
@@ -201,7 +206,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 			ips[i] = r.IP
 		}
 		out = append(out, ipamConflict{Kind: conflictDuplicateHostname, IP: g[0].IP, Subnet: g[0].Subnet, Severity: severityWarning,
-			Message: "The same hostname is shown on more than one address: " + joinIPs(ips) + ".", num: g[0].num})
+			Message: "The same hostname is shown on more than one address: " + joinIPs(ips) + ".", IPs: ips, num: g[0].num})
 	}
 
 	rank := map[string]int{severityProblem: 0, severityWarning: 1, severityNote: 2}

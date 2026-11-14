@@ -8,6 +8,8 @@ import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamPoolSuggest from "./IpamPoolSuggest";
 import DhcpCheck from "./DhcpCheck";
+import IpamConflictFix from "./IpamConflictFix";
+import { planFix } from "./ipamFix";
 import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
@@ -67,7 +69,9 @@ export default function Ipam({role}:{role:Role}){
   catch(e){setFreeError(e instanceof Error?e.message:"Could not suggest an address")}
   finally{setFreeBusy(false)}
  }
- const conflictRow=(c:IpamConflict,i:number)=><Callout className="ipam-conflict" tone={c.severity==="problem"?"error":c.severity==="warning"?"warn":"info"} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}</Callout>;
+ const [fixKey,setFixKey]=useState("");
+ const fixId=(c:IpamConflict)=>c.kind+"|"+(c.ip??"")+"|"+(c.ips??[]).join(",");
+ const conflictRow=(c:IpamConflict,i:number)=><Callout className="ipam-conflict" tone={c.severity==="problem"?"error":c.severity==="warning"?"warn":"info"} key={c.kind+(c.ip??"")+i}><strong>{severityLabel[c.severity]??c.severity}:</strong> {c.message}{c.mac_hints&&c.mac_hints.length>0&&<span className="muted"> ({c.mac_hints.join(", ")})</span>}{isAdmin&&routers.length>0&&planFix(c,view?.addresses??[])&&<div className="ipam-fix-open">{fixKey===fixId(c)?<IpamConflictFix conflict={c} addresses={view?.addresses??[]} routerFor={routerFor} onDraft={d=>{setFixKey("");reserve(d)}} onClose={()=>setFixKey("")}/>:<Button size="sm" variant="secondary" onClick={()=>setFixKey(fixId(c))}>Fix…</Button>}</div>}</Callout>;
  const reservable=(a:IpamAddress)=>isAdmin&&routers.length>0&&!a.reservation_device_id&&(a.sources.includes("lease")||a.sources.includes("neighbour"));
  const subnetCIDRs=[...new Set((view?.subnets??[]).map(s=>s.cidr))];
  const q=query.trim().toLowerCase();
