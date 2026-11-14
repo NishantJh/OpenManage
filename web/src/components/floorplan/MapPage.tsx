@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MapPinned, Pencil, Plus } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
 import type { ReactNode } from "react";
-import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, UsageView, WifiClient, WifiClientEvent } from "../../types";
+import type { CoverageRoom, Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, UsageView, WifiClient, WifiClientEvent } from "../../types";
 import DevicesPanel from "./DevicesPanel";
 import EditorToolbar from "./EditorToolbar";
 import Inspector from "./Inspector";
@@ -18,6 +18,9 @@ import { usePanZoom } from "./usePanZoom";
 import { usePlan } from "./usePlan";
 import { useDragEdit } from "./useDragEdit";
 import { useEditorKeys } from "./useEditorKeys";
+import CoveragePanel from "../coverage/CoveragePanel";
+import { CoverageLegend } from "../coverage/CoverageLayer";
+import { useCoverage } from "../coverage/useCoverage";
 import type { Sel, Tool } from "./useDragEdit";
 import TrackingSettings from "./TrackingSettings";
 import { EPS, FT, FULL_CROP, MAX, PAD, REFRESH_MS, guessedRoom, imageView, inRoom, isFree, latch, placeDots, placedAt } from "./geometry";
@@ -41,6 +44,11 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  const [settings,setSettings]=useState<MonitoringSettings|null>(null),[clients,setClients]=useState<WifiClient[]>([]),[events,setEvents]=useState<WifiClientEvent[]>([]),[trackBusy,setTrackBusy]=useState(false);
  const [wiredFocus,setWiredFocus]=useState<WiredFocus|null>(null),[wiredFocusState,setWiredFocusState]=useState<"idle"|"loading"|"found"|"missing">("idle");
  const [calRoom,setCalRoom]=useState("");
+ const [coverageOn,setCoverageOn]=useState(()=>new URLSearchParams(window.location.search).get("layer")==="coverage");
+ const [coverageRoom,setCoverageRoom]=useState<CoverageRoom|null>(null);
+ const coverage=useCoverage(coverageOn);
+ // Coverage is a view of the map only; the editor has its own handles.
+ const coverageShown=coverageOn&&!editing;
  const svg=useRef<SVGSVGElement>(null),card=useRef<HTMLDivElement>(null),[focusRoom,setFocusRoom]=useState(""),[hover,setHover]=useState(""),[hoverRoom,setHoverRoom]=useState(""),[width,setWidth]=useState(900);
  const tracking=Boolean(settings?.client_tracking_enabled);
  const {confirm,dialog}=useConfirm();
@@ -57,11 +65,17 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  async function clearClients(){if(!await confirm({title:"Clear tracked devices?",body:"Delete every tracked device, its last location and its roaming history? This cannot be undone.",confirmLabel:"Clear device data",danger:true}))return;try{const r=await apiFetch("/api/wifi-clients","DELETE");if(!r.ok)throw Error();setClients([]);setEvents([]);setMessage({tone:"notice",text:"Device data cleared."});onChanged()}catch{setMessage({tone:"error",text:"Could not clear device data."})}}
  // Usage opens the map with ?device=; Clear drops the highlight and the query so a reload does not bring it back.
  function clearFocus(){setFocusId("");const u=new URL(window.location.href);u.searchParams.delete("device");window.history.replaceState(null,"",u.pathname+u.search)}
+ function toggleCoverage(next:boolean){setCoverageOn(next);setCoverageRoom(null);const u=new URL(window.location.href);if(next)u.searchParams.set("layer","coverage");else u.searchParams.delete("layer");window.history.replaceState(null,"",u.pathname+u.search)}
+ function calibrateFromCoverage(room:CoverageRoom){setCoverageRoom(null);setCalRoom(room.id)}
 
  useEffect(()=>{const el=svg.current;if(!el)return;const ro=new ResizeObserver(()=>setWidth(el.getBoundingClientRect().width||900));ro.observe(el);setWidth(el.getBoundingClientRect().width||900);return()=>ro.disconnect()},[]);
  // The map is reachable as /floor-plan?device=<id>. Follow URL changes (Map nav, back/forward)
  // so the highlight can never drift from the address bar.
  useEffect(()=>{const on=()=>setFocusId(new URLSearchParams(window.location.search).get("device")??"");window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
+ useEffect(()=>{const on=()=>setCoverageOn(new URLSearchParams(window.location.search).get("layer")==="coverage");window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
+ useEffect(()=>{if(editing)setCoverageRoom(null)},[editing]);
+ // A refresh can change a room's numbers; keep the open panel on the current row.
+ useEffect(()=>{if(!coverageRoom||coverage.state.phase!=="ready")return;const next=coverage.state.data.rooms.find(r=>r.id===coverageRoom.id);if(next&&next!==coverageRoom)setCoverageRoom(next);else if(!next)setCoverageRoom(null)},[coverage.state]);
  // A wired device is not in /api/wifi-clients, so resolve the focused id through the current
  // port snapshot. This runs only when Usage opens the map with ?device=; normal map loads do
  // not pay for it. The id is the same keyed hash in both places.
@@ -195,7 +209,7 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
    <div className="fp-card fp-map">
     {editing?<EditorToolbar {...{tool,setTool,canUndo,canRedo,undo,redo,unit,setUnit,status,dirty,done,unplaced,placeDevice}} retry={()=>void retry()} showPicture={()=>setSel(null)}/>:<div className="fp-toolbar">
      <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span></div>
-     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>phone?setEditPrompt(true):setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
+     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Estimated range" checked={showRange} onChange={setShowRange}/></span><Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage}/><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>phone?setEditPrompt(true):setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
     </div>}
     <div role="status">{editPrompt&&!editing&&<Callout className="fp-edit-prompt">Editing works best on a larger screen. <Button variant="link" onClick={()=>{setEditPrompt(false);setEditing(true)}}>Edit anyway</Button> <Button variant="ghost" size="sm" onClick={()=>setEditPrompt(false)}>Not now</Button></Callout>}</div>
     {focusId&&<div className="fp-focus-note">
@@ -204,14 +218,17 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
     </div>}
     <div className="fp-stage">
      {zoomedRoom&&<Button variant="ghost" size="sm" className="fp-crumb" onClick={leaveRoom}>← Whole home · {zoomedRoom.name}</Button>}
-    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} guides={ed.guides} drawing={ed.draw} zoomRoom={zoomRoom} zoom={zoomToRoom}/>
+    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} coverage={coverageShown&&coverage.state.phase==="ready"?{view:coverage.state.data,selected:coverageRoom?.id,onPick:setCoverageRoom}:null} guides={ed.guides} drawing={ed.draw} zoomRoom={zoomRoom} zoom={zoomToRoom}/>
     <ZoomControls pz={pz} onFit={zoomRoom?leaveRoom:undefined}/>
     </div>
+    {coverageShown&&coverage.state.phase==="ready"&&<CoverageLegend view={coverage.state.data}/>}
+    {coverageShown&&coverage.state.phase==="loading"&&<div className="fp-coverage-legend">Estimating coverage…</div>}
+    {coverageShown&&coverage.state.phase==="error"&&<Callout tone="error">{coverage.state.message}<Button variant="secondary" size="sm" onClick={()=>void coverage.reload()}>Retry</Button></Callout>}
     {canEdit&&!editing&&plan.rooms.length>0&&<RoomsBar rooms={plan.rooms} ready={cal.readyIds} calibrate={setCalRoom} reset={resetCal}/>}
-    {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title="Set up your map in 2 minutes" action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
+    {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title={coverageOn?"Draw your rooms first to see coverage":"Set up your map in 2 minutes"} action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
-   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:zoomedRoom?<RoomDetail room={zoomedRoom} unit={unit} aps={plan.placements.filter(a=>inRoom(zoomedRoom,a.x,a.y,EPS)).map(a=>({id:a.device_id,name:nameOf(a.device_id)}))} devices={dots.filter(d=>inRoom(zoomedRoom,d.x,d.y,EPS)).map(d=>({id:d.c.id,name:d.c.label||d.c.name||"Unknown device",connected:d.c.connected}))} canEdit={canEdit} onCalibrate={()=>setCalRoom(zoomedRoom.id)}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
+   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:coverageShown&&coverageRoom?<CoveragePanel room={coverageRoom} onClose={()=>setCoverageRoom(null)} onCalibrate={()=>calibrateFromCoverage(coverageRoom)}/>:zoomedRoom?<RoomDetail room={zoomedRoom} unit={unit} aps={plan.placements.filter(a=>inRoom(zoomedRoom,a.x,a.y,EPS)).map(a=>({id:a.device_id,name:nameOf(a.device_id)}))} devices={dots.filter(d=>inRoom(zoomedRoom,d.x,d.y,EPS)).map(d=>({id:d.c.id,name:d.c.label||d.c.name||"Unknown device",connected:d.c.connected}))} canEdit={canEdit} onCalibrate={()=>setCalRoom(zoomedRoom.id)}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
   </div>
    {presence}
    {wizard&&<SetupWizard devices={devices} unit={unit} hasRooms={plan.rooms.length>0} onApply={p=>change({...plan,...p})} onPicture={()=>{setWizard(false);setEditing(true);setSel(null)}} onEmpty={()=>{setWizard(false);setEditing(true);setTool("draw")}} onFineTune={()=>{setWizard(false);setEditing(true)}} onClose={()=>setWizard(false)}/>}

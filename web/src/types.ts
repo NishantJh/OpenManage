@@ -187,3 +187,7 @@ export type VlanAPApplyRun={id:number;vlan_id:number;name:string;preset:string;a
 export type AttentionSeverity="problem"|"warning"|"note";
 export type AttentionItem={key:string;severity:AttentionSeverity;source:string;title:string;detail:string;devices?:{id?:string;name:string}[];evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action:{kind:"navigate"|"preview";path:string;label?:string};since:string;dismissible:boolean};
 export type AttentionView={items:AttentionItem[];dismissed:(AttentionItem&{dismissed_until:string})[];unavailable?:string[];generated_at:string};
+export type CoverageAP={device_id:string;name:string;median_dbm:number|null;samples:number};
+export type CoverageRoom={id:string;name:string;verdict:"good"|"fair"|"weak"|"none"|"unknown"|"uncalibrated";best?:CoverageAP;aps:CoverageAP[];samples:number;last_sample?:string;stale:boolean};
+export type CoverageHint={code:string;text:string;room_id?:string;device_id?:string};
+export type CoverageView={rooms:CoverageRoom[];hints:CoverageHint[];source:string};
