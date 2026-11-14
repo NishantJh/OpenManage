@@ -1,6 +1,6 @@
-import { Button, Callout, DataTable, Field, Menu, RefreshButton, SearchInput, Segmented, Select, Tabs, TextInput, timeAgo, shortTime } from "./ui";
+import { Button, Callout, DataTable, EmptyState, Field, Menu, RefreshButton, SearchInput, Segmented, Select, StatusPill, Tabs, TextInput, timeAgo, shortTime } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Network, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
@@ -93,6 +93,7 @@ export default function Ipam({role}:{role:Role}){
  const filtered=rows.filter(a=>!subnetFilter||a.subnet===subnetFilter);
  const [openRow,setOpenRow]=useState("");
  const reserve=(d:ReservationDraft)=>{setDraft(d);changeTab("reservations")};
+ const statusTone:Record<string,"ok"|"info"|"mute"|"warn">={Reserved:"ok",DHCP:"info",Fixed:"mute","Seen only":"warn"};
  const status=(a:IpamAddress)=>a.reservation_device_id||a.sources.includes("reservation")?"Reserved":a.sources.includes("lease")?"DHCP":a.fixed_ip?"Fixed":"Seen only";
  const untagged=(plan?.suggestions??[]).filter(s=>!roleOf(s.ip));
  const hostOf=(ip:string)=>view?.addresses.find(a=>a.ip===ip)?.hostname??"";
@@ -133,7 +134,7 @@ export default function Ipam({role}:{role:Role}){
     columns={[
      {key:"ip",label:"Address",render:a=><Button variant="link" ariaExpanded={openRow===a.ip} onClick={()=>setOpenRow(openRow===a.ip?"":a.ip)}><code>{a.ip}</code></Button>},
      {key:"name",label:"Name",render:a=><>{a.hostname||<span className="muted">–</span>}{a.label&&<div><strong>{a.label}</strong></div>}{a.note&&<div className="muted ipam-note">{a.note}</div>}</>},
-     {key:"status",label:"Status",render:a=><span className="ipam-source" title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}>{status(a)}</span>},
+     {key:"status",label:"Status",render:a=><span title={a.fixed_ip?"Seen on the network without a lease or reservation. This is a guess.":undefined}><StatusPill tone={statusTone[status(a)]} dot={false}>{status(a)}</StatusPill></span>},
      {key:"seen",label:"Last seen",render:a=><span title={a.last_seen?shortTime(a.last_seen):undefined}>{a.last_seen?timeAgo(a.last_seen):<span className="muted">not seen live</span>}</span>},
      ...(isAdmin?[{key:"actions",label:"",render:(a:IpamAddress)=><Menu ariaLabel={"Actions for "+a.ip} label="" icon={<MoreHorizontal size={16}/>} items={[
       {label:a.label||a.note?"Edit note":"Add note",disabled:noteBusy,onSelect:()=>{setNoteError("");setNoteEdit({ip:a.ip,label:a.label??"",note:a.note??""})}},
@@ -151,6 +152,7 @@ export default function Ipam({role}:{role:Role}){
   </>}
 
   {tab==="reservations"&&<>
+   {isAdmin&&routers.length===0&&<EmptyState icon={<Network size={20}/>} tone="blue" title="No router is marked as handing out addresses yet." action={<Button onClick={()=>changeTab("overview")}>Check my DHCP</Button>}/>}
    {isAdmin&&routers.length>0&&<div ref={formRef} className="ipam-gap-3">{draft?<IpamReservations draft={draft} routers={routers} suggested={free?.ip??undefined} onChange={setDraft} onClose={()=>setDraft(null)} onDone={()=>void load()}/>:<Button variant="secondary" onClick={()=>setDraft({op:"add",deviceId:routers[0].device_id,ip:free?.ip??"",name:"",macs:""})}>Add reservation</Button>}</div>}
    <details open={!!free||undefined}><summary><strong>Find a free address for me</strong></summary>
     <p className="muted">Looks outside the DHCP pool. Suggestion only, nothing is reserved.</p>

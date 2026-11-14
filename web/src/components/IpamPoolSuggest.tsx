@@ -53,8 +53,8 @@ function Card({s,isAdmin,onDone}:{s:PoolSuggestion;isAdmin:boolean;onDone:()=>vo
   {!result&&<div className="tools">
    {isAdmin&&!record&&!needsAck&&<Button variant="primary" onClick={()=>void preview(false)} disabled={busy}>{busy?"Checking…":"Yes, use it"}</Button>}
    {isAdmin&&record&&<Button variant="primary" onClick={()=>void apply()} disabled={busy||(needsAck&&!record.client_impact_acknowledged)}>{busy?"Applying…":"Apply"}</Button>}
-   <Button variant="secondary" onClick={()=>setHidden(true)} disabled={busy}>No thanks</Button>
-   <Button variant="secondary" onClick={()=>setWhy(!why)}>{why?"Hide why":"Why?"}</Button>
+   <Button variant="ghost" onClick={()=>setHidden(true)} disabled={busy}>No thanks</Button>
+   <Button variant="ghost" onClick={()=>setWhy(!why)}>{why?"Hide why":"Why?"}</Button>
   </div>}
  </Callout>;
 }

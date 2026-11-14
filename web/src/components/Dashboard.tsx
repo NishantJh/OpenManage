@@ -134,7 +134,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
  {page==="networkPlan"&&<NetworkPlan role={role as Role}/>}
  {page==="networkPathTest"&&<NetworkPathTest role={role as Role}/>}
  {page==="floorplan"&&<FloorPlan devices={devices} role={role as Role} onChanged={()=>void loadAudit()} presence={<div className="audit-section"><div className="section-head"><div><h2>Time in rooms</h2><p>How long each tracked device stayed in each room over the selected period, from its room calibration and the access points that heard it. Read-only.</p></div></div><RoomPresence/></div>}/>}
- {page==="activity"&&<AuditLog audit={audit} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
+ {page==="activity"&&<AuditLog audit={audit} devices={devices} auditLoading={auditLoading} auditError={auditError} onRefresh={()=>void loadAudit()}/>}
  {page==="overview"&&<Home username={username} role={role as Role} devices={devices} monitoring={monitoring} history={monitorHistory} audit={audit} loading={loading} loadError={error} onAdd={()=>{setWizardDevice(null);setShowWizard(true)}} onReviewChanges={d=>{setNotice("");setConfigDevice(d)}}/>}
  {page==="firmware"&&<DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
  {page==="firmwarePackages"&&<SoftwareSources devices={devices} role={role as Role}/>}

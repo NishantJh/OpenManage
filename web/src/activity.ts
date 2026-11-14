@@ -1,6 +1,7 @@
 import type { AuditEvent } from "./types";
 
 const verbs:Record<string,string>={
+ "login":"signed in","logout":"signed out","user.create":"added user","user.update":"changed user","user.disable":"turned off user",
  "device.create":"added","device.enrolled":"enrolled","device.remove":"removed","device.removed":"removed",
  "backup.create":"saved a backup of","backup.restore":"restored a backup of","snapshot.capture":"captured a snapshot of",
  "monitoring.check":"checked","settings.batch.apply":"changed settings on","config.apply":"changed settings on",
@@ -11,10 +12,13 @@ const verbs:Record<string,string>={
  "wifi.auto_channel.apply":"changed the channel on","device.maintenance.reboot":"rebooted",
 };
 
-export function activityText(e:AuditEvent):string{
+// names maps a device id to its name; a bare id or resource type is never shown as the subject.
+export function activityText(e:AuditEvent,names:Record<string,string>={}):string{
  const detail=e.details??{};
  const raw=String(detail.name??detail.device_name??detail.ssid??detail.hostname??detail.label??e.resource_id??"").trim();
- const subject=/^d\d+$/i.test(raw)?e.resource_type:raw;
+ const bare=/^d\d+$/i.test(raw)||/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(raw);
+ const noSubject=e.action==="login"||e.action==="logout"||e.action.startsWith("auth.");
+ const subject=noSubject?"":bare?(names[raw]??""):raw;
  const words=e.action.split(/[._]/).filter(Boolean);
  const tail=words.slice(1).join(" ").replace(/_/g," ");
  const verb=verbs[e.action]??(tail||words[0]||"did something");
@@ -27,11 +31,11 @@ export function activityKind(action:string):Exclude<ActivityKind,"all">{
  if(action.startsWith("backup.")||action.startsWith("snapshot."))return "backups";
  if(action.startsWith("firmware."))return "firmware";
  if(action.startsWith("wifi.")||action.startsWith("radius."))return "wifi";
- if(action.startsWith("user.")||action.startsWith("auth.")||action.startsWith("people."))return "people";
+ if(action==="login"||action==="logout"||action.startsWith("user.")||action.startsWith("auth.")||action.startsWith("people."))return "people";
  if(action.startsWith("device.")||action.startsWith("config.")||action.startsWith("settings.")||action.startsWith("shared_settings."))return "devices";
  return "devices";
 }
 
 export function activityCategoryLabel(kind:Exclude<ActivityKind,"all">):string{
- return kind[0].toUpperCase()+kind.slice(1);
+ return kind==="wifi"?"Wi-Fi":kind[0].toUpperCase()+kind.slice(1);
 }
