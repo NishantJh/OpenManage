@@ -96,17 +96,46 @@ func zeroPacketLoss(output string) bool {
 }
 
 // dnsAnswered reports whether the device resolver returned an address for the fixed name.
+// BusyBox prints the resolver's own "Server:" / "Address:" header before it queries, so an
+// "address" anywhere is not enough: the answer must follow the Name line.
 func dnsAnswered(res operationResult) bool {
 	if res.Status != "ok" {
 		return false
 	}
 	lower := strings.ToLower(res.Output)
-	for _, bad := range []string{"can't resolve", "cannot resolve", "nxdomain", "server can't find", "unknown host", "not found"} {
+	for _, bad := range []string{"can't resolve", "cannot resolve", "nxdomain", "server can't find",
+		"unknown host", "not found", "connection timed out", "no servers could be reached",
+		"connection refused", "communications error"} {
 		if strings.Contains(lower, bad) {
 			return false
 		}
 	}
-	return strings.Contains(lower, "address")
+	lines := strings.Split(lower, "\n")
+	nameAt := -1
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "name:") && strings.TrimSpace(strings.TrimPrefix(line, "name:")) != "" {
+			nameAt = i
+			break
+		}
+	}
+	if nameAt < 0 {
+		return false
+	}
+	for _, line := range lines[nameAt+1:] {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "address") {
+			continue
+		}
+		value := line
+		if i := strings.Index(value, ":"); i >= 0 {
+			value = strings.TrimSpace(value[i+1:])
+		}
+		if net.ParseIP(strings.TrimSuffix(value, ".")) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // runInternetDownChecks asks the router for its internet route, reaches a fixed public
@@ -149,6 +178,9 @@ func runInternetDownChecks(ctx context.Context, session triageDevice, report fun
 		report("dns", "ok", "The router looked up a name.")
 	} else {
 		report("dns", "failed", "The router could not look up a name.")
+	}
+	if ctx.Err() != nil {
+		return inconclusiveVerdict()
 	}
 	return internetDownVerdict(route, pingOK, dnsOK)
 }
@@ -214,6 +246,37 @@ func routerUnreachableVerdict() diagVerdict {
 	}
 }
 
+// inconclusiveVerdict speaks up when the check ran out of time instead of guessing.
+func inconclusiveVerdict() diagVerdict {
+	return diagVerdict{
+		Code: "inconclusive", Severity: "note",
+		Text: "The check could not finish in time, so there is no answer yet. Run it again in a moment.",
+	}
+}
+
+func historyUnavailableVerdict() diagVerdict {
+	return diagVerdict{
+		Code: "history_unavailable", Severity: "note",
+		Text: "OpenManage could not read the Wi-Fi history just now. Try the check again in a moment.",
+	}
+}
+
+func trackingOffVerdict() diagVerdict {
+	return diagVerdict{
+		Code: "tracking_off", Severity: "note",
+		Text:   "Client tracking is off, so OpenManage cannot see Wi-Fi drops. Turn it on in Settings, let it collect for a day, then run this check again.",
+		Action: &attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
+	}
+}
+
+func notEnoughHistoryVerdict() diagVerdict {
+	return diagVerdict{
+		Code: "not_enough_history", Severity: "note",
+		Text:   "Client tracking is on, but there is less than a day of Wi-Fi history yet. Try this check again tomorrow.",
+		Action: &attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
+	}
+}
+
 // deviceMissingVerdict turns one reachability result into plain words.
 func deviceMissingVerdict(name string, reachable bool) diagVerdict {
 	if reachable {
@@ -224,7 +287,7 @@ func deviceMissingVerdict(name string, reachable bool) diagVerdict {
 	}
 	return diagVerdict{
 		Code: "device_unreachable", Severity: "problem",
-		Text: name + " is not answering on your network. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. For a Wi-Fi device, move it closer to an access point. Then run the check again.",
+		Text: name + " did not answer on the connection OpenManage uses to manage it. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. For a Wi-Fi device, move it closer to an access point. Then run the check again. Only devices added to OpenManage can be checked this way.",
 	}
 }
 
@@ -258,14 +321,15 @@ func wifiDropsVerdict(findings []homeWifiTrouble, now time.Time) diagVerdict {
 		}
 	}
 	names := make([]string, 0, 3)
-	severity := "note"
+	worst := 2
 	for _, f := range findings {
 		for _, v := range f.Verdicts {
-			if v.Severity == "warning" {
-				severity = "warning"
+			if r := attentionSeverityRank(v.Severity); r < worst {
+				worst = r
 			}
 		}
 	}
+	severity := []string{"problem", "warning", "note"}[min(worst, 2)]
 	maxPhrases := 2
 	if len(findings) > 2 {
 		maxPhrases = 1
