@@ -1,8 +1,7 @@
-import { shortTime } from "./ui";
+import { Button, Callout, DataTable, Field, Select, shortTime, useConfirm } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
-import { Button, Field, Select, useConfirm } from "./ui";
 
 type DraftSource = { name: string; mode: "pinned" | "latest"; source_id?: number };
 const splitNames = (value: string) => value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
@@ -76,7 +75,7 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
  const dirty = official !== (current?.official_packages ?? []).join("\n") || removed !== (current?.removed_defaults ?? []).join("\n") || JSON.stringify(draftSources) !== JSON.stringify((current?.sources ?? []).map(s => ({name:s.name,mode:s.mode,...(s.source_id ? {source_id:s.source_id} : {})})));
  return <section className="desired-package-set">
   <div className="section-head"><div><h2>Desired package set</h2><p>Versioned package intent for {deviceName}. Changes affect future firmware plans, not the running device.</p></div><span className="firmware-read">{data?.current_revision ? "Current revision " + data.current_revision : "No revisions yet"}</span></div>
-  {error && <div className="error backup-message">{error}</div>}{notice && <div className="notice backup-message">{notice}</div>}
+  {error && <Callout tone="error" className="backup-message">{error}</Callout>}{notice && <Callout tone="info" className="backup-message">{notice}</Callout>}
   {loading ? <div className="table-card"><p className="empty-line">Loading desired package set…</p></div> : <>
    <div className="table-card"><div className="table-meta"><span>● &nbsp; Package intent</span><span>{current ? "Revision " + current.revision : "Initial revision"}</span></div>
     <div className="upgrade-body">
@@ -86,7 +85,12 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
             <Field label="Firmware defaults to remove" help="Only stock defaults in the target release can be omitted from the image."><textarea className="ui-input ui-textarea" aria-label="Firmware defaults to remove" value={removed} onChange={e=>setRemoved(e.target.value)} disabled={!admin} placeholder="ppp" rows={4}/></Field>
      </div>
      <div className="desired-sources-head"><b>Custom package sources</b><span>Confirmed registry entries only</span></div>
-     {draftSources.length ? <div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>TRACKING</th><th>VERSION / SOURCE</th>{admin&&<th></th>}</tr></thead><tbody>{draftSources.map(s=>{const src=confirmedSources.find(x=>x.id===s.source_id) ?? confirmedSources.find(x=>x.name===s.name);return <tr key={s.name}><td><b>{s.name}</b></td><td>{s.mode==="pinned"?"Pinned":"Latest confirmed"}</td><td>{s.mode==="pinned"?(src?sourceLabel(src):"Source #"+s.source_id):(src?"Latest at plan time · "+src.version:"Latest confirmed source at plan time")}</td>{admin&&<td><button className="row-action" aria-label={"Remove "+s.name+" from desired package set"} onClick={()=>setDraftSources(prev=>prev.filter(x=>x.name!==s.name))}>Remove</button></td>}</tr>})}</tbody></table></div> : <p className="empty-line">No custom sources in this desired set.</p>}
+     {draftSources.length ? <DataTable<typeof draftSources[number]> rowKey={s=>s.name} rows={draftSources} columns={[
+      {key:"pkg",label:"Package",render:s=><b>{s.name}</b>},
+      {key:"track",label:"Tracking",render:s=>s.mode==="pinned"?"Pinned":"Latest confirmed"},
+      {key:"src",label:"Version / source",render:s=>{const src=confirmedSources.find(x=>x.id===s.source_id) ?? confirmedSources.find(x=>x.name===s.name);return s.mode==="pinned"?(src?sourceLabel(src):"Source #"+s.source_id):(src?"Latest at plan time · "+src.version:"Latest confirmed source at plan time")}},
+      ...(admin?[{key:"actions",label:"",render:(s:typeof draftSources[number])=><Button variant="secondary" className="row-action" ariaLabel={"Remove "+s.name+" from desired package set"} onClick={()=>setDraftSources(prev=>prev.filter(x=>x.name!==s.name))}>Remove</Button>}]:[]),
+     ]}/> : <p className="empty-line">No custom sources in this desired set.</p>}
      {admin&&<div className="snapshot-controls desired-source-controls">
       <Select label="Confirmed package source" value={selectedSource} onChange={setSelectedSource} options={[{value:"",label:"Choose a confirmed source…"},...confirmedSources.filter(s=>!draftSources.some(d=>d.name===s.name)).map(s=>({value:String(s.id),label:sourceLabel(s)}))]}/>
       <Select label="Source tracking mode" value={trackingMode} onChange={v=>setTrackingMode(v as "pinned"|"latest")} options={[{value:"pinned",label:"Pin this exact version"},{value:"latest",label:"Follow latest confirmed version"}]}/>
@@ -98,7 +102,13 @@ export default function DesiredPackageSet({ deviceId, deviceName, role, onChange
     </div>
    </div>
    <div className="table-card desired-history"><div className="table-meta"><span>● &nbsp; Revision history &nbsp; <b>{data?.revisions.length ?? 0}</b></span><span>Latest 50 revisions</span></div>
-    {!data?.revisions.length ? <p className="empty-line">No revisions recorded yet.</p> : <div className="table-scroll"><table><thead><tr><th>REVISION</th><th>CREATED</th><th>BASED ON</th><th>CONTENTS</th>{admin&&<th></th>}</tr></thead><tbody>{data.revisions.map(r=><tr key={r.revision}><td><b>#{r.revision}</b>{r.revision===data.current_revision&&<span className="drift-tag">CURRENT</span>}</td><td>{shortTime(r.created_at)}<small>{r.created_by ? "Actor ID: "+r.created_by : "System actor"}</small></td><td>{r.based_on_revision ? "#"+r.based_on_revision : "—"}</td><td><small>{r.official_packages.length} official additions · {r.removed_defaults.length} default removals · {r.sources.length} custom sources</small></td>{admin&&<td><Button size="sm" variant="secondary" disabled={restoring!==null||r.revision===data.current_revision} onClick={()=>void restore(r)}>{restoring===r.revision?"Restoring…":"Restore"}</Button></td>}</tr>)}</tbody></table></div>}
+    {!data?.revisions.length ? <p className="empty-line">No revisions recorded yet.</p> : <DataTable<NonNullable<typeof data>["revisions"][number]> rowKey={r=>r.revision} rows={data.revisions} columns={[
+      {key:"rev",label:"Revision",render:r=><><b>#{r.revision}</b>{r.revision===data.current_revision&&<span className="drift-tag">CURRENT</span>}</>},
+      {key:"created",label:"Created",render:r=><>{shortTime(r.created_at)}<small>{r.created_by ? "Actor ID: "+r.created_by : "System actor"}</small></>},
+      {key:"based",label:"Based on",render:r=>r.based_on_revision ? "#"+r.based_on_revision : "—"},
+      {key:"contents",label:"Contents",render:r=><small>{r.official_packages.length} official additions · {r.removed_defaults.length} default removals · {r.sources.length} custom sources</small>},
+      ...(admin?[{key:"actions",label:"",render:(r:NonNullable<typeof data>["revisions"][number])=><Button size="sm" variant="secondary" disabled={restoring!==null||r.revision===data.current_revision} onClick={()=>void restore(r)}>{restoring===r.revision?"Restoring…":"Restore"}</Button>}]:[]),
+     ]}/>}
    </div>
   </>}
   {dialog}
