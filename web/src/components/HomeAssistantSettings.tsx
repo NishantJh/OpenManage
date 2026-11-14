@@ -1,10 +1,9 @@
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Send } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HomeAssistantSettings as Settings } from "../types";
-import { Checkbox, Field, TextInput } from "./ui";
 
 const when=(s:string|null)=>s?shortTime(s):"never";
 
@@ -46,8 +45,8 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
    <small>The account is only used to publish to the broker; administrator rights are never needed. With the Mosquitto app's default settings every Home Assistant user may connect; if you enabled ACLs, allow this user read/write on the topic and discovery prefixes. Use <code>homeassistant.local</code> only if your network resolves it, as the app container cannot; an external broker needs that broker's own username and password.</small>
   </details>
   <div className="table-meta"><span>Sends only a count per room. The one network target is the broker you enter here. Needs device tracking turned on. Save before you press Send test.</span></div>
-  {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
-  {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last attempt worked":"Last attempt failed"}: {s.message} <small>(tried {when(s.last_attempt_at)}, last success {when(s.last_success_at)})</small></div>}
+  {error&&<Callout tone="error">{error}</Callout>}{notice&&<Callout tone="info">{notice}</Callout>}
+  {s&&s.status!==""&&<Callout tone={s.status==="ok"?"ok":"error"}>{s.status==="ok"?"Last attempt worked":"Last attempt failed"}: {s.message} <small>(tried {when(s.last_attempt_at)}, last success {when(s.last_success_at)})</small></Callout>}
   <Checkbox checked={form.enabled} onChange={v=>setForm(f=>({...f,enabled:v}))} label="Publish room counts to Home Assistant"/>
   <div className="form-grid">
    <Field label="Broker host"><TextInput value={form.host} onChange={set("host")} placeholder="192.168.1.20" maxLength={253}/></Field>
@@ -59,12 +58,12 @@ export default function HomeAssistantSettings({onChanged}:{onChanged:()=>void}){
   </div>
   {(s?.username_set||s?.password_set)&&<Checkbox checked={form.clear} onChange={v=>setForm(f=>({...f,clear:v}))} label="Remove the saved username and password"/>}
   <Checkbox checked={form.tls} onChange={v=>setForm(f=>({...f,tls:v}))} label="Use TLS (recommended)"/>
-  {!form.tls&&<div className="notice">Without TLS the password and the counts cross your network in clear text. Use it only on a trusted network.</div>}
+  {!form.tls&&<Callout tone="info">Without TLS the password and the counts cross your network in clear text. Use it only on a trusted network.</Callout>}
   <details><summary>Private CA certificate (optional)</summary>
    <Field label="CA certificate"><textarea className="ui-input ui-textarea" aria-label="CA certificate" rows={5} value={form.ca_pem} onChange={e=>set("ca_pem")(e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" spellCheck={false}/></Field>
    <small>For a broker whose certificate comes from your own authority. Certificates are always checked; there is no option to skip that.</small></details>
-  <div className="row-actions"><button type="submit" disabled={busy!==""}>Save</button>
-   <button type="button" className="secondary" disabled={busy!==""||!s?.host} onClick={()=>void sendTest()}><Send size={14}/> Send test</button></div>
+  <div className="row-actions"><Button variant="secondary" type="submit" disabled={busy!==""}>Save</Button>
+   <Button variant="secondary" type="button" className="secondary" disabled={busy!==""||!s?.host} onClick={()=>void sendTest()}><Send size={14}/> Send test</Button></div>
   <p className="field-help">Turning this off, or changing the broker or topic prefix, clears the retained room topics it left on the old broker if it can be reached.</p>
  </form>;
 }

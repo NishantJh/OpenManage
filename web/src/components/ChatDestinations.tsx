@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Plus, Trash2, AlertTriangle, Bell, Bot, MessageCircle, Send, UserPlus } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
-import { Button, Field, Select, TextInput, useConfirm } from "./ui";
+import { Button, Callout, DataTable, Field, Select, TextInput, useConfirm } from "./ui";
 
 type Kind="telegram"|"discord"|"ntfy"|"gotify";
 const KIND_NAME:Record<Kind,string>={telegram:"Telegram",discord:"Discord",ntfy:"ntfy",gotify:"Gotify"};
@@ -68,12 +68,14 @@ function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
  }
  return <div className="audit-section">
   <div className="section-head"><div><h3><Bot size={16}/> Allowed chats</h3><p>Only a chat on this list gets a reply. Others are ignored without an answer.</p></div></div>
-  {error&&<div className="error">{error}</div>}
-  {loading?<small>Loading…</small>:items.length===0?<div className="notice">No chats are allowed yet. Add the private chat or small family group that may ask for a guest QR.</div>:
-   <div className="table-scroll"><table><thead><tr><th>Name</th><th>Chat</th><th>Can create keys</th><th></th></tr></thead><tbody>
-    {items.map(r=><tr key={r.id}><td>{r.label}</td><td><code>{r.chat_id_masked}</code></td><td>{r.role==="qr_and_create"?"Yes":"No, QR only"}</td>
-     <td><Button size="sm" variant="secondary" disabled={busy===r.id} onClick={()=>void remove(r)} ariaLabel={"Remove "+r.label} icon={<Trash2 size={14}/>}>Remove</Button></td></tr>)}
-   </tbody></table></div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {loading?<small>Loading…</small>:items.length===0?<Callout tone="info">No chats are allowed yet. Add the private chat or small family group that may ask for a guest QR.</Callout>:
+   <DataTable<typeof items[number]> rowKey={r=>r.id} rows={items} columns={[
+    {key:"name",label:"Name",render:r=>r.label},
+    {key:"chat",label:"Chat",render:r=><code>{r.chat_id_masked}</code>},
+    {key:"role",label:"Can create keys",render:r=>r.role==="qr_and_create"?"Yes":"No, QR only"},
+    {key:"actions",label:"",render:r=><Button size="sm" variant="secondary" disabled={busy===r.id} onClick={()=>void remove(r)} ariaLabel={"Remove "+r.label} icon={<Trash2 size={14}/>}>Remove</Button>},
+   ]}/>}
   <form onSubmit={add} autoComplete="off">
    <div className="form-row">
     <Field label="Chat ID" help="The numeric ID Telegram reports. Use Find chat ID if you do not know it."><TextInput type="password" autoComplete="off" required value={chatID} onChange={setChatID} placeholder="-1001234567890"/></Field>
@@ -81,7 +83,7 @@ function BotChats({dest,onChanged}:{dest:ChatDestination;onChanged:()=>void}){
    </div>
    <Field label="Permission" help="Temporary keys are removed automatically when they expire."><Select value={role} onChange={v=>setRole(v as "qr_only"|"qr_and_create")} options={[{value:"qr_only",label:"Guest QR only"},{value:"qr_and_create",label:"Guest QR and temporary keys"}]}/></Field>
    <div className="tools"><Button variant="secondary" disabled={busy==="find"} onClick={()=>void find()}>{busy==="find"?"Looking…":"Find chat ID"}</Button><Button variant="primary" type="submit" disabled={busy==="add"}>{busy==="add"?"Saving…":<><UserPlus size={15}/> Allow chat</>}</Button></div>
-   {findMsg&&<div className="error">{findMsg}</div>}
+   {findMsg&&<Callout tone="error">{findMsg}</Callout>}
    {found&&<div className="chat-found" role="group" aria-label="Chats found">{found.map(c=><Button key={c.chat_id} variant="secondary" onClick={()=>{setChatID(c.chat_id);setFound(null)}}>{c.title||"(no name)"} · {c.type}</Button>)}</div>}
   </form>
   {dialog}
@@ -148,34 +150,36 @@ export default function ChatDestinations({onChanged}:{onChanged:()=>void}){
  return <div className="table-card chat-destinations">
   <div className="table-meta"><span>Telegram and Discord chats a guest Wi-Fi QR can be sent to, and ntfy or Gotify for device alerts. A Telegram destination can also answer <code>/guestqr</code> for allowlisted chats.</span><Button variant="secondary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</Button></div>
   {mon&&<Field label="Send device alerts to" help={"One message when a device goes offline or degraded, and one when it recovers. Needs persistent monitoring on. "+alertMsg}><Select value={mon.alert_destination_id??""} onChange={v=>void setAlertDest(v)} options={[{value:"",label:"Nowhere (alerts off)"},...items.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:d.label+" ("+KIND_NAME[d.kind]+")"}))]}/></Field>}
-  {bot&&<div className={bot.killed?"error":"notice"}><Bot size={14}/><span>{bot.killed?"Bot commands are stopped.":"Bot commands are allowed."} {bot.running_pollers} of {bot.enabled_destinations} enabled destination{bot.enabled_destinations===1?" is":"s are"} polling; {bot.allowed_chats} chat{bot.allowed_chats===1?" is":"s are"} allowed.</span><button className="secondary" disabled={busy==="kill"} onClick={()=>void toggleKill()}>{bot.killed?"Resume bot commands":"Stop all bot commands"}</button></div>}
-  {error&&<div className="error">{error}</div>}
-  {loading?<small>Loading...</small>:items.length===0?<div className="chat-empty"><Bell size={20}/><b>No notification destinations yet</b><p>Add Telegram, Discord, ntfy or Gotify to receive guest QR codes and device alerts.</p><button className="primary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</button></div>:
-   <div className="table-scroll"><table><thead><tr><th>Name</th><th>Service</th><th>Status</th><th>Bot commands</th><th></th></tr></thead><tbody>
-    {items.map(d=><tr key={d.id}><td>{d.label}</td><td><span className={"chat-kind kind-"+d.kind}>{KIND_ICON[d.kind]}{KIND_NAME[d.kind]}</span></td><td>{d.disabled?<span className="ui-pill ui-pill-mute">Turned off</span>:<span className="ui-pill ui-pill-ok">Ready</span>}</td>
-     <td>{d.kind==="telegram"?<button className="secondary" disabled={busy===d.id} onClick={()=>void toggleCommands(d)}>{d.accept_commands?"Accepting":"Off"}</button>:<span className="muted">Not available</span>}</td>
-     <td>{d.kind==="telegram"&&<button className="secondary" disabled={busy===d.id} onClick={()=>setOpenBot(openBot===d.id?"":d.id)}>{openBot===d.id?"Hide chats":"Allowed chats"}</button>} <button className="secondary" disabled={busy===d.id} onClick={()=>void toggle(d)}>{d.disabled?"Turn on":"Turn off"}</button> <button className="secondary" disabled={busy===d.id} onClick={()=>void remove(d)} aria-label={"Delete "+d.label}><Trash2 size={14}/> Delete</button></td></tr>)}
-   </tbody></table></div>}
+  {bot&&<Callout tone={bot.killed?"error":"info"} icon={<Bot size={14}/>}><span>{bot.killed?"Bot commands are stopped.":"Bot commands are allowed."} {bot.running_pollers} of {bot.enabled_destinations} enabled destination{bot.enabled_destinations===1?" is":"s are"} polling; {bot.allowed_chats} chat{bot.allowed_chats===1?" is":"s are"} allowed.</span><Button variant="secondary" disabled={busy==="kill"} onClick={()=>void toggleKill()}>{bot.killed?"Resume bot commands":"Stop all bot commands"}</Button></Callout>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {loading?<small>Loading...</small>:items.length===0?<div className="chat-empty"><Bell size={20}/><b>No notification destinations yet</b><p>Add Telegram, Discord, ntfy or Gotify to receive guest QR codes and device alerts.</p><Button variant="primary" onClick={()=>setShowAdd(true)}><Plus size={14}/> Add destination</Button></div>:
+   <DataTable<typeof items[number]> rowKey={d=>d.id} rows={items} columns={[
+    {key:"name",label:"Name",render:d=>d.label},
+    {key:"service",label:"Service",render:d=><span className={"chat-kind kind-"+d.kind}>{KIND_ICON[d.kind]}{KIND_NAME[d.kind]}</span>},
+    {key:"status",label:"Status",render:d=>d.disabled?<span className="ui-pill ui-pill-mute">Turned off</span>:<span className="ui-pill ui-pill-ok">Ready</span>},
+    {key:"cmds",label:"Bot commands",render:d=>d.kind==="telegram"?<Button variant="secondary" disabled={busy===d.id} onClick={()=>void toggleCommands(d)}>{d.accept_commands?"Accepting":"Off"}</Button>:<span className="muted">Not available</span>},
+    {key:"actions",label:"",render:d=><>{d.kind==="telegram"&&<Button variant="secondary" disabled={busy===d.id} onClick={()=>setOpenBot(openBot===d.id?"":d.id)}>{openBot===d.id?"Hide chats":"Allowed chats"}</Button>} <Button variant="secondary" disabled={busy===d.id} onClick={()=>void toggle(d)}>{d.disabled?"Turn on":"Turn off"}</Button> <Button variant="secondary" disabled={busy===d.id} onClick={()=>void remove(d)} ariaLabel={"Delete "+d.label}><Trash2 size={14}/> Delete</Button></>},
+   ]}/>}
   {botDest&&botDest.kind==="telegram"&&<div className="audit-section">
-   <div className="section-head"><div><h3><Bot size={16}/> {botDest.label} bot</h3><p>{botDest.accept_commands?"Answering /guestqr for the chats below.":"Turn on Accept commands to start answering /guestqr."}</p></div><button className="secondary" disabled={busy===botDest.id} onClick={()=>void toggleKeyText(botDest)}>{botDest.bot_key_text?"Stop sending keys as text":"Also send temporary keys as text"}</button></div>
-   {botDest.bot_key_text&&<div className="notice"><AlertTriangle size={14}/> Temporary keys will also be sent as text. The QR already contains the key; text makes it easier to copy.</div>}
+   <div className="section-head"><div><h3><Bot size={16}/> {botDest.label} bot</h3><p>{botDest.accept_commands?"Answering /guestqr for the chats below.":"Turn on Accept commands to start answering /guestqr."}</p></div><Button variant="secondary" disabled={busy===botDest.id} onClick={()=>void toggleKeyText(botDest)}>{botDest.bot_key_text?"Stop sending keys as text":"Also send temporary keys as text"}</Button></div>
+   {botDest.bot_key_text&&<Callout tone="info" icon={<AlertTriangle size={14}/>}>Temporary keys will also be sent as text. The QR already contains the key; text makes it easier to copy.</Callout>}
    <BotChats dest={botDest} onChanged={onChanged}/>
   </div>}
   {showAdd&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setShowAdd(false)}}><form className="modal" onSubmit={add} autoComplete="off">
-   <div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>Add a chat destination</h2><p>The token or webhook is stored encrypted and is never shown again.</p></div><button type="button" className="close" aria-label="Close" onClick={()=>setShowAdd(false)}>×</button></div>
+   <div className="modal-head"><div><div className="eyebrow">WI-FI</div><h2>Add a chat destination</h2><p>The token or webhook is stored encrypted and is never shown again.</p></div><Button variant="secondary" type="button" className="close" ariaLabel="Close" onClick={()=>setShowAdd(false)}>×</Button></div>
    <Field label="Service"><Select value={form.kind} onChange={v=>{setFound(null);setFindMsg("");setForm({...empty,label:form.label,kind:v as Kind})}} options={[{value:"telegram",label:"Telegram"},{value:"discord",label:"Discord"},{value:"ntfy",label:"ntfy (alerts)"},{value:"gotify",label:"Gotify (alerts)"}]}/></Field>
    <SetupGuide kind={form.kind}/>
    <Field label="Name"><TextInput required autoFocus maxLength={60} value={form.label} onChange={v=>setForm({...form,label:v})} placeholder="e.g. Family chat"/></Field>
    {form.kind==="telegram"?<>
     <Field label="Bot token" help="From @BotFather. The bot must be a member of the chat."><TextInput type="password" autoComplete="off" required value={form.bot_token} onChange={v=>setForm({...form,bot_token:v})} placeholder="123456789:AA..."/></Field>
     <Field label="Chat ID" help="Send a message to the bot (or in the group) first, then press Find chat ID."><div className="ui-controls-row"><TextInput type="password" autoComplete="off" required value={form.chat_id} onChange={v=>setForm({...form,chat_id:v})} placeholder="-1001234567890 or @channelname"/><Button variant="secondary" disabled={!form.bot_token.trim()||busy==="find"} onClick={()=>void findChats()}>{busy==="find"?"Looking…":"Find chat ID"}</Button></div></Field>
-    {findMsg&&<div className="error">{findMsg}</div>}
+    {findMsg&&<Callout tone="error">{findMsg}</Callout>}
     {found&&<div className="chat-found" role="group" aria-label="Chats found">{found.map(c=><Button key={c.chat_id} variant="secondary" onClick={()=>{setForm(f=>({...f,chat_id:c.chat_id}));setFound(null)}}>{c.title||"(no name)"} · {c.type}</Button>)}</div>}
    </>:form.kind==="ntfy"||form.kind==="gotify"?<>
     <Field label={form.kind==="ntfy"?"Topic address":"Server address"}><TextInput type="password" autoComplete="off" required value={form.webhook_url} onChange={v=>setForm({...form,webhook_url:v})} placeholder={form.kind==="ntfy"?"https://ntfy.sh/your-topic":"https://gotify.lan"}/></Field>
     <Field label={form.kind==="ntfy"?"Access token (optional)":"Application token"}><TextInput type="password" autoComplete="off" required={form.kind==="gotify"} value={form.token} onChange={v=>setForm({...form,token:v})}/></Field>
    </>:<Field label="Webhook URL" help="Channel settings, Integrations, Webhooks."><TextInput type="password" autoComplete="off" required value={form.webhook_url} onChange={v=>setForm({...form,webhook_url:v})} placeholder="https://discord.com/api/webhooks/..."/></Field>}
-   {(form.kind==="telegram"||form.kind==="discord")&&<div className="notice"><AlertTriangle size={14}/> Anyone who can read the chat will see every Wi-Fi QR sent to it.</div>}
+   {(form.kind==="telegram"||form.kind==="discord")&&<Callout tone="info" icon={<AlertTriangle size={14}/>}>Anyone who can read the chat will see every Wi-Fi QR sent to it.</Callout>}
    <div className="modal-actions"><Button variant="secondary" onClick={()=>setShowAdd(false)}>Cancel</Button><Button variant="primary" type="submit" disabled={busy==="add"}>{busy==="add"?"Saving…":<><Plus size={15}/> Add destination</>}</Button></div>
   </form></div>}
   {dialog}

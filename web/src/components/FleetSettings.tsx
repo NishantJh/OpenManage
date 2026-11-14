@@ -1,4 +1,4 @@
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, DataTable, Select, TextInput, shortTime, useConfirm } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -6,7 +6,6 @@ import type { Device, SharedDriftEntry, SharedEntry, SharedKey, SharedResolution
 import TimezoneInput from "./TimezoneInput";
 import WifiFleetSettings from "./WifiFleetSettings";
 import { normalizeTimezone } from "../timezone";
-import { Button, Checkbox, Select, TextInput, useConfirm } from "./ui";
 
 const statusText:Record<string,string>={ready:"Will change",unchanged:"Already matches",skipped:"Skipped",applied:"Done",failed:"Failed",rolled_back:"Rolled back",not_attempted:"Not changed",previewed:"Previewed",previewing:"Reading devices…",preparing:"Reading devices…",unreadable:"Could not be read",applying:"Applying…",partial:"Stopped part way",expired:"Expired",nothing_to_do:"Nothing to change"};
 const val=(v:string|null)=>v===null?"(not set)":v===""?"(empty)":v.replace(/\n/g,", ");
@@ -14,8 +13,8 @@ const val=(v:string|null)=>v===null?"(not set)":v===""?"(empty)":v.replace(/\n/g
 function EntryCard({e}:{e:SharedRunEntry}){
  return <div className="roaming-network">
   <div className="roaming-head"><b>{e.device_name}</b><span className="status"><i/>{statusText[e.status]??e.status}</span></div>
-  {e.reason&&<div className="notice"><Info size={14}/> {e.reason}</div>}
-  {e.warnings?.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+  {e.reason&&<Callout tone="info" icon={<Info size={14}/>}>{e.reason}</Callout>}
+  {e.warnings?.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
   {!!e.items?.length&&<ul>{e.items.map(i=><li key={i.setting}>{i.label}: <span className="config-value">{val(i.before)}</span> → <span className="config-value">{i.after===null?"removed":val(i.after)}</span></li>)}</ul>}
   {e.detail&&<small>{e.detail}</small>}
  </div>;
@@ -84,15 +83,15 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
   :<TextInput label="Value" value={value} onChange={setValue}/>;
  return <div className="ui-stack"><div className="table-card wifi-roaming">
   <div className="table-meta"><span>Set a value once and apply it to every device. The narrowest scope wins: one device, then access points or router, then all devices. Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are never touched.</span></div>
-  {error&&<div className="error">{error}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
   {drift.length>0&&<div className="roaming-network">
    <b>Drift from profile</b>
    <small>Compared with each device's latest saved snapshot. Adopt keeps this device's value as its own profile entry; Revert applies the profile again.</small>
    {drift.map(d=><div className="roaming-network" key={d.device_id}>
     <div className="roaming-head"><b>{d.device_name}</b><span className={"status "+(d.status==="in_sync"?"online":d.status==="drifted"?"degraded":"unknown")}><i/>{d.status==="in_sync"?"In sync":d.status==="drifted"?"Differs":d.status==="no_profile"?"No profile":d.status==="unreadable"?"Could not read":"No snapshot"}</span></div>
-    {d.reason&&<div className="notice"><Info size={14}/> {d.reason}</div>}
-    {d.items.filter(i=>i.current!==i.profile).length>0&&<ul>{d.items.filter(i=>i.current!==i.profile).map(i=><li key={i.key}>{i.label}: profile <span className="config-value">{val(i.profile)}</span>, device <span className="config-value">{val(i.current)}</span> <button className="secondary" disabled={busy||i.current===null} onClick={()=>void doAdopt(d.device_id,i.key)}>Adopt device value</button></li>)}</ul>}
-    {d.status==="drifted"&&<div className="tools"><button className="secondary" disabled={busy||!!running||previewId!==null} onClick={()=>doPreview(d.device_id)}>Revert to profile</button></div>}
+    {d.reason&&<Callout tone="info" icon={<Info size={14}/>}>{d.reason}</Callout>}
+    {d.items.filter(i=>i.current!==i.profile).length>0&&<ul>{d.items.filter(i=>i.current!==i.profile).map(i=><li key={i.key}>{i.label}: profile <span className="config-value">{val(i.profile)}</span>, device <span className="config-value">{val(i.current)}</span> <Button variant="secondary" disabled={busy||i.current===null} onClick={()=>void doAdopt(d.device_id,i.key)}>Adopt device value</Button></li>)}</ul>}
+    {d.status==="drifted"&&<div className="tools"><Button variant="secondary" disabled={busy||!!running||previewId!==null} onClick={()=>doPreview(d.device_id)}>Revert to profile</Button></div>}
    </div>)}
   </div>}
   <div className="roaming-network">
@@ -105,35 +104,38 @@ export default function FleetSettings({devices,onChanged}:{devices:Device[];onCh
    {info&&<small>{isTimezone?"POSIX TZ string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.":info.help}</small>}
   </div>
   {entries.length>0&&<div className="roaming-network"><b>Shared settings</b>
-   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <button className="secondary" onClick={async()=>{if(await confirm({title:"Remove setting?",body:"Remove the "+entryLabel(e)+" setting for "+scopeName(e)+"? Devices keep their current value.",confirmLabel:"Remove setting",danger:true}))void remove(e)}} disabled={busy}>Remove</button></li>)}</ul>
+   <ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{val(e.value)}</span> <Button variant="secondary" onClick={async()=>{if(await confirm({title:"Remove setting?",body:"Remove the "+entryLabel(e)+" setting for "+scopeName(e)+"? Devices keep their current value.",confirmLabel:"Remove setting",danger:true}))void remove(e)}} disabled={busy}>Remove</Button></li>)}</ul>
    {resolutions.length>0&&<details className="ui-check-list"><summary>Which value wins on each device</summary>
-    <div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>SETTING</th><th>VALUE</th><th>WHY</th></tr></thead><tbody>
-     {resolutions.map(r=><tr key={r.device_id+r.key}><td>{r.device_name}</td><td>{r.label}</td><td className="config-value">{val(r.value)}</td><td>{r.reason}</td></tr>)}
-    </tbody></table></div>
+    <DataTable<typeof resolutions[number]> rowKey={r=>r.device_id+r.key} rows={resolutions} columns={[
+     {key:"device",label:"Device",render:r=>r.device_name},
+     {key:"setting",label:"Setting",render:r=>r.label},
+     {key:"value",label:"Value",className:"config-value",render:r=>val(r.value)},
+     {key:"why",label:"Why",render:r=>r.reason},
+    ]}/>
    </details>}
    <details className="ui-check-list"><summary>Devices ({selected.length} of {devices.length})</summary>
     <Checkbox checked={selected.length===devices.length} onChange={checked=>setSelected(checked?devices.map(d=>d.id):[])} disabled={busy} label="All devices"/>
     {devices.map(d=><Checkbox key={d.id} checked={selected.includes(d.id)} onChange={checked=>setSelected(prev=>checked?[d.id,...prev.filter(x=>x!==d.id)]:prev.filter(x=>x!==d.id))} disabled={busy} label={d.name}/>)}
    </details>
-   <div className="tools"><button className="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</button></div>
+   <div className="tools"><Button variant="secondary" onClick={()=>void doPreview()} disabled={busy||!!running||previewId!==null||selected.length===0}>{previewId!==null?"Reading devices…":selected.length===devices.length?"Preview on all devices":"Preview on "+selected.length+" "+(selected.length===1?"device":"devices")}</Button></div>
    <small>Preview reads each device and changes nothing. Devices are changed one at a time, access points first and the router last, each with an automatic 60 second rollback.</small>
   </div>}
   {preview&&<div className="roaming-network">
    <div className="roaming-head"><b>{preview.summary}</b></div>
-   {preview.warnings.map(w=><div className="notice" key={w}><AlertTriangle size={14}/> {w}</div>)}
+   {preview.warnings.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
    {preview.disruptive&&<Checkbox checked={ack} onChange={setAck} label="I understand the Wi-Fi radios restart briefly and clients reconnect."/>}
-   {canApply?<div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy}>Apply to devices</button></div>
-    :<div className="notice"><Info size={14}/> {blocked?"Some devices could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</div>}
+   {canApply?<div className="tools"><Button variant="primary" onClick={()=>void doApply()} disabled={busy}>Apply to devices</Button></div>
+    :<Callout tone="info" icon={<Info size={14}/>}>{blocked?"Some devices could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</Callout>}
   </div>}
   {runs.some(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status))&&<div className="roaming-network">
    <b>History</b>
    {runs.filter(r=>!["previewed","expired","previewing","nothing_to_do"].includes(r.status)).map(r=><div className="roaming-network" key={r.id}>
     <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"}</b><span className={"status "+(r.status==="applied"?"online":r.status==="applying"?"degraded":"offline")}><i/>{statusText[r.status]??r.status}</span><small>{shortTime(r.finished_at??r.started_at??r.created_at)}</small></div>
     {r.detail&&<small>{r.detail}</small>}
-    {r.warnings.map(w=><div className="notice" key={w}><Info size={14}/> {w}</div>)}
+    {r.warnings.map(w=><Callout tone="info" key={w} icon={<Info size={14}/>}>{w}</Callout>)}
     <details open={r.status==="applying"}><summary>Devices</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
-    {r.kind==="apply"&&r.can_undo&&<div className="tools"><button className="secondary" onClick={()=>void doUndo(r.id)} disabled={busy||!!running}><Undo2 size={14}/> Undo</button></div>}
+    {r.kind==="apply"&&r.can_undo&&<div className="tools"><Button variant="secondary" onClick={()=>void doUndo(r.id)} disabled={busy||!!running}><Undo2 size={14}/> Undo</Button></div>}
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
    </div>)}
   </div>}
