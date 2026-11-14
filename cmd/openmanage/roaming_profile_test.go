@@ -8,6 +8,28 @@ import (
 	"testing"
 )
 
+func TestRoamingPackageFromInventory(t *testing.T) {
+	const head = "@@board\n{\"release\":{\"version\":\"24.10.4\"}}\n@@manager\nopkg\n@@installed\n"
+	full, space, msg := roamingPackageFromInventory(head + "wpad-openssl\t2024.03.12-r1\tok\n@@df\noverlay 1000 200 300 60% /\n@@mem\nMemTotal: 2000 kB\nMemAvailable: 500 kB\n")
+	if msg != "" || full.Variant != variantFull || full.Package != "wpad-openssl" || full.Upgrade != nil {
+		t.Fatalf("full = %+v, msg %q", full, msg)
+	}
+	if space == nil || space.FlashTotalKB != 1000 || space.FlashFreeKB != 300 || space.TmpFreeKB != 500 {
+		t.Fatalf("space = %+v", space)
+	}
+	basic, _, msg := roamingPackageFromInventory(head + "wpad-basic-mbedtls\t2024.03.12-r1\tok\n")
+	if msg != "" || basic.Variant != variantBasic || basic.Upgrade == nil || basic.Upgrade.To != "wpad-mbedtls" {
+		t.Fatalf("basic = %+v, msg %q", basic, msg)
+	}
+	unknown, _, msg := roamingPackageFromInventory(head)
+	if msg != "" || unknown.Variant != variantUnknown || unknown.Package != "" {
+		t.Fatalf("empty list = %+v, msg %q", unknown, msg)
+	}
+	if _, _, msg := roamingPackageFromInventory("@@board\n{\"release\":{\"version\":\"24.10.4\"}}\n@@installed\nwpad-openssl\t2024\tok\n"); msg == "" {
+		t.Fatal("a missing package manager must be reported, not guessed")
+	}
+}
+
 func TestClassifyHostapdVariants(t *testing.T) {
 	cases := []struct {
 		pkgs    []string
@@ -104,10 +126,11 @@ func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
 	basic := liveAP("b", "ap-basic", "psk2+ccmp", []string{"wpad-basic-mbedtls"}, map[string]string{"mobility_domain": "abcd"})
 	mini := liveAP("c", "ap-mini", "psk2", []string{"wpad-mini"}, nil)
 	unknown := liveAP("d", "ap-unknown", "psk2", nil, nil)
+	pkgErr := roamingLive{ID: "h", Name: "ap-pkg-err", Cfg: roamingCfg("Home", "psk2", "SUPERSECRETPASS", "5g", nil), Pkg: wifiPackageInfo{Variant: variantUnknown}, PkgReadErr: "The Wi-Fi package could not be read from this access point, so fast-roaming support cannot be confirmed."}
 	eap := liveAP("e", "ap-eap", "wpa2", []string{"wpad-mbedtls"}, nil)
 	off := liveAP("f", "ap-off", "psk2", []string{"wpad-mbedtls"}, map[string]string{"disabled": "1"})
 	broken := roamingLive{ID: "g", Name: "ap-down", ReadErr: "It could not be read."}
-	plan := buildRoamingPlan("Home", []roamingLive{broken, off, eap, unknown, mini, basic, full})
+	plan := buildRoamingPlan("Home", []roamingLive{broken, off, eap, unknown, mini, basic, pkgErr, full})
 
 	if plan.MobilityDomain != "abcd" {
 		t.Fatalf("domain = %s; the two eligible access points share abcd", plan.MobilityDomain)
@@ -140,7 +163,7 @@ func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
 	if !strings.Contains(strings.Join(b.Warnings, " "), "wpad-mbedtls") {
 		t.Errorf("basic warning does not name the suggested package: %v", b.Warnings)
 	}
-	for name, want := range map[string]string{"ap-mini": "minimal", "ap-unknown": "firmware inventory", "ap-eap": "security mode", "ap-off": "turned off", "ap-down": "could not be read"} {
+	for name, want := range map[string]string{"ap-mini": "minimal", "ap-unknown": "No Wi-Fi package", "ap-pkg-err": "could not be read", "ap-eap": "security mode", "ap-off": "turned off", "ap-down": "could not be read"} {
 		e := by[name]
 		if name == "ap-down" {
 			if e.Status != entryUnreadable {
@@ -166,6 +189,9 @@ func TestBuildRoamingPlanSAEAndUnchanged(t *testing.T) {
 	if findChange(plan.Entries[0], "main", "ft_psk_generate_local") != nil {
 		t.Error("ft_psk_generate_local must be set for PSK networks only")
 	}
+	if !hasWarning(plan.Warnings, iotWarning) {
+		t.Error("a plan that enables 802.11r must warn about older devices")
+	}
 	domain := defaultMobilityDomain("Home")
 	done := liveAP("a", "ap", "psk2", []string{"wpad-mbedtls"}, map[string]string{"ieee80211r": "true", "mobility_domain": domain, "ft_over_ds": "0",
 		"ft_psk_generate_local": "1", "ieee80211k": "1", "bss_transition": "1"})
@@ -173,6 +199,18 @@ func TestBuildRoamingPlanSAEAndUnchanged(t *testing.T) {
 	if plan.Entries[0].Status != entryUnchanged || len(plan.Entries[0].Sections) != 0 {
 		t.Fatalf("already configured = %+v", plan.Entries[0])
 	}
+	if hasWarning(plan.Warnings, iotWarning) {
+		t.Error("a plan with nothing to change must not warn about 802.11r")
+	}
+}
+
+func hasWarning(warnings []string, want string) bool {
+	for _, w := range warnings {
+		if w == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestPlanRoamingUndoRestoresValuesAndDeletesAbsentOptions(t *testing.T) {

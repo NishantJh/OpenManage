@@ -8,11 +8,8 @@ import OptimizePanel from "./optimize/OptimizePanel";
 const when=(s:string)=>shortTime(s);
 
 // Read-only roaming advisor: suggestions with their evidence, computed on the server from
-// hourly signal summaries and roaming history. One action applies all of them: the standard
-// roaming bundle for every network on every access point, a 3 dB transmit-power reduction on
-// the access points the advisor flags, and a free non-overlapping channel for clashing radios.
-// Each device is changed through the ordinary settings engine, one at a time, and the action
-// stops at the first failure.
+// hourly signal summaries, roaming history and the live radio settings. Applying them goes
+// through the server optimize run, which changes one access point at a time and can undo.
 export default function WifiAdvisor({role}:{role:Role}){
  const [report,setReport]=useState<AdvisorReport|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[updated,setUpdated]=useState("");
  async function load(){

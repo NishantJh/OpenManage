@@ -385,7 +385,7 @@ func stickyClients(in advisorInput, idx advisorIndex) []advisorSuggestion {
 			Title: fmt.Sprintf("Devices cling to %s", in.name(dev)),
 			Detail: fmt.Sprintf("These devices stayed connected to %s with a weak signal while another access point (most often %s) heard them at least %.0f dB stronger, in several separate hours.",
 				in.name(dev), in.name(topOther), advisorStickyMarginDB),
-			Setting: fmt.Sprintf("Turn on 802.11v (BSS transition) on all access points, and usteer steering where it is installed. Or lower the transmit power slightly on %s so it lets go of far-away devices sooner.", in.name(dev)),
+			Setting: roamingAdvice(in, []string{dev, topOther}, fmt.Sprintf("Lowering the transmit power slightly on %s can also help it let go of far-away devices sooner.", in.name(dev))),
 			Devices: in.names(dev, topOther),
 			// Only the AP clients cling to is too loud; the stronger one must keep its power.
 			deviceIDs: []string{dev},
@@ -532,6 +532,97 @@ func apOverlap(in advisorInput, idx advisorIndex) []advisorSuggestion {
 	return out
 }
 
+// advisorRoamingGaps checks the given access points against the roaming checklist (802.11r,
+// 802.11k, 802.11v) using their stored snapshots, and returns the options that are off, per
+// network. It lets the advice name what is actually missing instead of guessing.
+func advisorRoamingGaps(in advisorInput, ids []string) []string {
+	byID := map[string]roamingDevice{}
+	for _, d := range in.Devices {
+		byID[d.ID] = d
+	}
+	seen := map[string]bool{}
+	var gaps []string
+	add := func(s string) {
+		if !seen[s] {
+			seen[s] = true
+			gaps = append(gaps, s)
+		}
+	}
+	for _, id := range ids {
+		d, ok := byID[id]
+		if !ok || d.Cfg == nil {
+			continue
+		}
+		for path, typ := range d.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+				continue
+			}
+			if mode := d.Cfg[path+".mode"]; mode != "" && mode != "ap" {
+				continue
+			}
+			if d.Cfg[path+".disabled"] == "1" {
+				continue
+			}
+			ssid := d.Cfg[path+".ssid"]
+			if ssid == "" {
+				continue
+			}
+			if d.Cfg[path+".ieee80211r"] != "1" {
+				add(d.Name + " (" + ssid + "): 802.11r is off")
+			}
+			if d.Cfg[path+".ieee80211k"] != "1" {
+				add(d.Name + " (" + ssid + "): 802.11k is off")
+			}
+			if d.Cfg[path+".bss_transition"] != "1" && d.Cfg[path+".ieee80211v"] != "1" {
+				add(d.Name + " (" + ssid + "): 802.11v is off")
+			}
+		}
+	}
+	sort.Strings(gaps)
+	return gaps
+}
+
+// advisorHasUsteer reports whether usteer is configured on any of the given access points,
+// from their stored snapshots.
+func advisorHasUsteer(in advisorInput, ids []string) bool {
+	byID := map[string]roamingDevice{}
+	for _, d := range in.Devices {
+		byID[d.ID] = d
+	}
+	for _, id := range ids {
+		d, ok := byID[id]
+		if !ok {
+			continue
+		}
+		for path := range d.Cfg {
+			if strings.HasPrefix(path, "usteer") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// roamingAdvice builds a checklist-based suggestion: it names the options that are actually
+// off, mentions usteer only when it is configured, and adds the given physical hint.
+func roamingAdvice(in advisorInput, ids []string, powerHint string) string {
+	var parts []string
+	if gaps := advisorRoamingGaps(in, ids); len(gaps) > 0 {
+		parts = append(parts, "Turn on "+strings.Join(gaps, "; ")+".")
+	}
+	if advisorHasUsteer(in, ids) {
+		parts = append(parts, "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth.")
+	}
+	if powerHint != "" {
+		parts = append(parts, powerHint)
+	}
+	if len(parts) == 0 {
+		parts = append(parts, "The roaming options are already on; no setting change is needed.")
+	}
+	return strings.Join(parts, " ")
+}
+
 // pingPong: a client roams A to B and straight back to A. Roam counts between the pair are
 // reported with it.
 func pingPong(in advisorInput) []advisorSuggestion {
@@ -607,7 +698,7 @@ func pingPong(in advisorInput) []advisorSuggestion {
 			Title: fmt.Sprintf("Devices bounce between %s and %s", in.name(p.a), in.name(p.b)),
 			Detail: fmt.Sprintf("Devices moved from one of these access points to the other and back within %d minutes, %d times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
 				int(advisorPingPongWindow.Minutes()), a.bounces),
-			Setting: "Check that 802.11k and 802.11v are on for both access points (see the Wi-Fi roaming check). If usteer is installed, raise its signal difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.",
+			Setting: roamingAdvice(in, []string{p.a, p.b}, "Lowering the transmit power on one of the two can also help."),
 			Devices: in.names(p.a, p.b),
 		}
 		setEvidence(&s, timeSpan{a.span.from, a.span.to}, a.clients,

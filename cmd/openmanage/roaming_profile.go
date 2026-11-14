@@ -116,14 +116,14 @@ type roamingSpace struct {
 	TmpFreeKB int64 `json:"tmp_free_kb"`
 }
 
-// roamingLive is one access point as read for a preview: its live configuration plus what the
-// stored firmware inventory says about its Wi-Fi package. No extra device read is made for the
-// package or space data.
+// roamingLive is one access point as read for a preview: its live configuration plus the package
+// list and free space read from the same device over the same verified SSH session.
 type roamingLive struct {
 	ID          string
 	Name        string
 	Cfg         uciConfig
 	Pkg         wifiPackageInfo
+	PkgReadErr  string
 	InventoryAt *time.Time
 	Space       *roamingSpace
 	ReadErr     string
@@ -285,7 +285,7 @@ type roamingPlan struct {
 
 func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 	sort.Slice(devices, func(i, j int) bool { return devices[i].Name < devices[j].Name })
-	plan := roamingPlan{SSID: ssid, Entries: []roamingEntry{}, Warnings: []string{iotWarning}}
+	plan := roamingPlan{SSID: ssid, Entries: []roamingEntry{}, Warnings: []string{}}
 	type eligible struct {
 		live roamingLive
 		secs []apSection
@@ -324,9 +324,12 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		case d.Pkg.Variant == variantMini:
 			e.Status, e.Reason = entrySkipped, "Its Wi-Fi package ("+d.Pkg.Package+") is the minimal build and does not support fast roaming."
 		case d.Pkg.Variant == variantUnknown:
-			if d.Pkg.Package == "" {
-				e.Reason = "The Wi-Fi package is unknown. Capture a firmware inventory for this device on the Firmware page first."
-			} else {
+			switch {
+			case d.PkgReadErr != "":
+				e.Reason = d.PkgReadErr
+			case d.Pkg.Package == "":
+				e.Reason = "No Wi-Fi package (wpad or hostapd) was found on this access point."
+			default:
 				e.Reason = "The Wi-Fi package (" + d.Pkg.Package + ") is not recognised, so fast-roaming support cannot be confirmed."
 			}
 			e.Status = entrySkipped
@@ -357,6 +360,7 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		byID[plan.Entries[i].DeviceID] = &plan.Entries[i]
 	}
 	encs := map[string]bool{}
+	enablesR := false
 	for _, el := range ok {
 		e := byID[el.live.ID]
 		changed := false
@@ -369,6 +373,9 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 				cur, present := el.live.Cfg[path]
 				if present && roamingValueEqual(want.Option, cur, want.Value) {
 					continue
+				}
+				if want.Option == "ieee80211r" && want.Value == "1" {
+					enablesR = true
 				}
 				ch := roamingOptionChange{Option: want.Option, After: strPtr(want.Value)}
 				if present {
@@ -384,6 +391,10 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		if !changed {
 			e.Status = entryUnchanged
 		}
+	}
+	// Only warn about 802.11r's compatibility when this plan actually turns it on.
+	if enablesR {
+		plan.Warnings = append([]string{iotWarning}, plan.Warnings...)
 	}
 	if len(encs) > 1 {
 		plan.Warnings = append(plan.Warnings, "The access points use different security modes for this network. Roaming between them will not work until they match.")

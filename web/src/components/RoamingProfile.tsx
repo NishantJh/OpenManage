@@ -15,14 +15,14 @@ const val=(v:string|null)=>v===null?"(not set)":v;
 const DISMISS_KEY="om_roaming_dismissed";
 function loadDismissed():Set<string>{try{return new Set(JSON.parse(localStorage.getItem(DISMISS_KEY)||"[]"))}catch{return new Set()}}
 
-function upgradeNote(e:RoamingEntry){
+function upgradeNote(e:RoamingEntry,historical=false){
  const u=e.package_upgrade;
  if(!u)return null;
  // A basic-package entry already has the same limitation (and the suggested package) in its
  // warning above; do not repeat it as a second notice.
  if((e.warnings??[]).some(w=>w.includes("full Wi-Fi package")))return null;
  const steering=u.unlocks.includes("bss_transition");
- return <Callout tone="info" icon={<Info size={14}/>}>{steering?"Needs the full Wi-Fi package to enable 802.11v; installing it will be offered in a later update.":"Needs a fuller Wi-Fi package; installing it will be offered in a later update."} <small>Installed: {u.from}. Suggested: {u.to}.</small></Callout>;
+ return <Callout tone="info" icon={<Info size={14}/>}>{historical?"At the time of this run, this access point needed":"Needs"} {steering?"the full Wi-Fi package to enable 802.11v":"a fuller Wi-Fi package"}; installing it will be offered in a later update. <small>Installed: {u.from}. Suggested: {u.to}.</small></Callout>;
 }
 
 function entryTone(e:RoamingEntry){
@@ -32,14 +32,14 @@ function entryTone(e:RoamingEntry){
  return "degraded";
 }
 
-function EntryCard({e}:{e:RoamingEntry}){
+function EntryCard({e,historical=false}:{e:RoamingEntry;historical?:boolean}){
  const label=e.status==="applied"&&(e.warnings?.length??0)>0?"Done with notes":statusText[e.status]??e.status;
  return <div className="roaming-network">
   <div className="roaming-head"><b>{e.device_name}</b><span className={"status "+entryTone(e)}><i/>{label}</span>
-   <small>{e.package?<>Wi-Fi package: {e.package} ({e.variant})</>:<>Wi-Fi package: unknown</>}{e.space&&<> · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}</>}</small></div>
+   <small>{historical&&"At the time: "}{e.package?<>Wi-Fi package: {e.package} ({e.variant})</>:<>Wi-Fi package: unknown</>}{e.space&&<> · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}</>}</small></div>
   {e.reason&&<Callout tone="info" icon={<Info size={14}/>}>{e.reason}</Callout>}
-  {e.warnings?.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
-  {upgradeNote(e)}
+  {e.warnings?.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{historical&&w.includes("full Wi-Fi package")?"At the time of this run: ":""}{w}</Callout>)}
+  {upgradeNote(e,historical)}
   {e.sections.map(s=><div key={s.section}><small><b>{s.band?bandLabel[s.band]??s.band:s.section}</b> ({s.section})</small>
    <ul>{s.changes.map(c=><li key={c.option}>{optionName[c.option]??c.option}: <span className="config-value">{val(c.before)}</span> → <span className="config-value">{c.after===null?"removed":c.after}</span>{c.option==="ft_over_ds"&&<small className="field-help">Off uses the over-the-air fast-transition method, which is more widely compatible.</small>}</li>)}</ul></div>)}
   {e.detail&&<small>{e.detail}</small>}
@@ -132,7 +132,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{shortTime(r.finished_at??r.started_at??r.created_at)}</small></div>
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><Callout tone="info" key={w} icon={<Info size={14}/>}>{w}<Button variant="secondary" size="sm" onClick={()=>dismiss(r.id+":"+w)} ariaLabel="Dismiss note">Dismiss</Button></Callout>)}
-    <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>
+    <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e} historical/>)}</details>
     {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><Button variant="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running} icon={<Undo2 size={14}/>}>Undo roaming profile</Button></div>}
     {r.kind==="apply"&&undoing===r.id&&<Callout tone="info">
      <div>This puts every option the profile changed back to its original value (options that were not set are removed), one access point at a time.</div>
