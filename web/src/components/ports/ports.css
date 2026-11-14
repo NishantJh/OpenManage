@@ -25,3 +25,5 @@
 .port-grid-note{font-size:12px;color:var(--muted)}
 .port-bay-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
 @container (max-width:420px){.port-grid{--port-min:128px}.port-card-title{font-size:13px}}
+.port-note-form{display:grid;gap:12px}
+.port-note-actions{display:flex;gap:8px;justify-content:flex-end}
