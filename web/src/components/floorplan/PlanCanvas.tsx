@@ -2,8 +2,10 @@ import type { ReactNode, RefObject } from "react";
 import { timeAgo } from "../ui";
 import type { FloorPlan as Plan, ImageCrop } from "../../types";
 import { Wifi } from "lucide-react";
-import { PAD, RANGE_M, clusterDots, confidenceOpacity, confidenceText, fitRoomName, placedAt } from "./geometry";
-import { areaText, toMetres } from "./units";
+import { RANGE_M, clusterDots, confidenceOpacity, confidenceText, fitRoomName, placedAt } from "./geometry";
+import { areaText } from "./units";
+import ScaleBar from "./ScaleBar";
+import type { PanZoom } from "./usePanZoom";
 import type { Unit } from "./units";
 import type { Dot, Drag, ImgView, StartFn, WiredFocus } from "./geometry";
 
@@ -12,10 +14,12 @@ function Tip({fx,fy,children}:{fx:number;fy:number;children:ReactNode}){
  return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}>{children}</div>;
 }
 
+const off=(fx:number,fy:number)=>fx<0||fx>1||fy<0||fy>1; // a hover card for a point scrolled out of view is hidden
+
 // The floor plan drawing: picture, rooms, access points, device dots, scale bar and hover cards.
-export default function PlanCanvas({svg,plan,img,adjust,cropping,draft,drag,setDrag,extentX,extentY,px,P,scaleLen,unit,online,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}:{svg:RefObject<SVGSVGElement|null>;plan:Plan;img:ImgView|null;adjust:boolean;cropping:boolean;draft:ImageCrop|null;drag:Drag|null;setDrag:(d:null)=>void;extentX:number;extentY:number;px:number;P:(n:number)=>number;scaleLen:number;unit:Unit;online:(id:string)=>boolean;canEdit:boolean;showRange:boolean;hoverRoom:string;setHoverRoom:(id:string)=>void;hover:string;setHover:(id:string)=>void;focusId:string;dots:Dot[];wiredDot:(WiredFocus&{x:number;y:number;room:string})|undefined;nameOf:(id:string)=>string;move:(e:React.PointerEvent)=>void;start:StartFn;renameRoom:(id:string)=>void}){
+export default function PlanCanvas({svg,plan,img,adjust,cropping,draft,drag,setDrag,pz,px,P,scaleLen,unit,online,canEdit,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,move,start,renameRoom}:{svg:RefObject<SVGSVGElement|null>;plan:Plan;img:ImgView|null;adjust:boolean;cropping:boolean;draft:ImageCrop|null;drag:Drag|null;setDrag:(d:null)=>void;pz:PanZoom;px:number;P:(n:number)=>number;scaleLen:number;unit:Unit;online:(id:string)=>boolean;canEdit:boolean;showRange:boolean;hoverRoom:string;setHoverRoom:(id:string)=>void;hover:string;setHover:(id:string)=>void;focusId:string;dots:Dot[];wiredDot:(WiredFocus&{x:number;y:number;room:string})|undefined;nameOf:(id:string)=>string;move:(e:React.PointerEvent)=>void;start:StartFn;renameRoom:(id:string)=>void}){
  return <>
-    <svg ref={svg} viewBox={`${-PAD} ${-PAD} ${extentX+PAD} ${extentY+PAD}`} className={"fp-svg"+(plan.image?" has-image":"")+((adjust||cropping)&&img?" adjusting":"")} onPointerMove={move} onPointerUp={()=>setDrag(null)} role="group" aria-label="Floor plan">
+    <svg ref={svg} viewBox={`${pz.vx} ${pz.vy} ${pz.vw} ${pz.vh}`} className={"fp-svg"+(pz.k>1?" zoomed":"")+(!canEdit&&pz.k===1?" fp-touch-pan":"")+(plan.image?" has-image":"")+((adjust||cropping)&&img?" adjusting":"")} onPointerDown={pz.down} onPointerMove={e=>{if(!pz.move(e))move(e)}} onPointerUp={e=>{pz.up(e);setDrag(null)}} onPointerCancel={pz.up} role="group" aria-label="Floor plan">
      <defs>
       <pattern id="fp-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="var(--rgba-15-18-26-a0070)" strokeWidth="0.02"/></pattern>
       <radialGradient id="fp-coverage"><stop offset="0" stopColor="var(--violet-05)" stopOpacity=".16"/><stop offset=".45" stopColor="var(--violet-05)" stopOpacity=".07"/><stop offset="1" stopColor="var(--violet-05)" stopOpacity="0"/></radialGradient>
@@ -23,7 +27,7 @@ export default function PlanCanvas({svg,plan,img,adjust,cropping,draft,drag,setD
       <radialGradient id="fp-glow-off"><stop offset="0" stopColor="var(--red-04)" stopOpacity=".35"/><stop offset="1" stopColor="var(--red-04)" stopOpacity="0"/></radialGradient>
       <radialGradient id="fp-glow-focus"><stop offset="0" stopColor="var(--orange)" stopOpacity=".55"/><stop offset=".5" stopColor="var(--orange)" stopOpacity=".18"/><stop offset="1" stopColor="var(--orange)" stopOpacity="0"/></radialGradient>
      </defs>
-     <rect x={-PAD} y={-PAD} width={extentX+PAD} height={extentY+PAD} fill="url(#fp-grid)"/>
+     <rect x={pz.vx} y={pz.vy} width={pz.vw} height={pz.vh} fill="url(#fp-grid)"/>
      {img&&<g>
       {cropping&&draft?<>
        <image href={"/api/floor-plan/image?v="+(img.version??"")} x={img.fullX} y={img.fullY} width={img.fullW} height={img.fullH} preserveAspectRatio="none" opacity=".55" pointerEvents="none"/>
@@ -57,10 +61,10 @@ export default function PlanCanvas({svg,plan,img,adjust,cropping,draft,drag,setD
       <circle cx={wiredDot.x} cy={wiredDot.y} r={P(9)} fill="url(#fp-glow-focus)" pointerEvents="none"/>
       <rect x={wiredDot.x-P(2.4)} y={wiredDot.y-P(2.4)} width={P(4.8)} height={P(4.8)} rx={P(1)} className="fp-client wired focus" pointerEvents="none"/>
       <circle cx={wiredDot.x} cy={wiredDot.y} r={P(9)} fill="transparent" className="fp-hit"/></g>}
-     <g className="fp-scale" pointerEvents="none" aria-label={"Scale: "+scaleLen+" "+unit}><path d={`M${-PAD+P(12)} ${extentY-P(16)}v${P(6)}h${toMetres(scaleLen,unit)}v${-P(6)}`}/><text x={-PAD+P(12)} y={extentY-P(20)} style={{fontSize:P(10)}}>{scaleLen} {unit}</text></g>
+     <ScaleBar x={pz.vx} y={pz.vy+pz.vh} P={P} len={scaleLen} unit={unit}/>
     </svg>
-    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <Tip fx={fx} fy={fy}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></Tip>})()}
-    {hover.startsWith("cluster:")&&(()=>{const k=clusterDots(dots,P(12),focusId).clusters.find(x=>"cluster:"+x.dots[0].c.id===hover);if(!k)return null;const fx=(k.x+PAD)/(extentX+PAD),fy=(k.y+PAD)/(extentY+PAD);return <Tip fx={fx} fy={fy}><b>{k.dots.length} devices here</b><span>{k.dots.slice(0,8).map(d=>d.c.label||d.c.name||"Unknown device").join(", ")}{k.dots.length>8?" …":""}</span></Tip>})()}
-    {wiredDot&&hover===wiredDot.id&&(()=>{const fx=(wiredDot.x+PAD)/(extentX+PAD),fy=(wiredDot.y+PAD)/(extentY+PAD);return <Tip fx={fx} fy={fy}><b>{wiredDot.name||wiredDot.macHint}</b><span>Wired to {wiredDot.deviceName}{wiredDot.port?" · "+wiredDot.port:""}{wiredDot.room?" · "+wiredDot.room:""}</span><small>{wiredDot.macHint} · room of the port, not a measured position</small></Tip>})()}
+    {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x-pz.vx)/pz.vw,fy=(d.y-pz.vy)/pz.vh;if(off(fx,fy))return null;return <Tip fx={fx} fy={fy}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></Tip>})()}
+    {hover.startsWith("cluster:")&&(()=>{const k=clusterDots(dots,P(12),focusId).clusters.find(x=>"cluster:"+x.dots[0].c.id===hover);if(!k)return null;const fx=(k.x-pz.vx)/pz.vw,fy=(k.y-pz.vy)/pz.vh;if(off(fx,fy))return null;return <Tip fx={fx} fy={fy}><b>{k.dots.length} devices here</b><span>{k.dots.slice(0,8).map(d=>d.c.label||d.c.name||"Unknown device").join(", ")}{k.dots.length>8?" …":""}</span></Tip>})()}
+    {wiredDot&&hover===wiredDot.id&&(()=>{const fx=(wiredDot.x-pz.vx)/pz.vw,fy=(wiredDot.y-pz.vy)/pz.vh;if(off(fx,fy))return null;return <Tip fx={fx} fy={fy}><b>{wiredDot.name||wiredDot.macHint}</b><span>Wired to {wiredDot.deviceName}{wiredDot.port?" · "+wiredDot.port:""}{wiredDot.room?" · "+wiredDot.room:""}</span><small>{wiredDot.macHint} · room of the port, not a measured position</small></Tip>})()}
  </>;
 }
