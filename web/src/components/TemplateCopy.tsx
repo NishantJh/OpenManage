@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
-import { Card } from "./ui";
+import { Card, Checkbox, Select } from "./ui";
 
 const runStatus:Record<string,string>={applying:"Copying",applied:"Copied",partial:"Partly copied",failed:"Failed",pending:"Waiting",not_attempted:"Not tried",unchanged:"Already matched",skipped:"Skipped"};
 
@@ -51,10 +51,7 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
  return <Card icon={<Copy size={16}/>} tone="blue" title="Copy setup from another device" subtitle="Use a working device as a template for this one. Only curated values are copied; secrets never enter the plan.">
   {error&&<div className="error">{error}</div>}
   <div className="tools" style={{flexWrap:"wrap"}}>
-   <select aria-label="Source device" className="secondary" value={source} onChange={e=>{setSource(e.target.value);setPlan(null)}} disabled={busy}>
-    <option value="">Choose a source device</option>
-    {sources.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}
-   </select>
+   <Select ariaLabel="Source device" value={source} onChange={v=>{setSource(v);setPlan(null)}} disabled={busy} options={sources.map(d=>({value:d.id,label:d.name}))}/>
    <button className="secondary" onClick={()=>void doPreview()} disabled={busy||!source}>Read source setup</button>
   </div>
   {sources.length===0&&<div className="notice">Enroll another device first; a copy needs a source that OpenManage can read.</div>}
@@ -67,13 +64,13 @@ export default function TemplateCopy({device,devices,onChanged}:{device:Device;d
     return <div key={group} className="template-group">
      <div className="section-head"><div><h3>{group}</h3></div></div>
      <ul className="template-items">
-      {settingItems.map(i=><li key={i.key}><label className="check"><input type="checkbox" checked={keys[i.key]!==false} disabled={busy} onChange={e=>setKeys(k=>({...k,[i.key]:e.target.checked}))}/> <span><b>{i.label}</b>: <code>{i.before||"unset"}</code> → <code>{i.after}</code></span></label></li>)}
-      {wifiItems.map(i=><li key={i.key}><label className="check"><input type="checkbox" checked={keys[i.key]!==false} disabled={busy} onChange={e=>setKeys(k=>({...k,[i.key]:e.target.checked}))}/> <span><b>{i.label}</b>: {i.before} → {i.after}. The passphrase is copied without being shown.</span></label></li>)}
+      {settingItems.map(i=><li key={i.key}><Checkbox checked={keys[i.key]!==false} disabled={busy} onChange={checked=>setKeys(k=>({...k,[i.key]:checked}))} label={<><b>{i.label}</b>: <code>{i.before||"unset"}</code> → <code>{i.after}</code></>}/></li>)}
+      {wifiItems.map(i=><li key={i.key}><Checkbox checked={keys[i.key]!==false} disabled={busy} onChange={checked=>setKeys(k=>({...k,[i.key]:checked}))} label={<><b>{i.label}</b>: {i.before} → {i.after}. The passphrase is copied without being shown.</>}/></li>)}
      </ul>
     </div>;
    })}
    {plan.skipped.length>0&&<details className="ui-check-list"><summary>Not copied ({plan.skipped.length})</summary><ul>{plan.skipped.map((s,i)=><li key={s.label+i}>{s.label}: {s.reason}</li>)}</ul></details>}
-   <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand this overwrites the target's settings, restarts its Wi-Fi and disconnects its clients.</label>
+   <Checkbox checked={ack} onChange={setAck} label="I understand this overwrites the target's settings, restarts its Wi-Fi and disconnects its clients."/>
    <div className="tools"><button className="primary" onClick={()=>void doApply()} disabled={busy||!ack||selected.length===0}>Copy selected setup</button></div>
   </div>}
   {runs.length>0&&<details className="ui-check-list"><summary>Copy history</summary>

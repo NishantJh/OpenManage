@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Checkbox } from "./ui";
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, Wrench, Ruler, XCircle } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AdvisorRadioPlan, AdvisorReport, AdvisorSuggestion, RoamingReport, RoamingRun, Role } from "../types";
@@ -159,7 +160,7 @@ export default function WifiAdvisor({role}:{role:Role}){
     <h4>Needs a physical change</h4>
     <ul>{radioPlan.physical.map((p,i)=><li key={i}>{p}. OpenManage cannot apply this.</li>)}</ul>
    </section>}
-   <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand each changed access point's Wi-Fi restarts briefly and devices reconnect. Changes run one device at a time.</label>
+   <Checkbox checked={ack} onChange={setAck} label="I understand each changed access point's Wi-Fi restarts briefly and devices reconnect. Changes run one device at a time."/>
    <div className="tools"><button className="primary" onClick={()=>void applyAll()} disabled={!ack||phase==="applying"}>{phase==="applying"?"Applying…":"Apply all suggestions"}</button><button className="secondary" onClick={()=>{setPhase("");setRuns([]);setRadioPlan(null);setAck(false)}} disabled={phase==="applying"}>Cancel</button></div>
   </div>}
   {(phase==="applying"||phase==="done"||phase==="failed")&&results.length>0&&<div className="advisor-results">

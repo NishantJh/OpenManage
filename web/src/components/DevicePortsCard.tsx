@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portTileCount } from "./PortTiles";
-import { Button, Card, EmptyState, useAutoClear } from "./ui";
+import { Button, Card, EmptyState, TextInput, useAutoClear } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
@@ -70,14 +70,14 @@ export default function DevicePortsCard({ device, role, refreshKey = 0 }: { devi
           <PortsGrid rows={rows} onEditPort={canEdit ? beginEdit : undefined} />
           <div className="usage-bay-foot">
             <span>{portCount ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.` : "Only readable ports are shown."}</span>
-            <button type="button" className="usage-link" onClick={() => navigate("/network")}>Open Network ports</button>
+            <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>Open Network ports</Button>
           </div>
         </div>
         {canEdit && <p className="field-help device-ports-hint">Click an Ethernet port to edit what is plugged into it.</p>}
         {editing && <div className="port-note-edit device-port-note">
           <code className="device-port-note-port">{editing.name}</code>
-          <input autoFocus aria-label={`Note for ${editing.name}`} value={text} maxLength={80} disabled={busy}
-            placeholder="e.g. Living room TV" onChange={e => setText(e.target.value)}
+          <TextInput size="sm" autoFocus ariaLabel={`Note for ${editing.name}`} value={text} maxLength={80} disabled={busy}
+            placeholder="e.g. Living room TV" onChange={setText}
             onKeyDown={e => { if (e.key === "Escape" && !busy) { setEditing(null); setError("") } if (e.key === "Enter") { e.preventDefault(); void save() } }} />
           <Button size="sm" onClick={() => void save()} busy={busy}>Save</Button>
           <Button size="sm" variant="ghost" onClick={() => { setEditing(null); setError("") }} disabled={busy}>Cancel</Button>

@@ -38,7 +38,7 @@ Section numbers are stable references used by code comments; they do not set the
 | 8 | VLANs | 10 | Design done (#306); V1-V5b + user-run service servers built; core chain ready for AX23 | Lab core test (docs/lab-setup.md), then real device; then V6/V7/editor |
 | 9 | Mobile UI | 16 | Not started | After VLANs |
 | 10 | RADIUS (optional add-on) | 7 | Built at lab stage, parked | Nothing until pillar 8 |
-| 11 | Guided network care | 17 | G1 attention backend + Home card + advisor source built; S8a UI preference API built | S8b simple mode nav, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict |
+| 11 | Guided network care | 17 | G1 attention backend + Home card + advisor source built; S8a UI preference API + S8b simple mode built | S8c first-run default, S8d outcome wording, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict |
 
 Key dependencies: Section 9 secret writes come before guest E4 and fleet Wi-Fi profiles; E3 needs a typed non-UCI file operation; E4 is refused on APs until VLANs exist (router only until then); R1 is absorbed into pillar 7 so there is one Wi-Fi profile path.
 
@@ -148,7 +148,7 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 Open:
 
 - [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
-- [ ] UI review fixes (2026-11-13): 13 slices S1-S13 in [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md). S1 phone layout ✓; S2 contrast/keyboard next; then S3-S13.
+- [ ] UI review fixes (2026-11-13): 13 slices S1-S13 in [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md). S2 contrast/keyboard ✓; S15 control kit and all areas ✓ (two documented exceptions); S4-S14 next.
 
 ## 7. Central settings (Sections 9, 14)
 

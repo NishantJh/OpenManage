@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { EmptyState, useConfirm, wifiLabel } from "./ui";
+import { EmptyState, Segmented, useConfirm, wifiLabel } from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -215,14 +215,14 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}.{usage?.offload_hardware?" Hardware offload is on, so counters may read low.":""}{devUsage?.available&&devUsage.matched_percent!==undefined?" "+Math.round(devUsage.matched_percent)+"% of Internet traffic matched to devices.":""}</p></div>
-   <div className="tools" role="group" aria-label="Time range">{ranges.map(r=><button key={r.hours} className={r.hours===hours?"primary":"secondary"} aria-pressed={r.hours===hours} onClick={()=>setHours(r.hours)}>{r.label}</button>)}</div></div>
+   <div className="tools"><Segmented label="Time range" value={String(hours)} onChange={v=>setHours(Number(v))} options={ranges.map(r=>({value:String(r.hours),label:r.label}))}/></div></div>
   {hasWan?<div className="table-card" style={{padding:16}}>
    <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
    <Chart data={wan} unit={hours<=24?"hour":"day"}/>
    <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
    :<EmptyState title={enabled?(loading?"Loading…":"No Internet port seen yet."):"Nothing to show."}/>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period.</p></div>
-   <div className="tools" role="group" aria-label="Usage view"><button className={view==="cards"?"primary":"secondary"} aria-pressed={view==="cards"} onClick={()=>setView("cards")}>Cards</button><button className={view==="table"?"primary":"secondary"} aria-pressed={view==="table"} onClick={()=>setView("table")}>Table</button></div></div>
+   <div className="tools"><Segmented label="Usage view" value={view} onChange={v=>setView(v as "cards"|"table")} options={[{value:"cards",label:"Cards"},{value:"table",label:"Table"}]}/></div></div>
   {view==="cards"?<div className="usage-devices">
    {cards.map(c=><DeviceUsageCard key={c.id} rows={c.rows} device={c.device} fleetPeak={fleetPeak} onWiring={()=>openWiring(c.id)}/>)}
    {cards.length===0&&<EmptyState title={loading?"Loading…":"No data yet."}/>}

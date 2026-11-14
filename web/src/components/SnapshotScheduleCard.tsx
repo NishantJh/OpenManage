@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FileClock } from "lucide-react";
 import { apiJSON } from "../api";
 import type { MonitoringSettings } from "../types";
-import { Button, Callout, Card, StatusPill, Toggle } from "./ui";
+import { Button, Callout, Card, StatusPill, Toggle, Select } from "./ui";
 
 const intervals:[number,string][]=[[900,"Every 15 minutes"],[3600,"Every hour"],[21600,"Every 6 hours"],[86400,"Every 24 hours"]];
 
@@ -17,7 +17,7 @@ export default function SnapshotScheduleCard({settings,isAdmin,onSaved}:{setting
  const label=intervals.find(([s])=>s===settings?.snapshot_interval_seconds)?.[1].toLowerCase()??"on a custom interval";
  return <Card icon={<FileClock size={20}/>} title="Scheduled snapshots" tone="blue" action={<StatusPill tone={enabled?"ok":"mute"}>{enabled?"On":"Off"}</StatusPill>}>
   <p>{enabled?"Each enrolled device's configuration is exported "+label+" and compared with the last snapshot. Changes count as drift until an administrator reviews them.":"Scheduled snapshots are off. Turn them on to notice configuration drift without capturing by hand."}</p>
-  {isAdmin&&settings&&<div className="snapshot-controls"><select aria-label="Snapshot interval" className="secondary" value={snapInterval} onChange={e=>setSnapInterval(Number(e.target.value))} disabled={busy}>{intervals.map(([s,l])=><option key={s} value={s}>{l}</option>)}</select>{enabled&&<Button onClick={()=>void save(true)} disabled={busy||snapInterval===settings.snapshot_interval_seconds}>Save interval</Button>}<Toggle label="Scheduled snapshots" checked={enabled} onChange={next=>void save(next)} disabled={busy} stateText={enabled?"On":"Off"}/></div>}
+  {isAdmin&&settings&&<div className="snapshot-controls"><Select ariaLabel="Snapshot interval" value={String(snapInterval)} onChange={v=>setSnapInterval(Number(v))} disabled={busy} options={intervals.map(([v,l])=>({value:String(v),label:l}))}/>{enabled&&<Button onClick={()=>void save(true)} disabled={busy||snapInterval===settings.snapshot_interval_seconds}>Save interval</Button>}<Toggle label="Scheduled snapshots" checked={enabled} onChange={next=>void save(next)} disabled={busy} stateText={enabled?"On":"Off"}/></div>}
   {message&&<Callout tone={messageTone}>{message}</Callout>}
  </Card>;
 }

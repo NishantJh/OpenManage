@@ -82,7 +82,7 @@ try {
     const anchor = page.locator(`.mobile-nav a[data-label="${p.section}"]`);
     if (await anchor.count()) await anchor.click();
     else {
-      await page.locator(".mobile-nav-more").click();
+      await page.locator(".mobile-nav .ui-btn-nav").click();
       const sheet = page.locator(".ui-modal");
       await sheet.waitFor();
       await sheet.getByRole("button", { name: p.section, exact: true }).click();

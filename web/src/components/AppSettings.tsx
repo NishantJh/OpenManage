@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Antenna, Bell, Clock, Plug, Router, SlidersHorizontal, Wifi } from "lucide-react";
+import { Antenna, Bell, Clock, Plug, Router, SlidersHorizontal, TriangleAlert, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
-import { Tabs } from "./ui";
+import { advancedPages, navigate, pages, pathOf } from "../nav";
+import { Callout, Disclosure, Tabs, Toggle } from "./ui";
 import FleetSettings from "./FleetSettings";
 import SharedWifiSettings from "./SharedWifiSettings";
 import MonitoringScheduleCard from "./MonitoringScheduleCard";
@@ -27,14 +28,30 @@ function tabFromURL():SettingsTab{
 }
 
 // One home for app-wide settings (F1): fleet time/NTP, schedules, notifications and
-// integrations. The old pages keep a one-line SettingsLink.
-export default function AppSettings({role,devices,settings,onSaved,onChanged}:{role:Role;devices:Device[];settings:MonitoringSettings|null;onSaved:(s:MonitoringSettings)=>void;onChanged:()=>void}){
+// integrations. Simple mode is the one preference every role may change; the rest stays
+// administrator-only.
+function PreferencesSection({simple,onSimpleChange,busy,error}:{simple:boolean;onSimpleChange:(next:boolean)=>void;busy:boolean;error:string}){
+ return <section className="audit-section">
+  <div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-gray"><SlidersHorizontal size={16}/></span><div><h2>Simple mode</h2><p>Show the everyday pages and hide the expert ones.</p></div></div></div>
+  <Toggle label="Simple mode" checked={simple} disabled={busy} onChange={next=>onSimpleChange(next)} stateText="Hides advanced pages. You can still open them from here."/>
+  {error&&<Callout tone="warn" icon={<TriangleAlert size={15}/>}>{error}</Callout>}
+  <Disclosure title="Advanced pages" count={advancedPages.length}>
+   <ul className="ui-stack">{advancedPages.map(key=>{const page=pages.find(p=>p.key===key)!;return <li key={key}><a className="ui-card-link" href={pathOf(key)} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate(pathOf(key))}}>{page.label}</a></li>})}</ul>
+  </Disclosure>
+ </section>;
+}
+
+export default function AppSettings({role,devices,settings,onSaved,onChanged,simple,onSimpleChange,simpleBusy,simpleError}:{role:Role;devices:Device[];settings:MonitoringSettings|null;onSaved:(s:MonitoringSettings)=>void;onChanged:()=>void;simple:boolean;onSimpleChange:(next:boolean)=>void;simpleBusy:boolean;simpleError:string}){
  const [tab,setTab]=useState<SettingsTab>(tabFromURL);
  useEffect(()=>{const on=()=>setTab(tabFromURL());window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
- if(role!=="admin")return <div className="notice">Only administrators can change app settings.</div>;
+ if(role!=="admin")return <div className="settings-page">
+  <PreferencesSection simple={simple} onSimpleChange={onSimpleChange} busy={simpleBusy} error={simpleError}/>
+  <div className="notice">Only administrators can change the other app settings.</div>
+ </div>;
  return <div className="settings-page">
   <Tabs items={tabs} value={tab} onChange={setTab} label="Settings sections"/>
   {tab==="general"&&<>
+   <PreferencesSection simple={simple} onSimpleChange={onSimpleChange} busy={simpleBusy} error={simpleError}/>
    <div className="settings-general-intro"><span className="ui-tile ui-tile-blue"><SlidersHorizontal size={18}/></span><div><b>Fleet defaults</b><p>Set a safe value once for every device; device and role scopes override it. The shared Wi-Fi network keeps one sealed passphrase per SSID and band.</p></div><span className="settings-illustration" aria-hidden="true"><Router size={26}/><Wifi size={22}/><Antenna size={20}/></span></div>
    <section className="audit-section"><div className="section-head"><div className="settings-lead"><span className="ui-tile ui-tile-violet"><Clock size={16}/></span><div><h2>Fleet time and NTP</h2><p>Set a safe key once for every device. The narrowest scope wins.</p></div></div></div><FleetSettings devices={devices} onChanged={onChanged}/></section>
    <section className="audit-section"><SharedWifiSettings devices={devices} onChanged={onChanged}/></section>

@@ -6,7 +6,7 @@ import type { ConfigChangeBatchRecord, Device, DeviceSettings, DeviceSettingsSch
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
-import { RefreshButton, useAutoClear, useConfirm } from "./ui";
+import { Button, Checkbox, RefreshButton, Select, TextInput, useAutoClear, useConfirm } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import "../settings.css";
 
@@ -41,14 +41,11 @@ function SettingInput({field,value,disabled,onChange}:{field:SettingField;value:
  if(field.key==="system.timezone")return <TimezoneInput value={value} onChange={onChange} disabled={disabled}/>;
  if(field.kind==="enum"){
    const options=field.options??[];
-  return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
-   {!options.includes(value)&&<option value={value} disabled={!value}>{value?nice(value)+" (current)":"Choose a value"}</option>}
-   {options.map(option=><option key={option} value={option}>{nice(option)}</option>)}
-  </select>;
+  return <Select ariaLabel={field.label} value={value} disabled={disabled} onChange={onChange} options={[...(options.includes(value)?[]:[{value,label:value?nice(value)+" (current)":"Choose a value",disabled:!value}]),...options.map(option=>({value:option,label:nice(option)}))]}/>;
  }
- if(field.kind==="bool")return <select aria-label={field.label} className="secondary" value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{!["0","1"].includes(value)&&<option value={value} disabled>Not set</option>}<option value="0">Off</option><option value="1">On</option></select>;
+ if(field.kind==="bool")return <Select ariaLabel={field.label} value={value} disabled={disabled} onChange={onChange} options={[...(["0","1"].includes(value)?[]:[{value,label:"Not set",disabled:true}]),{value:"0",label:"Off"},{value:"1",label:"On"}]}/>;
  if(field.kind==="list")return <textarea aria-label={field.label} rows={3} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
- return <input aria-label={field.label} type={field.kind==="int"?"number":"text"} inputMode={field.kind==="ipv4"?"decimal":undefined} min={field.min} max={field.max} step={field.kind==="int"?1:undefined} maxLength={1024} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}/>;
+ return <TextInput ariaLabel={field.label} type={field.kind==="int"?"number":"text"} inputMode={field.kind==="ipv4"?"decimal":undefined} min={field.min} max={field.max} step={field.kind==="int"?1:undefined} maxLength={1024} value={value} disabled={disabled} onChange={onChange}/>;
 }
 
 const pageIcons:Record<string,typeof Router>={interfaces:Network,dhcp:Router,wireless:Wifi,system:SlidersHorizontal,firewall:Flame,software:Package,advanced:Wrench};
@@ -57,7 +54,7 @@ const nice=(v:string)=>friendly[v]??v;
 const batchStatusTone:Record<ConfigChangeBatchRecord["status"],string>={previewed:"unknown",applying:"degraded",applied:"online",rolled_back:"degraded",failed:"offline",expired:"unknown"};
 const batchStatusText:Record<ConfigChangeBatchRecord["status"],string>={previewed:"PREVIEWED",applying:"APPLYING",applied:"APPLIED",rolled_back:"ROLLED BACK",failed:"FAILED",expired:"EXPIRED"};
 
-export default function DeviceSettings({devices,role}:{devices:Device[];role:string}){
+export default function DeviceSettings({devices,role,simple=false}:{devices:Device[];role:string;simple?:boolean}){
  const [deviceId,setDeviceId]=useState(deviceFromPath),[schema,setSchema]=useState<DeviceSettingsSchema|null>(null),[settings,setSettings]=useState<DeviceSettings|null>(null);
  const [pageKey,setPageKey]=useState(()=>pageFromQuery()||"interfaces"),[loadingSchema,setLoadingSchema]=useState(true),[loadingSettings,setLoadingSettings]=useState(false),[error,setError]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ConfigChangeBatchRecord|null>(null),[history,setHistory]=useState<ConfigChangeBatchRecord[]>([]);
@@ -105,8 +102,10 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
 
  const rawPages=schema?.pages??[];
  const groupOrder=[...new Set(rawPages.map(p=>p.group))];
- const pages=[...rawPages].sort((x,y)=>groupOrder.indexOf(x.group)-groupOrder.indexOf(y.group));
- const current=pages.find(p=>p.key===pageKey)??pages[0];
+ const allPages=[...rawPages].sort((x,y)=>groupOrder.indexOf(x.group)-groupOrder.indexOf(y.group));
+ // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
+ const pages=simple?allPages.filter(p=>p.key!=="advanced"):allPages;
+ const current=allPages.find(p=>p.key===pageKey)??pages[0];
  const selectedDevice=devices.find(d=>d.id===deviceId);
  const packageNames=current?.key==="advanced"?Object.keys(settings?.packages??{}):current?.packages??[];
  const pageFields=current?.key==="wireless"?(settings?.fields??[]):current?.key==="interfaces"?(settings?.interface_fields??[]):current?.key==="dhcp"?(settings?.dhcp_fields??[]):(current?.fields??[]);
@@ -199,9 +198,9 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
  }
 
  return <div className="device-settings">
-  <div className="settings-toolbar"><div><h2>Device settings</h2><p>Change this device's settings here. You see a preview first, and anything that goes wrong is undone automatically within a minute.</p></div><div className="tools">{!deviceId&&<label>Device<select aria-label="Settings device" className="secondary" value={deviceId} onChange={e=>selectDevice(e.target.value)}><option value="">Select an enrolled device</option>{enrolled.map(d=><option key={d.id} value={d.id}>{d.name} · {d.address}</option>)}</select></label>}<span className="read-only-tag"><ShieldCheck size={14}/> {role==="admin"?"Changes are protected by automatic undo":"View only"}</span><RefreshButton onRefresh={()=>{setMessage(null);return refreshSettings()}} label="Reload" disabled={!deviceId||loadingSettings||busy} /></div></div>
+  <div className="settings-toolbar"><div><h2>Device settings</h2><p>Change this device's settings here. You see a preview first, and anything that goes wrong is undone automatically within a minute.</p></div><div className="ui-controls-row">{!deviceId&&<Select label="Device" value={deviceId} onChange={selectDevice} options={[{value:"",label:"Select an enrolled device"},...enrolled.map(d=>({value:d.id,label:d.name+" · "+d.address}))]}/>}<span className="read-only-tag"><ShieldCheck size={14}/> {role==="admin"?"Changes are protected by automatic undo":"View only"}</span><RefreshButton onRefresh={()=>{setMessage(null);return refreshSettings()}} label="Reload" disabled={!deviceId||loadingSettings||busy} /></div></div>
  {!enrolled.length&&<div className="notice">Enroll a device before viewing its settings.</div>}
-  {error&&<div className="error">{error}<button className="secondary" onClick={()=>selectDevice(deviceId)}>Retry</button></div>}
+  {error&&<div className="error">{error}<Button size="sm" variant="secondary" onClick={()=>selectDevice(deviceId)}>Retry</Button></div>}
    {deviceId&&!error&&loadingSettings&&<div className="health-loading"><RefreshCw size={16}/> Reading device settings…</div>}
    {!loadingSchema&&!schema&&<div className="notice">The settings schema is unavailable.</div>}
   {schema&&<div className="settings-layout">
@@ -211,21 +210,21 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
    <section className="settings-content" aria-label={current?.label??"Settings"}>
      <div className="settings-content-head"><div><h2>{current?.label}</h2><p>{current?.key==="software"?"Software and package management are available on the Firmware page.":current?.key==="advanced"?"The full device configuration, for experts. This is view-only; nothing here can be changed.":"Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}</p></div>{settings&&<small>Last read {new Date(settings.captured_at).toLocaleString()}</small>}</div>
     {!deviceId?<div className="settings-empty"><Router size={24}/><b>Pick a device</b><p>Choose a device above to see its settings.</p></div>:null}
-    {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Installed software and updates are managed on the Firmware page.</p><button className="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</button></div>}
+    {deviceId&&settings&&current?.key==="software"&&<div className="settings-empty"><p>Installed software and updates are managed on the Firmware page.</p><Button size="sm" variant="secondary" onClick={()=>navigate("/firmware")}>Go to Firmware</Button></div>}
     {deviceId&&settings&&current?.key!=="software"&&<>
      {pageFields.length>0&&<div className="settings-fields">{pageFields.map((f,i)=>{
       const currentValue=rawFieldValue(settings,f),editable=role==="admin"&&f.editable&&currentValue!==null;
       const locked=f.unlock_required&&currentValue!==""&&!unlockedFields[f.key];
-      return <Fragment key={f.key}>{f.group&&f.group!==pageFields[i-1]?.group&&<div className="settings-field-group"><b>{f.group}</b></div>}<div className="settings-field"><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<label className="settings-field-unlock"><input type="checkbox" checked={Boolean(unlockedFields[f.key])} onChange={e=>{setUnlockedFields(s=>({...s,[f.key]:e.target.checked}));setPreview(null);setMessage(null);setAckDisruption(false)}}/> Unlock this existing {f.label} to edit it</label>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div></Fragment>;
+      return <Fragment key={f.key}>{f.group&&f.group!==pageFields[i-1]?.group&&<div className="settings-field-group"><b>{f.group}</b></div>}<div className="settings-field"><div><b>{f.label}</b><small>{f.help}</small></div>{editable?<div className="settings-editor-control"><small>Current: <output>{fieldValue(settings,f)}</output></small>{f.unlock_required&&currentValue!==""&&<Checkbox checked={Boolean(unlockedFields[f.key])} onChange={checked=>{setUnlockedFields(s=>({...s,[f.key]:checked}));setPreview(null);setMessage(null);setAckDisruption(false)}} label={"Unlock this existing "+f.label+" to edit it"}/>}<SettingInput field={f} value={drafts[f.key]??currentValue} disabled={busy||locked} onChange={value=>{setDrafts(d=>({...d,[f.key]:value}));setPreview(null);setMessage(null);setAckDisruption(false)}}/></div>:<output className={f.secret?"secret-value":""}>{fieldValue(settings,f)}</output>}</div></Fragment>;
      })}</div>}
      {role==="admin"&&pageEditableFields.length>0&&<form className="settings-batch-editor" onSubmit={doPreview}>
       <div><b>Ready to save?</b><p>Only the boxes you changed are sent. You will see a preview before anything happens. Changing this device's own address also needs you to type its name.</p></div>
-      {hasDisruptiveChange&&<label className="settings-risk-ack"><input type="checkbox" checked={ackDisruption} onChange={e=>setAckDisruption(e.target.checked)}/> I understand these changes can disconnect wireless clients or interrupt network access while the device applies them.</label>}
+      {hasDisruptiveChange&&<Checkbox checked={ackDisruption} onChange={setAckDisruption} label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."/>}
       {(hasAddressChange||addressChange)&&<label className="settings-risk-ack">Type <code>{selectedDevice?.name||"the device name"}</code> to confirm the network address change<input aria-label="Type the device name" autoComplete="off" value={typedName} onChange={e=>setTypedName(e.target.value)}/></label>}
-      <button className="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Review {changedFields.length||""} change{changedFields.length===1?"":"s"}</button>
+      <Button variant="secondary" type="submit" disabled={busy||!changedFields.length||(hasDisruptiveChange&&!ackDisruption)||(hasAddressChange&&typedName!==(selectedDevice?.name??""))}><Eye size={15}/> Review {changedFields.length||""} change{changedFields.length===1?"":"s"}</Button>
      </form>}
      {message&&<div className={message.tone}>{message.text}</div>}
-     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><button className="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</button></div>}
+     {preview&&<div className="change-preview settings-batch-preview"><div><b>{preview.undo_of?"Undo preview":"Settings preview"} · {preview.changes.length} change{preview.changes.length===1?"":"s"}</b><div className="settings-batch-diff">{preview.changes.map(c=><div key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</div><small className="field-help">Expires {new Date(preview.expires_at).toLocaleTimeString()}. Applying arms a 60-second OpenWrt rollback and verifies over a fresh connection.</small>{managementChange&&<div className="notice">This moves the device. OpenManage reconnects at the new address before confirming; if it cannot, the rollback timer restores the old address. This batch cannot be undone from history.</div>}</div><Button variant="primary" type="button" disabled={busy||(addressChange&&typedName!==(selectedDevice?.name??""))} onClick={()=>void applyPreview()}><ShieldCheck size={15}/> {busy?"Applying…":"Apply with rollback"}</Button></div>}
      {packageNames.length>0&&<details className="settings-more settings-tech"><summary><Wrench size={16}/> <span><b>Technical details</b><small>The raw configuration behind this page (view only)</small></span></summary>{packageNames.map(name=>{
       const pkg=settings.packages[name];if(!pkg)return null;
       return <div className="table-card settings-package" key={name}><div className="table-meta"><span>{name} configuration</span><code title="Keyed HMAC token for stale-view detection; it does not reveal package values">{pkg.version.slice(0,12)}…</code></div>
@@ -236,7 +235,7 @@ export default function DeviceSettings({devices,role}:{devices:Device[];role:str
      })}</details>}
      {packageNames.length===0&&current?.key==="advanced"&&<div className="settings-empty"><p>This device returned no UCI configuration to display.</p></div>}
      {packageNames.length===0&&current?.key!=="advanced"&&<div className="settings-empty"><p>No configuration packages are assigned to this section yet.</p></div>}
-     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span><History size={15}/> Recent changes</span><span>Newest first</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><button className="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
+     {role==="admin"&&history.length>0&&<div className="table-card settings-batch-history"><div className="table-meta"><span><History size={15}/> Recent changes</span><span>Newest first</span></div><div className="table-scroll"><table><thead><tr><th>CHANGES</th><th>RESULT</th><th>WHEN</th></tr></thead><tbody>{history.slice(0,10).map(change=><tr key={change.id}><td>{change.changes.map(c=><div className="settings-history-item" key={c.setting}><b>{c.label}</b><span className="config-value">{nice(c.old_value||"(not set)")}</span> → <span className="config-value">{nice(c.new_value||"(empty)")}</span></div>)}</td><td><span className={"status "+batchStatusTone[change.status]}><i/>{batchStatusText[change.status]}</span>{change.undo_of&&<small>Undo of #{change.undo_of}</small>}{change.detail&&<small>{change.detail}</small>}{change.can_undo&&<div className="tools"><Button size="sm" variant="secondary" type="button" disabled={busy} onClick={()=>void undoBatch(change.id)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</Button></div>}</td><td className="last-seen">{new Date(change.finished_at??change.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></div>}
     </>}
    </section>
   </div>}

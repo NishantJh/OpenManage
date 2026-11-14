@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AutoChannelPreview, AutoChannelRadio, AutoChannelStatus } from "../types";
+import { Button, Checkbox, Field, TextInput } from "./ui";
 
 const bandLabel:Record<string,string>={"5g":"5 GHz","6g":"6 GHz"};
 const actionText:Record<string,string>={keep:"Staying put",waiting:"Waiting to confirm",cooldown:"Resting after a change",deferred:"Waiting for devices to leave",change:"Will change",skip:"Left alone"};
@@ -55,19 +56,19 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
   <div className="warning"><AlertTriangle size={14}/> {DROP_WARNING}</div>
   {st.paused&&on&&<div className="notice"><Info size={14}/> {st.paused}</div>}
   <div className="roaming-network">
-   <label className="check"><input type="checkbox" checked={dfs} onChange={e=>setDfs(e.target.checked)} disabled={busy}/> Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)</label>
-   <label className="check"><input type="checkbox" checked={quiet} onChange={e=>setQuiet(e.target.checked)} disabled={busy}/> Do not scan or change channels between
-    <input aria-label="Quiet hours start" type="time" value={qs} onChange={e=>setQs(e.target.value)} disabled={busy||!quiet}/> and <input aria-label="Quiet hours end" type="time" value={qe} onChange={e=>setQe(e.target.value)} disabled={busy||!quiet}/> (server time)</label>
+   <Checkbox checked={dfs} onChange={setDfs} disabled={busy} label="Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"/>
+   <Checkbox checked={quiet} onChange={setQuiet} disabled={busy} label="Do not scan or change channels during quiet hours"/>
+    {quiet&&<div className="ui-controls-row"><Field label="Quiet hours start"><TextInput type="time" ariaLabel="Quiet hours start" value={qs} onChange={setQs} disabled={busy}/></Field><Field label="Quiet hours end"><TextInput type="time" ariaLabel="Quiet hours end" value={qe} onChange={setQe} disabled={busy}/></Field><small>Server time</small></div>}
    <div className="tools">
-    {!on&&!confirming&&<button className="primary" onClick={()=>{setConfirming(true);setAck(false)}} disabled={busy}>Turn on auto channel…</button>}
-    {on&&<><button className="secondary" onClick={()=>void save(true,false)} disabled={busy}>Save options</button><button className="secondary" onClick={()=>void save(false,false)} disabled={busy}>Turn off</button><button className="secondary" onClick={()=>void check()} disabled={busy||checking}>{checking?"Scanning…":"Check now (changes nothing)"}</button></>}
+    {!on&&!confirming&&<Button variant="primary" onClick={()=>{setConfirming(true);setAck(false)}} disabled={busy}>Turn on auto channel…</Button>}
+    {on&&<><Button variant="secondary" onClick={()=>void save(true,false)} disabled={busy}>Save options</Button><Button variant="secondary" onClick={()=>void save(false,false)} disabled={busy}>Turn off</Button><Button variant="secondary" onClick={()=>void check()} disabled={busy||checking}>{checking?"Scanning…":"Check now (changes nothing)"}</Button></>}
    </div>
    {on&&<small>On. Last check {st.settings.last_run_at?new Date(st.settings.last_run_at).toLocaleString():"not yet"}. Turning it off keeps the channels as they are; you can undo any change below.</small>}
   </div>
   {confirming&&!on&&<div className="roaming-network" role="alertdialog" aria-label="Confirm auto channel">
    <div className="warning"><AlertTriangle size={14}/> <b>Devices will briefly disconnect.</b> {DROP_WARNING} Checking also makes each radio look away from its channel for a moment.</div>
-   <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand devices will briefly disconnect.</label>
-   <div className="tools"><button className="primary" onClick={()=>void save(true,ack)} disabled={!ack||busy}>Turn on auto channel</button><button className="secondary" onClick={()=>setConfirming(false)} disabled={busy}>Cancel</button></div>
+   <Checkbox checked={ack} onChange={setAck} label="I understand devices will briefly disconnect."/>
+   <div className="tools"><Button variant="primary" onClick={()=>void save(true,ack)} disabled={!ack||busy}>Turn on auto channel</Button><Button variant="secondary" onClick={()=>setConfirming(false)} disabled={busy}>Cancel</Button></div>
   </div>}
   {preview&&<div className="roaming-network"><b>Check result (nothing was changed)</b>
    {preview.note&&<div className="notice"><Info size={14}/> {preview.note}</div>}

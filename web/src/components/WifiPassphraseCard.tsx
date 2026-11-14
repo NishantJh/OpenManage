@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingReport, WifiSecretChange } from "../types";
-import { Button, Card, useAutoClear } from "./ui";
+import { Button, Card, Checkbox, Field, Select, TextInput, useAutoClear } from "./ui";
 
 type Option={key:string;label:string;deviceID:string;section:string;ssid:string;band:string};
 
@@ -48,15 +48,14 @@ export default function WifiPassphraseCard({onChanged}:{onChanged?:()=>void}){
   {error&&<div className="error">{error}</div>}
   {notice&&<div className="notice">{notice}</div>}
   {options.length===0?<p className="muted">No access-point network is known yet. Capture a snapshot first.</p>:<>
-   <div className="tools" style={{flexWrap:"wrap"}}>
-    <select aria-label="Wi-Fi network and device" className="secondary" value={selected} onChange={e=>{setSelected(e.target.value);setPreview(null);setGenerated("");setNotice("")}} disabled={busy}>{options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}</select>
-    <input aria-label="New passphrase" placeholder="New passphrase, or leave blank to generate" value={passphrase} maxLength={63} onChange={e=>setPassphrase(e.target.value)} disabled={busy}/>
+   <div className="ui-controls-row">
+    <Select label="Network" value={selected} onChange={v=>{setSelected(v);setPreview(null);setGenerated("");setNotice("")}} disabled={busy} options={options.map(o=>({value:o.key,label:o.label}))}/>
+    <Field label="New passphrase" help="8 to 63 printable characters. Leave it blank to generate a strong passphrase shown once."><TextInput placeholder="Leave blank to generate" value={passphrase} maxLength={63} onChange={setPassphrase} disabled={busy}/></Field>
     <Button onClick={()=>void doPreview()} busy={busy} disabled={!option}>Preview change</Button>
    </div>
-   <small>8 to 63 printable characters. Leave it blank to generate a strong passphrase shown once.</small>
-   {generated&&<div className="wifi-secret-once"><b>Copy this passphrase now. It is not shown again.</b><code>{generated}</code><button className="secondary" onClick={()=>void navigator.clipboard?.writeText(generated)}>Copy</button></div>}
+   {generated&&<div className="wifi-secret-once"><b>Copy this passphrase now. It is not shown again.</b><code>{generated}</code><Button size="sm" variant="secondary" onClick={()=>void navigator.clipboard?.writeText(generated)}>Copy</Button></div>}
    {preview&&<div className="notice"><div><b>{preview.ssid}</b> · {preview.section} · {preview.status}</div>
-    <label className="check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I understand this network's clients disconnect and must use the new passphrase.</label>
+    <Checkbox checked={ack} onChange={setAck} label="I understand this network's clients disconnect and must use the new passphrase."/>
     <div className="tools"><Button variant="primary" onClick={()=>void doApply()} busy={busy} disabled={!ack||preview.status!=="previewed"}>Apply passphrase</Button></div>
    </div>}
    {latest&&<div className="muted">Last change: {latest.ssid} · {latest.status}{latest.detail?": "+latest.detail:""}</div>}

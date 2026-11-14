@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
 import type { FirmwarePlan, FirmwareUpgrade, Role } from "../types";
+import { Button, Checkbox, TextInput } from "./ui";
 
 const open=(s:string)=>s==="preparing"||s==="ready"||s==="flashing"||s==="verifying";
 const mib=(b:number)=>(b/1024/1024).toFixed(1)+" MiB";
@@ -45,9 +46,9 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,device
     <p className="warning"><AlertTriangle size={16}/> All Wi-Fi clients lose their connection and the network is down for several minutes while the device restarts.{deviceRole==="router"?" This is the main router, so internet and Wi-Fi for the whole home stop until it comes back.":""}</p>
     <p>A backup was taken and is kept until you acknowledge the result.{job.expires_at&&" The staged image expires at "+new Date(job.expires_at).toLocaleTimeString()+"."}</p>
     {job.plan&&job.plan.packages.length>0&&<details className="plan-details"><summary>Final package list ({job.plan.packages.length})</summary><p><code>{job.plan.packages.join(" ")}</code></p></details>}
-    {jobWarnings.length>0&&<div className="warning plan-warnings">{jobWarnings.map(w=><label key={w} className="check-row"><input type="checkbox" checked={seen.includes(w)} onChange={e=>setSeen(s=>e.target.checked?[...s,w]:s.filter(x=>x!==w))}/> {w}</label>)}</div>}
-    {canFlash?<div className="snapshot-controls"><input aria-label="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={e=>setTyped(e.target.value)}/><button className="primary danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void askAdminPassword("Updating "+deviceName+" restarts it.").then(pw=>{if(pw)return call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen,admin_password:pw},"Could not start the update")})}><Rocket size={15}/> Update {deviceName}</button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
-    {role==="admin"&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel update</button></div>}
+    {jobWarnings.length>0&&<div className="warning plan-warnings">{jobWarnings.map(w=><Checkbox key={w} checked={seen.includes(w)} onChange={checked=>setSeen(s=>checked?[...s,w]:s.filter(x=>x!==w))} label={w}/>)}</div>}
+    {canFlash?<div className="snapshot-controls"><TextInput ariaLabel="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={setTyped}/><Button variant="danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void askAdminPassword("Updating "+deviceName+" restarts it.").then(pw=>{if(pw)return call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen,admin_password:pw},"Could not start the update")})}><Rocket size={15}/> Update {deviceName}</Button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
+    {role==="admin"&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel update</Button></div>}
    </>}
    {job.status==="stopped"&&<p>{job.detail||"Stopped."} Nothing was installed.</p>}
    {(job.status==="done"||job.status==="done_with_warnings"||job.status==="needs_attention")&&<>

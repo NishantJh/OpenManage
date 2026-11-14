@@ -1,4 +1,4 @@
-import { timeAgo, useConfirm } from "./ui";
+import { Button, Checkbox, Field, Select, TextInput, timeAgo, useConfirm } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
@@ -33,24 +33,24 @@ export default function IpamPlanPanel({plan,routers,addresses,isAdmin,onDraft,on
  return <div className="ipam-plan">
   <div className="section-head" style={{marginTop:24}}><div><h2>Address plan</h2><p>Name a range for each kind of device, then tag devices in the address list. OpenManage proposes an address in the range. Nothing changes until you review and apply each one.</p></div></div>
   {error&&<div className="error">{error}</div>}
-  <div className="table-card table-scroll"><table><thead><tr><th>ROLE</th><th>ROUTER</th><th>RANGE</th><th>TAGGED NOW</th>{isAdmin&&<th></th>}</tr></thead><tbody>
-   {roles.map(r=><tr key={r.device_id+r.name}><td>{r.name}</td><td>{r.device_name}</td><td><code>{r.start} – {r.end}</code></td><td>{r.clients}</td>{isAdmin&&<td><button className="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove role?",body:"Remove "+r.name+" on "+r.device_name+" ("+r.start+" – "+r.end+")? The range is deleted; tagged devices keep their tags.",confirmLabel:"Remove role",danger:true}))void remove(r.device_id,r.name)}}>Remove role</button></td>}</tr>)}
+  <div className="table-card table-scroll"><table><thead><tr><th>ROLE</th><th>ROUTER</th><th>RANGE</th><th>TAGGED NOW</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
+   {roles.map(r=><tr key={r.device_id+r.name}><td>{r.name}</td><td>{r.device_name}</td><td><code>{r.start} – {r.end}</code></td><td>{r.clients}</td>{isAdmin&&<td><Button size="sm" variant="secondary" disabled={busy} onClick={async()=>{if(await confirm({title:"Remove role?",body:"Remove "+r.name+" on "+r.device_name+" ("+r.start+" – "+r.end+")? The range is deleted; tagged devices keep their tags.",confirmLabel:"Remove role",danger:true}))void remove(r.device_id,r.name)}}>Remove role</Button></td>}</tr>)}
    {roles.length===0&&<tr><td colSpan={isAdmin?5:4} className="muted">No roles yet.</td></tr>}
   </tbody></table></div>
-  {isAdmin&&routers.length>0&&<div className="ipam-free" style={{marginTop:8}}>
-   {routers.length>1&&<select aria-label="Router" value={device} onChange={e=>setDev(e.target.value)}>{routers.map(r=><option key={r.device_id} value={r.device_id}>{r.name}</option>)}</select>}
-   <input aria-label="Role name" placeholder="Role (servers)" maxLength={24} value={name} onChange={e=>setName(e.target.value)}/>
-   <input aria-label="Range start" placeholder="Start (192.168.1.21)" value={start} onChange={e=>setStart(e.target.value)}/>
-   <input aria-label="Range end" placeholder="End (192.168.1.50)" value={end} onChange={e=>setEnd(e.target.value)}/>
-   <button className="secondary" disabled={busy||!name.trim()||!start.trim()||!end.trim()} onClick={()=>void save()}>Save role</button>
+  {isAdmin&&routers.length>0&&<div className="ui-controls-row">
+   {routers.length>1&&<Select label="Router" value={device} onChange={setDev} options={routers.map(r=>({value:r.device_id,label:r.name}))}/>}
+   <Field label="Role name"><TextInput placeholder="Role (servers)" maxLength={24} value={name} onChange={setName}/></Field>
+   <Field label="Range start"><TextInput placeholder="Start (192.168.1.21)" value={start} onChange={setStart}/></Field>
+   <Field label="Range end"><TextInput placeholder="End (192.168.1.50)" value={end} onChange={setEnd}/></Field>
+   <Button variant="secondary" disabled={busy||!name.trim()||!start.trim()||!end.trim()} onClick={()=>void save()}>Save role</Button>
   </div>}
   <p className="field-help">A range must sit outside the DHCP pool and may not overlap another role.</p>
   {proposals.length>0&&<><div className="section-head" style={{marginTop:16}}><div><h3>Proposed reservations</h3><p>For tagged devices that have no reservation. A device already inside its range keeps its address.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ROLE</th><th>NOW</th><th>PROPOSED</th>{isAdmin&&<th></th>}</tr></thead><tbody>
+   <div className="table-card table-scroll"><table><thead><tr><th>DEVICE</th><th>ROLE</th><th>NOW</th><th>PROPOSED</th>{isAdmin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>
     {proposals.map(p=><tr key={p.device_id+p.current_ip}>
      <td>{hostname(p.current_ip)||<span className="muted">no name</span>} <code>{p.mac_hint}</code></td><td>{p.role}</td><td><code>{p.current_ip}</code></td>
      <td>{p.ip?<><code>{p.ip}</code>{p.moves&&<span className="ipam-source" title="The device would get a new address when it renews. You are asked to confirm.">Moves device</span>}</>:<span className="muted">{p.reason}</span>}</td>
-     {isAdmin&&<td>{p.ip&&<button className="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</button>}</td>}</tr>)}
+     {isAdmin&&<td>{p.ip&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"add",deviceId:p.device_id,fromIP:p.current_ip,ip:p.ip,name:hostname(p.current_ip),macs:""})}>Review reservation</Button>}</td>}</tr>)}
    </tbody></table></div></>}
  {dialog}
  </div>;
@@ -69,16 +69,13 @@ function AutoRuleCard({rule,destinations,dailyCap,onSaved}:{rule:IpamPlanAutoRul
  }
  return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
   <div className="section-head" style={{marginBottom:8}}><div><h3 style={{margin:0}}>{rule.name}</h3><p>{rule.enabled?"Automatic reservations are ON":"Automatic reservations are off"}</p></div></div>
-  <label className="settings-risk-ack" style={{display:"block",marginBottom:10}}><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/> Reserve a tagged device's current address automatically on this router</label>
+  <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Reserve a tagged device's current address automatically on this router"/>
   <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
    Off by default. Only a tagged device already using an address inside its role range is reserved, so no connected device is moved. A device outside its range still waits for Review. Each change uses the normal 60 second rollback, is logged, and can be undone in the reservation history. At most one change per router per check and {dailyCap} per day, shared with the automatic conflict rule.
   </div>
-  <div className="ipam-free">
-   <select aria-label="Notify through" value={dest} disabled={busy} onChange={e=>setDest(e.target.value)}>
-    <option value="">Notify in this page only</option>
-    {destinations.filter(d=>!d.disabled).map(d=><option key={d.id} value={d.id}>Also send to {d.label} ({d.kind})</option>)}
-   </select>
-   <button className="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save setting"}</button>
+  <div className="ui-controls-row">
+   <Select label="Notify through" value={dest} onChange={setDest} disabled={busy} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
+   <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save setting"}</Button>
   </div>
   {error&&<div className="error">{error}</div>}
   {saved&&<div className="notice">Saved.</div>}
@@ -110,9 +107,10 @@ export function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:Ipam
   {data&&data.rules.map(r=><AutoRuleCard key={r.device_id} rule={r} destinations={dests} dailyCap={data.daily_cap} onSaved={changed}/>)}
   {data&&data.changes.length>0&&<>
    <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th></th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<button className="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</button>} {(c.status==="failed"||c.status==="rolled_back")&&<button className="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</button>}</td></tr>)}
+   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</Button>} {(c.status==="failed"||c.status==="rolled_back")&&<Button size="sm" variant="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</Button>}</td></tr>)}
    </tbody></table></div></>}
  {dialog}
  </div>;
 }
+

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedEntry, WifiSharedNetwork } from "../types";
-import { Card } from "./ui";
+import { Button, Card, Field, Select, TextInput } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 const optionLabel:Record<string,string>={ieee80211w:"802.11w",country:"Country code",htmode:"Channel width",roaming:"Roaming helpers"};
@@ -40,15 +40,15 @@ export default function WifiFleetSettings({devices,onChanged}:{devices:Device[];
  return <Card icon={<Wifi size={16}/>} tone="violet" title="Wi-Fi shared settings" subtitle="802.11w, country code, channel width or roaming helpers for one network and band, mapped to each device's own radio sections.">
   {error&&<div className="error">{error}</div>}
   {networks.length===0?<p className="muted">No Wi-Fi network is known from the saved snapshots yet. Capture a device snapshot first.</p>:<>
-   <div className="tools" style={{flexWrap:"wrap"}}>
-    <select aria-label="Wi-Fi network" className="secondary" value={key} onChange={e=>setKey(e.target.value)} disabled={busy}>{networks.map(n=><option key={n.key} value={n.key}>{n.ssid} ({bandLabel[n.band]??n.band})</option>)}</select>
-    <select aria-label="Wi-Fi setting" className="secondary" value={option} onChange={e=>changeOption(e.target.value)} disabled={busy}><option value="ieee80211w">802.11w</option><option value="country">Country code</option><option value="htmode">Channel width</option><option value="roaming">Roaming helpers</option></select>
-    <select aria-label="Applies to" className="secondary" value={scope} onChange={e=>setScope(e.target.value)} disabled={busy}><option value="all">All devices</option><option value="router">Router only</option><option value="ap">Access points only</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name} only</option>)}</select>
-    {option==="ieee80211w"?<select aria-label="802.11w" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}><option value="0">Off</option><option value="1">Optional</option><option value="2">Required</option></select>
-     :option==="country"?<input aria-label="Country code" maxLength={2} value={value} onChange={e=>setValue(e.target.value.toUpperCase())} disabled={busy} style={{width:80}}/>
-     :option==="roaming"?<select aria-label="Roaming helpers" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}><option value="1">On</option><option value="0">Off</option></select>
-     :<select aria-label="Channel width" className="secondary" value={value} onChange={e=>setValue(e.target.value)} disabled={busy}>{widths.map(w=><option key={w} value={w}>{w}</option>)}</select>}
-    <button className="secondary" onClick={()=>void save()} disabled={busy||!network}>Save Wi-Fi setting</button>
+   <div className="ui-controls-row">
+    <Select label="Network" value={key} onChange={setKey} disabled={busy} options={networks.map(n=>({value:n.key,label:n.ssid+" ("+(bandLabel[n.band]??n.band)+")"}))}/>
+    <Select label="Setting" value={option} onChange={changeOption} disabled={busy} options={[{value:"ieee80211w",label:"802.11w"},{value:"country",label:"Country code"},{value:"htmode",label:"Channel width"},{value:"roaming",label:"Roaming helpers"}]}/>
+    <Select label="Applies to" value={scope} onChange={setScope} disabled={busy} options={[{value:"all",label:"All devices"},{value:"router",label:"Router only"},{value:"ap",label:"Access points only"},...devices.map(d=>({value:d.id,label:d.name+" only"}))]}/>
+    {option==="ieee80211w"?<Select label="802.11w" value={value} onChange={setValue} disabled={busy} options={[{value:"0",label:"Off"},{value:"1",label:"Optional"},{value:"2",label:"Required"}]}/>
+     :option==="country"?<Field label="Country code"><TextInput maxLength={2} value={value} onChange={v=>setValue(v.toUpperCase())} disabled={busy}/></Field>
+     :option==="roaming"?<Select label="Roaming helpers" value={value} onChange={setValue} disabled={busy} options={[{value:"1",label:"On"},{value:"0",label:"Off"}]}/>
+     :<Select label="Channel width" value={value} onChange={setValue} disabled={busy} options={widths.map(w=>({value:w,label:w}))}/>}
+    <Button variant="primary" onClick={()=>void save()} disabled={busy||!network}>Save Wi-Fi setting</Button>
    </div>
    <small>Wi-Fi changes restart the radios and disconnect clients. Older clients may not reconnect when 802.11w is Required.</small>
    {entries.length>0&&<ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{option==="ieee80211w"?pmfLabel[e.value]??e.value:e.value}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>}

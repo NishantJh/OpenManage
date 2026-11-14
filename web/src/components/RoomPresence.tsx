@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Field, Select } from "./ui";
 import { Clock, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoomStays } from "../types";
@@ -25,7 +26,7 @@ export default function RoomPresence(){
  const picked=data?.clients.find(c=>c.id===client);
  return <div className="table-card room-presence">
   <div className="table-meta"><span>Time spent in each room, from where the floor plan places each device. Times add up across devices, so a room can exceed the range. History is kept 30 days.</span>
-   <label>Range <select aria-label="Range" value={range} onChange={e=>setRange(e.target.value)}>{RANGES.map(r=><option key={r[0]} value={r[0]}>{r[1]}</option>)}</select></label>
+   <Field label="Range"><Select ariaLabel="Range" value={range} onChange={setRange} options={RANGES.map(r=>({value:r[0],label:r[1]}))}/></Field>
    <button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
   {error&&<div className="error">{error}</div>}
   {data&&data.rooms.length===0&&!loading&&<div className="notice"><Clock size={14}/> No room history in this range yet. Turn on device tracking and draw rooms with access points on the floor plan.</div>}
