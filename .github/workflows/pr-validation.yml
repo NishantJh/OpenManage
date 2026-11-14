@@ -95,8 +95,9 @@ jobs:
       - name: Staticcheck
         if: steps.scope.outputs.docs_only != 'true'
         run: |
+          export GOBIN="$RUNNER_TEMP/gobin"
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-          "$(go env GOPATH)/bin/staticcheck" ./...
+          "$GOBIN/staticcheck" ./...
       - name: Verify dependency metadata
         if: steps.scope.outputs.docs_only != 'true'
         run: |

@@ -248,6 +248,6 @@ Make the app own the expertise for non-experts: one attention feed, one "Make my
 
 1. Feature branch and PR for every logical change; never commit to main.
 2. Small, single-purpose, reversible PRs. Migrations additive where possible, with rollback and data-loss notes.
-3. CI validates frontend build, `go test ./...`, Docker build, security checks (see docs/static-analysis.md). Report the actual run URL and result.
+3. CI validates frontend build, `go test ./...`, Docker build, security checks (see docs/static-analysis.md). Report the actual run URL and result. Failed or cancelled check: fix the cause, never just re-run (2026-11-14: shared `~/go/bin` on runners broke govulncheck install and fail-fast showed it as cancelled; tools now install to per-job GOBIN).
 4. Before handover, run every step that can be simulated in the lab.
 5. Update this file when scope, order or status changes.
