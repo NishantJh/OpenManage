@@ -42,7 +42,7 @@ Built behaviour: the request carries the expected file hash from the preview, an
 ## 3. Create and expire (E3c)
 
 - Table `guest_pass_keys(id, device_id, section, key_ciphertext, created_by, source ui|bot, chat_id, created_at, expires_at, removed_at)`. Additive migration, `CREATE TABLE IF NOT EXISTS`. Keys are AES-256-GCM sealed (same key and pattern as `chat_destinations`) so a QR can be shown again before expiry; rollback is dropping the table.
-- Generated keys: 16 characters from a 32-letter unambiguous alphabet, from `crypto/rand`. Maximum lifetime 6 h, minimum 10 min, lifetime parsed as `10m`..`6h`. At most 10 live keys per device.
+- Generated keys: 16 characters from a 32-letter unambiguous alphabet, from `crypto/rand`. Maximum lifetime 30 days, minimum 10 min, lifetime parsed as `10m`..`720h`. At most 10 live keys per device.
 - Expiry job (existing background-job pattern, once a minute): removes due keys through `psk_file.update`, marks `removed_at`. On start it also sweeps keys past `expires_at`. If a device is unreachable at expiry, the job retries and the UI shows "expiry pending". The device-side file also stores the expiry as a comment, so a reachable device can be swept by hand.
 - Guests who joined with a key may stay connected after removal until they reconnect (hostapd checks the file at association). Disconnecting them is a separate, opt-in action and is not part of E3.
 - Audit: `guest_pass.create|expire|remove` with device, section, lifetime, source and chat ID. Never the key.

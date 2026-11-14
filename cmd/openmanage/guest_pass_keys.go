@@ -29,7 +29,7 @@ import (
 const (
 	guestPassMaxKeys     = 10
 	guestPassMinLifetime = 10 * time.Minute
-	guestPassMaxLifetime = 6 * time.Hour
+	guestPassMaxLifetime = 30 * 24 * time.Hour
 	guestPassKeyLen      = 16
 	guestPassAlphabet    = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	guestPassBodyLimit   = 1024
@@ -149,7 +149,7 @@ func openGuestPassKey(id string, ciphertext []byte) (string, error) {
 func parseGuestLifetime(v string) (time.Duration, string) {
 	d, err := time.ParseDuration(strings.TrimSpace(v))
 	if err != nil || d < guestPassMinLifetime || d > guestPassMaxLifetime {
-		return 0, "lifetime must be between 10m and 6h"
+		return 0, "lifetime must be between 10m and 720h"
 	}
 	return d, ""
 }
@@ -275,7 +275,7 @@ func (a *app) listGuestPassKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"keys": out, "max_lifetime": "6h"})
+	writeJSON(w, http.StatusOK, map[string]any{"keys": out, "max_lifetime": "720h"})
 }
 
 type guestPassCreateRequest struct {

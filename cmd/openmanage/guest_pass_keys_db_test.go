@@ -95,6 +95,35 @@ config wifi-iface 'guest2g'
 		t.Fatal("key stored in clear")
 	}
 
+	// The QR for a personal pass is generated server-side and audited without the key.
+	var qrUser string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash) VALUES('qr-admin','x') RETURNING id::text`).Scan(&qrUser); err != nil {
+		t.Fatal(err)
+	}
+	qrReq := func() *http.Request {
+		req := userRequest(http.MethodGet, base+"/"+created.ID+"/qr.svg", "", "admin")
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: qrUser, Role: "admin"}))
+		req.SetPathValue("id", router)
+		req.SetPathValue("key", created.ID)
+		return req
+	}
+	qrRec := httptest.NewRecorder()
+	a.guestPassQR(qrRec, qrReq())
+	if qrRec.Code != http.StatusOK || qrRec.Header().Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("pass QR: %d %v", qrRec.Code, qrRec.Header())
+	}
+	if strings.Contains(qrRec.Body.String(), created.Key) {
+		t.Fatal("pass QR body contains the key as text")
+	}
+	var qrAction, qrDetails string
+	if err := a.db.QueryRow(ctx, `SELECT action, details::text FROM audit_events
+		WHERE resource_id=$1 AND action='guest_pass.qr_fetch'`, router).Scan(&qrAction, &qrDetails); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(qrDetails, created.Key) {
+		t.Fatal("pass QR audit contains the key")
+	}
+
 	// Expiry removes the key and marks the row.
 	if _, err := a.db.Exec(ctx, `UPDATE guest_pass_keys SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, created.ID); err != nil {
 		t.Fatal(err)

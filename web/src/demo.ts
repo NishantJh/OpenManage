@@ -132,7 +132,11 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(m&&method==="GET")return [200,[]];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
  if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
- if(/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p)&&method==="GET")return [200,{keys:[],max_lifetime:"6h"}];
+ m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass-keys$/);
+ if(m&&method==="POST")return [201,{id:"pk-demo",device_id:m[1],section:body?.section||"guest",ssid:"Home Guest",key:"DEMOKEY23456789",expires_at:new Date(Date.now()+(body?.lifetime==="720h"?30:body?.lifetime==="168h"?7:1)*86400000).toISOString(),reload:"ok"}];
+ if(/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p)&&method==="GET")return [200,{keys:[],max_lifetime:"720h"}];
+ if(/^\/api\/devices\/[^/]+\/guest-(wifi\/[^/]+|pass-keys\/[^/]+)\/send$/.test(p)&&method==="POST")return [200,{sent:true}];
+ if(/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p)&&method==="DELETE")return [204,{}];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
  if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
@@ -213,6 +217,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/wifi/roaming-profile/preview"){roamingApplied=false;return [202,{id:1,status:"previewing",ssid:body?.ssid||"HomeWiFi",entries:[],warnings:[]}]}
  if(p==="/api/wifi/roaming-profile/runs")return [200,[{id:1,kind:"apply",ssid:"HomeWiFi",status:roamingApplied?"applied":"previewed",mobility_domain:"4f57",entries:[{device_id:"d2",device_name:"Living room AP",status:roamingApplied?"applied":"ready",variant:"full",sections:[{section:"default_radio0",band:"5g",changes:[{option:"ieee80211r",before:null,after:"1"},{option:"ieee80211k",before:null,after:"1"}]}]},{device_id:"d3",device_name:"Upstairs AP",status:roamingApplied?"applied":"ready",variant:"full",sections:[{section:"default_radio0",band:"5g",changes:[{option:"ieee80211r",before:null,after:"1"}]}]}],warnings:[],detail:"",created_at:now(),started_at:null,finished_at:null,undone:false,can_undo:false}]];
  if(/^\/api\/wifi\/roaming-profile\/[0-9]+\/apply$/.test(p)){roamingApplied=true;return [200,{id:1,status:"applied",entries:[],warnings:[],detail:""}]}
+ if(p==="/api/chat-destinations"&&method==="GET")return [200,[{id:"cd1",kind:"telegram",label:"Family chat",disabled:false,accept_commands:false,bot_key_text:false,created_at:now()}]];
  if(p==="/api/firmware/rollouts"||p==="/api/firmware/hardware-qualifications"||p==="/api/package-sources"||p==="/api/chat-destinations"||p==="/api/network-users"||p==="/api/wifi/roaming-profile/runs"||p==="/api/shared-settings/runs")return [200,[]];
  if(p==="/api/shared-settings")return [200,{entries:[],keys:[{key:"system.timezone",label:"Timezone",kind:"string",help:"POSIX timezone string, e.g. UTC or EST5EDT."},{key:"system.ntp.server",label:"NTP servers",kind:"list",help:"One hostname or IP per line."}],resolutions:[{device_id:"d1",device_name:"Main router",key:"system.timezone",label:"Timezone",value:"UTC",scope_kind:"all",scope_ref:"",reason:"All devices"},{device_id:"d2",device_name:"Living room AP",key:"system.timezone",label:"Timezone",value:"UTC",scope_kind:"all",scope_ref:"",reason:"All devices"}]}];
  if(p==="/api/shared-settings/drift")return [200,{devices:[{device_id:"d2",device_name:"Living room AP",role:"access_point",status:"drifted",snapshot_at:now(),items:[{key:"system.timezone",label:"Timezone",profile:"UTC",current:"EST5EDT"}]},{device_id:"d1",device_name:"Main router",role:"router",status:"in_sync",snapshot_at:now(),items:[{key:"system.timezone",label:"Timezone",profile:"UTC",current:"UTC"}]}]}];
@@ -254,6 +259,8 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  return [200,{ok:true,demo:true,error:undefined}];
 }
 
+function demoQrSVG(){const cells=[];for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<3&&y<3)||(x>17&&y<3)||(x<3&&y>17)||(x*7+y*13+x*y)%3===0)cells.push(`<rect x="${x+1}" y="${y+1}" width="1" height="1"/>`)}return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 23 23" width="256" height="256" shape-rendering="crispEdges"><rect width="23" height="23" fill="#fff"/><g fill="#111">${cells.join("")}</g></svg>`}
+
 export function installDemo(){
  const real=window.fetch.bind(window);
  window.fetch=async(input:RequestInfo|URL,init?:RequestInit)=>{
@@ -261,6 +268,7 @@ export function installDemo(){
   if(!url.startsWith("/api/"))return real(input,init);
   const method=(init?.method||"GET").toUpperCase();
   let body:any;try{body=typeof init?.body==="string"?JSON.parse(init.body):undefined}catch{/* not JSON */}
+  if(url.includes("qr.svg")){await new Promise(r=>setTimeout(r,80));return new Response(demoQrSVG(),{status:200,headers:{"Content-Type":"image/svg+xml"}})}
   const res=route(url,method,body)??[404,{error:"Not available in the demo"}];
   await new Promise(r=>setTimeout(r,60));
   return new Response(JSON.stringify(res[1]),{status:res[0],headers:{"Content-Type":"application/json"}});

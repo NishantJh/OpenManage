@@ -216,6 +216,34 @@ func sendToChat(ctx context.Context, client *http.Client, kind string, s chatSec
 	return errChatSendInvalid
 }
 
+// chatSecretForSend loads one destination and opens its sealed credentials. The caller maps
+// the returned status and message, so the shared and personal-pass send paths behave the same.
+func (a *app) chatSecretForSend(ctx context.Context, destinationID string) (kind, label string, secret chatSecret, status int, msg string) {
+	var disabled bool
+	var ciphertext []byte
+	err := a.db.QueryRow(ctx, `SELECT kind, label, disabled, secret_ciphertext FROM chat_destinations WHERE id=$1`, destinationID).
+		Scan(&kind, &label, &disabled, &ciphertext)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return "", "", chatSecret{}, http.StatusNotFound, "chat destination not found"
+	case err != nil:
+		return "", "", chatSecret{}, http.StatusInternalServerError, "could not load the chat destination"
+	case disabled:
+		return "", "", chatSecret{}, http.StatusConflict, "this chat destination is turned off"
+	}
+	secret, err = openChatSecret(destinationID, ciphertext)
+	if err != nil {
+		if errors.Is(err, errEncryptionKeyMissing) || errors.Is(err, errEncryptionKeyInvalid) {
+			return "", "", chatSecret{}, http.StatusServiceUnavailable, "server encryption key is not configured"
+		}
+		return "", "", chatSecret{}, http.StatusInternalServerError, "the stored chat destination could not be decrypted; verify the configured encryption key"
+	}
+	if (kind == chatKindNtfy || kind == chatKindGotify) && strings.HasPrefix(strings.ToLower(secret.WebhookURL), "http://") {
+		return "", "", chatSecret{}, http.StatusUnprocessableEntity, "this destination is not encrypted (http://); a Wi-Fi key is only sent over https"
+	}
+	return kind, label, secret, 0, ""
+}
+
 type guestSendRequest struct {
 	DestinationID     string `json:"destination_id"`
 	ConfirmLeaves     *bool  `json:"confirm_passphrase_leaves_network"`
@@ -287,35 +315,9 @@ func (a *app) sendGuestWifiQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var kind, label string
-	var disabled bool
-	var ciphertext []byte
-	err = a.db.QueryRow(r.Context(), `SELECT kind, label, disabled, secret_ciphertext FROM chat_destinations WHERE id=$1`, in.DestinationID).
-		Scan(&kind, &label, &disabled, &ciphertext)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "chat destination not found")
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the chat destination")
-		return
-	}
-	if disabled {
-		writeError(w, http.StatusConflict, "this chat destination is turned off")
-		return
-	}
-	secret, err := openChatSecret(in.DestinationID, ciphertext)
-	if err != nil {
-		if errors.Is(err, errEncryptionKeyMissing) || errors.Is(err, errEncryptionKeyInvalid) {
-			writeChatKeyError(w, err)
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "the stored chat destination could not be decrypted; verify the configured encryption key")
-		return
-	}
-
-	if (kind == chatKindNtfy || kind == chatKindGotify) && strings.HasPrefix(strings.ToLower(secret.WebhookURL), "http://") {
-		writeError(w, http.StatusUnprocessableEntity, "this destination is not encrypted (http://); a Wi-Fi key is only sent over https")
+	kind, label, secret, status, msg := a.chatSecretForSend(r.Context(), in.DestinationID)
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
 	includeText := in.IncludePassphrase && ap.wifiType == "WPA"
