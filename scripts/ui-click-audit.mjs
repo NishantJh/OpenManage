@@ -21,7 +21,6 @@ const states = [
   { path: "/devices", name: "Devices" },
   { path: "/usage", name: "Usage" },
   { path: "/floor-plan", name: "Map" },
-  { path: "/floor-plan", name: "Map / edit", tab: "Edit rooms and access points" },
   { path: "/floor-plan", name: "Map / calibration", tab: "Room calibration" },
   { path: "/configuration", name: "Wi-Fi / networks" },
   { path: "/configuration", name: "Wi-Fi / clients", tab: "Clients" },

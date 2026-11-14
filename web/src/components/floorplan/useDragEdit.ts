@@ -1,0 +1,67 @@
+import { useState } from "react";
+import type { PointerEvent, RefObject } from "react";
+import type { FloorPlan as Plan, FloorRoom, ImageCrop } from "../../types";
+import { CROP_MIN, MAX, MAX_SIZE, MIN_SIZE, clamp, edgeSnap, isFree, snapQ, snapToWall, wallsOf } from "./geometry";
+import type { Drag, DragKind, Guides, Handle, ImgView } from "./geometry";
+import type { PanZoom } from "./usePanZoom";
+
+export type Tool = "select" | "draw";
+export type Sel = { kind: "room" | "ap"; id: string } | null;
+export type Draft = { x: number; y: number; w: number; h: number; ok: boolean };
+type A = { svg: RefObject<SVGSVGElement | null>; pz: PanZoom; plan: Plan; change: (p: Plan) => void; begin: () => void; end: () => void; editing: boolean; tool: Tool; drag: Drag | null; setDrag: (d: Drag | null) => void; fit: { x: number; y: number };
+  select: (s: Sel) => void; img: ImgView | null; draft: ImageCrop | null; setDraft: (d: ImageCrop | null) => void; addRoom: (r: Omit<FloorRoom, "id" | "name">) => void };
+
+// Pointer logic of the map editor: move and resize rooms (snapping to other walls), drag access points and
+// the picture, draw a new room. Nothing here talks to the server; `change` hands the new plan to usePlan.
+export function useDragEdit({ svg, pz, plan, change, begin, end, editing, tool, drag, setDrag, fit, select, img, draft, setDraft, addRoom }: A) {
+  const [guides, setGuides] = useState<Guides>({}), [draw, setDraw] = useState<Draft | null>(null);
+  function toPlan(e: { clientX: number; clientY: number }) { const r = svg.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * pz.vw + pz.vx, y: (e.clientY - r.top) / r.height * pz.vh + pz.vy } }
+  function start(e: PointerEvent, kind: DragKind, key: string, ox: number, oy: number) {
+    if (!editing || e.button === 1) return;
+    const p = toPlan(e); (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (kind === "room" || kind === "ap") select({ kind, id: key.split("|")[0] });
+    begin(); setDrag({ kind, key, dx: p.x - ox, dy: p.y - oy, extent: fit });
+  }
+  // Pointer down on empty canvas: begin drawing a room in the Draw tool.
+  function down(e: PointerEvent<SVGSVGElement>) {
+    if (!editing || tool !== "draw" || e.button !== 0 || drag) return;
+    const p = toPlan(e), sx = Math.max(0, snapQ(p.x)), sy = Math.max(0, snapQ(p.y));
+    e.currentTarget.setPointerCapture(e.pointerId); setDrag({ kind: "draw", key: "", dx: sx, dy: sy, extent: fit }); setDraw({ x: sx, y: sy, w: 0, h: 0, ok: false });
+  }
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    const p = toPlan(e), snap = (v: number) => e.shiftKey ? v : snapQ(v);
+    if (drag.kind === "image" && plan.image) change({ ...plan, image: { ...plan.image, x: clamp(p.x - drag.dx, MAX), y: clamp(p.y - drag.dy, MAX) } });
+    else if ((drag.kind === "cropa" || drag.kind === "cropb") && img && draft) {
+      const fx = Math.min(1, Math.max(0, (p.x - img.fullX) / img.fullW)), fy = Math.min(1, Math.max(0, (p.y - img.fullY) / img.fullH));
+      if (drag.kind === "cropa") { const nx = Math.min(fx, draft.x + draft.w - CROP_MIN), ny = Math.min(fy, draft.y + draft.h - CROP_MIN); setDraft({ x: nx, y: ny, w: draft.x + draft.w - nx, h: draft.y + draft.h - ny }) }
+      else setDraft({ ...draft, w: Math.max(CROP_MIN, fx - draft.x), h: Math.max(CROP_MIN, fy - draft.y) });
+    } else if (drag.kind === "imgsize" && plan.image) change({ ...plan, image: { ...plan.image, width_m: Math.min(MAX_SIZE, Math.max(1, p.x - plan.image.x)) } });
+    else if (drag.kind === "draw") {
+      const w = wallsOf(plan.rooms, ""), sx = edgeSnap([snap(p.x)], w.xs), sy = edgeSnap([snap(p.y)], w.ys), ex = Math.max(0, snap(p.x) + (sx && !e.shiftKey ? sx.d : 0)), ey = Math.max(0, snap(p.y) + (sy && !e.shiftKey ? sy.d : 0));
+      const r = { x: Math.min(drag.dx, ex), y: Math.min(drag.dy, ey), w: Math.abs(ex - drag.dx), h: Math.abs(ey - drag.dy) };
+      setGuides({ x: sx && !e.shiftKey ? sx.at : undefined, y: sy && !e.shiftKey ? sy.at : undefined });
+      setDraw({ ...r, ok: r.w >= MIN_SIZE && r.h >= MIN_SIZE && r.w <= MAX_SIZE && r.h <= MAX_SIZE && r.x + r.w <= MAX && r.y + r.h <= MAX && isFree({ id: "", name: "", ...r }, plan.rooms) });
+    } else if (drag.kind === "rhandle") {
+      const [id, h] = drag.key.split("|") as [string, Handle], cur = plan.rooms.find(r => r.id === id); if (!cur) return;
+      const w = wallsOf(plan.rooms, id), nudge = (v: number, to: number[]) => { const s = e.shiftKey ? null : edgeSnap([v], to); return { v: v + (s?.d ?? 0), at: s?.at } };
+      let x1 = cur.x, y1 = cur.y, x2 = cur.x + cur.w, y2 = cur.y + cur.h, gx: number | undefined, gy: number | undefined;
+      if (h.includes("w")) { const s = nudge(snap(p.x), w.xs); x1 = Math.max(0, Math.min(s.v, x2 - MIN_SIZE)); gx = s.at } else if (h.includes("e")) { const s = nudge(snap(p.x), w.xs); x2 = Math.max(s.v, x1 + MIN_SIZE); gx = s.at }
+      if (h.includes("n")) { const s = nudge(snap(p.y), w.ys); y1 = Math.max(0, Math.min(s.v, y2 - MIN_SIZE)); gy = s.at } else if (h.includes("s")) { const s = nudge(snap(p.y), w.ys); y2 = Math.max(s.v, y1 + MIN_SIZE); gy = s.at }
+      const next = { ...cur, x: x1, y: y1, w: Math.min(MAX_SIZE, x2 - x1), h: Math.min(MAX_SIZE, y2 - y1) };
+      setGuides({ x: gx, y: gy }); if (isFree(next, plan.rooms) && next.x + next.w <= MAX && next.y + next.h <= MAX) change({ ...plan, rooms: plan.rooms.map(r => r.id === id ? next : r) });
+    } else if (drag.kind === "room") {
+      const cur = plan.rooms.find(r => r.id === drag.key); if (!cur) return;
+      let x = clamp(snap(p.x - drag.dx), MAX - cur.w), y = clamp(snap(p.y - drag.dy), MAX - cur.h), gx: number | undefined, gy: number | undefined;
+      if (!e.shiftKey) { const w = wallsOf(plan.rooms, cur.id), sx = edgeSnap([x, x + cur.w], w.xs), sy = edgeSnap([y, y + cur.h], w.ys); if (sx) { x += sx.d; gx = sx.at } if (sy) { y += sy.d; gy = sy.at } }
+      // The full move is tried first, then each axis alone so a room slides along a neighbour's wall.
+      const ok = ([{ x, y }, { x }, { y }] as Partial<FloorRoom>[]).find(t => isFree({ ...cur, ...t }, plan.rooms));
+      setGuides({ x: gx, y: gy }); if (ok) change({ ...plan, rooms: plan.rooms.map(r => r.id === cur.id ? { ...r, ...ok } : r) });
+    } else if (drag.kind === "ap") { const pos = snapToWall(plan.rooms, clamp(snap(p.x - drag.dx), MAX), clamp(snap(p.y - drag.dy), MAX)); change({ ...plan, placements: plan.placements.map(a => a.device_id === drag.key ? { ...a, ...pos } : a) }) }
+  }
+  function up() {
+    if (drag?.kind === "draw" && draw?.ok) addRoom({ x: draw.x, y: draw.y, w: draw.w, h: draw.h });
+    end(); setDrag(null); setDraw(null); setGuides({});
+  }
+  return { start, down, move, up, guides, draw };
+}

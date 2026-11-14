@@ -187,9 +187,8 @@ try {
   // Floor plan rooms: sizes in feet (units follow the browser language), rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
   await page.locator("h1", { hasText: "Map" }).waitFor();
-  await page.getByRole("tab", { name: /edit rooms/i }).click();
   const box = async () => (await page.locator("svg.fp-svg").getAttribute("viewBox")).split(" ").map(Number);
-  await page.getByRole("button", { name: /add room/i }).click();
+  await page.getByRole("button", { name: /add room/i }).click(); // the empty map offers it; it opens the editor with a 12 x 10 ft room selected
   await page.locator(".fp-room-size", { hasText: "120 ft²" }).waitFor();
   const small = await box();
   await page.getByLabel(/width/i).first().fill("60");
@@ -200,7 +199,7 @@ try {
   const back = await box();
   assert.ok(back[2] < wide[2], "canvas shrinks with the room");
   // Resize steps are a quarter foot, not a whole foot; a plain drag lands on a quarter, Shift drags freely.
-  const handle = page.locator("rect.fp-handle").first();
+  const handle = page.locator("rect.fp-h-e");
   const dragHandle = async (dx, dy, shift) => {
     const hb = await handle.boundingBox();
     await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
@@ -220,19 +219,29 @@ try {
   assert.ok(Math.abs(free * 4 - Math.round(free * 4)) > 0.01, `Shift drag should not snap, got ${free} ft`);
   await page.getByLabel(/width/i).first().fill("12");
   await page.locator(".fp-room-size", { hasText: "120 ft²" }).waitFor();
-  // A second room is placed beside the first, never on top of it.
-  await page.getByRole("button", { name: /add room/i }).click();
+  // A second room is drawn beside the first with the Draw tool, never on top of it.
+  const toScreen0 = (x, y) => page.evaluate(([px, py]) => {
+    const svg = document.querySelector("svg.fp-svg"), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    return { x: r.left + (px - vb.x) / vb.width * r.width, y: r.top + (py - vb.y) / vb.height * r.height };
+  }, [x, y]);
+  await page.locator("svg.fp-svg").scrollIntoViewIfNeeded();
+  await page.keyboard.press("r");
+  const from = await toScreen0(4.5, 0.5), to = await toScreen0(5.9, 2.5);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
   await page.waitForFunction(() => document.querySelectorAll("rect.fp-room").length === 2);
   const rects = await page.locator("rect.fp-room").evaluateAll(els => els.map(e => ["x", "y", "width", "height"].map(k => Number(e.getAttribute(k)))));
   const [[ax, ay, aw, ah], [bx, by, bw, bh]] = rects;
   assert.ok(!(ax < bx + bw - 0.01 && ax + aw > bx + 0.01 && ay < by + bh - 0.01 && ay + ah > by + 0.01), "new room overlaps the first");
-  await page.locator(".fp-edit-row button[aria-label^='Remove']").last().click();
-  await page.locator(".fp-room-name").first().click();
+  await page.getByRole("button", { name: "Delete room" }).click(); // the drawn room was selected
+  await page.locator(".fp-room-name").first().dblclick();
   await page.waitForFunction(() => document.activeElement?.getAttribute("data-room"), null, { timeout: 5000 });
   await page.keyboard.type("Kitchen");
   await page.locator(".fp-room-name", { hasText: "KITCHEN" }).waitFor();
   console.log("PASS: floor plan rooms in feet, renamable, canvas fits rooms");
-  await page.locator(".fp-edit-row button[aria-label^='Remove']").first().click(); // rooms would hold the corner; start the image test without any
+  await page.getByRole("button", { name: "Delete room" }).click(); // rooms would hold the corner; start the image test without any
   // Plan image: upload a PNG (it lands on the top-left corner), scale it by typing a width in feet,
   // crop it to its top-left quarter, then remove it again.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64");
@@ -260,11 +269,12 @@ try {
   await page.mouse.up();
   const [mx] = await geom();
   assert.ok(mx > 1, `dragging should move the picture off the corner, got x=${mx}`);
-  await page.getByRole("button", { name: /^save/i }).first().click();
-  await page.getByText("Floor plan saved.").waitFor();
+  // Changes save by themselves 800 ms after the last one.
+  await page.waitForTimeout(1200);
+  await page.getByText("All changes saved").waitFor();
   await page.reload();
   await planImg.waitFor();
-  await page.getByRole("tab", { name: /edit rooms/i }).click();
+  await page.getByRole("button", { name: "Edit map" }).click();
   const [sx, sy] = await geom();
   assert.ok(sx === 0 && sy === 0, `plan image should snap back to the corner on load, got ${sx},${sy}`);
   await page.getByRole("button", { name: "Crop" }).click();
@@ -293,12 +303,13 @@ try {
   const mocked = page;
   const json = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   const dev = (id, name) => ({ id, name, address: "192.0.2." + id, model: "", firmware: "", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true });
+  const planRoute = plan => r => r.fulfill(json(r.request().method() === "PUT" ? JSON.parse(r.request().postData()) : plan)); // autosave PUTs echo what was sent
   const clients = [];
   for (let i = 0; i < 8; i++) clients.push({ id: "c" + i, label: "", name: "Phone " + i, mac_hint: "aa:0" + i, hidden: false, device_id: i < 4 ? "1" : "2", interface: "wlan0", signal_dbm: -50, connected: true, last_seen: new Date().toISOString() });
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
-  await mocked.route("**/api/floor-plan", r => r.fulfill(json({
+  await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
-    placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] })));
+    placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
@@ -327,6 +338,7 @@ try {
     return n;
   });
   await mocked.waitForLoadState("networkidle");
+  await mocked.getByRole("button", { name: "Edit map" }).click(); // access points move only in the editor
   let moved = false;
   for (let attempt = 0; attempt < 4 && !moved; attempt++) {
     const from = await toScreen(6, 2.5), to = await toScreen(6.4, 2.5);
@@ -347,9 +359,9 @@ try {
     { id: "n3", label: "", name: "kitchen-radio", mac_hint: "aa:13", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString() },
   ];
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
-  await mocked.route("**/api/floor-plan", r => r.fulfill(json({
+  await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "living", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b1", name: "Bedroom 1", x: 6, y: 0, w: 4, h: 5 }, { id: "b2", name: "Bedroom 2", x: 10, y: 0, w: 4, h: 5 }],
-    placements: [{ device_id: "1", x: 3, y: 2.5 }] })));
+    placements: [{ device_id: "1", x: 3, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(namedClients)));
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
