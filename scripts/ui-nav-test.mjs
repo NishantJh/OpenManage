@@ -46,6 +46,20 @@ try {
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.locator("aside nav a", { hasText: "Home" }).waitFor();
+  // A fresh install starts in simple mode, which hides advanced pages and tabs. This test
+  // covers the full navigation, so leave simple mode first. On an older database this is a
+  // no-op because the preference is already off.
+  await page.evaluate(async () => {
+    const csrf = document.cookie.split("; ").find(c => c.startsWith("om_csrf="))?.slice("om_csrf=".length) ?? "";
+    const res = await fetch("/api/preferences/ui", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+      body: JSON.stringify({ simple_mode: false }),
+    });
+    if (!res.ok) throw new Error("could not leave simple mode");
+  });
+  await page.reload();
+  await page.locator("aside nav a", { hasText: "Home" }).waitFor();
 
   const headings = async () => page.locator("h2").allInnerTexts();
   const check = async p => {
