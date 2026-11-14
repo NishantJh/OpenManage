@@ -166,6 +166,9 @@ func TestBuildRoamingPlanSAEAndUnchanged(t *testing.T) {
 	if findChange(plan.Entries[0], "main", "ft_psk_generate_local") != nil {
 		t.Error("ft_psk_generate_local must be set for PSK networks only")
 	}
+	if !hasWarning(plan.Warnings, iotWarning) {
+		t.Error("a plan that enables 802.11r must warn about older devices")
+	}
 	domain := defaultMobilityDomain("Home")
 	done := liveAP("a", "ap", "psk2", []string{"wpad-mbedtls"}, map[string]string{"ieee80211r": "true", "mobility_domain": domain, "ft_over_ds": "0",
 		"ft_psk_generate_local": "1", "ieee80211k": "1", "bss_transition": "1"})
@@ -173,6 +176,18 @@ func TestBuildRoamingPlanSAEAndUnchanged(t *testing.T) {
 	if plan.Entries[0].Status != entryUnchanged || len(plan.Entries[0].Sections) != 0 {
 		t.Fatalf("already configured = %+v", plan.Entries[0])
 	}
+	if hasWarning(plan.Warnings, iotWarning) {
+		t.Error("a plan with nothing to change must not warn about 802.11r")
+	}
+}
+
+func hasWarning(warnings []string, want string) bool {
+	for _, w := range warnings {
+		if w == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestPlanRoamingUndoRestoresValuesAndDeletesAbsentOptions(t *testing.T) {

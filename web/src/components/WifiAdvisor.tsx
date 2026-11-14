@@ -132,6 +132,7 @@ export default function WifiAdvisor({role}:{role:Role}){
  const radioCount=radioPlan?.batches.reduce((n,b)=>n+b.items.length,0)??0;
  const changedAPs=[...new Set([...runs.flatMap(r=>r.entries.filter(e=>e.status==="ready").map(e=>e.device_name)),...(radioPlan?.batches.map(b=>b.device_name)??[])])];
  const outcome=radioRestartOutcome(changedAPs);
+ const nothingToChange=ready===0&&radioCount===0;
  const canApply=role==="admin"&&(report?.suggestions.some(s=>s.kind==="setting")??false);
  return <div className="table-card wifi-advisor">
   <div className="table-meta"><span>{report?<>Based on the last 7 days ({report.hours_seen} hours of signal history). Suggestions only until you apply them.</>:"Suggestions only; nothing is changed."}</span><span className="tools"><small className="muted">{updated?"Updated "+updated:""}</small><Button variant="secondary" onClick={()=>void load()} disabled={loading||phase==="previewing"||phase==="applying"}><RefreshCw size={14} className={loading?"spin":""}/> {loading?"Refreshing…":"Refresh"}</Button></span></div>
@@ -146,7 +147,7 @@ export default function WifiAdvisor({role}:{role:Role}){
    {phase==="done"&&<Callout tone="info" icon={<CheckCircle2 size={14}/>}>Applied. The access points were changed one at a time.</Callout>}
   </div>}
   {(phase==="previewed"||phase==="applying")&&<div className="advisor-preview">
-   <div className="roaming-head"><b>Ready to apply</b><small>{ready} access point{ready===1?"":"s"} in the roaming bundle · {radioCount} radio setting{radioCount===1?"":"s"}</small></div>
+   <div className="roaming-head"><b>{nothingToChange?"Nothing to change":"Ready to apply"}</b><small>{nothingToChange?"The access points already have the suggested roaming settings.":<>{ready} access point{ready===1?"":"s"} in the roaming bundle · {radioCount} radio setting{radioCount===1?"":"s"}</>}</small></div>
    {runs.length>0&&<section>
     <h4>Wi-Fi roaming</h4>
     <ul>{runs.map(r=>{const readyNames=r.entries.filter(e=>e.status==="ready").map(e=>e.device_name);const unchanged=r.entries.filter(e=>e.status==="unchanged").length;const skippedRuns=r.entries.filter(e=>e.status==="skipped").length;return <li key={r.id}><b>{r.ssid}</b>: {readyNames.length?readyNames.join(", "):"nothing to change"}{unchanged>0?" · "+unchanged+" already set":""}{skippedRuns>0?" · "+skippedRuns+" skipped":""}{r.warnings.length>0?" · "+r.warnings.join(" "):""}</li>})}</ul>
@@ -163,9 +164,10 @@ export default function WifiAdvisor({role}:{role:Role}){
     <h4>Needs a physical change</h4>
     <ul>{radioPlan.physical.map((p,i)=><li key={i}>{p}. OpenManage cannot apply this.</li>)}</ul>
    </section>}
-   <Checkbox checked={ack} onChange={setAck} label={outcome.notice}/>
-   <Disclosure title="Technical details">{outcome.technical}</Disclosure>
-   <div className="tools"><Button variant="primary" onClick={()=>void applyAll()} disabled={!ack||phase==="applying"}>{phase==="applying"?"Applying…":"Apply all suggestions"}</Button><Button variant="secondary" onClick={()=>{setPhase("");setRuns([]);setRadioPlan(null);setAck(false)}} disabled={phase==="applying"}>Cancel</Button></div>
+   {nothingToChange
+    ? <Callout tone="info" icon={<CheckCircle2 size={14}/>}>Nothing to change. Every network on these access points already has the suggested roaming settings, and no radio changes are needed.</Callout>
+    : <><Checkbox checked={ack} onChange={setAck} label={outcome.notice}/><Disclosure title="Technical details">{outcome.technical}</Disclosure></>}
+   <div className="tools">{!nothingToChange&&<Button variant="primary" onClick={()=>void applyAll()} disabled={!ack||phase==="applying"}>{phase==="applying"?"Applying…":"Apply all suggestions"}</Button>}<Button variant="secondary" onClick={()=>{setPhase("");setRuns([]);setRadioPlan(null);setAck(false)}} disabled={phase==="applying"}>{nothingToChange?"Close":"Cancel"}</Button></div>
   </div>}
   {(phase==="applying"||phase==="done"||phase==="failed")&&results.length>0&&<div className="advisor-results">
    <h4>Results</h4>

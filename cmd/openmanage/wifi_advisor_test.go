@@ -227,6 +227,45 @@ func TestAdvisorPingPong(t *testing.T) {
 	}
 }
 
+func TestAdvisorPingPongUsesTheRoamingChecklist(t *testing.T) {
+	in := advInput(nil)
+	in.Devices = []roamingDevice{
+		{ID: "ap1", Name: "Hall", Cfg: uciConfig{
+			"wireless.default_radio0": "wifi-device", "wireless.default_radio0.band": "5g",
+			"wireless.main1": "wifi-iface", "wireless.main1.mode": "ap", "wireless.main1.ssid": "Home", "wireless.main1.device": "default_radio0",
+			"wireless.main1.encryption": "psk2", "wireless.main1.ieee80211r": "1", "wireless.main1.ieee80211k": "0", "wireless.main1.bss_transition": "0",
+		}},
+		{ID: "ap2", Name: "Bedroom", Cfg: uciConfig{
+			"wireless.default_radio0": "wifi-device", "wireless.default_radio0.band": "5g",
+			"wireless.main1": "wifi-iface", "wireless.main1.mode": "ap", "wireless.main1.ssid": "Home", "wireless.main1.device": "default_radio0",
+			"wireless.main1.encryption": "psk2", "wireless.main1.ieee80211r": "1", "wireless.main1.ieee80211k": "1", "wireless.main1.bss_transition": "1",
+		}},
+	}
+	in.Roams = []advisorRoam{roam("c1", "ap1", "ap2", 0), roam("c1", "ap2", "ap1", 5), roam("c1", "ap1", "ap2", 10), roam("c1", "ap2", "ap1", 15)}
+	got := findCode(analyzeAdvisor(in, advBase), "ping_pong")
+	if len(got) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	s := got[0]
+	if !strings.Contains(s.Setting, "Hall (Home): 802.11k is off") || !strings.Contains(s.Setting, "Hall (Home): 802.11v is off") {
+		t.Fatalf("setting must name the options that are off: %q", s.Setting)
+	}
+	if strings.Contains(s.Setting, "802.11r is off") {
+		t.Fatalf("802.11r is on and must not be named: %q", s.Setting)
+	}
+	if strings.Contains(s.Setting, "Bedroom") {
+		t.Fatalf("Bedroom already has every option on: %q", s.Setting)
+	}
+	if strings.Contains(s.Setting, "usteer") {
+		t.Fatalf("usteer is not configured and must not be mentioned: %q", s.Setting)
+	}
+	// With usteer configured, the advice names it.
+	in.Devices[0].Cfg["usteer.@usteer[0]"] = "usteer"
+	if got := findCode(analyzeAdvisor(in, advBase), "ping_pong"); !strings.Contains(got[0].Setting, "usteer is installed") {
+		t.Fatalf("usteer is configured: %q", got[0].Setting)
+	}
+}
+
 func TestChannelsOverlap(t *testing.T) {
 	cases := []struct {
 		band string
