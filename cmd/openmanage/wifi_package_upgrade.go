@@ -63,12 +63,7 @@ func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
 	switch m.PackageManager {
 	case "opkg":
 	case "apk":
-		// apk (OpenWrt 25.12 and later) is refused until the swap is redesigned for it:
-		// OpenWrt packages are not signed one by one, so apk add refuses a staged file
-		// without --allow-untrusted; a staged file is pinned in /etc/apk/world by
-		// checksum; and apk del also removes dependencies only the old build needed
-		// (hostapd-common), which the offline rollback could not put back.
-		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "devices that use apk (OpenWrt 25.12 and later) are not supported yet: replacing the Wi-Fi package from staged files with an automatic way back is not yet safe with apk"})
+		// Handled below: a full build needs no swap on any manager; only the swap itself is refused.
 	default:
 		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "the device package manager is not supported"})
 	}
@@ -91,6 +86,14 @@ func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
 	}
 	if p.Version == "" || !packageVersionPattern.MatchString(p.Version) {
 		return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "the installed version of " + p.Name + " could not be read, so it cannot be restored exactly"})
+	}
+	if m.PackageManager == "apk" {
+		// apk (OpenWrt 25.12 and later) is refused until the swap is redesigned for it:
+		// OpenWrt packages are not signed one by one, so apk add refuses a staged file
+		// without --allow-untrusted; a staged file is pinned in /etc/apk/world by
+		// checksum; and apk del also removes dependencies only the old build needed
+		// (hostapd-common), which the offline rollback could not put back.
+		return wifiVariant{}, append(checks, upgradeCheck{Name: "package manager", Status: "failed", Detail: "devices that use apk (OpenWrt 25.12 and later) are not supported yet: replacing the Wi-Fi package from staged files with an automatic way back is not yet safe with apk"})
 	}
 	return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Target: wifiPackageVariants[p.Name]},
 		append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " " + p.Version + " can be replaced by " + wifiPackageVariants[p.Name]})

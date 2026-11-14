@@ -39,6 +39,9 @@ func TestWifiPackageAllowlist(t *testing.T) {
 	if v, checks = wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-mbedtls", Version: "1"})); checksFailed(checks) || !v.Full {
 		t.Fatalf("full build should be reported as already full: %+v %+v", v, checks)
 	}
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || !v.Full {
+		t.Fatalf("apk device with a full build has nothing to upgrade and must not be refused: %+v %+v", v, checks)
+	}
 	for name, mf := range map[string]firmwareManifest{
 		"no wpad":        m("opkg", firmwarePackage{Name: "dropbear", Version: "1"}),
 		"two wpad":       m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}, firmwarePackage{Name: "wpad-mini", Version: "1"}),
