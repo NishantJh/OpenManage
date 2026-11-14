@@ -77,8 +77,10 @@ export type GuestWifiGroup={key:string;ssid:string;network:string;security:strin
 export type GuestWifiGroups={groups:GuestWifiGroup[];note?:string};
 
 export type IpamSubnet={device_id:string;device_name:string;interface:string;router_address:string;cidr:string;pool_start?:string;pool_end?:string};
-export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;label?:string;note?:string;fixed_ip:boolean;reservation_device_id?:string};
-export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[];ips?:string[]};
+export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;label?:string;note?:string;fixed_ip:boolean;reservation_device_id?:string;macs?:string[]};
+export type IpamFixOption={key:string;action:"reserve"|"give"|"merge"|"rename"|"remove";device_id:string;op:"add"|"edit"|"remove";section?:string;target_ip?:string;ip?:string;name?:string;from_ip?:string;from_ip_prefixes?:string[];add_macs?:boolean;mac_hints?:string[];other_ip?:string;live?:boolean;lease?:boolean};
+export type IpamFix={cause:string;options:IpamFixOption[];recommended:string};
+export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[];ips?:string[];fix?:IpamFix};
 export type DhcpHostView={name:string;ip:string;mac_hints:string[]};
 export type DhcpReservationRecord={id:number;device_id:string;op:"add"|"edit"|"remove"|"pool";section:string;status:string;detail:string;pool?:{old:{start:number;limit:number};new:{start:number;limit:number}};created_at:string;expires_at:string;finished_at:string|null;old:DhcpHostView|null;new:DhcpHostView|null;warnings:string[];client_impact:string[];client_impact_acknowledged:boolean;undo_of?:number;can_undo?:boolean};
 export type IpamAutoRule={device_id:string;name:string;enabled:boolean;action:"reservation"|"pool_exclusion";notify_destination_id:string|null;notify_label?:string};

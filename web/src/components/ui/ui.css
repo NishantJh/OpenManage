@@ -22,8 +22,15 @@
 .ui-btn-icon:hover{background:var(--surface-2);color:var(--text)}
 .ui-btn-mobile-only{display:none}
 @media(max-width:760px){.ui-btn-mobile-only{display:grid}}
-.ui-controls-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+/* A row of fields lines up at the top: label, then input. Help text under one input then hangs
+   below the row and never lifts that input above its neighbours. A button or bare control in
+   the row drops by the label height so it sits level with the inputs. */
+.ui-controls-row{--row-label-h:calc(var(--fs-label)*1.45 + 5px);--row-ctl-h:var(--ctl-h-md,40px);display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:12px}
 .ui-controls-row>.ui-field{flex:1 1 160px;min-width:160px}
+.ui-controls-row:has(>.ui-field)>:not(.ui-field){margin-top:calc(var(--row-label-h) + (var(--row-ctl-h) - var(--ctl-h))/2)}
+.ui-controls-row:has(>.ui-field)>.ui-btn-sm{margin-top:calc(var(--row-label-h) + (var(--row-ctl-h) - 32px)/2)}
+.ui-field-label{line-height:1.45}
+@media(max-width:760px){.ui-controls-row{--row-ctl-h:44px}.ui-controls-row:has(>.ui-field)>.ui-btn-sm{margin-top:var(--row-label-h)}}
 .ui-field{display:grid;gap:5px;min-width:0;color:var(--text-2);font-size:var(--fs-label);font-weight:600}
 .ui-field-help{color:var(--muted);font-size:var(--fs-label);font-weight:400;line-height:1.45}
 .ui-input,.ui-select{width:100%;height:var(--ctl-h-md,40px);min-width:0;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text);font:400 var(--fs-small) var(--font);padding:0 11px}
