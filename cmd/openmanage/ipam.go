@@ -55,6 +55,7 @@ type ipamReservation struct {
 	Name    string
 	MACs    []string // normalised
 	IP      string   // IPv4 literal, empty when the entry has none ("ignore" or unset)
+	dev     string   // DHCP host that holds the entry (set by buildIPAMView)
 }
 
 func ip4Uint(ip net.IP) (uint32, bool) {
@@ -333,6 +334,9 @@ type ipamAddress struct {
 	Label    string     `json:"label,omitempty"` // I4, visible to every role
 	Note     string     `json:"note,omitempty"`
 	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
+	// MACs holds the full MAC addresses of the row. Administrators only: the reservation form
+	// shows them so the device can be recognised and named. Everyone else gets hints only.
+	MACs []string `json:"macs,omitempty"`
 	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
 	// sent to administrators only, who may change reservations (phase I3).
 	ReservationDeviceID string `json:"reservation_device_id,omitempty"`
@@ -365,14 +369,22 @@ type ipamRow struct {
 	managedName string
 
 	// Inputs for conflict detection (ipam_conflicts.go); never serialised.
-	liveMACs map[string]bool // MACs seen in a lease or neighbour table for this address
-	resMACs  [][]string      // the MAC list of each reservation for this address
-	leased   bool
-	resDev   string // DHCP host holding the first reservation for this address
+	liveMACs  map[string]bool // MACs seen in a lease or neighbour table for this address
+	leaseMACs map[string]bool // the subset of liveMACs that holds a DHCP lease here
+	res       []ipamRowRes    // every reservation for this address
+	leased    bool
+	resDev    string // DHCP host holding the first reservation for this address
+}
+
+// ipamRowRes is one DHCP host entry that reserves a row's address.
+type ipamRowRes struct {
+	Dev, Section, Name string
+	MACs               []string
 }
 
 // buildIPAMView merges snapshots, live observations and inventory into one address list.
-// MACs are masked here and the full value never leaves this function.
+// Rows carry masked hints plus the full MACs; ipamForRole strips the full ones for everyone
+// but administrators.
 func buildIPAMView(in ipamInputs) ipamView {
 	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}}
 	rows := map[uint32]*ipamRow{}
@@ -383,7 +395,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 		r := rows[n]
 		if r == nil {
-			r = &ipamRow{num: n, sources: map[string]bool{}, macs: map[string]bool{}, liveMACs: map[string]bool{}, seenOn: map[string]bool{}}
+			r = &ipamRow{num: n, sources: map[string]bool{}, macs: map[string]bool{}, liveMACs: map[string]bool{}, leaseMACs: map[string]bool{}, seenOn: map[string]bool{}}
 			r.IP = uintIP(n).String()
 			rows[n] = r
 		}
@@ -425,8 +437,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 			if r == nil {
 				continue
 			}
+			res.dev = rt.DeviceID
 			allRes = append(allRes, res)
-			r.resMACs = append(r.resMACs, res.MACs)
+			r.res = append(r.res, ipamRowRes{Dev: rt.DeviceID, Section: res.Section, Name: res.Name, MACs: res.MACs})
 			if r.resDev == "" {
 				r.resDev = rt.DeviceID
 			}
@@ -451,6 +464,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 				r.seenOn[o.Name] = true
 				r.macs[l.MAC] = true
 				r.liveMACs[l.MAC] = true
+				r.leaseMACs[l.MAC] = true
 				r.leased = true
 				leaseMACs[l.MAC] = true
 				if r.leaseName == "" {
@@ -511,6 +525,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 			macs = append(macs, m)
 		}
 		sort.Strings(macs)
+		a.MACs = macs
 		for _, m := range macs {
 			a.MACHints = append(a.MACHints, maskMAC(m))
 		}
@@ -547,6 +562,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		v.Addresses = append(v.Addresses, a)
 	}
 	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
+	planIPAMFixes(v.Conflicts, order, subnetOf, allRes)
 	for i, r := range order {
 		v.Addresses[i].FixedIP = r.FixedIP
 	}
@@ -565,13 +581,21 @@ func buildIPAMView(in ipamInputs) ipamView {
 
 // ipamForRole applies per-role visibility. MACs are masked for everyone; hostnames come
 // from clients and are hidden from read-only users. Anything but admin and operator is
-// treated as read-only.
+// treated as read-only. Full MACs and the guided fixes go to administrators only.
 func ipamForRole(v ipamView, role string) ipamView {
 	out := v
 	out.Addresses = make([]ipamAddress, len(v.Addresses))
+	if role != "admin" {
+		out.Conflicts = make([]ipamConflict, len(v.Conflicts))
+		for i, c := range v.Conflicts {
+			c.Fix = nil // the guided fix is a reservation change: administrators only
+			out.Conflicts[i] = c
+		}
+	}
 	for i, a := range v.Addresses {
 		if role != "admin" {
 			a.ReservationDeviceID = ""
+			a.MACs = nil
 		}
 		if role != "admin" && role != "operator" {
 			a.Hostname = ""

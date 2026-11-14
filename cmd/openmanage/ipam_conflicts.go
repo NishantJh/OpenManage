@@ -42,7 +42,11 @@ type ipamConflict struct {
 	// IPs lists every address of a duplicate-hostname conflict, for the guided fix.
 	IPs []string `json:"ips,omitempty"`
 
+	// Fix is the guided fix (ipam_fix.go). Administrators only.
+	Fix *ipamFix `json:"fix,omitempty"`
+
 	num uint32
+	mac string // the full MAC of a mac_multiple_reservations conflict; never serialised
 }
 
 func maskedSorted(macs map[string]bool) []string {
@@ -66,41 +70,19 @@ func joinIPs(ips []string) string {
 }
 
 // rowMACConflict reports whether more than one device plausibly owns the address. A
-// reservation listing several MACs (wired and Wi-Fi of one machine) is one owner.
+// reservation listing several MACs (wired and Wi-Fi of one machine) is one owner, also when
+// both are live at once. Without a reservation, two live MACs are two claimants.
 func rowMACConflict(r *ipamRow) bool {
-	if len(r.liveMACs) >= 2 {
-		return true
+	union := resUnion(r)
+	if len(union) == 0 {
+		return len(r.liveMACs) >= 2
 	}
-	union := map[string]bool{}
-	for _, g := range r.resMACs {
-		for _, m := range g {
-			union[m] = true
+	for m := range r.liveMACs {
+		if !union[m] {
+			return true
 		}
 	}
-	if len(union) > 0 {
-		for m := range r.liveMACs {
-			if !union[m] {
-				return true
-			}
-		}
-	}
-	for i := range r.resMACs {
-		for j := i + 1; j < len(r.resMACs); j++ {
-			if len(r.resMACs[i]) == 0 || len(r.resMACs[j]) == 0 {
-				continue
-			}
-			shared := false
-			for _, a := range r.resMACs[i] {
-				for _, b := range r.resMACs[j] {
-					shared = shared || a == b
-				}
-			}
-			if !shared {
-				return true
-			}
-		}
-	}
-	return false
+	return resDisjoint(r)
 }
 
 func ipSortKey(ip string) uint32 {
@@ -143,7 +125,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		sort.Slice(ips, func(i, j int) bool { return ipSortKey(ips[i]) < ipSortKey(ips[j]) })
 		out = append(out, ipamConflict{Kind: conflictMACMultipleRes, IP: ips[0], Severity: severityProblem,
 			Message:  "One device address (MAC) is reserved in more than one DHCP host entry, for: " + joinIPs(ips) + ".",
-			MACHints: []string{maskMAC(m)}, num: ipSortKey(ips[0])})
+			MACHints: []string{maskMAC(m)}, num: ipSortKey(ips[0]), mac: m})
 	}
 
 	names := map[string][]*ipamRow{}
@@ -151,9 +133,16 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 	for _, r := range rows {
 		ip := r.IP
 		if rowMACConflict(r) {
-			out = append(out, ipamConflict{Kind: conflictIPMultipleMACs, IP: ip, Subnet: r.Subnet, Severity: severityProblem,
+			c := ipamConflict{Kind: conflictIPMultipleMACs, IP: ip, Subnet: r.Subnet, Severity: severityProblem,
 				Message:  ip + " is claimed by more than one device address (MAC).",
-				MACHints: maskedSorted(r.macs), num: r.num})
+				MACHints: maskedSorted(r.macs), num: r.num}
+			if len(r.res) > 0 && !resDisjoint(r) {
+				// Already reserved: the router gives the address to the reserved device only, so
+				// the other device moves when its lease renews. Worth knowing, not a problem.
+				c.Severity = severityWarning
+				c.Message = ip + " is reserved for one device, but another device is seen using it."
+			}
+			out = append(out, c)
 		}
 		if haveSubnets && r.Subnet == "" && !noteOnly(r.Sources) {
 			out = append(out, ipamConflict{Kind: conflictOutsideSubnets, IP: ip, Severity: severityNote,
