@@ -32,8 +32,9 @@ const (
 
 // roomSample is one stored fingerprint.
 type roomSample struct {
-	RoomID  string
-	Signals map[string]float64 // device ID -> smoothed dBm
+	RoomID    string
+	Signals   map[string]float64 // device ID -> smoothed dBm
+	CreatedAt time.Time
 }
 
 // sampleDistance is the mean absolute dB difference over the access points both vectors hold,
@@ -129,7 +130,7 @@ func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 	for _, r := range layout.Rooms {
 		live[r.ID] = true
 	}
-	rows, err := a.db.Query(ctx, `SELECT room_id, signals FROM wifi_room_samples`)
+	rows, err := a.db.Query(ctx, `SELECT room_id, signals, created_at FROM wifi_room_samples ORDER BY room_id, id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +139,7 @@ func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 	for rows.Next() {
 		var s roomSample
 		var raw []byte
-		if err := rows.Scan(&s.RoomID, &raw); err != nil {
+		if err := rows.Scan(&s.RoomID, &raw, &s.CreatedAt); err != nil {
 			return nil, err
 		}
 		if !live[s.RoomID] || json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
