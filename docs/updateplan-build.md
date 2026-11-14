@@ -147,7 +147,7 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 18 | S4a | Weekly digest | S1a | built (#530) |
 | 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |
 | 20 | S6a-S6b | Guest VLAN wizard | VLAN applies verified on hardware lab | BLOCKED |
-| 21 | S6c | Share guest QR codes (existing guest network) | - | built (this PR) |
+| 21 | S6c | Share guest QR codes (existing guest network) | - | built (#531) |
 | 22 | S9 | Presets, replace/retire | S2c | later |
 
 ---
