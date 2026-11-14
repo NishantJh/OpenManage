@@ -53,6 +53,13 @@ Pillar 11 (plan.md Section 17, docs/updateplan.md G1). Read-only and computed fr
 - `POST /api/attention/{key}/dismiss` — body `{"days": 1..30}`; hides one dismissible note for the signed-in user. 404 for an item that is no longer in the feed, 400 for a warning or problem. Admin or operator. Audited as `attention.dismiss` (key and days only).
 - `DELETE /api/attention/{key}` — removes the caller's dismissal and makes the item visible again. Admin or operator. Audited as `attention.restore`.
 
+## Runbooks
+
+Pillar 11 S7c. Three guided checks that combine stored data with a few fixed, read-only device commands. Runs live in memory only, expire after ten minutes and never keep raw device output. Admin only.
+- `GET /api/triage/runbooks` — the runbooks (`id`, `title`, `description`, `needs_device`) and the devices that can be chosen (`id`, `name`, `role`, `status`).
+- `POST /api/triage/runbooks/{id}/run` — body `{}` or, for `device_missing`, `{"device_id": "<uuid>"}`. Returns `202` with the run. `internet_down` picks the router itself and returns `409` when none is enrolled; `device_missing` requires a known device; one run per device at a time returns `409`. `internet_down` runs three read-only commands with a ten second limit each: `ubus call network.interface dump`, `ping -c 3 -W 2 1.1.1.1`, and `nslookup one.one.one.one`; the verdict uses the ping and the name lookup together. `wifi_drops` only reads the last day of stored Wi-Fi history and applies the client-diagnosis rules across the home; it says so instead when client tracking is off or there is less than a day of history. `device_missing` looks the device up, then opens a TCP connection to port 22 on its saved private address only. Nothing is written to a device. Audited as `triage.run` with the runbook id and verdict code only.
+- `GET /api/triage/runs/{id}` — the run's steps (`pending`, `running`, `ok`, `failed`), each with a plain-language detail, plus the final `verdict` (same shape as a client diagnosis verdict). `404` when the run is unknown or older than ten minutes.
+
 ## Configuration snapshots and drift
 
 - `POST /api/devices/{id}/config-snapshots` — reads the device's `uci export` and stores it encrypted at rest. Returns `first`, `changed` (drift since the previous snapshot) and `change_count`. An unchanged configuration only refreshes `last_verified_at`. The last 100 snapshots per device are kept. Admin.

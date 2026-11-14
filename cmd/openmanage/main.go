@@ -85,6 +85,12 @@ type app struct {
 	vlanApplyLocks keyedMutex
 	// vlanAPApplyLocks serialises access-point applies and undos (V5).
 	vlanAPApplyLocks keyedMutex
+	// triageRuns keeps runbook progress in memory only (S7c); a run expires after ten minutes.
+	triageRuns triageRegistry
+	// triageLocks allows one runbook per device at a time.
+	triageLocks keyedMutex
+	// triageReach reaches a device from the server; tests replace it. Nil means a real TCP dial.
+	triageReach func(ctx context.Context, address string) error
 	// vlanPathDeps replaces the device-side tagged-path test; tests set it.
 	vlanPathDeps func(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string)
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
@@ -334,6 +340,9 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("GET /api/attention", a.listAttention)
 	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
 	handle("DELETE /api/attention/{key}", a.restoreAttention)
+	handle("GET /api/triage/runbooks", a.listTriageRunbooks)
+	handle("POST /api/triage/runbooks/{id}/run", a.startTriageRun)
+	handle("GET /api/triage/runs/{id}", a.getTriageRun)
 	handle("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
 	handle("GET /api/shared-settings", a.listSharedSettings)
 	handle("GET /api/shared-settings/drift", a.sharedSettingsDrift)

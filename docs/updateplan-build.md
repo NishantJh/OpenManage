@@ -139,9 +139,9 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 10 | S5b | Coverage on the Map | S5a | built (#512) |
 | 11 | S2a | Optimize run: preview on the server | S1a | built (#513) |
 | 12 | S2b | Optimize apply + undo, one AP at a time | S2a | built (#519) |
-| 13 | S2c | Wi-Fi page uses optimize runs | S2b | built (this PR) |
-| 14 | S7c | Runbooks backend | S7a | ready [review] |
-| 15 | S7d | Runbooks UI | S7c | after S7c |
+| 13 | S2c | Wi-Fi page uses optimize runs | S2b | built (#522) |
+| 14 | S7c | Runbooks backend | S7a | built (this PR) |
+| 15 | S7d | Runbooks UI | S7c | ready |
 | 16 | S3a | Home score (read-only) | - | built (#514) |
 | 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
 | 18 | S4a | Weekly digest | S1a | ready |
