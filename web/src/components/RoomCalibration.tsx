@@ -47,7 +47,7 @@ export default function RoomCalibration({rooms,clients,dirty,onChanged}:{rooms:F
     <span className="fp-cal-name">{ready&&<Check size={13} aria-hidden="true"/>}{r.name}</span>
     <small>{c?(ready?"Ready · "+n+" sample"+(n===1?"":"s"):n+" of 3 samples"):"Not calibrated"}</small>
     <span className="fp-cal-dots" aria-hidden="true">{[0,1,2].map(i=> (<i key={i} className={i<Math.min(n,3)?"on":""} />))}</span>
-    {c&&<button className="secondary" disabled={busy} onClick={()=>void reset(r.id,r.name)}>Reset</button>}
+    {c&&<Button variant="secondary" disabled={busy} onClick={()=>void reset(r.id,r.name)}>Reset</Button>}
    </li>
   );
  }

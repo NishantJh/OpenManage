@@ -1,10 +1,9 @@
-import { Button, Checkbox, Field, Segmented, Select, TextInput, Toggle, timeAgo, useConfirm } from "./ui";
+import { Button, Callout, Checkbox, Field, Segmented, Select, Tabs, TextInput, Toggle, timeAgo, useConfirm } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Check, Crop, Eye, EyeOff, Image as ImageIcon, Move, Plus, Save, Trash2, Upload, Wifi } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import ApPollStatus from "./ApPollStatus";
 import RoomCalibration from "./RoomCalibration";
-import { Tabs } from "./ui";
 import type { ReactNode } from "react";
 import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSettings, Role, UsageView, WifiClient, WifiClientEvent } from "../types";
 
@@ -270,8 +269,8 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const tabs:{key:MapTab;label:string}[]=[{key:"map",label:"Map"},{key:"edit",label:"Edit rooms and access points"},{key:"calibration",label:"Room calibration"}];
  return <section className={"audit-section fp fp-tab-"+tab}>
   <div className="section-head"><div><h2>Floor plan</h2><p>{desc}</p></div>
-   {canEdit&&(dirty||tab==="edit")&&<div className="tools">{dirty&&<span className="muted">Unsaved changes</span>}<button className="primary" disabled={!dirty||saving} onClick={()=>void save()}><Save size={15}/> {saving?"Saving…":"Save"}</button></div>}</div>
-  {message&&<div className={message.tone}>{message.text}<button onClick={()=>setMessage(null)}>Dismiss</button></div>}
+   {canEdit&&(dirty||tab==="edit")&&<div className="tools">{dirty&&<span className="muted">Unsaved changes</span>}<Button variant="primary" disabled={!dirty||saving} onClick={()=>void save()}><Save size={15}/> {saving?"Saving…":"Save"}</Button></div>}</div>
+  {message&&<Callout tone={message.tone==="error"?"error":"ok"}>{message.text}<Button variant="secondary" size="sm" onClick={()=>setMessage(null)}>Dismiss</Button></Callout>}
   {canEdit&&<div className="fp-tabs"><Tabs items={tabs} value={tab} onChange={setTab} label="Floor plan sections"/></div>}
   <div className="fp-grid">
    <div className="fp-card fp-map">
@@ -285,7 +284,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
     </div>
     {focusId&&<div className="fp-focus-note">
      <span role="status">{focusText}</span>
-     <button type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</button>
+     <Button variant="secondary" type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</Button>
     </div>}
     <div className="fp-stage">
     <svg ref={svg} viewBox={`${-PAD} ${-PAD} ${extentX+PAD} ${extentY+PAD}`} className={"fp-svg"+(plan.image?" has-image":"")+((adjust||cropping)&&img?" adjusting":"")} onPointerMove={move} onPointerUp={()=>setDrag(null)} role="group" aria-label="Floor plan">
@@ -329,11 +328,11 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
     {(()=>{const d=dots.find(v=>v.c.id===hover);if(!d)return null;const c=d.c,fx=(d.x+PAD)/(extentX+PAD),fy=(d.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{c.label||c.name||"Unknown device"}</b><span>{nameOf(placedAt(c))}{d.room?" · "+d.room:""}{c.connected&&c.signal_dbm!==null?" · "+c.signal_dbm+" dBm":""}</span><small>{c.mac_hint} · {c.connected?"connected":"last seen "+timeAgo(c.last_seen)} · {confidenceText[c.placement_confidence]??""}</small></div>})()}
     {wiredDot&&hover===wiredDot.id&&(()=>{const fx=(wiredDot.x+PAD)/(extentX+PAD),fy=(wiredDot.y+PAD)/(extentY+PAD);return <div className="fp-tip" role="status" style={{left:fx*100+"%",top:fy*100+"%",transform:`translate(${fx>0.6?"calc(-100% - 14px)":"14px"},${fy<0.2?"-15%":fy>0.8?"-85%":"-50%"})`}}><b>{wiredDot.name||wiredDot.macHint}</b><span>Wired to {wiredDot.deviceName}{wiredDot.port?" · "+wiredDot.port:""}{wiredDot.room?" · "+wiredDot.room:""}</span><small>{wiredDot.macHint} · room of the port, not a measured position</small></div>})()}
     </div>
-    {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{tab!=="edit"&&<button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
+    {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{tab!=="edit"&&<Button variant="secondary" className="fp-gap-top" onClick={addRoom}><Plus size={15}/> Add room</Button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
     <p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p>
    </div>
    <aside className="fp-card fp-side">
-    <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<button className="secondary" aria-label="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={14}/> Clear</button>}</div>
+    <div className="fp-side-head"><div><h3>Devices</h3><small>{clients.length===0?(tracking?"Waiting for the first poll":"Tracking is off"):connectedCount+" connected · "+clients.length+" seen in 24 h"}</small></div>{isAdmin&&clients.length>0&&<Button variant="secondary" ariaLabel="Clear device data" title="Clear device data" onClick={()=>void clearClients()}><Trash2 size={14}/> Clear</Button>}</div>
     <ApPollStatus devices={devices} tracking={tracking}/>
     {clients.length===0&&<div className="fp-blank"><Wifi size={22}/><p>{tracking?"Connected devices will appear here after the next poll.":"Turn on tracking to see which devices are connected to which access point, and where they roamed."}</p></div>}
     <ul className="fp-devices">{clients.map(c=><li key={c.id} className={c.hidden?"hidden":""}>
@@ -353,22 +352,22 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
    </aside>
   </div>
   {canEdit&&tab==="edit"&&<div ref={editCard} className="fp-card fp-edit">
-   <div className="fp-edit-top"><div><h3>Plan image, rooms and access points</h3><small>Set the picture width, draw rooms, then place access points. Changes are saved with Save above.</small></div><button className="secondary" onClick={addRoom}><Plus size={15}/> Add room</button></div>
+   <div className="fp-edit-top"><div><h3>Plan image, rooms and access points</h3><small>Set the picture width, draw rooms, then place access points. Changes are saved with Save above.</small></div><Button variant="secondary" onClick={addRoom}><Plus size={15}/> Add room</Button></div>
    <div className="fp-edit-grid">
     <div className="fp-image-row">
      <span className="fp-image-title"><ImageIcon size={14}/> Plan image</span>
      <label className={"secondary fp-file"+(imgBusy?" disabled":"")}><Upload size={14}/> {plan.image?"Replace image":"Upload image"}<input type="file" accept="image/png,image/jpeg" disabled={imgBusy} aria-label="Upload plan image" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void uploadImage(f)}}/></label>
-     {plan.image&&<>{cropping?<><button className="primary" onClick={applyCrop}><Check size={14}/> Apply crop</button><button className="secondary" onClick={()=>setDraft(null)}>Cancel crop</button></>:canEdit&&<><button className="secondary" onClick={startCrop}><Crop size={14}/> Crop image</button><button className="secondary" onClick={()=>change(latch({...plan}))} title="Move the picture, rooms and access points to the top-left corner of the canvas">Snap to corner</button></>}
-      <button className={"secondary"+(adjust?" on":"")} aria-pressed={adjust} disabled={cropping} onClick={()=>setAdjust(!adjust)}><Move size={14}/> {adjust?"Done adjusting":"Move and scale"}</button>
+     {plan.image&&<>{cropping?<><Button variant="primary" onClick={applyCrop}><Check size={14}/> Apply crop</Button><Button variant="secondary" onClick={()=>setDraft(null)}>Cancel crop</Button></>:canEdit&&<><Button variant="secondary" onClick={startCrop}><Crop size={14}/> Crop image</Button><Button variant="secondary" onClick={()=>change(latch({...plan}))} title="Move the picture, rooms and access points to the top-left corner of the canvas">Snap to corner</Button></>}
+      <Button variant="secondary" active={adjust} ariaPressed={adjust} disabled={cropping} onClick={()=>setAdjust(!adjust)}><Move size={14}/> {adjust?"Done adjusting":"Move and scale"}</Button>
       <span className="fp-image-width">Width (ft)<SizeInput label="Plan image width" minFt={3.3} value={plan.image.width_m} onCommit={w=>change({...plan,image:{...plan.image!,width_m:w}})}/></span>
-      <button className="secondary" aria-label="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</button></>}
+      <Button variant="secondary" ariaLabel="Remove plan image" title="Remove the picture only; rooms and access points stay" disabled={imgBusy} onClick={()=>void removeImage()}><Trash2 size={14}/> Remove image</Button></>}
      <small>PNG or JPEG, up to 5 MB. Set the width of the whole picture in feet (or drag its corner) so it matches your real rooms.</small></div>
     {plan.rooms.length>0&&<div className="fp-edit-head"><span>Room</span><span>Width (ft)</span><span>Height (ft)</span><span/></div>}
-    {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><TextInput size="sm" ariaLabel="Room name" dataRoom={r.id} maxLength={60} value={r.name} onChange={v=>patchRoom(r.id,{name:v})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><button className="secondary fp-remove" aria-label={"Remove "+r.name} title={"Remove this room; press Save to apply"} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/> Remove</button></div>)}
-    {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><button className="secondary fp-remove" aria-label={"Remove "+nameOf(a.device_id)+" from the map"} title={"Remove this access point from the plan; press Save to apply. It stays in Devices."} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/> Remove from map</button></div>)}
-    <div className="fp-place"><Select ariaLabel="Device to place" value={pick} onChange={setPick} options={[{value:"",label:"Place a device on the plan…"},...unplaced.map(d=>({value:d.id,label:d.name}))]}/><button className="secondary" disabled={!pick} onClick={place}>Place</button></div>
+    {plan.rooms.map(r=><div className="fp-edit-row" key={r.id}><TextInput size="sm" ariaLabel="Room name" dataRoom={r.id} maxLength={60} value={r.name} onChange={v=>patchRoom(r.id,{name:v})}/><SizeInput label={r.name+" width"} value={r.w} onCommit={w=>patchRoom(r.id,{w})}/><SizeInput label={r.name+" height"} value={r.h} onCommit={h=>patchRoom(r.id,{h})}/><Button variant="secondary" className="fp-remove" ariaLabel={"Remove "+r.name} title={"Remove this room; press Save to apply"} onClick={()=>change({...plan,rooms:plan.rooms.filter(x=>x.id!==r.id)})}><Trash2 size={14}/> Remove</Button></div>)}
+    {plan.placements.map(a=><div className="fp-edit-row fp-edit-ap" key={a.device_id}><span><i className="fp-dot ap"/> Access point <b>{nameOf(a.device_id)}</b></span><span/><span/><Button variant="secondary" className="fp-remove" ariaLabel={"Remove "+nameOf(a.device_id)+" from the map"} title={"Remove this access point from the plan; press Save to apply. It stays in Devices."} onClick={()=>change({...plan,placements:plan.placements.filter(x=>x.device_id!==a.device_id)})}><Trash2 size={14}/> Remove from map</Button></div>)}
+    <div className="fp-place"><Select ariaLabel="Device to place" value={pick} onChange={setPick} options={[{value:"",label:"Place a device on the plan…"},...unplaced.map(d=>({value:d.id,label:d.name}))]}/><Button variant="secondary" disabled={!pick} onClick={place}>Place</Button></div>
    </div></div>}
-   {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty} onChanged={()=>void loadClients()}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><button className="secondary" style={{marginTop:12}} onClick={addRoom}><Plus size={15}/> Add room</button></div>)}
+   {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty} onChanged={()=>void loadClients()}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><Button variant="secondary" className="fp-gap-top" onClick={addRoom}><Plus size={15}/> Add room</Button></div>)}
    {tab==="map"&&presence}
    {dialog}
  </section>;
