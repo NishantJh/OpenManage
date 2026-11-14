@@ -1,8 +1,9 @@
-import { Button, Callout, Checkbox, Field, Select, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Disclosure, Field, Select, shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingEntry, RoamingReport, RoamingRun } from "../types";
+import { roamingOutcome } from "../outcomes";
 
 const optionName:Record<string,string>={ieee80211r:"Fast roaming (802.11r)",mobility_domain:"Mobility domain",ft_over_ds:"Fast roaming over DS",ft_psk_generate_local:"Local fast-roaming keys",ieee80211k:"Neighbour reports (802.11k)",bss_transition:"Network steering (802.11v)",reassociation_deadline:"Reassociation deadline"};
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
@@ -100,6 +101,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
  }
  const blocked=!!preview&&preview.entries.some(e=>e.status==="unreadable");
  const canApply=!!preview&&preview.id>0&&preview.status==="previewed"&&!blocked&&preview.entries.some(e=>e.status==="ready");
+ const outcome=roamingOutcome(preview?.ssid??ssid,preview?.entries.filter(e=>e.status==="ready").length??0);
  return <div className="table-card wifi-roaming">
   <div className="table-meta"><span>Turns on fast roaming (802.11r), neighbour reports (802.11k) and, where the access point supports it, network steering (802.11v) for one network on every access point that offers it.</span></div>
   {error&&<Callout tone="error">{error}</Callout>}
@@ -115,7 +117,8 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
    {preview.warnings.map(w=><Callout tone="info" key={w} icon={<AlertTriangle size={14}/>}>{w}</Callout>)}
    {preview.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}
    {canApply?<>
-    <Checkbox checked={ack} onChange={setAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
+    <Checkbox checked={ack} onChange={setAck} label={outcome.notice}/>
+    <Disclosure title="Technical details">{outcome.technical}</Disclosure>
     <div className="tools"><Button variant="primary" onClick={()=>void doApply()} disabled={!ack||busy}>Apply roaming profile</Button></div>
    </>:<Callout tone="info" icon={<Info size={14}/>}>{blocked?"Some access points could not be read. Fix their connection and preview again; applying is blocked until then.":"Nothing to apply."}</Callout>}
   </div>}
@@ -133,7 +136,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     {r.kind==="apply"&&r.can_undo&&undoing!==r.id&&<div className="tools"><Button variant="secondary" onClick={()=>{setUndoing(r.id);setUndoAck(false)}} disabled={busy||!!running} icon={<Undo2 size={14}/>}>Undo roaming profile</Button></div>}
     {r.kind==="apply"&&undoing===r.id&&<Callout tone="info">
      <div>This puts every option the profile changed back to its original value (options that were not set are removed), one access point at a time.</div>
-     <Checkbox checked={undoAck} onChange={setUndoAck} label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."/>
+     <Checkbox checked={undoAck} onChange={setUndoAck} label={outcome.notice}/>
      <div className="tools"><Button variant="primary" onClick={()=>void doUndo(r.id)} disabled={!undoAck||busy}>Undo now</Button><Button variant="secondary" onClick={()=>setUndoing(null)} disabled={busy}>Cancel</Button></div>
     </Callout>}
     {r.kind==="apply"&&!r.can_undo&&r.undo_blocked_reason&&<small>{r.undo_blocked_reason}</small>}
