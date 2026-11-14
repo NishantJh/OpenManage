@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
-import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear, shortDate } from "./ui";
+import { Button, Callout, Checkbox, Field, RefreshButton, Select, TextInput, shortDate, useAutoClear } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],
@@ -151,9 +151,9 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
 
   if(!canRead)return null;
   return <section className="firmware-rollouts">
-    <div className="section-head"><div><h2>Update several devices</h2><p>Update one device first. If it works, update the rest in small groups. Nothing starts until you say so.</p></div><div className="tools">{canAdmin&&<button className="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close":"New update plan"}</button>}<RefreshButton onRefresh={()=>refresh()} disabled={loading||busy} /></div></div>
-    {error&&<div className="error backup-message">{error}</div>}
-    {notice&&<div className="notice backup-message">{notice}</div>}
+    <div className="section-head"><div><h2>Update several devices</h2><p>Update one device first. If it works, update the rest in small groups. Nothing starts until you say so.</p></div><div className="tools">{canAdmin&&<Button variant="primary" onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close":"New update plan"}</Button>}<RefreshButton onRefresh={()=>refresh()} disabled={loading||busy} /></div></div>
+    {error&&<Callout tone="error" className="backup-message">{error}</Callout>}
+    {notice&&<Callout tone="info" className="backup-message">{notice}</Callout>}
     {showCreate&&canAdmin&&<div className="table-card rollout-create">
       <div className="table-meta"><span>● &nbsp; New update plan</span><span>Making a plan does not change any device.</span></div>
       <div className="rollout-form-grid">
@@ -174,9 +174,9 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
     <div className="rollout-layout">
       <div className="table-card rollout-list">
         <div className="table-meta"><span>● &nbsp; Update plans &nbsp; <b>{rollouts.length}</b></span></div>
-        {loading?<p className="empty-line">Loading update plans…</p>:rollouts.length===0?<p className="empty-line">No update plans yet.</p>:rollouts.map(r=><button key={r.id} className={"rollout-list-item"+(selectedID===r.id?" selected":"")} onClick={()=>setSelectedID(r.id)}>
+        {loading?<p className="empty-line">Loading update plans…</p>:rollouts.length===0?<p className="empty-line">No update plans yet.</p>:rollouts.map(r=><Button variant="secondary" key={r.id} className={"rollout-list-item"+(selectedID===r.id?" selected":"")} onClick={()=>setSelectedID(r.id)}>
           <span><b>#{r.id} · OpenWrt {r.version}</b><small>{r.devices.length} devices · {r.created_at?shortDate(r.created_at):""}</small></span><strong className={"rollout-status status-"+r.status}>{r.status.replaceAll("_"," ")}</strong>
-        </button>)}
+        </Button>)}
       </div>
       <div className="rollout-detail">
         {!selected&&<div className="table-card"><p className="empty-line">Choose an update plan or make a new one.</p></div>}
@@ -184,7 +184,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
           <div className="table-card rollout-overview">
             <div className="table-meta"><span>● &nbsp; Update plan #{selected.id} · OpenWrt {selected.version}</span><strong className={"rollout-status status-"+selected.status}>{selected.status.replaceAll("_"," ")}</strong></div>
             <div className="rollout-facts"><div><small>CURRENT STEP</small><b>{currentBatchLabel}</b></div><div><small>AT THE SAME TIME</small><b>up to {selected.max_concurrent_flashes}</b></div><div><small>DEVICES</small><b>{selected.devices.length}</b></div><div><small>UPDATED FIRST</small><b>{selected.devices.find(d=>d.device_id===selected.canary_device_id)?.device_name??selected.canary_device_id}</b></div></div>
-            {selected.pause_reason&&<div className="warning backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Look at the device notes below. Resume works only when no device may have been changed; a device whose update never started goes back to the queue.</p></div>}
+            {selected.pause_reason&&<Callout tone="warn" className="backup-message"><b>Paused:</b> {selected.pause_reason}<p>Do not retry a flash that may have been sent. Look at the device notes below. Resume works only when no device may have been changed; a device whose update never started goes back to the queue.</p></Callout>}
             <div className="snapshot-controls">
               {canPreview&&<Button variant="primary" disabled={busy} onClick={()=>void action("/preview",undefined,"Plan checked.")}>Check plan</Button>}
               {canStart&&<Button variant="danger" disabled={busy} onClick={()=>void action("/start",undefined,"Plan started. Get the first device ready.")}>Start plan</Button>}
@@ -232,10 +232,10 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
                 <div><span className="rollout-batch">{member.batch_number===0?"FIRST":"GROUP "+member.batch_number}</span><strong className={"rollout-status status-"+member.status}>{member.status.replaceAll("_"," ")}</strong></div>
               </div>
               {member.plan&&<div className="rollout-plan-summary"><span>Plan fingerprint <code>{short(member.plan_digest??"")}</code></span><span>Inventory <code>{short(member.inventory_digest)}</code></span><span>Package list version <b>{member.desired_package_set_revision}</b></span><span>{member.plan.packages.length} package entries · {member.plan.warnings.length} warnings · {member.plan.blockers.length} blockers</span></div>}
-              {member.guidance&&<p className="warning"><b>What to do:</b> {member.guidance}</p>}
-              {member.plan?.blockers.map(item=><p className="error" key={item}>{item}</p>)}
-              {member.plan?.warnings.map(item=><p className="warning" key={item}>{item}</p>)}
-              {canAdmin&&member.status==="queued"&&member.batch_number===selected.current_batch&&((member.batch_number===0&&selected.status==="awaiting_canary")||(member.batch_number>0&&selected.status==="batch_running"))&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void prepareDevice(member.device_id)}>Get {member.device_name} ready</button></div>}
+              {member.guidance&&<Callout tone="warn"><b>What to do:</b> {member.guidance}</Callout>}
+              {member.plan?.blockers.map(item=><Callout tone="error" key={item}>{item}</Callout>)}
+              {member.plan?.warnings.map(item=><Callout tone="warn" key={item}>{item}</Callout>)}
+              {canAdmin&&member.status==="queued"&&member.batch_number===selected.current_batch&&((member.batch_number===0&&selected.status==="awaiting_canary")||(member.batch_number>0&&selected.status==="batch_running"))&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy} onClick={()=>void prepareDevice(member.device_id)}>Get {member.device_name} ready</Button></div>}
               {member.upgrade_id!==undefined&&member.upgrade_id!==null&&<UpgradeJob deviceId={member.device_id} deviceName={member.device_name} version={selected.version} role={role} plan={member.plan??emptyPlan} campaignMode upgradeId={member.upgrade_id} campaignActive={activeStatuses.includes(selected.status)}/>}
             </article>)}
           </div>

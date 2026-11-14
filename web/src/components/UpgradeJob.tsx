@@ -1,10 +1,9 @@
 import { askAdminPassword } from "./AdminPasswordPrompt";
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, TextInput, shortTime } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
 import type { FirmwarePlan, FirmwareUpgrade, Role } from "../types";
-import { Button, Checkbox, TextInput } from "./ui";
 
 const open=(s:string)=>s==="preparing"||s==="ready"||s==="flashing"||s==="verifying";
 const mib=(b:number)=>(b/1024/1024).toFixed(1)+" MiB";
@@ -37,17 +36,17 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,device
  const checks=job?.result??[];
  return <div className="upgrade-job"><div className="section-head"><div><h2>{campaignMode?"Update one device":"Update this device"}</h2><p>Getting ready builds the new software, takes a backup and copies it to the device. Nothing is installed until you confirm.</p></div></div>
  {!campaignMode&&<Steps status={job?job.status:null} sameVersion={!job||job.version===version}/>}
- {error&&<div className="error backup-message">{error}</div>}
+ {error&&<Callout tone="error" className="backup-message">{error}</Callout>}
  {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; OpenWrt {job.version} &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{shortTime(job.finished_at)}</span>}</div>
   <div className="upgrade-body">
    {(job.status==="preparing"||job.status==="flashing"||job.status==="verifying")&&<p><b>{job.step||"Working"}</b>{job.detail&&" · "+job.detail}</p>}
    {(job.status==="flashing"||job.status==="verifying")&&<p className="empty-line">The device restarts and is unreachable for a few minutes. This page updates by itself. Do not unplug the device.</p>}
    {job.status==="ready"&&<>
     <p>Image <code>{job.image_name}</code> · {mib(job.image_size)} · SHA-256 <code>{job.image_sha256.slice(0,16)}…</code></p>
-    <p className="warning"><AlertTriangle size={16}/> All Wi-Fi clients lose their connection and the network is down for several minutes while the device restarts.{deviceRole==="router"?" This is the main router, so internet and Wi-Fi for the whole home stop until it comes back.":""}</p>
+    <Callout tone="warn" icon={<AlertTriangle size={16}/>}>All Wi-Fi clients lose their connection and the network is down for several minutes while the device restarts.{deviceRole==="router"?" This is the main router, so internet and Wi-Fi for the whole home stop until it comes back.":""}</Callout>
     <p>A backup was taken and is kept until you acknowledge the result.{job.expires_at&&" The staged image expires at "+shortTime(job.expires_at)+"."}</p>
     {job.plan&&job.plan.packages.length>0&&<details className="plan-details"><summary>Final package list ({job.plan.packages.length})</summary><p><code>{job.plan.packages.join(" ")}</code></p></details>}
-    {jobWarnings.length>0&&<div className="warning plan-warnings">{jobWarnings.map(w=><Checkbox key={w} checked={seen.includes(w)} onChange={checked=>setSeen(s=>checked?[...s,w]:s.filter(x=>x!==w))} label={w}/>)}</div>}
+    {jobWarnings.length>0&&<Callout tone="warn" className="plan-warnings">{jobWarnings.map(w=><Checkbox key={w} checked={seen.includes(w)} onChange={checked=>setSeen(s=>checked?[...s,w]:s.filter(x=>x!==w))} label={w}/>)}</Callout>}
     {canFlash?<div className="snapshot-controls"><TextInput ariaLabel="Device name" placeholder={"Type "+deviceName+" to confirm"} value={typed} onChange={setTyped}/><Button variant="danger" disabled={busy||!nameOk||!allSeen} onClick={()=>void askAdminPassword("Updating "+deviceName+" restarts it.").then(pw=>{if(pw)return call("/"+job.id+"/flash",{confirm_name:typed,acknowledge_warnings:jobWarnings.length>0&&allSeen,admin_password:pw},"Could not start the update")})}><Rocket size={15}/> Update {deviceName}</Button></div>:<p className="empty-line">{campaignMode&&!campaignActive?"The plan is paused, so updating is switched off.":"Only an administrator can install the update."}</p>}
     {role==="admin"&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel update</Button></div>}
    </>}
@@ -55,10 +54,10 @@ export default function UpgradeJob({deviceId,deviceName,version,role,plan,device
    {(job.status==="done"||job.status==="done_with_warnings"||job.status==="needs_attention")&&<>
     <p>{job.detail}</p>
     {checks.length>0&&<ul className="check-list">{checks.map(c=><li key={c.name}><span className={"drift-tag check-"+c.status}>{checkTag[c.status]??c.status}</span> <b>{c.name}</b> {c.detail}</li>)}</ul>}
-    {unacked&&canAcknowledge&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/acknowledge",undefined,"Could not acknowledge")}>Got it</button></div>}
+    {unacked&&canAcknowledge&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/acknowledge",undefined,"Could not acknowledge")}>Got it</Button></div>}
    </>}
-   {job.status==="preparing"&&canPrepare&&<div className="snapshot-controls"><button className="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel</button></div>}
+   {job.status==="preparing"&&canPrepare&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy} onClick={()=>void call("/"+job.id+"/cancel",undefined,"Could not cancel")}>Cancel</Button></div>}
   </div></div>}
- {!campaignMode&&!active&&!unacked&&(canPrepare?<div className="snapshot-controls"><button className="primary" disabled={busy||plan.blockers.length>0} onClick={()=>void call("",{version},"Could not start preparing")}>{busy?"Starting…":"Get ready to update to "+version}</button></div>:<div className="table-card"><p className="empty-line">Operators and administrators can get an update ready.</p></div>)}
+ {!campaignMode&&!active&&!unacked&&(canPrepare?<div className="snapshot-controls"><Button variant="primary" disabled={busy||plan.blockers.length>0} onClick={()=>void call("",{version},"Could not start preparing")}>{busy?"Starting…":"Get ready to update to "+version}</Button></div>:<div className="table-card"><p className="empty-line">Operators and administrators can get an update ready.</p></div>)}
  </div>;
 }

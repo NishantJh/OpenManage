@@ -3,7 +3,7 @@ import { ChevronDown, CloudDownload, Package } from "lucide-react";
 import { apiJSON } from "../api";
 import UpgradeJob from "./UpgradeJob";
 import type { FirmwareInventory, FirmwarePlan, FirmwareRelease, FirmwareSettings, Role } from "../types";
-import { Select } from "./ui";
+import { Button, Callout, Select } from "./ui";
 
 function Names({title,items,empty,note}:{title:string;items:string[];empty:string;note?:string}){
  return <div className="table-card firmware-list"><div className="table-meta"><span>● &nbsp; {title} &nbsp; <b>{items.length}</b></span>{note&&<span>{note}</span>}</div><div className="firmware-items">{items.length?items.map(i=><code key={i}>{i}</code>):<p className="empty-line">{empty}</p>}</div></div>;
@@ -26,11 +26,11 @@ export default function UpgradePlan({deviceId,deviceName,deviceRole,inventory,ro
  async function turnOn(){setBusy(true);setError("");try{onSettings(await apiJSON<FirmwareSettings>("/api/firmware/settings","PUT",{build_server_enabled:true,build_server_url:settings?.build_server_url},"Could not turn on the build server"))}catch(e){setError(e instanceof Error?e.message:"Could not turn on the build server")}finally{setBusy(false)}}
  const host=(()=>{try{return new URL(settings?.build_server_url??"").host}catch{return "the build server"}})();
  return <div className="upgrade-plan"><div className="section-head"><div><h2>Choose an update</h2><p>Pick a release to see what an update keeps, renames or leaves out. Nothing is built or installed yet.</p></div>{enabled&&canPlan&&releases.length>0&&<div className="tools"><Select ariaLabel="Release" value={version} onChange={setVersion} options={releases.map(r=>({value:r.version,label:releaseLabel(r,current)}))}/></div>}</div>
- {!enabled?<div className="info-card blue"><CloudDownload size={20}/><div><b>Build server is off</b><p>Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the releases and the packages each one offers. Turning it on lets OpenManage ask it about each device's target and model. Your package list is sent only when an image is built, which is a later step.</p>{role==="admin"?<div className="snapshot-controls"><button className="primary" onClick={()=>void turnOn()} disabled={busy}>{busy?"Turning on…":"Turn on the build server"}</button></div>:<p>Ask an administrator to turn it on.</p>}{error&&<p>{error}</p>}<span>OPT-IN</span></div></div>
+ {!enabled?<div className="info-card blue"><CloudDownload size={20}/><div><b>Build server is off</b><p>Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the releases and the packages each one offers. Turning it on lets OpenManage ask it about each device's target and model. Your package list is sent only when an image is built, which is a later step.</p>{role==="admin"?<div className="snapshot-controls"><Button variant="primary" onClick={()=>void turnOn()} disabled={busy}>{busy?"Turning on…":"Turn on the build server"}</Button></div>:<p>Ask an administrator to turn it on.</p>}{error&&<p>{error}</p>}<span>OPT-IN</span></div></div>
  :!canPlan?<div className="table-card"><p className="empty-line">Operators and administrators can view upgrade plans.</p></div>
  :<>
-  {error&&<div className="error backup-message">{error}</div>}
-  {/^http:/i.test(settings?.build_server_url??"")&&<div className="warning plan-warnings">This build server uses plain http. Anyone on your network could swap the firmware image it sends. Use https unless it is your own server on a trusted network.</div>}
+  {error&&<Callout tone="error" className="backup-message">{error}</Callout>}
+  {/^http:/i.test(settings?.build_server_url??"")&&<Callout tone="warn" className="plan-warnings">This build server uses plain http. Anyone on your network could swap the firmware image it sends. Use https unless it is your own server on a trusted network.</Callout>}
   {busy&&!plan&&<div className="table-card"><p className="empty-line">Asking the build server…</p></div>}
   {plan&&<>
    <div className="firmware-facts table-card">
@@ -38,8 +38,8 @@ export default function UpgradePlan({deviceId,deviceName,deviceRole,inventory,ro
     <div><small>IMAGE PROFILE</small><b>{plan.profile||"—"}</b><span>{plan.profile_title||"no matching image"}</span></div>
     <div><small>PACKAGE MANAGER</small><b>{plan.package_manager}</b><span>{plan.kernel?"kernel "+plan.kernel:""}</span></div>
    </div>
-   {plan.blockers.map(b=><div key={b} className="error backup-message">{b}</div>)}
-   {plan.warnings.length>0&&<div className="warning plan-warnings"><ul>{plan.warnings.map(w=><li key={w}>{w}</li>)}</ul></div>}
+   {plan.blockers.map(b=><Callout key={b} tone="error" className="backup-message">{b}</Callout>)}
+   {plan.warnings.length>0&&<Callout tone="warn" className="plan-warnings"><ul>{plan.warnings.map(w=><li key={w}>{w}</li>)}</ul></Callout>}
    {plan.blockers.length===0&&<details className="table-card plan-details"><summary className="table-meta">
     <span className="plan-details-title"><Package size={15}/> Package details</span>
     <span className="plan-details-hint"><span className="plan-details-copy">What is kept, renamed or left out</span><ChevronDown size={16} className="plan-details-chevron"/></span>

@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
-import { Button, Card, Select, Stepper, shortTime } from "./ui";
+import { Button, Callout, Card, DataTable, Select, Stepper, shortTime } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
 
@@ -43,7 +43,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
  {!enrolled.length?<div className="table-card"><p className="empty-line">Enroll a device to see its firmware.</p></div>:loading?<div className="table-card"><p className="empty-line">Loading…</p></div>:!m?<div className="table-card"><p className="empty-line"><PackageSearch size={15}/> No inventory yet.{canRead?" Read from device to see its release and packages.":""}</p></div>:<>
   {view==="update"?<>
    <p className="firmware-read">{device?.name} runs OpenWrt {m.release}{m.model?" on "+m.model:""}. Read {shortTime(inventory!.captured_at)}.</p>
-   {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
+   {m.extroot&&<Callout tone="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</Callout>}
    <UpgradePlan deviceId={deviceId} deviceName={device?.name??""} deviceRole={device?.role} inventory={inventory!} role={role} settings={settings} onSettings={s=>{setSettings(s);onChanged()}}/>
   </>:<>
   <div className="firmware-facts table-card">
@@ -55,10 +55,10 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
    <div><small>FREE MEMORY</small><b>{space(m.mem_available_kb)}</b><span>of {space(m.mem_total_kb)}</span></div>
   </div>
   <p className="firmware-read">Read {shortTime(inventory!.captured_at)} · last matched {shortTime(inventory!.last_verified_at)}</p>
-  {m.extroot&&<div className="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</div>}
-  {!m.rom_known&&<div className="notice">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</div>}
+  {m.extroot&&<Callout tone="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</Callout>}
+  {!m.rom_known&&<Callout tone="info">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</Callout>}
   {stock&&<p className="firmware-read">Compared with the official OpenWrt {stock.release} image for {stock.profile_title||stock.profile} ({stock.stock_count} default packages). Packages you installed and later removed do not appear.{stock.note?" "+stock.note:""}</p>}
-  {!stock&&canRead&&(stockError?<div className="notice">Could not compare with the official image: {stockError}</div>:!settings?.build_server_enabled&&<div className="notice">Turn on the build server on the Updates tab to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</div>)}
+  {!stock&&canRead&&(stockError?<Callout tone="info">Could not compare with the official image: {stockError}</Callout>:!settings?.build_server_enabled&&<Callout tone="info">Turn on the build server on the Updates tab to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.</Callout>)}
   <div className="firmware-grid">
    {stock?<>
     <List title="Added to the stock image" items={stock.added} empty="None. The device has only what the official image has." note="add these to a new image"/>
@@ -70,7 +70,11 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
    <List title="Custom feeds" items={m.custom_feeds} empty="None." note="credentials hidden"/>
    <List title="Files kept on upgrade" items={m.keep_list} empty="Only the standard configuration files." note="/etc/sysupgrade.conf"/>
   </div>
-  <div className="table-card firmware-all"><div className="table-meta"><span>● &nbsp; All packages &nbsp; <b>{m.packages.length}</b></span><Button size="sm" variant="secondary" onClick={()=>setShowAll(v=>!v)}>{showAll?"Hide":"Show"}</Button></div>{showAll&&<div className="table-scroll"><table><thead><tr><th>PACKAGE</th><th>VERSION</th><th></th></tr></thead><tbody>{m.packages.map(p=><tr key={p.name}><td>{p.name}</td><td><code>{p.version||"—"}</code></td><td>{added.has(p.name)&&<span className="drift-tag">ADDED</span>}{!stock&&p.user_installed&&<span className="drift-tag">YOURS</span>}{p.hold&&<span className="drift-tag">HELD</span>}</td></tr>)}</tbody></table></div>}</div>
+  <div className="table-card firmware-all"><div className="table-meta"><span>● &nbsp; All packages &nbsp; <b>{m.packages.length}</b></span><Button size="sm" variant="secondary" onClick={()=>setShowAll(v=>!v)}>{showAll?"Hide":"Show"}</Button></div>{showAll&&<DataTable<typeof m.packages[number]> rowKey={p=>p.name} rows={m.packages} columns={[
+   {key:"pkg",label:"Package",render:p=>p.name},
+   {key:"version",label:"Version",render:p=><code>{p.version||"—"}</code>},
+   {key:"flags",label:"",render:p=><>{added.has(p.name)&&<span className="drift-tag">ADDED</span>}{!stock&&p.user_installed&&<span className="drift-tag">YOURS</span>}{p.hold&&<span className="drift-tag">HELD</span>}</>},
+  ]}/>}</div>
   </>}
  </>}
  </div>;
