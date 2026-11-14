@@ -627,7 +627,7 @@ func bootstrapAdmin(ctx context.Context, db *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(ctx, "INSERT INTO users(username,password_hash,role) VALUES($1,$2,'admin') ON CONFLICT (username) DO NOTHING", username, string(hash))
+	_, err = db.Exec(ctx, "INSERT INTO users(username,password_hash,role,ui_prefs) VALUES($1,$2,'admin','{\"simple_mode\":true}'::jsonb) ON CONFLICT (username) DO NOTHING", username, string(hash))
 	if err != nil {
 		return err
 	}

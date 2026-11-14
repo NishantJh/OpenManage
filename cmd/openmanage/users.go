@@ -117,7 +117,8 @@ func (a *app) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var u userRecord
-	err = scanUser(tx.QueryRow(r.Context(), `INSERT INTO users(username,password_hash,role) VALUES($1,$2,$3)
+	err = scanUser(tx.QueryRow(r.Context(), `INSERT INTO users(username,password_hash,role,ui_prefs)
+		VALUES($1,$2,$3,'{"simple_mode":true}'::jsonb)
 		RETURNING `+userColumns, in.Username, string(hash), in.Role), &u)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
