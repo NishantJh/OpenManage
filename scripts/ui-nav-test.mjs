@@ -402,6 +402,19 @@ try {
   assert.equal(await mocked.locator(".fp-ap-g").count(), 1, "only the access point named after a room is placed");
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: setup wizard builds rooms from a template and places the named access point");
+  // The old /floor-plan?tab=calibration address opens the dialog of the first room that is not calibrated yet (API answers are mocked).
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
+  await mocked.route("**/api/floor-plan", planRoute({ rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }], placements: [{ device_id: "1", x: 3, y: 2 }] }));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([{ room_id: "a", room_name: "Living", samples: 3, last_at: null, ready: true }])));
+  await mocked.goto(baseUrl + "/floor-plan?tab=calibration");
+  await mocked.getByRole("dialog").getByRole("heading", { name: "Calibrate Office" }).waitFor();
+  assert.ok(!mocked.url().includes("tab=calibration"), "the old tab address is dropped once the dialog opens");
+  await mocked.keyboard.press("Escape");
+  await mocked.getByText("1 of 2 rooms calibrated").waitFor();
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: calibration opens as a dialog from the old address and the panel counts calibrated rooms");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
