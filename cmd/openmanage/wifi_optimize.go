@@ -407,7 +407,10 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 		a.failOptimizeRun(runID, msg)
 		return
 	}
-	live := a.readRoamingLiveAll(ctx, devices, false)
+	// Fast-roaming support depends on the installed Wi-Fi package. Read it live from the same
+	// inventory the roaming profile and advisor use (#521); a stored snapshot can be older than
+	// a package swap, and never reading it makes every AP look like it has no wpad/hostapd.
+	live := a.readRoamingLiveAll(ctx, devices, true)
 	if ctx.Err() != nil {
 		a.failOptimizeRun(runID, "the preview ran out of time; preview again")
 		return
