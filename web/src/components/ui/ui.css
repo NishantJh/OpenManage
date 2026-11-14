@@ -389,3 +389,4 @@
 .ui-skeleton-bar{display:block;height:1rem;border-radius:8px;background:var(--surface-2);animation:ui-pulse 1.2s ease-in-out infinite}
 @keyframes ui-pulse{50%{opacity:.5}}
 @media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}
+.table-card>.ui-table-wrap,details.table-card>.ui-table-wrap{border:0;border-radius:0}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedEntry, WifiSharedNetwork } from "../types";
-import { Button, Card, Field, Select, TextInput } from "./ui";
+import { Button, Callout, Card, Field, Select, TextInput } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 const optionLabel:Record<string,string>={ieee80211w:"802.11w",country:"Country code",htmode:"Channel width",roaming:"Roaming helpers"};
@@ -38,7 +38,7 @@ export default function WifiFleetSettings({devices,onChanged}:{devices:Device[];
  const remove=(e:SharedEntry)=>call(()=>apiJSON("/api/shared-settings","DELETE",{key:e.key,scope_kind:e.scope_kind,scope_ref:e.scope_ref},"Could not remove the Wi-Fi setting"),"Could not remove the Wi-Fi setting");
  function changeOption(next:string){setOption(next);setValue(next==="ieee80211w"?"1":next==="country"?"US":next==="roaming"?"1":widths[0])}
  return <Card icon={<Wifi size={16}/>} tone="violet" title="Wi-Fi shared settings" subtitle="802.11w, country code, channel width or roaming helpers for one network and band, mapped to each device's own radio sections.">
-  {error&&<div className="error">{error}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
   {networks.length===0?<p className="muted">No Wi-Fi network is known from the saved snapshots yet. Capture a device snapshot first.</p>:<>
    <div className="ui-controls-row">
     <Select label="Network" value={key} onChange={setKey} disabled={busy} options={networks.map(n=>({value:n.key,label:n.ssid+" ("+(bandLabel[n.band]??n.band)+")"}))}/>
@@ -51,7 +51,7 @@ export default function WifiFleetSettings({devices,onChanged}:{devices:Device[];
     <Button variant="primary" onClick={()=>void save()} disabled={busy||!network}>Save Wi-Fi setting</Button>
    </div>
    <small>Wi-Fi changes restart the radios and disconnect clients. Older clients may not reconnect when 802.11w is Required.</small>
-   {entries.length>0&&<ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{option==="ieee80211w"?pmfLabel[e.value]??e.value:e.value}</span> <button className="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</button></li>)}</ul>}
+   {entries.length>0&&<ul>{entries.map(e=><li key={e.key+e.scope_kind+e.scope_ref}>{entryLabel(e)} ({scopeName(e)}): <span className="config-value">{option==="ieee80211w"?pmfLabel[e.value]??e.value:e.value}</span> <Button variant="secondary" onClick={()=>void remove(e)} disabled={busy}>Remove</Button></li>)}</ul>}
   </>}
  </Card>;
 }

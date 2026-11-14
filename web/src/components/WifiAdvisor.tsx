@@ -1,9 +1,8 @@
-import { shortTime } from "./ui";
+import { DataTable, Button, Callout, Checkbox, shortTime } from "./ui";
 import { useEffect, useState } from "react";
-import { Checkbox } from "./ui";
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, Wrench, Ruler, XCircle } from "lucide-react";
 import { apiJSON } from "../api";
-import type { AdvisorRadioPlan, AdvisorReport, AdvisorSuggestion, RoamingReport, RoamingRun, Role } from "../types";
+import type { AdvisorTypeStat, AdvisorRadioPlan, AdvisorReport, AdvisorSuggestion, RoamingReport, RoamingRun, Role } from "../types";
 
 const when=(s:string)=>shortTime(s);
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
@@ -132,16 +131,16 @@ export default function WifiAdvisor({role}:{role:Role}){
  const radioCount=radioPlan?.batches.reduce((n,b)=>n+b.items.length,0)??0;
  const canApply=role==="admin"&&(report?.suggestions.some(s=>s.kind==="setting")??false);
  return <div className="table-card wifi-advisor">
-  <div className="table-meta"><span>{report?<>Based on the last 7 days ({report.hours_seen} hours of signal history). Suggestions only until you apply them.</>:"Suggestions only; nothing is changed."}</span><span className="tools"><small className="muted">{updated?"Updated "+updated:""}</small><button className="secondary" onClick={()=>void load()} disabled={loading||phase==="previewing"||phase==="applying"}><RefreshCw size={14} className={loading?"spin":""}/> {loading?"Refreshing…":"Refresh"}</button></span></div>
-  {error&&<div className="error">{error}</div>}
-  {report?.notes.map(n=><div className="notice" key={n}><Info size={14}/> {n}</div>)}
-  {report&&report.suggestions.length===0&&report.notes.length===0&&!loading&&<div className="notice"><Info size={14}/> No problems found in the recent signal history.</div>}
-  {role!=="admin"&&report?.suggestions.some(s=>s.kind==="setting")&&<div className="notice"><Info size={14}/> An administrator can apply these settings; this view is read-only.</div>}
+  <div className="table-meta"><span>{report?<>Based on the last 7 days ({report.hours_seen} hours of signal history). Suggestions only until you apply them.</>:"Suggestions only; nothing is changed."}</span><span className="tools"><small className="muted">{updated?"Updated "+updated:""}</small><Button variant="secondary" onClick={()=>void load()} disabled={loading||phase==="previewing"||phase==="applying"}><RefreshCw size={14} className={loading?"spin":""}/> {loading?"Refreshing…":"Refresh"}</Button></span></div>
+  {error&&<Callout tone="error">{error}</Callout>}
+  {report?.notes.map(n=><Callout tone="info" key={n} icon={<Info size={14}/>}>{n}</Callout>)}
+  {report&&report.suggestions.length===0&&report.notes.length===0&&!loading&&<Callout tone="info" icon={<Info size={14}/>}>No problems found in the recent signal history.</Callout>}
+  {role!=="admin"&&report?.suggestions.some(s=>s.kind==="setting")&&<Callout tone="info" icon={<Info size={14}/>}>An administrator can apply these settings; this view is read-only.</Callout>}
   {canApply&&<div className="advisor-all">
    <div><b>Apply all suggestions</b><p>Turns on fast roaming (802.11r), neighbour reports (802.11k) and steering (802.11v where supported) for every network on every access point. Lowers transmit power by 3 dB on the access points the advisor flags, never below 6 dBm, and moves a clashing radio to a free channel. Preview first; one confirmation; each device takes a backup and can be undone.</p></div>
-   {phase===""&&<button className="primary" onClick={()=>void previewAll()}>Preview all changes</button>}
-   {phase==="previewing"&&<button className="secondary" disabled><RefreshCw size={14} className="spin"/> Reading access points…</button>}
-   {phase==="done"&&<div className="notice"><CheckCircle2 size={14}/> Applied. The access points were changed one at a time.</div>}
+   {phase===""&&<Button variant="primary" onClick={()=>void previewAll()}>Preview all changes</Button>}
+   {phase==="previewing"&&<Button variant="secondary" disabled><RefreshCw size={14} className="spin"/> Reading access points…</Button>}
+   {phase==="done"&&<Callout tone="info" icon={<CheckCircle2 size={14}/>}>Applied. The access points were changed one at a time.</Callout>}
   </div>}
   {(phase==="previewed"||phase==="applying")&&<div className="advisor-preview">
    <div className="roaming-head"><b>Ready to apply</b><small>{ready} access point{ready===1?"":"s"} in the roaming bundle · {radioCount} radio setting{radioCount===1?"":"s"}</small></div>
@@ -162,18 +161,23 @@ export default function WifiAdvisor({role}:{role:Role}){
     <ul>{radioPlan.physical.map((p,i)=><li key={i}>{p}. OpenManage cannot apply this.</li>)}</ul>
    </section>}
    <Checkbox checked={ack} onChange={setAck} label="I understand each changed access point's Wi-Fi restarts briefly and devices reconnect. Changes run one device at a time."/>
-   <div className="tools"><button className="primary" onClick={()=>void applyAll()} disabled={!ack||phase==="applying"}>{phase==="applying"?"Applying…":"Apply all suggestions"}</button><button className="secondary" onClick={()=>{setPhase("");setRuns([]);setRadioPlan(null);setAck(false)}} disabled={phase==="applying"}>Cancel</button></div>
+   <div className="tools"><Button variant="primary" onClick={()=>void applyAll()} disabled={!ack||phase==="applying"}>{phase==="applying"?"Applying…":"Apply all suggestions"}</Button><Button variant="secondary" onClick={()=>{setPhase("");setRuns([]);setRadioPlan(null);setAck(false)}} disabled={phase==="applying"}>Cancel</Button></div>
   </div>}
   {(phase==="applying"||phase==="done"||phase==="failed")&&results.length>0&&<div className="advisor-results">
    <h4>Results</h4>
    <ul>{results.map((r,i)=><li key={i} className={r.status}><b>{r.name}</b>: {r.detail}{r.status==="failed"&&<XCircle size={13}/>}{r.status==="applied"&&<CheckCircle2 size={13}/>}</li>)}</ul>
    {stopReason&&<small>{stopReason}</small>}
-   {phase==="failed"&&<div className="tools"><button className="secondary" onClick={()=>setPhase("")}>Close</button></div>}
+   {phase==="failed"&&<div className="tools"><Button variant="secondary" onClick={()=>setPhase("")}>Close</Button></div>}
   </div>}
   {report&&report.types.length>0&&<details className="roaming-details"><summary>Roaming by device type</summary>
    <small>Type is guessed from each device's name, so renaming a device fixes a wrong guess. "Clinging" means connected to a weak access point while a much stronger one was in range.</small>
-   <table><thead><tr><th>Type</th><th>Devices</th><th>Roams</th><th>Back and forth</th><th>Clinging hours</th></tr></thead>
-   <tbody>{report.types.map(t=><tr key={t.type}><td>{t.label}</td><td>{t.clients}</td><td>{t.roams}</td><td>{t.back_and_forth}</td><td>{t.sticky_hours} of {t.connected_hours} ({t.sticky_percent}%)</td></tr>)}</tbody></table>
+   <DataTable<AdvisorTypeStat> rowKey={t=>t.type} rows={report.types} columns={[
+    {key:"type",label:"Type",render:t=>t.label},
+    {key:"clients",label:"Devices",render:t=>t.clients},
+    {key:"roams",label:"Roams",render:t=>t.roams},
+    {key:"bf",label:"Back and forth",render:t=>t.back_and_forth},
+    {key:"sticky",label:"Clinging hours",render:t=>`${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`},
+   ]}/>
   </details>}
   {report?.suggestions.map((s,i)=><Suggestion key={s.code+i+s.title} s={s}/>)}
  </div>;
@@ -184,7 +188,7 @@ function Suggestion({s}:{s:AdvisorSuggestion}){
  return <div className={"advisor-item "+(s.severity==="warning"?"adv-warn":"adv-note")}>
   <div className="roaming-head"><b>{s.title}</b>{s.severity==="warning"?<span className="status degraded"><AlertTriangle size={14}/> Worth fixing</span>:<span className="status online"><Info size={14}/> Worth a look</span>}{s.kind==="physical"?<span className="adv-tag"><Ruler size={12}/> PHYSICAL</span>:<span className="adv-tag"><Wrench size={12}/> SETTING</span>}</div>
   <p>{s.detail}</p>
-  {s.kind==="setting"&&s.setting&&<div className="notice"><div><b>Suggested setting:</b> {s.setting}</div></div>}
+  {s.kind==="setting"&&s.setting&&<Callout tone="info"><b>Suggested setting:</b> {s.setting}</Callout>}
   {s.kind==="physical"&&<small>Informational only: this needs a change in the building, so there is nothing to apply here.</small>}
   <details className="roaming-details"><summary>Evidence</summary>
    <small>{when(ev.from)} to {when(ev.to)}. Devices affected: {ev.client_count}{ev.clients.length>0&&<> ({ev.clients.map(c=>(c.label?c.label+" ":"")+c.mac_hint).join(", ")}{ev.client_count>ev.clients.length?", …":""})</>}. Access points: {s.devices.join(", ")}.</small>

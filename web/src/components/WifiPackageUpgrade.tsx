@@ -1,9 +1,8 @@
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, TextInput, shortTime } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, WifiPackagePreview, WifiPackageUpgrade as Upgrade } from "../types";
-import { Checkbox, TextInput } from "./ui";
 
 const kib=(kb:number)=>kb<1024?kb+" KiB":(kb/1024).toFixed(kb<10240?1:0)+" MiB";
 const tag:Record<string,string>={ok:"OK",warning:"CHECK",failed:"FAILED"};
@@ -26,8 +25,8 @@ export default function WifiPackageUpgrade({device,onChanged}:{device:Device;onC
  async function start(){const id=device.id;setBusy(true);setError("");try{await apiJSON("/api/devices/"+id+"/wifi-package-upgrades","POST",{confirm_name:typed,apply_now:applyNow,acknowledge_wifi_restart:ack},"Could not start the upgrade");setTyped("");setApplyNow(false);setAck(false);await loadJobs()}catch(e){if(current.current===id)setError(msg(e,"Could not start the upgrade"))}finally{if(current.current===id)setBusy(false)}}
  async function cancel(){if(!job)return;setBusy(true);setError("");try{await apiJSON("/api/devices/"+device.id+"/wifi-package-upgrades/"+job.id+"/cancel","POST",undefined,"Could not cancel");await loadJobs()}catch(e){setError(msg(e,"Could not cancel"))}finally{setBusy(false)}}
  const canStart=!!preview&&preview.eligible&&!preview.full&&typed===device.name&&applyNow&&ack&&!busy&&!running;
- return <div className="upgrade-job wifi-package"><div className="section-head"><div><h2><Wifi size={16}/> Full Wi-Fi package</h2><p>Some features, such as 802.11v client steering, need the full Wi-Fi package. OpenManage can replace the basic one on this access point when there is room. It saves the current package first and puts it back if anything goes wrong.</p></div><button className="secondary" disabled={busy||running} onClick={()=>void check()}>{preview?"Check again":"Check this device"}</button></div>
- {error&&<div className="error backup-message">{error}</div>}
+ return <div className="upgrade-job wifi-package"><div className="section-head"><div><h2><Wifi size={16}/> Full Wi-Fi package</h2><p>Some features, such as 802.11v client steering, need the full Wi-Fi package. OpenManage can replace the basic one on this access point when there is room. It saves the current package first and puts it back if anything goes wrong.</p></div><Button variant="secondary" disabled={busy||running} onClick={()=>void check()}>{preview?"Check again":"Check this device"}</Button></div>
+ {error&&<Callout tone="error" className="backup-message">{error}</Callout>}
  {preview&&<div className="table-card"><div className="table-meta"><span>● &nbsp; {preview.full?<>Already on <b>{preview.current_package}</b></>:<>Current: <b>{preview.current_package||"none found"}</b> {preview.current_version}</>}</span>{!preview.full&&preview.target_package&&<span>Upgrade to {preview.target_package}</span>}</div>
   <div className="upgrade-body">
    {preview.full?<p>This access point already has a full Wi-Fi package. Nothing to do.</p>:<>
@@ -38,8 +37,8 @@ export default function WifiPackageUpgrade({device,onChanged}:{device:Device;onC
      <div className="snapshot-controls"><TextInput ariaLabel="Device name" placeholder={"Type "+device.name+" to confirm"} value={typed} onChange={setTyped}/></div>
      <Checkbox checked={applyNow} onChange={setApplyNow} label="Apply now: replace the package now, with a 60 second automatic rollback."/>
      <Checkbox checked={ack} onChange={setAck} label="I understand Wi-Fi restarts on this device and its clients reconnect."/>
-     <div className="snapshot-controls"><button className="primary" disabled={!canStart} onClick={()=>void start()}>Upgrade to full Wi-Fi package</button></div>
-    </>:<div className="notice">Not offered for this access point until the failed checks above are resolved.</div>}
+     <div className="snapshot-controls"><Button variant="primary" disabled={!canStart} onClick={()=>void start()}>Upgrade to full Wi-Fi package</Button></div>
+    </>:<Callout tone="info">Not offered for this access point until the failed checks above are resolved.</Callout>}
    </>}
   </div></div>}
  {job&&<div className="table-card upgrade-status"><div className="table-meta"><span>● &nbsp; Last upgrade &nbsp; <b className={"job-"+job.status}>{label[job.status]??job.status}</b></span>{job.finished_at&&<span>{shortTime(job.finished_at)}</span>}</div>
@@ -48,7 +47,7 @@ export default function WifiPackageUpgrade({device,onChanged}:{device:Device;onC
    {job.detail&&<p>{job.detail}</p>}
    {job.old_package&&<p>{job.old_package} {job.old_version} → {job.new_package}</p>}
    {job.checks.length>0&&<ul className="check-list">{job.checks.map((c,i)=><li key={i} className={"check-"+c.status}><b>{tag[c.status]??c.status}</b> {c.name}: {c.detail}</li>)}</ul>}
-   {running&&!job.swap_started_at&&<div className="snapshot-controls"><button className="secondary" disabled={busy||job.cancel_requested} onClick={()=>void cancel()}>{job.cancel_requested?"Cancelling…":"Cancel (nothing changed yet)"}</button></div>}
+   {running&&!job.swap_started_at&&<div className="snapshot-controls"><Button variant="secondary" disabled={busy||job.cancel_requested} onClick={()=>void cancel()}>{job.cancel_requested?"Cancelling…":"Cancel (nothing changed yet)"}</Button></div>}
   </div></div>}
  </div>;
 }
