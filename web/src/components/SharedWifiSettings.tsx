@@ -56,7 +56,7 @@ const refreshRuns=useCallback(async()=>{
   }catch(e){setError(e instanceof Error?e.message:"Could not preview the shared Wi-Fi network")}finally{setBusy(false)}
  }
  async function doApply(){if(!preview)return;setBusy(true);setError("");try{await apiJSON("/api/shared-wifi/runs/"+preview.id+"/apply","POST",{acknowledge_disconnect:ack},"Could not apply the shared Wi-Fi network");setPreview(null);setAck(false);await load()}catch(e){setError(e instanceof Error?e.message:"Could not apply the shared Wi-Fi network")}finally{setBusy(false)}}
- return <Card icon={<Wifi size={16}/>} tone="violet" title="Shared Wi-Fi network" subtitle="One SSID and passphrase across every device that carries it. The passphrase is sealed and never returned.">
+ return <Card icon={<Wifi size={16}/>} tone="violet" title="Shared Wi-Fi network" subtitle="One SSID and passphrase across every device that carries it. The passphrase is stored encrypted and never returned.">
   {error&&<Callout tone="error">{error}</Callout>}
   <div className="ui-controls-row">
    <Field label="Network name"><TextInput value={ssid} onChange={setSsid} maxLength={32} placeholder="e.g. Home" disabled={busy}/></Field>
