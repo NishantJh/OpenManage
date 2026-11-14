@@ -59,7 +59,7 @@ func TestParseGuestBotArgs(t *testing.T) {
 	if lifetime != 0 || wantKey || ssid != "Family Guest" || msg != "" {
 		t.Fatalf("ssid: %v %v %q %q", lifetime, wantKey, ssid, msg)
 	}
-	for _, bad := range []string{"7h", "9m", "0m"} {
+	for _, bad := range []string{"721h", "9m", "0m"} {
 		if _, _, _, msg := parseGuestBotArgs([]string{bad}); msg == "" {
 			t.Errorf("%q was accepted", bad)
 		}

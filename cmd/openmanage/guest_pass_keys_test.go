@@ -28,14 +28,27 @@ func TestNewGuestKey(t *testing.T) {
 	}
 }
 
+func TestGuestPassChatCaption(t *testing.T) {
+	expires := time.Date(2026, 11, 20, 18, 30, 0, 0, time.UTC)
+	ap := guestAP{SSID: "Guests", wifiType: "WPA", passphrase: "K4HJ2MNPQRSTUVWX"}
+	caption := guestPassChatCaption(ap, expires, false)
+	if !strings.Contains(caption, "Works until Fri 20 Nov 18:30 UTC") || strings.Contains(caption, "Password:") {
+		t.Fatalf("caption = %q", caption)
+	}
+	withText := guestPassChatCaption(ap, expires, true)
+	if !strings.Contains(withText, "Password: K4HJ2MNPQRSTUVWX") {
+		t.Fatalf("caption with text = %q", withText)
+	}
+}
+
 func TestParseGuestLifetime(t *testing.T) {
-	ok := []string{"10m", "45m", "2h", "6h", "90m"}
+	ok := []string{"10m", "45m", "2h", "6h", "90m", "24h", "168h", "720h"}
 	for _, v := range ok {
 		if _, msg := parseGuestLifetime(v); msg != "" {
 			t.Errorf("%q: %s", v, msg)
 		}
 	}
-	bad := []string{"", "9m", "59s", "6h1m", "7h", "tomorrow", "-1h"}
+	bad := []string{"", "9m", "59s", "721h", "tomorrow", "-1h", "0h"}
 	for _, v := range bad {
 		if _, msg := parseGuestLifetime(v); msg == "" {
 			t.Errorf("%q was accepted", v)

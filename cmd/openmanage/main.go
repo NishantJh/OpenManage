@@ -389,6 +389,8 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/devices/{id}/guest-pass-keys", a.createGuestPassKey)
 	handle("GET /api/devices/{id}/guest-pass-keys/{key}", a.getGuestPassKey)
 	handle("DELETE /api/devices/{id}/guest-pass-keys/{key}", a.removeGuestPassKey)
+	handle("GET /api/devices/{id}/guest-pass-keys/{key}/qr.svg", a.guestPassQR)
+	handle("POST /api/devices/{id}/guest-pass-keys/{key}/send", a.sendGuestPassQR)
 	handle("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
 	handle("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
 	handle("GET /api/chat-destinations", a.listChatDestinations)

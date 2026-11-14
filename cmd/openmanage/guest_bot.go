@@ -455,7 +455,7 @@ func parseGuestBotCommand(text string) ([]string, bool) {
 }
 
 // parseGuestBotArgs reads the optional lifetime first, then the optional SSID. A first
-// token shaped like a lifetime but out of range is an error, not an SSID, so "7h" gets the
+// token shaped like a lifetime but out of range is an error, not an SSID, so "721h" gets the
 // limit explained instead of the list.
 func parseGuestBotArgs(args []string) (time.Duration, bool, string, string) {
 	if len(args) == 0 {
@@ -466,7 +466,7 @@ func parseGuestBotArgs(args []string) (time.Duration, bool, string, string) {
 		return d, true, strings.TrimSpace(strings.Join(args[1:], " ")), ""
 	}
 	if botLifetimeLike.MatchString(first) {
-		return 0, false, "", "A temporary key lasts between 10m and 6h, for example 30m or 2h."
+		return 0, false, "", "A temporary key lasts between 10 minutes and 30 days, for example 30m, 24h or 168h."
 	}
 	return 0, false, strings.TrimSpace(strings.Join(args, " ")), ""
 }
