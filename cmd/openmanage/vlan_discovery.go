@@ -483,6 +483,30 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 		if d.Role == "router" {
 			continue // the router has no uplink inside this LAN
 		}
+		// Prefer a manually configured uplink (device_uplinks) over FDB discovery.
+		if d.UplinkName != "" {
+			uplinkFound := false
+			for _, other := range byName {
+				if other.Name == d.UplinkName {
+					link.BehindDeviceID, link.BehindDeviceName = other.ID, other.Name
+					if d.UplinkPort != "" {
+						link.Port = d.UplinkPort
+					}
+					if other.Obs.Kinds[d.UplinkPort] == "wifi" {
+						link.Kind = "wifi"
+						link.Note = "Wireless backhaul: tagged VLANs are not reliable over it."
+					} else {
+						link.Kind = "wired"
+					}
+					out.Links = append(out.Links, link)
+					uplinkFound = true
+					break
+				}
+			}
+			if uplinkFound {
+				continue
+			}
+		}
 		mac, ok := neighbourMAC[d.Address]
 		if !ok {
 			link.Note = "No address-to-MAC entry was found. It may use a wireless backhaul or be offline."
@@ -491,7 +515,18 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 		}
 		link.MACHint = maskMAC(mac)
 		found := false
-		for _, other := range order {
+		// Prefer non-router devices (switches) for FDB lookup: a switch's forwarding
+		// table is closer to the device than the router's, so it gives the correct
+		// parent when the device sits behind a switch.
+		fdbOrder := append([]vlanDeviceInput(nil), order...)
+		sort.SliceStable(fdbOrder, func(i, j int) bool {
+			ri, rj := fdbOrder[i].Role == "router", fdbOrder[j].Role == "router"
+			if ri != rj {
+				return !ri // non-routers first
+			}
+			return false
+		})
+		for _, other := range fdbOrder {
 			if !other.Reachable || other.ID == d.ID {
 				continue
 			}
