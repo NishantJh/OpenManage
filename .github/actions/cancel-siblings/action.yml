@@ -16,9 +16,9 @@ runs:
             });
             runs.push(...res);
           }
-          // Cancel others first, own run last.
-          runs.sort((a, b) => (a.id === self) - (b.id === self));
-          for (const r of runs) {
+          // Cancel only OTHER runs. Cancelling our own run would turn this job's real
+          // failure into "cancelled" and hide the cause.
+          for (const r of runs.filter((r) => r.id !== self)) {
             try {
               await github.rest.actions.cancelWorkflowRun({
                 owner: context.repo.owner, repo: context.repo.repo, run_id: r.id,
