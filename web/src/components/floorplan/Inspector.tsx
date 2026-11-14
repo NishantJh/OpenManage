@@ -12,7 +12,7 @@ import type { Unit } from "./units";
 type Pic=Parameters<typeof PictureControls>[0];
 
 // The panel beside the map while editing: the selected room or access point, or the plan picture when nothing is selected.
-export default function Inspector({card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,pic}:{card:RefObject<HTMLDivElement|null>;plan:Plan;sel:Sel;unit:Unit;nameOf:(id:string)=>string;patchRoom:(id:string,p:Partial<FloorRoom>)=>void;deleteRoom:(id:string)=>void;removeAp:(id:string)=>void;pic:Omit<Pic,"unit"|"plan"|"latch">}){
+export default function Inspector({card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate,pic}:{card:RefObject<HTMLDivElement|null>;plan:Plan;sel:Sel;unit:Unit;nameOf:(id:string)=>string;patchRoom:(id:string,p:Partial<FloorRoom>)=>void;deleteRoom:(id:string)=>void;removeAp:(id:string)=>void;onTemplate:()=>void;pic:Omit<Pic,"unit"|"plan"|"latch">}){
  const room=sel?.kind==="room"?plan.rooms.find(r=>r.id===sel.id):undefined,ap=sel?.kind==="ap"?plan.placements.find(a=>a.device_id===sel.id):undefined;
  return <div ref={card} className="fp-card fp-inspector">
   {room?<>
@@ -31,6 +31,7 @@ export default function Inspector({card,plan,sel,unit,nameOf,patchRoom,deleteRoo
    <h3>Plan</h3>
    <p className="fp-note">{plan.rooms.length?`${plan.rooms.length} room${plan.rooms.length===1?"":"s"}, ${areaText(plan.rooms.reduce((a,r)=>a+r.w*r.h,0),1,unit)} in all.`:"No rooms yet."} Pick Draw room and drag on the map, or click a room to change it.</p>
    <PictureControls {...{unit,plan,latch,...pic}}/>
+   <Button variant="secondary" onClick={onTemplate}>Start over with a template</Button>
   </>}
  </div>;
 }

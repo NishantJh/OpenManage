@@ -384,6 +384,24 @@ try {
   await mocked.getByText("Room guessed from its name").first().waitFor();
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: device names suggest a bedroom until the user pins a room");
+  // An empty map offers the setup wizard: a layout template, then access points named after a room land in it (API answers are mocked).
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "Living room AP"), dev("2", "AP-Two")])));
+  await mocked.route("**/api/floor-plan", planRoute({ rooms: [], placements: [] }));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.goto(baseUrl + "/floor-plan");
+  await mocked.getByText("Set up your map in 2 minutes").waitFor();
+  await mocked.getByRole("button", { name: "Set up map" }).click();
+  await mocked.getByRole("button", { name: /Pick a layout/ }).click();
+  await mocked.getByRole("button", { name: /1 bedroom/ }).click();
+  await mocked.getByRole("button", { name: "Next" }).click();
+  await mocked.getByRole("button", { name: "Finish" }).click();
+  await mocked.getByText("Your map is ready.").waitFor();
+  await mocked.getByRole("button", { name: "View map" }).click();
+  await mocked.waitForFunction(() => document.querySelectorAll("rect.fp-room").length === 4);
+  assert.equal(await mocked.locator(".fp-ap-g").count(), 1, "only the access point named after a room is placed");
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: setup wizard builds rooms from a template and places the named access point");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

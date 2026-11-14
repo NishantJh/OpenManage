@@ -1,6 +1,6 @@
-import { Button, Callout, Disclosure, Segmented, Tabs, Toggle, useConfirm } from "../ui";
+import { Button, Callout, Disclosure, EmptyState, Segmented, Tabs, Toggle, useConfirm } from "../ui";
 import { useEffect, useRef, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { MapPinned, Pencil, Plus } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
 import RoomCalibration from "../RoomCalibration";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import type { Device, FloorPlan as Plan, FloorRoom, ImageCrop, MonitoringSetting
 import DevicesPanel from "./DevicesPanel";
 import EditorToolbar from "./EditorToolbar";
 import Inspector from "./Inspector";
+import SetupWizard from "./SetupWizard";
 import PlanCanvas from "./PlanCanvas";
 import ZoomControls from "./ZoomControls";
 import { usePanZoom } from "./usePanZoom";
@@ -30,7 +31,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(false);
- const [drag,setDrag]=useState<Drag|null>(null),[editing,setEditing]=useState(false),[tool,setTool]=useState<Tool>("select"),[sel,setSel]=useState<Sel>(null);
+ const [drag,setDrag]=useState<Drag|null>(null),[editing,setEditing]=useState(false),[tool,setTool]=useState<Tool>("select"),[sel,setSel]=useState<Sel>(null),[wizard,setWizard]=useState(false);
  const [settings,setSettings]=useState<MonitoringSettings|null>(null),[clients,setClients]=useState<WifiClient[]>([]),[events,setEvents]=useState<WifiClientEvent[]>([]),[trackBusy,setTrackBusy]=useState(false);
  const [wiredFocus,setWiredFocus]=useState<WiredFocus|null>(null),[wiredFocusState,setWiredFocusState]=useState<"idle"|"loading"|"found"|"missing">("idle");
  const [tab,setTab]=useState<MapTab>("map");
@@ -185,13 +186,14 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
     <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed}} guides={ed.guides} drawing={ed.draw}/>
     <ZoomControls pz={pz}/>
     </div>
-    {plan.rooms.length===0&&<div className="fp-empty">{canEdit?<><div>Add a room to start drawing your floor plan.</div>{!editing&&<Button variant="secondary" className="fp-gap-top" onClick={()=>addRoom()}><Plus size={15}/> Add room</Button>}</>:<div>No floor plan has been drawn yet.</div>}</div>}
+    {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title="Set up your map in 2 minutes" action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
-   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}}/>}
+   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}}/>}
   </div>
    {canEdit&&tab==="calibration"&&(plan.rooms.length>0?<div className="fp-card fp-cal-card"><RoomCalibration rooms={plan.rooms} clients={clients} dirty={dirty} onChanged={()=>void loadClients()}/></div>:<div className="fp-empty"><div>Add a room before calibrating.</div><Button variant="secondary" className="fp-gap-top" onClick={()=>{setTab("map");addRoom()}}><Plus size={15}/> Add room</Button></div>)}
    {tab==="map"&&presence}
+   {wizard&&<SetupWizard devices={devices} unit={unit} hasRooms={plan.rooms.length>0} onApply={p=>change({...plan,...p})} onPicture={()=>{setWizard(false);setEditing(true);setSel(null)}} onEmpty={()=>{setWizard(false);setEditing(true);setTool("draw")}} onFineTune={()=>{setWizard(false);setEditing(true)}} onClose={()=>setWizard(false)}/>}
    {dialog}
  </section>;
 }
