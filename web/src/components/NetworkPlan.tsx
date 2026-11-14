@@ -292,29 +292,30 @@ export default function NetworkPlan({ role }: { role: Role }) {
         }} options={presets.map(p=>({value:p.key,label:p.label}))}/>
         <p className="muted">{presets.find(p => p.key === preset)?.description}</p>
         <div className="network-plan-fields">
-          <Field label="Name" help="Optional, up to 12 characters."><TextInput value={name} maxLength={12} placeholder="guest" onChange={setName}/></Field>
-          <Field label="VLAN id" help="Optional. Suggested when left empty."><TextInput value={vlanID} inputMode="numeric" placeholder="suggested" onChange={v=>setVLANID(v.replace(/\D/g, "").slice(0, 4))}/></Field>
-          <Field label="Subnet" help="Optional. Suggested when left empty."><TextInput value={subnet} placeholder="suggested, e.g. 192.168.20.0/24" onChange={setSubnet}/></Field>
+          <Field label="Name (optional)" help="Up to 12 characters."><TextInput value={name} maxLength={12} placeholder="guest" onChange={setName}/></Field>
+          <Field label="VLAN id (optional)" help="Suggested when left empty."><TextInput value={vlanID} inputMode="numeric" placeholder="suggested" onChange={v=>setVLANID(v.replace(/\D/g, "").slice(0, 4))}/></Field>
+          <Field label="Subnet (optional)" help="Suggested when left empty."><TextInput value={subnet} placeholder="suggested, e.g. 192.168.20.0/24" onChange={setSubnet}/></Field>
         </div>
         {(preset === "iot" || preset === "custom") && <div className="network-plan-fields">
-          <Field label="Home Assistant address" help="Optional pinhole target."><TextInput value={homeAssistantIP} placeholder="for example 192.168.1.50" onChange={v=>setHomeAssistantIP(v.trim())}/></Field>
+          <Field label="Home Assistant address (optional)" help="Pinhole target."><TextInput value={homeAssistantIP} placeholder="for example 192.168.1.50" onChange={v=>setHomeAssistantIP(v.trim())}/></Field>
         </div>}
         {(preset === "cameras" || preset === "custom") && <div className="network-plan-fields">
-          <Field label="NVR address" help="Optional pinhole target."><TextInput value={nvrIP} placeholder="for example 192.168.1.60" onChange={v=>setNVRIP(v.trim())}/></Field>
+          <Field label="NVR address (optional)" help="Pinhole target."><TextInput value={nvrIP} placeholder="for example 192.168.1.60" onChange={v=>setNVRIP(v.trim())}/></Field>
           <Field label="NVR ports" help="Default 554."><TextInput value={nvrPorts} placeholder="554" onChange={setNVRPorts}/></Field>
         </div>}
+        <Disclosure title="Advanced: servers for this VLAN">
         <div className="network-plan-fields">
-          <Field label="DNS servers" help="Optional; the router is the default."><TextInput value={dnsServers} placeholder="192.168.1.53, 192.168.1.53:5353" onChange={setDNSServers}/></Field>
-          <Field label="NTP servers" help="Optional; the router is the default."><TextInput value={ntpServers} placeholder="192.168.1.53" onChange={setNTPServers}/></Field>
-          <Field label="DHCP servers" help="Optional; the router is the default."><TextInput value={dhcpServers} placeholder="192.168.1.54" onChange={setDHCPServers}/></Field>
+          <Field label="DNS servers (optional)" help="The router is the default."><TextInput value={dnsServers} placeholder="192.168.1.53, 192.168.1.53:5353" onChange={setDNSServers}/></Field>
+          <Field label="NTP servers (optional)" help="The router is the default."><TextInput value={ntpServers} placeholder="192.168.1.53" onChange={setNTPServers}/></Field>
+          <Field label="DHCP servers (optional)" help="The router is the default."><TextInput value={dhcpServers} placeholder="192.168.1.54" onChange={setDHCPServers}/></Field>
         </div>
         <p className="muted">Add servers as <code>address</code> or <code>address:port</code>, comma separated. A non-53 DNS port is only reachable by clients configured to use it; DHCP option 6 cannot carry a port. A DHCP server outside this VLAN needs a relay on the router.</p>
+        </Disclosure>
         {preset !== "guest" && <div className="network-plan-checks">
           <Checkbox checked={internet} onChange={setInternet} label="Internet access"/>
           <Checkbox checked={lanReach} onChange={setLANReach} label="This network may reach Home Assistant / chosen targets (pinholes only)"/>
           <Checkbox checked={lanReaches} onChange={setLANReaches} label="The main LAN may reach this network"/>
         </div>}
-        {preset === "guest" && <p className="muted">Guest is fixed to Internet only: the LAN cannot reach guests and guests cannot reach the LAN.</p>}
         <div><Button variant="primary" icon={<ListChecks size={15} />} busy={loading} onClick={() => void build()}>Build plan</Button></div>
       </div>
     </Card>

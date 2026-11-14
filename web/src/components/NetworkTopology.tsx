@@ -11,7 +11,7 @@ const switchText: Record<string, string> = { dsa: "DSA switch", swconfig: "swcon
 const portKindText: Record<string, string> = { ethernet: "Ethernet", wifi: "Wi-Fi", bridge: "Bridge", conduit: "CPU port" };
 const linkText: Record<string, string> = { wired: "Wired cable", wifi: "Wireless backhaul", unknown: "Unknown" };
 
-const emptySwitchForm = { id: "", name: "", address: "", port_count: "0", notes: "" };
+const emptySwitchForm = { id: "", name: "", address: "", port_count: "", notes: "" };
 const portNotePattern = /^[A-Za-z0-9_.@:-]{1,32}$/;
 
 function vlanText(vlans?: NetworkPort["vlans"]) {
@@ -75,6 +75,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
+  const [addingSwitch, setAddingSwitch] = useState(false);
   const { confirm, dialog } = useConfirm();
 
   async function load() {
@@ -107,7 +108,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     try {
       if (switchForm.id) await apiJSON<NetworkSwitch>(`/api/network/switches/${switchForm.id}`, "PATCH", body, "Could not save the switch");
       else await apiJSON<NetworkSwitch>("/api/network/switches", "POST", body, "Could not add the switch");
-      setSwitchForm(emptySwitchForm);
+      setSwitchForm(emptySwitchForm); setAddingSwitch(false);
       await loadSwitches();
     } catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not save the switch"); }
     finally { setSwitchBusy(false); }
@@ -148,6 +149,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     switchGroups.set(key, group);
   }
   const switchList = [...switchGroups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const declaredOnly = switchList.filter(g => !switches.some(s => s.name.trim().toLowerCase() === g.name.trim().toLowerCase()));
+  const formOpen = addingSwitch || Boolean(switchForm.id);
   const apsBySwitch = new Map<string, typeof devices>();
   for (const d of devices) {
     if (d.uplink_kind !== "switch" || !d.uplink_name.trim()) continue;
@@ -173,10 +176,11 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       </p>}
     </Card>}
 
-    <Card icon={<Network size={18} />} title="Managed switches" tone="teal"
-      subtitle="Switches recorded by hand, because OpenManage cannot discover them. Access points match by the switch name on their Wiring card; OpenManage never reads or configures these switches.">
+    <Card icon={<Network size={18} />} title="Switches" tone="teal"
+      subtitle="Switches you record by hand, plus any an access point says it connects through. OpenManage never reads or configures a switch."
+      action={isAdmin && !formOpen ? <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setAddingSwitch(true)}>Add switch</Button> : undefined}>
       {switchError && <div className="error"><AlertTriangle size={17} />{switchError}</div>}
-      {!switchError && switches.length === 0 && <p className="muted">{isAdmin ? "No managed switches recorded yet. Add one below to group the access points behind it." : "No managed switches recorded yet."}</p>}
+      {!switchError && switches.length === 0 && declaredOnly.length === 0 && <p className="muted">{isAdmin ? "No switches yet. Add one to group the access points behind it." : "No switches recorded yet."}</p>}
       {switches.map(s => {
         const aps = apsBySwitch.get(s.name.trim().toLowerCase()) ?? [];
         return <div className="network-switch-row" key={s.id}>
@@ -188,35 +192,31 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           </div>
           <StatusPill tone="info">{aps.length} AP{aps.length === 1 ? "" : "s"}</StatusPill>
           {isAdmin && <div className="row-actions">
-            <Button size="sm" variant="ghost" icon={<Pencil size={13} />} title={"Edit " + s.name} onClick={() => editSwitch(s)} />
-            <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} title={"Remove " + s.name} onClick={() => void removeSwitch(s)} />
+            <Button size="sm" variant="ghost" icon={<Pencil size={13} />} title={"Edit " + s.name} ariaLabel={"Edit " + s.name} onClick={() => editSwitch(s)} />
+            <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} title={"Remove " + s.name} ariaLabel={"Remove " + s.name} onClick={() => void removeSwitch(s)} />
           </div>}
         </div>;
       })}
-      {isAdmin && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
+      {declaredOnly.map(group => <div className="network-switch-row" key={group.name}>
+        <span className="ui-tile ui-tile-violet"><Network size={16} /></span>
+        <div><b>{group.name}</b><small>{group.devices.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ")}</small><small>Set on the access point's Wiring card.</small></div>
+        <StatusPill tone="info">{group.devices.length} AP{group.devices.length === 1 ? "" : "s"}</StatusPill>
+      </div>)}
+      {devices.some(d => d.uplink_kind === "router") && <p className="muted">Some access points connect directly to the router. Change that on their Wiring card if a switch sits in between.</p>}
+      {isAdmin && formOpen && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
         <div className="network-plan-fields">
-          <Field label={switchForm.id ? "Edit switch name" : "Add a switch name"}><TextInput value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={v=>setSwitchForm({ ...switchForm, name: v })}/></Field>
-          <Field label="Address" help="Optional."><TextInput value={switchForm.address} maxLength={253} placeholder="192.168.1.20" onChange={v=>setSwitchForm({ ...switchForm, address: v })}/></Field>
-          <Field label="Ports"><TextInput inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="0" onChange={v=>setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })}/></Field>
+          <Field label={switchForm.id ? "Switch name" : "New switch name"}><TextInput value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={v=>setSwitchForm({ ...switchForm, name: v })}/></Field>
+          <Field label="Address" help="Optional."><TextInput value={switchForm.address} maxLength={253} placeholder="e.g. 192.168.1.20" onChange={v=>setSwitchForm({ ...switchForm, address: v })}/></Field>
+          <Field label="Ports" help="Optional."><TextInput inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="e.g. 8" onChange={v=>setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })}/></Field>
           <Field label="Notes" help="Optional. Do not store passwords or keys here."><TextInput value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={v=>setSwitchForm({ ...switchForm, notes: v })}/></Field>
         </div>
         <div className="row-actions">
           <Button type="submit" variant="primary" icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />} busy={switchBusy} disabled={!switchForm.name.trim()}>{switchForm.id ? "Save switch" : "Add switch"}</Button>
-          {switchForm.id && <Button onClick={() => setSwitchForm(emptySwitchForm)}>Cancel</Button>}
+          <Button onClick={() => { setSwitchForm(emptySwitchForm); setAddingSwitch(false); }}>Cancel</Button>
+          {!switchForm.name.trim() && <small className="muted">Enter a name to add.</small>}
         </div>
       </form>}
     </Card>
-
-    {isAdmin && topology && devices.length > 0 && <Card icon={<Network size={18} />} title="Switches" tone="violet"
-      subtitle="Switches declared on each device's Wiring card. Managed and unmanaged switches look the same here; OpenManage never configures them.">
-      {switchList.length === 0 && <p className="muted">No access point declares a switch uplink yet. If an AP goes through a switch, set the uplink to Switch on its device page.</p>}
-      {switchList.map(group => <div className="network-switch-row" key={group.name}>
-        <span className="ui-tile ui-tile-violet"><Network size={16} /></span>
-        <div><b>{group.name}</b><small>{group.devices.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ")}</small></div>
-        <StatusPill tone="info">{group.devices.length} AP{group.devices.length === 1 ? "" : "s"}</StatusPill>
-      </div>)}
-      {devices.some(d => d.uplink_kind === "router") && <p className="muted">Some access points connect directly to the router. Change that on their Wiring card if a switch sits in between.</p>}
-    </Card>}
 
     {isAdmin && topology && links.length > 0 && <Card icon={<Wifi size={18} />} title="Connections" tone="blue"
       subtitle="Which port each device was last seen behind. Routers have no uplink.">
@@ -259,9 +259,6 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       </Disclosure>)}
     </Card>}
 
-    {isAdmin && <Callout tone="info" title="Read-only discovery.">
-      Ports and VLANs are read from each device. VLAN plans and applies are on the Network page's other tabs; OpenManage never configures a switch.
-    </Callout>}
     {dialog}
   </div>;
 }

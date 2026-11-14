@@ -400,3 +400,4 @@
 .firmware-stepper-controls{margin:16px 0 0;align-items:flex-end}
 .firmware-stepper-controls>p{margin:0}
 .firmware-empty-hint{display:flex;align-items:center;gap:6px;margin:12px 0 0}
+.network-switch-row small{display:block}
