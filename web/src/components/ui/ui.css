@@ -415,3 +415,5 @@
 .usage-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .usage-dot-down{background:var(--primary)}
 .usage-dot-up{background:var(--violet)}
+.search-hint{flex:none;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--muted);font:inherit;font-size:var(--fs-label);line-height:1.5}
+.global-search:focus-within .search-hint{display:none}

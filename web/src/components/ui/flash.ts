@@ -12,3 +12,11 @@ export function useAutoClear(active: boolean, clear: () => void, ttl = 7000) {
     return () => window.clearTimeout(timer);
   }, [active, ttl]);
 }
+
+// The device pickers on Firmware, Software and Backups start on the last device you chose.
+const lastDeviceKey = "om_last_device";
+export function rememberDevice(id: string) { try { localStorage.setItem(lastDeviceKey, id); } catch { /* private mode: no memory */ } }
+export function rememberedDevice(devices: { id: string }[]): string {
+  let last = ""; try { last = localStorage.getItem(lastDeviceKey) ?? ""; } catch { /* ignore */ }
+  return devices.find(d => d.id === last)?.id ?? devices[0]?.id ?? "";
+}
