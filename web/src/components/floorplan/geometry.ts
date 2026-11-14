@@ -43,11 +43,11 @@ export const bars=(dbm:number|null)=>dbm===null?0:dbm>-55?4:dbm>-65?3:dbm>-75?2:
 // neighbouring room. Shrink to fit the longest word, wrap at word boundaries, and let the caller
 // clip the result to the room as a final guard.
 export function fitRoomName(name:string,availPx:number){
- const words=name.toUpperCase().split(/\s+/).filter(Boolean);
+ const words=name.split(/\s+/).filter(Boolean);
  if(!words.length)return {fontPx:11,lines:[""]};
  const longest=Math.max(...words.map(w=>w.length));
- const fontPx=Math.max(7,Math.min(11,availPx/(longest*0.78)));
- const maxChars=Math.max(1,Math.floor(availPx/(fontPx*0.78)));
+ const fontPx=Math.max(9,Math.min(13,availPx/(longest*0.62)));
+ const maxChars=Math.max(1,Math.floor(availPx/(fontPx*0.62)));
  const lines:string[]=[];
  let cur="";
  for(const w of words){
@@ -109,3 +109,14 @@ export type ImgView=NonNullable<ReturnType<typeof imageView>>;
 
  // Moves the picture, rooms and access points together so the top-left-most thing sits on the canvas corner (also pulls back anything that ended up before the origin, e.g. after widening a crop).
  export function latch(p:Plan):Plan{if(!p.image)return p;const dx=Math.min(p.image.x,...p.rooms.map(r=>r.x),...p.placements.map(a=>a.x)),dy=Math.min(p.image.y,...p.rooms.map(r=>r.y),...p.placements.map(a=>a.y));if(dx===0&&dy===0)return p;const mx=dx,my=dy;return {...p,image:{...p.image,x:p.image.x-mx,y:p.image.y-my},rooms:p.rooms.map(r=>({...r,x:r.x-mx,y:r.y-my})),placements:p.placements.map(a=>({...a,x:a.x-mx,y:a.y-my}))}}
+
+// More than three dots in one spot are shown as one count bubble (the focused dot always stays visible).
+export function clusterDots(dots:Dot[],near:number,keep:string){
+ const used=new Set<string>(),clusters:{x:number;y:number;dots:Dot[]}[]=[];
+ for(const d of dots){
+  if(used.has(d.c.id)||d.c.id===keep)continue;
+  const group=dots.filter(o=>!used.has(o.c.id)&&o.c.id!==keep&&Math.hypot(o.x-d.x,o.y-d.y)<=near);
+  if(group.length>3){group.forEach(o=>used.add(o.c.id));clusters.push({x:group.reduce((s,o)=>s+o.x,0)/group.length,y:group.reduce((s,o)=>s+o.y,0)/group.length,dots:group})}
+ }
+ return {singles:dots.filter(d=>!used.has(d.c.id)),clusters};
+}
