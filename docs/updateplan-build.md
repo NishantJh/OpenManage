@@ -144,7 +144,7 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 15 | S7d | Runbooks UI | S7c | built (this PR) |
 | 16 | S3a | Home score (read-only) | - | built (#514) |
 | 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
-| 18 | S4a | Weekly digest | S1a | ready |
+| 18 | S4a | Weekly digest | S1a | built (this PR) |
 | 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |
 | 20 | S6a-S6b | Guest VLAN wizard | VLAN applies verified on hardware lab | BLOCKED |
 | 21 | S6c | Share guest QR codes (existing guest network) | — | ready |
