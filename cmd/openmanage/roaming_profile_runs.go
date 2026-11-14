@@ -228,6 +228,7 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string) roamingLive 
 		return l
 	}
 	l.Cfg = cfg
+	l.NrsyncdInstalled = a.readNrsyncdStatus(ctx, id)
 	return l
 }
 

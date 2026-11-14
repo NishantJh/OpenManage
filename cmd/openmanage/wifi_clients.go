@@ -370,7 +370,46 @@ func (c *ifaceLabels) get(deviceID, iface string) string {
 	return c.byDevice[deviceID][iface]
 }
 
-// pollTracker remembers when each AP was last polled. In memory: after a restart
+// nrsyncdNeighbors holds per-device neighbor report data from nrsyncd. In memory only.
+type nrsyncdNeighbors struct {
+	mu       sync.RWMutex
+	byDevice map[string]map[string]int // device ID -> interface -> neighbor count
+	at       map[string]time.Time      // device ID -> when it was last read
+}
+
+func (c *nrsyncdNeighbors) set(deviceID string, data map[string]int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byDevice == nil {
+		c.byDevice = map[string]map[string]int{}
+	}
+	if c.at == nil {
+		c.at = map[string]time.Time{}
+	}
+	if len(data) == 0 {
+		delete(c.byDevice, deviceID)
+		delete(c.at, deviceID)
+		return
+	}
+	c.byDevice[deviceID] = data
+	c.at[deviceID] = time.Now()
+}
+
+func (c *nrsyncdNeighbors) get(deviceID string) map[string]int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.byDevice[deviceID]
+}
+
+func (c *nrsyncdNeighbors) neighbors(deviceID, iface string) int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if m := c.byDevice[deviceID]; m != nil {
+		return m[iface]
+	}
+	return 0
+}
+
 // every AP is simply polled once.
 type pollTracker struct {
 	mu     sync.Mutex
@@ -487,6 +526,8 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		return
 	}
 	result := session.run(wifiClientsOperation)
+	// Read nrsyncd neighbor data before closing the session.
+	nrsyncdData := a.readNrsyncdNeighbors(ctx, deviceID, session)
 	session.Close()
 	if result.Status != "ok" {
 		a.clientPolls.setStatus(deviceID, false, "poll failed: "+result.Error, 0)
@@ -517,6 +558,10 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		a.clientPolls.setStatus(deviceID, true, "", len(clients))
 	} else {
 		a.clientPolls.setStatus(deviceID, false, "no Wi-Fi (hostapd) interfaces reported by this device", 0)
+	}
+	// Read nrsyncd neighbor data if the daemon is installed.
+	if nrsyncdData != nil {
+		a.nrsyncdNeighbors.set(deviceID, nrsyncdData)
 	}
 	heard, usteerPresent, usteerTruncated := parseUsteerClients(leaseSection(result.Output))
 	a.clientIPs.set(deviceID, neigh)

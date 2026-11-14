@@ -13,6 +13,7 @@ const fixHint:Record<string,string>={
  encryption_differs:"Use the same security mode on every radio for this SSID.",
  passphrase_differs:"Set the same passphrase on every radio for this SSID (the roaming profile leaves it untouched).",
  neighbor_reports_mixed:"Use the roaming profile to turn 802.11k on everywhere or off everywhere.",
+ neighbor_sync_missing:"Install 802.11k neighbour report sync (nrsyncd) on these access points so clients receive accurate neighbour lists.",
  bss_transition_mixed:"Use the roaming profile to turn 802.11v on everywhere or off everywhere.",
  missing_on_device:"Enable the network on that device if it should serve it.",
  band_missing:"If this is intentional, disable the SSID on that band on the other access points too; otherwise enable it on the missing band.",
