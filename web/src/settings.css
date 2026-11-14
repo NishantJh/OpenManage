@@ -122,3 +122,5 @@
 .settings-batch-history td,.settings-batch-history th{font-size:var(--fs-small)}
 @media(max-width:800px){.settings-layout{grid-template-columns:1fr}.settings-menu{position:static;display:flex;overflow:auto;gap:4px}.settings-menu-group{display:none}.settings-field{grid-template-columns:1fr}}
 .settings-pending{margin-left:auto;min-width:20px;padding:1px 7px;border-radius:var(--r-pill);background:var(--warn-soft);color:var(--warn-ink,#b54708);font-size:11px;font-weight:700;text-align:center}
+.settings-field output.na-value{padding:0;background:none;color:var(--faint);font:inherit;font-size:var(--fs-label)}
+.settings-batch-editor{position:sticky;bottom:12px;z-index:2;box-shadow:0 -6px 18px rgba(0,0,0,.18)}

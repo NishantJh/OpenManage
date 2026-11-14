@@ -121,7 +121,7 @@ export function EmptyState({ icon, title, action, tone = "blue" }: { icon?: Reac
 export function DevicePicker({ devices, onPick }: { devices: { id: string; name: string; status?: string; role?: string }[]; onPick: (id: string) => void }) {
   return <div className="ui-device-picker">{devices.map(device => <button key={device.id} type="button" className="ui-device-card" onClick={() => onPick(device.id)}>
     <span className="ui-device-name">{device.name}</span>
-    <span className="ui-device-meta">{device.role === "router" ? "Router" : "Access point"}{device.status && <> · <StatusPill tone={device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"}>{device.status}</StatusPill></>}</span>
+    <span className="ui-device-meta">{device.role === "router" ? "Router" : "Access point"}{device.status && <> · <StatusPill tone={device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"}>{device.status==="online"?"Online":device.status==="offline"?"Offline":device.status==="degraded"?"Degraded":device.status==="unknown"?"Not checked yet":device.status}</StatusPill></>}</span>
   </button>)}</div>;
 }
 
