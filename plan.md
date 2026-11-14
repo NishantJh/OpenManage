@@ -29,7 +29,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Built | Real-device check |
 | 2 | Firmware updates | 5 | Built; first AX23 flash done | UI restore drill |
-| 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
+| 3 | IP addresses (IPAM) | 11 | I1-I5 built; v2 design done | Real-router check; v2 A1 new-device card, A3 free probe |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
@@ -91,6 +91,7 @@ Open:
 
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
 - [ ] Real-router check: I3, I3b, I5 Auto and the stale-reservation rule.
+- [ ] v2 slices A1-A5, B1-B5, C1-C3 (new-device alert, one name everywhere, free probe, history, scan, rogue DHCP, per-device options, wake): [docs/ipam-v2-design.md](docs/ipam-v2-design.md).
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
