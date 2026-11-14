@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -63,7 +64,7 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
     {!on&&!confirming&&<Button variant="primary" onClick={()=>{setConfirming(true);setAck(false)}} disabled={busy}>Turn on auto channel…</Button>}
     {on&&<><Button variant="secondary" onClick={()=>void save(true,false)} disabled={busy}>Save options</Button><Button variant="secondary" onClick={()=>void save(false,false)} disabled={busy}>Turn off</Button><Button variant="secondary" onClick={()=>void check()} disabled={busy||checking}>{checking?"Scanning…":"Check now (changes nothing)"}</Button></>}
    </div>
-   {on&&<small>On. Last check {st.settings.last_run_at?new Date(st.settings.last_run_at).toLocaleString():"not yet"}. Turning it off keeps the channels as they are; you can undo any change below.</small>}
+   {on&&<small>On. Last check {st.settings.last_run_at?shortTime(st.settings.last_run_at):"not yet"}. Turning it off keeps the channels as they are; you can undo any change below.</small>}
   </div>
   {confirming&&!on&&<div className="roaming-network" role="alertdialog" aria-label="Confirm auto channel">
    <div className="warning"><AlertTriangle size={14}/> <b>Devices will briefly disconnect.</b> {DROP_WARNING} Checking also makes each radio look away from its channel for a moment.</div>
@@ -79,12 +80,12 @@ export default function AutoChannel({onChanged}:{onChanged?:()=>void}){
   {st.changes.length>0&&<div className="roaming-network"><b>Recent changes</b>
    {st.changes.map(c=><div className="roaming-network" key={c.id}>
     <div className="roaming-head"><b>{c.device_name}</b><small>{bandLabel[c.band]??c.band} · channel {c.from} → {c.to}{c.kind==="revert"?" (undo)":""}</small>
-     <span className={"status "+(c.status==="applied"?"online":"offline")}><i/>{c.status==="applied"?"Done":c.status==="rolled_back"?"Rolled back":"Failed"}</span><small>{new Date(c.created_at).toLocaleString()}</small></div>
+     <span className={"status "+(c.status==="applied"?"online":"offline")}><i/>{c.status==="applied"?"Done":c.status==="rolled_back"?"Rolled back":"Failed"}</span><small>{shortTime(c.created_at)}</small></div>
     {c.reason&&<small>{c.reason}</small>}
     {c.status==="applied"&&<small>Devices on this radio reconnected after the change.</small>}
     {c.status!=="applied"&&c.detail&&<small>{c.detail}</small>}
     {c.kind==="auto"&&c.status==="applied"&&!c.reverted_at&&<div className="tools"><button className="secondary" onClick={()=>void revert(c.id)} disabled={busy}><Undo2 size={14}/> Put back channel {c.from}</button></div>}
-    {c.reverted_at&&<small>Put back on {new Date(c.reverted_at).toLocaleString()}.</small>}
+    {c.reverted_at&&<small>Put back on {shortTime(c.reverted_at)}.</small>}
    </div>)}
   </div>}
  </div>;

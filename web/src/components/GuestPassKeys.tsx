@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { GuestPassKey } from "../types";
-import { StatusPill } from "./ui";
+import { StatusPill, shortTime } from "./ui";
 
 // Lists a device's guest pass keys and lets an admin or operator remove one now.
 // Key material is never shown here. Hidden when the feature is off on the server.
@@ -31,7 +31,7 @@ export default function GuestPassKeys({deviceID,deviceName}:{deviceID:string;dev
   {keys!==null&&keys.length===0&&<p className="guest-wifi-empty">No guest passes yet.</p>}
   {live.length>0&&<div className="notice">Removing a pass stops new joins with it. Guests already connected stay on until they reconnect. The guest Wi-Fi restarts, so guests may reconnect once.</div>}
   {[...live,...past].map(k=><div className="guest-network-head" key={k.id}>
-   <div><b>{k.ssid||"(no name)"}</b><small>{k.source==="bot"?"Made by chat bot":"Made in OpenManage"} · made {new Date(k.created_at).toLocaleString()} · {k.status==="active"?"ends":k.status==="removed"&&k.removed_at?"removed":"ended"} {new Date(k.status==="removed"&&k.removed_at?k.removed_at:k.expires_at).toLocaleString()}</small></div>
+   <div><b>{k.ssid||"(no name)"}</b><small>{k.source==="bot"?"Made by chat bot":"Made in OpenManage"} · made {shortTime(k.created_at)} · {k.status==="active"?"ends":k.status==="removed"&&k.removed_at?"removed":"ended"} {shortTime(k.status==="removed"&&k.removed_at?k.removed_at:k.expires_at)}</small></div>
    <StatusPill tone={tone(k.status)}>{k.status}</StatusPill>
    {k.status==="active"&&(confirm===k.id
     ?<span className="tools"><button disabled={busy!==""} onClick={()=>void remove(k)}>{busy===k.id?"Removing...":"Yes, remove"}</button> <button className="secondary" disabled={busy!==""} onClick={()=>setConfirm("")}>Keep</button></span>

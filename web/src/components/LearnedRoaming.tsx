@@ -1,3 +1,4 @@
+import { shortDate, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Checkbox } from "./ui";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
@@ -12,7 +13,7 @@ export default function LearnedRoaming(){
  const [pending,setPending]=useState<{ssid:string;id:number}|null>(null),[run,setRun]=useState<RoamingRun|null>(null),[ack,setAck]=useState(false),[busy,setBusy]=useState("");
  async function load(){
   setLoading(true);setError("");
-  try{setR(await apiJSON<LearnedReport>("/api/wifi/roaming-learned","GET",undefined,"Could not load learned roaming settings"));setUpdated(new Date().toLocaleTimeString())}
+  try{setR(await apiJSON<LearnedReport>("/api/wifi/roaming-learned","GET",undefined,"Could not load learned roaming settings"));setUpdated(shortTime(new Date().toISOString()))}
   catch(e){setError(e instanceof Error?e.message:"Could not load learned roaming settings")}
   finally{setLoading(false)}
  }
@@ -63,7 +64,7 @@ export default function LearnedRoaming(){
    </div>}
   </div>)}
   {r?.comparisons.map(c=><div className="advisor-item" key={c.run_id}>
-   <div className="roaming-head"><b>{c.ssid}: roaming profile applied {new Date(c.applied_at).toLocaleDateString()}</b><span className={"status "+(c.status==="better"?"online":c.status==="worse"?"degraded":"")}>{c.status==="waiting"?"Collecting":c.status==="better"?"Better":c.status==="worse"?"Worse":"About the same"}</span></div>
+   <div className="roaming-head"><b>{c.ssid}: roaming profile applied {shortDate(c.applied_at)}</b><span className={"status "+(c.status==="better"?"online":c.status==="worse"?"degraded":"")}>{c.status==="waiting"?"Collecting":c.status==="better"?"Better":c.status==="worse"?"Worse":"About the same"}</span></div>
    <p>{c.detail}</p>
    <small>Before: {c.before.trouble_per_day}/day trouble over {c.before.days} days ({c.before.bounces} back-and-forth roams, {c.before.sticky_hours} client-hours on a weak access point). After: {c.after.trouble_per_day}/day over {c.after_days} days ({c.after.bounces} and {c.after.sticky_hours}). Covers all networks, not only {c.ssid}.</small>
   </div>)}

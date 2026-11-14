@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, Select, TextInput, timeAgo, useConfirm } from "./ui";
+import { Button, Checkbox, Field, Select, TextInput, timeAgo, fullTime, useConfirm } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAddress, IpamPlan, IpamPlanAuto, IpamPlanAutoChange, IpamPlanAutoRule, IpamRouter } from "../types";
@@ -108,7 +108,7 @@ export function PlanAutoRules({routers,hostname,onDraft,onChanged}:{routers:Ipam
   {data&&data.changes.length>0&&<>
    <div className="section-head" style={{marginTop:12}}><div><h3 style={{margin:0}}>Automatic reservations</h3><p>What Auto mode did. Undo a change from the reservation history. A failed change is never retried; clear it to let Auto try that device again.</p></div></div>
    <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ROLE</th><th>STATUS</th><th>WHEN</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
-    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</Button>} {(c.status==="failed"||c.status==="rolled_back")&&<Button size="sm" variant="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</Button>}</td></tr>)}
+    {data.changes.map((c:IpamPlanAutoChange)=><tr key={c.id}><td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td><td>{c.role}</td><td><b>{autoStatusLabel[c.status]??c.status}</b><small>{c.detail}</small></td><td title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</td><td>{c.status==="applied"&&<Button size="sm" variant="secondary" onClick={()=>onDraft({op:"edit",deviceId:c.device_id,targetIP:c.ip,ip:c.ip,name:hostname(c.ip),macs:""})}>Name…</Button>} {(c.status==="failed"||c.status==="rolled_back")&&<Button size="sm" variant="secondary" onClick={async()=>{if(await confirm({title:"Clear failed change?",body:"Clear this failed change so Auto can try the device again?",confirmLabel:"Clear & retry"}))void forget(c.id)}}>Clear &amp; retry</Button>}</td></tr>)}
    </tbody></table></div></>}
  {dialog}
  </div>;

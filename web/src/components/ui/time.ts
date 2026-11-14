@@ -8,7 +8,29 @@ export function timeAgo(iso:string, now=Date.now()):string{
   if(s<86400)return Math.floor(s/3600)+" h ago";
   return Math.floor(s/86400)+" d ago";
 }
-export function fullTime(iso:string):string{
-  const t=new Date(iso).getTime();
-  return Number.isFinite(t)?new Date(t).toLocaleString():"Never";
+const dateParts=(iso:string|number, year:boolean):Intl.DateTimeFormatOptions=>{
+  const t=new Date(iso);
+  return {...(year||t.getFullYear()!==new Date().getFullYear()?{year:"numeric" as const}:{})};
+};
+// Dates in sentences: "Nov 13, 06:59" (24 h, no seconds, year only when not this year).
+export function shortTime(iso:string|number):string{
+  const t=new Date(iso);
+  if(!Number.isFinite(t.getTime()))return "Never";
+  return t.toLocaleString([],{...dateParts(iso,false),month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+}
+// A date without a time, for validity dates and calendar labels.
+export function shortDate(iso:string|number):string{
+  const t=new Date(iso);
+  if(!Number.isFinite(t.getTime()))return "Never";
+  return t.toLocaleDateString([],{...dateParts(iso,false),month:"short",day:"numeric"});
+}
+export function dayLabel(iso:string|number):string{
+  const t=new Date(iso);
+  if(!Number.isFinite(t.getTime()))return "Unknown date";
+  return t.toLocaleDateString([],{...dateParts(iso,false),weekday:"long",month:"short",day:"numeric"});
+}
+export function fullTime(iso:string|number):string{
+  const t=new Date(iso);
+  if(!Number.isFinite(t.getTime()))return "Never";
+  return t.toLocaleString([],{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 }

@@ -3,7 +3,7 @@ import { History, RefreshCw } from "lucide-react";
 import type { AuditEvent } from "../types";
 import { activityCategoryLabel, activityKind, activityText } from "../activity";
 import type { ActivityKind } from "../activity";
-import { ActivityFeed, Button, Card, Chips, EmptyState, timeAgo } from "./ui";
+import { ActivityFeed, Button, Card, Chips, EmptyState, timeAgo, dayLabel } from "./ui";
 
 const kinds:ActivityKind[]=["all","devices","backups","firmware","wifi","people"];
 
@@ -13,7 +13,7 @@ export default function AuditLog({audit,auditLoading,auditError,onRefresh}:{audi
  const counts=Object.fromEntries(kinds.map(k=>[k,k==="all"?audit.length:audit.filter(e=>activityKind(e.action)===k).length])) as Record<ActivityKind,number>;
  const groups: {day:string;events:AuditEvent[]}[]=[];
  for(const e of visible){
-  const day=new Date(e.created_at).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  const day=dayLabel(e.created_at);
   const last=groups[groups.length-1];
   if(last&&last.day===day)last.events.push(e);else groups.push({day,events:[e]});
  }

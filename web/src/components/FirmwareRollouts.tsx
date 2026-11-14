@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, FirmwareHardwareQualification, FirmwarePlan, FirmwareRelease, FirmwareRollout, FirmwareRolloutQualificationStatus, Role } from "../types";
 import UpgradeJob from "./UpgradeJob";
-import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear } from "./ui";
+import { Button, Checkbox, Field, RefreshButton, Select, TextInput, useAutoClear, shortDate } from "./ui";
 
 const requiredChecks=[
   ["image_hash_verified","Image hash verified"],
@@ -175,7 +175,7 @@ export default function FirmwareRollouts({devices,role,onChanged}:{devices:Devic
       <div className="table-card rollout-list">
         <div className="table-meta"><span>● &nbsp; Update plans &nbsp; <b>{rollouts.length}</b></span></div>
         {loading?<p className="empty-line">Loading update plans…</p>:rollouts.length===0?<p className="empty-line">No update plans yet.</p>:rollouts.map(r=><button key={r.id} className={"rollout-list-item"+(selectedID===r.id?" selected":"")} onClick={()=>setSelectedID(r.id)}>
-          <span><b>#{r.id} · OpenWrt {r.version}</b><small>{r.devices.length} devices · {r.created_at?new Date(r.created_at).toLocaleDateString():""}</small></span><strong className={"rollout-status status-"+r.status}>{r.status.replaceAll("_"," ")}</strong>
+          <span><b>#{r.id} · OpenWrt {r.version}</b><small>{r.devices.length} devices · {r.created_at?shortDate(r.created_at):""}</small></span><strong className={"rollout-status status-"+r.status}>{r.status.replaceAll("_"," ")}</strong>
         </button>)}
       </div>
       <div className="rollout-detail">

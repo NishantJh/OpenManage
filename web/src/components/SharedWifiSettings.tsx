@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LockKeyhole, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedWifiDriftItem, SharedWifiProfile, SharedWifiRun } from "../types";
-import { Button, Card, Checkbox, Field, Select, TextInput, useConfirm } from "./ui";
+import { Button, Card, Checkbox, Field, Select, TextInput, shortTime, useConfirm } from "./ui";
 
 const bandLabel:Record<string,string>={"2g":"2.4 GHz","5g":"5 GHz","6g":"6 GHz"};
 const statusText:Record<string,string>={previewing:"Reading devices",previewed:"Previewed",applying:"Applying",applied:"Done",partial:"Stopped part way",failed:"Failed",expired:"Expired",ready:"Will change",skipped:"Skipped",not_attempted:"Not changed",in_sync:"In sync",drifted:"Differs",no_snapshot:"No snapshot"};
@@ -78,7 +78,7 @@ const refreshRuns=useCallback(async()=>{
   {drift.length>0&&<details className="ui-check-list" open><summary>Passphrase drift</summary><div className="table-scroll"><table><thead><tr><th>DEVICE</th><th>NETWORK</th><th>STATUS</th><th></th></tr></thead><tbody>
    {drift.map(d=><tr key={d.key+d.device_id}><td>{d.device_name}</td><td>{d.ssid} ({bandLabel[d.band]})</td><td>{statusText[d.status]??d.status}{d.reason?" — "+d.reason:""}</td><td>{d.status==="drifted"&&<button className="secondary" title="This preview covers every device carrying the network" onClick={()=>void doPreview(d.key)}>Preview correction</button>}</td></tr>)}
   </tbody></table></div></details>}
-  {runs.length>0&&<details className="ui-check-list"><summary>History</summary><ul>{runs.slice(0,10).map(r=><li key={r.id}>#{r.id} · {statusText[r.status]??r.status} · {new Date(r.created_at).toLocaleString()}{r.detail?" — "+r.detail:""}</li>)}</ul></details>}
+  {runs.length>0&&<details className="ui-check-list"><summary>History</summary><ul>{runs.slice(0,10).map(r=><li key={r.id}>#{r.id} · {statusText[r.status]??r.status} · {shortTime(r.created_at)}{r.detail?" — "+r.detail:""}</li>)}</ul></details>}
   {dialog}
  </Card>;
 }

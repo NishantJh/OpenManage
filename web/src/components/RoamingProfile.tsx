@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -126,7 +127,7 @@ export default function RoamingProfile({onChanged}:{onChanged?:()=>void}){
     const runLabel=r.status==="applied"&&notes?"Done with notes":statusText[r.status]??r.status;
     const runTone=r.status==="applied"?(notes?"degraded":"online"):r.status==="applying"?"degraded":"offline";
     return <div className="roaming-network" key={r.id}>
-    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{new Date(r.finished_at??r.started_at??r.created_at).toLocaleString()}</small></div>
+    <div className="roaming-head"><b>{r.kind==="undo"?"Undo":"Apply"} · {r.ssid}</b><span className={"status "+runTone}><i/>{runLabel}</span><small>{shortTime(r.finished_at??r.started_at??r.created_at)}</small></div>
     {r.detail&&<small>{r.detail}</small>}
     {r.warnings.filter(w=>!dismissed.has(r.id+":"+w)).map(w=><div className="notice" key={w}><Info size={14}/> {w}<button type="button" onClick={()=>dismiss(r.id+":"+w)} aria-label="Dismiss note">Dismiss</button></div>)}
     <details open={r.status==="applying"}><summary>Access points</summary>{r.entries.map(e=><EntryCard key={e.device_id} e={e}/>)}</details>

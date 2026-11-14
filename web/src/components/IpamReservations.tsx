@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useState } from "react";
 import { Button, Checkbox, Field, Select, TextInput } from "./ui";
 import { apiFetch } from "../api";
@@ -67,7 +68,7 @@ export default function IpamReservations({draft,routers,suggested,onChange,onClo
   {record&&<div className="ipam-diff">
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After" v={record.new}/></div>
    {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}
-   <div className="tools" style={{marginTop:12}}><Button variant="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</Button><span className="muted">Preview expires {new Date(record.expires_at).toLocaleTimeString()}.</span></div>
+   <div className="tools" style={{marginTop:12}}><Button variant="primary" onClick={()=>void apply()} disabled={busy||!canApply}>{busy?"Applying…":"Apply"}</Button><span className="muted">Preview expires {shortTime(record.expires_at)}.</span></div>
   </div>}
   {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Applied":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
  </div>;

@@ -1,3 +1,4 @@
+import { shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -34,9 +35,9 @@ export default function WifiRoaming(){
   finally{setLoading(false)}
  }
  useEffect(()=>{void load()},[]);
- const stale=(report?.stale_devices??[]).map(s=>s.captured_at?s.device_name+" (snapshot "+new Date(s.captured_at).toLocaleString()+")":s.device_name+" (no snapshot)");
+ const stale=(report?.stale_devices??[]).map(s=>s.captured_at?s.device_name+" (snapshot "+shortTime(s.captured_at)+")":s.device_name+" (no snapshot)");
  return <div className="table-card wifi-roaming">
-  <div className="table-meta"><span>{report?.live?<>Read live from {report.live_devices} device{report.live_devices===1?"":"s"} at {report.checked_at?new Date(report.checked_at).toLocaleString():"just now"}; nothing was saved.</>:<>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {new Date(report.oldest_snapshot_at).toLocaleString()}</>}</>}</span><button className="secondary" onClick={()=>void load(true)} disabled={loading}><RefreshCw size={14}/> {loading?"Checking…":"Check again"}</button></div>
+  <div className="table-meta"><span>{report?.live?<>Read live from {report.live_devices} device{report.live_devices===1?"":"s"} at {report.checked_at?shortTime(report.checked_at):"just now"}; nothing was saved.</>:<>Uses each device's latest saved snapshot{report?.oldest_snapshot_at&&<>, the oldest from {shortTime(report.oldest_snapshot_at)}</>}</>}</span><button className="secondary" onClick={()=>void load(true)} disabled={loading}><RefreshCw size={14}/> {loading?"Checking…":"Check again"}</button></div>
   {error&&<div className="error">{error}</div>}
   {report?.live&&stale.length>0?<div className="notice"><Info size={14}/> Could not read live: {stale.join(", ")}. Using the last saved snapshot where one exists.</div>:null}
   {report&&report.networks.length===0&&!loading&&<div className="notice">No Wi-Fi networks found yet. {report.live?"The devices returned no Wi-Fi configuration.":"Take a snapshot of each access point first."}</div>}
