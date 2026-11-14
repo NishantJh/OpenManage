@@ -168,8 +168,7 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
    <div className="fp-card fp-map">
     <div className="fp-toolbar">
      <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span></div>
-     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/></div>
-     <TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/>
+     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/><TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
     </div>
     {focusId&&<div className="fp-focus-note">
      <span role="status">{focusText}</span>
