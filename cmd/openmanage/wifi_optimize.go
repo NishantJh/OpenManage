@@ -404,7 +404,7 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 		a.failOptimizeRun(runID, msg)
 		return
 	}
-	live := a.readRoamingLiveAll(ctx, devices)
+	live := a.readRoamingLiveAll(ctx, devices, false)
 	if ctx.Err() != nil {
 		a.failOptimizeRun(runID, "the preview ran out of time; preview again")
 		return

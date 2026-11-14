@@ -573,8 +573,12 @@ func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []shared
 					domain = defaultMobilityDomain(wk.SSID)
 				}
 				if want == "1" {
-					if d.Variant == variantMini || d.Variant == variantUnknown {
-						skipped = append(skipped, "Fast roaming needs a full Wi-Fi package and a stored firmware inventory for this device.")
+					switch d.Variant {
+					case variantMini:
+						skipped = append(skipped, "This access point has the minimal Wi-Fi package; fast roaming needs the full one.")
+						continue
+					case variantUnknown:
+						skipped = append(skipped, "This access point's Wi-Fi package could not be read or is not recognised, so fast roaming was not planned.")
 						continue
 					}
 					skipped = append(skipped, iotWarning)
