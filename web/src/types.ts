@@ -191,3 +191,4 @@ export type AttentionItem={key:string;severity:AttentionSeverity;source:string;t
 export type AttentionView={items:AttentionItem[];dismissed:(AttentionItem&{dismissed_until:string})[];unavailable?:string[];generated_at:string};
 export type DiagVerdict={code:string;severity:"warning"|"note";text:string;evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action?:{kind:"navigate"|"preview";path:string;label?:string}};
 export type ClientDiagnosis={client_id:string;label:string;mac_hint:string;device_id:string;device_name:string;room_name:string;signal_dbm?:number;confidence:string;connected_since?:string;roams_24h:number;ping_pong_24h:number;disconnects_24h:number;roams_7d:number;lease_known:boolean;verdicts:DiagVerdict[];next?:DiagVerdict};
+export type DayScore={day:string;client_hours:number;bad_hours_pct:number;ping_pong_per_100:number;drops_per_100:number;score:number;enough:boolean};

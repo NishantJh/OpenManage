@@ -14,6 +14,7 @@ import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
 import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
+import WifiScore from "./WifiScore";
 import { Callout, Tabs } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -80,6 +81,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
         <div className="tools"><span className="muted">Related settings:</span><p className="settings-moved"><a href="/preferences?tab=general" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=general")}}>Time zone and NTP</a> · <a href="/preferences?tab=integrations" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=integrations")}}>Home Assistant</a></p></div>
         <WifiSection devices={devices} onChanged={onChanged} />
       </> : <Callout tone="info">Advanced Wi-Fi settings are available to administrators.</Callout>}
+      {canWrite && <WifiScore/>}
     </>}
 
     {tab === "clients" && <WifiClients devices={devices}/>}
