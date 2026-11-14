@@ -116,14 +116,14 @@ type roamingSpace struct {
 	TmpFreeKB int64 `json:"tmp_free_kb"`
 }
 
-// roamingLive is one access point as read for a preview: its live configuration plus what the
-// stored firmware inventory says about its Wi-Fi package. No extra device read is made for the
-// package or space data.
+// roamingLive is one access point as read for a preview: its live configuration plus the package
+// list and free space read from the same device over the same verified SSH session.
 type roamingLive struct {
 	ID          string
 	Name        string
 	Cfg         uciConfig
 	Pkg         wifiPackageInfo
+	PkgReadErr  string
 	InventoryAt *time.Time
 	Space       *roamingSpace
 	ReadErr     string
@@ -326,9 +326,12 @@ func buildRoamingPlan(ssid string, devices []roamingLive) roamingPlan {
 		case d.Pkg.Variant == variantMini:
 			e.Status, e.Reason = entrySkipped, "Its Wi-Fi package ("+d.Pkg.Package+") is the minimal build and does not support fast roaming."
 		case d.Pkg.Variant == variantUnknown:
-			if d.Pkg.Package == "" {
-				e.Reason = "The Wi-Fi package is unknown. Capture a firmware inventory for this device on the Firmware page first."
-			} else {
+			switch {
+			case d.PkgReadErr != "":
+				e.Reason = d.PkgReadErr
+			case d.Pkg.Package == "":
+				e.Reason = "No Wi-Fi package (wpad or hostapd) was found on this access point."
+			default:
 				e.Reason = "The Wi-Fi package (" + d.Pkg.Package + ") is not recognised, so fast-roaming support cannot be confirmed."
 			}
 			e.Status = entrySkipped

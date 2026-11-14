@@ -22,12 +22,12 @@ Mobility domain: if every section being changed already shares one explicit doma
 ## Which access points qualify
 
 - Security must be a personal-passphrase mode: `psk`, `psk2`, `psk-mixed`, `sae`, `sae-mixed` (with `+cipher` suffixes). Enterprise (EAP) fast roaming needs key holders and is refused. For SAE networks `ft_psk_generate_local` is not set (hostapd.sh defaults it to 0 for `sae`, and derives the keys from the network key).
-- The installed hostapd/wpad package comes from the newest stored firmware inventory (no extra device read):
+- The installed hostapd/wpad package is read live from the access point in the same verified SSH session as its configuration (one extra read-only inventory command), never from a stored firmware inventory:
   - full (`wpad-openssl|wolfssl|mbedtls`, `hostapd-*` equivalents, `wpad-mesh-*`): 802.11r, k and v.
   - basic (`wpad-basic-*`, `hostapd-basic-*`): 802.11r and k. These builds have `CONFIG_IEEE80211R` but not WNM, so 802.11v is not set and the preview says so.
   - mini (`wpad-mini`, `hostapd-mini`): no fast roaming. Skipped.
-  - unknown, or no inventory stored: skipped, with the reason. Capture a firmware inventory on the Firmware page and preview again.
-- Where a better package would unlock options, the preview entry carries `package_upgrade` (`from`, `to`, `unlocks`), for example `wpad-basic-mbedtls` to `wpad-mbedtls` unlocking `bss_transition`, and the UI says installing it will be offered in a later update. The preview also shows the stored inventory's free flash and available RAM (which backs `/tmp`). The package swap itself is not part of R1; it is a separate staged phase (R1b).
+  - unknown, no wpad/hostapd installed, or an unreadable package list: skipped, with the live reason.
+- Where a better package would unlock options, the preview entry carries `package_upgrade` (`from`, `to`, `unlocks`), for example `wpad-basic-mbedtls` to `wpad-mbedtls` unlocking `bss_transition`, and the UI says installing it will be offered in a later update. The preview also shows the same live read's free flash and available RAM (which backs `/tmp`). The package swap itself is not part of R1; it is a separate staged phase (R1b).
 
 ## Roaming check
 

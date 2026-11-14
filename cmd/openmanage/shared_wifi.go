@@ -413,7 +413,7 @@ func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
 		rd[i] = roamingDevice{ID: d.ID, Name: d.Name}
 		roles[d.ID] = d.Role
 	}
-	live := a.readRoamingLiveAll(ctx, rd)
+	live := a.readRoamingLiveAll(ctx, rd, false)
 	warnings := []string{"Every access point that carries this network restarts its Wi-Fi and its clients disconnect."}
 	entries := []sharedWifiRunEntry{}
 	tx, err := a.db.Begin(ctx)
