@@ -296,6 +296,25 @@ func (c *ipamObservations) get(deviceID string) (ipamObservation, bool) {
 	return obs, ok
 }
 
+// leaseState reports whether a MAC has a lease in the latest fresh poll. checked is false
+// when no poll with leases is available, so a missing lease is not mistaken for evidence.
+func (c *ipamObservations) leaseState(mac string, now time.Time) (checked, known bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, obs := range c.byID {
+		if ipamObsStale(obs, now) || len(obs.Leases) == 0 {
+			continue
+		}
+		checked = true
+		for _, lease := range obs.Leases {
+			if strings.EqualFold(lease.MAC, mac) {
+				return true, true
+			}
+		}
+	}
+	return checked, false
+}
+
 // ---- the merged view ---------------------------------------------------------------------
 
 type ipamRouterInput struct {
