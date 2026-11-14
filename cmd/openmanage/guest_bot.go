@@ -466,7 +466,7 @@ func parseGuestBotArgs(args []string) (time.Duration, bool, string, string) {
 		return d, true, strings.TrimSpace(strings.Join(args[1:], " ")), ""
 	}
 	if botLifetimeLike.MatchString(first) {
-		return 0, false, "", "A temporary key lasts between 10m and 720h, for example 30m, 24h or 168h."
+		return 0, false, "", "A temporary key lasts between 10 minutes and 30 days, for example 30m, 24h or 168h."
 	}
 	return 0, false, strings.TrimSpace(strings.Join(args, " ")), ""
 }

@@ -202,7 +202,7 @@ func (a *app) sendGuestPassQR(w http.ResponseWriter, r *http.Request) {
 
 // guestPassChatCaption names the expiry without exposing the key unless asked.
 func guestPassChatCaption(ap guestAP, expires time.Time, includePassphrase bool) string {
-	caption := "Guest Wi-Fi: " + ap.SSID + ". Works until " + expires.Local().Format("Mon 2 Jan 15:04") + "."
+	caption := "Guest Wi-Fi: " + ap.SSID + ". Works until " + expires.UTC().Format("Mon 2 Jan 15:04 MST") + "."
 	if includePassphrase && ap.wifiType == "WPA" && ap.passphrase != "" {
 		caption += "\nPassword: " + ap.passphrase
 	}
@@ -218,12 +218,14 @@ func (a *app) auditGuestPassQR(ctx context.Context, userID, deviceID, keyID stri
 		return err
 	}
 	defer tx.Rollback(ctx)
-	details := map[string]any{
-		"pass_id": keyID, "section": ap.Section, "ssid": ap.SSID, "network": ap.Network,
-	}
+	details := map[string]any{}
 	for k, v := range extra {
 		details[k] = v
 	}
+	details["pass_id"] = keyID
+	details["section"] = ap.Section
+	details["ssid"] = ap.SSID
+	details["network"] = ap.Network
 	if err := insertAuditEvent(ctx, tx, userID, action, "device", deviceID, details); err != nil {
 		return err
 	}

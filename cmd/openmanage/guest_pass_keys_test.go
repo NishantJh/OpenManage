@@ -29,10 +29,10 @@ func TestNewGuestKey(t *testing.T) {
 }
 
 func TestGuestPassChatCaption(t *testing.T) {
-	expires := time.Date(2026, 11, 20, 18, 30, 0, 0, time.Local)
+	expires := time.Date(2026, 11, 20, 18, 30, 0, 0, time.UTC)
 	ap := guestAP{SSID: "Guests", wifiType: "WPA", passphrase: "K4HJ2MNPQRSTUVWX"}
 	caption := guestPassChatCaption(ap, expires, false)
-	if !strings.Contains(caption, "Works until Fri 20 Nov 18:30") || strings.Contains(caption, "Password:") {
+	if !strings.Contains(caption, "Works until Fri 20 Nov 18:30 UTC") || strings.Contains(caption, "Password:") {
 		t.Fatalf("caption = %q", caption)
 	}
 	withText := guestPassChatCaption(ap, expires, true)

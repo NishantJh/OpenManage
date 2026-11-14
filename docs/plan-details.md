@@ -53,7 +53,7 @@ I2 conflict types: one IP for two MACs, two reservations for one MAC, reservatio
 - E0: only the v2 guest design from the fork is kept; LED, watchdog, battery and adb extras and per-guest speed limits are dropped.
 - E1: QR for an existing guest network (a UCI network named `guest...`), from the latest snapshot.
 - E2: encrypted destinations, rate-limited, passphrase warning.
-- E3: bot command `/guestqr <lifetime>` for allowlisted chat IDs. Adds a temporary key to the guest `wpa_psk_file` (WPA2-PSK), removes it at expiry (max 6 h). The existing passphrase never changes.
+- E3: bot command `/guestqr <lifetime>` for allowlisted chat IDs. Adds a temporary key to the guest `wpa_psk_file` (WPA2-PSK), removes it at expiry (max 30 days). The existing passphrase never changes.
 - E4: bot command that creates a guest network. Standing per-device opt-in (off by default; covers the brief radio reload), create-only, cap of 2 per device, expiry after 4 h unused or 24 h at most, Section 3 workflow, roles per chat ID (QR only, or QR and create; admin and operator), 5 commands per hour per chat ID, audit, and a kill switch that stops commands and removes created networks.
 - Handoff: guest-qr-e1-handoff.md in the project files.
 

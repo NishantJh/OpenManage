@@ -143,7 +143,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(m&&method==="POST")return [201,{id:"pk-demo",device_id:m[1],section:body?.section||"guest",ssid:"Home Guest",key:"DEMOKEY23456789",expires_at:new Date(Date.now()+(body?.lifetime==="720h"?30:body?.lifetime==="168h"?7:1)*86400000).toISOString(),reload:"ok"}];
  if(/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p)&&method==="GET")return [200,{keys:[],max_lifetime:"720h"}];
  if(/^\/api\/devices\/[^/]+\/guest-(wifi\/[^/]+|pass-keys\/[^/]+)\/send$/.test(p)&&method==="POST")return [200,{sent:true}];
- if(/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p)&&method==="DELETE")return [204,{}];
+ if(/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p)&&method==="DELETE")return [200,{}];
  m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
  if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
  m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);

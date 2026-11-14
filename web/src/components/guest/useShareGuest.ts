@@ -26,6 +26,8 @@ export function useShareGuest() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pass, setPass] = useState<GuestPassCreated | null>(null);
+  const [personalOff, setPersonalOff] = useState(false);
+  const [notice, setNotice] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [dests, setDests] = useState<Load<ChatDestination[]> | null>(null);
   const [destID, setDestID] = useState("");
@@ -57,13 +59,38 @@ export function useShareGuest() {
     dropQR();
     setPhase("network"); setGroup(null); setMode("shared"); setExpiry("24h");
     setAck(false); setError(""); setPass(null); setDests(null); setDestID("");
-    setIncludeText(false); setSent("");
+    setIncludeText(false); setSent(""); setPersonalOff(false); setNotice("");
   }, [dropQR]);
 
   const choose = useCallback((next: GuestWifiGroup) => {
     dropQR();
-    setGroup(next); setError(""); setPass(null); setMode("shared"); setAck(false); setPhase("choice");
+    setGroup(next); setError(""); setPass(null); setMode("shared"); setAck(false); setPhase("choice"); setNotice("");
   }, [dropQR]);
+
+  // A personal pass writes to one device. Probe the feature flag before offering it.
+  useEffect(() => {
+    if (mode !== "personal" || !group || personalOff) return;
+    const deviceID = group.qr_device_id ?? group.devices[0]?.device_id;
+    if (!deviceID) return;
+    let live = true;
+    apiJSON(`/api/devices/${deviceID}/guest-pass-keys`, "GET", undefined, "Could not check guest passes")
+      .catch(e => {
+        const message = e instanceof Error ? e.message : "";
+        if (live && message === "not found") {
+          setPersonalOff(true);
+          setMode("shared");
+          setError("Personal passes are turned off on this server. Use the shared password code instead.");
+        }
+      });
+    return () => { live = false; };
+  }, [group, mode, personalOff]);
+
+  // A pass is tied to the expiry it was created with; a later change means a new pass.
+  useEffect(() => {
+    if (!pass) return;
+    dropQR();
+    setPass(null);
+  }, [dropQR, expiry, mode]);
 
   const qrPath = useCallback((created: GuestPassCreated | null) => {
     if (!group) return null;
@@ -99,8 +126,16 @@ export function useShareGuest() {
         if (!ack) throw Error("Confirm the guest Wi-Fi restart first.");
         const deviceID = group.qr_device_id ?? group.devices[0]?.device_id;
         const section = group.qr_section ?? group.devices[0]?.section;
-        created = await apiJSON<GuestPassCreated>(`/api/devices/${deviceID}/guest-pass-keys`, "POST",
-          { section, lifetime: expiry }, "Could not create the guest pass");
+        try {
+          created = await apiJSON<GuestPassCreated>(`/api/devices/${deviceID}/guest-pass-keys`, "POST",
+            { section, lifetime: expiry }, "Could not create the guest pass");
+        } catch (e) {
+          if (e instanceof Error && e.message === "not found") {
+            setPersonalOff(true);
+            throw Error("Personal passes are turned off on this server. Use the shared password code instead.");
+          }
+          throw e;
+        }
         setPass(created);
       }
       await loadQR(created);
@@ -116,7 +151,7 @@ export function useShareGuest() {
     setError(""); setSent(""); setDests({ phase: "loading" }); setPhase("send");
     try {
       const list = await apiJSON<ChatDestination[]>("/api/chat-destinations", "GET", undefined, "Could not load chat destinations");
-      setDests({ phase: "ready", data: list.filter(d => !d.disabled) });
+      setDests({ phase: "ready", data: list.filter(d => !d.disabled && (d.kind === "telegram" || d.kind === "discord")) });
     } catch (e) {
       setDests({ phase: "error", message: e instanceof Error ? e.message : "Could not load chat destinations" });
     }
@@ -154,6 +189,7 @@ export function useShareGuest() {
     try {
       await apiJSON(`/api/devices/${pass.device_id}/guest-pass-keys/${pass.id}`, "DELETE", undefined, "Could not remove the guest pass");
       reset();
+      setNotice("Pass removed. Guests who already joined stay on until they reconnect.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not remove the guest pass");
     } finally {
@@ -164,6 +200,6 @@ export function useShareGuest() {
   return {
     groups, phase, setPhase, group, mode, setMode, expiry, setExpiry, ack, setAck,
     busy, error, pass, qr, dests, destID, setDestID, includeText, setIncludeText,
-    sent, sentBusy, load, reset, choose, create, openSend, send, download, remove,
+    sent, sentBusy, personalOff, notice, load, reset, choose, create, openSend, send, download, remove,
   };
 }

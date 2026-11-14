@@ -149,7 +149,7 @@ func openGuestPassKey(id string, ciphertext []byte) (string, error) {
 func parseGuestLifetime(v string) (time.Duration, string) {
 	d, err := time.ParseDuration(strings.TrimSpace(v))
 	if err != nil || d < guestPassMinLifetime || d > guestPassMaxLifetime {
-		return 0, "lifetime must be between 10m and 720h"
+		return 0, "lifetime must be between 10 minutes and 30 days"
 	}
 	return d, ""
 }

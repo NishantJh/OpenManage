@@ -13,6 +13,13 @@ A `wireless` section of type `wifi-iface`, mode `ap` (or unset), whose `network`
 
 Both are limited to administrators and operators; read-only users get 403.
 
+## Personal pass QR and send
+
+When `OPENMANAGE_GUEST_PASS_KEYS` is on, a temporary key can be shown and sent too:
+- `GET /api/devices/{id}/guest-pass-keys/{key}/qr.svg` renders the active pass as the same kind of QR, with the pass key as the password. A pass is written to one device's key file, so it works only on that device's radios; the UI offers it only when the guest network runs on a single device.
+- `POST /api/devices/{id}/guest-pass-keys/{key}/send` sends that QR to a Telegram or Discord destination. Body and confirmation match the network send; the caption shows the expiry in UTC and includes the key as text only when asked.
+- Both are audited as `guest_pass.qr_fetch` and `guest_pass.qr_sent` without the key. The same flag gate, role check, rate limit, no-store headers and one-device limitation apply.
+
 ## Supported security
 
 `psk`, `psk2`, `psk-mixed`, `sae`, `sae-mixed` (any `+cipher` suffix) become `WPA`. `none` and `owe` become an open network with no password. Anything else (WEP, enterprise EAP) is refused with 422. A WPA network with an empty passphrase is refused. The payload is `WIFI:T:<type>;S:<ssid>;P:<pass>;H:<true|false>;;` with `\ ; , " :` escaped.
