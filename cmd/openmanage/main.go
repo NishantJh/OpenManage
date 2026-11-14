@@ -57,6 +57,8 @@ type app struct {
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
 	wifiLabels ifaceLabels
+	// nrsyncdNeighbors holds per-device neighbor report data from nrsyncd.
+	nrsyncdNeighbors nrsyncdNeighbors
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
 	// an AP can be looked up in DNS even though that AP never saw its address.
 	clientIPs leaseCache
@@ -321,7 +323,9 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	handle("GET /api/config-settings", a.listWritableSettings)
 	handle("GET /api/config-schema", a.getConfigSchema)
-	handle("GET /api/wifi/roaming-check", a.roamingCheck)
+	handle("POST /api/devices/{id}/nrsyncd", a.installNrsyncdHandler)
+	handle("DELETE /api/devices/{id}/nrsyncd", a.uninstallNrsyncdHandler)
+	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
 	handle("GET /api/settings/best-practice", a.practiceCheck)
 	handle("POST /api/settings/best-practice/dismissals", a.practiceDismiss)
