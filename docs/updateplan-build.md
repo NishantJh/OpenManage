@@ -131,18 +131,18 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 2 | S1b | Home attention card | S1a | built (#454) |
 | 3 | S8a | UI preference API (simple mode flag) | - | built (#464) |
 | 4 | S8b | Simple mode nav + Settings toggle | S8a | built (#466) |
-| 5 | S8c | First-run default (new installs on) | S8b | ready |
-| 6 | S8d | Outcome wording helpers | S8b | ready |
-| 7 | S7a | Client diagnosis API | — | ready |
-| 8 | S7b | "Why?" drawer | S7a | ready |
-| 9 | S5a | Coverage API | — | ready |
-| 10 | S5b | Coverage on the Map | S5a | ready |
-| 11 | S2a | Optimize run: preview on the server | S1a | ready [review] |
-| 12 | S2b | Optimize apply + undo, one AP at a time | S2a | after S2a [review] |
-| 13 | S2c | Wi-Fi page uses optimize runs | S2b | after S2b |
-| 14 | S7c | Runbooks backend | S7a | after S7a [review] |
+| 5 | S8c | First-run default (new installs on) | S8b | built (#509) |
+| 6 | S8d | Outcome wording helpers | S8b | built (#510) |
+| 7 | S7a | Client diagnosis API | - | built (#511) |
+| 8 | S7b | "Why?" drawer | S7a | built (#511) |
+| 9 | S5a | Coverage API | - | built (#512) |
+| 10 | S5b | Coverage on the Map | S5a | built (#512) |
+| 11 | S2a | Optimize run: preview on the server | S1a | built (#513) |
+| 12 | S2b | Optimize apply + undo, one AP at a time | S2a | built (this PR) |
+| 13 | S2c | Wi-Fi page uses optimize runs | S2b | ready |
+| 14 | S7c | Runbooks backend | S7a | ready [review] |
 | 15 | S7d | Runbooks UI | S7c | after S7c |
-| 16 | S3a | Home score (read-only) | — | ready |
+| 16 | S3a | Home score (read-only) | - | built (#514) |
 | 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
 | 18 | S4a | Weekly digest | S1a | ready |
 | 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |

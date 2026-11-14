@@ -329,6 +329,8 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/wifi/optimize/preview", a.previewWifiOptimize)
 	handle("GET /api/wifi/optimize", a.listWifiOptimize)
 	handle("GET /api/wifi/optimize/{id}", a.getWifiOptimize)
+	handle("POST /api/wifi/optimize/{id}/apply", a.applyWifiOptimize)
+	handle("POST /api/wifi/optimize/{id}/undo", a.undoWifiOptimize)
 	handle("GET /api/attention", a.listAttention)
 	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
 	handle("DELETE /api/attention/{key}", a.restoreAttention)
@@ -1247,6 +1249,9 @@ func apiDeadline(next http.Handler) http.Handler {
 		if isConfigBatchApply(r) {
 			timeout = configBatchApplyTimeout
 		}
+		if isWifiOptimizeApply(r) {
+			timeout = optimizePreflightTimeout + 30*time.Second
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -1258,7 +1263,16 @@ func apiDeadline(next http.Handler) http.Handler {
 func isConfigBatchApply(r *http.Request) bool {
 	p := r.URL.Path
 	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/devices/") &&
-		strings.HasSuffix(p, "/apply") && strings.Contains(p, "/config-change-batches/") && strings.Count(p, "/") == 6
+		strings.HasSuffix(p, "/apply") && strings.Contains(p, "/config-change-batches/") &&
+		strings.Count(p, "/") == 6
+}
+
+// isWifiOptimizeApply matches POST /api/wifi/optimize/{id}/apply. It preflights every selected
+// radio over verified SSH before accepting the run, so it needs a longer request deadline.
+func isWifiOptimizeApply(r *http.Request) bool {
+	p := r.URL.Path
+	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/wifi/optimize/") &&
+		strings.HasSuffix(p, "/apply") && strings.Count(p, "/") == 5
 }
 
 // isBackupCreate matches POST /api/devices/{id}/backups, the one request that may outlast

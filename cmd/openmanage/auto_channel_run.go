@@ -246,7 +246,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 		cur, err := a.loadACSettings(cctx)
-		if err != nil || acPreflight(cur, time.Now(), false) != "" {
+		if err != nil || acPreflight(cur, time.Now(), false) != "" || a.optimizeChangeRunning(cctx) {
 			halted.Store(true)
 		}
 		return halted.Load()
@@ -298,7 +298,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		}
 		// Scanning can take minutes: honour a switch-off or quiet hours that began meanwhile.
 		now, err := a.loadACSettings(ctx)
-		if err != nil || acPreflight(now, time.Now(), false) != "" {
+		if err != nil || acPreflight(now, time.Now(), false) != "" || a.optimizeChangeRunning(ctx) {
 			rep.Note += "Auto channel was turned off or paused during the check; no further changes were made. "
 			break
 		}
@@ -522,6 +522,9 @@ func (a *app) maybeRunAutoChannel(ctx context.Context) {
 	if err != nil || acPreflight(set, time.Now(), false) != "" {
 		return
 	}
+	if a.optimizeChangeRunning(cctx) {
+		return
+	}
 	if !acRunning.CompareAndSwap(false, true) {
 		return
 	}
@@ -668,6 +671,10 @@ func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	if msg := acPreflight(set, time.Now(), false); msg != "" {
 		writeError(w, http.StatusConflict, msg)
+		return
+	}
+	if a.optimizeChangeRunning(ctx) {
+		writeError(w, http.StatusConflict, "a Wi-Fi change is running; try again when it finishes")
 		return
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(acRequestTimeout + 5*time.Second))
