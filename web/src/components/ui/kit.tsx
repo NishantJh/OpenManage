@@ -108,7 +108,7 @@ export function Disclosure({ title, icon, count, children, open = false }: { tit
 }
 
 export function Callout({ tone = "info", title, icon, children, className = "" }: { tone?: "info" | "warn" | "error" | "ok"; title?: ReactNode; icon?: ReactNode; children?: ReactNode; className?: string }) {
-  return <div className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`} role={tone === "error" ? "alert" : undefined}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b className="ui-callout-title">{title}</b>}{children}</div></div>;
+  return <div className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`} role={tone === "error" ? "alert" : tone === "ok" ? "status" : undefined}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b className="ui-callout-title">{title}</b>}{children}</div></div>;
 }
 
 export function EmptyState({ icon, title, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; action?: ReactNode; tone?: Tone }) {

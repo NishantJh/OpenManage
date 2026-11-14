@@ -1,6 +1,5 @@
-import { shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, Select, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
-import { Checkbox, Field, Select, TextInput } from "./ui";
 import type { FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -44,8 +43,8 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
    <small>The token belongs to the user who created it. Use an administrator account so OpenManage can list areas and devices. Need help? <a href="https://www.home-assistant.io/docs/authentication/" target="_blank" rel="noopener noreferrer">Home Assistant authentication guide</a>.</small>
   </details>
   <div className="table-meta"><span>Read-only: OpenManage reads your Home Assistant areas and devices and never writes to it. A device on Wi-Fi that has an area (a smart plug, a TV) trains that room by itself, so you do not have to walk around. Needs device tracking turned on and rooms on the floor plan.</span></div>
-  {error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}
-  {s&&s.status!==""&&<div className={s.status==="ok"?"notice":"error"} role="status">{s.status==="ok"?"Last read worked":"Last read failed"}: {s.message} <small>(last success {when(s.last_sync_at)})</small></div>}
+  {error&&<Callout tone="error">{error}</Callout>}{notice&&<Callout tone="info">{notice}</Callout>}
+  {s&&s.status!==""&&<Callout tone={s.status==="ok"?"ok":"error"}>{s.status==="ok"?"Last read worked":"Last read failed"}: {s.message} <small>(last success {when(s.last_sync_at)})</small></Callout>}
   <Checkbox checked={form.enabled} onChange={v=>setForm(f=>({...f,enabled:v}))} label="Use Home Assistant devices to place Wi-Fi devices in rooms"/>
   <div className="form-grid">
    <Field label="Home Assistant address"><TextInput value={form.url} onChange={set("url")} placeholder="http://192.168.1.11:8123" maxLength={300}/></Field>
@@ -53,12 +52,12 @@ export default function HomeAssistantPlacement({onChanged}:{onChanged:()=>void})
    <Field label={<>Access token{s?.token_set&&<span className="muted"> (set)</span>}</>}><TextInput type="password" autoComplete="new-password" value={form.token} onChange={set("token")} placeholder={s?.token_set?"leave empty to keep":"long-lived access token"} disabled={form.clear}/></Field>
   </div>
   {s?.token_set&&<Checkbox checked={form.clear} onChange={v=>setForm(f=>({...f,clear:v}))} label="Remove the saved token"/>}
-  {form.url.trim().startsWith("http://")&&<div className="notice">Without https the token crosses your network in clear text. Use it only on a trusted network.</div>}
+  {form.url.trim().startsWith("http://")&&<Callout tone="info">Without https the token crosses your network in clear text. Use it only on a trusted network.</Callout>}
   <details><summary>Private CA certificate (optional)</summary>
    <Field label="Home Assistant CA certificate"><textarea className="ui-input ui-textarea" aria-label="Home Assistant CA certificate" rows={4} value={form.ca_pem} onChange={e=>set("ca_pem")(e.target.value)} placeholder="-----BEGIN CERTIFICATE-----" spellCheck={false}/></Field>
    <small>For an https address whose certificate comes from your own authority. Certificates are always checked.</small></details>
-  <div className="row-actions"><button type="submit" disabled={busy!==""}>Save</button>
-   <button type="button" className="secondary" disabled={busy!==""||!s?.url||!s?.token_set} onClick={sync}><RefreshCw size={14}/> Read areas now</button></div>
+  <div className="row-actions"><Button variant="secondary" type="submit" disabled={busy!==""}>Save</Button>
+   <Button variant="secondary" type="button" className="secondary" disabled={busy!==""||!s?.url||!s?.token_set} onClick={sync}><RefreshCw size={14}/> Read areas now</Button></div>
   <p className="field-help">Create the token in Home Assistant under your profile, Security, Long-lived access tokens. It must belong to an administrator, because only administrators can list areas and devices. Areas and devices are read again about every hour.</p>
   {s&&(s.areas??[]).length>0&&<>
    <h3 className="ha-block-title">Match Home Assistant areas to rooms</h3>
