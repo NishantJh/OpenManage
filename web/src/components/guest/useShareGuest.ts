@@ -62,7 +62,7 @@ export function useShareGuest() {
 
   const choose = useCallback((next: GuestWifiGroup) => {
     dropQR();
-    setGroup(next); setError(""); setPass(null); setPhase("choice");
+    setGroup(next); setError(""); setPass(null); setMode("shared"); setAck(false); setPhase("choice");
   }, [dropQR]);
 
   const qrPath = useCallback((created: GuestPassCreated | null) => {
@@ -95,7 +95,7 @@ export function useShareGuest() {
     setBusy(true); setError("");
     let created: GuestPassCreated | null = pass;
     try {
-      if (mode === "personal") {
+      if (mode === "personal" && !created) {
         if (!ack) throw Error("Confirm the guest Wi-Fi restart first.");
         const deviceID = group.qr_device_id ?? group.devices[0]?.device_id;
         const section = group.qr_section ?? group.devices[0]?.section;
