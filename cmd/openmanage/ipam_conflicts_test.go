@@ -183,8 +183,9 @@ func TestIPAMConflictsLeakNothingToReadonly(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := strings.ToLower(string(b))
-		if strings.Contains(s, "ee:01") || strings.Contains(s, "ee:02") || strings.Contains(s, "ee:03") {
-			t.Errorf("%s: full MAC in JSON", role)
+		// Full MACs go to administrators only (the reservation form shows them).
+		if full := strings.Contains(s, "ee:01") || strings.Contains(s, "ee:02") || strings.Contains(s, "ee:03"); full != (role == "admin") {
+			t.Errorf("%s: full MAC in JSON = %v", role, full)
 		}
 		if role == "readonly" {
 			// Every client-supplied or reserved name that can be displayed on a row.

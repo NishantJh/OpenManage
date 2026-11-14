@@ -29,7 +29,7 @@ Section numbers are stable references used by code comments; they do not set the
 |---|---|---|---|---|
 | 1 | Device management | 0-4, 6 | Built | Real-device check |
 | 2 | Firmware updates | 5 | Built; first AX23 flash done | UI restore drill |
-| 3 | IP addresses (IPAM) | 11 | I1-I5 built | Real-router check |
+| 3 | IP addresses (IPAM) | 11 | I1-I5 built; v2 design done | Real-router check; v2 A1 new-device card, A3 free probe |
 | 4 | Wi-Fi roaming and floor plan | 8, 12 | R1-R9 built | Real-AP checks |
 | 5 | Guest Wi-Fi | 15 | E1-E3d built | Real Telegram bot test, then E4 |
 | 6 | Bandwidth and flow tracking | 13 | B0 on main router and AX23; B1a-B1c built | B0 on 24.10 lab; B2, B3 |
@@ -85,12 +85,13 @@ Rollout safety invariants: [docs/agent-details.md](docs/agent-details.md).
 
 Small address manager. DHCP and DNS stay where they are. Writes reservations as `dhcp` host sections on the OpenWrt device serving DHCP. Details: [docs/ipam.md](docs/ipam.md).
 
-Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table; "Check my DHCP" guided cleanup; DHCP pool suggestion from current allocations; opt-in stale-reservation auto-remove with undo; guided "Fix…" card per address conflict (plain cause, recommended choice pre-filled, then the normal reservation preview; random private MAC and same-maker detection; duplicate-hostname ignores inventory-only names). Conflicts list ignores polls older than 30 min; notes collapsed; recent reservation changes show the reserved device and the router. Addresses page split into five tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`, #353).
+Built: I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table; "Check my DHCP" guided cleanup; DHCP pool suggestion from current allocations; opt-in stale-reservation auto-remove with undo; guided "Fix…" card per address conflict (plain cause, recommended choice pre-filled, then the normal reservation preview). The fix is planned on the server from the merged view and knows existing reservations, so it only offers changes whose preview can succeed (logic tests walk option -> preview -> result); covers several MACs on one address, a reserved address used by another device, two entries for one address or MAC, and one name on two addresses (add the new MAC to the reservation, or give one address its own name). The reservation form shows the full MAC to administrators. Conflicts list ignores polls older than 30 min; notes collapsed; recent reservation changes show the reserved device and the router. Addresses page split into five tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`, #353).
 
 Open:
 
 - [ ] Manual undo of a manually applied DHCP pool change (automatic I3b changes already undo through their rule); until then the previous `start`/`limit` is re-applied by hand.
 - [ ] Real-router check: I3, I3b, I5 Auto and the stale-reservation rule.
+- [ ] v2 slices A1-A5, B1-B5, C1-C3 (new-device alert, one name everywhere, free probe, history, scan, rogue DHCP, per-device options, wake): [docs/ipam-v2-design.md](docs/ipam-v2-design.md).
 
 Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
