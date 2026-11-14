@@ -41,6 +41,25 @@ Sources: NetBox, phpIPAM, Infoblox/ManageEngine DDI, ISC Kea (OPNsense/pfSense),
 
 Not duplicated: reservation fixes, Fix cards, MAC display and naming no-name reservations (thread "Review and fix address reservations"). DHCP pool/lease-time/option 6 settings stay in the settings editor (W2); A2 and B3 reuse its validation.
 
+## Part 0: improve what we have (before new features)
+
+Found by reading docs/ipam.md and the code, 2026-11-14. Not duplicated: reservation fixes, Fix cards, MAC display, naming no-name reservations (other thread).
+
+| # | Today | Problem for a casual user | Improve | Size |
+| --- | --- | --- | --- | --- |
+| P1 | Problems shown in three places: conflict list, "Check my DHCP" cards, pool suggestion (plus attention feed) | Which one do I press? Same issue can show twice | One "Check my addresses" queue: conflicts, DHCP check, pool advice in one card-at-a-time flow, ordered by harm. Overview shows one count + one button. Old endpoints stay | M |
+| P2 | Live leases held in memory only (`app.ipamObs`) | Page empty or "no live data" after every app restart or update | Keep the last poll per DHCP host in Postgres (sealed like snapshots), mark it "as of HH:MM" until a fresh poll lands | S-M |
+| P3 | Skip / Later in Check my DHCP not saved | Same card comes back every time | Save Skip (forever, per item) and Later (7 days) per user; "Show skipped" link | S |
+| P4 | Manual pool change has no undo (plan open item) | Only fix is retyping old numbers | Undo button in Recent changes, same as reservations (stored old start/limit, stale check) | S |
+| P5 | Automatic tab: three rules, each with its own words, settings and log | Hard to know what runs by itself | One "Let OpenManage tidy addresses" card: three plain tickboxes ("Protect fixed-address devices", "Reserve devices already in their range", "Remove reservations unused for N days"), each with what it does + what it never does, one shared log with undo. No behaviour change | S-M |
+| P6 | Five tabs for everyone | Too much for a newbie | Simple mode shows Overview + Addresses only; Reservations, Address plan, Automatic under "More". Simple mode hides, never removes | S |
+| P7 | Change preview lists reasons by address only | "192.168.1.57 may move" means nothing | For admins, add the device name and what they will notice ("Your printer may get a new address at next renewal; printing can stop until you re-add it"). Read-only roles keep address-only text | S |
+| P8 | Fixed-address guess is passive and silent about doubt | A quiet device is missed or a sleeping phone looks fixed | Show "probably fixed" with a one-line why; pair with A3 probe before acting | S |
+| P9 | Real-router check never done for I3, I3b, I5 Auto, stale rule | Writers are proven only on fake routers | Run on lab router first (tests/ax23-full-run-plan.md style), then main router with him at desk. Do before any new writer (A2, B3, C2) | M (test) |
+| P10 | Duplicate identical host sections share one item (Codex P2 left) | Fix applies to one, other remains | Key items by UCI section id everywhere | S |
+
+Order: P9 (safety first) → P2 → P1 → P3 → P5 → P6 → P7 → P4 → P8 → P10. Each is its own PR; P1, P5, P6, P7 follow UIDesignPrinciples.md.
+
 ## Slices (priority order; one PR each)
 
 ### A. High value, low risk
@@ -81,7 +100,7 @@ Not duplicated: reservation fixes, Fix cards, MAC display and naming no-name res
 
 ## Order
 
-A1 → A3 → A2 → A5 → A4 → B2 spike → B3 → B1 → B4 → B5 → C (on request). A1 and A3 first: small, read-only, visible win. A2 needs the other thread's naming work merged first.
+Part 0 first (P9, P2, P1 at least), then A1 → A3 → A2 → A5 → A4 → B2 spike → B3 → B1 → B4 → B5 → C (on request). A1 and A3 first: small, read-only, visible win. A2 needs the other thread's naming work merged first.
 
 ## Safety and testing (all slices)
 
@@ -90,8 +109,8 @@ A1 → A3 → A2 → A5 → A4 → B2 spike → B3 → B1 → B4 → B5 → C (o
 - Unit tests with fake router; lab run for every device op (docs/lab-setup.md); real router only after lab, with him at his desk.
 - UI follows UIDesignPrinciples.md and the ui-build-standard skill; screenshots 1440/390, light and dark.
 
-## Open questions for him
+## Decisions (him, 2026-11-14)
 
-1. A1 chat notify for new devices: on by default when a chat destination exists, or opt-in? (Proposed: opt-in.)
-2. A4 history retention: 90 days OK?
-3. B2 spike on the lab router before building: OK?
+1. A1 chat notify for new devices: opt-in.
+2. A4 history retention: 90 days.
+3. B2: spike on the lab router before building.
