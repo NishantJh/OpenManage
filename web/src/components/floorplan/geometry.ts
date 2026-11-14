@@ -3,7 +3,7 @@ import type { FloorPlan as Plan, FloorRoom, ImageCrop, WifiClient } from "../../
 // A wired device cannot be placed by Wi-Fi signal. It is shown in the room of the device
 // whose port it is plugged into, resolved from the same keyed client id Usage links with.
 export type WiredFocus={id:string;deviceId:string;deviceName:string;port:string;name:string;macHint:string;ip?:string};
-export type DragKind="room"|"ap"|"size"|"image"|"imgsize"|"cropa"|"cropb";
+export type DragKind="room"|"ap"|"rhandle"|"draw"|"image"|"imgsize"|"cropa"|"cropb";
 export type Drag={kind:DragKind;key:string;dx:number;dy:number;extent:{x:number;y:number}};
 export type Dot={c:WifiClient;x:number;y:number;room:string};
 export type StartFn=(e:React.PointerEvent,kind:DragKind,key:string,ox:number,oy:number)=>void;
@@ -120,3 +120,12 @@ export function clusterDots(dots:Dot[],near:number,keep:string){
  }
  return {singles:dots.filter(d=>!used.has(d.c.id)),clusters};
 }
+
+// Editing helpers: edges snap to other rooms' walls within SNAP_M, and a guide line is drawn on the wall they land on.
+export const SNAP_M=0.25;
+export type Guides={x?:number;y?:number};
+export const HANDLES=["nw","n","ne","e","se","s","sw","w"] as const;
+export type Handle=typeof HANDLES[number];
+export const handlePos=(r:FloorRoom,h:Handle)=>({x:h.includes("w")?r.x:h.includes("e")?r.x+r.w:r.x+r.w/2,y:h.includes("n")?r.y:h.includes("s")?r.y+r.h:r.y+r.h/2});
+export function edgeSnap(vals:number[],to:number[]):{d:number;at:number}|null{let best:{d:number;at:number}|null=null;for(const v of vals)for(const t of to){const d=t-v;if(Math.abs(d)<=SNAP_M&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,at:t}}return best}
+export function wallsOf(rooms:FloorRoom[],skip:string){const o=rooms.filter(r=>r.id!==skip);return {xs:o.flatMap(r=>[r.x,r.x+r.w]),ys:o.flatMap(r=>[r.y,r.y+r.h])}}
