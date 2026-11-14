@@ -187,3 +187,4 @@ export type VlanAPApplyRun={id:number;vlan_id:number;name:string;preset:string;a
 export type AttentionSeverity="problem"|"warning"|"note";
 export type AttentionItem={key:string;severity:AttentionSeverity;source:string;title:string;detail:string;devices?:{id?:string;name:string}[];evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action:{kind:"navigate"|"preview";path:string;label?:string};since:string;dismissible:boolean};
 export type AttentionView={items:AttentionItem[];dismissed:(AttentionItem&{dismissed_until:string})[];unavailable?:string[];generated_at:string};
+export type DayScore={day:string;client_hours:number;bad_hours_pct:number;ping_pong_per_100:number;drops_per_100:number;score:number;enough:boolean};
