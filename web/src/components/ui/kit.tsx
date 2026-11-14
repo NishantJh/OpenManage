@@ -8,12 +8,12 @@ export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 
 function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
 
-export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, active = false, mobileOnly = false, id, linkTone = "inherit" }: {
+export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, ariaPressed, active = false, mobileOnly = false, id, linkTone = "inherit" }: {
   children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon"; size?: "md" | "sm";
   icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string; type?: "button" | "submit";
-  ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; active?: boolean; mobileOnly?: boolean; id?: string; linkTone?: "inherit" | "primary";
+  ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; ariaPressed?: boolean; active?: boolean; mobileOnly?: boolean; id?: string; linkTone?: "inherit" | "primary";
 }) {
-  return <button id={id} type={type} className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-label={ariaLabel}>
+  return <button id={id} type={type} className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-label={ariaLabel} aria-pressed={ariaPressed}>
     {icon}{busy && <span className="ui-spinner" aria-hidden="true" />}{children}
   </button>;
 }
@@ -136,13 +136,13 @@ export function Modal({ title, subtitle, action, children, onClose, wide = false
   </div>;
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty, rowExtra }: {
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty, rowExtra, ariaLabel }: {
   columns: { key: string; label: string; render?: (row: T) => ReactNode; className?: string }[];
   rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; footer?: ReactNode; empty?: ReactNode;
-  rowExtra?: (row: T) => ReactNode;
+  rowExtra?: (row: T) => ReactNode; ariaLabel?: string;
 }) {
   return <div className="ui-table-wrap">
-    <table className="ui-table"><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label || <span className="sr-only">{c.key}</span>}</th>)}</tr></thead>
+    <table className="ui-table" aria-label={ariaLabel}><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label || <span className="sr-only">{c.key}</span>}</th>)}</tr></thead>
       <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <Fragment key={rowKey(row)}><tr onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}>
         {columns.map(c => <td key={c.key} className={c.className}>{c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}</td>)}
       </tr>{rowExtra?.(row)}</Fragment>)}</tbody>

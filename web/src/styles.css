@@ -61,6 +61,7 @@ tr.selected td{background:var(--gray-23)}
 .fp-legend{display:flex;flex-wrap:wrap;gap:6px}
 .fp-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;background:var(--gray-20);color:var(--gray-119);font-size:11px}
 .fp-dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%}
+.fp-gap-top{margin-top:var(--space-3)}
 .fp-dot.on{background:var(--green-03);box-shadow:0 0 0 3px var(--rgba-52-211-153-a0180)}
 .fp-dot.off{border:2px solid var(--red-08);background:transparent}
 .fp-dot.ap{background:var(--violet);box-shadow:0 0 0 3px var(--violet-a0200)}

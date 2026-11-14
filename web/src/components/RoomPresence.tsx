@@ -1,6 +1,5 @@
-import { shortTime } from "./ui";
+import { Button, Callout, DataTable, Field, Select, shortTime } from "./ui";
 import { useEffect, useState } from "react";
-import { Field, Select } from "./ui";
 import { Clock, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoomStays } from "../types";
@@ -28,14 +27,22 @@ export default function RoomPresence(){
  return <div className="table-card room-presence">
   <div className="table-meta"><span>Time spent in each room, from where the floor plan places each device. Times add up across devices, so a room can exceed the range. History is kept 30 days.</span>
    <Field label="Range"><Select ariaLabel="Range" value={range} onChange={setRange} options={RANGES.map(r=>({value:r[0],label:r[1]}))}/></Field>
-   <button className="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
-  {error&&<div className="error">{error}</div>}
-  {data&&data.rooms.length===0&&!loading&&<div className="notice"><Clock size={14}/> No room history in this range yet. Turn on device tracking and draw rooms with access points on the floor plan.</div>}
-  {data&&data.rooms.length>0&&<table aria-label="Time spent per room"><thead><tr><th>Room</th><th>Time (all devices)</th><th>Visits</th><th>Devices</th></tr></thead>
-   <tbody>{data.rooms.map(r=><tr key={r.room_id}><td>{r.room_name}</td><td>{dur(r.seconds)}</td><td>{r.entries}</td><td>{r.clients}</td></tr>)}</tbody></table>}
-  {data&&data.clients.length>0&&<table aria-label="Time spent per device"><thead><tr><th>Device</th><th>Rooms</th><th>Time</th><th>Visits</th><th/></tr></thead>
-   <tbody>{data.clients.map(c=><tr key={c.id}><td>{c.label||"Unknown device"} <small>{c.mac_hint}</small></td><td>{c.rooms.map(r=>r.room_name+" "+dur(r.seconds)).join(", ")}</td><td>{dur(c.seconds)}</td><td>{c.entries}</td>
-    <td><button className="secondary" aria-pressed={client===c.id} onClick={()=>setClient(client===c.id?"":c.id)}>{client===c.id?"Hide timeline":"Timeline"}</button></td></tr>)}</tbody></table>}
+   <Button variant="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw size={14}/> Refresh</Button></div>
+  {error&&<Callout tone="error">{error}</Callout>}
+  {data&&data.rooms.length===0&&!loading&&<Callout tone="info" icon={<Clock size={14}/>}>No room history in this range yet. Turn on device tracking and draw rooms with access points on the floor plan.</Callout>}
+  {data&&data.rooms.length>0&&<DataTable<typeof data.rooms[number]> ariaLabel="Time spent per room" rowKey={r=>r.room_id} rows={data.rooms} columns={[
+   {key:"room",label:"Room",render:r=>r.room_name},
+   {key:"time",label:"Time (all devices)",render:r=>dur(r.seconds)},
+   {key:"visits",label:"Visits",render:r=>r.entries},
+   {key:"devices",label:"Devices",render:r=>r.clients},
+  ]}/>}
+  {data&&data.clients.length>0&&<DataTable<typeof data.clients[number]> ariaLabel="Time spent per device" rowKey={c=>c.id} rows={data.clients} columns={[
+   {key:"device",label:"Device",render:c=><>{c.label||"Unknown device"} <small>{c.mac_hint}</small></>},
+   {key:"rooms",label:"Rooms",render:c=>c.rooms.map(r=>r.room_name+" "+dur(r.seconds)).join(", ")},
+   {key:"time",label:"Time",render:c=>dur(c.seconds)},
+   {key:"visits",label:"Visits",render:c=>c.entries},
+   {key:"actions",label:"",render:c=><Button variant="secondary" ariaPressed={client===c.id} onClick={()=>setClient(client===c.id?"":c.id)}>{client===c.id?"Hide timeline":"Timeline"}</Button>},
+  ]}/>}
   {client&&data&&<div className="room-timeline"><b>Timeline{picked?": "+(picked.label||"Unknown device"):""}</b>
    {data.timeline.length===0?<p><small>No stays in this range.</small></p>:<ul aria-label="Room timeline">{data.timeline.map((s,i)=><li key={i}>{s.room_name}: {at(s.started_at)} to {s.ended_at?at(s.ended_at):"now"} ({dur(s.seconds)})</li>)}</ul>}</div>}
  </div>;
