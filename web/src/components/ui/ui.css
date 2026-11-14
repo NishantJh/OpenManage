@@ -401,3 +401,17 @@
 .firmware-stepper-controls>p{margin:0}
 .firmware-empty-hint{display:flex;align-items:center;gap:6px;margin:12px 0 0}
 .network-switch-row small{display:block}
+.guest-pass-keys{display:grid;gap:12px;margin:12px 18px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.guest-pass-keys>h3{margin:0;display:flex;align-items:center;gap:6px;font-size:var(--fs-small);font-weight:600}
+@media(max-width:640px){.guest-pass-keys{margin:12px 12px 0;padding:14px}}
+
+.usage-wan-card{padding:16px}
+.usage-wan-totals{display:flex;gap:24px;margin-bottom:10px;flex-wrap:wrap}
+.usage-chart-wrap{position:relative;padding-top:18px}
+.usage-chart-max{position:absolute;top:0;right:0;font-size:var(--fs-label)}
+.usage-chart{width:100%;height:140px;display:block}
+.usage-chart-axis{display:flex;justify-content:space-between;margin-top:4px;font-size:var(--fs-label)}
+.usage-legend{display:flex;gap:16px;margin-top:8px;font-size:var(--fs-label)}
+.usage-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.usage-dot-down{background:var(--primary)}
+.usage-dot-up{background:var(--violet)}

@@ -6,7 +6,7 @@ import { navigate } from "../nav";
 import type { ClientUsage, ClientUsageView, Device, DeviceUsage, DeviceUsageView, MonitoringSettings, Role, UsageInterface, UsageView } from "../types";
 import { PortsGrid, physicalPorts, portGridColumns, portTileCount } from "./PortTiles";
 import { bytesText } from "./ui/format";
-import { EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
+import { Button, EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -108,11 +108,12 @@ export function portClients(i:UsageInterface,openMap:(id:string)=>void){
 
 function Chart({data,unit}:{data:{t:number;rx:number;tx:number}[];unit:"hour"|"day"}){
  const max=Math.max(1,...data.map(d=>d.rx+d.tx)),w=720,h=140,bw=w/data.length;
- return <svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={"Internet traffic per "+unit} preserveAspectRatio="none" style={{width:"100%",height:140}}>
+ const at=(d?:{t:number})=>d?(unit==="day"?shortDate(d.t):shortTime(d.t)):"";
+ return <div className="usage-chart-wrap"><span className="usage-chart-max muted">Peak {bytesText(max)} per {unit}</span><svg className="usage-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={"Internet traffic per "+unit} preserveAspectRatio="none">
   {data.map((d,i)=>{const hd=(d.rx/max)*(h-4),hu=(d.tx/max)*(h-4);return <g key={d.t}><title>{(unit==="day"?shortDate(d.t):shortTime(d.t))}: down {bytesText(d.rx)}, up {bytesText(d.tx)}</title>
    <rect x={i*bw+.5} y={h-hd} width={Math.max(bw-1,1)} height={hd} fill="var(--primary)"/>
    <rect x={i*bw+.5} y={h-hd-hu} width={Math.max(bw-1,1)} height={hu} fill="var(--violet)"/></g>})}
- </svg>;
+ </svg><div className="usage-chart-axis muted"><span>{at(data[0])}</span><span>{at(data[Math.floor(data.length/2)])}</span><span>{at(data[data.length-1])}</span></div></div>;
 }
 
 const wifiName=(row:UsageInterface)=>{
@@ -210,16 +211,16 @@ export default function Usage({role,devices}:{role:Role;devices:Device[]}){
   {error&&<div className="error">{error}</div>}
   {notice&&<div className="notice">{notice}</div>}
   <div className="section-head"><div><h2>Tracking</h2><p>{enabled?"On. Each device is read every 5 minutes (counters only, nothing is changed) and hourly totals are kept for 30 days.":"Off. Turn it on to count bytes per port and per Wi-Fi device. Nothing is collected until then."}</p></div>
-   <div className="tools">{isAdmin&&<button className={enabled?"secondary":"primary"} disabled={busy||!usage} onClick={()=>void setTracking(!enabled)}>{enabled?"Turn off":"Turn on"}</button>}
-    {isAdmin&&<button className="secondary" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</button>}</div></div>
+   <div className="tools">{isAdmin&&<Button variant={enabled?"secondary":"primary"} disabled={busy||!usage} onClick={()=>void setTracking(!enabled)}>{enabled?"Turn off":"Turn on"}</Button>}
+    {isAdmin&&<Button variant="danger" disabled={busy||!usage} onClick={()=>void clearAll()}>Delete data</Button>}</div></div>
   {usage&&!enabled&&!isAdmin&&<div className="notice">Usage tracking is off. An administrator can turn it on.</div>}
   {enabled&&!hasData&&!loading&&<div className="notice">No readings yet. The first reading only sets a starting point, so numbers appear after the second.</div>}
   <div className="section-head" style={{marginTop:24}}><div><h2>Internet traffic</h2><p>Download and upload on the Internet (WAN) port, per {hours<=24?"hour":"day"}.{usage?.offload_hardware?" Hardware offload is on, so counters may read low.":""}{devUsage?.available&&devUsage.matched_percent!==undefined?" "+Math.round(devUsage.matched_percent)+"% of Internet traffic matched to devices.":""}</p></div>
    <div className="tools"><Segmented label="Time range" value={String(hours)} onChange={v=>setHours(Number(v))} options={ranges.map(r=>({value:String(r.hours),label:r.label}))}/></div></div>
-  {hasWan?<div className="table-card" style={{padding:16}}>
-   <div style={{display:"flex",gap:24,marginBottom:10,flexWrap:"wrap"}}><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
+  {hasWan?<div className="table-card usage-wan-card">
+   <div className="usage-wan-totals"><span>Downloaded <b>{bytesText(wanRx)}</b></span><span>Uploaded <b>{bytesText(wanTx)}</b></span></div>
    <Chart data={wan} unit={hours<=24?"hour":"day"}/>
-   <div className="muted" style={{marginTop:6}}><span style={{color:"var(--primary)"}}>■</span> Download <span style={{color:"var(--violet)",marginLeft:12}}>■</span> Upload (stacked)</div></div>
+   <div className="usage-legend muted"><span><i className="usage-dot usage-dot-down"/> Download</span><span><i className="usage-dot usage-dot-up"/> Upload (stacked)</span></div></div>
    :<EmptyState title={enabled?(loading?"Loading…":"No Internet port seen yet."):"Nothing to show."}/>}
   <div className="section-head" style={{marginTop:24}}><div><h2>By device and port</h2><p>Bytes received (down) and sent (up) by each device and port over the same period.</p></div>
    <div className="tools"><Segmented label="Usage view" value={view} onChange={v=>setView(v as "cards"|"table")} options={[{value:"cards",label:"Cards"},{value:"table",label:"Table"}]}/></div></div>
