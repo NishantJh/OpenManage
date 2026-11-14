@@ -191,14 +191,6 @@
 .ui-device-card:hover{border-color:var(--primary);background:var(--surface-2)}
 .ui-device-name{font-weight:600;font-size:var(--fs-small)}
 .ui-device-meta{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-label)}
-.ui-device-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
-.ui-device-link{display:flex;align-items:center;gap:12px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);text-decoration:none;transition:border-color var(--ease),background var(--ease)}
-.ui-device-link:hover{border-color:var(--primary);background:var(--surface-2)}
-.ui-device-link>div{display:grid;gap:3px;flex:1;min-width:0}
-.ui-device-link b{font-size:var(--fs-small);font-weight:600;color:var(--text)}
-.ui-device-link small{color:var(--muted);font-size:var(--fs-label);line-height:1.45}
-.ui-device-link>svg{flex:none;color:var(--muted)}
-.ui-device-link:hover>svg{color:var(--primary)}
 
 .ui-modal-overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:var(--rgba-4-8-13-a0720);backdrop-filter:blur(6px)}
 .ui-modal{width:min(560px,100%);max-height:calc(100vh - 36px);overflow:auto;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:var(--shadow-pop)}
@@ -354,7 +346,6 @@
   .ui-home-split{grid-template-columns:1fr;gap:16px}
   .ui-home-chart{height:180px}
   .ui-home-legend>span:last-child{margin-left:0}
-  .ui-device-header{padding:16px;gap:12px}
   .ui-device-name h1{font-size:21px}
   .ui-device-title{flex-basis:calc(100% - 60px)}
   .ui-page-actions{width:100%}
@@ -364,9 +355,7 @@
   .ui-card-head{flex-wrap:wrap}
   .ui-card-action{width:100%}
   .ui-card-action .search{width:100%}
-  .ui-device-links{grid-template-columns:1fr}
-  .ui-facts>div{flex-direction:column;gap:3px}
-  .ui-facts dd{text-align:left}
+
   .guest-network{margin:12px 12px 0;padding:14px}
   .guest-wifi-qr > label,.guest-wifi-qr > small,.guest-wifi-qr > .notice,.guest-wifi-qr > .error{margin-left:12px;margin-right:12px}
   .guest-pass-preview{margin:14px 12px 0;padding:12px}
@@ -392,3 +381,19 @@
 
 .ui-scroll-list{max-height:min(40vh,360px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;padding-right:4px}
 .table-card>.ui-table-wrap,details.table-card>.ui-table-wrap{border:0;border-radius:0}
+
+/* Device page header (S6): one row from 1024px up; actions never wrap under the name. */
+.ui-device-header{display:flex;align-items:center;gap:16px;margin:0 0 16px}
+.ui-device-title{flex:1;min-width:0}
+.ui-device-name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ui-device-name h1{margin:0;font-size:var(--fs-h1);font-weight:var(--fw-bold);letter-spacing:-.5px;line-height:var(--lh-tight);color:var(--text)}
+.ui-device-title p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-small)}
+.ui-device-header .ui-page-actions{flex:none;flex-wrap:nowrap;align-items:center}
+@media(max-width:1023px){.ui-device-header{flex-wrap:wrap}.ui-device-header .ui-page-actions{flex-wrap:wrap}}
+.ui-gap-bottom{margin-bottom:16px}
+.ui-dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 24px;margin:0}
+.ui-dl dt{color:var(--muted);font-size:var(--fs-small)}
+.ui-dl dd{margin:0;font-size:var(--fs-small);color:var(--text);min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){.ui-dl{grid-template-columns:1fr;gap:2px}.ui-dl dd{margin-bottom:8px}}
+.ui-dl>div{display:contents}
+@media(max-width:640px){.ui-device-header{gap:12px}.ui-device-title{flex:1 1 calc(100% - 64px)}.ui-device-name h1{font-size:21px}.ui-device-header .ui-page-actions{width:100%}.ui-device-header .ui-page-actions .ui-btn{flex:1 1 auto}}

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Cable, Check, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device } from "../types";
-import { Button, Card, Field, Select, TextInput, useAutoClear } from "./ui";
+import type { Device, UsageView } from "../types";
+import { Button, Callout, Card, Field, Select, TextInput, useAutoClear } from "./ui";
 
 type Wiring={port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;local_port:string};
 
@@ -11,6 +11,7 @@ type Wiring={port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:
 // it points at another enrolled device.
 export default function DeviceWiringCard({device,onSaved}:{device:Device;onSaved?:()=>void}){
  const [wiring,setWiring]=useState<Wiring>({port_count:0,uplink_kind:"auto",uplink_name:"",uplink_port:"",local_port:""});
+ const [ports,setPorts]=useState<string[]>([]),[otherPort,setOtherPort]=useState(false);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  useAutoClear(Boolean(message),()=>setMessage(""));
  useEffect(()=>{
@@ -22,6 +23,14 @@ export default function DeviceWiringCard({device,onSaved}:{device:Device;onSaved
    .finally(()=>{if(live)setLoading(false)});
   return()=>{live=false};
  },[device.id]);
+ useEffect(()=>{
+  let live=true;
+  apiJSON<UsageView>("/api/usage?hours=24","GET",undefined,"Could not load ports").then(u=>{if(live)setPorts(u.interfaces.filter(i=>i.device_id===device.id&&(i.kind==="port"||i.kind==="wan")).map(i=>i.name))}).catch(()=>{/* free text still works */});
+  return()=>{live=false};
+ },[device.id]);
+ const portOptions=[{value:"",label:device.role==="router"?"Not set":"Use the LAN bridge"},...ports.map(p=>({value:p,label:p})),{value:"__other",label:"Other…"}];
+ const portValue=otherPort||(wiring.local_port&&!ports.includes(wiring.local_port))?"__other":wiring.local_port;
+ const portField=(label:string,help:string)=><Field label={label} help={help}><Select value={portValue} disabled={busy} onChange={v=>{if(v==="__other"){setOtherPort(true)}else{setOtherPort(false);setWiring(w=>({...w,local_port:v}))}}} options={portOptions}/>{portValue==="__other"&&<TextInput value={wiring.local_port} maxLength={64} placeholder="e.g. eth1" ariaLabel="Port name" disabled={busy} onChange={v=>setWiring(w=>({...w,local_port:v}))}/>}</Field>;
  async function save(){
   setBusy(true);setError("");setMessage("");
   try{
@@ -32,17 +41,17 @@ export default function DeviceWiringCard({device,onSaved}:{device:Device;onSaved
   finally{setBusy(false)}
  }
  return <Card icon={<Cable size={16}/>} tone="cyan" title="Wiring" subtitle="Optional: the physical port count and where this device's uplink goes.">
-  {error&&<div className="error">{error}</div>}
-  {message&&<div className="notice"><Check size={14}/> {message}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {message&&<Callout tone="ok" icon={<Check size={16}/>}>{message}</Callout>}
   {loading?<p className="muted"><RefreshCw size={14}/> Reading wiring…</p>:<>
    <div className="wiring-grid">
-    <Field label="Physical ports" help="0 means auto: only ports OpenManage can read are shown."><TextInput type="number" min={0} max={96} value={String(wiring.port_count)} disabled={busy} onChange={v=>setWiring(w=>({...w,port_count:Math.max(0,Math.min(96,Number(v)||0))}))}/></Field>
+    <Field label="Physical ports" help="Auto shows only the ports OpenManage can read."><Select value={String(wiring.port_count)} disabled={busy} onChange={v=>setWiring(w=>({...w,port_count:Number(v)||0}))} options={[{value:"0",label:"Auto (readable ports only)"},...Array.from({length:52},(_,i)=>({value:String(i+1),label:String(i+1)}))]}/></Field>
     {device.role==="router"?<>
-     <div className="wiring-note">This router is the top of your network. Its WAN goes to the internet; record which local port carries it.</div>
-     <Field label="Uplink port" help="Shown on the Usage card so the internet port is easy to find."><TextInput value={wiring.local_port} maxLength={64} placeholder="e.g. wan or eth1" disabled={busy} onChange={v=>setWiring(w=>({...w,local_port:v}))}/></Field>
+     <p className="muted wiring-note">This router is the top of your network. Its WAN goes to the internet; record which local port carries it.</p>
+     {portField("Uplink port","Shown on the Usage card so the internet port is easy to find.")}
     </>:<>
     <Field label="Uplink goes to" help="The far end is not guessed; Usage labels the uplink from this."><Select value={wiring.uplink_kind} disabled={busy} onChange={v=>setWiring(w=>({...w,uplink_kind:v as Wiring["uplink_kind"]}))} options={[{value:"auto",label:"Auto (use topology)"},{value:"router",label:"Router"},{value:"switch",label:"Switch"}]}/></Field>
-    <Field label="LAN uplink port" help="Optional. Leave empty to use the LAN bridge."><TextInput value={wiring.local_port} maxLength={64} placeholder="e.g. lan1 (usually the bridge)" disabled={busy} onChange={v=>setWiring(w=>({...w,local_port:v}))}/></Field>
+    {portField("LAN uplink port","Optional. Leave unset to use the LAN bridge.")}
     {wiring.uplink_kind==="switch"&&<Field label="Switch name"><TextInput value={wiring.uplink_name} maxLength={64} placeholder="e.g. garage switch" disabled={busy} onChange={v=>setWiring(w=>({...w,uplink_name:v}))}/></Field>}
     {wiring.uplink_kind==="switch"&&<Field label="Switch port"><TextInput value={wiring.uplink_port} maxLength={64} placeholder="e.g. port 4" disabled={busy} onChange={v=>setWiring(w=>({...w,uplink_port:v}))}/></Field>}
     </>}

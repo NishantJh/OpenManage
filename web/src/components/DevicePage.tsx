@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Antenna, ArrowLeft, ChevronDown, ChevronRight, CircleCheck, DatabaseBackup, Download, Eye, GitCompareArrows, KeyRound, LayoutDashboard, Package, Router, SlidersHorizontal, Stethoscope, Terminal, Trash2, Users, Wifi } from "lucide-react";
+import { Antenna, ArrowLeft, ChevronDown, CircleCheck, DatabaseBackup, Download, Eye, GitCompareArrows, KeyRound, LayoutDashboard, Package, Router, SlidersHorizontal, MoreHorizontal, Stethoscope, Terminal, Trash2, Users, Wifi } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
-import type { Device, MonitoringCheck, MonitoringSettings, Role, UsageInterface, UsageView, WifiClient } from "../types";
+import type { BackupResult, Device, MonitoringCheck, MonitoringSettings, Role, UsageInterface, UsageView, WifiClient } from "../types";
 import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
@@ -13,7 +13,7 @@ import MaintenanceCard from "./MaintenanceCard";
 import DeviceWiringCard from "./DeviceWiringCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
-import { BarStrip, Button, Card, DataTable, EmptyState, KpiTile, StatusPill, Tabs, timeAgo, wifiLabel } from "./ui";
+import { BarStrip, Button, Callout, Card, DataTable, EmptyState, KpiTile, Menu, StatusPill, Tabs, timeAgo, wifiLabel } from "./ui";
 
 const tabs:{key:DeviceTab;label:string;icon:ReactNode}[]=[
  {key:"overview",label:"Overview",icon:<LayoutDashboard size={16}/>},
@@ -33,8 +33,9 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
  const [checks,setChecks]=useState<MonitoringCheck[]>([]);
  const [portsRefresh,setPortsRefresh]=useState(0);
  const [confirmRemove,setConfirmRemove]=useState(false);
+ const [backupBusy,setBackupBusy]=useState(false),[backupMsg,setBackupMsg]=useState<{tone:"ok"|"error";text:string}|null>(null);
  const [activityOpen,setActivityOpen]=useState(false),[activityRunning,setActivityRunning]=useState(false);
- useEffect(()=>{setActivityOpen(false);setActivityRunning(false)},[device?.id]);
+ useEffect(()=>{setActivityOpen(false);setActivityRunning(false);setBackupMsg(null)},[device?.id]);
  useEffect(()=>{
   if(!device)return;
   let live=true;
@@ -50,6 +51,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
  const back=<a className="device-back" href="/devices" onClick={go("/devices")}><ArrowLeft size={16}/> All devices</a>;
  if(!device)return <div className="device-page">{back}<div className="home-empty"><h2>{loading?"Loading device.":"This device is not in your inventory"}</h2>{!loading&&<p>It may have been removed. Go back to the device list to pick another one.</p>}</div></div>;
  const single=[device];
+ async function backUpNow(d:Device){setBackupBusy(true);setBackupMsg(null);try{const r=await apiJSON<BackupResult>("/api/devices/"+d.id+"/backups","POST",undefined,"Backup failed");setBackupMsg({tone:"ok",text:r.unchanged?"The device has not changed since its newest backup, so no new copy was stored.":"Backup stored."});onChanged()}catch(e){setBackupMsg({tone:"error",text:e instanceof Error?e.message:"Backup failed"})}finally{setBackupBusy(false)}}
  const canWrite=role==="admin"||role==="operator";
  const recent=checks.slice(0,24).reverse();
  type ClientRow={key:string;name:string;mac:string;iface:string;ifaceRaw:string;signal:number|null;lastSeen:string|null;wired:boolean};
@@ -84,11 +86,12 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    <div className="ui-page-actions">
     {device.has_key?<Button icon={<Stethoscope size={16}/>} disabled={healthBusy} onClick={()=>onHealthCheck(device)}>Run check</Button>:<Button variant="primary" icon={<KeyRound size={16}/>} disabled={!device.enrollable||!canWrite} onClick={()=>onEnroll(device)}>Connect device</Button>}
     {device.has_key&&<Button variant="ghost" ariaExpanded={activityOpen} icon={<Terminal size={16}/>} onClick={()=>setActivityOpen(true)}>Activity{activityRunning&&<><span className="sr-only"> — a command is running</span><i className="activity-dot" aria-hidden="true"/></>}</Button>}
-    {device.has_key&&<Button icon={<DatabaseBackup size={16}/>} onClick={()=>navigate(deviceTabPath(device.id,"backups"))}>Back up now</Button>}
-    {role==="admin"&&<Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>setConfirmRemove(true)}>Remove</Button>}
+    {device.has_key&&<Button icon={<DatabaseBackup size={16}/>} disabled={backupBusy||!canWrite} onClick={()=>void backUpNow(device)}>{backupBusy?"Backing up…":"Back up now"}</Button>}
+    {role==="admin"&&<Menu label="" icon={<MoreHorizontal size={16}/>} ariaLabel="More actions" items={[{label:"Remove device",danger:true,onSelect:()=>setConfirmRemove(true)}]}/>}
    </div>
   </div>
 
+  {backupMsg&&<Callout tone={backupMsg.tone} className="ui-gap-bottom">{backupMsg.text}{backupMsg.tone==="ok"&&<> <a href={deviceTabPath(device.id,"backups")} onClick={go(deviceTabPath(device.id,"backups"))}>See backups</a></>}</Callout>}
   {confirmRemove&&<div className="danger-confirm" role="alertdialog" aria-label="Confirm device removal">
    <div><b>Remove {device.name}?</b><p>This deletes the device, its stored credentials, configuration backups and snapshots. It does not change the router itself. This cannot be undone.</p></div>
    <div className="tools"><Button variant="danger" icon={<Trash2 size={16}/>} onClick={()=>{setConfirmRemove(false);onRemove(device)}}>Remove permanently</Button><Button variant="ghost" onClick={()=>setConfirmRemove(false)}>Cancel</Button></div>
@@ -103,8 +106,8 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    <div className="ui-home-kpis">
     <KpiTile compact label="Clients" value={connectedRows.length} icon={<Users size={16}/>} tone="green" footer={<span>{connectedRows.length?"Connected now":"No connected clients"}</span>}/>
     <KpiTile compact label="Status" value={statusText[device.status]} icon={<CircleCheck size={16}/>} tone={statusTone[device.status]==="ok"?"green":statusTone[device.status]==="bad"?"red":"amber"} footer={<span>{device.has_key?"SSH key installed":"Not connected yet"}</span>}/>
-    <KpiTile compact label="Role" value={device.role==="router"?"Router":"Access point"} icon={device.role==="router"?<Router size={16}/>:<Wifi size={16}/>} tone={device.role==="router"?"blue":"violet"} footer={<span>{device.dhcp_host?"DHCP host":"Not the DHCP host"}</span>}/>
-    <KpiTile compact label="Last check" value={checks[0]?timeAgo(checks[0].finished_at):"Never"} icon={<Stethoscope size={16}/>} tone="cyan" footer={<span>{checks[0]?checks[0].status:"Run the first check"}</span>}/>
+    <KpiTile compact label="Role" value={device.role==="router"?"Main router":"Access point"} icon={device.role==="router"?<Router size={16}/>:<Wifi size={16}/>} tone={device.role==="router"?"blue":"violet"} footer={<span>{device.dhcp_host?"DHCP host":"Not the DHCP host"}</span>}/>
+    <KpiTile compact label="Last check" value={checks[0]?timeAgo(checks[0].finished_at):"Never"} icon={<Stethoscope size={16}/>} tone="cyan" footer={<span>{checks[0]?statusText[checks[0].status as Device["status"]]??checks[0].status:"Run the first check"}</span>}/>
    </div>
 
    <div className="ui-home-split">
@@ -117,7 +120,7 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
      ]}/>
     </Card>
     <Card icon={<Router size={16}/>} tone="indigo" title="Details">
-     <dl className="ui-facts">
+     <dl className="ui-dl">
       <div><dt>Address</dt><dd className="mono">{device.address}</dd></div>
       <div><dt>Model</dt><dd>{device.model||"Not set"}</dd></div>
       <div><dt>Software</dt><dd>{device.firmware||"Not set"}</dd></div>
@@ -128,21 +131,18 @@ export default function DevicePage({device,loading,tab,role,devices,savedSetting
    </div>
 
    <div className="ui-home-split">
-    <Card icon={<Stethoscope size={16}/>} tone="teal" title="Checks, last 24" subtitle={checks.length?checks.filter(c=>c.status==="online").length+" of "+checks.length+" passed":"No checks recorded yet"}>
-     {recent.length?<><BarStrip values={recent.map(c=>c.status==="online"?1:c.status==="degraded"?0.55:0.15)} tone="teal"/><div className="ui-home-legend"><StatusPill tone="ok">Passed</StatusPill><StatusPill tone="warn">Warning</StatusPill><StatusPill tone="bad">Failed</StatusPill></div></>:<EmptyState icon={<Stethoscope size={20}/>} tone="teal" title="Run a check to start this device's history." action={<Button onClick={()=>onHealthCheck(device)}>Run check</Button>}/>}
+    <Card icon={<Stethoscope size={16}/>} tone="teal" title="Checks, last 24 hours" subtitle={checks.length?checks.filter(c=>c.status==="online").length+" of "+checks.length+" passed":"No checks recorded yet"}>
+     {recent.length>=6?<><BarStrip values={recent.map(c=>c.status==="online"?1:c.status==="degraded"?0.55:0.15)} tone="teal"/><div className="ui-home-legend"><StatusPill tone="ok">Passed</StatusPill><StatusPill tone="warn">Warning</StatusPill><StatusPill tone="bad">Failed</StatusPill></div></>:recent.length?<p className="muted">{recent.filter(c=>c.status==="online").length} of {recent.length} passed. The history chart appears after 6 checks.</p>:<EmptyState icon={<Stethoscope size={20}/>} tone="teal" title="Run a check to start this device's history." action={<Button onClick={()=>onHealthCheck(device)}>Run check</Button>}/>}
     </Card>
-    {role==="admin"&&<Card icon={<Wifi size={16}/>} tone="violet" title="Wi-Fi radios" subtitle={device.wifi_absent?"Wi-Fi checks skip this device":"Acknowledge a device without Wi-Fi once"}>
-     <p className="muted">If this device has no Wi-Fi radios, hide its Wi-Fi warnings. You can turn them back on at any time.</p>
-     <Button size="sm" onClick={()=>onSetWifiAbsent(device,!device.wifi_absent)}>{device.wifi_absent?"Show Wi-Fi warnings":"This device has no Wi-Fi"}</Button>
+    {role==="admin"&&(device.role!=="router"||device.wifi_absent)&&<Card icon={<Wifi size={16}/>} tone="violet" title="No Wi-Fi on this device?" subtitle={device.wifi_absent?"Wi-Fi warnings are hidden for this device":"Hide Wi-Fi warnings for a device that has no radios. You can turn them back on."}>
+     <Button size="sm" onClick={()=>onSetWifiAbsent(device,!device.wifi_absent)}>{device.wifi_absent?"Show Wi-Fi warnings":"Hide Wi-Fi warnings"}</Button>
     </Card>}
    </div>
 
    {canWrite&&<MaintenanceCard device={device}/>}
    {(role==="admin"||role==="operator")&&<DevicePortsCard device={device} role={role} refreshKey={portsRefresh}/>}
    {role==="admin"&&<DeviceWiringCard device={device} onSaved={()=>setPortsRefresh(n=>n+1)}/>}
-   {device.has_key?<div className="ui-device-links">
-    {tabs.filter(t=>t.key!=="overview").map(t=><a key={t.key} className="ui-device-link" href={deviceTabPath(device.id,t.key)} onClick={go(deviceTabPath(device.id,t.key))}><span className="ui-tile ui-tile-blue">{t.icon}</span><div><b>{t.label}</b><small>{t.key==="settings"?"View and change this device's settings.":t.key==="backups"?"Back up and restore its configuration.":"See its software and plan an update."}</small></div><ChevronRight size={16}/></a>)}
-   </div>:<Card icon={<CircleCheck size={16}/>} tone="green" title="Connect this device to manage it" subtitle="Once connected you can see its settings, back it up and update it."><Button variant="primary" icon={<KeyRound size={16}/>} onClick={()=>onEnroll(device)}>Connect device</Button></Card>}
+   {!device.has_key&&<Card icon={<CircleCheck size={16}/>} tone="green" title="Connect this device to manage it" subtitle="Once connected you can see its settings, back it up and update it."><Button variant="primary" icon={<KeyRound size={16}/>} onClick={()=>onEnroll(device)}>Connect device</Button></Card>}
   </div>}
 
   {tab==="settings"&&(role==="admin"?<DeviceSettings devices={devices} role={role} simple={simple}/>:<div className="notice">Device settings are available to administrators.</div>)}
