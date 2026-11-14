@@ -68,6 +68,9 @@ type app struct {
 	// attention caches the computed attention feed for 30 seconds. Dismissals are per user
 	// and applied after this cache.
 	attention attentionCache
+	// netState caches the unified network snapshot for a few seconds so pages mounting at the
+	// same time share one build (Section 18).
+	netState networkStateCache
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
 	// reservationDeps replaces the device-side effects of a reservation or pool change; tests
@@ -346,6 +349,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("GET /api/attention", a.listAttention)
 	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
 	handle("DELETE /api/attention/{key}", a.restoreAttention)
+	handle("GET /api/network-state", a.getNetworkState)
 	handle("GET /api/triage/runbooks", a.listTriageRunbooks)
 	handle("POST /api/triage/runbooks/{id}/run", a.startTriageRun)
 	handle("GET /api/triage/runs/{id}", a.getTriageRun)
@@ -843,24 +847,27 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "ok"})
 }
 
-func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT `+deviceColumns+` FROM devices ORDER BY created_at DESC LIMIT 500`)
+func (a *app) loadDevices(ctx context.Context) ([]device, error) {
+	rows, err := a.db.Query(ctx, `SELECT `+deviceColumns+` FROM devices ORDER BY created_at DESC LIMIT 500`)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not query devices")
-		return
+		return nil, err
 	}
 	defer rows.Close()
 	out := make([]device, 0)
 	for rows.Next() {
 		var d device
 		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
+			return nil, err
 		}
 		d.Enrollable = isPrivateDeviceIP(d.Address)
 		out = append(out, d)
 	}
-	if rows.Err() != nil {
+	return out, rows.Err()
+}
+
+func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
+	out, err := a.loadDevices(r.Context())
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read devices")
 		return
 	}

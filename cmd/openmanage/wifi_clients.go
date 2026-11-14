@@ -752,8 +752,6 @@ type wifiClientView struct {
 	PinnedRoomID string `json:"pinned_room_id"`
 }
 
-// listWifiClients returns clients seen in the last 24 hours. A client counts as
-// connected only if its AP was polled recently enough to trust the record.
 // wifiPollStatus reports each AP's latest poll outcome (in memory; empty until the first poll),
 // plus every access point that is never polled because it has no SSH key. Without that entry a
 // device that moved to such an AP just turns red, "last on" the AP it left.
@@ -771,8 +769,11 @@ func (a *app) wifiPollStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT encode(c.client_key,'hex'), c.label, c.dhcp_name, c.mac_hint, c.hidden,
+// loadWifiClients returns clients seen in the last 24 hours. A client counts as connected only
+// if its AP was polled recently enough to trust the record. The clients endpoint and the unified
+// network snapshot both call this, so the two can never disagree.
+func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
+	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), c.label, c.dhcp_name, c.mac_hint, c.hidden,
 			s.device_id::text, s.interface, s.signal_dbm,
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
 			s.connected_since, s.last_seen,
@@ -789,8 +790,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 		WHERE s.last_seen > NOW() - ($1 * INTERVAL '1 second')
 		ORDER BY s.last_seen DESC LIMIT 500`, int(clientVisibleFor.Seconds()))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
-		return
+		return nil, err
 	}
 	defer rows.Close()
 	out := []wifiClientView{}
@@ -799,8 +799,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 		var haRoom string
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
 			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
-			return
+			return nil, err
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
 		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
@@ -819,19 +818,26 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 		out = append(out, v)
 	}
 	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
-		return
+		return nil, rows.Err()
 	}
 	rows.Close()
-	signals, err := a.loadClientSignals(r.Context())
+	signals, err := a.loadClientSignals(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
-		return
+		return nil, err
 	}
 	for i := range out {
 		if out[i].Signals = signals[out[i].ID]; out[i].Signals == nil {
 			out[i].Signals = []wifiSignalView{}
 		}
+	}
+	return out, nil
+}
+
+func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
+	out, err := a.loadWifiClients(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -170,6 +170,7 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/audit")return [200,audit];
  if(p==="/api/users")return [200,users];
  if(p==="/api/wifi-clients")return [200,clients];
+ if(p==="/api/network-state")return [200,{generated_at:now(),devices,clients}];
  if(/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)){
   const next={code:"weak_signal",severity:"warning",text:"The signal was weak for 4 of 6 connected hours (67%) in the last day.",evidence:{from:ago(1440),to:now(),figures:[{label:"Weak connected hours",value:4,unit:"hours"},{label:"Connected hours",value:6,unit:"hours"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}};
   return [200,{client_id:"c1",label:"Pixel 8",mac_hint:"…:ab",device_id:"d3",device_name:"Upstairs AP",room_name:"Bedroom",signal_dbm:-71,confidence:"medium",connected_since:ago(180),roams_24h:5,ping_pong_24h:3,disconnects_24h:2,roams_7d:19,lease_known:true,verdicts:[next,{code:"ping_pong",severity:"note",text:"It moved back and forth between access points 3 times in the last day. Both access points are probably about equally strong where it sits.",evidence:{from:ago(1440),to:now(),figures:[{label:"Back-and-forth roams",value:3,unit:"roams"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}}],next}];
