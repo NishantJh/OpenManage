@@ -54,7 +54,7 @@ One additive migration, `wifi_client_sightings`:
 2. Client tracking backend: ops, migration, monitoring hook, retention, tests (lab test with `get_clients`).
 3. UI: dots, legend, labels, hide/clear.
 4. Optional: manual room pin, weighted-centroid refinement if you want sub-room placement.
-Avoids RADIUS files (radius*.go, eap.go, network_users.go, WifiSection.tsx). New code in `wifi_layout.go`, `wifi_clients.go`, `FloorPlan.tsx`; touches `monitoring.go` lightly.
+Avoids RADIUS files (radius*.go, eap.go, network_users.go, WifiSection.tsx). New code in `wifi_layout.go`, `wifi_clients.go`, `floorplan/MapPage.tsx`; touches `monitoring.go` lightly.
 
 ## Questions for Nishant (answered)
 1. "Room of the connected AP" is accurate enough for now (answered in the update below).

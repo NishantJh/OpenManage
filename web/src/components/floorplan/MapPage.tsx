@@ -1,4 +1,4 @@
-import { Button, Callout, Disclosure, EmptyState, Segmented, Toggle, useConfirm } from "../ui";
+import { Button, Callout, Disclosure, EmptyState, Segmented, Toggle, useConfirm, useMediaQuery, PHONE_QUERY } from "../ui";
 import { useEffect, useRef, useState } from "react";
 import { MapPinned, Pencil, Plus } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
@@ -27,9 +27,10 @@ import type { Unit } from "./units";
 
 // Rooms and AP positions (kept in metres, shown in feet). Markers are drawn at a fixed pixel size so they stay small at any zoom, with the devices connected to each AP drawn on top.
 // Drawing only: nothing here touches a router.
-export default function FloorPlan({devices,role,onChanged,presence}:{devices:Device[];role:Role;onChanged:()=>void;presence?:ReactNode}){
- const canEdit=role!=="readonly",isAdmin=role==="admin";
+export default function MapPage({devices,role,onChanged,presence}:{devices:Device[];role:Role;onChanged:()=>void;presence?:ReactNode}){
+ const canEdit=role!=="readonly",isAdmin=role==="admin",phone=useMediaQuery(PHONE_QUERY);
  const [focusId,setFocusId]=useState(()=>new URLSearchParams(window.location.search).get("device")??"");
+ const [editPrompt,setEditPrompt]=useState(false);
  const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
  const [lastWidth,setLastWidth]=useState(0),[adjust,setAdjust]=useState(false),[imgBusy,setImgBusy]=useState(false),[draft,setDraft]=useState<ImageCrop|null>(null),[showRange,setShowRange]=useState(false);
@@ -104,6 +105,9 @@ export default function FloorPlan({devices,role,onChanged,presence}:{devices:Dev
  function addRoom(r?:Omit<FloorRoom,"id"|"name">){const id="r"+Date.now().toString(36),n=plan.rooms.length+1,x=Math.min(MAX-12*FT,Math.max(0,...plan.rooms.map(r=>r.x+r.w)));change({...plan,rooms:[...plan.rooms,{id,name:"Room "+n,...(r??{x,y:0,w:12*FT,h:10*FT})}]});setEditing(true);setTool("select");setSel({kind:"room",id});setFocusRoom(id)}
 async function done(){if(await flush()||await confirm({title:"Leave without saving?",body:"Your latest changes could not be saved. They stay on this page until you leave it.",confirmLabel:"Leave",danger:true})){setEditing(false);setSel(null);setTool("select");setAdjust(false);setDraft(null)}}
  useEditorKeys({editing,sel,plan,change,undo,redo,setTool,setSel,deleteRoom,removeAp});
+ // The map is view-only on a phone. "Edit anyway" is a deliberate exception that lasts until the
+ // viewport changes or the editor is closed.
+ useEffect(()=>{setEditPrompt(false);if(phone){setEditing(false);setSel(null);setTool("select");setAdjust(false);setDraft(null)}},[phone]);
  async function resetCal(id:string){const r=plan.rooms.find(x=>x.id===id);if(!r||!await confirm({title:"Remove calibration?",body:"Remove the calibration of "+r.name+"? The room will go back to an uncalibrated match.",confirmLabel:"Remove calibration",danger:true}))return;try{await cal.reset(id);void loadClients()}catch(e){setMessage({tone:"error",text:e instanceof Error?e.message:"Could not reset the room."})}}
  // The old address /floor-plan?tab=calibration opens the first room that still needs calibrating.
  const calLink=useRef(new URLSearchParams(window.location.search).get("tab")==="calibration");
@@ -168,8 +172,9 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
    <div className="fp-card fp-map">
     {editing?<EditorToolbar {...{tool,setTool,canUndo,canRedo,undo,redo,unit,setUnit,status,dirty,done,unplaced,placeDevice}} retry={()=>void retry()} showPicture={()=>setSel(null)}/>:<div className="fp-toolbar">
      <div className="fp-legend"><span className="fp-chip"><i className="fp-dot on"/>Connected</span><span className="fp-chip"><i className="fp-dot off"/>Seen in the last 24 h</span><span className="fp-chip"><i className="fp-dot ap"/>Access point</span><span className="fp-chip"><i className="fp-dot wired"/>Wired (room of its port)</span></div>
-     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
+     <div className="fp-view-opts"><span title="Typical indoor range of about 10 m (30 ft). Walls are not taken into account."><Toggle label="Show coverage" checked={showRange} onChange={setShowRange}/></span><Segmented label="Units" value={unit} onChange={v=>setUnit(v as Unit)} options={[{value:"m",label:"m"},{value:"ft",label:"ft"}]}/>{canEdit&&<Button variant="secondary" onClick={()=>phone?setEditPrompt(true):setEditing(true)} icon={<Pencil size={14}/>}>Edit map</Button>}<TrackingSettings {...{tracking,isAdmin,settings,trackBusy,saveTracking}}/></div>
     </div>}
+    <div role="status">{editPrompt&&!editing&&<Callout className="fp-edit-prompt">Editing works best on a larger screen. <Button variant="link" onClick={()=>{setEditPrompt(false);setEditing(true)}}>Edit anyway</Button> <Button variant="ghost" size="sm" onClick={()=>setEditPrompt(false)}>Not now</Button></Callout>}</div>
     {focusId&&<div className="fp-focus-note">
      <span role="status">{focusText}</span>
      <Button variant="secondary" type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</Button>
@@ -182,7 +187,7 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
     {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title="Set up your map in 2 minutes" action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
-   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
+   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
   </div>
    {presence}
    {wizard&&<SetupWizard devices={devices} unit={unit} hasRooms={plan.rooms.length>0} onApply={p=>change({...plan,...p})} onPicture={()=>{setWizard(false);setEditing(true);setSel(null)}} onEmpty={()=>{setWizard(false);setEditing(true);setTool("draw")}} onFineTune={()=>{setWizard(false);setEditing(true)}} onClose={()=>setWizard(false)}/>}

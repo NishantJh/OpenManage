@@ -416,6 +416,50 @@ try {
   await mocked.getByText("1 of 2 rooms calibrated").waitFor();
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   console.log("PASS: calibration opens as a dialog from the old address and the panel counts calibrated rooms");
+  // Phone: the map is view-only, the device panel is a bottom sheet, and a pinch zooms the plan
+  // (API answers are mocked).
+  await mocked.setViewportSize({ width: 390, height: 800 });
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await mocked.route("**/api/floor-plan", planRoute({
+    rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
+    placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
+  await mocked.goto(baseUrl + "/floor-plan");
+  await mocked.locator("circle.fp-client").first().waitFor();
+  const noSideScroll = () => mocked.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+  assert.ok(await noSideScroll(), "no sideways scroll on a phone");
+  const sheet = mocked.locator(".fp-sheet"), sheetHandle = sheet.getByRole("button", { name: /8 devices/ });
+  await sheetHandle.waitFor();
+  await sheetHandle.click();
+  await sheet.getByRole("tab", { name: /Devices/ }).waitFor();
+  const sheetBox = await sheet.boundingBox(), navBox = await mocked.locator(".mobile-nav").boundingBox();
+  assert.ok(sheetBox.y + sheetBox.height <= navBox.y + 1, "the sheet clears the page switcher");
+  assert.ok(await noSideScroll(), "no sideways scroll with the sheet open");
+  await sheet.getByRole("tab", { name: "Roaming" }).click();
+  await sheet.getByText("No roaming yet. Moves between access points appear here.").waitFor();
+  await sheetHandle.click();
+  await sheet.getByRole("tab", { name: /Devices/ }).waitFor({ state: "hidden" });
+  console.log("PASS: phone map uses a bottom sheet for devices");
+  const plan = mocked.locator("svg.fp-svg"), before = await plan.getAttribute("viewBox"), svgBox = await plan.boundingBox();
+  const at = (fx, fy) => ({ clientX: svgBox.x + svgBox.width * fx, clientY: svgBox.y + svgBox.height * fy });
+  await plan.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, buttons: 1, ...at(.35, .5) });
+  await plan.dispatchEvent("pointerdown", { pointerId: 2, pointerType: "touch", isPrimary: false, button: 0, buttons: 1, ...at(.65, .5) });
+  await plan.dispatchEvent("pointermove", { pointerId: 1, pointerType: "touch", isPrimary: true, buttons: 1, ...at(.25, .5) });
+  await plan.dispatchEvent("pointermove", { pointerId: 2, pointerType: "touch", isPrimary: false, buttons: 1, ...at(.75, .5) });
+  await plan.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, ...at(.25, .5) });
+  await plan.dispatchEvent("pointerup", { pointerId: 2, pointerType: "touch", isPrimary: false, ...at(.75, .5) });
+  await mocked.waitForFunction(view => document.querySelector("svg.fp-svg")?.getAttribute("viewBox") !== view, before);
+  await mocked.getByRole("button", { name: "Edit map" }).click();
+  await mocked.getByText("Editing works best on a larger screen.").waitFor();
+  assert.ok(await noSideScroll(), "no sideways scroll with the edit callout");
+  assert.equal(await mocked.getByRole("button", { name: "Done" }).count(), 0, "the editor stays closed on a phone");
+  await mocked.getByRole("button", { name: "Edit anyway" }).click();
+  await mocked.getByRole("button", { name: "Done" }).waitFor();
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await mocked.setViewportSize({ width: 1280, height: 900 });
+  console.log("PASS: phone map pinches, warns before editing and opens the editor only on request");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
