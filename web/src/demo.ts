@@ -130,6 +130,10 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/audit")return [200,audit];
  if(p==="/api/users")return [200,users];
  if(p==="/api/wifi-clients")return [200,clients];
+ if(/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)){
+  const next={code:"weak_signal",severity:"warning",text:"The signal was weak for 4 of 6 connected hours (67%) in the last day.",evidence:{from:ago(1440),to:now(),figures:[{label:"Weak connected hours",value:4,unit:"hours"},{label:"Connected hours",value:6,unit:"hours"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}};
+  return [200,{client_id:"c1",label:"Pixel 8",mac_hint:"…:ab",device_id:"d3",device_name:"Upstairs AP",room_name:"Bedroom",signal_dbm:-71,confidence:"medium",connected_since:ago(180),roams_24h:5,ping_pong_24h:3,disconnects_24h:2,roams_7d:19,lease_known:true,verdicts:[next,{code:"ping_pong",severity:"note",text:"It moved back and forth between access points 3 times in the last day. Both access points are probably about equally strong where it sits.",evidence:{from:ago(1440),to:now(),figures:[{label:"Back-and-forth roams",value:3,unit:"roams"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}}],next}];
+ }
  if(p==="/api/wifi-client-events")return [200,clients.slice(0,3).map((c,i)=>({id:i+1,client_id:c.id,label:c.label,mac_hint:c.mac_hint,kind:["connect","roam","disconnect"][i],from_device_id:i===1?"d2":null,to_device_id:i<2?"d3":null,signal_dbm:-60,at:ago(10+i*25)}))];
  if(p==="/api/floor-plan"){if(method==="PUT"){floor={...floor,...body};}return [200,floor]}
  if(p==="/api/wifi/score"){const out=Array.from({length:14},(_,i)=>{const day=new Date(Date.now()-(13-i)*86400000);day.setHours(0,0,0,0);const enough=i<13;const hours=enough?64+i*4:32;return {day:day.toISOString(),client_hours:hours,bad_hours_pct:enough?Number((7+i%4+0.5).toFixed(2)):0,ping_pong_per_100:enough?Number((1.1+(i%3)*0.2).toFixed(2)):0,drops_per_100:enough?Number((1.3+(i%2)*0.2).toFixed(2)):0,score:enough?Number((9.6+(i%5)*0.7).toFixed(2)):0,enough};});return [200,out];}
