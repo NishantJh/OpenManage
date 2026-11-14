@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
@@ -107,8 +107,8 @@ export function Disclosure({ title, icon, count, children, open = false }: { tit
   </details>;
 }
 
-export function Callout({ tone = "info", title, icon, children }: { tone?: "info" | "warn"; title?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
-  return <div className={`ui-callout ui-callout-${tone}`}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b>{title}</b>}{children && <span>{children}</span>}</div></div>;
+export function Callout({ tone = "info", title, icon, children, className = "" }: { tone?: "info" | "warn" | "error" | "ok"; title?: ReactNode; icon?: ReactNode; children?: ReactNode; className?: string }) {
+  return <div className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`} role={tone === "error" ? "alert" : undefined}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b className="ui-callout-title">{title}</b>}{children}</div></div>;
 }
 
 export function EmptyState({ icon, title, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; action?: ReactNode; tone?: Tone }) {
@@ -136,15 +136,16 @@ export function Modal({ title, subtitle, action, children, onClose, wide = false
   </div>;
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty }: {
+export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty, rowExtra }: {
   columns: { key: string; label: string; render?: (row: T) => ReactNode; className?: string }[];
   rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; footer?: ReactNode; empty?: ReactNode;
+  rowExtra?: (row: T) => ReactNode;
 }) {
   return <div className="ui-table-wrap">
     <table className="ui-table"><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label || <span className="sr-only">{c.key}</span>}</th>)}</tr></thead>
-      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <tr key={rowKey(row)} onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}>
+      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <Fragment key={rowKey(row)}><tr onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}>
         {columns.map(c => <td key={c.key} className={c.className}>{c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}</td>)}
-      </tr>)}</tbody>
+      </tr>{rowExtra?.(row)}</Fragment>)}</tbody>
     </table>
     {footer && <div className="ui-table-foot">{footer}</div>}
   </div>;

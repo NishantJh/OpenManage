@@ -1,4 +1,4 @@
-import { Button, Checkbox, Field, Select, TextInput, timeAgo, fullTime } from "./ui";
+import { Button, Callout, Checkbox, DataTable, Field, Select, TextInput, timeAgo, fullTime } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { ChatDestination, IpamAuto, IpamAutoChange, IpamAutoRule, IpamStaleRule, Role } from "../types";
@@ -17,21 +17,21 @@ function RuleCard({rule,destinations,isAdmin,dailyCap,onSaved}:{rule:IpamAutoRul
   catch(e){setError(e instanceof Error?e.message:"Could not save the rule")}
   finally{setBusy(false)}
  }
- return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
-  <div className="section-head" style={{marginBottom:8}}><div><h2 style={{fontSize:14}}>{rule.name}</h2><p>{rule.enabled?"Automatic rule is ON":"Automatic rule is off"}</p></div></div>
+ return <div className="ipam-auto-rule table-card">
+  <div className="section-head ipam-head-tight"><div><h2 className="ipam-rule-title">{rule.name}</h2><p>{rule.enabled?"Automatic rule is ON":"Automatic rule is off"}</p></div></div>
   {isAdmin?<>
    <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Resolve fixed-address clashes automatically on this router"/>
-   <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
+   <Callout tone="warn" className="ipam-gap-2">
     Off by default. When on, OpenManage may change this router's DHCP settings without you pressing Apply, but only when a device with a fixed address sits inside the DHCP pool and no live lease holds that address. It never changes a device's address, disconnects anyone, or touches Wi-Fi names or passwords. If a lease already holds the address, or the effect is unclear, it only notifies you and waits. Each change uses the normal 60 second rollback, is logged, and can be undone below. At most one change per router per check and {dailyCap} per day.
-   </div>
+   </Callout>
    <div className="ui-controls-row">
     <Select label="Action" value={action} disabled={busy} onChange={v=>setAction(v as IpamAutoRule["action"])} options={[{value:"reservation",label:"Add a DHCP reservation for the device (recommended)"},{value:"pool_exclusion",label:"Exclude the address from the DHCP pool (pool edge only)"}]}/>
     <Select label="Notify through" value={dest} disabled={busy} onChange={setDest} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
     <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save rule"}</Button>
    </div>
    <p className="field-help">{action==="reservation"?"The pool stays the same. The router keeps the address for that device, so it is never leased to anyone else.":"Only works when the address is the first or last in the pool; in the middle it waits for you, because excluding it would split the pool. The pool becomes one address smaller until you undo it, and a pool that would drop under 16 addresses is never shrunk."}</p>
-   {error&&<div className="error">{error}</div>}
-   {saved&&<div className="notice">Saved.</div>}
+   {error&&<Callout tone="error">{error}</Callout>}
+   {saved&&<Callout tone="ok">Saved.</Callout>}
   </>:<p className="muted">{rule.action==="reservation"?"Adds a reservation":"Excludes the address from the pool"}. Only administrators can change this.</p>}
  </div>;
 }
@@ -45,25 +45,25 @@ function StaleCard({rule,destinations,isAdmin,dailyCap,graceHours,onSaved}:{rule
   catch(e){setError(e instanceof Error?e.message:"Could not save the rule")}
   finally{setBusy(false)}
  }
- return <div className="ipam-auto-rule table-card" style={{padding:16,marginBottom:12}}>
-  <div className="section-head" style={{marginBottom:8}}><div><h2 style={{fontSize:14}}>{rule.name}</h2><p>{rule.enabled?`Auto-remove is ON (after ${rule.days} days)`:"Auto-remove is off"}</p></div></div>
+ return <div className="ipam-auto-rule table-card">
+  <div className="section-head ipam-head-tight"><div><h2 className="ipam-rule-title">{rule.name}</h2><p>{rule.enabled?`Auto-remove is ON (after ${rule.days} days)`:"Auto-remove is off"}</p></div></div>
   {isAdmin?<>
    <Checkbox checked={enabled} onChange={setEnabled} disabled={busy} label="Remove reservations for devices that are gone"/>
-   <div className="warning" style={{display:"block",margin:"8px 0 12px"}}>
+   <Callout tone="warn" className="ipam-gap-2">
     Off by default. When on, OpenManage may remove a DHCP reservation without you pressing Apply, but only when the device has not been on your network for the days you choose, nothing is using its address, and it stayed unseen for another {graceHours} hours. It never disconnects anyone. Each removal uses the normal 60 second rollback, is logged, and can be undone below. At most one removal per router per check and {dailyCap} automatic changes per day.
-   </div>
+   </Callout>
    <div className="ui-controls-row">
     <Field label="Remove after" help="Days unseen."><TextInput type="number" min={7} max={730} value={days} disabled={busy} onChange={setDays}/></Field>
     <Select label="Notify through" value={dest} disabled={busy} onChange={setDest} options={[{value:"",label:"Notify in this page only"},...destinations.filter(d=>!d.disabled).map(d=>({value:String(d.id),label:"Also send to "+d.label+" ("+d.kind+")"}))]}/>
     <Button variant="primary" onClick={()=>void save()} disabled={busy}>{busy?"Saving…":"Save"}</Button>
    </div>
-   {error&&<div className="error">{error}</div>}
-   {saved&&<div className="notice">Saved.</div>}
+   {error&&<Callout tone="error">{error}</Callout>}
+   {saved&&<Callout tone="ok">Saved.</Callout>}
   </>:<p className="muted">{rule.enabled?`Removes reservations unseen for ${rule.days} days`:"Off"}. Only administrators can change this.</p>}
  </div>;
 }
 
-function ChangeRow({c,isAdmin,onDone}:{c:IpamAutoChange;isAdmin:boolean;onDone:()=>void}){
+function ChangeActions({c,onDone}:{c:IpamAutoChange;onDone:()=>void}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[impact,setImpact]=useState<string[]>([]),[ack,setAck]=useState(false);
  async function undo(acknowledge:boolean){
   setBusy(true);setError("");
@@ -82,20 +82,14 @@ function ChangeRow({c,isAdmin,onDone}:{c:IpamAutoChange;isAdmin:boolean;onDone:(
   catch(e){setError(e instanceof Error?e.message:"Could not re-enable the address")}
   finally{setBusy(false)}
  }
- return <tr>
-  <td>{c.device_name}</td><td><code>{c.ip}</code></td><td><code>{c.mac_hint}</code></td>
-  <td>{ruleLabel[c.rule]??c.rule}</td>
-  <td><b>{statusLabel[c.status]??c.status}</b><small>{c.detail}</small></td>
-  <td title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</td>
-  {isAdmin&&<td>
-   {c.can_undo&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</Button>}
-   {c.can_rearm&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</Button>}
-   {impact.length>0&&<div className="warning" style={{display:"block",margin:"8px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-    <Checkbox checked={ack} onChange={setAck} disabled={busy} label={ackText+"."}/>
-    <div className="tools" style={{marginTop:8}}><Button variant="primary" disabled={busy||!ack} onClick={()=>void undo(true)}>Undo anyway</Button></div></div>}
-   {error&&<div className="error" style={{margin:"8px 0 0"}}>{error}</div>}
-  </td>}
- </tr>;
+ return <>
+  {c.can_undo&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void undo(false)}>Undo</Button>}
+  {c.can_rearm&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void rearm()} title="Let the rule act on this address again">Re-enable for this address</Button>}
+  {impact.length>0&&<Callout tone="warn" className="ipam-gap-2" title="This can move a connected device"><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
+   <Checkbox checked={ack} onChange={setAck} disabled={busy} label={ackText+"."}/>
+   <div className="tools ipam-gap-2"><Button variant="primary" disabled={busy||!ack} onClick={()=>void undo(true)}>Undo anyway</Button></div></Callout>}
+  {error&&<Callout tone="error" className="ipam-gap-2">{error}</Callout>}
+ </>;
 }
 
 // Opt-in automatic conflict rule (plan.md Section 11, I3b): a per-router switch, the action it
@@ -116,17 +110,23 @@ export default function IpamAutoRules({role,onChanged}:{role:Role;onChanged:()=>
  if(!allowed)return null;
  const changed=()=>{void load();onChanged()};
  return <div className="ipam-auto">
-  <div className="section-head" style={{marginTop:24}}><div><h2>Automatic conflict rule</h2><p>Optional and off by default. Handles a device with a fixed address inside the DHCP pool without you having to act, in one of two safe ways.</p></div></div>
-  {error&&<div className="error">{error}</div>}
+  <div className="section-head ipam-gap-6"><div><h2>Automatic conflict rule</h2><p>Optional and off by default. Handles a device with a fixed address inside the DHCP pool without you having to act, in one of two safe ways.</p></div></div>
+  {error&&<Callout tone="error">{error}</Callout>}
   {data&&data.rules.length===0&&<div className="muted">No router is marked as the DHCP host.</div>}
   {data?.rules.map(r=><RuleCard key={r.device_id} rule={r} destinations={dests} isAdmin={isAdmin} dailyCap={data.daily_cap} onSaved={changed}/>)}
   {stale&&stale.rules.length>0&&<>
-   <div className="section-head" style={{marginTop:16}}><div><h3 style={{margin:0}}>Remove unused reservations automatically</h3><p>Optional and off by default. The guided "Check my DHCP" button does the same one card at a time.</p></div></div>
+   <div className="section-head ipam-gap-4"><div><h3>Remove unused reservations automatically</h3><p>Optional and off by default. The guided "Check my DHCP" button does the same one card at a time.</p></div></div>
    {stale.rules.map(r=><StaleCard key={r.device_id} rule={r} destinations={dests} isAdmin={isAdmin} dailyCap={stale.daily_cap} graceHours={stale.grace_hours} onSaved={changed}/>)}</>}
   {data&&data.changes.length>0&&<>
-   <div className="section-head" style={{marginTop:16}}><div><h3 style={{margin:0}}>Automatic changes</h3><p>What the rule did or is waiting on. MACs are partly hidden.</p></div></div>
-   <div className="table-card table-scroll"><table><thead><tr><th>ROUTER</th><th>ADDRESS</th><th>DEVICE</th><th>ACTION</th><th>STATUS</th><th>WHEN</th>{isAdmin&&<th>ACTIONS</th>}</tr></thead><tbody>
-    {data.changes.map(c=><ChangeRow key={c.id} c={c} isAdmin={isAdmin} onDone={changed}/>)}
-   </tbody></table></div></>}
+   <div className="section-head ipam-gap-4"><div><h3>Automatic changes</h3><p>What the rule did or is waiting on. MACs are partly hidden.</p></div></div>
+   <DataTable<IpamAutoChange> rowKey={c=>c.id} rows={data.changes} columns={[
+    {key:"router",label:"Router",render:c=>c.device_name},
+    {key:"ip",label:"Address",render:c=><code>{c.ip}</code>},
+    {key:"mac",label:"Device",render:c=><code>{c.mac_hint}</code>},
+    {key:"rule",label:"Action",render:c=>ruleLabel[c.rule]??c.rule},
+    {key:"status",label:"Status",render:c=><><b>{statusLabel[c.status]??c.status}</b><small>{c.detail}</small></>},
+    {key:"when",label:"When",render:c=><span title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</span>},
+    ...(isAdmin?[{key:"actions",label:"Actions",render:(c:IpamAutoChange)=><ChangeActions c={c} onDone={changed}/>}]:[]),
+   ]}/></>}
  </div>;
 }

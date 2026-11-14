@@ -148,7 +148,7 @@ Done: U0 demo data, U1 tokens, U2 light theme and font, U3 UI kit, U4 shell, U5 
 Open:
 
 - [ ] Commercial-license link in the sidebar needs a public copy of `COMMERCIAL.md`; it currently points at the private repository.
-- [ ] UI review fixes (2026-11-13): 13 slices S1-S13 in [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md). S2 contrast/keyboard ✓; S4 one date format ✓; S5 Wi-Fi page ✓; S15 control kit ✓ (two documented exceptions); S1, S3, S6-S14 next.
+- [ ] UI review fixes (2026-11-13): 13 slices S1-S13 in [docs/reviews/ui-review-2026-11-13.md](docs/reviews/ui-review-2026-11-13.md). S2 contrast/keyboard ✓; S4 one date format ✓; S5 Wi-Fi page ✓; S15 control kit ✓ (two documented exceptions); S12 Addresses ✓ (S12 other areas: Wi-Fi, Firmware, Settings, Map next); S1 ✓, S3 ✓; S6-S11, S12 (rest), S13, S14, S16 next.
 
 ## 7. Central settings (Sections 9, 14)
 

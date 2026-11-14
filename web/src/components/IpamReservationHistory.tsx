@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
-import { Checkbox } from "./ui";
+import { Button, Callout, Checkbox, DataTable } from "./ui";
 
 const opText:Record<string,string>={add:"Added",edit:"Edited",remove:"Removed",pool:"Pool changed"};
 const ackText="I understand this can move a connected device to a new address when it renews";
@@ -52,20 +52,23 @@ export default function IpamReservationHistory({routers,reloadKey,onDone}:{route
  if(items.length===0&&!result)return null;
  const name=(id:string)=>routers.find(r=>r.device_id===id)?.name??"router";
  return <div className="ipam-reservation-history">
-  <div className="section-head" style={{marginTop:24}}><div><h2>Recent reservation changes</h2><p>Undo puts the old values back. You see what changes before anything is applied.</p></div></div>
-  <div className="table-card table-scroll"><table><thead><tr><th>CHANGE</th><th>DEVICE</th><th>WHEN</th><th></th></tr></thead><tbody>
-   {items.map(c=><tr key={c.id}><td>{opText[c.op]??c.op} <code>{(c.new??c.old)?.ip}</code>{c.undo_of&&<small className="muted"> (undo)</small>}</td><td>{(c.new??c.old)?.name||<span className="muted">No name</span>}<div className="muted">{(c.new??c.old)?.mac_hints.join(", ")}</div><small className="muted">on {name(c.device_id)}</small></td><td className="last-seen">{shortTime(c.finished_at??c.created_at)}</td><td>{c.can_undo&&<button className="secondary" disabled={busy||target!==null} onClick={()=>void preview(c,false)} title="Put the old values back. Preview first."><Undo2 size={14}/> Undo</button>}</td></tr>)}
-  </tbody></table></div>
-  {error&&<div className="error">{error}</div>}
-  {target&&impact.length>0&&!record&&<div className="warning" style={{display:"block",margin:"12px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <Checkbox checked={ack} onChange={v=>{setAck(v);if(v)void preview(target,true)}} disabled={busy} label={ackText+"."}/></div>}
+  <div className="section-head ipam-gap-6"><div><h2>Recent reservation changes</h2><p>Undo puts the old values back. You see what changes before anything is applied.</p></div></div>
+  <DataTable<DhcpReservationRecord> rowKey={c=>c.id} rows={items} columns={[
+   {key:"change",label:"Change",render:c=><>{opText[c.op]??c.op} <code>{(c.new??c.old)?.ip}</code>{c.undo_of&&<small className="muted"> (undo)</small>}</>},
+   {key:"device",label:"Device",render:c=><>{(c.new??c.old)?.name||<span className="muted">No name</span>}<div className="muted">{(c.new??c.old)?.mac_hints.join(", ")}</div><small className="muted">on {name(c.device_id)}</small></>},
+   {key:"when",label:"When",className:"last-seen",render:c=>shortTime(c.finished_at??c.created_at)},
+   {key:"actions",label:"",render:c=>c.can_undo?<Button variant="secondary" icon={<Undo2 size={14}/>} disabled={busy||target!==null} onClick={()=>void preview(c,false)} title="Put the old values back. Preview first.">Undo</Button>:null},
+  ]}/>
+  {error&&<Callout tone="error">{error}</Callout>}
+  {target&&impact.length>0&&!record&&<Callout tone="warn" className="ipam-gap-3" title="This can move a connected device"><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
+   <Checkbox checked={ack} onChange={v=>{setAck(v);if(v)void preview(target,true)}} disabled={busy} label={ackText+"."}/></Callout>}
   {record&&<div className="ipam-diff">
    <div className="form-row"><Side label="Now" v={record.old}/><Side label="After undo" v={record.new}/></div>
-   {record.warnings.map(w=><div className="warning" key={w} style={{margin:"8px 0"}}>{w}</div>)}
-   {record.client_impact.length>0&&<div className="warning" style={{margin:"8px 0"}}>{record.client_impact.join(" ")}</div>}
-   <div className="tools" style={{marginTop:12}}><button className="primary" onClick={()=>void apply()} disabled={busy}>{busy?"Applying…":"Undo now"}</button><button className="secondary" onClick={cancel} disabled={busy}>Cancel</button><span className="muted">Preview expires {shortTime(record.expires_at)}. Applying arms a 60 second rollback.</span></div>
+   {record.warnings.map(w=><Callout tone="warn" className="ipam-gap-2" key={w}>{w}</Callout>)}
+   {record.client_impact.length>0&&<Callout tone="warn" className="ipam-gap-2">{record.client_impact.join(" ")}</Callout>}
+   <div className="tools ipam-gap-3"><Button variant="primary" onClick={()=>void apply()} disabled={busy}>{busy?"Applying…":"Undo now"}</Button><Button variant="secondary" onClick={cancel} disabled={busy}>Cancel</Button><span className="muted">Preview expires {shortTime(record.expires_at)}. Applying arms a 60 second rollback.</span></div>
   </div>}
-  {target&&!record&&impact.length===0&&error&&<button className="secondary" onClick={cancel}>Close</button>}
-  {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Undone":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
+  {target&&!record&&impact.length===0&&error&&<Button variant="secondary" onClick={cancel}>Close</Button>}
+  {result&&<Callout tone={result.status==="applied"?"ok":"error"}><b>{result.status==="applied"?"Undone":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</Callout>}
  </div>;
 }

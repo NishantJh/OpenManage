@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import type { DhcpReservationRecord, PoolSuggestion } from "../types";
-import { Checkbox } from "./ui";
+import { Button, Callout, Checkbox } from "./ui";
 
 const last=(ip:string)=>ip.split(".").pop()??ip;
 
@@ -36,27 +36,27 @@ function Card({s,isAdmin,onDone}:{s:PoolSuggestion;isAdmin:boolean;onDone:()=>vo
  }
  if(hidden)return null;
  const where=<> on <b>{s.device_name}</b> ({s.cidr})</>;
- if(s.status==="ok")return <div className="notice">Your DHCP pool{where} looks fine. No change needed.</div>;
- if(s.status==="none"||!sg)return <div className="notice">DHCP pool{where}: {s.reason||"no suggestion."}</div>;
+ if(s.status==="ok")return <Callout tone="info">Your DHCP pool{where} looks fine. No change needed.</Callout>;
+ if(s.status==="none"||!sg)return <Callout tone="info">DHCP pool{where}: {s.reason||"no suggestion."}</Callout>;
  const needsAck=impact.length>0;
- return <div className="notice" style={{display:"block",margin:"8px 14px"}}>
+ return <Callout tone="info" className="ipam-pool-card">
   <div><b>Use .{last(sg.start)} to .{last(sg.end)} for new devices?</b>{where}. Now it is .{last(s.current.start)} to .{last(s.current.end)}.</div>
   {s.conflicts.length>0&&<ul>{s.conflicts.map(c=><li key={c}>{c}</li>)}</ul>}
-  {why&&<div className="muted" style={{margin:"6px 0"}}><ul>{s.why.map(w=><li key={w}>{w}</li>)}<li>{s.fixed} fixed address(es) are kept out of the pool.</li>
+  {why&&<div className="muted ipam-gap-1"><ul>{s.why.map(w=><li key={w}>{w}</li>)}<li>{s.fixed} fixed address(es) are kept out of the pool.</li>
    {s.impact.length>0&&<li>{s.impact.length} device(s) hold addresses outside this range and keep them until they renew.</li>}</ul>
    <div>Full range: <code>{sg.start}</code> to <code>{sg.end}</code> ({sg.size} addresses).</div></div>}
-  {error&&<div className="error">{error}</div>}
-  {needsAck&&<div className="warning" style={{display:"block",margin:"8px 0"}}><b>This can move a connected device</b><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
-   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label="I understand a connected device may get a new address when it renews."/></div>}
-  {record&&<div style={{margin:"8px 0"}}>{record.warnings.map(w=><div className="warning" key={w}>{w}</div>)}<div className="muted">Checked. If the router breaks, it goes back by itself after 60 seconds.</div></div>}
-  {result&&<div className={result.status==="applied"?"notice":"error"}><b>{result.status==="applied"?"Done":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</div>}
+  {error&&<Callout tone="error">{error}</Callout>}
+  {needsAck&&<Callout tone="warn" className="ipam-gap-2" title="This can move a connected device"><ul>{impact.map(r=><li key={r}>{r}</li>)}</ul>
+   <Checkbox checked={ack||(record?.client_impact_acknowledged??false)} onChange={v=>{setAck(v);if(v)void preview(true)}} disabled={busy||record!==null} label="I understand a connected device may get a new address when it renews."/></Callout>}
+  {record&&<div className="ipam-gap-2">{record.warnings.map(w=><Callout tone="warn" key={w}>{w}</Callout>)}<div className="muted">Checked. If the router breaks, it goes back by itself after 60 seconds.</div></div>}
+  {result&&<Callout tone={result.status==="applied"?"ok":"error"}><b>{result.status==="applied"?"Done":result.status==="rolled_back"?"Rolled back":"Failed"}.</b> {result.detail}</Callout>}
   {!result&&<div className="tools">
-   {isAdmin&&!record&&!needsAck&&<button onClick={()=>void preview(false)} disabled={busy}>{busy?"Checking…":"Yes, use it"}</button>}
-   {isAdmin&&record&&<button className="primary" onClick={()=>void apply()} disabled={busy||(needsAck&&!record.client_impact_acknowledged)}>{busy?"Applying…":"Apply"}</button>}
-   <button className="secondary" onClick={()=>setHidden(true)} disabled={busy}>No thanks</button>
-   <button className="secondary" onClick={()=>setWhy(!why)}>{why?"Hide why":"Why?"}</button>
+   {isAdmin&&!record&&!needsAck&&<Button variant="primary" onClick={()=>void preview(false)} disabled={busy}>{busy?"Checking…":"Yes, use it"}</Button>}
+   {isAdmin&&record&&<Button variant="primary" onClick={()=>void apply()} disabled={busy||(needsAck&&!record.client_impact_acknowledged)}>{busy?"Applying…":"Apply"}</Button>}
+   <Button variant="secondary" onClick={()=>setHidden(true)} disabled={busy}>No thanks</Button>
+   <Button variant="secondary" onClick={()=>setWhy(!why)}>{why?"Hide why":"Why?"}</Button>
   </div>}
- </div>;
+ </Callout>;
 }
 
 export default function IpamPoolSuggest({isAdmin,reloadKey,onDone}:{isAdmin:boolean;reloadKey:unknown;onDone:()=>void}){
@@ -64,7 +64,7 @@ export default function IpamPoolSuggest({isAdmin,reloadKey,onDone}:{isAdmin:bool
  useEffect(()=>{apiJSON<{suggestions:PoolSuggestion[]}>("/api/ipam/pool-suggestions","GET",undefined,"Could not check the DHCP pool").then(d=>setItems(d.suggestions)).catch(()=>setItems([]))},[reloadKey]);
  if(items.length===0)return null;
  return <div>
-  <div className="section-head" style={{marginTop:24}}><div><h2>DHCP pool</h2><p>The range your router hands out to new devices. Suggestion only, nothing changes until you press Apply.</p></div></div>
+  <div className="section-head ipam-gap-6"><div><h2>DHCP pool</h2><p>The range your router hands out to new devices. Suggestion only, nothing changes until you press Apply.</p></div></div>
   {items.map(s=><Card key={s.device_id+s.interface} s={s} isAdmin={isAdmin} onDone={onDone}/>)}
  </div>;
 }
