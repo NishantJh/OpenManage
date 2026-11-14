@@ -460,6 +460,54 @@ try {
   await mocked.unrouteAll({ behavior: "ignoreErrors" });
   await mocked.setViewportSize({ width: 1280, height: 900 });
   console.log("PASS: phone map pinches, warns before editing and opens the editor only on request");
+  // S16a: a room name zooms the camera to that room; Escape, the breadcrumb, Back and Fit return home.
+  await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await mocked.route("**/api/floor-plan", planRoute({
+    rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
+    placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
+  await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
+  await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
+  await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
+  await mocked.goto(baseUrl + "/floor-plan");
+  await mocked.locator("circle.fp-client").first().waitFor();
+  const planSvg = mocked.locator("svg.fp-svg"), homeBox = await planSvg.getAttribute("viewBox");
+  const living = mocked.locator("text.fp-room-name").filter({ hasText: "Living" });
+  const openLiving = () => living.click({ position: { x: 4, y: 4 } });
+  const homeAgain = async () => {
+    await mocked.locator(".fp-crumb").waitFor({ state: "detached" });
+    await mocked.waitForFunction(box => document.querySelector("svg.fp-svg")?.getAttribute("viewBox") === box, homeBox);
+    await mocked.waitForFunction(() => !window.location.search.includes("room="));
+  };
+  await openLiving();
+  await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
+  assert.ok(mocked.url().includes("room=a"), "the zoomed room is in the URL");
+  assert.equal(await mocked.locator(".fp-room-g.dim").count(), 1, "the other room fades back");
+  await mocked.waitForFunction(box => document.querySelector("svg.fp-svg")?.getAttribute("viewBox") !== box, homeBox);
+  assert.notEqual(await planSvg.getAttribute("viewBox"), homeBox, "the camera moved to the room");
+  await mocked.keyboard.press("Escape");
+  await homeAgain();
+  await openLiving();
+  await mocked.locator(".fp-crumb").click();
+  await homeAgain();
+  await openLiving();
+  await mocked.goBack();
+  await homeAgain();
+  await openLiving();
+  await mocked.getByRole("button", { name: "Fit to plan" }).click();
+  await homeAgain();
+  await mocked.emulateMedia({ reducedMotion: "reduce" });
+  const firstRoom = mocked.locator("rect.fp-room").first();
+  await firstRoom.focus();
+  const started = Date.now();
+  await mocked.keyboard.press("Enter");
+  await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
+  assert.ok(Date.now() - started < 500, "reduced motion lands without the 600 ms camera animation");
+  assert.equal(await mocked.evaluate(() => document.activeElement?.tagName), "rect", "focus stays on the room");
+  await mocked.keyboard.press("Escape");
+  await mocked.locator(".fp-crumb").waitFor({ state: "detached" });
+  await mocked.emulateMedia({ reducedMotion: "no-preference" });
+  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  console.log("PASS: room names zoom, Escape/breadcrumb/Back/Fit return, keyboard focus stays on the room");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

@@ -9,6 +9,7 @@ import EditorToolbar from "./EditorToolbar";
 import Inspector from "./Inspector";
 import SetupWizard from "./SetupWizard";
 import CalibrateDialog from "./CalibrateDialog";
+import RoomDetail from "./RoomDetail";
 import RoomsBar from "./RoomsBar";
 import { useCalibration } from "./useCalibration";
 import PlanCanvas from "./PlanCanvas";
@@ -30,6 +31,8 @@ import type { Unit } from "./units";
 export default function MapPage({devices,role,onChanged,presence}:{devices:Device[];role:Role;onChanged:()=>void;presence?:ReactNode}){
  const canEdit=role!=="readonly",isAdmin=role==="admin",phone=useMediaQuery(PHONE_QUERY);
  const [focusId,setFocusId]=useState(()=>new URLSearchParams(window.location.search).get("device")??"");
+ const [zoomRoom,setZoomRoom]=useState(()=>new URLSearchParams(window.location.search).get("room")??"");
+ const zoomRef=useRef(zoomRoom), zoomPushed=useRef(false), focusBackTo=useRef("");
  const [editPrompt,setEditPrompt]=useState(false);
  const [planReady,setPlanReady]=useState(false),[planOk,setPlanOk]=useState(false),[clientsReady,setClientsReady]=useState(false),[clientsOk,setClientsOk]=useState(false);
  const [message,setMessage]=useState<{text:string;tone:"notice"|"error"}|null>(null);
@@ -42,6 +45,7 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  const tracking=Boolean(settings?.client_tracking_enabled);
  const {confirm,dialog}=useConfirm();
  const {plan,status,error,dirty,change,begin,end,set,undo,redo,canUndo,canRedo,retry,flush}=usePlan(canEdit,onChanged);
+ const zoomedRoom=plan.rooms.find(r=>r.id===zoomRoom), zoomWasOn=useRef(false);
 
  async function loadClients(){try{const [c,e]=await Promise.all([apiFetch("/api/wifi-clients"),apiFetch("/api/wifi-client-events?limit=20")]);if(c.ok)setClients(await c.json());if(e.ok)setEvents(await e.json());setClientsOk(c.ok)}catch{/* the map still works without client data */}finally{setClientsReady(true)}}
  async function loadSettings(){try{const r=await apiFetch("/api/monitoring/settings");if(r.ok)setSettings(await r.json())}catch{/* shown as tracking off */}}
@@ -96,6 +100,25 @@ export default function MapPage({devices,role,onChanged,presence}:{devices:Devic
  const scaleLen=scaleChoices(unit).find(f=>toMetres(f,unit)/px<=150)??1;
  const cal=useCalibration(plan.rooms,canEdit);
  const ed=useDragEdit({svg,pz,plan,change,begin,end,editing,tool,drag,setDrag,fit,select:setSel,img,draft,setDraft,addRoom});
+ // Camera focus: one room fills the canvas while the others fade back. The URL remembers the room so
+ // Back and shared links work; Escape, the breadcrumb and Fit animate home.
+ function zoomToRoom(id:string){
+  if(zoomRef.current===id)return;
+  const had=Boolean(zoomRef.current);zoomRef.current=id;setZoomRoom(id);
+  const u=new URL(window.location.href);u.searchParams.set("room",id);
+  if(had)window.history.replaceState(null,"",u.pathname+u.search);else{window.history.pushState(null,"",u.pathname+u.search);zoomPushed.current=true}
+ }
+ function clearRoom(){zoomRef.current="";setZoomRoom("");const u=new URL(window.location.href);u.searchParams.delete("room");window.history.replaceState(null,"",u.pathname+u.search);zoomPushed.current=false}
+ function leaveRoom(){const id=zoomRef.current;if(!id)return;focusBackTo.current=id;if(zoomPushed.current){zoomPushed.current=false;zoomRef.current="";setZoomRoom("");window.history.back()}else clearRoom()}
+ useEffect(()=>{
+  if(!planReady)return;
+  if(zoomedRoom){zoomWasOn.current=true;pz.flyTo({x:zoomedRoom.x,y:zoomedRoom.y,w:zoomedRoom.w,h:zoomedRoom.h})}
+  else if(zoomWasOn.current){zoomWasOn.current=false;pz.home()}
+ },[planReady,zoomRoom,plan.rooms.length]);
+ useEffect(()=>{if(editing&&zoomRef.current)clearRoom()},[editing]);
+ useEffect(()=>{if(zoomRoom||!focusBackTo.current)return;const el=document.querySelector<SVGRectElement>('rect[data-room="'+focusBackTo.current+'"]');focusBackTo.current="";el?.focus()},[zoomRoom,plan.rooms.length]);
+ useEffect(()=>{const on=()=>{const id=new URLSearchParams(window.location.search).get("room")??"";if(!id&&zoomRef.current)focusBackTo.current=zoomRef.current;zoomRef.current=id;setZoomRoom(id)};window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
+ useEffect(()=>{if(!zoomRoom)return;const on=(e:KeyboardEvent)=>{const t=e.target as HTMLElement;if(e.key!=="Escape"||editing||calRoom||wizard||t.closest("input,textarea,select,[contenteditable],[role=dialog]")||document.querySelector("[role=dialog]"))return;e.preventDefault();leaveRoom()};window.addEventListener("keydown",on);return()=>window.removeEventListener("keydown",on)});
  function startCrop(){setAdjust(false);setDraft({...cr})}
  function applyCrop(){if(!img||!draft)return;const w=draft.w*img.fullW;if(w<1){setMessage({tone:"error",text:"The cropped picture would be too narrow. Keep more of it."});return}
   const full=draft.x<.001&&draft.y<.001&&draft.w>.999&&draft.h>.999;
@@ -180,14 +203,15 @@ async function done(){if(await flush()||await confirm({title:"Leave without savi
      <Button variant="secondary" type="button" className="fp-focus-clear" onClick={clearFocus}>Clear</Button>
     </div>}
     <div className="fp-stage">
-    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} guides={ed.guides} drawing={ed.draw}/>
-    <ZoomControls pz={pz}/>
+     {zoomedRoom&&<Button variant="ghost" size="sm" className="fp-crumb" onClick={leaveRoom}>← Whole home · {zoomedRoom.name}</Button>}
+    <PlanCanvas {...{svg,plan,img,adjust,cropping,draft,pz,px,P,scaleLen,unit,online,editing,tool,sel,select:setSel,showRange,hoverRoom,setHoverRoom,hover,setHover,focusId,dots,wiredDot,nameOf,renameRoom,ed,calibrated:cal.readyIds}} guides={ed.guides} drawing={ed.draw} zoomRoom={zoomRoom} zoom={zoomToRoom}/>
+    <ZoomControls pz={pz} onFit={zoomRoom?leaveRoom:undefined}/>
     </div>
     {canEdit&&!editing&&plan.rooms.length>0&&<RoomsBar rooms={plan.rooms} ready={cal.readyIds} calibrate={setCalRoom} reset={resetCal}/>}
     {plan.rooms.length===0&&!editing&&(canEdit?<EmptyState icon={<MapPinned size={22}/>} title="Set up your map in 2 minutes" action={<div className="fp-empty-actions"><Button variant="primary" onClick={()=>setWizard(true)}>Set up map</Button><Button variant="secondary" onClick={()=>addRoom()} icon={<Plus size={15}/>}>Add room</Button></div>}/>:<div className="fp-empty"><div>No floor plan has been drawn yet.</div></div>)}
     <Disclosure title="How placement works"><p className="fp-note">A device is shown in the room it was calibrated for or pinned to, else in the room its name suggests (br1 goes to Bedroom 1, br2 to Bedroom 2), else in the room of the access point that hears it best (or, without usteer, the one it is connected to). A wired device is placed in the room of the device whose port it is plugged into. Fainter dots are less certain. This is not a measured position.</p></Disclosure>
    </div>
-   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
+   {editing?<Inspector {...{card,plan,sel,unit,nameOf,patchRoom,deleteRoom,removeAp,onTemplate:()=>setWizard(true)}} pic={{imgBusy,uploadImage,cropping,applyCrop,setDraft,canEdit,startCrop,change,adjust,setAdjust,removeImage}}/>:zoomedRoom?<RoomDetail room={zoomedRoom} unit={unit} aps={plan.placements.filter(a=>inRoom(zoomedRoom,a.x,a.y,EPS)).map(a=>({id:a.device_id,name:nameOf(a.device_id)}))} devices={dots.filter(d=>inRoom(zoomedRoom,d.x,d.y,EPS)).map(d=>({id:d.c.id,name:d.c.label||d.c.name||"Unknown device",connected:d.c.connected}))} canEdit={canEdit} onCalibrate={()=>setCalRoom(zoomedRoom.id)}/>:<DevicesPanel {...{clients,events,devices,plan,tracking,isAdmin,canEdit,nameOf,namedRoom,patchClient,clearClients}} phone={phone} calibrated={{done:cal.readyCount,total:plan.rooms.length}} calibrateNext={cal.next?()=>setCalRoom(cal.next!.id):undefined}/>}
   </div>
    {presence}
    {wizard&&<SetupWizard devices={devices} unit={unit} hasRooms={plan.rooms.length>0} onApply={p=>change({...plan,...p})} onPicture={()=>{setWizard(false);setEditing(true);setSel(null)}} onEmpty={()=>{setWizard(false);setEditing(true);setTool("draw")}} onFineTune={()=>{setWizard(false);setEditing(true)}} onClose={()=>setWizard(false)}/>}
