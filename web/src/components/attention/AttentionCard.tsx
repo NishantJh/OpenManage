@@ -17,7 +17,6 @@ export default function AttentionCard({ state, role, devices, onReload, onDismis
   onRestore: (key: string) => Promise<void>;
   onReviewChanges: (d: Device) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [busyKey, setBusyKey] = useState("");
   const [actionError, setActionError] = useState("");
   const [justHidden, setJustHidden] = useState<{ key: string; title: string } | null>(null);
@@ -40,7 +39,6 @@ export default function AttentionCard({ state, role, devices, onReload, onDismis
   const view = state.data;
   const setupItems = view.items.filter(i => i.source === "setup");
   const items = view.items.filter(i => i.source !== "setup");
-  const visible = expanded ? items : items.slice(0, 6);
   const canDismiss = role !== "readonly";
 
   function openItem(item: AttentionItem) {
@@ -111,9 +109,9 @@ export default function AttentionCard({ state, role, devices, onReload, onDismis
         <ListRow icon={<CircleCheck size={18} />} tone="green" title="All clear" subtitle="Nothing else needs your attention right now." />
       )}
 
-      {visible.length > 0 && (
-        <div>
-          {visible.map(item => (
+      {items.length > 0 && (
+        <div className="ui-scroll-list" tabIndex={0} role="region" aria-label="Things that need you">
+          {items.map(item => (
             <ListRow key={item.key}
               title={<span className="ui-cluster"><StatusPill tone={severityPill[item.severity]}>{severityLabel[item.severity]}</StatusPill><span>{item.title}</span></span>}
               subtitle={item.detail}
@@ -125,10 +123,6 @@ export default function AttentionCard({ state, role, devices, onReload, onDismis
               </div>} />
           ))}
         </div>
-      )}
-
-      {items.length > 6 && (
-        <div><Button size="sm" variant="ghost" onClick={() => setExpanded(e => !e)}>{expanded ? "Show fewer" : `Show all (${items.length})`}</Button></div>
       )}
 
       {view.dismissed.length > 0 && (
