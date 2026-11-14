@@ -140,11 +140,11 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 11 | S2a | Optimize run: preview on the server | S1a | built (#513) |
 | 12 | S2b | Optimize apply + undo, one AP at a time | S2a | built (#519) |
 | 13 | S2c | Wi-Fi page uses optimize runs | S2b | built (#522) |
-| 14 | S7c | Runbooks backend | S7a | built (this PR) |
-| 15 | S7d | Runbooks UI | S7c | ready |
+| 14 | S7c | Runbooks backend | S7a | built (#524) |
+| 15 | S7d | Runbooks UI | S7c | built (this PR) |
 | 16 | S3a | Home score (read-only) | - | built (#514) |
 | 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
-| 18 | S4a | Weekly digest | S1a | ready |
+| 18 | S4a | Weekly digest | S1a | built (this PR) |
 | 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |
 | 20 | S6a-S6b | Guest VLAN wizard | VLAN applies verified on hardware lab | BLOCKED |
 | 21 | S6c | Share guest QR codes (existing guest network) | - | built (this PR) |

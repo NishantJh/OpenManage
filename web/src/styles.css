@@ -615,6 +615,9 @@ td:nth-child(5),td:nth-child(4){font-size:var(--fs-small)}
 .optimize-changes code{font-family:ui-monospace,monospace;color:var(--text-2)}
 .optimize-result li{flex-wrap:wrap}
 .optimize-item-detail{flex:1 1 100%;font-size:10px;color:var(--muted)}
+.runbook-flow{display:grid;gap:10px;margin:12px 0}
+.runbook-step{margin:0;color:var(--text-2);font-size:12px;line-height:1.55}
+.ui-callout .runbook-flow p{margin:4px 0 0}
 /* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
    The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
    their own colours. */

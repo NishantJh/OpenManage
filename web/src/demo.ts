@@ -11,7 +11,7 @@ let devices:any[]=[
  mk("d4","Garage AP","192.168.1.4","Netgear WAX206","OpenWrt 23.05.5","offline","access_point",{last_seen_at:ago(190)}),
 ];
 const users=[{id:"u1",username:"demo",role:"admin",created_at:ago(9000),disabled:false,disabled_at:null}];
-const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30,usage_tracking_enabled:true};
+const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30,usage_tracking_enabled:true,digest_enabled:false,digest_weekday:1,digest_hour:9,server_time:"Mon 9 Nov 09:00 UTC"};
 const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
 const clients=[
  ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
@@ -22,6 +22,13 @@ let networkSwitches:any[]=[{id:"s1",name:"Garage switch",address:"192.168.1.20",
 let floor:any={rooms:[{id:"r1",name:"Living room",x:0,y:0,w:6,h:4},{id:"r2",name:"Kitchen",x:6,y:0,w:4,h:4},{id:"r3",name:"Bedroom",x:0,y:4,w:5,h:4}],placements:[{device_id:"d1",x:5,y:3},{device_id:"d2",x:3,y:2},{device_id:"d3",x:2.5,y:6}]};
 let calibration:any[]=[{room_id:"r1",samples:3,ready:true},{room_id:"r2",samples:1,ready:false},{room_id:"r3",samples:0,ready:false}];
 let optimizeRun:any=null;
+let triageRun:any=null;
+let triagePolls=0;
+const runbookCopy:Record<string,{title:string;steps:{key:string;label:string}[];verdict:any}>={
+ internet_down:{title:"The internet is down",steps:[{key:"route",label:"Ask the router for its internet route"},{key:"ping",label:"Reach a public address"},{key:"dns",label:"Look up a name"}],verdict:{code:"internet_ok",severity:"note",text:"The router can reach the internet and look up names. If one device is still offline, run the check for that device.",evidence:{figures:[{label:"Public address reached",value:1},{label:"Name looked up",value:1}]},action:{kind:"navigate",path:"/devices",label:"Open devices"}}},
+ wifi_drops:{title:"Wi-Fi keeps dropping",steps:[{key:"history",label:"Read the last day of Wi-Fi history"},{key:"rules",label:"Compare each device with the usual rules"}],verdict:{code:"wifi_trouble",severity:"warning",text:"Pixel had trouble in the last day: it dropped and reconnected often. Open Wi-Fi advice for what to change.",evidence:{figures:[{label:"Devices with trouble",value:1}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}}},
+ device_missing:{title:"A device is offline",steps:[{key:"lookup",label:"Find the device in OpenManage"},{key:"reach",label:"Try to reach it on your network"}],verdict:{code:"device_unreachable",severity:"problem",text:"Living room AP is not answering on your network. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. Then run the check again.",action:{kind:"navigate",path:"/devices/d2",label:"Open the device"}}},
+};
 const optimizePreviewRun=()=>({id:1,status:"previewed",detail:"",expires_at:new Date(Date.now()+600000).toISOString(),items:[
  {id:1,kind:"roaming",title:"Improve roaming for HomeWiFi",notice:"Phones and laptops on Living room AP and Upstairs AP drop Wi-Fi for about 20 seconds each, then reconnect.",device_name:"",ssid:"HomeWiFi",risk:"disconnect",selected:false,status:"planned",changes:[{setting:"ieee80211r",label:"Living room AP · 5 GHz · Fast roaming (802.11r)",old_value:"0",new_value:"1"},{setting:"ieee80211k",label:"Upstairs AP · 5 GHz · Neighbour reports (802.11k)",old_value:"0",new_value:"1"}]},
  {id:2,kind:"channel",title:"Change the channel on Upstairs AP",notice:"Phones and laptops on Upstairs AP drop Wi-Fi for about 20 seconds, then reconnect.",device_name:"Upstairs AP",risk:"disconnect",selected:false,status:"planned",changes:[{setting:"wireless.radio0.channel",label:"Channel (5 GHz)",old_value:"36",new_value:"44"}]},
@@ -255,6 +262,24 @@ function route(path:string,method:string,body:any):[number,unknown]|null{
  if(p==="/api/network/topology")return [200,{checked_at:now(),devices:[{device_id:"d1",device_name:"Main router",address:"192.168.1.1",role:"router",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1"},{device_id:"d2",device_name:"Living room AP",address:"192.168.1.2",role:"access_point",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000,label:"Living room TV"}],vlans:[],networks:[],uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:""}],links:[{device_id:"d2",device_name:"Living room AP",behind_device_id:"d1",behind_device_name:"Main router",port:"lan1",kind:"wired"}]}];
  if(p==="/api/network/vlan-applies"||p==="/api/network/vlan-ap-applies"||p==="/api/network/vlan-ssid-applies"||p==="/api/network/vlan-path-tests")return [200,[]];
  if(p==="/api/network/vlan-plan")return [200,{request:body,generated_at:now(),findings:[],devices:[],warnings:[],notes:[]}];
+ if(p==="/api/triage/runbooks")return [200,{runbooks:[
+  {id:"internet_down",title:"The internet is down",description:"Checks the router's internet route, then whether it can reach a public address and look up a name.",needs_device:false},
+  {id:"wifi_drops",title:"Wi-Fi keeps dropping",description:"Reads the last day of Wi-Fi history and compares every device with the usual rules. Nothing is sent to a device.",needs_device:false},
+  {id:"device_missing",title:"A device is offline",description:"Looks the device up in OpenManage, then tries to reach it on your network.",needs_device:true},
+ ],devices:devices.map(d=>({id:d.id,name:d.name,role:d.role,status:d.status}))}];
+ m=p.match(/^\/api\/triage\/runbooks\/([^/]+)\/run$/);
+ if(m&&method==="POST"){
+  const copy=runbookCopy[m[1]];
+  if(!copy)return [404,{error:"Not available in the demo"}];
+  triagePolls=0;
+  triageRun={id:"triage-demo",runbook:m[1],title:copy.title,status:"running",device_id:body?.device_id||undefined,started_at:now(),expires_at:new Date(Date.now()+600000).toISOString(),steps:copy.steps.map((s,i)=>({...s,status:i===0?"ok":"running",detail:i===0?"Done.":""}))};
+  return [202,triageRun];
+ }
+ if(p==="/api/triage/runs/triage-demo"&&method==="GET"&&triageRun){
+  triagePolls++;
+  if(triagePolls<3)return [200,triageRun];
+  return [200,{...triageRun,status:"done",steps:triageRun.steps.map((s:any)=>({...s,status:"ok",detail:"Done."})),verdict:runbookCopy[triageRun.runbook].verdict}];
+ }
  if(method==="GET")return [200,{}];
  return [200,{ok:true,demo:true,error:undefined}];
 }
