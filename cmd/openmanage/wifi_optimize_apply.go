@@ -283,7 +283,7 @@ func (a *app) failOptimizeApply(runID int64, selected []int64, detail, userID st
 		_ = insertAuditEvent(ctx, tx, userID, "wifi.optimize.apply", "wifi_optimize", strconv.FormatInt(runID, 10),
 			map[string]any{"run_id": runID, "phase": "refused", "items": selected})
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "optimize apply")
 }
 
 func (a *app) loadOptimizeApplyItems(ctx context.Context, runID int64) ([]optimizeApplyItem, error) {
@@ -515,7 +515,7 @@ func (a *app) finishWifiOptimizeRun(runID int64, userID, action, status, detail 
 			return
 		}
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "optimize apply")
 }
 
 func (a *app) runWifiOptimizeUndo(runID int64, userID string) {

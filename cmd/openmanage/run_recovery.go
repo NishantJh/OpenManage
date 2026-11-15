@@ -150,3 +150,12 @@ func (a *app) finishRun(ctx context.Context, what string, update func(context.Co
 		log.Printf("%s: could not save result: %v", what, err)
 	}
 }
+
+// commitRunFinish commits the transaction that ends a background run. A failed commit leaves
+// the run looking busy, so it is logged instead of dropped; the interrupted-run cleanup then
+// picks the run up.
+func commitRunFinish(ctx context.Context, tx pgx.Tx, what string) {
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("%s: could not save the finished run", what)
+	}
+}

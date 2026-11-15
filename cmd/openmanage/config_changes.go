@@ -397,54 +397,26 @@ func (a *app) runConfigChange(ctx context.Context, change configChangeRecord, se
 		return "failed", "could not take a baseline snapshot: " + fail.msg
 	}
 
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var sess struct {
-		ID string `json:"ubus_rpc_session"`
+	status, detail := runStagedApply(stagedApplySpec{
+		Target: target, Session: session,
+		Grants: [][]string{{setting.Config, "read"}, {setting.Config, "write"}},
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": setting.Config, "section": setting.Section,
+				"values": map[string]string{setting.Option: change.NewValue}}); res.Status != "ok" {
+				return opUCISet.Label + " failed; nothing was applied"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			if got, err := readSetting(verify, setting); err != nil || got != change.NewValue {
+				return "the new value did not read back"
+			}
+			return ""
+		},
+	})
+	if status != "applied" {
+		return status, detail
 	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &sess) != nil || sess.ID == "" {
-		return "failed", "could not open an rpcd session on the device"
-	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": sess.ID})
-	steps := []struct {
-		op    operation
-		input any
-	}{
-		{opSessionGrant, map[string]any{"ubus_rpc_session": sess.ID, "scope": "uci",
-			"objects": [][]string{{setting.Config, "read"}, {setting.Config, "write"}}}},
-		{opUCISet, map[string]any{"ubus_rpc_session": sess.ID, "config": setting.Config, "section": setting.Section,
-			"values": map[string]string{setting.Option: change.NewValue}}},
-	}
-	for _, step := range steps {
-		if res := session.runWrite(step.op, step.input); res.Status != "ok" {
-			return "failed", step.op.Label + " failed; nothing was applied"
-		}
-	}
-	if res := session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": sess.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
-	}
-
-	// From here the change is live with rollback armed. Verify over a new connection.
-	rollback := func(reason string) (string, string) {
-		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": sess.ID}); res.Status != "ok" {
-			return "rolled_back", reason + "; the device's rollback timer will restore the previous configuration within " + strconv.Itoa(changeRollbackSeconds) + " seconds"
-		}
-		return "rolled_back", reason + "; the previous configuration was restored"
-	}
-	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		return rollback("OpenManage could not reconnect after applying")
-	}
-	got, err := readSetting(verify, setting)
-	if err != nil || got != change.NewValue {
-		verify.Close()
-		return rollback("the new value did not read back")
-	}
-	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": sess.ID})
-	verify.Close()
-	if res.Status != "ok" {
-		return rollback("the device did not accept the confirmation")
-	}
-	detail := "applied, verified over a new connection, and confirmed"
 	if _, fail := a.captureSnapshot(ctx, change.DeviceID, userID, true); fail != nil {
 		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
 	}
