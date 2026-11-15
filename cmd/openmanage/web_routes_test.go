@@ -1,0 +1,126 @@
+package main
+
+import (
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+var (
+	webAPIPathRe  = regexp.MustCompile("[\"'`](/api/[^\"'`\\s]*)[\"'`]")
+	webTemplateRe = regexp.MustCompile(`\$\{[^}]*\}`)
+)
+
+// registeredRoutePaths returns every path pattern passed to registerRoutes, split into segments.
+func registeredRoutePaths() [][]string {
+	var routes [][]string
+	registerRoutes(&app{}, func(pattern string, _ func(http.ResponseWriter, *http.Request)) {
+		path := pattern
+		if i := strings.IndexByte(pattern, ' '); i >= 0 {
+			path = pattern[i+1:]
+		}
+		routes = append(routes, strings.Split(strings.Trim(path, "/"), "/"))
+	})
+	return routes
+}
+
+func segmentMatches(route, call string) bool {
+	return route == call ||
+		(strings.HasPrefix(route, "{") && strings.HasSuffix(route, "}")) ||
+		(strings.HasPrefix(call, "{") && strings.HasSuffix(call, "}"))
+}
+
+func pathHasRoute(routes [][]string, path string) bool {
+	segs := strings.Split(strings.Trim(path, "/"), "/")
+	for _, route := range routes {
+		if len(route) != len(segs) {
+			continue
+		}
+		ok := true
+		for i := range route {
+			if !segmentMatches(route[i], segs[i]) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// pathPrefixHasRoute handles paths built by appending an id or suffix at run time,
+// such as "/api/devices/" + id. Some route must start with the fixed part.
+func pathPrefixHasRoute(routes [][]string, prefix string) bool {
+	segs := strings.Split(strings.Trim(prefix, "/"), "/")
+	for _, route := range routes {
+		if len(route) < len(segs) {
+			continue
+		}
+		ok := true
+		for i := range segs {
+			if !segmentMatches(route[i], segs[i]) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// TestWebAPIPathsHaveRoutes fails when web/src calls an /api path that no registered
+// route answers. This is how the missing roaming-check route (#523) went unnoticed.
+func TestWebAPIPathsHaveRoutes(t *testing.T) {
+	routes := registeredRoutePaths()
+	if len(routes) < 100 {
+		t.Fatalf("only %d routes registered; test setup is wrong", len(routes))
+	}
+	root := filepath.Join("..", "..", "web", "src")
+	if _, err := os.Stat(root); err != nil {
+		t.Skip("web/src not found")
+	}
+	checked := 0
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !(strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".tsx")) {
+			return err
+		}
+		body, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, m := range webAPIPathRe.FindAllStringSubmatch(string(body), -1) {
+			path := webTemplateRe.ReplaceAllString(m[1], "{x}")
+			if i := strings.IndexAny(path, "?#"); i >= 0 {
+				path = path[:i]
+			}
+			if path == "/api" || path == "/api/" {
+				continue
+			}
+			checked++
+			found := false
+			if strings.HasSuffix(path, "/") || strings.HasSuffix(path, "{x}") && !strings.Contains(m[1], "/{x}") {
+				found = pathPrefixHasRoute(routes, path)
+			} else {
+				found = pathHasRoute(routes, path)
+			}
+			if !found {
+				t.Errorf("%s calls %s but no route is registered for it", p, m[1])
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 50 {
+		t.Fatalf("only %d web API paths found; scan is broken", checked)
+	}
+}
