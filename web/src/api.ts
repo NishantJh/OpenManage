@@ -1,3 +1,5 @@
+import { plainError } from "./plainError";
+
 // Every API call goes through here so state-changing requests always carry the CSRF token.
 export function csrfToken() {
   return (
@@ -39,7 +41,25 @@ export function apiFetch(
     signal,
   });
   request.then((r) => noteUnauthorized(r, path)).catch(() => {});
-  return request;
+  return request.then(plainFailure);
+}
+
+// In simple mode a failed JSON answer carries a plain-words error. Other answers pass through.
+async function plainFailure(r: Response): Promise<Response> {
+  if (r.ok || !r.headers.get("Content-Type")?.includes("json")) return r;
+  try {
+    const data = await r.clone().json();
+    if (typeof data?.error !== "string") return r;
+    const error = plainError(data.error);
+    if (error === data.error) return r;
+    return new Response(JSON.stringify({ ...data, error }), {
+      status: r.status,
+      statusText: r.statusText,
+      headers: r.headers,
+    });
+  } catch {
+    return r;
+  }
 }
 
 // apiJSON returns the parsed body, or throws an Error carrying the server's message (or fallback).

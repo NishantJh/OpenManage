@@ -1,0 +1,31 @@
+// Simple mode shows plain sentences instead of the server's technical error text.
+// One place maps them; apiFetch applies it to every failed JSON answer.
+let simpleMode = false;
+export function setPlainErrors(on: boolean) {
+  simpleMode = on;
+}
+
+const unreachable = "OpenManage could not reach this device. Check it is on and try again.";
+const rules: [RegExp, string][] = [
+  [
+    /encryption key|SSH (operations|enrollment) (are|is) disabled/i,
+    "OpenManage is not fully set up to manage devices. Ask whoever runs OpenManage to check its setup.",
+  ],
+  [
+    /stored SSH credential/i,
+    "OpenManage cannot use the saved login for this device. Ask whoever runs OpenManage, or add the device again.",
+  ],
+  [
+    /UCI configuration export|current settings from the device/i,
+    "The device did not give its settings. Try again.",
+  ],
+  [/ssh|rpcd/i, unreachable],
+  [/\buci\b/i, "The device could not apply that. Nothing was changed. Try again."],
+];
+
+// plainError returns msg unchanged outside simple mode or when it has no technical words.
+export function plainError(msg: string): string {
+  if (!simpleMode || !msg) return msg;
+  for (const [re, plain] of rules) if (re.test(msg)) return plain;
+  return msg;
+}

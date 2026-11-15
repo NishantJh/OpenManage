@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { startPoll } from "../useApi";
 import { apiFetch } from "../api";
+import { plainError } from "../plainError";
 import { Callout } from "./ui";
 import type { Device } from "../types";
 
@@ -62,8 +63,8 @@ export default function ApPollStatus({
       {error && <Callout tone="warn">{error}</Callout>}
       {bad.map((s) => (
         <Callout key={s.device_id} tone="error">
-          <b>{name(s.device_id)}</b> could not be read: {s.error || "unknown problem"}. Its devices
-          are not updating.
+          <b>{name(s.device_id)}</b> could not be read: {plainError(s.error || "unknown problem")}.
+          Its devices are not updating.
         </Callout>
       ))}
       {good.length > 0 && (
