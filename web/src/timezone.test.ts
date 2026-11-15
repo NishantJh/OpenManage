@@ -20,6 +20,10 @@ describe("normalizeTimezone", () => {
     expect(normalizeTimezone("CET-1CEST,M3.5.0,M10.5.0")).toEqual({
       value: "CET-1CEST,M3.5.0,M10.5.0",
     });
+    expect(normalizeTimezone("CET-1CEST,M3.5.0,M10.5.0/3")).toEqual({
+      value: "CET-1CEST,M3.5.0,M10.5.0/3",
+    });
+    expect(normalizeTimezone("AEST-10AEDT,M10.1.0,M4.1.0/3").error).toBeUndefined();
     expect(normalizeTimezone("bad zone!").error).toBeTruthy();
   });
 });

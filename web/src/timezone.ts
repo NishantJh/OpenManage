@@ -50,14 +50,14 @@ export function zoneForValue(value: string) {
 export function normalizeTimezone(raw: string): { value: string; error?: string } {
   const input = raw.trim();
   if (!input) return { value: "", error: "Enter a time zone." };
-  if (input.includes("/")) {
-    const zone = byId.get(input.toLowerCase());
-    return zone
-      ? { value: zone.posix }
-      : {
-          value: input,
-          error: "Unknown city time zone. Pick a common zone or enter a POSIX TZ string.",
-        };
+  const zone = byId.get(input.toLowerCase());
+  if (zone) return { value: zone.posix };
+  // Area/City names are letters only; POSIX rules with "/" (M10.5.0/3) have digits.
+  if (/^[A-Za-z][A-Za-z_-]*(\/[A-Za-z][A-Za-z_-]*)+$/.test(input)) {
+    return {
+      value: input,
+      error: "Unknown city time zone. Pick a common zone or enter a POSIX TZ string.",
+    };
   }
   const offset = input.match(/^(?:UTC|GMT)?\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$/i);
   if (offset) {
