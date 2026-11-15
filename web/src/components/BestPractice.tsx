@@ -183,6 +183,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
           )}
         </span>
         <RefreshButton
+          readDevices
           onRefresh={() => {
             setResult("");
             setError("");

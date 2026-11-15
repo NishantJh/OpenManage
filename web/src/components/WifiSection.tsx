@@ -242,7 +242,7 @@ export default function WifiSection({
               </p>
             </div>
             <div className="tools">
-              <RefreshButton onRefresh={() => load()} disabled={loading} />
+              <RefreshButton readDevices onRefresh={() => load()} disabled={loading} />
               <Button
                 variant="primary"
                 onClick={() => {

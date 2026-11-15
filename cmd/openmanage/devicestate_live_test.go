@@ -29,6 +29,7 @@ func TestLiveReadsReachTheStore(t *testing.T) {
 		"takeFirmwareInventory":    "ingests via ingestInventoryFacts after its own transaction",
 		"captureSnapshotAs":        "ends in ingestConfigExportAs",
 		"captureFirmwareInventory": "calls takeFirmwareInventory",
+		"readDeviceNow":            "returns the text; refreshDeviceWith ingests it",
 	}
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()

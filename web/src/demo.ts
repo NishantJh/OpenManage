@@ -1274,7 +1274,14 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   if (p === "/api/audit") return [200, audit];
   if (p === "/api/users") return [200, users];
   if (p === "/api/wifi-clients") return [200, clients];
-  if (p === "/api/network-state") return [200, { generated_at: now(), devices, clients }];
+  if (p === "/api/network-state")
+    return [200, { generated_at: now(), state_version: 1, devices, clients }];
+  if (p === "/api/network-state/version") return [200, { state_version: 1 }];
+  if (
+    method === "POST" &&
+    (p === "/api/network-state/refresh" || /^\/api\/devices\/[^/]+\/refresh$/.test(p))
+  )
+    return [200, { state_version: 1, devices: [] }];
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
     const next: T.DiagVerdict = {
       code: "weak_signal",

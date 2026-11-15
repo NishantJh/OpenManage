@@ -2,6 +2,7 @@ import { Fragment, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
+import { readDevicesNow } from "../../stateRefresh";
 
 export type Tone =
   | "blue"
@@ -681,12 +682,16 @@ export function RefreshButton({
   icon,
   className = "",
   disabled = false,
+  readDevices,
 }: {
   onRefresh: () => unknown;
   label?: string;
   icon?: ReactNode;
   className?: string;
   disabled?: boolean;
+  // Read the devices now and store the answer before onRefresh re-reads the store.
+  // true = every enrolled device, a string = that device id.
+  readDevices?: boolean | string;
 }) {
   const [busy, setBusy] = useState(false);
   async function run() {
@@ -694,6 +699,8 @@ export function RefreshButton({
     setBusy(true);
     const started = Date.now();
     try {
+      if (readDevices)
+        await readDevicesNow(typeof readDevices === "string" ? readDevices : undefined);
       await onRefresh();
     } catch {
       /* the caller shows its own error */
