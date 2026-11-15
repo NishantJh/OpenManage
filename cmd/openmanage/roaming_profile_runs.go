@@ -154,6 +154,7 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string, withPackages
 				l.PkgReadErr = "The Wi-Fi package could not be read from this access point, so fast-roaming support cannot be confirmed."
 			}
 		} else {
+			a.ingestInventoryOutput(ctx, ingestSourceRefresh, id, inv.Output)
 			pkg, space, msg := roamingPackageFromInventory(inv.Output)
 			l.Pkg, l.Space, l.PkgReadErr = pkg, space, msg
 			at := time.Now().UTC()

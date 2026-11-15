@@ -27,7 +27,7 @@ func TestNetworkTopologyIsAdminOnly(t *testing.T) {
 }
 
 func TestVLANOperationsAreReadOnly(t *testing.T) {
-	for _, op := range []operation{vlanObservationOperation, networkExportOperation} {
+	for _, op := range []operation{vlanObservationOperation, settingsExportOperation} {
 		if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 {
 			t.Fatalf("%s: bad operation: %#v", op.Name, op)
 		}
@@ -37,8 +37,8 @@ func TestVLANOperationsAreReadOnly(t *testing.T) {
 			}
 		}
 	}
-	if networkExportOperation.Roles[0] != "admin" {
-		t.Fatalf("network export must stay admin-only: %v", networkExportOperation.Roles)
+	if settingsExportOperation.Roles[0] != "admin" {
+		t.Fatalf("configuration export must stay admin-only: %v", settingsExportOperation.Roles)
 	}
 }
 

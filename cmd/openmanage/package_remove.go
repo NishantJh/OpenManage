@@ -327,6 +327,7 @@ func (a *app) runPackageRemoval(id int64) {
 		fail("could not read the device's package inventory", nil)
 		return
 	}
+	a.ingestManifest(ctx, ingestSourceRefresh, deviceID, manifest)
 	checks := packageRemovePreflight(name, manifest)
 	if checksFailed(checks) {
 		fail("not removed: a package removal check failed", checks)
@@ -361,6 +362,7 @@ func (a *app) runPackageRemoval(id int64) {
 	m2, err := parseFirmwareInventory(after.Output)
 	present := false
 	if after.Status == "ok" && err == nil {
+		a.ingestManifest(ctx, ingestSourceApply, deviceID, m2)
 		for _, p := range m2.Packages {
 			if p.Name == name {
 				present = true

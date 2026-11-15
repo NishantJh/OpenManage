@@ -23,6 +23,9 @@ type wifiUpgradeHooks struct {
 	// BeginSwap records that the swap is about to start and returns false if the job
 	// was cancelled first. After it returns true the job can no longer be cancelled.
 	BeginSwap func() (context.Context, bool)
+	// Inventory receives every package inventory the job read from the device (before the swap,
+	// and after it with own set), so the store keeps it (docs/device-data.md S4).
+	Inventory func(m firmwareManifest, own bool)
 }
 
 type wifiUpgradeResult struct {
@@ -166,6 +169,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	if msg != "" {
 		return stopped(msg)
 	}
+	if h.Inventory != nil {
+		h.Inventory(pf.Manifest, false)
+	}
 	checks = append(checks, pf.Preview.Checks...)
 	res.OldPackage, res.OldVersion, res.NewPackage = pf.Variant.Current, pf.Variant.CurrentVersion, pf.Variant.Target
 	res.OverlayFreeKB, res.TmpFreeKB = pf.Preview.OverlayFreeKB, pf.Preview.TmpFreeKB
@@ -265,6 +271,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 
 	status := pollWifiSwap(ctx, open)
 	dec := decideWifiOutcome(ctx, open, status, pf)
+	if dec.manifest != nil && h.Inventory != nil {
+		h.Inventory(*dec.manifest, true)
+	}
 	if dec.action == wifiDecisionRollback {
 		step("the read-back disagreed; restoring the previous package")
 		checks = append(checks, dec.checks...)
@@ -313,7 +322,8 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 type wifiDecision struct {
 	action      string
 	checks      []upgradeCheck
-	independent bool // decided by OpenManage's own read-back, not by the script
+	independent bool              // decided by OpenManage's own read-back, not by the script
+	manifest    *firmwareManifest // what the read-back saw, nil when it read nothing
 }
 
 // decideWifiOutcome gathers OpenManage's own read-back after the script reports ok and
@@ -321,12 +331,17 @@ type wifiDecision struct {
 func decideWifiOutcome(ctx context.Context, open wifiOpener, status string, pf wifiPreflight) wifiDecision {
 	v := wifiVerification{Baseline: pf.Baseline}
 	var checks []upgradeCheck
+	var manifest *firmwareManifest
 	if status == "ok" {
 		if s, err := open(ctx); err == nil {
 			inv := s.run(firmwareInventoryOperation)
 			m2, perr := parseFirmwareInventory(inv.Output)
 			rb := s.run(wifiReadbackOperation)
 			s.Close()
+			if inv.Status == "ok" && perr == nil {
+				read := m2
+				manifest = &read
+			}
 			if inv.Status == "ok" && perr == nil && rb.Status == "ok" {
 				v.Checked = true
 				v.Wifi = parseWifiReadback(rb.Output)
@@ -347,7 +362,7 @@ func decideWifiOutcome(ctx context.Context, open wifiOpener, status string, pf w
 			}
 		}
 	}
-	d := wifiDecision{action: wifiUpgradeDecision(status, v), checks: checks}
+	d := wifiDecision{action: wifiUpgradeDecision(status, v), checks: checks, manifest: manifest}
 	d.independent = status == "ok" && d.action == wifiDecisionRollback
 	return d
 }

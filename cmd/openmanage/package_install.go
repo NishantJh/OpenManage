@@ -413,6 +413,7 @@ func (a *app) runPackageInstall(id int64) {
 		fail("could not read the device's packages and free space", nil)
 		return
 	}
+	a.ingestManifest(ctx, ingestSourceRefresh, deviceID, manifest)
 	checks := packagePreflight(info, int64(len(file)), manifest)
 	if checksFailed(checks) {
 		fail("not installed: a check failed", checks)
@@ -458,6 +459,7 @@ func (a *app) runPackageInstall(id int64) {
 	m2, perr := parseFirmwareInventory(after.Output)
 	found := false
 	if after.Status == "ok" && perr == nil {
+		a.ingestManifest(ctx, ingestSourceApply, deviceID, m2) // the device's own answer, kept even if the check below fails
 		for _, p := range m2.Packages {
 			if p.Name == info.Name && p.Version == info.Version {
 				found = true

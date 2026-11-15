@@ -104,6 +104,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, msg)
 		return
 	}
+	a.ingestManifest(ctx, ingestSourceManual, deviceID, pf.Manifest)
 	writeJSON(w, http.StatusOK, pf.Preview)
 }
 
@@ -307,6 +308,13 @@ func (a *app) runWifiPackageUpgradeJob(id int64) {
 	}
 	res := runWifiPackageUpgrade(stageCtx, open, wifiUpgradeHooks{
 		Step: func(s string) { a.setWifiUpgradeStep(ctx, id, s) },
+		Inventory: func(m firmwareManifest, own bool) {
+			src := ingestSourceRefresh
+			if own {
+				src = ingestSourceApply
+			}
+			a.ingestManifest(ctx, src, deviceID, m)
+		},
 		BeginSwap: func() (context.Context, bool) {
 			tag, err := a.db.Exec(ctx, `UPDATE wifi_package_upgrades SET swap_started_at=NOW()
 				WHERE id=$1 AND status='running' AND cancel_requested=FALSE AND swap_started_at IS NULL`, id)

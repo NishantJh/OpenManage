@@ -57,6 +57,7 @@ func (a *app) nrsyncdStatusHandler(w http.ResponseWriter, r *http.Request) {
 			neighbors = n
 		}
 	}
+	a.ingestNeighSync(ctx, ingestSourceManual, deviceID, running, neighbors)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"installed": running,
 		"neighbors": neighbors,

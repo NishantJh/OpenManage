@@ -501,7 +501,11 @@ func (a *app) readNrsyncdStatus(ctx context.Context, deviceID string) bool {
 	}
 	defer session.Close()
 	res := session.run(nrsyncdStatusOperation)
-	return res.Status == "ok" && strings.TrimSpace(res.Output) == "installed"
+	running := res.Status == "ok" && strings.TrimSpace(res.Output) == "installed"
+	if res.Status == "ok" {
+		a.ingestNeighSync(ctx, ingestSourceRefresh, deviceID, running, nil)
+	}
+	return running
 }
 
 // non-zero status is the HTTP status for the returned message.
