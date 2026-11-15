@@ -2,7 +2,7 @@
 
 Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
 
-Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Open questions](#7-open-questions-for-him)
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15)
 
 ## 1. The bug and why it is everywhere
 
@@ -157,7 +157,7 @@ One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
 | S0 quick fix | Backup also runs `uci export` and stores a snapshot (source backup); Wi-Fi Refresh stores what it reads; `readRoamingLiveAll` stores what it reads. | DB tests: backup of a device with a new SSID → Wi-Fi Networks GET lists it; refresh then plain GET lists it. M1, M2 fixed. |
 | S1 ingest core | `devicestate_ingest.go` `ingest()`, `source` + `read_at` columns, `device_changes` table + plain summaries from `diffUCI`; `captureSnapshot` wraps it; network-state cache invalidated and `state_version` bumped. | Unit tests for summaries (SSID add/remove, channel, password changed with no value shown); all existing snapshot tests pass; grep finds no `INSERT INTO config_snapshots` outside ingest. |
 | S2 facts + observations | `device_facts` (model, release, board, MACs, radios, ports, packages) from status poll + firmware inventory; `device_observations` persisted from client poll. | Restart keeps IPAM addresses; device list and Firmware page show the same model/release; M5, M7 fixed. |
-| S3 outside-change check | Status poll adds `/etc/config` stamp read; changed → export + ingest (source outside_change); attention card "Changed outside OpenManage". | Lab test: `uci set` + commit on the device by hand → within one poll the change is listed and the Wi-Fi page shows it. No extra SSH session (same poll session). M9 fixed. |
+| S3 outside-change check | Status poll adds `/etc/config` stamp read; changed → export + ingest (source outside_change); attention card "Changed outside OpenManage" for every change. On by default. | Lab test: `uci set` + commit on the device by hand → within one poll the change is listed and the Wi-Fi page shows it. No extra SSH session (same poll session). M9 fixed. |
 | S4 live reads feed the store | Every live read in 2.2 (settings editor, topology, VLAN plan/path, Wi-Fi secret, mesh probe, nrsyncd, writes with no read-back) ingests. | Grep test: every `session.run(settingsExportOperation|configExportOperation|wirelessExportOperation|networkExportOperation)` result reaches `ingest` (allow-list: batch preview check, triage). M3, M4, M6 fixed. |
 | S5 one reader | `devicestate.go` accessors with digest-keyed parse cache; move the 15 readers in 2.3 off private queries. | Grep finds `FROM config_snapshots` only in `devicestate*.go` and config history handlers; feature tests unchanged. |
 | S6 refresh API | `POST /api/devices/{id}/refresh`, `POST /api/network-state/refresh`, `GET /api/network-state/version`. Every RefreshButton calls these. | API tests; every `<RefreshButton>` (11 today) uses the shared refresh; api.md updated. |
@@ -167,8 +167,8 @@ One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
 
 Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
 
-## 7. Open questions for him
+## 7. Decisions (his answers, 2026-11-15)
 
-1. S3 outside-change check: on by default for every device (read-only, a few bytes per poll)? Recommend yes.
-2. Outside changes: attention card for every one, or only for Wi-Fi, network and DHCP changes? Recommend those three; others only in the change list.
-3. Keep full scheduled snapshots as an option once S3 exists? Recommend hide it (S3 covers it).
+1. S3 outside-change check: on by default for every device.
+2. Every outside change gets an attention card (not only Wi-Fi, network, DHCP). One card per device per poll batch, listing all changes.
+3. Scheduled snapshots stay as a setting; they keep running alongside S3.
