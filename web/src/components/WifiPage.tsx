@@ -42,7 +42,7 @@ function Section({ title, desc, children }: { title: string; desc: string; child
 // One page for the Wi-Fi work, split by job. The long single scroll mixed roaming,
 // channels, Home Assistant, fleet settings and RADIUS; each tab now owns one job.
 // Guest Wi-Fi has its own sidebar page.
-export default function WifiPage({ devices, role, onChanged }: { devices: Device[]; role: Role; onChanged: () => void }) {
+export default function WifiPage({ devices, role, onChanged, simple = false }: { devices: Device[]; role: Role; onChanged: () => void; simple?: boolean }) {
   const [tab, setTab] = useState<Tab>(tabFromURL);
   const [report, setReport] = useState<RoamingReport | null>(null), [reportError, setReportError] = useState(""), [reportLoading, setReportLoading] = useState(true);
   const isAdmin = role === "admin", canWrite = isAdmin || role === "operator";
@@ -98,7 +98,7 @@ export default function WifiPage({ devices, role, onChanged }: { devices: Device
         <LearnedRoaming />
       </Section>}
       <Section title="Roaming advisor" desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests.">
-        <WifiAdvisor role={role}/>
+        <WifiAdvisor role={role} simple={simple}/>
       </Section>
     </>}
 

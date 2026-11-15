@@ -209,3 +209,4 @@ export type OptimizeItem={id:number;kind:"roaming"|"channel"|"power";title:strin
 export type OptimizeSkip={device_name:string;item:string;reason:string};
 export type OptimizeRun={id:number;status:"previewing"|"previewed"|"applying"|"applied"|"partially_applied"|"failed"|"undoing"|"undone"|"expired";detail?:string;expires_at:string;started_at?:string;items:OptimizeItem[];skipped:OptimizeSkip[];notes:string[]};
 export type DayScore={day:string;client_hours:number;bad_hours_pct:number;ping_pong_per_100:number;drops_per_100:number;score:number;enough:boolean};
+export type PackageRemovalJob={id:number;device_id:string;name:string;status:"running"|"done"|"failed";step:string;detail:string;checks:FirmwareUpgradeCheck[];created_at:string;finished_at:string|null};

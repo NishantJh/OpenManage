@@ -4,13 +4,14 @@ import { AlertTriangle, Info, RefreshCw, Wrench, Ruler } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AdvisorTypeStat, AdvisorReport, AdvisorSuggestion, Role } from "../types";
 import OptimizePanel from "./optimize/OptimizePanel";
+import RadioPlanPreview from "./RadioPlanPreview";
 
 const when=(s:string)=>shortTime(s);
 
 // Read-only roaming advisor: suggestions with their evidence, computed on the server from
 // hourly signal summaries, roaming history and the live radio settings. Applying them goes
 // through the server optimize run, which changes one access point at a time and can undo.
-export default function WifiAdvisor({role}:{role:Role}){
+export default function WifiAdvisor({role,simple=false}:{role:Role;simple?:boolean}){
  const [report,setReport]=useState<AdvisorReport|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[updated,setUpdated]=useState("");
  async function load(){
   setLoading(true);setError("");
@@ -25,7 +26,7 @@ export default function WifiAdvisor({role}:{role:Role}){
   {report?.notes.map(n=><Callout tone="info" key={n} icon={<Info size={14}/>}>{n}</Callout>)}
   {report&&report.suggestions.length===0&&report.notes.length===0&&!loading&&<Callout tone="info" icon={<Info size={14}/>}>No problems found in the recent signal history.</Callout>}
   {role!=="admin"&&report?.suggestions.some(s=>s.kind==="setting")&&<Callout tone="info" icon={<Info size={14}/>}>An administrator can apply these settings; this view is read-only.</Callout>}
-  <OptimizePanel role={role}/>
+  <div id="optimize-panel" tabIndex={-1}><OptimizePanel role={role}/></div>
   {report&&report.types.length>0&&<details className="roaming-details"><summary>Roaming by device type</summary>
    <small>Type is guessed from each device's name, so renaming a device fixes a wrong guess. "Clinging" means connected to a weak access point while a much stronger one was in range.</small>
    <DataTable<AdvisorTypeStat> rowKey={t=>t.type} rows={report.types} columns={[
@@ -37,6 +38,7 @@ export default function WifiAdvisor({role}:{role:Role}){
    ]}/>
   </details>}
   {report?.suggestions.map((s,i)=><Suggestion key={s.code+i+s.title} s={s}/>)}
+  {role==="admin"&&!simple&&<RadioPlanPreview onOpenOptimize={()=>{const el=document.getElementById("optimize-panel");el?.scrollIntoView({behavior:"smooth",block:"start"});el?.focus({preventScroll:true})}}/>}
  </div>;
 }
 
