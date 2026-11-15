@@ -219,9 +219,14 @@ export default function NetworkTopologyGraph({
   const parentOf = (it: (typeof items)[number]) => {
     const d = it.device;
     const l = d ? linkOf.get(d.device_id) : undefined;
-    if (d && l?.behind_device_id && byId.has(l.behind_device_id)) return l.behind_device_id;
-    if (d?.uplink_kind === "switch" && d.uplink_name.trim())
+    // What the user wired wins over what the forwarding tables suggest.
+    if (d?.uplink_kind === "router") return router?.device_id ?? "internet";
+    if (d?.uplink_kind === "switch" && d.uplink_name.trim()) {
+      const managed = l?.behind_device_id;
+      if (managed && byId.has(managed)) return managed;
       return "sw-" + d.uplink_name.trim().toLowerCase();
+    }
+    if (d && l?.behind_device_id && byId.has(l.behind_device_id)) return l.behind_device_id;
     return router?.device_id ?? "internet";
   };
   const edges = router

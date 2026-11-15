@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import { PackageMinus } from "lucide-react";
 import { apiJSON } from "../api";
 import type { PackageRemovalJob, Role } from "../types";
@@ -71,8 +72,7 @@ export default function PackageRemovalCard({
   }, [load]);
   useEffect(() => {
     if (!running) return;
-    const t = window.setInterval(() => void load(), 2000);
-    return () => window.clearInterval(t);
+    return startPoll(() => void load(), 2000);
   }, [running, load]);
 
   const runningName = jobs.find((j) => j.status === "running")?.name;
@@ -203,7 +203,7 @@ function RemoveDialog({
   useEffect(() => {
     if (jobId === undefined || jobStatus !== "running") return;
     let live = true;
-    const t = window.setInterval(() => {
+    const stop = startPoll(() => {
       apiJSON<PackageRemovalJob[]>(
         "/api/devices/" + deviceId + "/package-removals",
         "GET",
@@ -223,7 +223,7 @@ function RemoveDialog({
     }, 2000);
     return () => {
       live = false;
-      window.clearInterval(t);
+      stop();
     };
   }, [jobId, jobStatus, deviceId]);
 

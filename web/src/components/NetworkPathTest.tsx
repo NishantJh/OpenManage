@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { startPoll } from "../useApi";
 import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkPathTest as PathTest, Role } from "../types";
@@ -49,7 +50,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [ack, setAck] = useState(false);
-  const poll = useRef<number | null>(null);
+  const poll = useRef<(() => void) | null>(null);
 
   async function load() {
     if (!isAdmin) return;
@@ -74,7 +75,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
   }, [isAdmin]);
   useEffect(
     () => () => {
-      if (poll.current) window.clearInterval(poll.current);
+      if (poll.current) poll.current?.();
     },
     [],
   );
@@ -124,7 +125,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       );
       setPreview(started);
       setRunning(true);
-      poll.current = window.setInterval(() => {
+      poll.current = startPoll(() => {
         void check(started.id);
       }, 2000);
       setNotice(
@@ -152,7 +153,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
       if (row.status === "passed" || row.status === "failed" || row.status === "blocked") {
         setRunning(false);
         if (poll.current) {
-          window.clearInterval(poll.current);
+          poll.current?.();
           poll.current = null;
         }
         setNotice(
