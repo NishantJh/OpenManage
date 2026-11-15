@@ -4,6 +4,7 @@ import SupportLinks from "../components/SupportLinks";
 import type { Device, AuditEvent, MonitoringCheck, MonitoringSettings, Role } from "../types";
 import { advancedPages, sectionOf, usePage, useDeviceRoute } from "../nav";
 import type { PageKey } from "../nav";
+import type { useAttention } from "../components/attention/useAttention";
 import { sectionIcons, sectionTones } from "../components/Sidebar";
 import SectionTabs from "../components/SectionTabs";
 import DevicePage from "../components/DevicePage";
@@ -103,6 +104,7 @@ export default function PageRouter({
   onEnroll,
   onHealthCheck,
   onRemove,
+  attention,
   onReviewChanges,
   onSetWifiAbsent,
   healthBusy,
@@ -137,6 +139,7 @@ export default function PageRouter({
   onEnroll: (d: Device) => void;
   onHealthCheck: (d: Device) => void;
   onRemove: (d: Device) => void;
+  attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
   healthBusy: boolean;
@@ -324,6 +327,7 @@ export default function PageRouter({
           loading={loading}
           loadError={error}
           onAdd={onAdd}
+          attention={attention}
           onReviewChanges={onReviewChanges}
         />
       )}
