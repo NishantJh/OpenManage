@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -32,5 +34,35 @@ func TestOneSSIDValidator(t *testing.T) {
 func TestPlural(t *testing.T) {
 	if plural(1, "hour", "hours") != "1 hour" || plural(3, "hour", "hours") != "3 hours" {
 		t.Fatal("plural wrong")
+	}
+}
+
+func TestDecodeJSONBodyAllowEmpty(t *testing.T) {
+	decode := func(body string, opts ...bodyOption) error {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		var dst struct{ A int }
+		return decodeJSONBody(httptest.NewRecorder(), r, 100, &dst, opts...)
+	}
+	if decode("") == nil {
+		t.Error("empty body should fail by default")
+	}
+	if err := decode("", allowEmpty); err != nil {
+		t.Errorf("empty body with allowEmpty: %v", err)
+	}
+	if decode(`{"A":1}{}`, allowEmpty) == nil || decode(`{"B":1}`, allowEmpty) == nil {
+		t.Error("trailing data and unknown fields must still fail")
+	}
+}
+
+func TestPathDeviceID(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", "nope")
+	w := httptest.NewRecorder()
+	if _, ok := pathDeviceID(w, r); ok || w.Code != http.StatusBadRequest {
+		t.Fatalf("bad id: ok=%v code=%d", ok, w.Code)
+	}
+	r.SetPathValue("id", "123e4567-e89b-12d3-a456-426614174000")
+	if id, ok := pathDeviceID(httptest.NewRecorder(), r); !ok || id == "" {
+		t.Fatal("good id refused")
 	}
 }
