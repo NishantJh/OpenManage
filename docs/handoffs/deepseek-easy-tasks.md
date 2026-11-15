@@ -6,7 +6,7 @@ Written 2026-11-15 against `main` at `15ae382`. Every task is small, mechanical 
 
 ## Global rules (break one = stop and report, do not guess)
 
-1. **One task, one branch, one PR.** Branch name by function: `test/guest-bot-helpers`, `fix/nrsyncd-unused-cache`. NEVER put "claude", "deepseek", "ai" or "agent" in a branch name.
+1. **One task, one branch, one PR.** Branch name: prefix `ext/` then the function, e.g. `ext/test-guest-bot-helpers`, `ext/nrsyncd-unused-cache`. NEVER put "claude", "deepseek", "ai" or "agent" in a branch name.
 2. **Before starting:** list open PRs (`gh pr list`) and recent merged ones. If any touches the same file or topic, stop. If the task is under `web/`, also stop when ANY open PR touches `web/` (a Prettier/ESLint PR, W1, rewrites every web file and will conflict).
 3. **Branch from latest `main`.** Never commit to `main`. Never force-push. Never rewrite someone else's branch.
 4. **Never delete code** unless the task lists it by name. Never rename, move or reformat code you were not told to touch. No drive-by fixes. If you spot a bug, write it in the PR body and leave it.
@@ -22,7 +22,7 @@ Written 2026-11-15 against `main` at `15ae382`. Every task is small, mechanical 
    - For `web/` tasks also: `cd web && npm ci && npx tsc -b && npm run build`, then from the repo root `scripts/ui-control-gate.sh` (must pass without `--update`).
    - Run only the failing test while fixing (`go test ./cmd/openmanage -run TestName`), then the full suite once.
 8. **CI must be green on the exact final head** (`validate`, `static-analysis`, `go-vulnerability-scan`, `frontend-dependency-audit`; ignore only the CodeQL "not enabled" failure). On a red or cancelled check: read the job log, fix the cause. Never blind re-run. A cancelled check is usually a sibling job that really failed.
-9. **Do not merge.** Mark the PR ready, report the link, stop. The owner reviews.
+9. **Never merge, never mark ready.** Open every PR as a DRAFT with title prefix `[ext]` (e.g. `[ext] Tests: guest bot timing helpers`). Report the link and stop. Claude reviews each PR against this file (see "Review before merge"); only then is it marked ready and merged under the normal merge rule.
 10. **plan.md:** a task's own text says whether to edit it. If yes, change ONE line only, at the end of the "Code cleanup" bullet. Otherwise do not touch it.
 11. **PR body** starts with these two lines exactly:
     `<!-- claude-projects-attribution: {"github_login":"NishantJh"} -->`
@@ -30,6 +30,16 @@ Written 2026-11-15 against `main` at `15ae382`. Every task is small, mechanical 
     Then: task id, files changed, check output tails, anything odd found, "no behaviour change".
 12. **Style for tests:** Go table-driven tests, package `main`, standard `testing` only, no new dependencies, file name `<topic>_test.go` (new file, do not append to existing test files). One `t.Run` per case. Read the function first; copy its real behaviour, do not invent.
 13. **Report format (caveman, terse):** list per task: `Tn: PR link, checks green/red, notes`.
+
+## Review before merge (Claude does this, not the external agent)
+
+For each `[ext]` PR, check against this file before it leaves draft:
+1. Branch starts `ext/`, title starts `[ext]`, PR was a draft, attribution lines present.
+2. `git diff --stat`: only the files the task names. Test tasks (T1-T5): only new `*_test.go` files, zero non-test lines changed. T6: only `wifi_clients.go` and `main.go` plus one plan.md line. T7: one line in `Dashboard.tsx`.
+3. Diff contains no deletions beyond what the task lists, no reformatting, no change in a forbidden file (rule 5).
+4. Tests assert real current behaviour (not weakened, no skipped tests, no `t.Skip`, no commented-out cases); run them locally.
+5. All CI checks green on the final head; check output tails in the PR body are real.
+6. Mark ready and merge only if all of the above pass and no conflicts; otherwise comment what to fix.
 
 ## T1. Tests: guest bot timing helpers
 
