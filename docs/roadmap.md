@@ -78,7 +78,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **10. RADIUS.** MAC authentication; push AP RADIUS settings via the Section 3 workflow; dynamic VLAN per user (after pillar 8). Parked until pillar 8.
 
-**11. Guided care.** S1a advisor source and S1b Home card are built; next S8c first-run default, S8d outcome wording, G2 optimize, G3 trials, G5 coverage, G6 guest wizard, G7 client verdict. Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
+**11. Guided care.** S1a advisor source and S1b Home card are built; S8c, S8d, G2 optimize and G5 coverage merged 2026-11-14 (#509, #510, #513, #519, #512); next G3 trials, G6 guest wizard, G7 client verdict. Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
 
 **12. Unified network state.** N3 usage (interfaces with their clients join the snapshot); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
 
