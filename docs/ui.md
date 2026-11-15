@@ -276,8 +276,8 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Checks** | KPI uptime %, history as bar strip per device, table with plain results. Interval moves to Settings. |
 | **Addresses** | KPIs per subnet (used/free bar), conflicts as Callouts with a button, plan and reservations as tables; empty states with actions. |
 | **Device** | Header card (icon, name, status + role pills, model · IP · release · uptime; Back up now, Run check, ⋯ with Remove). Tabs Overview · Settings · Backups · Firmware. Overview: CPU, Memory, Clients, Signal KPIs; Connected clients; Details; Checks 24h strip; drift Review card when changed. |
-| **Firmware updates** | Tabs **Firmware updates · Rollouts · Software · Extra packages**. Firmware updates: stepper card, plan card with mini stats, Package details Disclosure, warn Callout, Back / Next, device list with Latest / In plan / Waiting pills. Rollouts: plans/dashboard. Software: installed software and desired package set. Extra packages: third-party sources and installs. |
-| **Wi-Fi** | Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type). Channels: auto channel card with a per-radio table. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
+| **Firmware updates** | Tabs **Firmware updates · Rollouts · Software · Extra packages**. Firmware updates: stepper card, plan card with mini stats, Package details Disclosure, warn Callout, Back / Next, device list with Latest / In plan / Waiting pills. Rollouts: plans/dashboard. Software: installed software, desired package set and "Software you installed" with Remove (section 10A). Extra packages: third-party sources and installs. |
+| **Wi-Fi** | Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type); advisor with "Exact radio changes" (admin, advanced; section 10B). Channels: auto channel card with a per-radio table. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
 | **Guest Wi-Fi** | Sidebar page at `/guest-wifi`: QR for an existing guest network, guest-pass preview, send to a chat; one-line link to Settings > Notifications for destinations. E4's create-guest-network card lands here. |
 | **Map** | Canvas stays; tools in card header (Edit map, legend pills); "Who is where" ListRow card. |
 | **Usage (B1c)** | Range tabs, area chart, per-device table with bars, top clients. |
@@ -312,6 +312,53 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 - Tokens only; add a token here first if one is missing. No new dependencies except the font (U2). No chart library.
 - One primary button per view; buttons name the action. Say "device", never "router" in generic text.
 - Every card gets an icon; every empty state gets a next step.
+
+### 10. W10 screens: package removal and radio plan (placement decided 2026-11-15)
+
+Design for review slice W10 ([code review](reviews/code-review-2026-11-15.md), decision D3). Both routes are built; only the screens are missing. One Sonnet PR builds both with kit components only. Rules: section 8 placement rule, D4 (one way to change Wi-Fi in simple mode), plain words, one primary button per view.
+
+#### A. Remove a package you installed (`/api/devices/{id}/package-removals`)
+
+**Where:** Firmware updates > **Software** tab (`/firmware/software`, `DeviceFirmware view="advanced"`), for the device in the picker. New card directly under the facts grid, above the package lists. Not on the device page Firmware tab and not in simple mode: Software is already an advanced page (`advancedPages` in `nav.ts`), and removal is an expert, no-undo action. When the device page gets its own Software tab (section 8), the card moves there unchanged.
+
+**Card** (icon `PackageMinus`, orange, like the other firmware cards):
+- Title "Software you installed". Subtitle "Packages added after the firmware. You can remove them one at a time. Packages that came with the firmware are never offered."
+- One `ListRow` per name in `user_installed` from the inventory (not the stock diff, which may list dependencies): name, version in `code`, secondary small button **Remove** (admins only).
+- Empty: "Nothing to remove. Everything on this device came with the firmware."
+- Operators: rows without buttons, plus one muted line "An administrator can remove packages."
+- While a removal runs on this device, every Remove button is disabled and the running row shows `StatusPill` "Removing…".
+- `Disclosure` "Recent removals" under the rows, only when `GET` returns any: `DataTable` Package · Result (`StatusPill`: Removed green, Failed red, Running blue) · When (relative time) · Detail.
+
+**Remove dialog** (`Modal`, one guided card, title "Remove {package} from {device}?"):
+1. Warning `Callout` (tone warn): "This removes **{package}** from **{device}** now. Its removal script runs as root on the device. There is no undo: to get it back, install it again from Extra packages. Settings it added may stay on the device."
+2. Info line (muted): "If another package still needs it, nothing is removed and we tell you which one."
+3. `Field` "Type the package name to confirm" + `TextInput` (exact, case-sensitive) -> `confirm_package_name`.
+4. `Field` "Type the device name to confirm" + `TextInput` -> `confirm_name`.
+5. `Checkbox` "I understand its removal script runs as root on {device}." -> `acknowledge_scripts`.
+6. Buttons: Cancel (ghost) · **Remove package** (danger primary), disabled until both names match exactly and the box is ticked.
+- On press: `askAdminPassword("Removing {package} runs its removal script as root on {device}.")`, then `POST` with `package_name` (the row), the typed names, `apply_now: true`, `acknowledge_scripts`, `admin_password`.
+- After start the same modal shows a `Stepper`: Checking the device -> Removing -> Checking the result (map `step`: empty/other = 1, `removing …` = 2, `verifying the result` = 3). Poll `GET` every 2 s while `status` is `running`. Closing the modal does not stop the job; the card keeps polling.
+- Done: success `Callout` "{package} is gone from {device}." Reload the inventory so the row disappears. Button **Close**.
+- Failed: error `Callout` with `detail`, then each failed check as "{name}: {detail}" in plain words. Button **Close**.
+- Server refusals (409/400, e.g. protected package, busy device, wrong password) show as an error `Callout` inside the dialog; typed fields stay filled.
+
+#### B. Exact radio changes (`GET /api/wifi/advisor/radio-plan`)
+
+**Where:** Wi-Fi > **Roaming** tab, inside the "Roaming advisor" section, below the suggestion list. Admins only (route is admin-only) and hidden in simple mode (D4: simple mode keeps "Make my Wi-Fi better" and Auto channel only). It is a **read-only preview**: no apply button of its own. Applying stays in "Make my Wi-Fi better", which already includes this plan with backup and undo, so there is still one way to change radios.
+
+**Layout:** `Disclosure` titled "Exact radio changes", summary "Which channels and power levels Make my Wi-Fi better would change. Nothing changes here."
+- Loads on first open, not with the page. `RefreshButton` in the header. Muted line "Built from the last saved settings, {relative generated_at}."
+- One block per batch: device name + role pill (Access point / Router), then `DataTable` Setting (`label`) · Now (`old_value`) · Suggested (`new_value`). Phone: rows become cards (kit default).
+- `skipped`: info `Callout` "Not changed" with one line each: "{device_name}: {item}. {reason}".
+- `physical`: `Callout` "Needs a hand, not a setting" with each title (e.g. move or add an access point).
+- `notes`: muted lines at the bottom.
+- Empty (no batches, nothing skipped): `EmptyState` "No channel or power changes needed." Next step: "Check again after a few days of use."
+- Error: error `Callout` "Could not build the radio plan. Try again." with retry.
+- Footer: one line "To make these changes with a backup and undo, use Make my Wi-Fi better." + secondary button **Open Make my Wi-Fi better** that scrolls to and focuses the `OptimizePanel` card.
+
+#### Done when
+
+Both routes have a caller in `web/src` (route/caller test from A1 passes); demo mode has mocks for `GET`/`POST package-removals` (radio plan mock exists); the click audit reaches both screens; screenshots 1440 and 390, light and dark; `ui-control-gate.sh` passes; element checklist in the PR.
 
 ### Build history
 
