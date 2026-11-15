@@ -316,7 +316,6 @@ func TestOtherDHCPHostsFresh(t *testing.T) {
 	}
 }
 
-
 func TestAutomaticIPAMRequiresCompleteClientObservations(t *testing.T) {
 	short := []ipamObsInput{{Obs: ipamObservation{
 		Leases: make([]ipamLease, ipamObsMax-1),
