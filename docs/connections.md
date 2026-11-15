@@ -15,7 +15,7 @@ Line numbers are for main at b7196c9.
 | R3 | **UI prefers the guess over the user.** The graph uses the FDB `behind_device_id` first and the user's switch wiring second. | `NetworkTopologyGraph.tsx:129-135` |
 | R4 | **Switches have no uplink.** `network_switches` has no parent or port, so "switch B is on switch A port 4" cannot be stored. Every switch is drawn straight under the router, edge labelled "LAN". | `network_switches.go:20-28`, graph `parentOf` `:129-135` |
 | R5 | **Switch picked by free text.** The wiring card has a text box; the graph matches it by lower-cased name and makes a phantom switch on any typo. | `DeviceWiringCard.tsx:55`, graph `:72-87` |
-| R6 | **Wired clients behind a switch land on the router.** The router learns a PC behind a switch on its LAN port, so it is drawn as a router client. Nothing says "behind switch .2". | `usage_ports.go:174-216`, graph `:49-65` |
+| R6 | **Wired clients behind a switch land on the router.** The router learns a PC behind a switch on its LAN port, so it is drawn as a router client. Nothing says "behind that switch". | `usage_ports.go:174-216`, graph `:49-65` |
 | R7 | **Six private uplink rules.** Each feature infers "which port faces the router" its own way; only Usage reads the user's `local_port`. Fixing one leaves five. | topology `vlan_discovery.go:518`, VLAN plan `vlan_plan.go:431-440`, path test `vlan_path.go:241-242`, AP apply `vlan_ap_apply.go:102`, Usage `usage_ports.go:174`, mesh check `best_practice_mesh.go:60-106` |
 | R8 | **Nothing is stored.** Topology is read live over SSH on every page load; wired-port clients live in memory only. No history, no "it moved", no confidence. | `vlan_discovery.go:762-763`, `main.go:52` (`portClients`) |
 
