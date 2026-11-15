@@ -30,6 +30,7 @@ import {
   WidgetBoundary,
   timeAgo,
 } from "./ui";
+import ClaimCheckCard from "./ClaimCheckCard";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
@@ -310,6 +311,10 @@ export default function Home({
             />
           )}
         </Card>
+
+        <WidgetBoundary name="A question">
+          <ClaimCheckCard role={role} />
+        </WidgetBoundary>
 
         <WidgetBoundary name="Needs you">
           <AttentionCard
