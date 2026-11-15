@@ -2,7 +2,7 @@
 
 Design review, 2026-11-15. Status: proposed, not built. Build slices in [section 5](#5-slices).
 
-Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what)
+Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
 ## 1. Why topology is wrong
 
@@ -112,6 +112,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C1 store | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
 | C2 resolver | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
 | C3 feed + API | Polls write evidence; adds the new reads from section 7 (own bridge MAC, default-route port, wireless backhaul BSSID) to the existing topology read; resolver runs after polls; `/api/network/links`; `links` in network-state. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
+| C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
 | C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
@@ -120,7 +121,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP. | – |
 
-Test on device: after C3, compare `/api/network/links` with the real wiring before C4 ships.
+Test on device: after C3 and C3p, compare `/api/network/links` with the real wiring before C4 ships.
 
 ## 6. Discover first, then ask
 
@@ -173,3 +174,38 @@ Only what no read can know, each on the page where the question comes up:
 | Port notes ("Living room TV") | Existing port note on the device page (display only) |
 
 Rule: everything the user adds is stored once as a "You set this" link (section 2) and read by every page; the old Wiring card becomes a view of that link, not a second copy.
+
+## 8. Active port probe
+
+Slice C3p. Passive FDB reads only show what the network happened to say lately; an entry can be old (aging 300 s) or missing. The probe makes the evidence fresh and direct. Works on any network with 2+ enrolled devices.
+
+**Why not broadcast pings.** A broadcast is flooded out of every port, so "who received it" says nothing. The useful direction is the reverse: one sender, then ask everyone else which port learned the sender.
+
+### Steps (read-only except one frame)
+
+1. **Send.** For each enrolled device A (one at a time, ~1 s apart), send one unsolicited ARP from A's own bridge, e.g. `arping -U -c 1 -I br-lan <A bridge IP>`. Source MAC = A's bridge MAC (read from `/sys/class/net/br-lan/address`, section 7). If `arping` is missing, fall back to `ping -c 1 -W 1 -b <LAN broadcast>` (same source MAC). If neither exists: mark A "not probed", fall back to passive reads. No package is installed, nothing is changed in config.
+2. **Wait** ~2 s so every bridge learns A.
+3. **Read.** For every other enrolled device B, read its FDB (existing read) and find A's MAC. The port B learned it on is "A is behind B's port P".
+4. **Resolve.** Store as evidence, `source = probe`. Combine across all pairs: A seen on B's uplink port = A is above or beside B; on a non-uplink port = A is below B. This is the same rule 3 as section 2, with direct, fresh data. B's port kind `wifi` = wireless backhaul. Two or more devices on one B port = shared segment, switch there (rule 5).
+5. **Confidence.** A probe pair where both ends agree is **Seen** after one probe (passive needs 2+ polls). One side only stays Best guess. A probe never writes `confirmed` and never overwrites one; contradiction becomes `conflict` and an ask card.
+
+### What it cannot do
+
+- **Switches OpenManage cannot query** (web-only, unmanaged) have no FDB to read, so which switch port a device is on still comes from the user (section 7). The probe still shows that a switch exists (several devices on one port) and which side of it each device is on.
+- A device that cannot send (no `arping`, no `ping -b`) is still seen by others' FDB, only not freshly.
+- Devices not enrolled are not probed; their MACs are found passively.
+
+### Compatibility (check before build)
+
+- **OpenWrt 23.05, 24.10 and 25.12 (apk).** `arping` and `ping` are busybox applets in the stock image on all three; the package manager change (opkg to apk) does not touch them. Detect with `command -v`, never assume. `ip` and `bridge fdb` are the same on all three; `brctl showmacs` is the fallback the code already uses. Verify on one device per release before C3p ships.
+- **DSA (bridge ports are real netdevs, e.g. `lan1`).** `bridge fdb show br br-lan` gives the exact port. Best case.
+- **swconfig (older targets).** The software bridge sees one `eth0.x` port for the whole switch chip, so the FDB cannot name a physical port. The probe only proves "behind this device's LAN switch": mark Best guess, ask for the port, and skip claiming a port number. Wi-Fi ports (`phy0-ap0` etc.) are separate netdevs and stay exact on both.
+- Devices with several bridges or VLANs: probe on the main LAN bridge only (the one holding the default route); other bridges are not probed in this slice.
+
+### Safety
+
+- No client is disconnected; one small frame per device per run, nothing else on the wire.
+- Only runs when the user clicks "Check connections" or on a topology refresh, at most once per 5 min, never during a firmware flash, VLAN apply or other busy claim (existing device busy check).
+- Needs no new permission beyond the read each poll already has; logged as one audit line per run.
+- Probe results are evidence, retained 7 days with the rest.
+

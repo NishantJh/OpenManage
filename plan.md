@@ -47,7 +47,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): bot-created guest networks (needs a guest zone, so router-only until VLANs).
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): live connection view.
 - **Central settings** ([settings](docs/settings.md), [reviews](docs/reviews.md)): rework of the settings editor, safety fixes from its review, raw UCI writes, Software page.
-- **Connections** ([connections](docs/connections.md)): one store for what is plugged into what, auto-discovered first, then ask cards and fix-in-place on topology; fixes wrong topology. Slices C0-C9. C0 done: APs no longer shown behind sibling APs; wiring wins.
+- **Connections** ([connections](docs/connections.md)): one store for what is plugged into what, auto-discovered first, then ask cards and fix-in-place on topology; fixes wrong topology. Slices C0-C9. C0 done: APs no longer shown behind sibling APs; wiring wins. Planned C3p: active port probe (device sends one frame, others' FDB say which port saw it; docs/connections.md section 8).
 - **VLANs** ([vlans](docs/vlans.md)): pick-and-choose firewall editor, access ports, moving an existing SSID, swconfig devices, mDNS reflector, AP-local guest zone, mesh.
 - **Mobile UI** ([ui](docs/ui.md#mobile)): phone-first navigation and optional installable app.
 - **RADIUS** ([radius](docs/radius.md)): MAC authentication, pushing AP settings, dynamic VLAN per user.
