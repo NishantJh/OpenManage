@@ -1,6 +1,6 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
-type Json = Record<string, unknown> | unknown[];
+import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const mk = (
@@ -9,10 +9,10 @@ const mk = (
   address: string,
   model: string,
   firmware: string,
-  status: string,
-  role: string,
-  extra: Json = {},
-) => ({
+  status: T.Device["status"],
+  role: T.Device["role"],
+  extra: Partial<T.Device> = {},
+): T.Device => ({
   id,
   name,
   address,
@@ -25,9 +25,10 @@ const mk = (
   role,
   dhcp_host: role === "router",
   has_key: true,
+  wifi_absent: false,
   ...extra,
 });
-let devices: any[] = [
+let devices: T.Device[] = [
   mk(
     "d1",
     "Main router",
@@ -67,7 +68,7 @@ let devices: any[] = [
     { last_seen_at: ago(190) },
   ),
 ];
-const users = [
+const users: T.UserRecord[] = [
   {
     id: "u1",
     username: "demo",
@@ -77,7 +78,7 @@ const users = [
     disabled_at: null,
   },
 ];
-const settings = {
+const settings: T.MonitoringSettings = {
   enabled: true,
   interval_seconds: 60,
   snapshots_enabled: true,
@@ -94,12 +95,12 @@ const settings = {
   digest_hour: 9,
   server_time: "Mon 9 Nov 09:00 UTC",
 };
-const history = () =>
+const history = (): T.MonitoringCheck[] =>
   devices.map((d, i) => ({
     id: i + 1,
     device_id: d.id,
     device_name: d.name,
-    status: d.status,
+    status: d.status === "unknown" ? "error" : d.status,
     reason: d.status === "online" ? "" : "No answer on SSH",
     started_at: ago(1),
     finished_at: ago(1),
@@ -135,7 +136,7 @@ const clients = [
     ...(id === "c1" ? [{ device_name: "Upstairs AP", smoothed_dbm: -68, connected: false }] : []),
   ],
 }));
-let autoChannel: any = {
+let autoChannel: T.AutoChannelSettings = {
   enabled: false,
   allow_dfs: false,
   quiet_enabled: false,
@@ -143,7 +144,7 @@ let autoChannel: any = {
   quiet_end: "06:00",
 };
 let roamingApplied = false;
-let networkSwitches: any[] = [
+let networkSwitches: T.NetworkSwitch[] = [
   {
     id: "s1",
     name: "Garage switch",
@@ -154,7 +155,7 @@ let networkSwitches: any[] = [
     updated_at: ago(9000),
   },
 ];
-let floor: any = {
+let floor: T.FloorPlan = {
   rooms: [
     { id: "r1", name: "Living room", x: 0, y: 0, w: 6, h: 4 },
     { id: "r2", name: "Kitchen", x: 6, y: 0, w: 4, h: 4 },
@@ -166,17 +167,17 @@ let floor: any = {
     { device_id: "d3", x: 2.5, y: 6 },
   ],
 };
-let calibration: any[] = [
-  { room_id: "r1", samples: 3, ready: true },
-  { room_id: "r2", samples: 1, ready: false },
-  { room_id: "r3", samples: 0, ready: false },
+let calibration: T.CalibrationRoom[] = [
+  { room_id: "r1", room_name: "Living room", samples: 3, last_at: ago(30), ready: true },
+  { room_id: "r2", room_name: "Kitchen", samples: 1, last_at: ago(30), ready: false },
+  { room_id: "r3", room_name: "Bedroom", samples: 0, last_at: null, ready: false },
 ];
-let optimizeRun: any = null;
-let triageRun: any = null;
+let optimizeRun: T.OptimizeRun | null = null;
+let triageRun: T.TriageRun | null = null;
 let triagePolls = 0;
 const runbookCopy: Record<
   string,
-  { title: string; steps: { key: string; label: string }[]; verdict: any }
+  { title: string; steps: { key: string; label: string }[]; verdict: T.DiagVerdict }
 > = {
   internet_down: {
     title: "The internet is down",
@@ -222,11 +223,12 @@ const runbookCopy: Record<
       code: "device_unreachable",
       severity: "problem",
       text: "Living room AP is not answering on your network. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. Then run the check again.",
+      evidence: {},
       action: { kind: "navigate", path: "/devices/d2", label: "Open the device" },
     },
   },
 };
-const optimizePreviewRun = () => ({
+const optimizePreviewRun = (): T.OptimizeRun => ({
   id: 1,
   status: "previewed",
   detail: "",
@@ -310,8 +312,8 @@ const ipamRow = (
   hostname: string,
   macs: string[],
   sources: string[],
-  extra: any = {},
-) => ({
+  extra: Partial<T.IpamAddress> = {},
+): T.IpamAddress => ({
   ip,
   hostname,
   mac_hint: macs[0].slice(0, 8) + ":••:••:••",
@@ -327,7 +329,7 @@ const ipamRow = (
 });
 const hint = (m: string) => m.slice(0, 8) + ":••:••:••";
 // Address conflicts with the fix the server plans for each (cmd/openmanage/ipam_fix.go).
-const ipam: any = {
+const ipam: T.IpamView = {
   subnets: [
     {
       device_id: "d1",
@@ -375,7 +377,15 @@ const ipam: any = {
       ["lease", "neighbour"],
     ),
   ],
-  routers: [{ device_id: "d1", name: "Main router" }],
+  routers: [
+    {
+      device_id: "d1",
+      name: "Main router",
+      snapshot_captured_at: ago(5),
+      polled_at: ago(1),
+      has_leases: true,
+    },
+  ],
   conflicts: [
     {
       kind: "ip_multiple_macs",
@@ -556,7 +566,7 @@ const demoReservationApply = () => {
   ] as [number, unknown];
 };
 let demoMissingSnapshots = ["Garage AP"];
-const roaming = {
+const roaming: T.RoamingReport = {
   networks: [
     {
       ssid: "HomeWiFi",
@@ -587,7 +597,7 @@ const roaming = {
   oldest_snapshot_at: ago(300),
   device_count: 4,
 };
-const audit = Array.from({ length: 8 }, (_, i) => ({
+const audit: T.AuditEvent[] = Array.from({ length: 8 }, (_, i) => ({
   id: i + 1,
   username: "demo",
   action: ["login", "device.create", "snapshot.capture", "backup.create"][i % 4],
@@ -672,7 +682,7 @@ const settingFields = [
     option: "enabled",
   },
 ];
-function deviceSettings(id: string) {
+function deviceSettings(id: string): T.DeviceSettings {
   const d = devices.find((x) => x.id === id);
   return {
     device_id: id,
@@ -822,7 +832,7 @@ function deviceSettings(id: string) {
   };
 }
 
-const attentionDemoItems = [
+const attentionDemoItems: T.AttentionItem[] = [
   {
     key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
     severity: "problem",
@@ -968,7 +978,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             qr_section: "guest",
           },
         ],
-      },
+      } satisfies T.GuestWifiGroups,
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/wifi-secret$/);
   if (m && method === "POST")
@@ -1042,7 +1052,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           "Only curated values are copied.",
           "A pinned encrypted backup of the target is taken before anything is applied.",
         ],
-      },
+      } satisfies T.TemplatePlan,
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/template$/);
   if (m && method === "POST") return [202, { id: 1, status: "applying" }];
@@ -1070,7 +1080,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             ]
           : [],
         snapshot_captured_at: names[id] ? now() : null,
-      },
+      } satisfies T.GuestWifiList,
     ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/guest-pass-keys$/);
@@ -1137,7 +1147,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
               ],
             }
           : undefined,
-      },
+      } satisfies T.HealthResponse,
     ];
   }
   if (
@@ -1159,9 +1169,21 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
       200,
       {
         pages: [
-          { key: "interfaces", label: "Interfaces", group: "Network", packages: ["network"] },
-          { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"] },
-          { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"] },
+          {
+            key: "interfaces",
+            label: "Interfaces",
+            group: "Network",
+            packages: ["network"],
+            fields: [],
+          },
+          { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"], fields: [] },
+          {
+            key: "wireless",
+            label: "Wireless",
+            group: "Network",
+            packages: ["wireless"],
+            fields: [],
+          },
           {
             key: "system",
             label: "System",
@@ -1169,11 +1191,17 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             packages: ["system"],
             fields: settingFields,
           },
-          { key: "firewall", label: "Firewall", group: "Network", packages: ["firewall"] },
-          { key: "software", label: "Software", group: "Software", packages: [] },
-          { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [] },
+          {
+            key: "firewall",
+            label: "Firewall",
+            group: "Network",
+            packages: ["firewall"],
+            fields: [],
+          },
+          { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
+          { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
         ],
-      },
+      } satisfies T.DeviceSettingsSchema,
     ];
   if (p === "/api/config-settings") return [200, []];
   if (p === "/api/wifi/calibration") {
@@ -1184,7 +1212,16 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
       if (c) {
         c.samples = Math.min(30, c.samples + 1);
         c.ready = c.samples >= 3;
-      } else calibration.push({ room_id: id, samples: 1, ready: false });
+      } else {
+        const room = floor.rooms.find((x) => x.id === id);
+        calibration.push({
+          room_id: id,
+          room_name: room?.name ?? id,
+          samples: 1,
+          last_at: now(),
+          ready: false,
+        });
+      }
       return [200, { ok: true }];
     }
     if (method === "DELETE") {
@@ -1221,9 +1258,10 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             impact: [],
           },
         ],
-      },
+      } satisfies { suggestions: T.PoolSuggestion[] },
     ];
-  if (p === "/api/ipam/free") return [200, { ip: null, reason: "No free address in the demo." }];
+  if (p === "/api/ipam/free")
+    return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
   if (p === "/api/ipam/plan/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
   if (p === "/api/monitoring/settings") {
     if (method === "PUT") {
@@ -1238,7 +1276,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   if (p === "/api/wifi-clients") return [200, clients];
   if (p === "/api/network-state") return [200, { generated_at: now(), devices, clients }];
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
-    const next = {
+    const next: T.DiagVerdict = {
       code: "weak_signal",
       severity: "warning",
       text: "The signal was weak for 4 of 6 connected hours (67%) in the last day.",
@@ -1284,7 +1322,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           },
         ],
         next,
-      },
+      } satisfies T.ClientDiagnosis,
     ];
   }
   if (p === "/api/wifi-client-events")
@@ -1359,7 +1397,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             stale: false,
           },
         ],
-      },
+      } satisfies T.CoverageView,
     ];
   if (p === "/api/wifi/score") {
     const out = Array.from({ length: 14 }, (_, i) => {
@@ -1389,10 +1427,11 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     return optimizeRun ? [200, optimizeRun] : [404, { error: "optimize run not found" }];
   if (/^\/api\/wifi\/optimize\/[0-9]+\/apply$/.test(p) && method === "POST") {
     const ids: number[] = Array.isArray(body?.items) ? body.items : [];
+    if (!optimizeRun) return [404, { error: "optimize run not found" }];
     optimizeRun = {
       ...optimizeRun,
       status: "applied",
-      items: optimizeRun.items.map((i: any) =>
+      items: optimizeRun.items.map((i) =>
         ids.includes(i.id)
           ? { ...i, status: "applied", detail: "Applied." }
           : { ...i, status: "skipped", detail: "Not selected." },
@@ -1401,10 +1440,11 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     return [202, optimizeRun];
   }
   if (/^\/api\/wifi\/optimize\/[0-9]+\/undo$/.test(p) && method === "POST") {
+    if (!optimizeRun) return [404, { error: "optimize run not found" }];
     optimizeRun = {
       ...optimizeRun,
       status: "undone",
-      items: optimizeRun.items.map((i: any) =>
+      items: optimizeRun.items.map((i) =>
         i.status === "applied" ? { ...i, status: "undone", detail: "Undone." } : i,
       ),
     };
@@ -1438,7 +1478,18 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           clients: 5,
           need_clients: 3,
         },
-        overall: {},
+        overall: {
+          days: 7,
+          roams: 42,
+          clients: 5,
+          bounces: 3,
+          sticky_hours: 0,
+          connected_hours: 120,
+          weak_hours: 4,
+          roams_per_day: 6,
+          trouble_per_day: 0.4,
+          weak_share: 0.03,
+        },
         suggestions: [
           {
             ssid: "Home",
@@ -1451,7 +1502,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         ],
         comparisons: [],
         notes: [],
-      },
+      } satisfies T.LearnedReport,
     ];
   if (p === "/api/preferences/ui") {
     if (method === "PUT") uiPrefs = { ...uiPrefs, simple_mode: Boolean(body?.simple_mode) };
@@ -1464,7 +1515,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     const dismissed = attentionDemoItems
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
-    return [200, { items, dismissed, generated_at: now() }];
+    return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
   }
   m = p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
   if (m && method === "POST") {
@@ -1589,7 +1640,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             },
           },
         ],
-      },
+      } satisfies T.AdvisorReport,
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/firmware-inventory$/);
   if (m && method === "GET") {
@@ -1628,7 +1679,9 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             mem_available_kb: 120000,
           },
         },
-      },
+        first: false,
+        changed: false,
+      } satisfies T.FirmwareInventoryResult,
     ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/package-removals$/);
@@ -1715,7 +1768,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         ],
         physical: ["Weak Wi-Fi near the Garage AP"],
         notes: [],
-      },
+      } satisfies T.AdvisorRadioPlan,
     ];
   if (p === "/api/usage/devices")
     return [
@@ -1764,7 +1817,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             down_bytes: 400e6,
           },
         ],
-      },
+      } satisfies T.DeviceUsageView,
     ];
   if (p === "/api/usage/clients")
     return [
@@ -1776,7 +1829,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           { id: "c1", name: "Pixel 8", mac_hint: "…:ab", up_bytes: 120e6, down_bytes: 2.4e9 },
           { id: "c2", name: "Laptop", mac_hint: "…:3f", up_bytes: 60e6, down_bytes: 900e6 },
         ],
-      },
+      } satisfies T.ClientUsageView,
     ];
   if ((p === "/api/usage" || p.startsWith("/api/usage?")) && method === "GET") {
     const hrs = Number(new URLSearchParams(path.split("?")[1] ?? "").get("hours")) || 24;
@@ -1909,7 +1962,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             clients: [{ name: "Thermostat", mac_hint: "…:77" }],
           },
         ],
-      },
+      } satisfies T.UsageView,
     ];
   }
   if (p === "/api/usage" && method === "GET") {
@@ -1934,7 +1987,14 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             kind: "wan",
             rx_bytes: sum("rx_bytes"),
             tx_bytes: sum("tx_bytes"),
+            port_count: 0,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "",
+            label: "",
             series,
+            clients: [],
           },
           {
             device_id: "d1",
@@ -1943,10 +2003,17 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             kind: "bridge",
             rx_bytes: sum("tx_bytes"),
             tx_bytes: sum("rx_bytes"),
+            port_count: 0,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "",
+            label: "",
             series,
+            clients: [],
           },
         ],
-      },
+      } satisfies T.UsageView,
     ];
   }
   if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST")
@@ -1954,8 +2021,13 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST")
     return demoReservationApply();
   if (p === "/api/ipam") return [200, { ...ipam }];
-  if (p === "/api/ipam/plan") return [200, { mode: "ask", roles: [], tagged: [], proposals: [] }];
-  if (p === "/api/ipam/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
+  if (p === "/api/ipam/plan")
+    return [
+      200,
+      { mode: "ask", roles: [], tagged: [], proposals: [], suggestions: [] } satisfies T.IpamPlan,
+    ];
+  if (p === "/api/ipam/auto")
+    return [200, { rules: [], changes: [], daily_cap: 5 } satisfies T.IpamAuto];
   if (p === "/api/ipam/stale-rules") return [200, { rules: [], daily_cap: 5, grace_hours: 24 }];
   if (p === "/api/wifi/roaming-excluded") return [200, { ssids: [] }];
   if (p === "/api/wifi/roaming-check")
@@ -1982,7 +2054,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         offline: [
           { device_id: "d4", device_name: "Garage AP", role: "access_point", since: ago(190) },
         ],
-      },
+      } satisfies T.PracticeReport,
     ];
   if (p === "/api/firmware/releases")
     return [
@@ -1992,7 +2064,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           { version: "24.10.4", branch: "24.10", snapshot: false, release_candidate: false },
           { version: "25.12.0", branch: "25.12", snapshot: false, release_candidate: true },
         ],
-      },
+      } satisfies { releases: T.FirmwareRelease[] },
     ];
   if (p === "/api/firmware/settings")
     return [
@@ -2001,7 +2073,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         build_server_enabled: true,
         build_server_url: "https://sysupgrade.openwrt.org",
         updated_at: null,
-      },
+      } satisfies T.FirmwareSettings,
     ];
   if (p === "/api/radius")
     return [
@@ -2013,7 +2085,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         clients: [],
         certificate: null,
         server_address: "",
-      },
+      } satisfies T.RadiusStatus,
     ];
   if (p === "/api/home-assistant")
     return [
@@ -2034,7 +2106,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         last_attempt_at: null,
         last_success_at: null,
         updated_at: now(),
-      },
+      } satisfies T.HomeAssistantSettings,
     ];
   if (p === "/api/home-assistant/api")
     return [
@@ -2056,7 +2128,21 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     roamingApplied = false;
     return [
       202,
-      { id: 1, status: "previewing", ssid: body?.ssid || "HomeWiFi", entries: [], warnings: [] },
+      {
+        id: 1,
+        kind: "apply",
+        status: "previewing",
+        ssid: body?.ssid || "HomeWiFi",
+        mobility_domain: "",
+        entries: [],
+        warnings: [],
+        detail: "",
+        created_at: now(),
+        started_at: null,
+        finished_at: null,
+        undone: false,
+        can_undo: false,
+      } satisfies T.RoamingRun,
     ];
   }
   if (p === "/api/wifi/roaming-profile/runs")
@@ -2206,7 +2292,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             items: [{ key: "system.timezone", label: "Timezone", profile: "UTC", current: "UTC" }],
           },
         ],
-      },
+      } satisfies { devices: T.SharedDriftEntry[] },
     ];
   if (p === "/api/shared-settings/wifi")
     return [
@@ -2221,7 +2307,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           },
         ],
         entries: [],
-      },
+      } satisfies { networks: T.WifiSharedNetwork[]; entries: T.SharedEntry[] },
     ];
   if (p === "/api/shared-wifi" && method === "GET") return [200, { profiles: [] }];
   if (p === "/api/shared-wifi" && method === "PUT")
@@ -2235,7 +2321,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         scope_kind: body?.scope_kind || "all",
         scope_ref: body?.scope_ref || "",
         has_secret: true,
-      },
+      } satisfies T.SharedWifiProfile,
     ];
   if (p === "/api/shared-wifi" && method === "DELETE") return [200, { ok: true }];
   if (p === "/api/shared-wifi/runs") return [200, []];
@@ -2258,7 +2344,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         warnings: ["Every access point restarts briefly and clients disconnect."],
         detail: "",
         created_at: now(),
-      },
+      } satisfies T.SharedWifiRun,
     ];
   if (/^\/api\/shared-wifi\/runs\/[0-9]+\/apply$/.test(p))
     return [202, { id: 1, status: "applying" }];
@@ -2293,7 +2379,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         ],
         clients: [],
         timeline: [],
-      },
+      } satisfies T.RoomStays,
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/wiring\/ports$/);
   if (m) return [200, { port: body?.port, label: body?.label ?? "" }];
@@ -2340,11 +2426,15 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         device_id: m[1],
         setting: "settings.batch",
         label: "Settings batch",
+        old_value: "",
+        new_value: "",
         status: "applied",
         changes: [],
         detail: "Settings applied in the demo.",
         created_at: now(),
-      },
+        expires_at: now(),
+        finished_at: now(),
+      } satisfies T.ConfigChangeBatchRecord,
     ];
   if (p === "/api/network/switches") {
     if (method === "POST") {
@@ -2436,7 +2526,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             kind: "wired",
           },
         ],
-      },
+      } satisfies T.NetworkTopology,
     ];
   if (
     p === "/api/network/vlan-applies" ||
@@ -2478,7 +2568,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           },
         ],
         devices: devices.map((d) => ({ id: d.id, name: d.name, role: d.role, status: d.status })),
-      },
+      } satisfies T.RunbookCatalog,
     ];
   m = p.match(/^\/api\/triage\/runbooks\/([^/]+)\/run$/);
   if (m && method === "POST") {
@@ -2511,7 +2601,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         status: "done",
         steps: triageRun.steps.map((s: any) => ({ ...s, status: "ok", detail: "Done." })),
         verdict: runbookCopy[triageRun.runbook].verdict,
-      },
+      } satisfies T.TriageRun,
     ];
   }
   if (method === "GET") return [200, {}];
