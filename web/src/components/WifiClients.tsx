@@ -1,4 +1,5 @@
 import { useState } from "react";
+import StateFreshness from "./StateFreshness";
 import { Users } from "lucide-react";
 import type { Device, WifiClient } from "../types";
 import { useNetworkState } from "../networkState";
@@ -34,6 +35,7 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
           </Button>
         </Callout>
       )}
+      <StateFreshness />
       <DataTable
         rows={clients ?? []}
         rowKey={(c) => c.id}

@@ -15,6 +15,7 @@ import {
   timeAgo,
   shortTime,
 } from "./ui";
+import StateFreshness from "./StateFreshness";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
@@ -471,6 +472,7 @@ export default function Ipam({ role }: { role: Role }) {
             <div>
               <h2>Addresses</h2>
               <p>Each address and which sources know about it. MACs are partly hidden.</p>
+              <StateFreshness />
             </div>
             <div className="tools">
               <SearchInput label="Filter addresses" value={query} onChange={setQuery} />

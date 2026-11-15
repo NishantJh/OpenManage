@@ -24,9 +24,13 @@ const networkStateRetryDelay = 2 * time.Second
 type networkState struct {
 	GeneratedAt time.Time `json:"generated_at"`
 	// StateVersion moves whenever stored device state changes (docs/device-data.md S1).
-	StateVersion int64            `json:"state_version"`
-	Devices      []device         `json:"devices"`
-	Clients      []wifiClientView `json:"clients"`
+	StateVersion int64 `json:"state_version"`
+	// ReadAt and ReadSource say when and how the newest device read reached the store, so a page
+	// can show "Updated 2 min ago, from a Refresh". Nil when nothing has been read yet.
+	ReadAt     *time.Time       `json:"read_at"`
+	ReadSource string           `json:"read_source"`
+	Devices    []device         `json:"devices"`
+	Clients    []wifiClientView `json:"clients"`
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
@@ -60,7 +64,13 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	if err := a.db.QueryRow(ctx, `SELECT COALESCE((SELECT state_version FROM device_state_meta WHERE id=1), 0)`).Scan(&version); err != nil {
 		return networkState{}, err
 	}
-	return networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients}, nil
+	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients}
+	readAt, source, err := a.newestStateRead(ctx)
+	if err != nil {
+		return networkState{}, err
+	}
+	st.ReadAt, st.ReadSource = readAt, source
+	return st, nil
 }
 
 // cachedNetworkState serves the newest snapshot while it is younger than the TTL. A miss builds

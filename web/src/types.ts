@@ -242,7 +242,16 @@ export type WifiClient = {
 };
 // NetworkState is the canonical snapshot pages read (plan.md Section 18). generated_at is when
 // the server built it, so a page can show how fresh the facts are.
-export type NetworkState = { generated_at: string; devices: Device[]; clients: WifiClient[] };
+// state_version moves whenever stored device state changes; pages poll it instead of the whole
+// snapshot. read_at and read_source say when and how the newest device read reached the store.
+export type NetworkState = {
+  generated_at: string;
+  state_version: number;
+  read_at: string | null;
+  read_source: string;
+  devices: Device[];
+  clients: WifiClient[];
+};
 export type CalibrationRoom = {
   room_id: string;
   room_name: string;

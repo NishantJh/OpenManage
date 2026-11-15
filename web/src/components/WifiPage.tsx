@@ -17,7 +17,6 @@ import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
 import WifiScore from "./WifiScore";
 import { Callout, Tabs, WidgetBoundary } from "./ui";
-import { NetworkStateProvider } from "../networkState";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
 
@@ -121,7 +120,7 @@ export default function WifiPage({
     window.history.pushState(null, "", u);
   }
   return (
-    <NetworkStateProvider>
+    <>
       <div className="wifi-page">
         <Tabs
           items={tabs.map((t) => ({ ...t, href: "/wifi?tab=" + t.key }))}
@@ -253,6 +252,6 @@ export default function WifiPage({
           </Section>
         )}
       </div>
-    </NetworkStateProvider>
+    </>
   );
 }
