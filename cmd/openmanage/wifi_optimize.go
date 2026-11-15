@@ -325,10 +325,6 @@ func (a *app) listWifiOptimize(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
-	if err := reapWifiOptimizeRuns(r.Context(), a.db); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load optimize runs")
-		return
-	}
 	rows, err := a.db.Query(r.Context(), `SELECT id FROM wifi_optimize_runs ORDER BY created_at DESC, id DESC LIMIT $1`, optimizeRunListLimit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load optimize runs")
@@ -618,9 +614,6 @@ func (a *app) failOptimizeRun(runID int64, detail string) {
 }
 
 func (a *app) loadOptimizeRun(ctx context.Context, id int64) (optimizeRunView, error) {
-	if err := reapWifiOptimizeRuns(ctx, a.db); err != nil {
-		return optimizeRunView{}, err
-	}
 	return a.readOptimizeRun(ctx, id)
 }
 

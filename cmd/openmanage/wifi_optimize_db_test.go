@@ -65,6 +65,9 @@ func TestWifiOptimizeExpiredAndInterrupted(t *testing.T) {
 		VALUES('previewing',NOW() - INTERVAL '45 minutes',NOW() + INTERVAL '10 minutes') RETURNING id`).Scan(&interruptedID); err != nil {
 		t.Fatal(err)
 	}
+	if err := reapWifiOptimizeRuns(ctx, db); err != nil {
+		t.Fatal(err)
+	}
 	view, err := a.loadOptimizeRun(ctx, expiredID)
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -25,7 +26,6 @@ const (
 	vlanAPApplyBodyLimit  = 4 << 10
 	vlanAPApplyPreviewTTL = 10 * time.Minute
 	vlanAPApplyRunBudget  = 2 * time.Minute
-	vlanAPApplyStaleAfter = 5 * time.Minute
 )
 
 type vlanAPApplyRun struct {
@@ -357,40 +357,24 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 func (a *app) finishVLANAPApply(id int64, vlanID int, deviceID, status, detail string, guards map[string]string, undo bool, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		log.Printf("vlan AP apply %d: could not record result: %v", id, err)
-		return
-	}
-	defer tx.Rollback(ctx)
 	guardsJSON, _ := json.Marshal(guards)
-	if undo {
-		_, err = tx.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1`, id, status, detail)
-	} else {
-		_, err = tx.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, applied_guards=$4, finished_at=NOW() WHERE id=$1`, id, status, detail, string(guardsJSON))
-	}
-	if err != nil {
-		log.Printf("vlan AP apply %d: could not save result: %v", id, err)
-		return
-	}
-	if err := insertAuditEvent(ctx, tx, userID, "vlan.ap_apply", "device", deviceID,
-		map[string]any{"run_id": id, "vlan_id": vlanID, "phase": "finish", "result": status, "undo": undo}); err != nil {
-		log.Printf("vlan AP apply %d: could not record audit event: %v", id, err)
-	}
-	_ = tx.Commit(ctx)
+	a.finishRun(ctx, fmt.Sprintf("vlan AP apply %d", id), func(ctx context.Context, q runResultExec) error {
+		var err error
+		if undo {
+			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1`, id, status, detail)
+		} else {
+			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, applied_guards=$4, finished_at=NOW() WHERE id=$1`, id, status, detail, string(guardsJSON))
+		}
+		return err
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		return insertAuditEvent(ctx, tx, userID, "vlan.ap_apply", "device", deviceID,
+			map[string]any{"run_id": id, "vlan_id": vlanID, "phase": "finish", "result": status, "undo": undo})
+	})
 }
 
 // listVLANAPApplies serves GET /api/network/vlan-ap-applies.
 func (a *app) listVLANAPApplies(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
-		return
-	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ap_apply_runs SET status='failed',
-		detail=CASE WHEN status='undoing' THEN 'interrupted; the applied AP change may still be live'
-			ELSE 'interrupted; the access point rollback timer restored the old configuration' END,
-		finished_at=NOW() WHERE status IN ('applying','undoing') AND started_at < NOW() - ($1 * INTERVAL '1 second')`,
-		int(vlanAPApplyStaleAfter.Seconds())); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load AP applies")
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs ORDER BY id DESC LIMIT 20`)
