@@ -2,7 +2,7 @@
 
 Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
 
-Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules) · [9. Buckets](#9-every-fact-in-a-bucket)
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules) · [9. Buckets](#9-every-fact-in-a-bucket) · [10. Exact place per fact](#10-exact-place-for-every-fact)
 
 ## 1. The bug and why it is everywhere
 
@@ -248,4 +248,56 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Slice | What | Done when |
 |---|---|---|
 | S13 coverage guard | Go test from 9.2 rule 1; probes, scans, rDNS, OUI and HA results ingested to their buckets. | Test passes on main with an empty allow-list except the two allowed kinds; restart keeps rDNS names and scan results. |
+
+## 10. Exact place for every fact
+
+His clarification (2026-11-15): a bucket means the exact category and place a fact fits, not a blob. An SSID read from a backup must land as "Wi-Fi network Garden, on Hall AP, 5 GHz radio", the same row the Wi-Fi page reads. Raw UCI text stays only as history for diffs and restore.
+
+### 10.1 How
+
+- Ingest parses each reading once into **typed records**, each with an address: `category / entity / key / field`, e.g. `wifi / network / Garden@hall-ap:radio1 / encryption`.
+- One typed table (or JSONB-typed rows in one `device_records` table, decided in S1) per entity. Pages and features read typed records only. No feature parses UCI or command output itself.
+- Every record keeps `device_id`, `source`, `read_at`, `first_seen`, `last_seen`, and its user-layer overrides (section 8).
+- One parser per source in one place (`devicestate_parse.go`); today's duplicates (`parseUCIExport` callers in 11 files, `wirelessFields`, `parseNetworkConfig`, `radioBand`, `roamingMembers`, `parseVLANObservation`, IPAM `uciSections`) become callers of the typed records.
+
+### 10.2 Category tree
+
+| Category | Entity (key) | Main fields | From |
+|---|---|---|---|
+| device | device (id) | name, role, model, board, release, MACs, uptime, memory, storage, status | facts, status poll, user |
+| device | package (device, name) | version, source | firmware inventory |
+| device | port (device, port) | kind (ethernet, wifi, bridge, conduit), link, speed, label | VLAN observation, user label |
+| wifi | radio (device, radio) | band, channel, width, power, country, disabled | UCI `wireless` |
+| wifi | network (SSID) | security, roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
+| wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
+| wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
+| wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
+| wifi | client on AP (client, device) | signal, connected, room, since | client poll, rooms |
+| network | interface (device, name) | proto, IP/CIDR, gateway, DNS, device/bridge | UCI `network` |
+| network | VLAN (device, id) | ports, tagged/untagged | UCI `network`, VLAN observation |
+| network | link (child) | parent, ports, medium, state, confidence | section 8.3, connections |
+| network | switch (id) | name, ports, uplink | user |
+| network | route (device, prefix) | via | VLAN observation |
+| addresses | subnet (device, interface) | CIDR, pool start/end, lease time | UCI `dhcp` + `network` |
+| addresses | reservation (device, section) | name, MACs, IP | UCI `dhcp` |
+| addresses | lease (device, MAC) | IP, name, expires | lease file |
+| addresses | neighbour (device, IP) | MAC, seen | ARP |
+| addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
+| firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
+| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
+| system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
+| traffic | counters (device/iface/client, hour) | rx, tx | usage poll |
+| probes | probe run (id) | kind, result, evidence | port probe, mesh, path test, rogue DHCP |
+| outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |
+| home | room, placement, anchor | name, shape, position | user, Home Assistant |
+| history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
+
+UCI packages with no category yet (e.g. `uhttpd`, `dropbear`) are stored as raw sections under `other / uci section (device, package, section)` so nothing is dropped; a new category is added when a feature needs it.
+
+### 10.3 Slice
+
+| Slice | What | Done when |
+|---|---|---|
+| S1b typed records | Parser + typed records for wifi, network, addresses, firewall, system; written by ingest; change rows use record addresses. Part of S1. | Fixture tests: one UCI export produces the expected records; an SSID added by hand appears as a `wifi / network on AP` record and as a change "New Wi-Fi network Garden on Hall AP". |
+| S5 (updated) | Readers move to typed records, not to `config_snapshots`. | Grep: `parseUCIExport` called only in `devicestate_parse.go` and config history. |
 
