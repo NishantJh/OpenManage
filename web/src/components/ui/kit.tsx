@@ -3,202 +3,730 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 
-export type Tone = "blue" | "green" | "amber" | "red" | "violet" | "teal" | "gray" | "indigo" | "cyan" | "pink" | "orange" | "slate";
+export type Tone =
+  | "blue"
+  | "green"
+  | "amber"
+  | "red"
+  | "violet"
+  | "teal"
+  | "gray"
+  | "indigo"
+  | "cyan"
+  | "pink"
+  | "orange"
+  | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
 
-function toneClass(prefix: string, tone: Tone | StatusTone) { return `${prefix}-${tone}`; }
-
-export function Button({ children, variant = "secondary", size = "md", icon, busy = false, disabled = false, title, onClick, className = "", type = "button", ariaExpanded, ariaHasPopup, ariaLabel, ariaPressed, active = false, mobileOnly = false, id, linkTone = "inherit" }: {
-  children?: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon" | "tile"; size?: "md" | "sm";
-  icon?: ReactNode; busy?: boolean; disabled?: boolean; title?: string; onClick?: () => void; className?: string; type?: "button" | "submit";
-  ariaExpanded?: boolean; ariaHasPopup?: "menu" | "dialog"; ariaLabel?: string; ariaPressed?: boolean; active?: boolean; mobileOnly?: boolean; id?: string; linkTone?: "inherit" | "primary";
-}) {
-  return <button id={id} type={type} className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`} title={title} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-label={ariaLabel} aria-pressed={ariaPressed}>
-    {icon}{busy && <span className="ui-spinner" aria-hidden="true" />}{children}
-  </button>;
+function toneClass(prefix: string, tone: Tone | StatusTone) {
+  return `${prefix}-${tone}`;
 }
 
-export function Card({ icon, title, subtitle, action, tone = "blue", children, className = "" }: {
-  icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; tone?: Tone; children: ReactNode; className?: string;
+export function Button({
+  children,
+  variant = "secondary",
+  size = "md",
+  icon,
+  busy = false,
+  disabled = false,
+  title,
+  onClick,
+  className = "",
+  type = "button",
+  ariaExpanded,
+  ariaHasPopup,
+  ariaLabel,
+  ariaPressed,
+  active = false,
+  mobileOnly = false,
+  id,
+  linkTone = "inherit",
+}: {
+  children?: ReactNode;
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon" | "tile";
+  size?: "md" | "sm";
+  icon?: ReactNode;
+  busy?: boolean;
+  disabled?: boolean;
+  title?: string;
+  onClick?: () => void;
+  className?: string;
+  type?: "button" | "submit";
+  ariaExpanded?: boolean;
+  ariaHasPopup?: "menu" | "dialog";
+  ariaLabel?: string;
+  ariaPressed?: boolean;
+  active?: boolean;
+  mobileOnly?: boolean;
+  id?: string;
+  linkTone?: "inherit" | "primary";
 }) {
-  return <section className={`ui-card${className ? " " + className : ""}`}>
-    <header className="ui-card-head">
+  return (
+    <button
+      id={id}
+      type={type}
+      className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
+      title={title}
+      onClick={onClick}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHasPopup}
+      aria-label={ariaLabel}
+      aria-pressed={ariaPressed}
+    >
+      {icon}
+      {busy && <span className="ui-spinner" aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}
+
+export function Card({
+  icon,
+  title,
+  subtitle,
+  action,
+  tone = "blue",
+  children,
+  className = "",
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+  tone?: Tone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`ui-card${className ? " " + className : ""}`}>
+      <header className="ui-card-head">
+        {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+        <div className="ui-card-title">
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {action && <div className="ui-card-action">{action}</div>}
+      </header>
+      <div className="ui-card-body">{children}</div>
+    </section>
+  );
+}
+
+export function PageHeader({
+  icon,
+  title,
+  subtitle,
+  actions,
+  tone = "blue",
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  tone?: Tone;
+}) {
+  return (
+    <div className="ui-page-head">
+      {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      <div className="ui-page-title">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {actions && <div className="ui-page-actions">{actions}</div>}
+    </div>
+  );
+}
+
+export function KpiTile({
+  label,
+  value,
+  icon,
+  tone = "blue",
+  footer,
+  hero = false,
+  compact = false,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  icon?: ReactNode;
+  tone?: Tone;
+  footer?: ReactNode;
+  hero?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`ui-kpi${hero ? " ui-kpi-hero" : ""}${compact ? " ui-kpi-compact" : ""}`}>
+      <div className="ui-kpi-top">
+        <span className="ui-kpi-label">{label}</span>
+        {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      </div>
+      <div className="ui-kpi-value num">{value}</div>
+      {footer && <div className="ui-kpi-foot">{footer}</div>}
+    </div>
+  );
+}
+
+export function StatusPill({
+  tone,
+  children,
+  dot = true,
+}: {
+  tone: StatusTone;
+  children: ReactNode;
+  dot?: boolean;
+}) {
+  return (
+    <span className={`ui-pill ${toneClass("ui-pill", tone)}`}>
+      {dot && <i aria-hidden="true" />}
+      {children}
+    </span>
+  );
+}
+
+export function Toggle({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+  stateText,
+}: {
+  label: ReactNode;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+  stateText?: ReactNode;
+}) {
+  return (
+    <div className={`ui-switch${checked ? " on" : ""}${disabled ? " disabled" : ""}`}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={typeof label === "string" ? label : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      >
+        <span />
+      </button>
+      <span className="ui-switch-text">
+        <b>{label}</b>
+        {stateText && <small>{stateText}</small>}
+      </span>
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+}: {
+  items: { key: T; label: string; icon?: ReactNode; count?: number; href?: string }[];
+  value: T;
+  onChange: (key: T) => void;
+  label?: string;
+}) {
+  return (
+    <div className="ui-tabs" role="tablist" aria-label={label}>
+      {items.map((item) => {
+        const content = (
+          <>
+            {item.icon}
+            {item.label}
+            {item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}
+          </>
+        );
+        return item.href ? (
+          <a
+            key={item.key}
+            href={item.href}
+            role="tab"
+            aria-selected={item.key === value}
+            aria-current={item.key === value ? "page" : undefined}
+            className={item.key === value ? "on" : ""}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onChange(item.key);
+            }}
+          >
+            {content}
+          </a>
+        ) : (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={item.key === value}
+            className={item.key === value ? "on" : ""}
+            onClick={() => onChange(item.key)}
+          >
+            {content}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Chips<T extends string>({
+  items,
+  value,
+  onChange,
+}: {
+  items: { key: T; label: string; count?: number }[];
+  value: T;
+  onChange: (key: T) => void;
+}) {
+  return (
+    <div className="ui-chips">
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className={`ui-chip${item.key === value ? " on" : ""}`}
+          aria-pressed={item.key === value}
+          onClick={() => onChange(item.key)}
+        >
+          {item.label}
+          {item.count !== undefined && <span className="ui-chip-count">{item.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ListRow({
+  icon,
+  title,
+  subtitle,
+  action,
+  tone = "blue",
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+  tone?: Tone;
+}) {
+  return (
+    <div className="ui-list-row">
       {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-      <div className="ui-card-title"><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
-      {action && <div className="ui-card-action">{action}</div>}
-    </header>
-    <div className="ui-card-body">{children}</div>
-  </section>;
+      <div className="ui-list-grow">
+        <b>{title}</b>
+        {subtitle && <small>{subtitle}</small>}
+      </div>
+      {action}
+    </div>
+  );
 }
 
-export function PageHeader({ icon, title, subtitle, actions, tone = "blue" }: { icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; tone?: Tone }) {
-  return <div className="ui-page-head">
-    {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-    <div className="ui-page-title"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
-    {actions && <div className="ui-page-actions">{actions}</div>}
-  </div>;
-}
-
-export function KpiTile({ label, value, icon, tone = "blue", footer, hero = false, compact = false }: {
-  label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: Tone; footer?: ReactNode; hero?: boolean; compact?: boolean;
+export function ActivityFeed({
+  items,
+}: {
+  items: {
+    id: string | number;
+    icon?: ReactNode;
+    avatar?: ReactNode;
+    text: ReactNode;
+    time: ReactNode;
+    tone?: string;
+  }[];
 }) {
-  return <div className={`ui-kpi${hero ? " ui-kpi-hero" : ""}${compact ? " ui-kpi-compact" : ""}`}>
-    <div className="ui-kpi-top"><span className="ui-kpi-label">{label}</span>{icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}</div>
-    <div className="ui-kpi-value num">{value}</div>
-    {footer && <div className="ui-kpi-foot">{footer}</div>}
-  </div>;
+  return (
+    <div className="ui-feed">
+      {items.map((item) => (
+        <div className={"ui-feed-row" + (item.tone ? " tone-" + item.tone : "")} key={item.id}>
+          <span className="ui-feed-avatar">{item.avatar ?? item.icon}</span>
+          <div>
+            <p>{item.text}</p>
+            <small>{item.time}</small>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
-export function StatusPill({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) {
-  return <span className={`ui-pill ${toneClass("ui-pill", tone)}`}>{dot && <i aria-hidden="true" />}{children}</span>;
+export function Stepper({
+  steps,
+}: {
+  steps: { label: string; state: "done" | "current" | "next" }[];
+}) {
+  return (
+    <ol className="ui-steps">
+      {steps.map((step, i) => (
+        <li key={step.label} className={`ui-step ${step.state}`}>
+          <span className="ui-step-dot">{step.state === "done" ? "✓" : i + 1}</span>
+          <span>{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
-export function Toggle({ label, checked, onChange, disabled = false, stateText }: { label: ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; stateText?: ReactNode }) {
-  return <div className={`ui-switch${checked ? " on" : ""}${disabled ? " disabled" : ""}`}>
-    <button type="button" role="switch" aria-checked={checked} aria-label={typeof label === "string" ? label : undefined} disabled={disabled} onClick={() => onChange(!checked)}><span /></button>
-    <span className="ui-switch-text"><b>{label}</b>{stateText && <small>{stateText}</small>}</span>
-  </div>;
+export function Disclosure({
+  title,
+  icon,
+  count,
+  children,
+  open = false,
+  onToggle,
+}: {
+  title: ReactNode;
+  icon?: ReactNode;
+  count?: number;
+  children: ReactNode;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+}) {
+  return (
+    <details
+      className="ui-disclosure"
+      open={open}
+      onToggle={
+        onToggle ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined
+      }
+    >
+      <summary>
+        {icon}
+        <span>{title}</span>
+        {count !== undefined && <span className="ui-disclosure-count">{count}</span>}
+        <span className="ui-disclosure-action">
+          <span className="ui-show">Show ⌄</span>
+          <span className="ui-hide">Hide ⌃</span>
+        </span>
+      </summary>
+      <div className="ui-disclosure-body">{children}</div>
+    </details>
+  );
 }
 
-export function Tabs<T extends string>({ items, value, onChange, label }: { items: { key: T; label: string; icon?: ReactNode; count?: number; href?: string }[]; value: T; onChange: (key: T) => void; label?: string }) {
-  return <div className="ui-tabs" role="tablist" aria-label={label}>
-    {items.map(item => {
-      const content = <>{item.icon}{item.label}{item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}</>;
-      return item.href
-        ? <a key={item.key} href={item.href} role="tab" aria-selected={item.key === value} aria-current={item.key === value ? "page" : undefined} className={item.key === value ? "on" : ""} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); onChange(item.key); }}>{content}</a>
-        : <button key={item.key} type="button" role="tab" aria-selected={item.key === value} className={item.key === value ? "on" : ""} onClick={() => onChange(item.key)}>{content}</button>;
-    })}
-  </div>;
+export function Callout({
+  tone = "info",
+  title,
+  icon,
+  children,
+  className = "",
+}: {
+  tone?: "info" | "warn" | "error" | "ok";
+  title?: ReactNode;
+  icon?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`}
+      role={tone === "error" ? "alert" : tone === "ok" ? "status" : undefined}
+    >
+      {icon && <span className="ui-callout-icon">{icon}</span>}
+      <div>
+        {title && <b className="ui-callout-title">{title}</b>}
+        {children}
+      </div>
+    </div>
+  );
 }
 
-export function Chips<T extends string>({ items, value, onChange }: { items: { key: T; label: string; count?: number }[]; value: T; onChange: (key: T) => void }) {
-  return <div className="ui-chips">{items.map(item => <button key={item.key} type="button" className={`ui-chip${item.key === value ? " on" : ""}`} aria-pressed={item.key === value} onClick={() => onChange(item.key)}>
-    {item.label}{item.count !== undefined && <span className="ui-chip-count">{item.count}</span>}
-  </button>)}</div>;
+export function EmptyState({
+  icon,
+  title,
+  action,
+  tone = "blue",
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  action?: ReactNode;
+  tone?: Tone;
+}) {
+  return (
+    <div className="ui-empty">
+      {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      <p>{title}</p>
+      {action}
+    </div>
+  );
 }
 
-export function ListRow({ icon, title, subtitle, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; tone?: Tone }) {
-  return <div className="ui-list-row">
-    {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-    <div className="ui-list-grow"><b>{title}</b>{subtitle && <small>{subtitle}</small>}</div>
-    {action}
-  </div>;
+export function DevicePicker({
+  devices,
+  onPick,
+}: {
+  devices: { id: string; name: string; status?: string; role?: string }[];
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="ui-device-picker">
+      {devices.map((device) => (
+        <button
+          key={device.id}
+          type="button"
+          className="ui-device-card"
+          onClick={() => onPick(device.id)}
+        >
+          <span className="ui-device-name">{device.name}</span>
+          <span className="ui-device-meta">
+            {device.role === "router" ? "Router" : "Access point"}
+            {device.status && (
+              <>
+                {" "}
+                ·{" "}
+                <StatusPill
+                  tone={
+                    device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"
+                  }
+                >
+                  {device.status === "online"
+                    ? "Online"
+                    : device.status === "offline"
+                      ? "Offline"
+                      : device.status === "degraded"
+                        ? "Degraded"
+                        : device.status === "unknown"
+                          ? "Not checked yet"
+                          : device.status}
+                </StatusPill>
+              </>
+            )}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
-export function ActivityFeed({ items }: { items: { id: string | number; icon?: ReactNode; avatar?: ReactNode; text: ReactNode; time: ReactNode; tone?: string }[] }) {
-  return <div className="ui-feed">{items.map(item => <div className={"ui-feed-row" + (item.tone ? " tone-" + item.tone : "")} key={item.id}>
-    <span className="ui-feed-avatar">{item.avatar ?? item.icon}</span>
-    <div><p>{item.text}</p><small>{item.time}</small></div>
-  </div>)}</div>;
-}
-
-export function Stepper({ steps }: { steps: { label: string; state: "done" | "current" | "next" }[] }) {
-  return <ol className="ui-steps">{steps.map((step, i) => <li key={step.label} className={`ui-step ${step.state}`}>
-    <span className="ui-step-dot">{step.state === "done" ? "✓" : i + 1}</span><span>{step.label}</span>
-  </li>)}</ol>;
-}
-
-export function Disclosure({ title, icon, count, children, open = false, onToggle }: { title: ReactNode; icon?: ReactNode; count?: number; children: ReactNode; open?: boolean; onToggle?: (open: boolean) => void }) {
-  return <details className="ui-disclosure" open={open} onToggle={onToggle ? e => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined}>
-    <summary>{icon}<span>{title}</span>{count !== undefined && <span className="ui-disclosure-count">{count}</span>}
-      <span className="ui-disclosure-action"><span className="ui-show">Show ⌄</span><span className="ui-hide">Hide ⌃</span></span>
-    </summary>
-    <div className="ui-disclosure-body">{children}</div>
-  </details>;
-}
-
-export function Callout({ tone = "info", title, icon, children, className = "" }: { tone?: "info" | "warn" | "error" | "ok"; title?: ReactNode; icon?: ReactNode; children?: ReactNode; className?: string }) {
-  return <div className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`} role={tone === "error" ? "alert" : tone === "ok" ? "status" : undefined}>{icon && <span className="ui-callout-icon">{icon}</span>}<div>{title && <b className="ui-callout-title">{title}</b>}{children}</div></div>;
-}
-
-export function EmptyState({ icon, title, action, tone = "blue" }: { icon?: ReactNode; title: ReactNode; action?: ReactNode; tone?: Tone }) {
-  return <div className="ui-empty">
-    {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-    <p>{title}</p>{action}
-  </div>;
-}
-
-export function DevicePicker({ devices, onPick }: { devices: { id: string; name: string; status?: string; role?: string }[]; onPick: (id: string) => void }) {
-  return <div className="ui-device-picker">{devices.map(device => <button key={device.id} type="button" className="ui-device-card" onClick={() => onPick(device.id)}>
-    <span className="ui-device-name">{device.name}</span>
-    <span className="ui-device-meta">{device.role === "router" ? "Router" : "Access point"}{device.status && <> · <StatusPill tone={device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"}>{device.status==="online"?"Online":device.status==="offline"?"Offline":device.status==="degraded"?"Degraded":device.status==="unknown"?"Not checked yet":device.status}</StatusPill></>}</span>
-  </button>)}</div>;
-}
-
-export function Modal({ title, subtitle, action, children, onClose, wide = false }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+export function Modal({
+  title,
+  subtitle,
+  action,
+  children,
+  onClose,
+  wide = false,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  onClose?: () => void;
+  wide?: boolean;
+}) {
   const titleId = useId();
   const ref = useDialog<HTMLDivElement>(onClose ?? (() => {}));
-  return <div className="ui-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}>
-    <div ref={ref} className={`ui-modal${wide ? " ui-modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-      <header className="ui-modal-head"><div><h2 id={titleId}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>
-      <div className="ui-modal-body">{children}</div>
+  return (
+    <div
+      className="ui-modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div
+        ref={ref}
+        className={`ui-modal${wide ? " ui-modal-wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <header className="ui-modal-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          {action}
+        </header>
+        <div className="ui-modal-body">{children}</div>
+      </div>
     </div>
-  </div>;
+  );
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, footer, empty, rowExtra, ariaLabel }: {
+export function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  onRowClick,
+  footer,
+  empty,
+  rowExtra,
+  ariaLabel,
+}: {
   columns: { key: string; label: string; render?: (row: T) => ReactNode; className?: string }[];
-  rows: T[]; rowKey: (row: T) => string | number; onRowClick?: (row: T) => void; footer?: ReactNode; empty?: ReactNode;
-  rowExtra?: (row: T) => ReactNode; ariaLabel?: string;
+  rows: T[];
+  rowKey: (row: T) => string | number;
+  onRowClick?: (row: T) => void;
+  footer?: ReactNode;
+  empty?: ReactNode;
+  rowExtra?: (row: T) => ReactNode;
+  ariaLabel?: string;
 }) {
-  return <div className="ui-table-wrap">
-    <table className="ui-table" aria-label={ariaLabel}><thead><tr>{columns.map(c => <th key={c.key} className={c.className}>{c.label || <span className="sr-only">{c.key}</span>}</th>)}</tr></thead>
-      <tbody>{rows.length === 0 ? <tr><td colSpan={columns.length} className="ui-table-empty">{empty ?? "Nothing to show."}</td></tr> : rows.map(row => <Fragment key={rowKey(row)}><tr onClick={onRowClick ? () => onRowClick(row) : undefined} className={onRowClick ? "clickable" : undefined} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}>
-        {columns.map(c => <td key={c.key} className={c.className}>{c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}</td>)}
-      </tr>{rowExtra?.(row)}</Fragment>)}</tbody>
-    </table>
-    {footer && <div className="ui-table-foot">{footer}</div>}
-  </div>;
+  return (
+    <div className="ui-table-wrap">
+      <table className="ui-table" aria-label={ariaLabel}>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key} className={c.className}>
+                {c.label || <span className="sr-only">{c.key}</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={columns.length} className="ui-table-empty">
+                {empty ?? "Nothing to show."}
+              </td>
+            </tr>
+          ) : (
+            rows.map((row) => (
+              <Fragment key={rowKey(row)}>
+                <tr
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={onRowClick ? "clickable" : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  role={onRowClick ? "link" : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  {columns.map((c) => (
+                    <td key={c.key} className={c.className}>
+                      {c.render
+                        ? c.render(row)
+                        : String((row as Record<string, unknown>)[c.key] ?? "")}
+                    </td>
+                  ))}
+                </tr>
+                {rowExtra?.(row)}
+              </Fragment>
+            ))
+          )}
+        </tbody>
+      </table>
+      {footer && <div className="ui-table-foot">{footer}</div>}
+    </div>
+  );
 }
 
 export function AreaChart({ values, label = "Usage" }: { values: number[]; label?: string }) {
   const id = useId().replace(/:/g, "");
-  const w = 640, h = 160, max = Math.max(1, ...values);
-  const points = values.length > 1 ? values.map((v, i) => [i / (values.length - 1) * w, h - (v / max) * (h - 16) - 8] as const) : [[0, h] as const];
-  const line = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  return <svg className="ui-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} preserveAspectRatio="none">
-    <defs><linearGradient id={`ui-area-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--primary)" stopOpacity=".22" /><stop offset="1" stopColor="var(--primary)" stopOpacity="0" /></linearGradient></defs>
-    <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#ui-area-${id})`} />
-    <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
-  </svg>;
+  const w = 640,
+    h = 160,
+    max = Math.max(1, ...values);
+  const points =
+    values.length > 1
+      ? values.map((v, i) => [(i / (values.length - 1)) * w, h - (v / max) * (h - 16) - 8] as const)
+      : [[0, h] as const];
+  const line = points
+    .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg
+      className="ui-chart"
+      viewBox={`0 0 ${w} ${h}`}
+      role="img"
+      aria-label={label}
+      preserveAspectRatio="none"
+    >
+      <defs>
+        <linearGradient id={`ui-area-${id}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--primary)" stopOpacity=".22" />
+          <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#ui-area-${id})`} />
+      <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2.5" />
+    </svg>
+  );
 }
 
 export function BarStrip({ values, tone = "blue" }: { values: number[]; tone?: Tone }) {
   const max = Math.max(1, ...values);
-  return <span className={`ui-bar-strip ${toneClass("ui-tone", tone)}`}>{values.map((v, i) => <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} />)}</span>;
+  return (
+    <span className={`ui-bar-strip ${toneClass("ui-tone", tone)}`}>
+      {values.map((v, i) => (
+        <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} />
+      ))}
+    </span>
+  );
 }
 
 export function SplitMeter({ down, up }: { down: number; up: number }) {
   const total = Math.max(1, down + up);
-  return <span className="ui-split"><i style={{ width: `${down / total * 100}%` }} /><i style={{ width: `${up / total * 100}%` }} /></span>;
+  return (
+    <span className="ui-split">
+      <i style={{ width: `${(down / total) * 100}%` }} />
+      <i style={{ width: `${(up / total) * 100}%` }} />
+    </span>
+  );
 }
 
 // A refresh control that always acknowledges the click: it disables, spins and says
 // "Refreshing…" for at least half a second, so a fast re-fetch with unchanged data is visible.
-export function RefreshButton({ onRefresh, label = "Refresh", icon, className = "", disabled = false }: {
-  onRefresh: () => unknown; label?: string; icon?: ReactNode; className?: string; disabled?: boolean;
+export function RefreshButton({
+  onRefresh,
+  label = "Refresh",
+  icon,
+  className = "",
+  disabled = false,
+}: {
+  onRefresh: () => unknown;
+  label?: string;
+  icon?: ReactNode;
+  className?: string;
+  disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   async function run() {
     if (busy || disabled) return;
     setBusy(true);
     const started = Date.now();
-    try { await onRefresh(); }
-    catch { /* the caller shows its own error */ }
-    finally {
+    try {
+      await onRefresh();
+    } catch {
+      /* the caller shows its own error */
+    } finally {
       const left = 550 - (Date.now() - started);
-      if (left > 0) await new Promise(r => setTimeout(r, left));
+      if (left > 0) await new Promise((r) => setTimeout(r, left));
       setBusy(false);
     }
   }
-  return <button type="button" className={`secondary ui-refresh${className ? " " + className : ""}`} disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => void run()}>
-    {busy ? <span className="ui-spinner" aria-hidden="true" /> : (icon ?? <RefreshCw size={15} />)}
-    {busy ? "Refreshing…" : label}
-  </button>;
+  return (
+    <button
+      type="button"
+      className={`secondary ui-refresh${className ? " " + className : ""}`}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      onClick={() => void run()}
+    >
+      {busy ? (
+        <span className="ui-spinner" aria-hidden="true" />
+      ) : (
+        (icon ?? <RefreshCw size={15} />)
+      )}
+      {busy ? "Refreshing…" : label}
+    </button>
+  );
 }
 
 export function Skeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
-  return <div className="ui-skeleton" role="status" aria-label={label}>
-    {Array.from({ length: rows }, (_, i) => <span key={i} className="ui-skeleton-bar" />)}
-  </div>;
+  return (
+    <div className="ui-skeleton" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="ui-skeleton-bar" />
+      ))}
+    </div>
+  );
 }

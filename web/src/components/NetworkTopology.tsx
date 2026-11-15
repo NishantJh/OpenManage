@@ -1,27 +1,77 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import type { NetworkPort, NetworkSwitch, NetworkTopology, Role, UsageInterface, UsageView, WifiClient } from "../types";
-import { Button, Callout, Card, DataTable, Disclosure, EmptyState, Field, StatusPill, TextInput, timeAgo, useConfirm } from "./ui";
+import type {
+  NetworkPort,
+  NetworkSwitch,
+  NetworkTopology,
+  Role,
+  UsageInterface,
+  UsageView,
+  WifiClient,
+} from "../types";
+import {
+  Button,
+  Callout,
+  Card,
+  DataTable,
+  Disclosure,
+  EmptyState,
+  Field,
+  StatusPill,
+  TextInput,
+  timeAgo,
+  useConfirm,
+} from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
-const statusText = { ready: "Ready", unsupported: "Not supported", unreadable: "Unreadable" } as const;
-const switchText: Record<string, string> = { dsa: "DSA switch", swconfig: "swconfig switch", bridge: "Software bridge", unknown: "Unknown" };
-const portKindText: Record<string, string> = { ethernet: "Ethernet", wifi: "Wi-Fi", bridge: "Bridge", conduit: "CPU port" };
-const linkText: Record<string, string> = { wired: "Wired cable", wifi: "Wireless backhaul", unknown: "Unknown" };
+const statusText = {
+  ready: "Ready",
+  unsupported: "Not supported",
+  unreadable: "Unreadable",
+} as const;
+const switchText: Record<string, string> = {
+  dsa: "DSA switch",
+  swconfig: "swconfig switch",
+  bridge: "Software bridge",
+  unknown: "Unknown",
+};
+const portKindText: Record<string, string> = {
+  ethernet: "Ethernet",
+  wifi: "Wi-Fi",
+  bridge: "Bridge",
+  conduit: "CPU port",
+};
+const linkText: Record<string, string> = {
+  wired: "Wired cable",
+  wifi: "Wireless backhaul",
+  unknown: "Unknown",
+};
 
 const emptySwitchForm = { id: "", name: "", address: "", port_count: "", notes: "" };
 const portNotePattern = /^[A-Za-z0-9_.@:-]{1,32}$/;
 
 function vlanText(vlans?: NetworkPort["vlans"]) {
   if (!vlans?.length) return "—";
-  return vlans.map(v => `VLAN ${v.id} ${v.tagged ? "tagged" : "untagged"}${v.pvid ? " (PVID)" : ""}`).join(", ");
+  return vlans
+    .map((v) => `VLAN ${v.id} ${v.tagged ? "tagged" : "untagged"}${v.pvid ? " (PVID)" : ""}`)
+    .join(", ");
 }
 
 // A short human note on one port ("Living room TV"), edited in place. The note is display
 // metadata only; saving an empty value removes it.
-function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: string; label?: string; onSaved: (label: string) => void }) {
+function PortNote({
+  deviceID,
+  port,
+  label,
+  onSaved,
+}: {
+  deviceID: string;
+  port: string;
+  label?: string;
+  onSaved: (label: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(label ?? "");
   const [busy, setBusy] = useState(false);
@@ -33,29 +83,78 @@ function PortNote({ deviceID, port, label, onSaved }: { deviceID: string; port: 
     wasEditing.current = editing;
   }, [editing]);
   async function save() {
-    setBusy(true); setError("");
+    setBusy(true);
+    setError("");
     try {
       const saved = await apiJSON<{ port: string; label: string }>(
-        `/api/devices/${encodeURIComponent(deviceID)}/wiring/ports`, "PATCH",
-        { port, label: text.trim() }, "Could not save the port note");
+        `/api/devices/${encodeURIComponent(deviceID)}/wiring/ports`,
+        "PATCH",
+        { port, label: text.trim() },
+        "Could not save the port note",
+      );
       onSaved(saved.label);
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the port note");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
-  if (!editing) return <button ref={trigger} type="button" className="port-note" onClick={() => { setText(label ?? ""); setError(""); setEditing(true); }}
-    title={label ? `Edit the note for ${port}` : `Add a note for ${port}`}>
-    {label ? <span>{label}</span> : <span className="muted">Add note…</span>}
-  </button>;
-  return <div className="port-note-edit">
-    <TextInput size="sm" autoFocus ariaLabel={`Note for ${port}`} value={text} maxLength={80} disabled={busy}
-      placeholder="e.g. Living room TV" onChange={setText}
-      onKeyDown={e => { if (e.key === "Escape" && !busy) { setEditing(false); setError(""); } if (e.key === "Enter") { e.preventDefault(); void save(); } }} />
-    <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
-    <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setError(""); }} disabled={busy}>Cancel</Button>
-    {error && <small className="error-text">{error}</small>}
-  </div>;
+  if (!editing)
+    return (
+      <button
+        ref={trigger}
+        type="button"
+        className="port-note"
+        onClick={() => {
+          setText(label ?? "");
+          setError("");
+          setEditing(true);
+        }}
+        title={label ? `Edit the note for ${port}` : `Add a note for ${port}`}
+      >
+        {label ? <span>{label}</span> : <span className="muted">Add note…</span>}
+      </button>
+    );
+  return (
+    <div className="port-note-edit">
+      <TextInput
+        size="sm"
+        autoFocus
+        ariaLabel={`Note for ${port}`}
+        value={text}
+        maxLength={80}
+        disabled={busy}
+        placeholder="e.g. Living room TV"
+        onChange={setText}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !busy) {
+            setEditing(false);
+            setError("");
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void save();
+          }
+        }}
+      />
+      <Button size="sm" onClick={() => void save()} disabled={busy}>
+        {busy ? "Saving…" : "Save"}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setEditing(false);
+          setError("");
+        }}
+        disabled={busy}
+      >
+        Cancel
+      </Button>
+      {error && <small className="error-text">{error}</small>}
+    </div>
+  );
 }
 
 // VLAN discovery, phase V1 (pillar 8). Reads every enrolled device live over SSH and
@@ -81,64 +180,161 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   async function load() {
     if (!isAdmin) return;
     const seq = ++loadSeq.current;
-    setLoading(true); setError(""); setClientWarning("");
+    setLoading(true);
+    setError("");
+    setClientWarning("");
     try {
       const [t, c, u] = await Promise.all([
-        apiJSON<NetworkTopology>("/api/network/topology", "GET", undefined, "Could not read the network topology"),
+        apiJSON<NetworkTopology>(
+          "/api/network/topology",
+          "GET",
+          undefined,
+          "Could not read the network topology",
+        ),
         // A Wi-Fi client read failing (short database hiccup) must not hide the whole
         // topology card; the graph keeps its wired clients and the card says what is missing.
-        apiJSON<WifiClient[]>("/api/wifi-clients", "GET", undefined, "Could not load Wi-Fi clients").catch(() => null),
-        apiJSON<UsageView>("/api/usage?hours=24", "GET", undefined, "Could not load wired clients").catch(() => ({ enabled: false, hours: 24, interfaces: [] } as UsageView)),
+        apiJSON<WifiClient[]>(
+          "/api/wifi-clients",
+          "GET",
+          undefined,
+          "Could not load Wi-Fi clients",
+        ).catch(() => null),
+        apiJSON<UsageView>(
+          "/api/usage?hours=24",
+          "GET",
+          undefined,
+          "Could not load wired clients",
+        ).catch(() => ({ enabled: false, hours: 24, interfaces: [] }) as UsageView),
       ]);
       if (seq !== loadSeq.current) return;
-      setTopology(t); setClients(c ?? []); setUsage(u.interfaces);
-      setClientWarning(c === null ? "Wi-Fi clients could not be read. The map shows wired clients only; refresh to try again." : "");
-    } catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Could not read the network topology"); }
-    finally { if (seq === loadSeq.current) setLoading(false); }
+      setTopology(t);
+      setClients(c ?? []);
+      setUsage(u.interfaces);
+      setClientWarning(
+        c === null
+          ? "Wi-Fi clients could not be read. The map shows wired clients only; refresh to try again."
+          : "",
+      );
+    } catch (e) {
+      if (seq === loadSeq.current)
+        setError(e instanceof Error ? e.message : "Could not read the network topology");
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
   }
   async function loadSwitches() {
-    try { setSwitches(await apiJSON<NetworkSwitch[]>("/api/network/switches", "GET", undefined, "Could not load managed switches")); }
-    catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not load managed switches"); }
+    try {
+      setSwitches(
+        await apiJSON<NetworkSwitch[]>(
+          "/api/network/switches",
+          "GET",
+          undefined,
+          "Could not load managed switches",
+        ),
+      );
+    } catch (e) {
+      setSwitchError(e instanceof Error ? e.message : "Could not load managed switches");
+    }
   }
   async function saveSwitch() {
     const name = switchForm.name.trim();
-    if (!name) { setSwitchError("Give the switch a name."); return; }
-    setSwitchBusy(true); setSwitchError("");
-    const body = { name, address: switchForm.address.trim(), port_count: Number(switchForm.port_count) || 0, notes: switchForm.notes.trim() };
+    if (!name) {
+      setSwitchError("Give the switch a name.");
+      return;
+    }
+    setSwitchBusy(true);
+    setSwitchError("");
+    const body = {
+      name,
+      address: switchForm.address.trim(),
+      port_count: Number(switchForm.port_count) || 0,
+      notes: switchForm.notes.trim(),
+    };
     try {
-      if (switchForm.id) await apiJSON<NetworkSwitch>(`/api/network/switches/${switchForm.id}`, "PATCH", body, "Could not save the switch");
-      else await apiJSON<NetworkSwitch>("/api/network/switches", "POST", body, "Could not add the switch");
-      setSwitchForm(emptySwitchForm); setAddingSwitch(false);
+      if (switchForm.id)
+        await apiJSON<NetworkSwitch>(
+          `/api/network/switches/${switchForm.id}`,
+          "PATCH",
+          body,
+          "Could not save the switch",
+        );
+      else
+        await apiJSON<NetworkSwitch>(
+          "/api/network/switches",
+          "POST",
+          body,
+          "Could not add the switch",
+        );
+      setSwitchForm(emptySwitchForm);
+      setAddingSwitch(false);
       await loadSwitches();
-    } catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not save the switch"); }
-    finally { setSwitchBusy(false); }
+    } catch (e) {
+      setSwitchError(e instanceof Error ? e.message : "Could not save the switch");
+    } finally {
+      setSwitchBusy(false);
+    }
   }
   async function removeSwitch(s: NetworkSwitch) {
-    if (!await confirm({ title: "Remove switch?", body: `Remove "${s.name}" from the switch inventory? Access points keep their wiring.`, confirmLabel: "Remove switch", danger: true })) return;
+    if (
+      !(await confirm({
+        title: "Remove switch?",
+        body: `Remove "${s.name}" from the switch inventory? Access points keep their wiring.`,
+        confirmLabel: "Remove switch",
+        danger: true,
+      }))
+    )
+      return;
     setSwitchError("");
     try {
-      await apiJSON<{ ok: boolean }>(`/api/network/switches/${s.id}`, "DELETE", undefined, "Could not remove the switch");
+      await apiJSON<{ ok: boolean }>(
+        `/api/network/switches/${s.id}`,
+        "DELETE",
+        undefined,
+        "Could not remove the switch",
+      );
       if (switchForm.id === s.id) setSwitchForm(emptySwitchForm);
       await loadSwitches();
-    } catch (e) { setSwitchError(e instanceof Error ? e.message : "Could not remove the switch"); }
+    } catch (e) {
+      setSwitchError(e instanceof Error ? e.message : "Could not remove the switch");
+    }
   }
   function editSwitch(s: NetworkSwitch) {
-    setSwitchForm({ id: s.id, name: s.name, address: s.address, port_count: String(s.port_count), notes: s.notes });
+    setSwitchForm({
+      id: s.id,
+      name: s.name,
+      address: s.address,
+      port_count: String(s.port_count),
+      notes: s.notes,
+    });
   }
   // Update one port's note in place; a reload would ask every device again.
   function setPortLabel(deviceID: string, port: string, label: string) {
-    setTopology(t => t ? {
-      ...t,
-      devices: t.devices.map(d => d.device_id !== deviceID ? d : {
-        ...d, ports: d.ports.map(p => p.name !== port ? p : { ...p, label: label || undefined }),
-      }),
-    } : t);
+    setTopology((t) =>
+      t
+        ? {
+            ...t,
+            devices: t.devices.map((d) =>
+              d.device_id !== deviceID
+                ? d
+                : {
+                    ...d,
+                    ports: d.ports.map((p) =>
+                      p.name !== port ? p : { ...p, label: label || undefined },
+                    ),
+                  },
+            ),
+          }
+        : t,
+    );
   }
-  useEffect(() => { void load(); void loadSwitches() }, [isAdmin]);
+  useEffect(() => {
+    void load();
+    void loadSwitches();
+  }, [isAdmin]);
 
   const devices = topology?.devices ?? [];
   const links = topology?.links ?? [];
-  const ready = devices.filter(d => d.status === "ready").length;
+  const ready = devices.filter((d) => d.status === "ready").length;
   const switchGroups = new Map<string, { name: string; devices: typeof devices }>();
   for (const d of devices) {
     if (d.uplink_kind !== "switch") continue;
@@ -149,7 +345,9 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     switchGroups.set(key, group);
   }
   const switchList = [...switchGroups.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const declaredOnly = switchList.filter(g => !switches.some(s => s.name.trim().toLowerCase() === g.name.trim().toLowerCase()));
+  const declaredOnly = switchList.filter(
+    (g) => !switches.some((s) => s.name.trim().toLowerCase() === g.name.trim().toLowerCase()),
+  );
   const formOpen = addingSwitch || Boolean(switchForm.id);
   const apsBySwitch = new Map<string, typeof devices>();
   for (const d of devices) {
@@ -159,106 +357,464 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     group.push(d);
     apsBySwitch.set(key, group);
   }
-  return <div className="network-topology">
-    {!isAdmin && <div className="notice">Live ports and VLANs are administrator-only. The switch inventory below is visible to any signed-in user.</div>}
-    {error && <div className="error"><AlertTriangle size={17} />{error}</div>}
-    {isAdmin && <Card icon={<Cable size={18} />} title="Topology" tone="green"
-      subtitle={topology ? `Read live from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.` : "Reads each device's ports and network configuration. Nothing is changed."}
-      action={<Button variant="secondary" icon={<RefreshCw size={14} />} busy={loading} onClick={() => void load()}>Refresh</Button>}>
-      {topology?.warnings?.map(w => <Callout key={w} tone="warn" icon={<AlertTriangle size={15} />}>{w}</Callout>)}
-      {clientWarning && <Callout tone="warn" icon={<AlertTriangle size={15} />}>{clientWarning}</Callout>}
-      {!topology && !loading && !error && <EmptyState icon={<Cable size={18} />} title="No topology read yet." />}
-      {topology && devices.length === 0 && <EmptyState icon={<Cable size={18} />} title="No enrolled devices. Add and enroll a device first." />}
-      {topology && devices.length > 0 && <NetworkTopologyGraph devices={devices} links={links} switches={switches} clients={clients} usage={usage} />}
-      {topology && devices.length > 0 && <p className="muted">
-        {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN planning.
-        Management stays on the untagged default VLAN; a new VLAN is only added.
-      </p>}
-    </Card>}
+  return (
+    <div className="network-topology">
+      {!isAdmin && (
+        <div className="notice">
+          Live ports and VLANs are administrator-only. The switch inventory below is visible to any
+          signed-in user.
+        </div>
+      )}
+      {error && (
+        <div className="error">
+          <AlertTriangle size={17} />
+          {error}
+        </div>
+      )}
+      {isAdmin && (
+        <Card
+          icon={<Cable size={18} />}
+          title="Topology"
+          tone="green"
+          subtitle={
+            topology
+              ? `Read live from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.`
+              : "Reads each device's ports and network configuration. Nothing is changed."
+          }
+          action={
+            <Button
+              variant="secondary"
+              icon={<RefreshCw size={14} />}
+              busy={loading}
+              onClick={() => void load()}
+            >
+              Refresh
+            </Button>
+          }
+        >
+          {topology?.warnings?.map((w) => (
+            <Callout key={w} tone="warn" icon={<AlertTriangle size={15} />}>
+              {w}
+            </Callout>
+          ))}
+          {clientWarning && (
+            <Callout tone="warn" icon={<AlertTriangle size={15} />}>
+              {clientWarning}
+            </Callout>
+          )}
+          {!topology && !loading && !error && (
+            <EmptyState icon={<Cable size={18} />} title="No topology read yet." />
+          )}
+          {topology && devices.length === 0 && (
+            <EmptyState
+              icon={<Cable size={18} />}
+              title="No enrolled devices. Add and enroll a device first."
+            />
+          )}
+          {topology && devices.length > 0 && (
+            <NetworkTopologyGraph
+              devices={devices}
+              links={links}
+              switches={switches}
+              clients={clients}
+              usage={usage}
+            />
+          )}
+          {topology && devices.length > 0 && (
+            <p className="muted">
+              {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN
+              planning. Management stays on the untagged default VLAN; a new VLAN is only added.
+            </p>
+          )}
+        </Card>
+      )}
 
-    <Card icon={<Network size={18} />} title="Switches" tone="teal"
-      subtitle="Switches you record by hand, plus any an access point says it connects through. OpenManage never reads or configures a switch."
-      action={isAdmin && !formOpen ? <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setAddingSwitch(true)}>Add switch</Button> : undefined}>
-      {switchError && <div className="error"><AlertTriangle size={17} />{switchError}</div>}
-      {!switchError && switches.length === 0 && declaredOnly.length === 0 && <p className="muted">{isAdmin ? "No switches yet. Add one to group the access points behind it." : "No switches recorded yet."}</p>}
-      {switches.map(s => {
-        const aps = apsBySwitch.get(s.name.trim().toLowerCase()) ?? [];
-        return <div className="network-switch-row" key={s.id}>
-          <span className="ui-tile ui-tile-teal"><Network size={16} /></span>
-          <div>
-            <b>{s.name}</b>
-            <small>{[s.address, s.port_count ? `${s.port_count} ports` : "", s.notes].filter(Boolean).join(" · ") || "No address or notes."}</small>
-            <small>{aps.length ? aps.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ") : "No access point declares this switch."}</small>
+      <Card
+        icon={<Network size={18} />}
+        title="Switches"
+        tone="teal"
+        subtitle="Switches you record by hand, plus any an access point says it connects through. OpenManage never reads or configures a switch."
+        action={
+          isAdmin && !formOpen ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Plus size={14} />}
+              onClick={() => setAddingSwitch(true)}
+            >
+              Add switch
+            </Button>
+          ) : undefined
+        }
+      >
+        {switchError && (
+          <div className="error">
+            <AlertTriangle size={17} />
+            {switchError}
           </div>
-          <StatusPill tone="info">{aps.length} AP{aps.length === 1 ? "" : "s"}</StatusPill>
-          {isAdmin && <div className="row-actions">
-            <Button size="sm" variant="ghost" icon={<Pencil size={13} />} title={"Edit " + s.name} ariaLabel={"Edit " + s.name} onClick={() => editSwitch(s)} />
-            <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} title={"Remove " + s.name} ariaLabel={"Remove " + s.name} onClick={() => void removeSwitch(s)} />
-          </div>}
-        </div>;
-      })}
-      {declaredOnly.map(group => <div className="network-switch-row" key={group.name}>
-        <span className="ui-tile ui-tile-violet"><Network size={16} /></span>
-        <div><b>{group.name}</b><small>{group.devices.map(d => d.device_name + (d.uplink_port ? " · " + d.uplink_port : "")).join(", ")}</small><small>Set on the access point's Wiring card.</small></div>
-        <StatusPill tone="info">{group.devices.length} AP{group.devices.length === 1 ? "" : "s"}</StatusPill>
-      </div>)}
-      {devices.some(d => d.uplink_kind === "router") && <p className="muted">Some access points connect directly to the router. Change that on their Wiring card if a switch sits in between.</p>}
-      {isAdmin && formOpen && <form className="network-plan-form" onSubmit={e => { e.preventDefault(); void saveSwitch(); }}>
-        <div className="network-plan-fields">
-          <Field label={switchForm.id ? "Switch name" : "New switch name"}><TextInput value={switchForm.name} maxLength={64} placeholder="e.g. Garage switch" onChange={v=>setSwitchForm({ ...switchForm, name: v })}/></Field>
-          <Field label="Address" help="Optional."><TextInput value={switchForm.address} maxLength={253} placeholder="e.g. 192.168.1.20" onChange={v=>setSwitchForm({ ...switchForm, address: v })}/></Field>
-          <Field label="Ports" help="Optional."><TextInput inputMode="numeric" value={switchForm.port_count} maxLength={3} placeholder="e.g. 8" onChange={v=>setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })}/></Field>
-          <Field label="Notes" help="Optional. Do not store passwords or keys here."><TextInput value={switchForm.notes} maxLength={500} placeholder="e.g. Unmanaged 8-port switch" onChange={v=>setSwitchForm({ ...switchForm, notes: v })}/></Field>
-        </div>
-        <div className="row-actions">
-          <Button type="submit" variant="primary" icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />} busy={switchBusy} disabled={!switchForm.name.trim()}>{switchForm.id ? "Save switch" : "Add switch"}</Button>
-          <Button onClick={() => { setSwitchForm(emptySwitchForm); setAddingSwitch(false); }}>Cancel</Button>
-          {!switchForm.name.trim() && <small className="muted">Enter a name to add.</small>}
-        </div>
-      </form>}
-    </Card>
+        )}
+        {!switchError && switches.length === 0 && declaredOnly.length === 0 && (
+          <p className="muted">
+            {isAdmin
+              ? "No switches yet. Add one to group the access points behind it."
+              : "No switches recorded yet."}
+          </p>
+        )}
+        {switches.map((s) => {
+          const aps = apsBySwitch.get(s.name.trim().toLowerCase()) ?? [];
+          return (
+            <div className="network-switch-row" key={s.id}>
+              <span className="ui-tile ui-tile-teal">
+                <Network size={16} />
+              </span>
+              <div>
+                <b>{s.name}</b>
+                <small>
+                  {[s.address, s.port_count ? `${s.port_count} ports` : "", s.notes]
+                    .filter(Boolean)
+                    .join(" · ") || "No address or notes."}
+                </small>
+                <small>
+                  {aps.length
+                    ? aps
+                        .map((d) => d.device_name + (d.uplink_port ? " · " + d.uplink_port : ""))
+                        .join(", ")
+                    : "No access point declares this switch."}
+                </small>
+              </div>
+              <StatusPill tone="info">
+                {aps.length} AP{aps.length === 1 ? "" : "s"}
+              </StatusPill>
+              {isAdmin && (
+                <div className="row-actions">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Pencil size={13} />}
+                    title={"Edit " + s.name}
+                    ariaLabel={"Edit " + s.name}
+                    onClick={() => editSwitch(s)}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Trash2 size={13} />}
+                    title={"Remove " + s.name}
+                    ariaLabel={"Remove " + s.name}
+                    onClick={() => void removeSwitch(s)}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {declaredOnly.map((group) => (
+          <div className="network-switch-row" key={group.name}>
+            <span className="ui-tile ui-tile-violet">
+              <Network size={16} />
+            </span>
+            <div>
+              <b>{group.name}</b>
+              <small>
+                {group.devices
+                  .map((d) => d.device_name + (d.uplink_port ? " · " + d.uplink_port : ""))
+                  .join(", ")}
+              </small>
+              <small>Set on the access point's Wiring card.</small>
+            </div>
+            <StatusPill tone="info">
+              {group.devices.length} AP{group.devices.length === 1 ? "" : "s"}
+            </StatusPill>
+          </div>
+        ))}
+        {devices.some((d) => d.uplink_kind === "router") && (
+          <p className="muted">
+            Some access points connect directly to the router. Change that on their Wiring card if a
+            switch sits in between.
+          </p>
+        )}
+        {isAdmin && formOpen && (
+          <form
+            className="network-plan-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveSwitch();
+            }}
+          >
+            <div className="network-plan-fields">
+              <Field label={switchForm.id ? "Switch name" : "New switch name"}>
+                <TextInput
+                  value={switchForm.name}
+                  maxLength={64}
+                  placeholder="e.g. Garage switch"
+                  onChange={(v) => setSwitchForm({ ...switchForm, name: v })}
+                />
+              </Field>
+              <Field label="Address" help="Optional.">
+                <TextInput
+                  value={switchForm.address}
+                  maxLength={253}
+                  placeholder="e.g. 192.168.1.20"
+                  onChange={(v) => setSwitchForm({ ...switchForm, address: v })}
+                />
+              </Field>
+              <Field label="Ports" help="Optional.">
+                <TextInput
+                  inputMode="numeric"
+                  value={switchForm.port_count}
+                  maxLength={3}
+                  placeholder="e.g. 8"
+                  onChange={(v) =>
+                    setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })
+                  }
+                />
+              </Field>
+              <Field label="Notes" help="Optional. Do not store passwords or keys here.">
+                <TextInput
+                  value={switchForm.notes}
+                  maxLength={500}
+                  placeholder="e.g. Unmanaged 8-port switch"
+                  onChange={(v) => setSwitchForm({ ...switchForm, notes: v })}
+                />
+              </Field>
+            </div>
+            <div className="row-actions">
+              <Button
+                type="submit"
+                variant="primary"
+                icon={switchForm.id ? <Pencil size={14} /> : <Plus size={14} />}
+                busy={switchBusy}
+                disabled={!switchForm.name.trim()}
+              >
+                {switchForm.id ? "Save switch" : "Add switch"}
+              </Button>
+              <Button
+                onClick={() => {
+                  setSwitchForm(emptySwitchForm);
+                  setAddingSwitch(false);
+                }}
+              >
+                Cancel
+              </Button>
+              {!switchForm.name.trim() && <small className="muted">Enter a name to add.</small>}
+            </div>
+          </form>
+        )}
+      </Card>
 
-    {isAdmin && topology && links.length > 0 && <Card icon={<Wifi size={18} />} title="Connections" tone="blue"
-      subtitle="Which port each device was last seen behind. Routers have no uplink.">
-      <DataTable columns={[
-        { key: "device", label: "DEVICE", render: l => <b>{l.device_name}</b> },
-        { key: "link", label: "LINK", render: l => <StatusPill tone={l.kind === "wired" ? "ok" : l.kind === "wifi" ? "warn" : "mute"}>{linkText[l.kind] ?? l.kind}</StatusPill> },
-        { key: "behind", label: "CONNECTED TO", render: l => l.behind_device_name ? <>{l.behind_device_name}{l.port && <> · port <code>{l.port}</code></>}</> : <span className="muted">{l.note}</span> },
-        { key: "mac", label: "SEEN AS", render: l => l.mac_hint ? <code>{l.mac_hint}</code> : <span className="muted">—</span> },
-      ]} rows={links} rowKey={l => l.device_id} empty="No connections seen." />
-    </Card>}
+      {isAdmin && topology && links.length > 0 && (
+        <Card
+          icon={<Wifi size={18} />}
+          title="Connections"
+          tone="blue"
+          subtitle="Which port each device was last seen behind. Routers have no uplink."
+        >
+          <DataTable
+            columns={[
+              { key: "device", label: "DEVICE", render: (l) => <b>{l.device_name}</b> },
+              {
+                key: "link",
+                label: "LINK",
+                render: (l) => (
+                  <StatusPill
+                    tone={l.kind === "wired" ? "ok" : l.kind === "wifi" ? "warn" : "mute"}
+                  >
+                    {linkText[l.kind] ?? l.kind}
+                  </StatusPill>
+                ),
+              },
+              {
+                key: "behind",
+                label: "CONNECTED TO",
+                render: (l) =>
+                  l.behind_device_name ? (
+                    <>
+                      {l.behind_device_name}
+                      {l.port && (
+                        <>
+                          {" "}
+                          · port <code>{l.port}</code>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span className="muted">{l.note}</span>
+                  ),
+              },
+              {
+                key: "mac",
+                label: "SEEN AS",
+                render: (l) =>
+                  l.mac_hint ? <code>{l.mac_hint}</code> : <span className="muted">—</span>,
+              },
+            ]}
+            rows={links}
+            rowKey={(l) => l.device_id}
+            empty="No connections seen."
+          />
+        </Card>
+      )}
 
-    {isAdmin && topology && devices.length > 0 && <Card icon={<Cable size={18} />} title="Devices and ports" tone="indigo"
-      subtitle="Port state and VLAN membership from each device's live network configuration. Add a note to an Ethernet port to say what is plugged into it.">
-      {devices.map(d => <Disclosure key={d.device_id} title={d.device_name} icon={<StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>} count={d.ports.length}>
-        <div className="network-device-meta">
-          <span>{d.role === "router" ? "Router" : d.role === "access_point" ? "Access point" : "No role set"}</span>
-          <span>OpenWrt {d.release || "version unknown"}</span>
-          <span>{switchText[d.switch] ?? d.switch}</span>
-          {d.bridge && <span>Bridge <code>{d.bridge}</code></span>}
-          <span>Uplink: {d.role === "router" ? (d.uplink_local_port ? "port " + d.uplink_local_port + " (internet)" : "upstream (internet)") : (d.uplink_local_port ? d.uplink_local_port + " → " : "") + (d.uplink_kind === "router" ? "Router" : d.uplink_kind === "switch" ? "Switch" + (d.uplink_name ? " · " + d.uplink_name : "") + (d.uplink_port ? " · " + d.uplink_port : "") : "Auto")}</span>
-          <span><code>{d.address}</code></span>
-        </div>
-        {d.reason && <Callout tone={d.status === "ready" ? "info" : "warn"} title={d.status === "ready" ? undefined : statusText[d.status]}>{d.reason}</Callout>}
-        {d.warnings?.map(w => <Callout key={w} tone="warn"><span>{w}</span></Callout>)}
-        <DataTable columns={[
-          { key: "port", label: "PORT", render: p => <span className="network-port-label">{p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}<code>{p.name}</code></span> },
-          { key: "note", label: "NOTE", render: p => p.kind === "wifi" || !portNotePattern.test(p.name) ? <span className="muted">—</span> : <PortNote deviceID={d.device_id} port={p.name} label={p.label} onSaved={label => setPortLabel(d.device_id, p.name, label)} /> },
-          { key: "kind", label: "TYPE", render: p => portKindText[p.kind] ?? p.kind },
-          { key: "state", label: "LINK", render: p => !p.present ? <span className="muted">Not present</span> : <StatusPill tone={p.up ? "ok" : "mute"}>{p.up ? "Up" : "Down"}</StatusPill> },
-          { key: "speed", label: "SPEED", render: p => p.speed_mbps ? `${p.speed_mbps} Mb/s` : <span className="muted">—</span> },
-          { key: "vlans", label: "VLANS", render: p => p.vlans?.length ? vlanText(p.vlans) : <span className="muted">No VLAN</span> },
-        ]} rows={d.ports} rowKey={p => p.name} empty="No ports found." />
-        {d.vlans.length > 0 && <div className="network-vlan-list">
-          {d.vlans.map(v => <div key={v.id}><b>VLAN {v.id}</b>{v.device && <> on <code>{v.device}</code></>}: {v.ports.length ? v.ports.map(p => `${p.port} ${p.tagged ? "tagged" : "untagged"}${p.pvid ? " (PVID)" : ""}`).join(", ") : "no ports"}</div>)}
-        </div>}
-        {d.networks.length > 0 && <div className="network-interface-list">
-          <b>Networks</b>
-          <div>{d.networks.map(n => <span className="pill" key={n.name}>{n.name} · {n.proto}{n.device ? " · " + n.device : ""}{n.disabled ? " · off" : ""}</span>)}</div>
-        </div>}
-      </Disclosure>)}
-    </Card>}
+      {isAdmin && topology && devices.length > 0 && (
+        <Card
+          icon={<Cable size={18} />}
+          title="Devices and ports"
+          tone="indigo"
+          subtitle="Port state and VLAN membership from each device's live network configuration. Add a note to an Ethernet port to say what is plugged into it."
+        >
+          {devices.map((d) => (
+            <Disclosure
+              key={d.device_id}
+              title={d.device_name}
+              icon={<StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>}
+              count={d.ports.length}
+            >
+              <div className="network-device-meta">
+                <span>
+                  {d.role === "router"
+                    ? "Router"
+                    : d.role === "access_point"
+                      ? "Access point"
+                      : "No role set"}
+                </span>
+                <span>OpenWrt {d.release || "version unknown"}</span>
+                <span>{switchText[d.switch] ?? d.switch}</span>
+                {d.bridge && (
+                  <span>
+                    Bridge <code>{d.bridge}</code>
+                  </span>
+                )}
+                <span>
+                  Uplink:{" "}
+                  {d.role === "router"
+                    ? d.uplink_local_port
+                      ? "port " + d.uplink_local_port + " (internet)"
+                      : "upstream (internet)"
+                    : (d.uplink_local_port ? d.uplink_local_port + " → " : "") +
+                      (d.uplink_kind === "router"
+                        ? "Router"
+                        : d.uplink_kind === "switch"
+                          ? "Switch" +
+                            (d.uplink_name ? " · " + d.uplink_name : "") +
+                            (d.uplink_port ? " · " + d.uplink_port : "")
+                          : "Auto")}
+                </span>
+                <span>
+                  <code>{d.address}</code>
+                </span>
+              </div>
+              {d.reason && (
+                <Callout
+                  tone={d.status === "ready" ? "info" : "warn"}
+                  title={d.status === "ready" ? undefined : statusText[d.status]}
+                >
+                  {d.reason}
+                </Callout>
+              )}
+              {d.warnings?.map((w) => (
+                <Callout key={w} tone="warn">
+                  <span>{w}</span>
+                </Callout>
+              ))}
+              <DataTable
+                columns={[
+                  {
+                    key: "port",
+                    label: "PORT",
+                    render: (p) => (
+                      <span className="network-port-label">
+                        {p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}
+                        <code>{p.name}</code>
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "note",
+                    label: "NOTE",
+                    render: (p) =>
+                      p.kind === "wifi" || !portNotePattern.test(p.name) ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <PortNote
+                          deviceID={d.device_id}
+                          port={p.name}
+                          label={p.label}
+                          onSaved={(label) => setPortLabel(d.device_id, p.name, label)}
+                        />
+                      ),
+                  },
+                  { key: "kind", label: "TYPE", render: (p) => portKindText[p.kind] ?? p.kind },
+                  {
+                    key: "state",
+                    label: "LINK",
+                    render: (p) =>
+                      !p.present ? (
+                        <span className="muted">Not present</span>
+                      ) : (
+                        <StatusPill tone={p.up ? "ok" : "mute"}>{p.up ? "Up" : "Down"}</StatusPill>
+                      ),
+                  },
+                  {
+                    key: "speed",
+                    label: "SPEED",
+                    render: (p) =>
+                      p.speed_mbps ? `${p.speed_mbps} Mb/s` : <span className="muted">—</span>,
+                  },
+                  {
+                    key: "vlans",
+                    label: "VLANS",
+                    render: (p) =>
+                      p.vlans?.length ? vlanText(p.vlans) : <span className="muted">No VLAN</span>,
+                  },
+                ]}
+                rows={d.ports}
+                rowKey={(p) => p.name}
+                empty="No ports found."
+              />
+              {d.vlans.length > 0 && (
+                <div className="network-vlan-list">
+                  {d.vlans.map((v) => (
+                    <div key={v.id}>
+                      <b>VLAN {v.id}</b>
+                      {v.device && (
+                        <>
+                          {" "}
+                          on <code>{v.device}</code>
+                        </>
+                      )}
+                      :{" "}
+                      {v.ports.length
+                        ? v.ports
+                            .map(
+                              (p) =>
+                                `${p.port} ${p.tagged ? "tagged" : "untagged"}${p.pvid ? " (PVID)" : ""}`,
+                            )
+                            .join(", ")
+                        : "no ports"}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {d.networks.length > 0 && (
+                <div className="network-interface-list">
+                  <b>Networks</b>
+                  <div>
+                    {d.networks.map((n) => (
+                      <span className="pill" key={n.name}>
+                        {n.name} · {n.proto}
+                        {n.device ? " · " + n.device : ""}
+                        {n.disabled ? " · off" : ""}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Disclosure>
+          ))}
+        </Card>
+      )}
 
-    {dialog}
-  </div>;
+      {dialog}
+    </div>
+  );
 }

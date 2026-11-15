@@ -14,7 +14,9 @@ export function useDiagnosis(clientId: string, enabled: boolean) {
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   const reload = useCallback(async () => {
@@ -22,11 +24,19 @@ export function useDiagnosis(clientId: string, enabled: boolean) {
     const id = ++seq.current;
     setState({ phase: "loading" });
     try {
-      const data = await apiJSON<ClientDiagnosis>(`/api/wifi-clients/${encodeURIComponent(clientId)}/diagnosis`, "GET", undefined, "Could not diagnose this device");
+      const data = await apiJSON<ClientDiagnosis>(
+        `/api/wifi-clients/${encodeURIComponent(clientId)}/diagnosis`,
+        "GET",
+        undefined,
+        "Could not diagnose this device",
+      );
       if (mounted.current && id === seq.current) setState({ phase: "ready", data });
     } catch (e) {
       if (mounted.current && id === seq.current) {
-        setState({ phase: "error", message: e instanceof Error ? e.message : "Could not diagnose this device" });
+        setState({
+          phase: "error",
+          message: e instanceof Error ? e.message : "Could not diagnose this device",
+        });
       }
     }
   }, [clientId]);

@@ -1,308 +1,2561 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
-type Json=Record<string,unknown>|unknown[];
-const now=()=>new Date().toISOString();
-const ago=(m:number)=>new Date(Date.now()-m*60000).toISOString();
-const mk=(id:string,name:string,address:string,model:string,firmware:string,status:string,role:string,extra:Json={})=>({id,name,address,model,firmware,status,last_seen_at:ago(1),enrollable:false,config_drift:false,role,dhcp_host:role==="router",has_key:true,...extra});
-let devices:any[]=[
- mk("d1","Main router","192.168.1.1","GL.iNet GL-MT6000","OpenWrt 24.10.4","online","router"),
- mk("d2","Living room AP","192.168.1.2","TP-Link Archer AX23","OpenWrt 24.10.4","online","access_point"),
- mk("d3","Upstairs AP","192.168.1.3","TP-Link Archer AX23","OpenWrt 24.10.2","online","access_point",{config_drift:true}),
- mk("d4","Garage AP","192.168.1.4","Netgear WAX206","OpenWrt 23.05.5","offline","access_point",{last_seen_at:ago(190)}),
+type Json = Record<string, unknown> | unknown[];
+const now = () => new Date().toISOString();
+const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+const mk = (
+  id: string,
+  name: string,
+  address: string,
+  model: string,
+  firmware: string,
+  status: string,
+  role: string,
+  extra: Json = {},
+) => ({
+  id,
+  name,
+  address,
+  model,
+  firmware,
+  status,
+  last_seen_at: ago(1),
+  enrollable: false,
+  config_drift: false,
+  role,
+  dhcp_host: role === "router",
+  has_key: true,
+  ...extra,
+});
+let devices: any[] = [
+  mk(
+    "d1",
+    "Main router",
+    "192.168.1.1",
+    "GL.iNet GL-MT6000",
+    "OpenWrt 24.10.4",
+    "online",
+    "router",
+  ),
+  mk(
+    "d2",
+    "Living room AP",
+    "192.168.1.2",
+    "TP-Link Archer AX23",
+    "OpenWrt 24.10.4",
+    "online",
+    "access_point",
+  ),
+  mk(
+    "d3",
+    "Upstairs AP",
+    "192.168.1.3",
+    "TP-Link Archer AX23",
+    "OpenWrt 24.10.2",
+    "online",
+    "access_point",
+    { config_drift: true },
+  ),
+  mk(
+    "d4",
+    "Garage AP",
+    "192.168.1.4",
+    "Netgear WAX206",
+    "OpenWrt 23.05.5",
+    "offline",
+    "access_point",
+    { last_seen_at: ago(190) },
+  ),
 ];
-const users=[{id:"u1",username:"demo",role:"admin",created_at:ago(9000),disabled:false,disabled_at:null}];
-const settings={enabled:true,interval_seconds:60,snapshots_enabled:true,snapshot_interval_seconds:3600,client_tracking_enabled:true,client_poll_interval_seconds:30,backups_enabled:true,backup_interval_seconds:86400,backup_retention:5,roam_history_days:30,usage_tracking_enabled:true,digest_enabled:false,digest_weekday:1,digest_hour:9,server_time:"Mon 9 Nov 09:00 UTC"};
-const history=()=>devices.map((d,i)=>({id:i+1,device_id:d.id,device_name:d.name,status:d.status,reason:d.status==="online"?"":"No answer on SSH",started_at:ago(1),finished_at:ago(1),duration_ms:80+i*40}));
-const clients=[
- ["c1","Pixel 8","d2",-52],["c2","Work laptop","d2",-58],["c3","Smart TV","d2",-63],["c4","Kids tablet","d3",-61],["c5","Thermostat","d3",-70],
-].map(([id,label,dev,dbm])=>({id,label,name:label,mac_hint:"…:"+String(id).padStart(2,"0")+":ab",hidden:false,device_id:dev,interface:"phy0-ap0",interface_label:"HomeWiFi · 5 GHz",signal_dbm:dbm,connected:true,connected_since:ago(120),last_seen:ago(0),estimated_device_id:dev,placement_confidence:"high",signals:[{device_name:dev==="d2"?"Living room AP":"Upstairs AP",smoothed_dbm:dbm,connected:true},...(id==="c1"?[{device_name:"Upstairs AP",smoothed_dbm:-68,connected:false}]:[])]}));
-let autoChannel:any={enabled:false,allow_dfs:false,quiet_enabled:false,quiet_start:"00:00",quiet_end:"06:00"};
-let roamingApplied=false;
-let networkSwitches:any[]=[{id:"s1",name:"Garage switch",address:"192.168.1.20",port_count:8,notes:"Unmanaged 8-port switch.",created_at:ago(9000),updated_at:ago(9000)}];
-let floor:any={rooms:[{id:"r1",name:"Living room",x:0,y:0,w:6,h:4},{id:"r2",name:"Kitchen",x:6,y:0,w:4,h:4},{id:"r3",name:"Bedroom",x:0,y:4,w:5,h:4}],placements:[{device_id:"d1",x:5,y:3},{device_id:"d2",x:3,y:2},{device_id:"d3",x:2.5,y:6}]};
-let calibration:any[]=[{room_id:"r1",samples:3,ready:true},{room_id:"r2",samples:1,ready:false},{room_id:"r3",samples:0,ready:false}];
-let optimizeRun:any=null;
-let triageRun:any=null;
-let triagePolls=0;
-const runbookCopy:Record<string,{title:string;steps:{key:string;label:string}[];verdict:any}>={
- internet_down:{title:"The internet is down",steps:[{key:"route",label:"Ask the router for its internet route"},{key:"ping",label:"Reach a public address"},{key:"dns",label:"Look up a name"}],verdict:{code:"internet_ok",severity:"note",text:"The router can reach the internet and look up names. If one device is still offline, run the check for that device.",evidence:{figures:[{label:"Public address reached",value:1},{label:"Name looked up",value:1}]},action:{kind:"navigate",path:"/devices",label:"Open devices"}}},
- wifi_drops:{title:"Wi-Fi keeps dropping",steps:[{key:"history",label:"Read the last day of Wi-Fi history"},{key:"rules",label:"Compare each device with the usual rules"}],verdict:{code:"wifi_trouble",severity:"warning",text:"Pixel had trouble in the last day: it dropped and reconnected often. Open Wi-Fi advice for what to change.",evidence:{figures:[{label:"Devices with trouble",value:1}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}}},
- device_missing:{title:"A device is offline",steps:[{key:"lookup",label:"Find the device in OpenManage"},{key:"reach",label:"Try to reach it on your network"}],verdict:{code:"device_unreachable",severity:"problem",text:"Living room AP is not answering on your network. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. Then run the check again.",action:{kind:"navigate",path:"/devices/d2",label:"Open the device"}}},
+const users = [
+  {
+    id: "u1",
+    username: "demo",
+    role: "admin",
+    created_at: ago(9000),
+    disabled: false,
+    disabled_at: null,
+  },
+];
+const settings = {
+  enabled: true,
+  interval_seconds: 60,
+  snapshots_enabled: true,
+  snapshot_interval_seconds: 3600,
+  client_tracking_enabled: true,
+  client_poll_interval_seconds: 30,
+  backups_enabled: true,
+  backup_interval_seconds: 86400,
+  backup_retention: 5,
+  roam_history_days: 30,
+  usage_tracking_enabled: true,
+  digest_enabled: false,
+  digest_weekday: 1,
+  digest_hour: 9,
+  server_time: "Mon 9 Nov 09:00 UTC",
 };
-const optimizePreviewRun=()=>({id:1,status:"previewed",detail:"",expires_at:new Date(Date.now()+600000).toISOString(),items:[
- {id:1,kind:"roaming",title:"Improve roaming for HomeWiFi",notice:"Phones and laptops on Living room AP and Upstairs AP drop Wi-Fi for about 20 seconds each, then reconnect.",device_name:"",ssid:"HomeWiFi",risk:"disconnect",selected:false,status:"planned",changes:[{setting:"ieee80211r",label:"Living room AP · 5 GHz · Fast roaming (802.11r)",old_value:"0",new_value:"1"},{setting:"ieee80211k",label:"Upstairs AP · 5 GHz · Neighbour reports (802.11k)",old_value:"0",new_value:"1"}]},
- {id:2,kind:"channel",title:"Change the channel on Upstairs AP",notice:"Phones and laptops on Upstairs AP drop Wi-Fi for about 20 seconds, then reconnect.",device_name:"Upstairs AP",risk:"disconnect",selected:false,status:"planned",changes:[{setting:"wireless.radio0.channel",label:"Channel (5 GHz)",old_value:"36",new_value:"44"}]},
- {id:3,kind:"power",title:"Lower the transmit power on Living room AP",notice:"Phones and laptops on Living room AP drop Wi-Fi for about 20 seconds, then reconnect.",device_name:"Living room AP",risk:"disconnect",selected:false,status:"planned",changes:[{setting:"wireless.radio0.txpower",label:"Transmit power (2.4 GHz)",old_value:"20",new_value:"17"}]},
-],skipped:[{device_name:"Garage AP",item:"Transmit power",reason:"The radio uses the driver's automatic power."}],notes:["One access point has no stored snapshot."]});
-const ipamRow=(ip:string,hostname:string,macs:string[],sources:string[],extra:any={})=>({ip,hostname,mac_hint:macs[0].slice(0,8)+":••:••:••",mac_hints:macs.length>1?macs.map(m=>m.slice(0,8)+":••:••:••"):undefined,macs,sources,seen_on:["Main router"],last_seen:ago(1),subnet:"192.168.1.0/24",in_pool:Number(ip.split(".")[3])>=100,fixed_ip:false,...extra});
-const hint=(m:string)=>m.slice(0,8)+":••:••:••";
+const history = () =>
+  devices.map((d, i) => ({
+    id: i + 1,
+    device_id: d.id,
+    device_name: d.name,
+    status: d.status,
+    reason: d.status === "online" ? "" : "No answer on SSH",
+    started_at: ago(1),
+    finished_at: ago(1),
+    duration_ms: 80 + i * 40,
+  }));
+const clients = [
+  ["c1", "Pixel 8", "d2", -52],
+  ["c2", "Work laptop", "d2", -58],
+  ["c3", "Smart TV", "d2", -63],
+  ["c4", "Kids tablet", "d3", -61],
+  ["c5", "Thermostat", "d3", -70],
+].map(([id, label, dev, dbm]) => ({
+  id,
+  label,
+  name: label,
+  mac_hint: "…:" + String(id).padStart(2, "0") + ":ab",
+  hidden: false,
+  device_id: dev,
+  interface: "phy0-ap0",
+  interface_label: "HomeWiFi · 5 GHz",
+  signal_dbm: dbm,
+  connected: true,
+  connected_since: ago(120),
+  last_seen: ago(0),
+  estimated_device_id: dev,
+  placement_confidence: "high",
+  signals: [
+    {
+      device_name: dev === "d2" ? "Living room AP" : "Upstairs AP",
+      smoothed_dbm: dbm,
+      connected: true,
+    },
+    ...(id === "c1" ? [{ device_name: "Upstairs AP", smoothed_dbm: -68, connected: false }] : []),
+  ],
+}));
+let autoChannel: any = {
+  enabled: false,
+  allow_dfs: false,
+  quiet_enabled: false,
+  quiet_start: "00:00",
+  quiet_end: "06:00",
+};
+let roamingApplied = false;
+let networkSwitches: any[] = [
+  {
+    id: "s1",
+    name: "Garage switch",
+    address: "192.168.1.20",
+    port_count: 8,
+    notes: "Unmanaged 8-port switch.",
+    created_at: ago(9000),
+    updated_at: ago(9000),
+  },
+];
+let floor: any = {
+  rooms: [
+    { id: "r1", name: "Living room", x: 0, y: 0, w: 6, h: 4 },
+    { id: "r2", name: "Kitchen", x: 6, y: 0, w: 4, h: 4 },
+    { id: "r3", name: "Bedroom", x: 0, y: 4, w: 5, h: 4 },
+  ],
+  placements: [
+    { device_id: "d1", x: 5, y: 3 },
+    { device_id: "d2", x: 3, y: 2 },
+    { device_id: "d3", x: 2.5, y: 6 },
+  ],
+};
+let calibration: any[] = [
+  { room_id: "r1", samples: 3, ready: true },
+  { room_id: "r2", samples: 1, ready: false },
+  { room_id: "r3", samples: 0, ready: false },
+];
+let optimizeRun: any = null;
+let triageRun: any = null;
+let triagePolls = 0;
+const runbookCopy: Record<
+  string,
+  { title: string; steps: { key: string; label: string }[]; verdict: any }
+> = {
+  internet_down: {
+    title: "The internet is down",
+    steps: [
+      { key: "route", label: "Ask the router for its internet route" },
+      { key: "ping", label: "Reach a public address" },
+      { key: "dns", label: "Look up a name" },
+    ],
+    verdict: {
+      code: "internet_ok",
+      severity: "note",
+      text: "The router can reach the internet and look up names. If one device is still offline, run the check for that device.",
+      evidence: {
+        figures: [
+          { label: "Public address reached", value: 1 },
+          { label: "Name looked up", value: 1 },
+        ],
+      },
+      action: { kind: "navigate", path: "/devices", label: "Open devices" },
+    },
+  },
+  wifi_drops: {
+    title: "Wi-Fi keeps dropping",
+    steps: [
+      { key: "history", label: "Read the last day of Wi-Fi history" },
+      { key: "rules", label: "Compare each device with the usual rules" },
+    ],
+    verdict: {
+      code: "wifi_trouble",
+      severity: "warning",
+      text: "Pixel had trouble in the last day: it dropped and reconnected often. Open Wi-Fi advice for what to change.",
+      evidence: { figures: [{ label: "Devices with trouble", value: 1 }] },
+      action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+    },
+  },
+  device_missing: {
+    title: "A device is offline",
+    steps: [
+      { key: "lookup", label: "Find the device in OpenManage" },
+      { key: "reach", label: "Try to reach it on your network" },
+    ],
+    verdict: {
+      code: "device_unreachable",
+      severity: "problem",
+      text: "Living room AP is not answering on your network. Check that it has power, that its network cable is plugged in at both ends, and that its light is on. Then run the check again.",
+      action: { kind: "navigate", path: "/devices/d2", label: "Open the device" },
+    },
+  },
+};
+const optimizePreviewRun = () => ({
+  id: 1,
+  status: "previewed",
+  detail: "",
+  expires_at: new Date(Date.now() + 600000).toISOString(),
+  items: [
+    {
+      id: 1,
+      kind: "roaming",
+      title: "Improve roaming for HomeWiFi",
+      notice:
+        "Phones and laptops on Living room AP and Upstairs AP drop Wi-Fi for about 20 seconds each, then reconnect.",
+      device_name: "",
+      ssid: "HomeWiFi",
+      risk: "disconnect",
+      selected: false,
+      status: "planned",
+      changes: [
+        {
+          setting: "ieee80211r",
+          label: "Living room AP · 5 GHz · Fast roaming (802.11r)",
+          old_value: "0",
+          new_value: "1",
+        },
+        {
+          setting: "ieee80211k",
+          label: "Upstairs AP · 5 GHz · Neighbour reports (802.11k)",
+          old_value: "0",
+          new_value: "1",
+        },
+      ],
+    },
+    {
+      id: 2,
+      kind: "channel",
+      title: "Change the channel on Upstairs AP",
+      notice: "Phones and laptops on Upstairs AP drop Wi-Fi for about 20 seconds, then reconnect.",
+      device_name: "Upstairs AP",
+      risk: "disconnect",
+      selected: false,
+      status: "planned",
+      changes: [
+        {
+          setting: "wireless.radio0.channel",
+          label: "Channel (5 GHz)",
+          old_value: "36",
+          new_value: "44",
+        },
+      ],
+    },
+    {
+      id: 3,
+      kind: "power",
+      title: "Lower the transmit power on Living room AP",
+      notice:
+        "Phones and laptops on Living room AP drop Wi-Fi for about 20 seconds, then reconnect.",
+      device_name: "Living room AP",
+      risk: "disconnect",
+      selected: false,
+      status: "planned",
+      changes: [
+        {
+          setting: "wireless.radio0.txpower",
+          label: "Transmit power (2.4 GHz)",
+          old_value: "20",
+          new_value: "17",
+        },
+      ],
+    },
+  ],
+  skipped: [
+    {
+      device_name: "Garage AP",
+      item: "Transmit power",
+      reason: "The radio uses the driver's automatic power.",
+    },
+  ],
+  notes: ["One access point has no stored snapshot."],
+});
+const ipamRow = (
+  ip: string,
+  hostname: string,
+  macs: string[],
+  sources: string[],
+  extra: any = {},
+) => ({
+  ip,
+  hostname,
+  mac_hint: macs[0].slice(0, 8) + ":••:••:••",
+  mac_hints: macs.length > 1 ? macs.map((m) => m.slice(0, 8) + ":••:••:••") : undefined,
+  macs,
+  sources,
+  seen_on: ["Main router"],
+  last_seen: ago(1),
+  subnet: "192.168.1.0/24",
+  in_pool: Number(ip.split(".")[3]) >= 100,
+  fixed_ip: false,
+  ...extra,
+});
+const hint = (m: string) => m.slice(0, 8) + ":••:••:••";
 // Address conflicts with the fix the server plans for each (cmd/openmanage/ipam_fix.go).
-const ipam:any={subnets:[{device_id:"d1",device_name:"Main router",interface:"lan",router_address:"192.168.1.1",cidr:"192.168.1.0/24",pool_start:"192.168.1.100",pool_end:"192.168.1.249"}],
- addresses:[...devices.map((d,i)=>ipamRow(d.address,d.name,["a4:2b:b0:00:0"+i+":cd"],["managed_device"],{fixed_ip:true,in_pool:false})),
-  ipamRow("192.168.1.50","tv",["dc:a6:32:11:22:33"],["reservation"],{reservation_device_id:"d1",last_seen:null}),
-  ipamRow("192.168.1.60","",["08:3a:f2:aa:bb:01"],["reservation","lease"],{reservation_device_id:"d1",device_guess:"Espressif, most likely a smart-home device",name_suggestion:"espressif-smart"}),
-  ipamRow("192.168.1.61","",["00:1f:29:aa:bb:02"],["lease"],{in_pool:false,device_guess:"HP or Brother, most likely a printer",name_suggestion:"hp-brother-printer"}),
-  ipamRow("192.168.1.72","pi",["46:11:22:33:44:55","b8:27:eb:12:34:56"],["lease","neighbour"]),
-  ipamRow("192.168.1.120","pixel-8",["9a:01:02:03:04:ab"],["lease"]),
-  ipamRow("192.168.1.137","tv",["52:9c:10:20:30:40"],["lease"]),
-  ipamRow("192.168.1.222","nas",["00:11:32:aa:bb:10","00:11:32:aa:bb:11"],["lease","neighbour"])],
- routers:[{device_id:"d1",name:"Main router"}],conflicts:[
-  {kind:"ip_multiple_macs",ip:"192.168.1.72",severity:"problem",message:"192.168.1.72 is claimed by more than one device address (MAC).",mac_hints:[hint("46:11:22"),hint("b8:27:eb")],fix:{cause:"private_vs_stable",recommended:"m0",options:[{key:"m0",action:"reserve",device_id:"d1",op:"add",ip:"192.168.1.72",name:"pi",from_ip:"192.168.1.72",from_ip_prefixes:["b8:27:eb"],mac_hints:[hint("b8:27:eb")],live:true,lease:true}]}},
-  {kind:"ip_multiple_macs",ip:"192.168.1.222",severity:"problem",message:"192.168.1.222 is claimed by more than one device address (MAC).",mac_hints:[hint("00:11:32"),hint("00:11:32")],fix:{cause:"same_maker",recommended:"both",options:[{key:"both",action:"reserve",device_id:"d1",op:"add",ip:"192.168.1.222",name:"nas",from_ip:"192.168.1.222",from_ip_prefixes:["00:11:32"],mac_hints:[hint("00:11:32"),hint("00:11:32")],live:true,lease:true}]}},
-  {kind:"duplicate_hostname",ip:"192.168.1.50",ips:["192.168.1.50","192.168.1.137"],severity:"warning",message:"The same hostname is shown on more than one address: 192.168.1.50, 192.168.1.137.",fix:{cause:"name_other_mac",recommended:"merge",options:[{key:"merge",action:"merge",device_id:"d1",op:"edit",target_ip:"192.168.1.50",ip:"192.168.1.50",name:"tv",from_ip:"192.168.1.137",add_macs:true,mac_hints:[hint("52:9c:10")],other_ip:"192.168.1.137",live:true,lease:true},{key:"rename-192.168.1.50",action:"rename",device_id:"d1",op:"edit",target_ip:"192.168.1.50",ip:"192.168.1.50",mac_hints:[hint("dc:a6:32")]},{key:"rename-192.168.1.137",action:"rename",device_id:"d1",op:"add",ip:"192.168.1.137",from_ip:"192.168.1.137",mac_hints:[hint("52:9c:10")],live:true,lease:true}]}}],notes:["Demo data, not a real network."]};
+const ipam: any = {
+  subnets: [
+    {
+      device_id: "d1",
+      device_name: "Main router",
+      interface: "lan",
+      router_address: "192.168.1.1",
+      cidr: "192.168.1.0/24",
+      pool_start: "192.168.1.100",
+      pool_end: "192.168.1.249",
+    },
+  ],
+  addresses: [
+    ...devices.map((d, i) =>
+      ipamRow(d.address, d.name, ["a4:2b:b0:00:0" + i + ":cd"], ["managed_device"], {
+        fixed_ip: true,
+        in_pool: false,
+      }),
+    ),
+    ipamRow("192.168.1.50", "tv", ["dc:a6:32:11:22:33"], ["reservation"], {
+      reservation_device_id: "d1",
+      last_seen: null,
+    }),
+    ipamRow("192.168.1.60", "", ["08:3a:f2:aa:bb:01"], ["reservation", "lease"], {
+      reservation_device_id: "d1",
+      device_guess: "Espressif, most likely a smart-home device",
+      name_suggestion: "espressif-smart",
+    }),
+    ipamRow("192.168.1.61", "", ["00:1f:29:aa:bb:02"], ["lease"], {
+      in_pool: false,
+      device_guess: "HP or Brother, most likely a printer",
+      name_suggestion: "hp-brother-printer",
+    }),
+    ipamRow(
+      "192.168.1.72",
+      "pi",
+      ["46:11:22:33:44:55", "b8:27:eb:12:34:56"],
+      ["lease", "neighbour"],
+    ),
+    ipamRow("192.168.1.120", "pixel-8", ["9a:01:02:03:04:ab"], ["lease"]),
+    ipamRow("192.168.1.137", "tv", ["52:9c:10:20:30:40"], ["lease"]),
+    ipamRow(
+      "192.168.1.222",
+      "nas",
+      ["00:11:32:aa:bb:10", "00:11:32:aa:bb:11"],
+      ["lease", "neighbour"],
+    ),
+  ],
+  routers: [{ device_id: "d1", name: "Main router" }],
+  conflicts: [
+    {
+      kind: "ip_multiple_macs",
+      ip: "192.168.1.72",
+      severity: "problem",
+      message: "192.168.1.72 is claimed by more than one device address (MAC).",
+      mac_hints: [hint("46:11:22"), hint("b8:27:eb")],
+      fix: {
+        cause: "private_vs_stable",
+        recommended: "m0",
+        options: [
+          {
+            key: "m0",
+            action: "reserve",
+            device_id: "d1",
+            op: "add",
+            ip: "192.168.1.72",
+            name: "pi",
+            from_ip: "192.168.1.72",
+            from_ip_prefixes: ["b8:27:eb"],
+            mac_hints: [hint("b8:27:eb")],
+            live: true,
+            lease: true,
+          },
+        ],
+      },
+    },
+    {
+      kind: "ip_multiple_macs",
+      ip: "192.168.1.222",
+      severity: "problem",
+      message: "192.168.1.222 is claimed by more than one device address (MAC).",
+      mac_hints: [hint("00:11:32"), hint("00:11:32")],
+      fix: {
+        cause: "same_maker",
+        recommended: "both",
+        options: [
+          {
+            key: "both",
+            action: "reserve",
+            device_id: "d1",
+            op: "add",
+            ip: "192.168.1.222",
+            name: "nas",
+            from_ip: "192.168.1.222",
+            from_ip_prefixes: ["00:11:32"],
+            mac_hints: [hint("00:11:32"), hint("00:11:32")],
+            live: true,
+            lease: true,
+          },
+        ],
+      },
+    },
+    {
+      kind: "duplicate_hostname",
+      ip: "192.168.1.50",
+      ips: ["192.168.1.50", "192.168.1.137"],
+      severity: "warning",
+      message: "The same hostname is shown on more than one address: 192.168.1.50, 192.168.1.137.",
+      fix: {
+        cause: "name_other_mac",
+        recommended: "merge",
+        options: [
+          {
+            key: "merge",
+            action: "merge",
+            device_id: "d1",
+            op: "edit",
+            target_ip: "192.168.1.50",
+            ip: "192.168.1.50",
+            name: "tv",
+            from_ip: "192.168.1.137",
+            add_macs: true,
+            mac_hints: [hint("52:9c:10")],
+            other_ip: "192.168.1.137",
+            live: true,
+            lease: true,
+          },
+          {
+            key: "rename-192.168.1.50",
+            action: "rename",
+            device_id: "d1",
+            op: "edit",
+            target_ip: "192.168.1.50",
+            ip: "192.168.1.50",
+            mac_hints: [hint("dc:a6:32")],
+          },
+          {
+            key: "rename-192.168.1.137",
+            action: "rename",
+            device_id: "d1",
+            op: "add",
+            ip: "192.168.1.137",
+            from_ip: "192.168.1.137",
+            mac_hints: [hint("52:9c:10")],
+            live: true,
+            lease: true,
+          },
+        ],
+      },
+    },
+  ],
+  notes: ["Demo data, not a real network."],
+};
 // A reservation preview in the demo: echoes the request and, on Apply, clears the conflict it fixes.
-let demoReservation:any=null;
-const demoRemovals:any[]=[];
-const demoReservationPreview=(body:any)=>{const row=(ip:string)=>ipam.addresses.find((a:any)=>a.ip===ip);const target=body?.target_ip??body?.ip;
- const from=(row(body?.from_ip)?.macs??[]).filter((m:string)=>!body?.from_ip_prefixes?.length||body.from_ip_prefixes.some((p:string)=>m.startsWith(p)));
- const old=body?.op==="add"?null:{ip:target,name:row(target)?.hostname??"",mac_hints:(row(target)?.macs??[]).map(hint)};
- const macs=body?.macs??(body?.from_ip?[...(body.add_macs?row(target)?.macs??[]:[]),...from]:row(target)?.macs??[]);
- const impact=body?.from_ip&&body.from_ip!==body.ip?[`A reserved device is currently at ${body.from_ip} and may be moved to ${body.ip} when it renews.`]:[];
- if(impact.length&&!body?.acknowledge_client_impact)return [409,{error:"acknowledge",code:"client_impact_ack_required",client_impact:impact}] as [number,unknown];
- demoReservation={id:1,device_id:"d1",op:body?.op,section:"om_demo",status:"previewed",detail:"",created_at:now(),expires_at:new Date(Date.now()+600000).toISOString(),finished_at:null,old,new:body?.op==="remove"?null:{ip:body.ip,name:body.name??"",mac_hints:macs.map(hint)},warnings:[],client_impact:impact,client_impact_acknowledged:impact.length>0,fixes:[body?.ip,body?.from_ip,body?.target_ip]};
- return [201,demoReservation] as [number,unknown]};
-const demoReservationApply=()=>{const ips:string[]=demoReservation?.fixes??[];ipam.conflicts=ipam.conflicts.filter((c:any)=>!ips.includes(c.ip));
- const r=ipam.addresses.find((a:any)=>a.ip===demoReservation?.new?.ip);if(r){r.reservation_device_id="d1";if(!r.sources.includes("reservation"))r.sources=[...r.sources,"reservation"];if(demoReservation.new.name)r.hostname=demoReservation.new.name}
- return [200,{...demoReservation,status:"applied",finished_at:now(),detail:"applied, verified over a new connection, and confirmed (demo)"}] as [number,unknown]};
-let demoMissingSnapshots=["Garage AP"];
-const roaming={networks:[{ssid:"HomeWiFi",uniform:false,issues:[{level:"problem",code:"ft",text:"Fast roaming is on for Living room AP but off for Upstairs AP."}],members:devices.slice(1,3).map((d,i)=>({device_id:d.id,device_name:d.name,section:"default_radio"+i,band:"5g",channel:i?"44":"36",encryption:"sae-mixed",disabled:false,fast_roaming:i===0,neighbor_reports:true,bss_transition:true,mobility_domain:"4f57"}))}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),device_count:4};
-const audit=Array.from({length:8},(_,i)=>({id:i+1,username:"demo",action:["login","device.create","snapshot.capture","backup.create"][i%4],resource_type:"device",resource_id:"d"+(1+i%4),details:{},created_at:ago(i*47)}));
-const maintenanceOps=[
- {name:"restart_dnsmasq",label:"Restart DHCP and DNS",description:"Restarts dnsmasq. DHCP and DNS pause for a few seconds; Wi-Fi clients stay connected.",disruptive:false,needs_name:false},
- {name:"reload_firewall",label:"Reload firewall",description:"Re-applies the firewall rules. Open connections may reset briefly, including this one.",disruptive:true,needs_name:false},
- {name:"restart_wifi",label:"Restart Wi-Fi",description:"Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",disruptive:true,needs_name:false},
- {name:"reboot",label:"Reboot device",description:"Restarts the device. It is offline for a minute or two and all clients disconnect.",disruptive:true,needs_name:true},
+let demoReservation: any = null;
+const demoRemovals: any[] = [];
+const demoReservationPreview = (body: any) => {
+  const row = (ip: string) => ipam.addresses.find((a: any) => a.ip === ip);
+  const target = body?.target_ip ?? body?.ip;
+  const from = (row(body?.from_ip)?.macs ?? []).filter(
+    (m: string) =>
+      !body?.from_ip_prefixes?.length || body.from_ip_prefixes.some((p: string) => m.startsWith(p)),
+  );
+  const old =
+    body?.op === "add"
+      ? null
+      : {
+          ip: target,
+          name: row(target)?.hostname ?? "",
+          mac_hints: (row(target)?.macs ?? []).map(hint),
+        };
+  const macs =
+    body?.macs ??
+    (body?.from_ip
+      ? [...(body.add_macs ? (row(target)?.macs ?? []) : []), ...from]
+      : (row(target)?.macs ?? []));
+  const impact =
+    body?.from_ip && body.from_ip !== body.ip
+      ? [
+          `A reserved device is currently at ${body.from_ip} and may be moved to ${body.ip} when it renews.`,
+        ]
+      : [];
+  if (impact.length && !body?.acknowledge_client_impact)
+    return [
+      409,
+      { error: "acknowledge", code: "client_impact_ack_required", client_impact: impact },
+    ] as [number, unknown];
+  demoReservation = {
+    id: 1,
+    device_id: "d1",
+    op: body?.op,
+    section: "om_demo",
+    status: "previewed",
+    detail: "",
+    created_at: now(),
+    expires_at: new Date(Date.now() + 600000).toISOString(),
+    finished_at: null,
+    old,
+    new:
+      body?.op === "remove"
+        ? null
+        : { ip: body.ip, name: body.name ?? "", mac_hints: macs.map(hint) },
+    warnings: [],
+    client_impact: impact,
+    client_impact_acknowledged: impact.length > 0,
+    fixes: [body?.ip, body?.from_ip, body?.target_ip],
+  };
+  return [201, demoReservation] as [number, unknown];
+};
+const demoReservationApply = () => {
+  const ips: string[] = demoReservation?.fixes ?? [];
+  ipam.conflicts = ipam.conflicts.filter((c: any) => !ips.includes(c.ip));
+  const r = ipam.addresses.find((a: any) => a.ip === demoReservation?.new?.ip);
+  if (r) {
+    r.reservation_device_id = "d1";
+    if (!r.sources.includes("reservation")) r.sources = [...r.sources, "reservation"];
+    if (demoReservation.new.name) r.hostname = demoReservation.new.name;
+  }
+  return [
+    200,
+    {
+      ...demoReservation,
+      status: "applied",
+      finished_at: now(),
+      detail: "applied, verified over a new connection, and confirmed (demo)",
+    },
+  ] as [number, unknown];
+};
+let demoMissingSnapshots = ["Garage AP"];
+const roaming = {
+  networks: [
+    {
+      ssid: "HomeWiFi",
+      uniform: false,
+      issues: [
+        {
+          level: "problem",
+          code: "ft",
+          text: "Fast roaming is on for Living room AP but off for Upstairs AP.",
+        },
+      ],
+      members: devices.slice(1, 3).map((d, i) => ({
+        device_id: d.id,
+        device_name: d.name,
+        section: "default_radio" + i,
+        band: "5g",
+        channel: i ? "44" : "36",
+        encryption: "sae-mixed",
+        disabled: false,
+        fast_roaming: i === 0,
+        neighbor_reports: true,
+        bss_transition: true,
+        mobility_domain: "4f57",
+      })),
+    },
+  ],
+  devices_without_snapshot: ["Garage AP"],
+  oldest_snapshot_at: ago(300),
+  device_count: 4,
+};
+const audit = Array.from({ length: 8 }, (_, i) => ({
+  id: i + 1,
+  username: "demo",
+  action: ["login", "device.create", "snapshot.capture", "backup.create"][i % 4],
+  resource_type: "device",
+  resource_id: "d" + (1 + (i % 4)),
+  details: {},
+  created_at: ago(i * 47),
+}));
+const maintenanceOps = [
+  {
+    name: "restart_dnsmasq",
+    label: "Restart DHCP and DNS",
+    description:
+      "Restarts dnsmasq. DHCP and DNS pause for a few seconds; Wi-Fi clients stay connected.",
+    disruptive: false,
+    needs_name: false,
+  },
+  {
+    name: "reload_firewall",
+    label: "Reload firewall",
+    description:
+      "Re-applies the firewall rules. Open connections may reset briefly, including this one.",
+    disruptive: true,
+    needs_name: false,
+  },
+  {
+    name: "restart_wifi",
+    label: "Restart Wi-Fi",
+    description:
+      "Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",
+    disruptive: true,
+    needs_name: false,
+  },
+  {
+    name: "reboot",
+    label: "Reboot device",
+    description:
+      "Restarts the device. It is offline for a minute or two and all clients disconnect.",
+    disruptive: true,
+    needs_name: true,
+  },
 ];
-const settingFields=[
- {key:"system.hostname",label:"Hostname",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"The name this device shows in OpenManage and on the network.",config:"system",section:"system",option:"hostname"},
- {key:"system.timezone",label:"Timezone",kind:"string",editable:true,unlock_required:false,secret:false,risk:"safe",help:"POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.",config:"system",section:"system",option:"timezone"},
- {key:"system.ntp.enabled",label:"NTP client",kind:"bool",editable:true,unlock_required:false,options:["0","1"],secret:false,risk:"safe",help:"Keep the clock right using NTP.",config:"system",section:"ntp",option:"enabled"},
+const settingFields = [
+  {
+    key: "system.hostname",
+    label: "Hostname",
+    kind: "string",
+    editable: true,
+    unlock_required: false,
+    secret: false,
+    risk: "safe",
+    help: "The name this device shows in OpenManage and on the network.",
+    config: "system",
+    section: "system",
+    option: "hostname",
+  },
+  {
+    key: "system.timezone",
+    label: "Timezone",
+    kind: "string",
+    editable: true,
+    unlock_required: false,
+    secret: false,
+    risk: "safe",
+    help: "POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.",
+    config: "system",
+    section: "system",
+    option: "timezone",
+  },
+  {
+    key: "system.ntp.enabled",
+    label: "NTP client",
+    kind: "bool",
+    editable: true,
+    unlock_required: false,
+    options: ["0", "1"],
+    secret: false,
+    risk: "safe",
+    help: "Keep the clock right using NTP.",
+    config: "system",
+    section: "ntp",
+    option: "enabled",
+  },
 ];
-function deviceSettings(id:string){
- const d=devices.find(x=>x.id===id);
- return {device_id:id,captured_at:now(),packages:{
-  system:{version:"1",sections:[
-   {name:"system",type:"system",options:[{name:"hostname",value:d?.name??"OpenWrt",secret:false},{name:"timezone",value:"UTC",secret:false}]},
-   {name:"ntp",type:"ntp",options:[{name:"enabled",value:"1",secret:false},{name:"server",value:"0.openwrt.pool.ntp.org",secret:false}]},
-  ]},
- },fields:["radio0","radio1"].flatMap((radio,i)=>[
-  {key:"wireless."+radio+".txpower",label:"Transmit power",kind:"int",value:"20",editable:true,unlock_required:false,secret:false,risk:"disruptive",help:"Radio transmit power in dBm.",config:"wireless",section:radio,option:"txpower",min:0,max:30},
-  {key:"wireless."+radio+".channel",label:"Channel",kind:"string",value:i?"6":"36",editable:true,unlock_required:false,secret:false,risk:"disruptive",help:"Radio channel.",config:"wireless",section:radio,option:"channel"},
- ]),interface_fields:[
-  {key:"network.lan.proto",label:"lan protocol",kind:"enum",editable:true,secret:false,unlock_required:false,risk:"management",help:"How this interface gets its address.",config:"network",section:"lan",option:"proto",options:["static","dhcp","pppoe","none"]},
-  {key:"network.lan.device",label:"lan device",kind:"string",editable:true,secret:false,unlock_required:false,risk:"management",help:"Kernel interface or bridge this network uses.",config:"network",section:"lan",option:"device"},
-  {key:"network.guest.ipaddr",label:"guest IPv4 address",kind:"ipv4",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Static IPv4 address of this interface.",config:"network",section:"guest",option:"ipaddr"},
- ],dhcp_fields:[
-  {key:"dhcp.dnsmasq.domain",label:"Domain",kind:"string",editable:true,secret:false,unlock_required:false,risk:"safe",help:"DNS search domain handed out by dnsmasq.",config:"dhcp",section:"dnsmasq",option:"domain"},
-  {key:"dhcp.lan.start",label:"DHCP pool start",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"First address of the DHCP pool.",config:"dhcp",section:"lan",option:"start",min:0,max:254},
-  {key:"dhcp.lan.limit",label:"DHCP pool size",kind:"int",editable:true,secret:false,unlock_required:false,risk:"disruptive",help:"Number of addresses in the DHCP pool.",config:"dhcp",section:"lan",option:"limit",min:1,max:254},
- ]};
+function deviceSettings(id: string) {
+  const d = devices.find((x) => x.id === id);
+  return {
+    device_id: id,
+    captured_at: now(),
+    packages: {
+      system: {
+        version: "1",
+        sections: [
+          {
+            name: "system",
+            type: "system",
+            options: [
+              { name: "hostname", value: d?.name ?? "OpenWrt", secret: false },
+              { name: "timezone", value: "UTC", secret: false },
+            ],
+          },
+          {
+            name: "ntp",
+            type: "ntp",
+            options: [
+              { name: "enabled", value: "1", secret: false },
+              { name: "server", value: "0.openwrt.pool.ntp.org", secret: false },
+            ],
+          },
+        ],
+      },
+    },
+    fields: ["radio0", "radio1"].flatMap((radio, i) => [
+      {
+        key: "wireless." + radio + ".txpower",
+        label: "Transmit power",
+        kind: "int",
+        value: "20",
+        editable: true,
+        unlock_required: false,
+        secret: false,
+        risk: "disruptive",
+        help: "Radio transmit power in dBm.",
+        config: "wireless",
+        section: radio,
+        option: "txpower",
+        min: 0,
+        max: 30,
+      },
+      {
+        key: "wireless." + radio + ".channel",
+        label: "Channel",
+        kind: "string",
+        value: i ? "6" : "36",
+        editable: true,
+        unlock_required: false,
+        secret: false,
+        risk: "disruptive",
+        help: "Radio channel.",
+        config: "wireless",
+        section: radio,
+        option: "channel",
+      },
+    ]),
+    interface_fields: [
+      {
+        key: "network.lan.proto",
+        label: "lan protocol",
+        kind: "enum",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "management",
+        help: "How this interface gets its address.",
+        config: "network",
+        section: "lan",
+        option: "proto",
+        options: ["static", "dhcp", "pppoe", "none"],
+      },
+      {
+        key: "network.lan.device",
+        label: "lan device",
+        kind: "string",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "management",
+        help: "Kernel interface or bridge this network uses.",
+        config: "network",
+        section: "lan",
+        option: "device",
+      },
+      {
+        key: "network.guest.ipaddr",
+        label: "guest IPv4 address",
+        kind: "ipv4",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        help: "Static IPv4 address of this interface.",
+        config: "network",
+        section: "guest",
+        option: "ipaddr",
+      },
+    ],
+    dhcp_fields: [
+      {
+        key: "dhcp.dnsmasq.domain",
+        label: "Domain",
+        kind: "string",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "safe",
+        help: "DNS search domain handed out by dnsmasq.",
+        config: "dhcp",
+        section: "dnsmasq",
+        option: "domain",
+      },
+      {
+        key: "dhcp.lan.start",
+        label: "DHCP pool start",
+        kind: "int",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        help: "First address of the DHCP pool.",
+        config: "dhcp",
+        section: "lan",
+        option: "start",
+        min: 0,
+        max: 254,
+      },
+      {
+        key: "dhcp.lan.limit",
+        label: "DHCP pool size",
+        kind: "int",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        help: "Number of addresses in the DHCP pool.",
+        config: "dhcp",
+        section: "lan",
+        option: "limit",
+        min: 1,
+        max: 254,
+      },
+    ],
+  };
 }
 
-const attentionDemoItems=[
- {key:"ipam_conflict:ip_multiple_macs:192.168.1.40:",severity:"problem",source:"ipam",title:"Address conflict on 192.168.1.40",detail:"Two devices were seen using 192.168.1.40 in the last poll.",evidence:{from:ago(60),to:now()},action:{kind:"navigate",path:"/addresses",label:"Review addresses"},since:ago(60),dismissible:false},
- {key:"device_offline:d4",severity:"warning",source:"devices",title:"Garage AP is offline",detail:"It last answered 3 hours ago. Check its power and network cable.",devices:[{id:"d4",name:"Garage AP"}],evidence:{from:ago(190),to:now()},action:{kind:"navigate",path:"/devices/d4",label:"Open device"},since:ago(190),dismissible:false},
- {key:"firmware:d2",severity:"note",source:"firmware",title:"Firmware update available for Living room AP",detail:"It runs 24.10.4; 24.10.5 is available on the same release branch. Review the upgrade plan before flashing.",devices:[{id:"d2",name:"Living room AP"}],evidence:{from:ago(1440),to:now()},action:{kind:"navigate",path:"/firmware",label:"Open firmware updates"},since:ago(1440),dismissible:true},
- {key:"advisor:sticky_clients:Living_room_AP,Upstairs_AP:demo",severity:"warning",source:"advisor",title:"Devices cling to Upstairs AP",detail:"Devices stayed on Upstairs AP with a weak signal while Living room AP heard them at least 10 dB stronger.",devices:[{name:"Living room AP"},{name:"Upstairs AP"}],evidence:{from:ago(10080),to:now(),figures:[{label:"Connected AP, typical signal",value:-78,unit:"dBm"},{label:"Stronger AP, typical signal",value:-61,unit:"dBm"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"},since:ago(10080),dismissible:false},
- {key:"setup:snapshots",severity:"note",source:"setup",title:"Scheduled snapshots are off",detail:"Configuration drift and best-practice checks need saved snapshots; without them those checks have no fresh data.",evidence:{from:ago(2880),to:now()},action:{kind:"navigate",path:"/monitoring",label:"Open checks"},since:ago(2880),dismissible:true},
+const attentionDemoItems = [
+  {
+    key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
+    severity: "problem",
+    source: "ipam",
+    title: "Address conflict on 192.168.1.40",
+    detail: "Two devices were seen using 192.168.1.40 in the last poll.",
+    evidence: { from: ago(60), to: now() },
+    action: { kind: "navigate", path: "/addresses", label: "Review addresses" },
+    since: ago(60),
+    dismissible: false,
+  },
+  {
+    key: "device_offline:d4",
+    severity: "warning",
+    source: "devices",
+    title: "Garage AP is offline",
+    detail: "It last answered 3 hours ago. Check its power and network cable.",
+    devices: [{ id: "d4", name: "Garage AP" }],
+    evidence: { from: ago(190), to: now() },
+    action: { kind: "navigate", path: "/devices/d4", label: "Open device" },
+    since: ago(190),
+    dismissible: false,
+  },
+  {
+    key: "firmware:d2",
+    severity: "note",
+    source: "firmware",
+    title: "Firmware update available for Living room AP",
+    detail:
+      "It runs 24.10.4; 24.10.5 is available on the same release branch. Review the upgrade plan before flashing.",
+    devices: [{ id: "d2", name: "Living room AP" }],
+    evidence: { from: ago(1440), to: now() },
+    action: { kind: "navigate", path: "/firmware", label: "Open firmware updates" },
+    since: ago(1440),
+    dismissible: true,
+  },
+  {
+    key: "advisor:sticky_clients:Living_room_AP,Upstairs_AP:demo",
+    severity: "warning",
+    source: "advisor",
+    title: "Devices cling to Upstairs AP",
+    detail:
+      "Devices stayed on Upstairs AP with a weak signal while Living room AP heard them at least 10 dB stronger.",
+    devices: [{ name: "Living room AP" }, { name: "Upstairs AP" }],
+    evidence: {
+      from: ago(10080),
+      to: now(),
+      figures: [
+        { label: "Connected AP, typical signal", value: -78, unit: "dBm" },
+        { label: "Stronger AP, typical signal", value: -61, unit: "dBm" },
+      ],
+    },
+    action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+    since: ago(10080),
+    dismissible: false,
+  },
+  {
+    key: "setup:snapshots",
+    severity: "note",
+    source: "setup",
+    title: "Scheduled snapshots are off",
+    detail:
+      "Configuration drift and best-practice checks need saved snapshots; without them those checks have no fresh data.",
+    evidence: { from: ago(2880), to: now() },
+    action: { kind: "navigate", path: "/monitoring", label: "Open checks" },
+    since: ago(2880),
+    dismissible: true,
+  },
 ];
-let attentionDismissed:Record<string,string>={};
-let uiPrefs={simple_mode:false};
+let attentionDismissed: Record<string, string> = {};
+let uiPrefs = { simple_mode: false };
 
-function route(path:string,method:string,body:any):[number,unknown]|null{
- const p=path.split("?")[0];
- if(p==="/api/auth/me")return [200,{user:{username:"demo",role:"admin"},actions:["*"]}];
- if(p==="/api/auth/login")return [200,{user:{username:"demo",role:"admin"},actions:["*"]}];
- if(p.startsWith("/api/auth/"))return [200,{ok:true}];
- if(p==="/api/devices"){
-  if(method==="POST"){const d=mk("d"+(devices.length+5),body?.name||"New device",body?.address||"192.168.1.9","Demo device","OpenWrt 24.10.4","unknown",body?.role||"access_point");devices=[d,...devices];return [201,d]}
-  return [200,devices]}
- let m=p.match(/^\/api\/devices\/([^/]+)$/);
- if(m&&method==="DELETE"){devices=devices.filter(d=>d.id!==m![1]);return [200,{ok:true}]}
- if(m&&method==="PATCH"){const d=devices.find(x=>x.id===m![1]);if(!d)return [404,{error:"Not found"}];Object.assign(d,body??{});return [200,d]}
- m=p.match(/^\/api\/devices\/([^/]+)\/settings$/);
- if(m&&method==="GET")return [200,deviceSettings(m[1])];
- m=p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
- if(m&&method==="GET")return [200,{device_id:m[1],current_revision:0,revisions:[]}];
- m=p.match(/^\/api\/devices\/([^/]+)\/activity$/);
- if(m&&method==="GET")return [200,[]];
- if(p==="/api/guest-wifi")return [200,{groups:[{key:"Home Guest|guest|psk2",ssid:"Home Guest",network:"guest",security:"psk2",hidden:false,disabled:false,uniform:true,devices:[{device_id:"d1",device_name:"Main router",section:"guest",qr_supported:true,snapshot_captured_at:now()},{device_id:"d2",device_name:"Living room AP",section:"guest",qr_supported:true,snapshot_captured_at:now()}],qr_device_id:"d1",qr_section:"guest"}]}];
- m=p.match(/^\/api\/devices\/([^/]+)\/wifi-secret$/);
- if(m&&method==="POST")return [201,{change:{id:1,device_id:m[1],section:body?.section||"default_radio0",ssid:"HomeWiFi",options:["key"],generated:!body?.passphrase,status:"previewed",detail:"",created_at:now()},passphrase:body?.passphrase?"": "demoPassphrase23",warning:"The network restarts briefly and clients disconnect."}];
- if(m&&method==="GET")return [200,[]];
- m=p.match(/^\/api\/devices\/([^/]+)\/wifi-secret\/([0-9]+)\/apply$/);
- if(m&&method==="POST")return [202,{id:Number(m[2]),status:"applying"}];
- m=p.match(/^\/api\/devices\/([^/]+)\/template\/preview$/);
- if(m&&method==="POST")return [200,{source_id:body?.source_id||"d1",source_name:"Main router",target_id:m[1],target_name:"Living room AP",settings:[{key:"system.timezone",group:"System",label:"Timezone",before:"UTC",after:"Asia/Kolkata"},{key:"wireless.default_radio0.ssid",group:"Wi-Fi 5 GHz",label:"SSID",before:"OpenWrt",after:"HomeWiFi"}],wifi:[{key:"passphrase:default_radio0",group:"Wi-Fi 5 GHz",label:"Passphrase (5 GHz)",before:"set on OpenWrt",after:"copied from HomeWiFi",band:"5g",source_section:"default_radio1",target_section:"default_radio0",ssid:"HomeWiFi",encryption:"psk2"}],skipped:[{label:"DHCP pool",reason:"The source and target roles differ, so DHCP pools are not copied."}],warnings:["Only curated values are copied.","A pinned encrypted backup of the target is taken before anything is applied."]}];
- m=p.match(/^\/api\/devices\/([^/]+)\/template$/);
- if(m&&method==="POST")return [202,{id:1,status:"applying"}];
- m=p.match(/^\/api\/devices\/([^/]+)\/template\/runs$/);
- if(m&&method==="GET")return [200,[]];
- m=p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
- if(m&&method==="GET"){const id=m[1];const names:Record<string,string>={d1:"Main router",d2:"Living room AP"};return [200,{networks:names[id]?[{section:"guest",ssid:"Home Guest",network:"guest",radio:"radio1",security:"psk2",hidden:false,disabled:false,qr_supported:true}]:[],snapshot_captured_at:names[id]?now():null}]}
- m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass-keys$/);
- if(m&&method==="POST")return [201,{id:"pk-demo",device_id:m[1],section:body?.section||"guest",ssid:"Home Guest",key:"DEMOKEY23456789",expires_at:new Date(Date.now()+(body?.lifetime==="720h"?30:body?.lifetime==="168h"?7:1)*86400000).toISOString(),reload:"ok"}];
- if(/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p)&&method==="GET")return [200,{keys:[],max_lifetime:"720h"}];
- if(/^\/api\/devices\/[^/]+\/guest-(wifi\/[^/]+|pass-keys\/[^/]+)\/send$/.test(p)&&method==="POST")return [200,{sent:true}];
- if(/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p)&&method==="DELETE")return [200,{}];
- m=p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
- if(m&&method==="GET")return [200,{networks:[],snapshot_captured_at:null}];
- m=p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
- if(m){const d=devices.find(x=>x.id===m![1]);const ok=d?.status==="online";return [200,{device_id:m[1],checked_at:now(),status:ok?"ok":"error",results:[{name:"ssh",label:"SSH login",status:ok?"ok":"error",output:ok?"ok":"",error:ok?"":"timeout (demo)",duration_ms:120}],detail:ok?{mem_total_kb:262144,mem_available_kb:131072,mem_used_percent:50,load:[0.12,0.2,0.15],cpus:2,temperature_c:52.3,overlay:{size_kb:20480,used_kb:6144,used_percent:30},tmp:{size_kb:131072,used_kb:512,used_percent:0},services:[{name:"dropbear",running:true},{name:"dnsmasq",running:true}]}:undefined}]}
- if(/^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(p)&&method==="GET")return [200,[]];
- m=p.match(/^\/api\/devices\/([^/]+)\/config-snapshots$/);
- if(m&&method==="POST"){const d=devices.find(x=>x.id===m![1]);if(d)demoMissingSnapshots=demoMissingSnapshots.filter(n=>n!==d.name);return [201,{first:false,changed:false,snapshot:{id:1}}]}
- if(p==="/api/maintenance-ops")return [200,maintenanceOps];
- if(p==="/api/config-schema")return [200,{pages:[{key:"interfaces",label:"Interfaces",group:"Network",packages:["network"]},{key:"dhcp",label:"DHCP and DNS",group:"Network",packages:["dhcp"]},{key:"wireless",label:"Wireless",group:"Network",packages:["wireless"]},{key:"system",label:"System",group:"System",packages:["system"],fields:settingFields},{key:"firewall",label:"Firewall",group:"Network",packages:["firewall"]},{key:"software",label:"Software",group:"Software",packages:[]},{key:"advanced",label:"Raw UCI",group:"Advanced",packages:[]}]}];
- if(p==="/api/config-settings")return [200,[]];
- if(p==="/api/wifi/calibration"){
-  if(method==="GET")return [200,calibration];
-  if(method==="POST"){const id=String(body?.room_id??"");const c=calibration.find(x=>x.room_id===id);if(c){c.samples=Math.min(30,c.samples+1);c.ready=c.samples>=3}else calibration.push({room_id:id,samples:1,ready:false});return [200,{ok:true}]}
-  if(method==="DELETE"){const id=new URLSearchParams(path.split("?")[1]??"").get("room_id");calibration=calibration.filter(x=>x.room_id!==id);return [200,{ok:true}]}
- }
- if(p==="/api/guest-bot"&&method==="GET")return [200,{killed:false,enabled_destinations:0,allowed_chats:0,running_pollers:0}];
- if(/^\/api\/bot-chats\/[^/]+$/.test(p)&&method==="GET")return [200,[]];
+function route(path: string, method: string, body: any): [number, unknown] | null {
+  const p = path.split("?")[0];
+  if (p === "/api/auth/me")
+    return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
+  if (p === "/api/auth/login")
+    return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
+  if (p.startsWith("/api/auth/")) return [200, { ok: true }];
+  if (p === "/api/devices") {
+    if (method === "POST") {
+      const d = mk(
+        "d" + (devices.length + 5),
+        body?.name || "New device",
+        body?.address || "192.168.1.9",
+        "Demo device",
+        "OpenWrt 24.10.4",
+        "unknown",
+        body?.role || "access_point",
+      );
+      devices = [d, ...devices];
+      return [201, d];
+    }
+    return [200, devices];
+  }
+  let m = p.match(/^\/api\/devices\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    devices = devices.filter((d) => d.id !== m![1]);
+    return [200, { ok: true }];
+  }
+  if (m && method === "PATCH") {
+    const d = devices.find((x) => x.id === m![1]);
+    if (!d) return [404, { error: "Not found" }];
+    Object.assign(d, body ?? {});
+    return [200, d];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
+  if (m && method === "GET") return [200, deviceSettings(m[1])];
+  m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
+  if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);
+  if (m && method === "GET") return [200, []];
+  if (p === "/api/guest-wifi")
+    return [
+      200,
+      {
+        groups: [
+          {
+            key: "Home Guest|guest|psk2",
+            ssid: "Home Guest",
+            network: "guest",
+            security: "psk2",
+            hidden: false,
+            disabled: false,
+            uniform: true,
+            devices: [
+              {
+                device_id: "d1",
+                device_name: "Main router",
+                section: "guest",
+                qr_supported: true,
+                snapshot_captured_at: now(),
+              },
+              {
+                device_id: "d2",
+                device_name: "Living room AP",
+                section: "guest",
+                qr_supported: true,
+                snapshot_captured_at: now(),
+              },
+            ],
+            qr_device_id: "d1",
+            qr_section: "guest",
+          },
+        ],
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/wifi-secret$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        change: {
+          id: 1,
+          device_id: m[1],
+          section: body?.section || "default_radio0",
+          ssid: "HomeWiFi",
+          options: ["key"],
+          generated: !body?.passphrase,
+          status: "previewed",
+          detail: "",
+          created_at: now(),
+        },
+        passphrase: body?.passphrase ? "" : "demoPassphrase23",
+        warning: "The network restarts briefly and clients disconnect.",
+      },
+    ];
+  if (m && method === "GET") return [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/wifi-secret\/([0-9]+)\/apply$/);
+  if (m && method === "POST") return [202, { id: Number(m[2]), status: "applying" }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/template\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        source_id: body?.source_id || "d1",
+        source_name: "Main router",
+        target_id: m[1],
+        target_name: "Living room AP",
+        settings: [
+          {
+            key: "system.timezone",
+            group: "System",
+            label: "Timezone",
+            before: "UTC",
+            after: "Asia/Kolkata",
+          },
+          {
+            key: "wireless.default_radio0.ssid",
+            group: "Wi-Fi 5 GHz",
+            label: "SSID",
+            before: "OpenWrt",
+            after: "HomeWiFi",
+          },
+        ],
+        wifi: [
+          {
+            key: "passphrase:default_radio0",
+            group: "Wi-Fi 5 GHz",
+            label: "Passphrase (5 GHz)",
+            before: "set on OpenWrt",
+            after: "copied from HomeWiFi",
+            band: "5g",
+            source_section: "default_radio1",
+            target_section: "default_radio0",
+            ssid: "HomeWiFi",
+            encryption: "psk2",
+          },
+        ],
+        skipped: [
+          {
+            label: "DHCP pool",
+            reason: "The source and target roles differ, so DHCP pools are not copied.",
+          },
+        ],
+        warnings: [
+          "Only curated values are copied.",
+          "A pinned encrypted backup of the target is taken before anything is applied.",
+        ],
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/template$/);
+  if (m && method === "POST") return [202, { id: 1, status: "applying" }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/template\/runs$/);
+  if (m && method === "GET") return [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/guest-wifi$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const names: Record<string, string> = { d1: "Main router", d2: "Living room AP" };
+    return [
+      200,
+      {
+        networks: names[id]
+          ? [
+              {
+                section: "guest",
+                ssid: "Home Guest",
+                network: "guest",
+                radio: "radio1",
+                security: "psk2",
+                hidden: false,
+                disabled: false,
+                qr_supported: true,
+              },
+            ]
+          : [],
+        snapshot_captured_at: names[id] ? now() : null,
+      },
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/guest-pass-keys$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        id: "pk-demo",
+        device_id: m[1],
+        section: body?.section || "guest",
+        ssid: "Home Guest",
+        key: "DEMOKEY23456789",
+        expires_at: new Date(
+          Date.now() +
+            (body?.lifetime === "720h" ? 30 : body?.lifetime === "168h" ? 7 : 1) * 86400000,
+        ).toISOString(),
+        reload: "ok",
+      },
+    ];
+  if (/^\/api\/devices\/[^/]+\/guest-pass-keys$/.test(p) && method === "GET")
+    return [200, { keys: [], max_lifetime: "720h" }];
+  if (
+    /^\/api\/devices\/[^/]+\/guest-(wifi\/[^/]+|pass-keys\/[^/]+)\/send$/.test(p) &&
+    method === "POST"
+  )
+    return [200, { sent: true }];
+  if (/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p) && method === "DELETE")
+    return [200, {}];
+  m = p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
+  if (m && method === "GET") return [200, { networks: [], snapshot_captured_at: null }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
+  if (m) {
+    const d = devices.find((x) => x.id === m![1]);
+    const ok = d?.status === "online";
+    return [
+      200,
+      {
+        device_id: m[1],
+        checked_at: now(),
+        status: ok ? "ok" : "error",
+        results: [
+          {
+            name: "ssh",
+            label: "SSH login",
+            status: ok ? "ok" : "error",
+            output: ok ? "ok" : "",
+            error: ok ? "" : "timeout (demo)",
+            duration_ms: 120,
+          },
+        ],
+        detail: ok
+          ? {
+              mem_total_kb: 262144,
+              mem_available_kb: 131072,
+              mem_used_percent: 50,
+              load: [0.12, 0.2, 0.15],
+              cpus: 2,
+              temperature_c: 52.3,
+              overlay: { size_kb: 20480, used_kb: 6144, used_percent: 30 },
+              tmp: { size_kb: 131072, used_kb: 512, used_percent: 0 },
+              services: [
+                { name: "dropbear", running: true },
+                { name: "dnsmasq", running: true },
+              ],
+            }
+          : undefined,
+      },
+    ];
+  }
+  if (
+    /^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
+      p,
+    ) &&
+    method === "GET"
+  )
+    return [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-snapshots$/);
+  if (m && method === "POST") {
+    const d = devices.find((x) => x.id === m![1]);
+    if (d) demoMissingSnapshots = demoMissingSnapshots.filter((n) => n !== d.name);
+    return [201, { first: false, changed: false, snapshot: { id: 1 } }];
+  }
+  if (p === "/api/maintenance-ops") return [200, maintenanceOps];
+  if (p === "/api/config-schema")
+    return [
+      200,
+      {
+        pages: [
+          { key: "interfaces", label: "Interfaces", group: "Network", packages: ["network"] },
+          { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"] },
+          { key: "wireless", label: "Wireless", group: "Network", packages: ["wireless"] },
+          {
+            key: "system",
+            label: "System",
+            group: "System",
+            packages: ["system"],
+            fields: settingFields,
+          },
+          { key: "firewall", label: "Firewall", group: "Network", packages: ["firewall"] },
+          { key: "software", label: "Software", group: "Software", packages: [] },
+          { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [] },
+        ],
+      },
+    ];
+  if (p === "/api/config-settings") return [200, []];
+  if (p === "/api/wifi/calibration") {
+    if (method === "GET") return [200, calibration];
+    if (method === "POST") {
+      const id = String(body?.room_id ?? "");
+      const c = calibration.find((x) => x.room_id === id);
+      if (c) {
+        c.samples = Math.min(30, c.samples + 1);
+        c.ready = c.samples >= 3;
+      } else calibration.push({ room_id: id, samples: 1, ready: false });
+      return [200, { ok: true }];
+    }
+    if (method === "DELETE") {
+      const id = new URLSearchParams(path.split("?")[1] ?? "").get("room_id");
+      calibration = calibration.filter((x) => x.room_id !== id);
+      return [200, { ok: true }];
+    }
+  }
+  if (p === "/api/guest-bot" && method === "GET")
+    return [200, { killed: false, enabled_destinations: 0, allowed_chats: 0, running_pollers: 0 }];
+  if (/^\/api\/bot-chats\/[^/]+$/.test(p) && method === "GET") return [200, []];
 
- if(p==="/api/ipam/pool-suggestions")return [200,{suggestions:[{device_id:"d1",device_name:"Main router",interface:"lan",cidr:"192.168.1.0/24",status:"suggest",current:{start:"192.168.1.100",end:"192.168.1.249",size:150},suggested:{start:"192.168.1.100",end:"192.168.1.119",size:20},start_offset:100,limit:20,leases:3,fixed:4,why:["3 devices have a lease now. The pool has room for 20, so there are spare addresses."],conflicts:[],impact:[]}]}];
- if(p==="/api/ipam/free")return [200,{ip:null,reason:"No free address in the demo."}];
- if(p==="/api/ipam/plan/auto")return [200,{rules:[],changes:[],daily_cap:5}];
- if(p==="/api/monitoring/settings"){if(method==="PUT"){Object.assign(settings,body??{});return [200,settings]}return [200,settings]}
- if(p==="/api/monitoring/history")return [200,history()];
- if(p==="/api/audit")return [200,audit];
- if(p==="/api/users")return [200,users];
- if(p==="/api/wifi-clients")return [200,clients];
- if(p==="/api/network-state")return [200,{generated_at:now(),devices,clients}];
- if(/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)){
-  const next={code:"weak_signal",severity:"warning",text:"The signal was weak for 4 of 6 connected hours (67%) in the last day.",evidence:{from:ago(1440),to:now(),figures:[{label:"Weak connected hours",value:4,unit:"hours"},{label:"Connected hours",value:6,unit:"hours"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}};
-  return [200,{client_id:"c1",label:"Pixel 8",mac_hint:"…:ab",device_id:"d3",device_name:"Upstairs AP",room_name:"Bedroom",signal_dbm:-71,confidence:"medium",connected_since:ago(180),roams_24h:5,ping_pong_24h:3,disconnects_24h:2,roams_7d:19,lease_known:true,verdicts:[next,{code:"ping_pong",severity:"note",text:"It moved back and forth between access points 3 times in the last day. Both access points are probably about equally strong where it sits.",evidence:{from:ago(1440),to:now(),figures:[{label:"Back-and-forth roams",value:3,unit:"roams"}]},action:{kind:"navigate",path:"/configuration",label:"Open Wi-Fi advice"}}],next}];
- }
- if(p==="/api/wifi-client-events")return [200,clients.slice(0,3).map((c,i)=>({id:i+1,client_id:c.id,label:c.label,mac_hint:c.mac_hint,kind:["connect","roam","disconnect"][i],from_device_id:i===1?"d2":null,to_device_id:i<2?"d3":null,signal_dbm:-60,at:ago(10+i*25)}))];
- if(p==="/api/floor-plan"){if(method==="PUT"){floor={...floor,...body};}return [200,floor]}
- if(p==="/api/wifi/coverage")return [200,{source:"Estimate from calibration samples",hints:[{code:"calibrate",room_id:"r3",text:"Stand in Bedroom with a tracked device and calibrate the room."}],rooms:[
-  {id:"r1",name:"Living room",verdict:"good",best:{device_id:"d2",name:"Living room AP",median_dbm:-55,samples:8},aps:[{device_id:"d2",name:"Living room AP",median_dbm:-55,samples:8},{device_id:"d3",name:"Upstairs AP",median_dbm:-78,samples:6}],samples:8,last_sample:ago(60*24*3),stale:false},
-  {id:"r2",name:"Kitchen",verdict:"fair",best:{device_id:"d2",name:"Living room AP",median_dbm:-64,samples:5},aps:[{device_id:"d2",name:"Living room AP",median_dbm:-64,samples:5},{device_id:"d3",name:"Upstairs AP",median_dbm:-74,samples:4}],samples:5,last_sample:ago(60*24*2),stale:false},
-  {id:"r3",name:"Bedroom",verdict:"uncalibrated",aps:[{device_id:"d2",name:"Living room AP",median_dbm:null,samples:0},{device_id:"d3",name:"Upstairs AP",median_dbm:null,samples:0}],samples:0,stale:false},
- ]}];
- if(p==="/api/wifi/score"){const out=Array.from({length:14},(_,i)=>{const day=new Date(Date.now()-(13-i)*86400000);day.setHours(0,0,0,0);const enough=i<13;const hours=enough?64+i*4:32;return {day:day.toISOString(),client_hours:hours,bad_hours_pct:enough?Number((7+i%4+0.5).toFixed(2)):0,ping_pong_per_100:enough?Number((1.1+(i%3)*0.2).toFixed(2)):0,drops_per_100:enough?Number((1.3+(i%2)*0.2).toFixed(2)):0,score:enough?Number((9.6+(i%5)*0.7).toFixed(2)):0,enough};});return [200,out];}
- if(p==="/api/wifi/optimize/preview"&&method==="POST"){optimizeRun=optimizePreviewRun();return [202,optimizeRun]}
- if(p==="/api/wifi/optimize"&&method==="GET")return [200,optimizeRun?[optimizeRun]:[]];
- if(/^\/api\/wifi\/optimize\/[0-9]+$/.test(p)&&method==="GET")return optimizeRun?[200,optimizeRun]:[404,{error:"optimize run not found"}];
- if(/^\/api\/wifi\/optimize\/[0-9]+\/apply$/.test(p)&&method==="POST"){const ids:number[]=Array.isArray(body?.items)?body.items:[];optimizeRun={...optimizeRun,status:"applied",items:optimizeRun.items.map((i:any)=>ids.includes(i.id)?{...i,status:"applied",detail:"Applied."}:{...i,status:"skipped",detail:"Not selected."})};return [202,optimizeRun]}
- if(/^\/api\/wifi\/optimize\/[0-9]+\/undo$/.test(p)&&method==="POST"){optimizeRun={...optimizeRun,status:"undone",items:optimizeRun.items.map((i:any)=>i.status==="applied"?{...i,status:"undone",detail:"Undone."}:i)};return [202,optimizeRun]}
- if(p==="/api/wifi-clients/status")return [200,devices.filter(d=>d.role==="access_point").map(d=>({device_id:d.id,device_name:d.name,ok:d.status==="online",last_polled_at:ago(1),clients:2,error:d.status==="online"?"":"unreachable (demo)"}))];
- if(p==="/api/wifi/roaming-learned")return [200,{generated_at:now(),progress:{ready:true,days:6,need_days:3,roams:42,need_roams:10,clients:5,need_clients:3},overall:{},suggestions:[{ssid:"Home",title:"Turn on fast roaming for Home",detail:"Devices bounce between access points.",setting:"802.11r, 802.11k and 802.11v for Home",access_points:["Hall","Upstairs AP"],evidence:[{label:"Roams",value:42,unit:""}]}],comparisons:[],notes:[]}];
- if(p==="/api/preferences/ui"){
-  if(method==="PUT")uiPrefs={...uiPrefs,simple_mode:Boolean(body?.simple_mode)};
-  return [200,uiPrefs];
- }
- if(p==="/api/attention"){
-  const items=attentionDemoItems.filter(i=>!(i.key in attentionDismissed&&i.severity==="note"));
-  const dismissed=attentionDemoItems.filter(i=>i.key in attentionDismissed&&i.severity==="note").map(i=>({...i,dismissed_until:attentionDismissed[i.key]}));
-  return [200,{items,dismissed,generated_at:now()}];
- }
- m=p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
- if(m&&method==="POST"){const key=decodeURIComponent(m[1]);const days=Number(body?.days)||7;const until=new Date(Date.now()+days*86400000).toISOString();attentionDismissed[key]=until;return [200,{dismissed:true,dismissed_until:until}]}
- m=p.match(/^\/api\/attention\/([^/]+)$/);
- if(m&&method==="DELETE"){const key=decodeURIComponent(m[1]);delete attentionDismissed[key];return [200,{dismissed:false}]}
- if(p==="/api/wifi/advisor")return [200,{generated_at:now(),from:ago(10080),to:now(),hours_seen:168,notes:["Demo data."],types:[{type:"phone",label:"Phones",clients:3,connected_hours:60,sticky_hours:3,sticky_percent:5,roams:22,back_and_forth:1},{type:"laptop",label:"Laptops",clients:2,connected_hours:30,sticky_hours:12,sticky_percent:40,roams:4,back_and_forth:0}],suggestions:[{code:"sticky_clients",kind:"setting",severity:"warning",title:"Devices cling to Upstairs AP",detail:"Devices stayed on Upstairs AP with a weak signal while Living room AP heard them at least 10 dB stronger.",setting:"Turn on 802.11v and lower the transmit power on Upstairs AP by 3 dB.",devices:["Living room AP","Upstairs AP"],evidence:{from:ago(10080),to:now(),client_count:3,clients:[{id:"c1",label:"Pixel 8",mac_hint:"…:ab"},{id:"c2",label:"Work laptop",mac_hint:"…:02:ab"}],figures:[{label:"Connected AP, typical signal",value:-78,unit:"dBm"},{label:"Stronger AP, typical signal",value:-61,unit:"dBm"}]}},{code:"ap_overlap",kind:"setting",severity:"note",title:"Living room AP and Upstairs AP cover the same space",detail:"Both hear the same devices strongly in 18 of 24 shared hours.",setting:"Lower the transmit power on Living room AP or Upstairs AP a little (for example by 3 dB).",devices:["Living room AP","Upstairs AP"],evidence:{from:ago(10080),to:now(),client_count:2,clients:[{id:"c1",label:"Pixel 8",mac_hint:"…:ab"}],figures:[{label:"Overlapping share of hours",value:75,unit:"%"}]}},{code:"channel_clash",kind:"setting",severity:"note",title:"Living room AP and Upstairs AP share the same channel on 5 GHz",detail:"Living room AP uses channel 36 and Upstairs AP uses channel 36. Access points that can hear each other on one channel share its airtime.",setting:"Give neighbouring access points different channels.",devices:["Living room AP","Upstairs AP"],evidence:{from:ago(10080),to:now(),client_count:2,clients:[{id:"c1",label:"Pixel 8",mac_hint:"…:ab"}],figures:[{label:"Living room AP channel",value:36,unit:""},{label:"Upstairs AP channel",value:36,unit:""}]}},{code:"weak_coverage",kind:"physical",severity:"warning",title:"Weak Wi-Fi near the Garage AP",detail:"Even the strongest access point here is weak in 9 of 10 checked hours. Moving the access point closer, or adding one, is the usual fix.",devices:["Garage AP"],evidence:{from:ago(10080),to:now(),client_count:1,clients:[],figures:[{label:"Best AP, typical signal",value:-79,unit:"dBm"}]}}]}];
- m=p.match(/^\/api\/devices\/([^/]+)\/firmware-inventory$/);
- if(m&&method==="GET"){const pk=(name:string,version:string,u=false)=>({name,version,user_installed:u});return [200,{inventory:{id:1,device_id:m[1],captured_at:ago(30),last_verified_at:ago(5),manifest:{release:"24.10.4",revision:"r28959-29397011cc",target:"mediatek/filogic",arch:"aarch64_cortex-a53",board_name:"tplink,archer-ax23",model:"TP-Link Archer AX23",package_manager:"opkg",packages:[pk("base-files","1561-r28959"),pk("htop","3.3.0-r1",true),pk("tcpdump","4.99.4-r1",true),pk("luci-app-statistics","git-24.1-r1",true)],rom_known:true,user_installed:["htop","tcpdump","luci-app-statistics"],removed_defaults:[],custom_feeds:[],keep_list:[],extroot:false,overlay_total_kb:51200,overlay_free_kb:30000,mem_total_kb:262144,mem_available_kb:120000}}}]}
- m=p.match(/^\/api\/devices\/([^/]+)\/package-removals$/);
- if(m&&method==="GET")return [200,demoRemovals.filter(r=>r.device_id===m![1])];
- if(m&&method==="POST"){const d=devices.find(x=>x.id===m![1]);if(body?.confirm_name!==d?.name||body?.confirm_package_name!==body?.package_name)return [400,{error:"type the device name exactly to confirm package removal"}];const job={id:demoRemovals.length+1,device_id:m[1],name:body.package_name,status:"running",step:"checking the device",detail:"",checks:[],created_at:now(),finished_at:null as string|null};demoRemovals.unshift(job);setTimeout(()=>{job.step="removing "+job.name},1500);setTimeout(()=>{job.step="verifying the result"},3000);setTimeout(()=>{job.status="done";job.finished_at=now()},4500);return [202,job]}
- if(p==="/api/wifi/advisor/radio-plan")return [200,{generated_at:now(),batches:[{device_id:"d2",device_name:"Living room AP",role:"access_point",changes:[{setting:"wireless.radio1.txpower",value:"17"},{setting:"wireless.radio0.channel",value:"11"}],items:[{setting:"wireless.radio1.txpower",label:"Transmit power (radio1, 2.4 GHz, dBm)",old_value:"20",new_value:"17"},{setting:"wireless.radio0.channel",label:"Channel (radio0, 2.4 GHz)",old_value:"6",new_value:"11"}]},{device_id:"d3",device_name:"Upstairs AP",role:"access_point",changes:[{setting:"wireless.radio0.txpower",value:"17"}],items:[{setting:"wireless.radio0.txpower",label:"Transmit power (radio0, 5 GHz, dBm)",old_value:"20",new_value:"17"}]}],skipped:[{device_name:"Garage AP",item:"Transmit power (radio1)",reason:"The radio uses the driver's automatic power (0 or unset), so there is no current value to lower. Set a fixed power on the device first."}],physical:["Weak Wi-Fi near the Garage AP"],notes:[]}];
- if(p==="/api/usage/devices")return [200,{enabled:true,available:true,hours:24,wan_bytes:4.4e9,matched_percent:96,devices:[{id:"c1",name:"Pixel 8",mac_hint:"…:ab",ip:"192.168.1.40",wifi:true,up_bytes:120e6,down_bytes:2.4e9},{id:"c7",name:"Desk PC",mac_hint:"…:7c",ip:"192.168.1.30",wifi:false,up_bytes:300e6,down_bytes:1.2e9},{id:"c2",name:"Laptop",mac_hint:"…:3f",ip:"192.168.1.41",wifi:true,up_bytes:60e6,down_bytes:900e6},{id:"c6",name:"Living room TV",mac_hint:":5e",ip:"192.168.1.31",wifi:false,up_bytes:20e6,down_bytes:400e6}]}];
- if(p==="/api/usage/clients")return [200,{enabled:true,hours:24,clients:[{id:"c1",name:"Pixel 8",mac_hint:"…:ab",up_bytes:120e6,down_bytes:2.4e9},{id:"c2",name:"Laptop",mac_hint:"…:3f",up_bytes:60e6,down_bytes:900e6}]}];
- if((p==="/api/usage"||p.startsWith("/api/usage?"))&&method==="GET"){const hrs=Number(new URLSearchParams(path.split("?")[1]??"").get("hours"))||24;const endT=Math.floor(Date.now()/3600000)*3600000;const ser=Array.from({length:hrs},(_,i)=>({hour:new Date(endT-(hrs-1-i)*3600000).toISOString(),rx_bytes:Math.round((1+Math.sin(i/3))*4e7+1e7),tx_bytes:Math.round(6e6+i*3e5)}));const sm=(k:"rx_bytes"|"tx_bytes")=>ser.reduce((s,x)=>s+x[k],0);return [200,{enabled:true,hours:hrs,interfaces:[{device_id:"d1",device_name:"Main router",name:"eth1",kind:"wan",label:"Internet (WAN)",port_count:8,uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1",rx_bytes:sm("rx_bytes"),tx_bytes:sm("tx_bytes"),series:ser,clients:[]},{device_id:"d1",device_name:"Main router",name:"lan1",kind:"port",label:"",port_count:8,uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1",rx_bytes:9e8,tx_bytes:3e8,series:ser,clients:[{name:"Living room AP",mac_hint:"…:2a",ip:"192.168.1.2"}]},{device_id:"d1",device_name:"Main router",name:"lan2",kind:"port",label:"",port_count:8,uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1",rx_bytes:3e8,tx_bytes:1e8,series:ser,clients:[{name:"Desk PC",mac_hint:":7c",ip:"192.168.1.30",id:"c7"}]},{device_id:"d2",device_name:"Living room AP",name:"br-lan",kind:"bridge",label:"LAN bridge",port_count:0,uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:"",rx_bytes:7e8,tx_bytes:3e8,series:ser,clients:[]},{device_id:"d2",device_name:"Living room AP",name:"lan1",kind:"port",label:"Living room TV",port_count:0,uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:"",rx_bytes:1e8,tx_bytes:4e7,series:ser,clients:[{name:"Living room TV",mac_hint:":5e",ip:"192.168.1.31",id:"c6"}]},{device_id:"d2",device_name:"Living room AP",name:"phy0-ap0",kind:"wifi",label:"HomeWiFi · 5 GHz",port_count:0,uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:"",rx_bytes:5e8,tx_bytes:2e8,series:ser,clients:[{name:"Pixel 8",mac_hint:"…:ab"},{name:"Laptop",mac_hint:"…:3f"}]},{device_id:"d2",device_name:"Living room AP",name:"phy1-ap0",kind:"wifi",label:"HomeWiFi · 2.4 GHz",port_count:0,uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:"",rx_bytes:2e8,tx_bytes:9e7,series:ser,clients:[{name:"Thermostat",mac_hint:"…:77"}]}]}]}
- if(p==="/api/usage"&&method==="GET"){const hours=Number(new URLSearchParams(path.split("?")[1]??"").get("hours"))||24;const end=Math.floor(Date.now()/3600000)*3600000,series=Array.from({length:hours},(_,i)=>({hour:new Date(end-(hours-1-i)*3600000).toISOString(),rx_bytes:Math.round((1+Math.sin(i/3))*4e7+1e7),tx_bytes:Math.round(6e6+i*3e5)}));const sum=(k:"rx_bytes"|"tx_bytes")=>series.reduce((s,x)=>s+x[k],0);return [200,{enabled:true,hours,interfaces:[{device_id:"d1",device_name:"Main router",name:"eth1",kind:"wan",rx_bytes:sum("rx_bytes"),tx_bytes:sum("tx_bytes"),series},{device_id:"d1",device_name:"Main router",name:"br-lan",kind:"bridge",rx_bytes:sum("tx_bytes"),tx_bytes:sum("rx_bytes"),series}]}]}
- if(/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p)&&method==="POST")return demoReservationPreview(body);
- if(/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p)&&method==="POST")return demoReservationApply();
- if(p==="/api/ipam")return [200,{...ipam}];
- if(p==="/api/ipam/plan")return [200,{mode:"ask",roles:[],tagged:[],proposals:[]}];
- if(p==="/api/ipam/auto")return [200,{rules:[],changes:[],daily_cap:5}];
- if(p==="/api/ipam/stale-rules")return [200,{rules:[],daily_cap:5,grace_hours:24}];
- if(p==="/api/wifi/roaming-check")return [200,{...roaming,devices_without_snapshot:demoMissingSnapshots}];
- if(p==="/api/settings/best-practice")return [200,{dismissed:[],findings:[{device_id:"d1",device_name:"Upstairs AP",code:"ap_dhcp_on",severity:"warning",title:"This access point hands out addresses (DHCP)",reason:"Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate."}],devices_without_snapshot:["Garage AP"],oldest_snapshot_at:ago(300),devices_checked:3,offline:[{device_id:"d4",device_name:"Garage AP",role:"access_point",since:ago(190)}]}];
- if(p==="/api/firmware/releases")return [200,{releases:[{version:"24.10.4",branch:"24.10",snapshot:false,release_candidate:false},{version:"25.12.0",branch:"25.12",snapshot:false,release_candidate:true}]}];
- if(p==="/api/firmware/settings")return [200,{build_server_enabled:true,build_server_url:"https://sysupgrade.openwrt.org",updated_at:null}];
- if(p==="/api/radius")return [200,{enabled:false,listen_addr:"",dropped_packets:0,clients:[],certificate:null,server_address:""}];
- if(p==="/api/home-assistant")return [200,{enabled:false,host:"",port:1883,tls:false,ca_pem:"",username_set:false,password_set:false,topic_prefix:"openmanage",discovery_prefix:"homeassistant",published_rooms:0,status:"",message:"",last_attempt_at:null,last_success_at:null,updated_at:now()}];
- if(p==="/api/home-assistant/api")return [200,{enabled:false,url:"",ca_pem:"",token_set:false,status:"",message:"",last_sync_at:null,areas:[],anchors:[],rooms:[]}];
- if(p==="/api/wifi/roaming-profile/preview"){roamingApplied=false;return [202,{id:1,status:"previewing",ssid:body?.ssid||"HomeWiFi",entries:[],warnings:[]}]}
- if(p==="/api/wifi/roaming-profile/runs")return [200,[{id:1,kind:"apply",ssid:"HomeWiFi",status:roamingApplied?"applied":"previewed",mobility_domain:"4f57",entries:[{device_id:"d2",device_name:"Living room AP",status:roamingApplied?"applied":"ready",variant:"full",sections:[{section:"default_radio0",band:"5g",changes:[{option:"ieee80211r",before:null,after:"1"},{option:"ieee80211k",before:null,after:"1"}]}]},{device_id:"d3",device_name:"Upstairs AP",status:roamingApplied?"applied":"ready",variant:"full",sections:[{section:"default_radio0",band:"5g",changes:[{option:"ieee80211r",before:null,after:"1"}]}]}],warnings:[],detail:"",created_at:now(),started_at:null,finished_at:null,undone:false,can_undo:false}]];
- if(/^\/api\/wifi\/roaming-profile\/[0-9]+\/apply$/.test(p)){roamingApplied=true;return [200,{id:1,status:"applied",entries:[],warnings:[],detail:""}]}
- if(p==="/api/chat-destinations"&&method==="GET")return [200,[{id:"cd1",kind:"telegram",label:"Family chat",disabled:false,accept_commands:false,bot_key_text:false,created_at:now()}]];
- if(p==="/api/firmware/rollouts"||p==="/api/firmware/hardware-qualifications"||p==="/api/package-sources"||p==="/api/chat-destinations"||p==="/api/network-users"||p==="/api/wifi/roaming-profile/runs"||p==="/api/shared-settings/runs")return [200,[]];
- if(p==="/api/shared-settings")return [200,{entries:[],keys:[{key:"system.timezone",label:"Timezone",kind:"string",help:"POSIX timezone string, e.g. UTC or EST5EDT."},{key:"system.ntp.server",label:"NTP servers",kind:"list",help:"One hostname or IP per line."}],resolutions:[{device_id:"d1",device_name:"Main router",key:"system.timezone",label:"Timezone",value:"UTC",scope_kind:"all",scope_ref:"",reason:"All devices"},{device_id:"d2",device_name:"Living room AP",key:"system.timezone",label:"Timezone",value:"UTC",scope_kind:"all",scope_ref:"",reason:"All devices"}]}];
- if(p==="/api/shared-settings/drift")return [200,{devices:[{device_id:"d2",device_name:"Living room AP",role:"access_point",status:"drifted",snapshot_at:now(),items:[{key:"system.timezone",label:"Timezone",profile:"UTC",current:"EST5EDT"}]},{device_id:"d1",device_name:"Main router",role:"router",status:"in_sync",snapshot_at:now(),items:[{key:"system.timezone",label:"Timezone",profile:"UTC",current:"UTC"}]}]}];
- if(p==="/api/shared-settings/wifi")return [200,{networks:[{key:"wifi:SG9tZVdpRmk:5g:ieee80211w",ssid:"HomeWiFi",band:"5g",device_names:["Living room AP","Upstairs AP"]}],entries:[]}];
- if(p==="/api/shared-wifi"&&method==="GET")return [200,{profiles:[]}];
- if(p==="/api/shared-wifi"&&method==="PUT")return [201,{key:"wifi-network:SG9tZVdpRmk:5g",ssid:body?.ssid||"HomeWiFi",band:body?.band||"5g",encryption:body?.encryption||"psk2",scope_kind:body?.scope_kind||"all",scope_ref:body?.scope_ref||"",has_secret:true}];
- if(p==="/api/shared-wifi"&&method==="DELETE")return [200,{ok:true}];
- if(p==="/api/shared-wifi/runs")return [200,[]];
- if(p==="/api/shared-wifi/drift")return [200,{devices:[]}];
- if(p==="/api/shared-wifi/preview")return [201,{id:1,status:"previewed",entries:[{device_id:"d2",device_name:"Living room AP",section:"default_radio0",status:"ready",change_id:1}],warnings:["Every access point restarts briefly and clients disconnect."],detail:"",created_at:now()}];
- if(/^\/api\/shared-wifi\/runs\/[0-9]+\/apply$/.test(p))return [202,{id:1,status:"applying"}];
- if(p==="/api/shared-settings/adopt")return [200,{ok:true}];
- if(p==="/api/wifi/auto-channel"){if(method==="PUT"){autoChannel={...autoChannel,enabled:!!body?.enabled,allow_dfs:!!body?.allow_dfs,quiet_enabled:!!body?.quiet_enabled,quiet_start:body?.quiet_start??autoChannel.quiet_start,quiet_end:body?.quiet_end??autoChannel.quiet_end}}return [200,method==="PUT"?autoChannel:{settings:autoChannel,radios:[],changes:[],paused:""}]}
- if(p==="/api/wifi/room-stays")return [200,{from:ago(1440),to:now(),rooms:[{room_id:"r1",room_name:"Living room",entries:4,clients:3,seconds:18000},{room_id:"r3",room_name:"Bedroom",entries:2,clients:1,seconds:9000}],clients:[],timeline:[]}];
- m=p.match(/^\/api\/devices\/([^/]+)\/wiring\/ports$/);
- if(m)return [200,{port:body?.port,label:body?.label??""}];
- m=p.match(/^\/api\/devices\/([^/]+)\/wiring$/);
- if(m)return method==="PUT"?[200,body]:[200,{port_count:m[1]==="d1"?8:0,uplink_kind:"auto",uplink_name:"",uplink_port:"",local_port:m[1]==="d1"?"eth1":""}];
- m=p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
- if(m)return [200,[]];
- m=p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
- if(m)return method==="POST"?[201,{id:1,device_id:m[1],setting:"settings.batch",label:"Settings batch",status:"previewed",changes:body?.changes??[],disruption_acknowledged:true,detail:"",created_at:now()}]:[200,[]];
- m=p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/apply$/);
- if(m&&method==="POST")return [200,{id:Number(m[2]),device_id:m[1],setting:"settings.batch",label:"Settings batch",status:"applied",changes:[],detail:"Settings applied in the demo.",created_at:now()}];
-  if(p==="/api/network/switches"){
-    if(method==="POST"){const s={id:"s"+(networkSwitches.length+1),name:body?.name||"New switch",address:body?.address||"",port_count:body?.port_count??0,notes:body?.notes||"",created_at:now(),updated_at:now()};networkSwitches=[...networkSwitches,s];return [201,s]}
-    return [200,networkSwitches];
+  if (p === "/api/ipam/pool-suggestions")
+    return [
+      200,
+      {
+        suggestions: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            interface: "lan",
+            cidr: "192.168.1.0/24",
+            status: "suggest",
+            current: { start: "192.168.1.100", end: "192.168.1.249", size: 150 },
+            suggested: { start: "192.168.1.100", end: "192.168.1.119", size: 20 },
+            start_offset: 100,
+            limit: 20,
+            leases: 3,
+            fixed: 4,
+            why: [
+              "3 devices have a lease now. The pool has room for 20, so there are spare addresses.",
+            ],
+            conflicts: [],
+            impact: [],
+          },
+        ],
+      },
+    ];
+  if (p === "/api/ipam/free") return [200, { ip: null, reason: "No free address in the demo." }];
+  if (p === "/api/ipam/plan/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
+  if (p === "/api/monitoring/settings") {
+    if (method === "PUT") {
+      Object.assign(settings, body ?? {});
+      return [200, settings];
+    }
+    return [200, settings];
   }
-  m=p.match(/^\/api\/network\/switches\/([^/]+)$/);
-  if(m){
-    if(method==="DELETE"){networkSwitches=networkSwitches.filter(s=>s.id!==m![1]);return [200,{ok:true}]}
-    if(method==="PATCH"){networkSwitches=networkSwitches.map(s=>s.id===m![1]?{...s,...body,port_count:body?.port_count??s.port_count,updated_at:now()}:s);return [200,networkSwitches.find(s=>s.id===m![1])??{}]}
-    return [404,{error:"Not available in the demo"}];
+  if (p === "/api/monitoring/history") return [200, history()];
+  if (p === "/api/audit") return [200, audit];
+  if (p === "/api/users") return [200, users];
+  if (p === "/api/wifi-clients") return [200, clients];
+  if (p === "/api/network-state") return [200, { generated_at: now(), devices, clients }];
+  if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
+    const next = {
+      code: "weak_signal",
+      severity: "warning",
+      text: "The signal was weak for 4 of 6 connected hours (67%) in the last day.",
+      evidence: {
+        from: ago(1440),
+        to: now(),
+        figures: [
+          { label: "Weak connected hours", value: 4, unit: "hours" },
+          { label: "Connected hours", value: 6, unit: "hours" },
+        ],
+      },
+      action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+    };
+    return [
+      200,
+      {
+        client_id: "c1",
+        label: "Pixel 8",
+        mac_hint: "…:ab",
+        device_id: "d3",
+        device_name: "Upstairs AP",
+        room_name: "Bedroom",
+        signal_dbm: -71,
+        confidence: "medium",
+        connected_since: ago(180),
+        roams_24h: 5,
+        ping_pong_24h: 3,
+        disconnects_24h: 2,
+        roams_7d: 19,
+        lease_known: true,
+        verdicts: [
+          next,
+          {
+            code: "ping_pong",
+            severity: "note",
+            text: "It moved back and forth between access points 3 times in the last day. Both access points are probably about equally strong where it sits.",
+            evidence: {
+              from: ago(1440),
+              to: now(),
+              figures: [{ label: "Back-and-forth roams", value: 3, unit: "roams" }],
+            },
+            action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+          },
+        ],
+        next,
+      },
+    ];
   }
- if(p==="/api/network/topology")return [200,{checked_at:now(),devices:[{device_id:"d1",device_name:"Main router",address:"192.168.1.1",role:"router",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000}],vlans:[],networks:[],uplink_kind:"auto",uplink_name:"",uplink_port:"",uplink_local_port:"eth1"},{device_id:"d2",device_name:"Living room AP",address:"192.168.1.2",role:"access_point",status:"ready",release:"24.10.4",switch:"dsa",ports:[{name:"lan1",kind:"ethernet",present:true,up:true,speed_mbps:1000,label:"Living room TV"}],vlans:[],networks:[],uplink_kind:"switch",uplink_name:"Garage switch",uplink_port:"port 4",uplink_local_port:""}],links:[{device_id:"d2",device_name:"Living room AP",behind_device_id:"d1",behind_device_name:"Main router",port:"lan1",kind:"wired"}]}];
- if(p==="/api/network/vlan-applies"||p==="/api/network/vlan-ap-applies"||p==="/api/network/vlan-ssid-applies"||p==="/api/network/vlan-path-tests")return [200,[]];
- if(p==="/api/network/vlan-plan")return [200,{request:body,generated_at:now(),findings:[],devices:[],warnings:[],notes:[]}];
- if(p==="/api/triage/runbooks")return [200,{runbooks:[
-  {id:"internet_down",title:"The internet is down",description:"Checks the router's internet route, then whether it can reach a public address and look up a name.",needs_device:false},
-  {id:"wifi_drops",title:"Wi-Fi keeps dropping",description:"Reads the last day of Wi-Fi history and compares every device with the usual rules. Nothing is sent to a device.",needs_device:false},
-  {id:"device_missing",title:"A device is offline",description:"Looks the device up in OpenManage, then tries to reach it on your network.",needs_device:true},
- ],devices:devices.map(d=>({id:d.id,name:d.name,role:d.role,status:d.status}))}];
- m=p.match(/^\/api\/triage\/runbooks\/([^/]+)\/run$/);
- if(m&&method==="POST"){
-  const copy=runbookCopy[m[1]];
-  if(!copy)return [404,{error:"Not available in the demo"}];
-  triagePolls=0;
-  triageRun={id:"triage-demo",runbook:m[1],title:copy.title,status:"running",device_id:body?.device_id||undefined,started_at:now(),expires_at:new Date(Date.now()+600000).toISOString(),steps:copy.steps.map((s,i)=>({...s,status:i===0?"ok":"running",detail:i===0?"Done.":""}))};
-  return [202,triageRun];
- }
- if(p==="/api/triage/runs/triage-demo"&&method==="GET"&&triageRun){
-  triagePolls++;
-  if(triagePolls<3)return [200,triageRun];
-  return [200,{...triageRun,status:"done",steps:triageRun.steps.map((s:any)=>({...s,status:"ok",detail:"Done."})),verdict:runbookCopy[triageRun.runbook].verdict}];
- }
- if(method==="GET")return [200,{}];
- return [200,{ok:true,demo:true,error:undefined}];
+  if (p === "/api/wifi-client-events")
+    return [
+      200,
+      clients.slice(0, 3).map((c, i) => ({
+        id: i + 1,
+        client_id: c.id,
+        label: c.label,
+        mac_hint: c.mac_hint,
+        kind: ["connect", "roam", "disconnect"][i],
+        from_device_id: i === 1 ? "d2" : null,
+        to_device_id: i < 2 ? "d3" : null,
+        signal_dbm: -60,
+        at: ago(10 + i * 25),
+      })),
+    ];
+  if (p === "/api/floor-plan") {
+    if (method === "PUT") {
+      floor = { ...floor, ...body };
+    }
+    return [200, floor];
+  }
+  if (p === "/api/wifi/coverage")
+    return [
+      200,
+      {
+        source: "Estimate from calibration samples",
+        hints: [
+          {
+            code: "calibrate",
+            room_id: "r3",
+            text: "Stand in Bedroom with a tracked device and calibrate the room.",
+          },
+        ],
+        rooms: [
+          {
+            id: "r1",
+            name: "Living room",
+            verdict: "good",
+            best: { device_id: "d2", name: "Living room AP", median_dbm: -55, samples: 8 },
+            aps: [
+              { device_id: "d2", name: "Living room AP", median_dbm: -55, samples: 8 },
+              { device_id: "d3", name: "Upstairs AP", median_dbm: -78, samples: 6 },
+            ],
+            samples: 8,
+            last_sample: ago(60 * 24 * 3),
+            stale: false,
+          },
+          {
+            id: "r2",
+            name: "Kitchen",
+            verdict: "fair",
+            best: { device_id: "d2", name: "Living room AP", median_dbm: -64, samples: 5 },
+            aps: [
+              { device_id: "d2", name: "Living room AP", median_dbm: -64, samples: 5 },
+              { device_id: "d3", name: "Upstairs AP", median_dbm: -74, samples: 4 },
+            ],
+            samples: 5,
+            last_sample: ago(60 * 24 * 2),
+            stale: false,
+          },
+          {
+            id: "r3",
+            name: "Bedroom",
+            verdict: "uncalibrated",
+            aps: [
+              { device_id: "d2", name: "Living room AP", median_dbm: null, samples: 0 },
+              { device_id: "d3", name: "Upstairs AP", median_dbm: null, samples: 0 },
+            ],
+            samples: 0,
+            stale: false,
+          },
+        ],
+      },
+    ];
+  if (p === "/api/wifi/score") {
+    const out = Array.from({ length: 14 }, (_, i) => {
+      const day = new Date(Date.now() - (13 - i) * 86400000);
+      day.setHours(0, 0, 0, 0);
+      const enough = i < 13;
+      const hours = enough ? 64 + i * 4 : 32;
+      return {
+        day: day.toISOString(),
+        client_hours: hours,
+        bad_hours_pct: enough ? Number((7 + (i % 4) + 0.5).toFixed(2)) : 0,
+        ping_pong_per_100: enough ? Number((1.1 + (i % 3) * 0.2).toFixed(2)) : 0,
+        drops_per_100: enough ? Number((1.3 + (i % 2) * 0.2).toFixed(2)) : 0,
+        score: enough ? Number((9.6 + (i % 5) * 0.7).toFixed(2)) : 0,
+        enough,
+      };
+    });
+    return [200, out];
+  }
+  if (p === "/api/wifi/optimize/preview" && method === "POST") {
+    optimizeRun = optimizePreviewRun();
+    return [202, optimizeRun];
+  }
+  if (p === "/api/wifi/optimize" && method === "GET")
+    return [200, optimizeRun ? [optimizeRun] : []];
+  if (/^\/api\/wifi\/optimize\/[0-9]+$/.test(p) && method === "GET")
+    return optimizeRun ? [200, optimizeRun] : [404, { error: "optimize run not found" }];
+  if (/^\/api\/wifi\/optimize\/[0-9]+\/apply$/.test(p) && method === "POST") {
+    const ids: number[] = Array.isArray(body?.items) ? body.items : [];
+    optimizeRun = {
+      ...optimizeRun,
+      status: "applied",
+      items: optimizeRun.items.map((i: any) =>
+        ids.includes(i.id)
+          ? { ...i, status: "applied", detail: "Applied." }
+          : { ...i, status: "skipped", detail: "Not selected." },
+      ),
+    };
+    return [202, optimizeRun];
+  }
+  if (/^\/api\/wifi\/optimize\/[0-9]+\/undo$/.test(p) && method === "POST") {
+    optimizeRun = {
+      ...optimizeRun,
+      status: "undone",
+      items: optimizeRun.items.map((i: any) =>
+        i.status === "applied" ? { ...i, status: "undone", detail: "Undone." } : i,
+      ),
+    };
+    return [202, optimizeRun];
+  }
+  if (p === "/api/wifi-clients/status")
+    return [
+      200,
+      devices
+        .filter((d) => d.role === "access_point")
+        .map((d) => ({
+          device_id: d.id,
+          device_name: d.name,
+          ok: d.status === "online",
+          last_polled_at: ago(1),
+          clients: 2,
+          error: d.status === "online" ? "" : "unreachable (demo)",
+        })),
+    ];
+  if (p === "/api/wifi/roaming-learned")
+    return [
+      200,
+      {
+        generated_at: now(),
+        progress: {
+          ready: true,
+          days: 6,
+          need_days: 3,
+          roams: 42,
+          need_roams: 10,
+          clients: 5,
+          need_clients: 3,
+        },
+        overall: {},
+        suggestions: [
+          {
+            ssid: "Home",
+            title: "Turn on fast roaming for Home",
+            detail: "Devices bounce between access points.",
+            setting: "802.11r, 802.11k and 802.11v for Home",
+            access_points: ["Hall", "Upstairs AP"],
+            evidence: [{ label: "Roams", value: 42, unit: "" }],
+          },
+        ],
+        comparisons: [],
+        notes: [],
+      },
+    ];
+  if (p === "/api/preferences/ui") {
+    if (method === "PUT") uiPrefs = { ...uiPrefs, simple_mode: Boolean(body?.simple_mode) };
+    return [200, uiPrefs];
+  }
+  if (p === "/api/attention") {
+    const items = attentionDemoItems.filter(
+      (i) => !(i.key in attentionDismissed && i.severity === "note"),
+    );
+    const dismissed = attentionDemoItems
+      .filter((i) => i.key in attentionDismissed && i.severity === "note")
+      .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
+    return [200, { items, dismissed, generated_at: now() }];
+  }
+  m = p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
+  if (m && method === "POST") {
+    const key = decodeURIComponent(m[1]);
+    const days = Number(body?.days) || 7;
+    const until = new Date(Date.now() + days * 86400000).toISOString();
+    attentionDismissed[key] = until;
+    return [200, { dismissed: true, dismissed_until: until }];
+  }
+  m = p.match(/^\/api\/attention\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    const key = decodeURIComponent(m[1]);
+    delete attentionDismissed[key];
+    return [200, { dismissed: false }];
+  }
+  if (p === "/api/wifi/advisor")
+    return [
+      200,
+      {
+        generated_at: now(),
+        from: ago(10080),
+        to: now(),
+        hours_seen: 168,
+        notes: ["Demo data."],
+        types: [
+          {
+            type: "phone",
+            label: "Phones",
+            clients: 3,
+            connected_hours: 60,
+            sticky_hours: 3,
+            sticky_percent: 5,
+            roams: 22,
+            back_and_forth: 1,
+          },
+          {
+            type: "laptop",
+            label: "Laptops",
+            clients: 2,
+            connected_hours: 30,
+            sticky_hours: 12,
+            sticky_percent: 40,
+            roams: 4,
+            back_and_forth: 0,
+          },
+        ],
+        suggestions: [
+          {
+            code: "sticky_clients",
+            kind: "setting",
+            severity: "warning",
+            title: "Devices cling to Upstairs AP",
+            detail:
+              "Devices stayed on Upstairs AP with a weak signal while Living room AP heard them at least 10 dB stronger.",
+            setting: "Turn on 802.11v and lower the transmit power on Upstairs AP by 3 dB.",
+            devices: ["Living room AP", "Upstairs AP"],
+            evidence: {
+              from: ago(10080),
+              to: now(),
+              client_count: 3,
+              clients: [
+                { id: "c1", label: "Pixel 8", mac_hint: "…:ab" },
+                { id: "c2", label: "Work laptop", mac_hint: "…:02:ab" },
+              ],
+              figures: [
+                { label: "Connected AP, typical signal", value: -78, unit: "dBm" },
+                { label: "Stronger AP, typical signal", value: -61, unit: "dBm" },
+              ],
+            },
+          },
+          {
+            code: "ap_overlap",
+            kind: "setting",
+            severity: "note",
+            title: "Living room AP and Upstairs AP cover the same space",
+            detail: "Both hear the same devices strongly in 18 of 24 shared hours.",
+            setting:
+              "Lower the transmit power on Living room AP or Upstairs AP a little (for example by 3 dB).",
+            devices: ["Living room AP", "Upstairs AP"],
+            evidence: {
+              from: ago(10080),
+              to: now(),
+              client_count: 2,
+              clients: [{ id: "c1", label: "Pixel 8", mac_hint: "…:ab" }],
+              figures: [{ label: "Overlapping share of hours", value: 75, unit: "%" }],
+            },
+          },
+          {
+            code: "channel_clash",
+            kind: "setting",
+            severity: "note",
+            title: "Living room AP and Upstairs AP share the same channel on 5 GHz",
+            detail:
+              "Living room AP uses channel 36 and Upstairs AP uses channel 36. Access points that can hear each other on one channel share its airtime.",
+            setting: "Give neighbouring access points different channels.",
+            devices: ["Living room AP", "Upstairs AP"],
+            evidence: {
+              from: ago(10080),
+              to: now(),
+              client_count: 2,
+              clients: [{ id: "c1", label: "Pixel 8", mac_hint: "…:ab" }],
+              figures: [
+                { label: "Living room AP channel", value: 36, unit: "" },
+                { label: "Upstairs AP channel", value: 36, unit: "" },
+              ],
+            },
+          },
+          {
+            code: "weak_coverage",
+            kind: "physical",
+            severity: "warning",
+            title: "Weak Wi-Fi near the Garage AP",
+            detail:
+              "Even the strongest access point here is weak in 9 of 10 checked hours. Moving the access point closer, or adding one, is the usual fix.",
+            devices: ["Garage AP"],
+            evidence: {
+              from: ago(10080),
+              to: now(),
+              client_count: 1,
+              clients: [],
+              figures: [{ label: "Best AP, typical signal", value: -79, unit: "dBm" }],
+            },
+          },
+        ],
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/firmware-inventory$/);
+  if (m && method === "GET") {
+    const pk = (name: string, version: string, u = false) => ({ name, version, user_installed: u });
+    return [
+      200,
+      {
+        inventory: {
+          id: 1,
+          device_id: m[1],
+          captured_at: ago(30),
+          last_verified_at: ago(5),
+          manifest: {
+            release: "24.10.4",
+            revision: "r28959-29397011cc",
+            target: "mediatek/filogic",
+            arch: "aarch64_cortex-a53",
+            board_name: "tplink,archer-ax23",
+            model: "TP-Link Archer AX23",
+            package_manager: "opkg",
+            packages: [
+              pk("base-files", "1561-r28959"),
+              pk("htop", "3.3.0-r1", true),
+              pk("tcpdump", "4.99.4-r1", true),
+              pk("luci-app-statistics", "git-24.1-r1", true),
+            ],
+            rom_known: true,
+            user_installed: ["htop", "tcpdump", "luci-app-statistics"],
+            removed_defaults: [],
+            custom_feeds: [],
+            keep_list: [],
+            extroot: false,
+            overlay_total_kb: 51200,
+            overlay_free_kb: 30000,
+            mem_total_kb: 262144,
+            mem_available_kb: 120000,
+          },
+        },
+      },
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/package-removals$/);
+  if (m && method === "GET") return [200, demoRemovals.filter((r) => r.device_id === m![1])];
+  if (m && method === "POST") {
+    const d = devices.find((x) => x.id === m![1]);
+    if (body?.confirm_name !== d?.name || body?.confirm_package_name !== body?.package_name)
+      return [400, { error: "type the device name exactly to confirm package removal" }];
+    const job = {
+      id: demoRemovals.length + 1,
+      device_id: m[1],
+      name: body.package_name,
+      status: "running",
+      step: "checking the device",
+      detail: "",
+      checks: [],
+      created_at: now(),
+      finished_at: null as string | null,
+    };
+    demoRemovals.unshift(job);
+    setTimeout(() => {
+      job.step = "removing " + job.name;
+    }, 1500);
+    setTimeout(() => {
+      job.step = "verifying the result";
+    }, 3000);
+    setTimeout(() => {
+      job.status = "done";
+      job.finished_at = now();
+    }, 4500);
+    return [202, job];
+  }
+  if (p === "/api/wifi/advisor/radio-plan")
+    return [
+      200,
+      {
+        generated_at: now(),
+        batches: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            role: "access_point",
+            changes: [
+              { setting: "wireless.radio1.txpower", value: "17" },
+              { setting: "wireless.radio0.channel", value: "11" },
+            ],
+            items: [
+              {
+                setting: "wireless.radio1.txpower",
+                label: "Transmit power (radio1, 2.4 GHz, dBm)",
+                old_value: "20",
+                new_value: "17",
+              },
+              {
+                setting: "wireless.radio0.channel",
+                label: "Channel (radio0, 2.4 GHz)",
+                old_value: "6",
+                new_value: "11",
+              },
+            ],
+          },
+          {
+            device_id: "d3",
+            device_name: "Upstairs AP",
+            role: "access_point",
+            changes: [{ setting: "wireless.radio0.txpower", value: "17" }],
+            items: [
+              {
+                setting: "wireless.radio0.txpower",
+                label: "Transmit power (radio0, 5 GHz, dBm)",
+                old_value: "20",
+                new_value: "17",
+              },
+            ],
+          },
+        ],
+        skipped: [
+          {
+            device_name: "Garage AP",
+            item: "Transmit power (radio1)",
+            reason:
+              "The radio uses the driver's automatic power (0 or unset), so there is no current value to lower. Set a fixed power on the device first.",
+          },
+        ],
+        physical: ["Weak Wi-Fi near the Garage AP"],
+        notes: [],
+      },
+    ];
+  if (p === "/api/usage/devices")
+    return [
+      200,
+      {
+        enabled: true,
+        available: true,
+        hours: 24,
+        wan_bytes: 4.4e9,
+        matched_percent: 96,
+        devices: [
+          {
+            id: "c1",
+            name: "Pixel 8",
+            mac_hint: "…:ab",
+            ip: "192.168.1.40",
+            wifi: true,
+            up_bytes: 120e6,
+            down_bytes: 2.4e9,
+          },
+          {
+            id: "c7",
+            name: "Desk PC",
+            mac_hint: "…:7c",
+            ip: "192.168.1.30",
+            wifi: false,
+            up_bytes: 300e6,
+            down_bytes: 1.2e9,
+          },
+          {
+            id: "c2",
+            name: "Laptop",
+            mac_hint: "…:3f",
+            ip: "192.168.1.41",
+            wifi: true,
+            up_bytes: 60e6,
+            down_bytes: 900e6,
+          },
+          {
+            id: "c6",
+            name: "Living room TV",
+            mac_hint: ":5e",
+            ip: "192.168.1.31",
+            wifi: false,
+            up_bytes: 20e6,
+            down_bytes: 400e6,
+          },
+        ],
+      },
+    ];
+  if (p === "/api/usage/clients")
+    return [
+      200,
+      {
+        enabled: true,
+        hours: 24,
+        clients: [
+          { id: "c1", name: "Pixel 8", mac_hint: "…:ab", up_bytes: 120e6, down_bytes: 2.4e9 },
+          { id: "c2", name: "Laptop", mac_hint: "…:3f", up_bytes: 60e6, down_bytes: 900e6 },
+        ],
+      },
+    ];
+  if ((p === "/api/usage" || p.startsWith("/api/usage?")) && method === "GET") {
+    const hrs = Number(new URLSearchParams(path.split("?")[1] ?? "").get("hours")) || 24;
+    const endT = Math.floor(Date.now() / 3600000) * 3600000;
+    const ser = Array.from({ length: hrs }, (_, i) => ({
+      hour: new Date(endT - (hrs - 1 - i) * 3600000).toISOString(),
+      rx_bytes: Math.round((1 + Math.sin(i / 3)) * 4e7 + 1e7),
+      tx_bytes: Math.round(6e6 + i * 3e5),
+    }));
+    const sm = (k: "rx_bytes" | "tx_bytes") => ser.reduce((s, x) => s + x[k], 0);
+    return [
+      200,
+      {
+        enabled: true,
+        hours: hrs,
+        interfaces: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            name: "eth1",
+            kind: "wan",
+            label: "Internet (WAN)",
+            port_count: 8,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "eth1",
+            rx_bytes: sm("rx_bytes"),
+            tx_bytes: sm("tx_bytes"),
+            series: ser,
+            clients: [],
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            name: "lan1",
+            kind: "port",
+            label: "",
+            port_count: 8,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "eth1",
+            rx_bytes: 9e8,
+            tx_bytes: 3e8,
+            series: ser,
+            clients: [{ name: "Living room AP", mac_hint: "…:2a", ip: "192.168.1.2" }],
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            name: "lan2",
+            kind: "port",
+            label: "",
+            port_count: 8,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "eth1",
+            rx_bytes: 3e8,
+            tx_bytes: 1e8,
+            series: ser,
+            clients: [{ name: "Desk PC", mac_hint: ":7c", ip: "192.168.1.30", id: "c7" }],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "br-lan",
+            kind: "bridge",
+            label: "LAN bridge",
+            port_count: 0,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 7e8,
+            tx_bytes: 3e8,
+            series: ser,
+            clients: [],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "lan1",
+            kind: "port",
+            label: "Living room TV",
+            port_count: 0,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 1e8,
+            tx_bytes: 4e7,
+            series: ser,
+            clients: [{ name: "Living room TV", mac_hint: ":5e", ip: "192.168.1.31", id: "c6" }],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "phy0-ap0",
+            kind: "wifi",
+            label: "HomeWiFi · 5 GHz",
+            port_count: 0,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 5e8,
+            tx_bytes: 2e8,
+            series: ser,
+            clients: [
+              { name: "Pixel 8", mac_hint: "…:ab" },
+              { name: "Laptop", mac_hint: "…:3f" },
+            ],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "phy1-ap0",
+            kind: "wifi",
+            label: "HomeWiFi · 2.4 GHz",
+            port_count: 0,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 2e8,
+            tx_bytes: 9e7,
+            series: ser,
+            clients: [{ name: "Thermostat", mac_hint: "…:77" }],
+          },
+        ],
+      },
+    ];
+  }
+  if (p === "/api/usage" && method === "GET") {
+    const hours = Number(new URLSearchParams(path.split("?")[1] ?? "").get("hours")) || 24;
+    const end = Math.floor(Date.now() / 3600000) * 3600000,
+      series = Array.from({ length: hours }, (_, i) => ({
+        hour: new Date(end - (hours - 1 - i) * 3600000).toISOString(),
+        rx_bytes: Math.round((1 + Math.sin(i / 3)) * 4e7 + 1e7),
+        tx_bytes: Math.round(6e6 + i * 3e5),
+      }));
+    const sum = (k: "rx_bytes" | "tx_bytes") => series.reduce((s, x) => s + x[k], 0);
+    return [
+      200,
+      {
+        enabled: true,
+        hours,
+        interfaces: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            name: "eth1",
+            kind: "wan",
+            rx_bytes: sum("rx_bytes"),
+            tx_bytes: sum("tx_bytes"),
+            series,
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            name: "br-lan",
+            kind: "bridge",
+            rx_bytes: sum("tx_bytes"),
+            tx_bytes: sum("rx_bytes"),
+            series,
+          },
+        ],
+      },
+    ];
+  }
+  if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST")
+    return demoReservationPreview(body);
+  if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST")
+    return demoReservationApply();
+  if (p === "/api/ipam") return [200, { ...ipam }];
+  if (p === "/api/ipam/plan") return [200, { mode: "ask", roles: [], tagged: [], proposals: [] }];
+  if (p === "/api/ipam/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
+  if (p === "/api/ipam/stale-rules") return [200, { rules: [], daily_cap: 5, grace_hours: 24 }];
+  if (p === "/api/wifi/roaming-check")
+    return [200, { ...roaming, devices_without_snapshot: demoMissingSnapshots }];
+  if (p === "/api/settings/best-practice")
+    return [
+      200,
+      {
+        dismissed: [],
+        findings: [
+          {
+            device_id: "d1",
+            device_name: "Upstairs AP",
+            code: "ap_dhcp_on",
+            severity: "warning",
+            title: "This access point hands out addresses (DHCP)",
+            reason:
+              "Two DHCP servers on one network give clients conflicting addresses. Turn it off unless this is deliberate.",
+          },
+        ],
+        devices_without_snapshot: ["Garage AP"],
+        oldest_snapshot_at: ago(300),
+        devices_checked: 3,
+        offline: [
+          { device_id: "d4", device_name: "Garage AP", role: "access_point", since: ago(190) },
+        ],
+      },
+    ];
+  if (p === "/api/firmware/releases")
+    return [
+      200,
+      {
+        releases: [
+          { version: "24.10.4", branch: "24.10", snapshot: false, release_candidate: false },
+          { version: "25.12.0", branch: "25.12", snapshot: false, release_candidate: true },
+        ],
+      },
+    ];
+  if (p === "/api/firmware/settings")
+    return [
+      200,
+      {
+        build_server_enabled: true,
+        build_server_url: "https://sysupgrade.openwrt.org",
+        updated_at: null,
+      },
+    ];
+  if (p === "/api/radius")
+    return [
+      200,
+      {
+        enabled: false,
+        listen_addr: "",
+        dropped_packets: 0,
+        clients: [],
+        certificate: null,
+        server_address: "",
+      },
+    ];
+  if (p === "/api/home-assistant")
+    return [
+      200,
+      {
+        enabled: false,
+        host: "",
+        port: 1883,
+        tls: false,
+        ca_pem: "",
+        username_set: false,
+        password_set: false,
+        topic_prefix: "openmanage",
+        discovery_prefix: "homeassistant",
+        published_rooms: 0,
+        status: "",
+        message: "",
+        last_attempt_at: null,
+        last_success_at: null,
+        updated_at: now(),
+      },
+    ];
+  if (p === "/api/home-assistant/api")
+    return [
+      200,
+      {
+        enabled: false,
+        url: "",
+        ca_pem: "",
+        token_set: false,
+        status: "",
+        message: "",
+        last_sync_at: null,
+        areas: [],
+        anchors: [],
+        rooms: [],
+      },
+    ];
+  if (p === "/api/wifi/roaming-profile/preview") {
+    roamingApplied = false;
+    return [
+      202,
+      { id: 1, status: "previewing", ssid: body?.ssid || "HomeWiFi", entries: [], warnings: [] },
+    ];
+  }
+  if (p === "/api/wifi/roaming-profile/runs")
+    return [
+      200,
+      [
+        {
+          id: 1,
+          kind: "apply",
+          ssid: "HomeWiFi",
+          status: roamingApplied ? "applied" : "previewed",
+          mobility_domain: "4f57",
+          entries: [
+            {
+              device_id: "d2",
+              device_name: "Living room AP",
+              status: roamingApplied ? "applied" : "ready",
+              variant: "full",
+              sections: [
+                {
+                  section: "default_radio0",
+                  band: "5g",
+                  changes: [
+                    { option: "ieee80211r", before: null, after: "1" },
+                    { option: "ieee80211k", before: null, after: "1" },
+                  ],
+                },
+              ],
+            },
+            {
+              device_id: "d3",
+              device_name: "Upstairs AP",
+              status: roamingApplied ? "applied" : "ready",
+              variant: "full",
+              sections: [
+                {
+                  section: "default_radio0",
+                  band: "5g",
+                  changes: [{ option: "ieee80211r", before: null, after: "1" }],
+                },
+              ],
+            },
+          ],
+          warnings: [],
+          detail: "",
+          created_at: now(),
+          started_at: null,
+          finished_at: null,
+          undone: false,
+          can_undo: false,
+        },
+      ],
+    ];
+  if (/^\/api\/wifi\/roaming-profile\/[0-9]+\/apply$/.test(p)) {
+    roamingApplied = true;
+    return [200, { id: 1, status: "applied", entries: [], warnings: [], detail: "" }];
+  }
+  if (p === "/api/chat-destinations" && method === "GET")
+    return [
+      200,
+      [
+        {
+          id: "cd1",
+          kind: "telegram",
+          label: "Family chat",
+          disabled: false,
+          accept_commands: false,
+          bot_key_text: false,
+          created_at: now(),
+        },
+      ],
+    ];
+  if (
+    p === "/api/firmware/rollouts" ||
+    p === "/api/firmware/hardware-qualifications" ||
+    p === "/api/package-sources" ||
+    p === "/api/chat-destinations" ||
+    p === "/api/network-users" ||
+    p === "/api/wifi/roaming-profile/runs" ||
+    p === "/api/shared-settings/runs"
+  )
+    return [200, []];
+  if (p === "/api/shared-settings")
+    return [
+      200,
+      {
+        entries: [],
+        keys: [
+          {
+            key: "system.timezone",
+            label: "Timezone",
+            kind: "string",
+            help: "POSIX timezone string, e.g. UTC or EST5EDT.",
+          },
+          {
+            key: "system.ntp.server",
+            label: "NTP servers",
+            kind: "list",
+            help: "One hostname or IP per line.",
+          },
+        ],
+        resolutions: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            key: "system.timezone",
+            label: "Timezone",
+            value: "UTC",
+            scope_kind: "all",
+            scope_ref: "",
+            reason: "All devices",
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            key: "system.timezone",
+            label: "Timezone",
+            value: "UTC",
+            scope_kind: "all",
+            scope_ref: "",
+            reason: "All devices",
+          },
+        ],
+      },
+    ];
+  if (p === "/api/shared-settings/drift")
+    return [
+      200,
+      {
+        devices: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            role: "access_point",
+            status: "drifted",
+            snapshot_at: now(),
+            items: [
+              { key: "system.timezone", label: "Timezone", profile: "UTC", current: "EST5EDT" },
+            ],
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            role: "router",
+            status: "in_sync",
+            snapshot_at: now(),
+            items: [{ key: "system.timezone", label: "Timezone", profile: "UTC", current: "UTC" }],
+          },
+        ],
+      },
+    ];
+  if (p === "/api/shared-settings/wifi")
+    return [
+      200,
+      {
+        networks: [
+          {
+            key: "wifi:SG9tZVdpRmk:5g:ieee80211w",
+            ssid: "HomeWiFi",
+            band: "5g",
+            device_names: ["Living room AP", "Upstairs AP"],
+          },
+        ],
+        entries: [],
+      },
+    ];
+  if (p === "/api/shared-wifi" && method === "GET") return [200, { profiles: [] }];
+  if (p === "/api/shared-wifi" && method === "PUT")
+    return [
+      201,
+      {
+        key: "wifi-network:SG9tZVdpRmk:5g",
+        ssid: body?.ssid || "HomeWiFi",
+        band: body?.band || "5g",
+        encryption: body?.encryption || "psk2",
+        scope_kind: body?.scope_kind || "all",
+        scope_ref: body?.scope_ref || "",
+        has_secret: true,
+      },
+    ];
+  if (p === "/api/shared-wifi" && method === "DELETE") return [200, { ok: true }];
+  if (p === "/api/shared-wifi/runs") return [200, []];
+  if (p === "/api/shared-wifi/drift") return [200, { devices: [] }];
+  if (p === "/api/shared-wifi/preview")
+    return [
+      201,
+      {
+        id: 1,
+        status: "previewed",
+        entries: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            section: "default_radio0",
+            status: "ready",
+            change_id: 1,
+          },
+        ],
+        warnings: ["Every access point restarts briefly and clients disconnect."],
+        detail: "",
+        created_at: now(),
+      },
+    ];
+  if (/^\/api\/shared-wifi\/runs\/[0-9]+\/apply$/.test(p))
+    return [202, { id: 1, status: "applying" }];
+  if (p === "/api/shared-settings/adopt") return [200, { ok: true }];
+  if (p === "/api/wifi/auto-channel") {
+    if (method === "PUT") {
+      autoChannel = {
+        ...autoChannel,
+        enabled: !!body?.enabled,
+        allow_dfs: !!body?.allow_dfs,
+        quiet_enabled: !!body?.quiet_enabled,
+        quiet_start: body?.quiet_start ?? autoChannel.quiet_start,
+        quiet_end: body?.quiet_end ?? autoChannel.quiet_end,
+      };
+    }
+    return [
+      200,
+      method === "PUT"
+        ? autoChannel
+        : { settings: autoChannel, radios: [], changes: [], paused: "" },
+    ];
+  }
+  if (p === "/api/wifi/room-stays")
+    return [
+      200,
+      {
+        from: ago(1440),
+        to: now(),
+        rooms: [
+          { room_id: "r1", room_name: "Living room", entries: 4, clients: 3, seconds: 18000 },
+          { room_id: "r3", room_name: "Bedroom", entries: 2, clients: 1, seconds: 9000 },
+        ],
+        clients: [],
+        timeline: [],
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/wiring\/ports$/);
+  if (m) return [200, { port: body?.port, label: body?.label ?? "" }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/wiring$/);
+  if (m)
+    return method === "PUT"
+      ? [200, body]
+      : [
+          200,
+          {
+            port_count: m[1] === "d1" ? 8 : 0,
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            local_port: m[1] === "d1" ? "eth1" : "",
+          },
+        ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
+  if (m) return [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
+  if (m)
+    return method === "POST"
+      ? [
+          201,
+          {
+            id: 1,
+            device_id: m[1],
+            setting: "settings.batch",
+            label: "Settings batch",
+            status: "previewed",
+            changes: body?.changes ?? [],
+            disruption_acknowledged: true,
+            detail: "",
+            created_at: now(),
+          },
+        ]
+      : [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/apply$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        id: Number(m[2]),
+        device_id: m[1],
+        setting: "settings.batch",
+        label: "Settings batch",
+        status: "applied",
+        changes: [],
+        detail: "Settings applied in the demo.",
+        created_at: now(),
+      },
+    ];
+  if (p === "/api/network/switches") {
+    if (method === "POST") {
+      const s = {
+        id: "s" + (networkSwitches.length + 1),
+        name: body?.name || "New switch",
+        address: body?.address || "",
+        port_count: body?.port_count ?? 0,
+        notes: body?.notes || "",
+        created_at: now(),
+        updated_at: now(),
+      };
+      networkSwitches = [...networkSwitches, s];
+      return [201, s];
+    }
+    return [200, networkSwitches];
+  }
+  m = p.match(/^\/api\/network\/switches\/([^/]+)$/);
+  if (m) {
+    if (method === "DELETE") {
+      networkSwitches = networkSwitches.filter((s) => s.id !== m![1]);
+      return [200, { ok: true }];
+    }
+    if (method === "PATCH") {
+      networkSwitches = networkSwitches.map((s) =>
+        s.id === m![1]
+          ? { ...s, ...body, port_count: body?.port_count ?? s.port_count, updated_at: now() }
+          : s,
+      );
+      return [200, networkSwitches.find((s) => s.id === m![1]) ?? {}];
+    }
+    return [404, { error: "Not available in the demo" }];
+  }
+  if (p === "/api/network/topology")
+    return [
+      200,
+      {
+        checked_at: now(),
+        devices: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            address: "192.168.1.1",
+            role: "router",
+            status: "ready",
+            release: "24.10.4",
+            switch: "dsa",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "auto",
+            uplink_name: "",
+            uplink_port: "",
+            uplink_local_port: "eth1",
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            address: "192.168.1.2",
+            role: "access_point",
+            status: "ready",
+            release: "24.10.4",
+            switch: "dsa",
+            ports: [
+              {
+                name: "lan1",
+                kind: "ethernet",
+                present: true,
+                up: true,
+                speed_mbps: 1000,
+                label: "Living room TV",
+              },
+            ],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+          },
+        ],
+        links: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            behind_device_id: "d1",
+            behind_device_name: "Main router",
+            port: "lan1",
+            kind: "wired",
+          },
+        ],
+      },
+    ];
+  if (
+    p === "/api/network/vlan-applies" ||
+    p === "/api/network/vlan-ap-applies" ||
+    p === "/api/network/vlan-ssid-applies" ||
+    p === "/api/network/vlan-path-tests"
+  )
+    return [200, []];
+  if (p === "/api/network/vlan-plan")
+    return [
+      200,
+      { request: body, generated_at: now(), findings: [], devices: [], warnings: [], notes: [] },
+    ];
+  if (p === "/api/triage/runbooks")
+    return [
+      200,
+      {
+        runbooks: [
+          {
+            id: "internet_down",
+            title: "The internet is down",
+            description:
+              "Checks the router's internet route, then whether it can reach a public address and look up a name.",
+            needs_device: false,
+          },
+          {
+            id: "wifi_drops",
+            title: "Wi-Fi keeps dropping",
+            description:
+              "Reads the last day of Wi-Fi history and compares every device with the usual rules. Nothing is sent to a device.",
+            needs_device: false,
+          },
+          {
+            id: "device_missing",
+            title: "A device is offline",
+            description:
+              "Looks the device up in OpenManage, then tries to reach it on your network.",
+            needs_device: true,
+          },
+        ],
+        devices: devices.map((d) => ({ id: d.id, name: d.name, role: d.role, status: d.status })),
+      },
+    ];
+  m = p.match(/^\/api\/triage\/runbooks\/([^/]+)\/run$/);
+  if (m && method === "POST") {
+    const copy = runbookCopy[m[1]];
+    if (!copy) return [404, { error: "Not available in the demo" }];
+    triagePolls = 0;
+    triageRun = {
+      id: "triage-demo",
+      runbook: m[1],
+      title: copy.title,
+      status: "running",
+      device_id: body?.device_id || undefined,
+      started_at: now(),
+      expires_at: new Date(Date.now() + 600000).toISOString(),
+      steps: copy.steps.map((s, i) => ({
+        ...s,
+        status: i === 0 ? "ok" : "running",
+        detail: i === 0 ? "Done." : "",
+      })),
+    };
+    return [202, triageRun];
+  }
+  if (p === "/api/triage/runs/triage-demo" && method === "GET" && triageRun) {
+    triagePolls++;
+    if (triagePolls < 3) return [200, triageRun];
+    return [
+      200,
+      {
+        ...triageRun,
+        status: "done",
+        steps: triageRun.steps.map((s: any) => ({ ...s, status: "ok", detail: "Done." })),
+        verdict: runbookCopy[triageRun.runbook].verdict,
+      },
+    ];
+  }
+  if (method === "GET") return [200, {}];
+  return [200, { ok: true, demo: true, error: undefined }];
 }
 
-function demoQrSVG(){const cells=[];for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<3&&y<3)||(x>17&&y<3)||(x<3&&y>17)||(x*7+y*13+x*y)%3===0)cells.push(`<rect x="${x+1}" y="${y+1}" width="1" height="1"/>`)}return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 23 23" width="256" height="256" shape-rendering="crispEdges"><rect width="23" height="23" fill="#fff"/><g fill="#111">${cells.join("")}</g></svg>`}
+function demoQrSVG() {
+  const cells = [];
+  for (let y = 0; y < 21; y++)
+    for (let x = 0; x < 21; x++) {
+      if (
+        (x < 3 && y < 3) ||
+        (x > 17 && y < 3) ||
+        (x < 3 && y > 17) ||
+        (x * 7 + y * 13 + x * y) % 3 === 0
+      )
+        cells.push(`<rect x="${x + 1}" y="${y + 1}" width="1" height="1"/>`);
+    }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 23 23" width="256" height="256" shape-rendering="crispEdges"><rect width="23" height="23" fill="#fff"/><g fill="#111">${cells.join("")}</g></svg>`;
+}
 
-export function installDemo(){
- const real=window.fetch.bind(window);
- window.fetch=async(input:RequestInfo|URL,init?:RequestInit)=>{
-  const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
-  if(!url.startsWith("/api/"))return real(input,init);
-  const method=(init?.method||"GET").toUpperCase();
-  let body:any;try{body=typeof init?.body==="string"?JSON.parse(init.body):undefined}catch{/* not JSON */}
-  if(url.includes("qr.svg")){await new Promise(r=>setTimeout(r,80));return new Response(demoQrSVG(),{status:200,headers:{"Content-Type":"image/svg+xml"}})}
-  const res=route(url,method,body)??[404,{error:"Not available in the demo"}];
-  await new Promise(r=>setTimeout(r,60));
-  return new Response(JSON.stringify(res[1]),{status:res[0],headers:{"Content-Type":"application/json"}});
- };
+export function installDemo() {
+  const real = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith("/api/")) return real(input, init);
+    const method = (init?.method || "GET").toUpperCase();
+    let body: any;
+    try {
+      body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    } catch {
+      /* not JSON */
+    }
+    if (url.includes("qr.svg")) {
+      await new Promise((r) => setTimeout(r, 80));
+      return new Response(demoQrSVG(), {
+        status: 200,
+        headers: { "Content-Type": "image/svg+xml" },
+      });
+    }
+    const res = route(url, method, body) ?? [404, { error: "Not available in the demo" }];
+    await new Promise((r) => setTimeout(r, 60));
+    return new Response(JSON.stringify(res[1]), {
+      status: res[0],
+      headers: { "Content-Type": "application/json" },
+    });
+  };
 }

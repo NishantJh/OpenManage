@@ -2,13 +2,39 @@ import { useState } from "react";
 import { Bell, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { navigate } from "../../nav";
 import type { AttentionItem, AttentionSeverity, AttentionView, Device, Role } from "../../types";
-import { Button, Callout, Card, Disclosure, EmptyState, ListRow, Skeleton, StatusPill, fullTime } from "../ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Disclosure,
+  EmptyState,
+  ListRow,
+  Skeleton,
+  StatusPill,
+  fullTime,
+} from "../ui";
 import type { Load } from "./useAttention";
 
-const severityLabel: Record<AttentionSeverity, string> = { problem: "Problem", warning: "Warning", note: "Note" };
-const severityPill: Record<AttentionSeverity, "bad" | "warn" | "info"> = { problem: "bad", warning: "warn", note: "info" };
+const severityLabel: Record<AttentionSeverity, string> = {
+  problem: "Problem",
+  warning: "Warning",
+  note: "Note",
+};
+const severityPill: Record<AttentionSeverity, "bad" | "warn" | "info"> = {
+  problem: "bad",
+  warning: "warn",
+  note: "info",
+};
 
-export default function AttentionCard({ state, role, devices, onReload, onDismiss, onRestore, onReviewChanges }: {
+export default function AttentionCard({
+  state,
+  role,
+  devices,
+  onReload,
+  onDismiss,
+  onRestore,
+  onReviewChanges,
+}: {
   state: Load<AttentionView>;
   role: Role;
   devices: Device[];
@@ -22,119 +48,233 @@ export default function AttentionCard({ state, role, devices, onReload, onDismis
   const [justHidden, setJustHidden] = useState<{ key: string; title: string } | null>(null);
 
   if (state.phase === "loading") {
-    return <Card icon={<Bell size={16} />} tone="red" title="Needs you" subtitle="Checking your network.">
-      <Skeleton rows={3} label="Loading attention items" />
-    </Card>;
+    return (
+      <Card
+        icon={<Bell size={16} />}
+        tone="red"
+        title="Needs you"
+        subtitle="Checking your network."
+      >
+        <Skeleton rows={3} label="Loading attention items" />
+      </Card>
+    );
   }
 
   if (state.phase === "error") {
-    return <Card icon={<Bell size={16} />} tone="red" title="Needs you" subtitle="Could not check your network.">
-      <Callout tone="warn" icon={<TriangleAlert size={15} />} title="Could not load attention items">
-        <span>{state.message}</span>
-        <div className="ui-inline-actions"><Button size="sm" onClick={onReload}>Retry</Button></div>
-      </Callout>
-    </Card>;
+    return (
+      <Card
+        icon={<Bell size={16} />}
+        tone="red"
+        title="Needs you"
+        subtitle="Could not check your network."
+      >
+        <Callout
+          tone="warn"
+          icon={<TriangleAlert size={15} />}
+          title="Could not load attention items"
+        >
+          <span>{state.message}</span>
+          <div className="ui-inline-actions">
+            <Button size="sm" onClick={onReload}>
+              Retry
+            </Button>
+          </div>
+        </Callout>
+      </Card>
+    );
   }
 
   const view = state.data;
-  const setupItems = view.items.filter(i => i.source === "setup");
-  const items = view.items.filter(i => i.source !== "setup");
+  const setupItems = view.items.filter((i) => i.source === "setup");
+  const items = view.items.filter((i) => i.source !== "setup");
   const canDismiss = role !== "readonly";
 
   function openItem(item: AttentionItem) {
     if (item.source === "drift" && item.devices?.[0]?.id) {
-      const dev = devices.find(d => d.id === item.devices?.[0]?.id);
-      if (dev) { onReviewChanges(dev); return; }
+      const dev = devices.find((d) => d.id === item.devices?.[0]?.id);
+      if (dev) {
+        onReviewChanges(dev);
+        return;
+      }
     }
     navigate(item.action.path);
   }
 
   async function handleDismiss(item: AttentionItem) {
-    setBusyKey(item.key); setActionError("");
+    setBusyKey(item.key);
+    setActionError("");
     try {
       await onDismiss(item.key, 7);
       setJustHidden({ key: item.key, title: item.title });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Could not hide this item");
-    } finally { setBusyKey(""); }
+    } finally {
+      setBusyKey("");
+    }
   }
 
   async function handleRestore(key: string) {
-    setBusyKey(key); setActionError("");
+    setBusyKey(key);
+    setActionError("");
     try {
       await onRestore(key);
-      setJustHidden(prev => (prev?.key === key ? null : prev));
+      setJustHidden((prev) => (prev?.key === key ? null : prev));
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Could not restore this item");
-    } finally { setBusyKey(""); }
+    } finally {
+      setBusyKey("");
+    }
   }
 
-  return <Card icon={<Bell size={16} />} tone="red"
-    title={<>Needs you {items.length > 0 && <StatusPill tone="bad">{items.length}</StatusPill>}</>}
-    subtitle={items.length > 0 ? "Fix these first" : "Nothing needs you"}>
-    <div className="ui-stack">
-      {view.unavailable && view.unavailable.length > 0 && (
-        <Callout tone="warn" icon={<TriangleAlert size={15} />}>
-          <span>Some checks could not run: {view.unavailable.join(", ")}.</span>
-          <div className="ui-inline-actions"><Button size="sm" onClick={onReload}>Retry</Button></div>
-        </Callout>
-      )}
+  return (
+    <Card
+      icon={<Bell size={16} />}
+      tone="red"
+      title={
+        <>Needs you {items.length > 0 && <StatusPill tone="bad">{items.length}</StatusPill>}</>
+      }
+      subtitle={items.length > 0 ? "Fix these first" : "Nothing needs you"}
+    >
+      <div className="ui-stack">
+        {view.unavailable && view.unavailable.length > 0 && (
+          <Callout tone="warn" icon={<TriangleAlert size={15} />}>
+            <span>Some checks could not run: {view.unavailable.join(", ")}.</span>
+            <div className="ui-inline-actions">
+              <Button size="sm" onClick={onReload}>
+                Retry
+              </Button>
+            </div>
+          </Callout>
+        )}
 
-      {actionError && <Callout tone="warn" icon={<TriangleAlert size={15} />}>{actionError}</Callout>}
+        {actionError && (
+          <Callout tone="warn" icon={<TriangleAlert size={15} />}>
+            {actionError}
+          </Callout>
+        )}
 
-      {justHidden && (
-        <Callout tone="info" icon={<Info size={15} />}>
-          <span>Hidden for 7 days: {justHidden.title}.</span>
-          {canDismiss && <div className="ui-inline-actions"><Button size="sm" busy={busyKey === justHidden.key} onClick={() => void handleRestore(justHidden.key)}>Restore</Button></div>}
-        </Callout>
-      )}
+        {justHidden && (
+          <Callout tone="info" icon={<Info size={15} />}>
+            <span>Hidden for 7 days: {justHidden.title}.</span>
+            {canDismiss && (
+              <div className="ui-inline-actions">
+                <Button
+                  size="sm"
+                  busy={busyKey === justHidden.key}
+                  onClick={() => void handleRestore(justHidden.key)}
+                >
+                  Restore
+                </Button>
+              </div>
+            )}
+          </Callout>
+        )}
 
-      {setupItems.length > 0 && (
-        <Callout tone="info" icon={<Info size={15} />} title="Can't check everything yet">
-          <div className="ui-stack">
-            {setupItems.map(item => (
-              <ListRow key={item.key} title={item.title} subtitle={item.detail}
-                action={<Button size="sm" onClick={() => openItem(item)}>{item.action.label ?? "Open"}</Button>} />
+        {setupItems.length > 0 && (
+          <Callout tone="info" icon={<Info size={15} />} title="Can't check everything yet">
+            <div className="ui-stack">
+              {setupItems.map((item) => (
+                <ListRow
+                  key={item.key}
+                  title={item.title}
+                  subtitle={item.detail}
+                  action={
+                    <Button size="sm" onClick={() => openItem(item)}>
+                      {item.action.label ?? "Open"}
+                    </Button>
+                  }
+                />
+              ))}
+            </div>
+          </Callout>
+        )}
+
+        {items.length === 0 && setupItems.length === 0 && (
+          <EmptyState
+            icon={<CircleCheck size={20} />}
+            tone="green"
+            title="Nothing needs you right now."
+            action={<Button onClick={() => navigate("/monitoring")}>Open checks</Button>}
+          />
+        )}
+
+        {items.length === 0 && setupItems.length > 0 && (
+          <ListRow
+            icon={<CircleCheck size={18} />}
+            tone="green"
+            title="All clear"
+            subtitle="Nothing else needs your attention right now."
+          />
+        )}
+
+        {items.length > 0 && (
+          <div
+            className="ui-scroll-list"
+            tabIndex={0}
+            role="region"
+            aria-label="Things that need you"
+          >
+            {items.map((item) => (
+              <ListRow
+                key={item.key}
+                title={
+                  <span className="ui-cluster">
+                    <StatusPill tone={severityPill[item.severity]}>
+                      {severityLabel[item.severity]}
+                    </StatusPill>
+                    <span>{item.title}</span>
+                  </span>
+                }
+                subtitle={item.detail}
+                action={
+                  <div className="ui-cluster">
+                    {item.dismissible && canDismiss && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        busy={busyKey === item.key}
+                        onClick={() => void handleDismiss(item)}
+                      >
+                        Hide for 7 days
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant={item.source === "drift" ? "primary" : "secondary"}
+                      onClick={() => openItem(item)}
+                    >
+                      {item.action.label ?? "Open"}
+                    </Button>
+                  </div>
+                }
+              />
             ))}
           </div>
-        </Callout>
-      )}
+        )}
 
-      {items.length === 0 && setupItems.length === 0 && (
-        <EmptyState icon={<CircleCheck size={20} />} tone="green" title="Nothing needs you right now."
-          action={<Button onClick={() => navigate("/monitoring")}>Open checks</Button>} />
-      )}
-
-      {items.length === 0 && setupItems.length > 0 && (
-        <ListRow icon={<CircleCheck size={18} />} tone="green" title="All clear" subtitle="Nothing else needs your attention right now." />
-      )}
-
-      {items.length > 0 && (
-        <div className="ui-scroll-list" tabIndex={0} role="region" aria-label="Things that need you">
-          {items.map(item => (
-            <ListRow key={item.key}
-              title={<span className="ui-cluster"><StatusPill tone={severityPill[item.severity]}>{severityLabel[item.severity]}</StatusPill><span>{item.title}</span></span>}
-              subtitle={item.detail}
-              action={<div className="ui-cluster">
-                {item.dismissible && canDismiss && (
-                  <Button size="sm" variant="ghost" busy={busyKey === item.key} onClick={() => void handleDismiss(item)}>Hide for 7 days</Button>
-                )}
-                <Button size="sm" variant={item.source === "drift" ? "primary" : "secondary"} onClick={() => openItem(item)}>{item.action.label ?? "Open"}</Button>
-              </div>} />
-          ))}
-        </div>
-      )}
-
-      {view.dismissed.length > 0 && (
-        <Disclosure title="Hidden" count={view.dismissed.length}>
-          {view.dismissed.map(item => (
-            <ListRow key={item.key}
-              title={item.title}
-              subtitle={`Hidden until ${fullTime(item.dismissed_until)}`}
-              action={canDismiss ? <Button size="sm" busy={busyKey === item.key} onClick={() => void handleRestore(item.key)}>Restore</Button> : undefined} />
-          ))}
-        </Disclosure>
-      )}
-    </div>
-  </Card>;
+        {view.dismissed.length > 0 && (
+          <Disclosure title="Hidden" count={view.dismissed.length}>
+            {view.dismissed.map((item) => (
+              <ListRow
+                key={item.key}
+                title={item.title}
+                subtitle={`Hidden until ${fullTime(item.dismissed_until)}`}
+                action={
+                  canDismiss ? (
+                    <Button
+                      size="sm"
+                      busy={busyKey === item.key}
+                      onClick={() => void handleRestore(item.key)}
+                    >
+                      Restore
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ))}
+          </Disclosure>
+        )}
+      </div>
+    </Card>
+  );
 }

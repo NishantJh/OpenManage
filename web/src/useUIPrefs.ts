@@ -13,26 +13,40 @@ export function useUIPrefs() {
   useEffect(() => {
     let alive = true;
     void apiJSON<UIPrefs>("/api/preferences/ui", "GET", undefined, "Could not load preferences")
-      .then(prefs => { if (alive) setSimpleState(Boolean(prefs.simple_mode)); })
-      .catch(() => { /* simple mode stays off when preferences cannot be read */ });
-    return () => { alive = false; };
+      .then((prefs) => {
+        if (alive) setSimpleState(Boolean(prefs.simple_mode));
+      })
+      .catch(() => {
+        /* simple mode stays off when preferences cannot be read */
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  const setSimple = useCallback(async (next: boolean) => {
-    const previous = simple;
-    setBusy(true);
-    setError("");
-    setSimpleState(next);
-    try {
-      const prefs = await apiJSON<UIPrefs>("/api/preferences/ui", "PUT", { simple_mode: next }, "Could not save preferences");
-      setSimpleState(Boolean(prefs.simple_mode));
-    } catch (e) {
-      setSimpleState(previous);
-      setError(e instanceof Error ? e.message : "Could not save preferences");
-    } finally {
-      setBusy(false);
-    }
-  }, [simple]);
+  const setSimple = useCallback(
+    async (next: boolean) => {
+      const previous = simple;
+      setBusy(true);
+      setError("");
+      setSimpleState(next);
+      try {
+        const prefs = await apiJSON<UIPrefs>(
+          "/api/preferences/ui",
+          "PUT",
+          { simple_mode: next },
+          "Could not save preferences",
+        );
+        setSimpleState(Boolean(prefs.simple_mode));
+      } catch (e) {
+        setSimpleState(previous);
+        setError(e instanceof Error ? e.message : "Could not save preferences");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [simple],
+  );
 
   return { simple, setSimple, busy, error };
 }
