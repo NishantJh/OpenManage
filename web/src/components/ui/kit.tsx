@@ -98,8 +98,8 @@ export function Stepper({ steps }: { steps: { label: string; state: "done" | "cu
   </li>)}</ol>;
 }
 
-export function Disclosure({ title, icon, count, children, open = false }: { title: ReactNode; icon?: ReactNode; count?: number; children: ReactNode; open?: boolean }) {
-  return <details className="ui-disclosure" open={open}>
+export function Disclosure({ title, icon, count, children, open = false, onToggle }: { title: ReactNode; icon?: ReactNode; count?: number; children: ReactNode; open?: boolean; onToggle?: (open: boolean) => void }) {
+  return <details className="ui-disclosure" open={open} onToggle={onToggle ? e => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined}>
     <summary>{icon}<span>{title}</span>{count !== undefined && <span className="ui-disclosure-count">{count}</span>}
       <span className="ui-disclosure-action"><span className="ui-show">Show ⌄</span><span className="ui-hide">Hide ⌃</span></span>
     </summary>

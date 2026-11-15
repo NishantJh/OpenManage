@@ -126,7 +126,7 @@ export default function Dashboard({username,role,onLogout}:{username:string;role
   {page==="deviceSettings"&&!deviceRoute&&(role==="admin"?<DevicePickerPage kind="settings" devices={devices}/>:<div className="notice">Device settings are available to administrators.</div>)}
   {page==="settings"&&<AppSettings role={role as Role} devices={devices} settings={savedSettings} onSaved={s=>{setSavedSettings(s);setMonitoring(Boolean(s.enabled));void loadMonitoring();void loadAudit()}} onChanged={()=>void loadAudit()} simple={uiPrefs.simple} onSimpleChange={next=>void uiPrefs.setSimple(next)} simpleBusy={uiPrefs.busy} simpleError={uiPrefs.error}/>}
  {page==="people"&&(role==="admin"?<UsersSection currentUsername={username} onChanged={()=>void loadAudit()}/>:<div className="notice">Only administrators can manage people.</div>)}
-  {page==="configuration"&&<WifiPage devices={devices} role={role as Role} onChanged={()=>void loadAudit()}/>}
+  {page==="configuration"&&<WifiPage devices={devices} role={role as Role} simple={uiPrefs.simple} onChanged={()=>void loadAudit()}/>}
   {page==="guestWifi"&&<GuestWifiPage devices={devices} role={role as Role}/>}
  {page==="ipam"&&<Ipam role={role as Role}/>}
  {page==="usage"&&<Usage role={role as Role} devices={devices}/>}

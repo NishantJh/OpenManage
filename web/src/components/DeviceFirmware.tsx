@@ -4,6 +4,7 @@ import { apiJSON } from "../api";
 import type { Device, FirmwareInventory, FirmwareInventoryResult, FirmwareSettings, FirmwareStockDiff, Role } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
+import PackageRemovalCard from "./PackageRemovalCard";
 import { rememberDevice, rememberedDevice, Button, Callout, Card, DataTable, Select, Stepper, shortTime } from "./ui";
 
 const space=(kb:number)=>kb<1024?kb+" KiB":kb<1024*1024?(kb/1024).toFixed(kb<10240?1:0)+" MiB":(kb/1024/1024).toFixed(1)+" GiB";
@@ -56,6 +57,7 @@ export default function DeviceFirmware({view,devices,role,onChanged}:{view:"upda
    <div><small>FREE FLASH</small><b>{space(m.overlay_free_kb)}</b><span>of {space(m.overlay_total_kb)}</span></div>
    <div><small>FREE MEMORY</small><b>{space(m.mem_available_kb)}</b><span>of {space(m.mem_total_kb)}</span></div>
   </div>
+  <PackageRemovalCard deviceId={deviceId} deviceName={device?.name??""} role={role} packages={m.user_installed.map(n=>({name:n,version:m.packages.find(p=>p.name===n)?.version??""}))} onRemoved={()=>void load()}/>
   <p className="firmware-read">Read {shortTime(inventory!.captured_at)} · last matched {shortTime(inventory!.last_verified_at)}</p>
   {m.extroot&&<Callout tone="error">This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.</Callout>}
   {!m.rom_known&&<Callout tone="info">This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.</Callout>}
