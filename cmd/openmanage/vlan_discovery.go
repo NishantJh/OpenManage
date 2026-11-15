@@ -33,7 +33,6 @@ const (
 	vlanMaxNetworks   = 64
 	vlanMaxDevices    = 64
 	vlanOutputLimit   = 64 << 10
-	vlanExportLimit   = 256 << 10
 	vlanReasonUnread  = "OpenManage could not read the network configuration over SSH."
 	vlanReasonNoSSH   = "No verified SSH connection could be opened."
 	vlanReasonOld     = "OpenWrt 22.03 or older is not supported. Update the firmware first (pillar 2)."
@@ -62,15 +61,6 @@ var vlanObservationOperation = withVLANOutput(withTimeout(vlanOperationTTL, read
 func withVLANOutput(op operation) operation {
 	op.OutputLimit = vlanOutputLimit
 	return op
-}
-
-// networkExportOperation reads the network package. It can contain secrets (WireGuard
-// keys, Wi-Fi keys used by travelmate and similar), so the handler is admin-only and the
-// raw export never leaves the server.
-var networkExportOperation = operation{
-	Name: "uci_export_network", Label: "Network configuration export", Class: operationRead,
-	Roles: rolesAdmin, Timeout: vlanOperationTTL, OutputLimit: vlanExportLimit,
-	Audit: auditBestEffort, command: "uci export network",
 }
 
 // vlanLinkState is what sysfs reports for one interface.
@@ -722,9 +712,9 @@ func checkManagementVLAN(cfg networkConfigInfo) string {
 }
 
 // getNetworkTopology serves GET /api/network/topology. It reads every enrolled device
-// live (at most three at a time) and returns the page model. Nothing is stored.
+// live (at most three at a time) and returns the page model. Each configuration read is kept in the store.
 func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
-	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, networkExportOperation}) {
+	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role,
@@ -803,10 +793,12 @@ func (a *app) readVLADevice(ctx context.Context, deviceID string) (vlanObservati
 	}
 	defer session.Close()
 	obsResult := session.run(vlanObservationOperation)
-	export := session.run(networkExportOperation)
+	// The full export (not only the network package) so the store keeps everything the read saw (S4).
+	export := session.run(withTimeout(vlanOperationTTL, settingsExportOperation))
 	if obsResult.Status != "ok" || export.Status != "ok" {
 		return vlanObservation{}, networkConfigInfo{}, vlanReasonUnread, false
 	}
+	a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, export.Output)
 	cfg, err := parseUCIExport(export.Output)
 	if err != nil {
 		return vlanObservation{}, networkConfigInfo{}, vlanReasonUnread, false

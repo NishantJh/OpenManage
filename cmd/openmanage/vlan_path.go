@@ -961,6 +961,8 @@ func (a *app) vlanPathClean(ctx context.Context, plan vlanPathPlan) bool {
 		if res.Status != "ok" {
 			return false
 		}
+		// This read follows OpenManage's own test change, so it is not drift (S4).
+		a.ingestLiveExport(ctx, ingestSourceApply, d.DeviceID, "", true, res.Output)
 		cfg, err := parseUCIExport(res.Output)
 		if err != nil {
 			return false

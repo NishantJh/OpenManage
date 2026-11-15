@@ -132,6 +132,7 @@ func (a *app) readWifiConfig(ctx context.Context, deviceID string) (uciConfig, i
 	if res.Status != "ok" {
 		return nil, http.StatusBadGateway, "configuration export failed: " + res.Error
 	}
+	a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, res.Output)
 	cfg, err := parseUCIExport(res.Output)
 	if err != nil {
 		return nil, http.StatusBadGateway, "the device did not return a UCI configuration export"

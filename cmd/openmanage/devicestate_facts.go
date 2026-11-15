@@ -21,6 +21,8 @@ import (
 //	device / package    (key = name)       version, user_installed, hold
 //	device / resources  (key "resources")  free space and memory; volatile, never a change
 //	wifi   / radio state (key = radio)     up, ssids; volatile, never a change
+//	wifi   / mesh uplink (key "uplink")    gateway port, mesh/WDS peer counts (S4)
+//	wifi   / neighbour sync (key "nrsyncd") running, neighbour counts (S4)
 //	addresses / lease     (key = MAC)      ip, hostname
 //	addresses / neighbour (key = MAC)      ip
 const (
@@ -35,7 +37,7 @@ const (
 // recordDomain says which writer owns a record: "facts", "observations" or "config".
 func recordDomain(category, entity string) string {
 	switch {
-	case category == "device", category == "wifi" && entity == entityRadioUp:
+	case category == "device", category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh):
 		return "observations"
@@ -263,7 +265,7 @@ func (a *app) ingestInventoryFacts(ctx context.Context, source, deviceID string,
 	if len(recs) == 0 {
 		return
 	}
-	w := recordWrite{Records: recs, Merge: true, Changes: true}
+	w := recordWrite{Records: recs, Merge: true, Changes: true, OwnChange: source == ingestSourceApply}
 	if !m.Truncated {
 		// A truncated inventory is a partial list: never delete packages because of it.
 		w.Replace = func(c, e string) bool {

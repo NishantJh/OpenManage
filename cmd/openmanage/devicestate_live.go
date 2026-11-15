@@ -1,0 +1,104 @@
+package main
+
+import (
+	"context"
+	"log"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Device-data slice S4 (docs/device-data.md): a live read of a device never ends in the page
+// that asked. Every read ends in the store through one of the helpers below, so the Wi-Fi page,
+// IPAM, advisors and the next reader see what the last read saw. All helpers are best effort: a
+// store failure is logged without the device text and never fails the read that caused it.
+
+const (
+	entityMeshUplink = "mesh uplink"
+	entityNeighSync  = "neighbour sync"
+	liveIngestTTL    = 15 * time.Second
+)
+
+// liveIngestCtx outlives a request that was cancelled (the browser closed) so what the device
+// answered is still kept, but is bounded.
+func liveIngestCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), liveIngestTTL)
+}
+
+// ingestLiveExport stores a full `uci export` text read by a feature (settings editor, topology,
+// VLAN plan, Wi-Fi password, ...). userID is the signed-in reader, or "" for a background read.
+// ownChange must be true only for a read taken right after OpenManage's own change was
+// confirmed (not drift).
+func (a *app) ingestLiveExport(ctx context.Context, source, deviceID, userID string, ownChange bool, text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	if _, fail := a.ingestConfigExportAs(ictx, source, deviceID, userID, ownChange, text); fail != nil {
+		log.Printf("a live configuration read could not be stored for device %s", deviceID)
+	}
+}
+
+// ingestInventoryOutput stores the facts in a live firmware-inventory text (packages, release,
+// free space). Text that does not parse is ignored.
+func (a *app) ingestInventoryOutput(ctx context.Context, source, deviceID, output string) {
+	m, err := parseFirmwareInventory(output)
+	if err != nil {
+		return
+	}
+	a.ingestManifest(ctx, source, deviceID, m)
+}
+
+// ingestManifest stores an inventory that was already parsed by the caller. Source apply marks
+// the changes as OpenManage's own.
+func (a *app) ingestManifest(ctx context.Context, source, deviceID string, m firmwareManifest) {
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	a.ingestInventoryFacts(ictx, source, deviceID, m)
+}
+
+// ingestMeshUplink stores what the mesh probe saw: where the uplink leaves the device and how
+// many mesh or WDS peers hang off it.
+func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u meshUplink) {
+	if !u.Known {
+		return
+	}
+	f := map[string]string{
+		"default_dev": u.DefaultDev, "default_kind": u.DefaultKind,
+		"gateway_port": u.GatewayPort, "port_kind": u.PortKind,
+	}
+	if u.MeshSeen {
+		f["mesh_peers"] = strconv.Itoa(u.MeshPeers)
+	}
+	if u.WDSSeen {
+		f["wds_peers"] = strconv.Itoa(u.WDSPeers)
+	}
+	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityMeshUplink, Key: "uplink", Fields: f}, false)
+}
+
+// ingestNeighSync stores whether the 802.11k neighbour report daemon runs and its neighbour
+// counts per radio.
+func (a *app) ingestNeighSync(ctx context.Context, source, deviceID string, running bool, neighbours map[string]int) {
+	f := map[string]string{"running": strconv.FormatBool(running)}
+	for iface, n := range neighbours {
+		f["neighbours_"+iface] = strconv.Itoa(n)
+	}
+	// A status-only read (no counts) keeps the counts an earlier read stored.
+	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityNeighSync, Key: "nrsyncd", Fields: f}, neighbours == nil)
+}
+
+// ingestFactRecord stores one fact record. A probe's newest answer replaces the record, unless
+// merge is set (the read only knows some of its fields).
+func (a *app) ingestFactRecord(ctx context.Context, source, deviceID string, rec deviceRecord, merge bool) {
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	w := recordWrite{Records: []deviceRecord{rec}, Merge: merge}
+	if !merge {
+		w.Replace = func(c, e string) bool { return c == rec.Category && e == rec.Entity }
+	}
+	err := a.ingestRecords(ictx, source, deviceID, w)
+	if err != nil {
+		log.Printf("a device fact could not be stored for device %s", deviceID)
+	}
+}

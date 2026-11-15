@@ -620,6 +620,7 @@ func (a *app) preFlashProblem(session *deviceSession, rec upgradeRecord) string 
 	if err != nil {
 		return "could not re-read the device's packages"
 	}
+	a.ingestManifest(context.Background(), ingestSourceRefresh, rec.DeviceID, m)
 	if digest, err := firmwareManifestDigest(m); err != nil || digest != rec.InventoryDigest {
 		return "the device's packages or release changed after the image was prepared"
 	}

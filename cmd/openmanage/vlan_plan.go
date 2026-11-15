@@ -1234,6 +1234,7 @@ func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlan
 		in.Reason = vlanReasonUnread
 		return in
 	}
+	a.ingestLiveExport(ctx, ingestSourceRefresh, in.ID, "", false, export.Output)
 	cfg, err := parseUCIExport(export.Output)
 	if err != nil {
 		in.Reason = vlanReasonUnread

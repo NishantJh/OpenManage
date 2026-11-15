@@ -184,7 +184,9 @@ func (a *app) probeMeshUplink(ctx context.Context, deviceID string) (meshUplink,
 	if res.Status != "ok" {
 		return meshUplink{}, false
 	}
-	return parseMeshUplink(splitInventorySections(res.Output)["uplink"]), true
+	u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
+	a.ingestMeshUplink(ctx, ingestSourceRefresh, deviceID, u)
+	return u, true
 }
 
 // meshOffInBatch reports whether any item turns meshing off on a section that is

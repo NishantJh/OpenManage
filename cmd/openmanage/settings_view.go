@@ -81,6 +81,8 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "configuration export failed: "+result.Error)
 		return
 	}
+	// Keep what the editor read, so every other page shows the same value (docs/device-data.md S4, M3).
+	a.ingestLiveExport(ctx, ingestSourceManual, deviceID, r.Context().Value(userContextKey).(authUser).ID, false, result.Output)
 	cfg, err := parseUCIExport(result.Output)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "the device did not return a UCI configuration export")

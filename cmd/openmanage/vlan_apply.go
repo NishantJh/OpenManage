@@ -417,6 +417,7 @@ func (a *app) readVLANApplyConfig(ctx context.Context, deviceID string) (uciConf
 	if res.Status != "ok" {
 		return nil, "could not read the device settings"
 	}
+	a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, res.Output)
 	cfg, err := parseUCIExport(res.Output)
 	if err != nil {
 		return nil, "the device did not return a UCI configuration export"
