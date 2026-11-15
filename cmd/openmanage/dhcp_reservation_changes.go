@@ -512,24 +512,13 @@ func (a *app) claimDHCPReservation(ctx context.Context, key []byte, changeID int
 			WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
 			deviceID, int(changePreviewTTL.Seconds()))
 	}
-	var restoring, upgrading, installing, isHost bool
+	var isHost bool
+	var busyMsg string
 	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&restoring)
+		busyMsg, err = deviceBusy(ctx, tx, deviceID)
 	}
-	if err == nil && restoring {
-		return fail(http.StatusConflict, "a backup restore is running on this device")
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		return fail(http.StatusConflict, openUpgradeMessage)
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&installing)
-	}
-	if err == nil && installing {
-		return fail(http.StatusConflict, packageInstallBusyMessage)
+	if err == nil && busyMsg != "" {
+		return fail(http.StatusConflict, busyMsg)
 	}
 	if err == nil {
 		err = tx.QueryRow(ctx, `SELECT dhcp_host FROM devices WHERE id=$1`, deviceID).Scan(&isHost)

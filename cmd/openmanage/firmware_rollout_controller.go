@@ -377,12 +377,7 @@ func (a *app) prepareFirmwareRolloutDevice(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusConflict, "hardware qualification was not recorded for this campaign")
 		return
 	}
-	var busy string
-	err = tx.QueryRow(ctx, `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN `+packageInstallRunningSQL+` THEN '`+packageInstallBusyMessage+`'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(ctx, tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check device activity")
 		return

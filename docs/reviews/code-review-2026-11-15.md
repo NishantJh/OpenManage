@@ -107,7 +107,7 @@ Each slice is one PR. "Done when" is the acceptance test. Run the checks in [AGE
 
 ### B. Safety consistency
 
-**B1. One "is this device busy?" gate.**
+**B1. One "is this device busy?" gate.** (Done: `device_gate.go`.)
 - Today there are five mechanisms: the database lock `lockDeviceSQL`, status rows with unique indexes, the in-memory `deviceJobGuard` (`device_backups.go:65`), per-feature `keyedMutex` fields (`main.go:86-96`) and `autoRunTracker`.
 - The check itself exists in four forms: `deviceBusy` (`vlan_ssid.go:334`, called "the one list" but used by only 7 callers), `packageStepBusySQL` (`package_reinstall_batch.go:202`), an inline `CASE` (`package_remove.go:181-187`), and hand-written chains (`config_changes.go:373-398`, `config_change_batch.go:609-630`, `dhcp_reservation_changes.go:515-533`, `device_template.go:513-517`, `shared_wifi.go:657-663`, `wifi_secret.go:295-303`).
 - Gaps found: reservation apply, template copy and shared Wi-Fi do not check for a running VLAN change or passphrase change. Package install, removal, reinstall and Wi-Fi package upgrade take no `lockDeviceSQL`, so two different jobs can both pass their check at the same moment. `deviceBusy` does not list package jobs separately from installs. Guest key writes and nrsyncd have no check at all.

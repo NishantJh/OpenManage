@@ -313,7 +313,7 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	var busy string
 	if err == nil {
-		busy, err = deviceBusy(r.Context(), tx, deviceID, false)
+		busy, err = deviceBusy(r.Context(), tx, deviceID)
 	}
 	if err == nil && busy != "" {
 		writeError(w, http.StatusConflict, busy)

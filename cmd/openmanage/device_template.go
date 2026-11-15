@@ -509,33 +509,14 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the template run")
 		return
 	}
-	var busy bool
-	checks := []string{
-		`SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`,
-		openUpgradeSQL,
-		`SELECT ` + packageInstallRunningSQL,
-		`SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`,
-		`SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`,
-		`SELECT EXISTS(SELECT 1 FROM template_runs WHERE target_id=$1 AND status='applying')`,
+	busy, err := deviceBusy(r.Context(), tx, targetID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the template run")
+		return
 	}
-	for i, query := range checks {
-		if err = tx.QueryRow(r.Context(), query, targetID).Scan(&busy); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not start the template run")
-			return
-		}
-		if busy {
-			switch i {
-			case 0:
-				writeError(w, http.StatusConflict, "a backup restore is running on this device")
-			case 1:
-				writeError(w, http.StatusConflict, openUpgradeMessage)
-			case 2:
-				writeError(w, http.StatusConflict, packageInstallBusyMessage)
-			default:
-				writeError(w, http.StatusConflict, "another change is being applied to this device")
-			}
-			return
-		}
+	if busy != "" {
+		writeError(w, http.StatusConflict, busy)
+		return
 	}
 	var runID int64
 	err = tx.QueryRow(r.Context(), `INSERT INTO template_runs (source_id,target_id,status,plan,created_by,started_at)

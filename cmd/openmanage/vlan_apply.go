@@ -648,7 +648,7 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
-	if msg, err := vlanDeviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
+	if msg, err := deviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	} else if msg != "" {
