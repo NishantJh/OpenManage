@@ -89,7 +89,7 @@ func (a *app) getMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_monitoring_settings") {
 		return
 	}
 	// The snapshot fields are optional so older clients keep the current values.

@@ -154,7 +154,7 @@ func sharedWifiWinner(profiles []sharedWifiProfile, key, role, deviceID string) 
 }
 
 func (a *app) listSharedWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_shared_wifi") {
 		return
 	}
 	profiles, err := a.loadSharedWifiProfiles(r.Context())
@@ -175,7 +175,7 @@ type sharedWifiRequest struct {
 }
 
 func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_shared_wifi") {
 		return
 	}
 	var in sharedWifiRequest
@@ -274,7 +274,7 @@ func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) deleteSharedWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_shared_wifi") {
 		return
 	}
 	var in struct {
@@ -328,7 +328,7 @@ const sharedWifiPrepareTimeout = 5 * time.Minute
 // as "previewing", so a slow fleet never runs into the HTTP request deadline, and a failed
 // read cannot leave orphaned per-device change rows behind.
 func (a *app) previewSharedWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_shared_wifi") {
 		return
 	}
 	var in sharedWifiPreviewRequest
@@ -516,7 +516,7 @@ func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
 }
 
 func (a *app) listSharedWifiRuns(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_shared_wifi_runs") {
 		return
 	}
 	a.sweepSharedWifiRuns(r.Context())
@@ -557,7 +557,7 @@ func (a *app) sweepSharedWifiRuns(ctx context.Context) {
 }
 
 func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_shared_wifi") {
 		return
 	}
 	runID, ok := pathInt64(r, "run")
@@ -724,7 +724,7 @@ type sharedWifiDriftItem struct {
 }
 
 func (a *app) sharedWifiDrift(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "shared_wifi_drift") {
 		return
 	}
 	profiles, err := a.loadSharedWifiProfiles(r.Context())

@@ -170,7 +170,7 @@ func telegramGetUpdates(ctx context.Context, client *http.Client, base, token st
 // findTelegramChats serves POST /api/chat-destinations/telegram/find-chats. Administrator
 // only. Body: {"bot_token"} or {"destination_id"} (uses the stored token).
 func (a *app) findTelegramChats(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "find_telegram_chats") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

@@ -102,35 +102,33 @@ func TestValidUUID(t *testing.T) {
 	}
 }
 
-func TestRequireAnyRole(t *testing.T) {
+func TestRequire(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		user    authUser
-		allowed []string
-		want    bool
-		status  int
+		name   string
+		user   *authUser
+		action string
+		want   bool
+		status int
 	}{
-		{name: "admin allowed", user: authUser{Role: "admin"}, allowed: []string{"admin"}, want: true, status: http.StatusOK},
-		{name: "operator allowed for inventory writes", user: authUser{Role: "operator"}, allowed: []string{"admin", "operator"}, want: true, status: http.StatusOK},
-		{name: "readonly denied for writes", user: authUser{Role: "readonly"}, allowed: []string{"admin", "operator"}, want: false, status: http.StatusForbidden},
-		{name: "operator denied audit listing", user: authUser{Role: "operator"}, allowed: []string{"admin"}, want: false, status: http.StatusForbidden},
-		{name: "missing actor denied", user: authUser{}, allowed: []string{"admin"}, want: true, status: http.StatusOK},
+		{name: "admin allowed", user: &authUser{Role: "admin"}, action: "list_audit", want: true, status: http.StatusOK},
+		{name: "operator allowed for inventory writes", user: &authUser{Role: "operator"}, action: "create_device", want: true, status: http.StatusOK},
+		{name: "readonly denied for writes", user: &authUser{Role: "readonly"}, action: "create_device", want: false, status: http.StatusForbidden},
+		{name: "operator denied audit listing", user: &authUser{Role: "operator"}, action: "list_audit", want: false, status: http.StatusForbidden},
+		{name: "unknown action refused", user: &authUser{Role: "admin"}, action: "no_such_action", want: false, status: http.StatusForbidden},
+		{name: "missing actor denied", action: "list_audit", want: false, status: http.StatusUnauthorized},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
-			if tc.name != "missing actor denied" {
-				req = req.WithContext(context.WithValue(req.Context(), userContextKey, tc.user))
+			if tc.user != nil {
+				req = req.WithContext(context.WithValue(req.Context(), userContextKey, *tc.user))
 			}
 			rec := httptest.NewRecorder()
-			got := requireAnyRole(rec, req, tc.allowed...)
-			if tc.name == "missing actor denied" {
-				if got || rec.Code != http.StatusUnauthorized {
-					t.Fatalf("missing actor should be denied with 401, got allowed=%v status=%d", got, rec.Code)
-				}
-				return
+			got := require(rec, req, tc.action)
+			if got != tc.want {
+				t.Fatalf("got allowed=%v, want %v", got, tc.want)
 			}
-			if got != tc.want || rec.Code != tc.status {
-				t.Fatalf("got allowed=%v status=%d, want allowed=%v status=%d", got, rec.Code, tc.want, tc.status)
+			if !got && rec.Code != tc.status {
+				t.Fatalf("status %d, want %d", rec.Code, tc.status)
 			}
 		})
 	}

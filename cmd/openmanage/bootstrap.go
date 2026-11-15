@@ -123,9 +123,7 @@ func probeHostKey(ctx context.Context, hostPort string) (fingerprint, algorithm 
 }
 
 func (a *app) bootstrapProbe(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(userContextKey).(authUser)
-	if !ok || user.Role != "admin" {
-		writeError(w, http.StatusForbidden, "administrator role required")
+	if !require(w, r, "bootstrap_probe") {
 		return
 	}
 	var req bootstrapProbeRequest
@@ -148,11 +146,10 @@ func (a *app) bootstrapProbe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(userContextKey).(authUser)
-	if !ok || user.Role != "admin" {
-		writeError(w, http.StatusForbidden, "administrator role required")
+	if !require(w, r, "bootstrap_device") {
 		return
 	}
+	user := r.Context().Value(userContextKey).(authUser)
 	encKey, err := encryptionKey()
 	if errors.Is(err, errEncryptionKeyInvalid) {
 		writeErrorCode(w, http.StatusServiceUnavailable, enrollCodeKeyInvalid, "SSH enrollment is disabled: server encryption key is not a base64-encoded 32-byte key")

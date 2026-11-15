@@ -327,7 +327,7 @@ type staleRuleJSON struct {
 
 // listStaleRules serves GET /api/ipam/stale-rules (administrators and operators).
 func (a *app) listStaleRules(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_stale_rules") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, COALESCE(s.enabled,FALSE), COALESCE(s.days,$1), s.notify_destination_id::text
@@ -358,7 +358,7 @@ type staleRuleRequest struct {
 // putStaleRule serves PUT /api/devices/{id}/ipam-stale-rule (administrators). Off until saved
 // enabled, and only on the router marked as the DHCP host.
 func (a *app) putStaleRule(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_stale_rule") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))

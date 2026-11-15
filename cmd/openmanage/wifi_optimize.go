@@ -276,7 +276,7 @@ func optimizeItemTitle(kind, deviceName, ssid string) string {
 // previewWifiOptimize serves POST /api/wifi/optimize/preview. It returns 202 with a run in the
 // "previewing" state; the run becomes "previewed" (or failed) in the background.
 func (a *app) previewWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_wifi_optimize") {
 		return
 	}
 	key, err := encryptionKey()
@@ -300,7 +300,7 @@ func (a *app) previewWifiOptimize(w http.ResponseWriter, r *http.Request) {
 
 // getWifiOptimize serves GET /api/wifi/optimize/{id}.
 func (a *app) getWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_wifi_optimize") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -322,7 +322,7 @@ func (a *app) getWifiOptimize(w http.ResponseWriter, r *http.Request) {
 
 // listWifiOptimize serves GET /api/wifi/optimize, newest first.
 func (a *app) listWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_wifi_optimize") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT id FROM wifi_optimize_runs ORDER BY created_at DESC, id DESC LIMIT $1`, optimizeRunListLimit)

@@ -13,7 +13,7 @@ import (
 // access points. It reads the database and decrypts stored snapshots in memory for the SSID
 // list; it contacts no device and changes nothing.
 func (a *app) wifiRoamingLearned(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "wifi_roaming_learned") {
 		return
 	}
 	now := time.Now()

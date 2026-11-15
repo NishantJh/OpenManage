@@ -88,7 +88,7 @@ func (a *app) loadFirmwareSettings(ctx context.Context) (firmwareSettings, error
 }
 
 func (a *app) getFirmwareSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_firmware_settings") {
 		return
 	}
 	s, err := a.loadFirmwareSettings(r.Context())
@@ -100,7 +100,7 @@ func (a *app) getFirmwareSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateFirmwareSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_firmware_settings") {
 		return
 	}
 	var in struct {
@@ -397,7 +397,7 @@ func buildServerError(w http.ResponseWriter, err error) {
 
 // listFirmwareReleases returns every release the build server offers, newest first.
 func (a *app) listFirmwareReleases(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_firmware_releases") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), buildServerTimeout)
@@ -829,7 +829,7 @@ func (a *app) getFirmwarePlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID or release")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_firmware_plan") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*buildServerTimeout)

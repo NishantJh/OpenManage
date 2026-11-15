@@ -198,7 +198,7 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 // addCalibration serves POST /api/wifi/calibration {client, room_id}: stores the signals the
 // access points hear from that device right now as one fingerprint of the room.
 func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "add_calibration") {
 		return
 	}
 	var in struct {
@@ -297,7 +297,7 @@ func (a *app) freshClientSignals(ctx context.Context, clientKey []byte) (map[str
 // resetCalibration serves DELETE /api/wifi/calibration?room_id=: removes a room's hand-made
 // fingerprints. Anchor fingerprints (R7) are managed from the Home Assistant settings.
 func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "reset_calibration") {
 		return
 	}
 	room := r.URL.Query().Get("room_id")

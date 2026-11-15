@@ -42,7 +42,7 @@ type planAutoChangeJSON struct {
 // listPlanAuto serves GET /api/ipam/plan/auto: every DHCP host's Auto setting and the latest
 // automatic changes.
 func (a *app) listPlanAuto(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_plan_auto") {
 		return
 	}
 	ctx := r.Context()
@@ -98,7 +98,7 @@ type planAutoRequest struct {
 // putPlanAuto serves PUT /api/devices/{id}/ipam-plan/auto (administrators). Auto mode only
 // confirms a tagged client's current address, so it cannot move a connected device.
 func (a *app) putPlanAuto(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_plan_auto") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -189,7 +189,7 @@ func (a *app) putPlanAuto(w http.ResponseWriter, r *http.Request) {
 // or rolled-back item is the no-retry memory; deleting it lets the rule try that device again.
 // Applied items are not deletable: undo the reservation first, then decide.
 func (a *app) forgetPlanAutoChange(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "forget_plan_auto_change") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

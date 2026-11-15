@@ -325,26 +325,26 @@ true`
 
 var wifiProbeOperation = operation{
 	Name: "wifi_package_probe", Label: "Wi-Fi package probe", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
 	Audit: auditBestEffort, command: wifiProbeCommand,
 }
 
 var wifiReadbackOperation = operation{
 	Name: "wifi_package_readback", Label: "Wi-Fi read-back", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 256,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 256,
 	Audit: auditBestEffort, command: "exec 2>/dev/null\n" + wifiReadbackShell + `rb; echo "up=$UP hostapd=$H bss=$B"`,
 }
 
 var wifiStatusOperation = operation{
 	Name: "wifi_package_status", Label: "Wi-Fi package swap status", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 64,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 64,
 	Audit: auditBestEffort, command: "cat " + wifiPkgDir + "/status 2>/dev/null",
 }
 
 // wifiStagedListOperation lists what was downloaded and the free /tmp left.
 var wifiStagedListOperation = operation{
 	Name: "wifi_package_staged", Label: "List staged Wi-Fi packages", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 16 * 1024,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 16 * 1024,
 	Audit: auditBestEffort,
 	command: "exec 2>/dev/null; echo @@new; ls -1 " + wifiPkgDir + "/new; echo @@old; ls -1 " + wifiPkgDir + "/old" +
 		"; echo @@size; du -sk " + wifiPkgDir + "/new " + wifiPkgDir + "/old; echo @@tmp; df -k /tmp; true",

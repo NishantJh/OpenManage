@@ -845,7 +845,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 var clientIDPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "update_wifi_client") {
 		return
 	}
 	id := r.PathValue("id")
@@ -907,7 +907,7 @@ func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
 
 // clearWifiClients deletes every tracked client, its location and its history.
 func (a *app) clearWifiClients(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "clear_wifi_clients") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)

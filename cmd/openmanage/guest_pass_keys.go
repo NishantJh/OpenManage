@@ -87,7 +87,7 @@ func (k *keyedMutex) tryLock(id string) (func(), bool) {
 // opGuestIfaceMap maps a UCI wifi-iface section to its running netdev name. Read-only and
 // bounded; neighbouring SSIDs and client data are never decoded.
 var opGuestIfaceMap = operation{
-	Name: "guest_iface_map", Label: "Guest radio interfaces", Class: operationRead, Roles: []string{"admin", "operator"},
+	Name: "guest_iface_map", Label: "Guest radio interfaces", Class: operationRead, Roles: rolesOperate,
 	Timeout: 20 * time.Second, OutputLimit: 64 * 1024, Audit: auditBestEffort,
 	command: `ubus call network.wireless status 2>/dev/null | head -c 65536`,
 }
@@ -244,7 +244,7 @@ func (a *app) listGuestPassKeys(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_guest_pass_keys") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -433,7 +433,7 @@ func (a *app) createGuestPassKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "create_guest_pass_key") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -470,7 +470,7 @@ func (a *app) getGuestPassKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_guest_pass_key") {
 		return
 	}
 	deviceID, keyID := strings.ToLower(r.PathValue("id")), strings.ToLower(r.PathValue("key"))
@@ -512,7 +512,7 @@ func (a *app) removeGuestPassKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "remove_guest_pass_key") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

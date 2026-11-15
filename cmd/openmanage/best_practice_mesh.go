@@ -102,7 +102,7 @@ var meshProbeCommand = meshProbeScript("/sys/class/net")
 
 var meshProbeOperation = operation{
 	Name: "mesh_uplink_probe", Label: "Mesh uplink probe", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: 2048,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 2048,
 	Audit: auditBestEffort, command: meshProbeCommand,
 }
 

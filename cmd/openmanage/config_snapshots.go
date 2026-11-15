@@ -23,7 +23,7 @@ const (
 // secrets, so only administrators may run it and the text is never returned raw.
 var configExportOperation = operation{
 	Name: "uci_export", Label: "Configuration export", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
 	Audit: auditBestEffort, command: "uci export",
 }
 

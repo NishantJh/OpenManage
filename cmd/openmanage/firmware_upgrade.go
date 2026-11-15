@@ -67,7 +67,7 @@ var (
 
 func upgradeOperation(name, label, command string, timeout time.Duration) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin", "operator"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesOperate,
 		Timeout: timeout, OutputLimit: healthOutputLimit, Audit: auditTransactional,
 		command: command,
 	}
@@ -829,7 +829,7 @@ func (a *app) listFirmwareUpgrades(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_firmware_upgrades") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+firmwareUpgradeColumns+` FROM firmware_upgrades WHERE device_id=$1

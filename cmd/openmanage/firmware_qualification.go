@@ -220,7 +220,7 @@ func scanFirmwareHardwareQualification(row pgx.Row, out *firmwareHardwareQualifi
 }
 
 func (a *app) createFirmwareHardwareQualification(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_firmware_hardware_qualification") {
 		return
 	}
 	var in firmwareHardwareQualificationRequest
@@ -274,7 +274,7 @@ func (a *app) createFirmwareHardwareQualification(w http.ResponseWriter, r *http
 }
 
 func (a *app) listFirmwareHardwareQualifications(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "list_firmware_hardware_qualifications") {
 		return
 	}
 	board := strings.TrimSpace(r.URL.Query().Get("board_name"))
@@ -374,7 +374,7 @@ func (a *app) firmwareRolloutQualificationStatus(ctx context.Context, rollout fi
 }
 
 func (a *app) getFirmwareRolloutQualificationStatus(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_firmware_rollout_qualification_status") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)

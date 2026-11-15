@@ -82,7 +82,7 @@ func latestReleaseTag(ctx context.Context, repo string) (string, error) {
 
 // checkPackageSourceUpdate answers whether a registered GitHub-release source has a newer release.
 func (a *app) checkPackageSourceUpdate(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "check_package_source_update") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

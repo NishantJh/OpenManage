@@ -169,7 +169,7 @@ func (a *app) firmwarePlanForRolloutMember(ctx context.Context, serverURL string
 }
 
 func (a *app) previewFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)

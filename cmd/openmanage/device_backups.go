@@ -44,7 +44,7 @@ const (
 // creates private, and stderr is dropped because it can echo file names.
 var backupOperation = operation{
 	Name: "firmware_backup", Label: "Configuration backup", Class: operationRead,
-	Roles: []string{"admin", "operator"}, Timeout: backupTimeout, OutputLimit: backupOutputLimit,
+	Roles: rolesOperate, Timeout: backupTimeout, OutputLimit: backupOutputLimit,
 	Audit: auditTransactional, command: "umask 077; sysupgrade -b - 2>/dev/null",
 }
 
@@ -287,7 +287,7 @@ func (a *app) listDeviceBackups(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_device_backups") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+deviceBackupColumns+` FROM device_backups
@@ -322,7 +322,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or backup ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "download_device_backup") {
 		return
 	}
 	var in struct {
@@ -393,7 +393,7 @@ func (a *app) deleteDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or backup ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_device_backup") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

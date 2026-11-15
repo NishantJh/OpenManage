@@ -551,7 +551,7 @@ func (a *app) writeHAAPIView(w http.ResponseWriter, r *http.Request, code int) {
 }
 
 func (a *app) getHAAPI(w http.ResponseWriter, r *http.Request) {
-	if requireAnyRole(w, r, "admin") {
+	if require(w, r, "get_h_a_a_p_i") {
 		a.writeHAAPIView(w, r, http.StatusOK)
 	}
 }
@@ -565,7 +565,7 @@ type haAPIInput struct {
 }
 
 func (a *app) putHAAPI(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_h_a_a_p_i") {
 		return
 	}
 	var in haAPIInput
@@ -654,7 +654,7 @@ func validHAURL(raw string) bool {
 // syncHAAPI serves POST /api/home-assistant/api/sync: reads the registries now, using the saved
 // settings (enabled or not), so the address and token can be checked before turning it on.
 func (a *app) syncHAAPI(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "sync_h_a_a_p_i") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
@@ -684,7 +684,7 @@ func (a *app) auditHAAPI(ctx context.Context, userID, action, resource string, d
 // putHAAPIArea serves PUT /api/home-assistant/api/areas/{id} {room_id}: maps an area to a floor
 // plan room, or clears the mapping with an empty room_id.
 func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_h_a_a_p_i_area") {
 		return
 	}
 	var in struct {
@@ -742,7 +742,7 @@ func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
 // putHAAPIAnchor serves PUT /api/home-assistant/api/anchors/{id} {excluded}: keeps a device out
 // of calibration, for example a phone that someone carries around.
 func (a *app) putHAAPIAnchor(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_h_a_a_p_i_anchor") {
 		return
 	}
 	var in struct {

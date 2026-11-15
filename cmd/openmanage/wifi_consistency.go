@@ -339,7 +339,7 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 // output can contain passphrases, so it is admin-only and never returned raw.
 var wirelessExportOperation = operation{
 	Name: "uci_export_wireless", Label: "Wi-Fi configuration export",
-	Class: operationRead, Roles: []string{"admin"},
+	Class: operationRead, Roles: rolesAdmin,
 	Timeout: healthCheckTimeout, OutputLimit: 256 << 10,
 	Audit: auditBestEffort, command: "uci export wireless",
 }
@@ -349,7 +349,7 @@ var wirelessExportOperation = operation{
 // success and "not_installed" otherwise.
 var nrsyncdStatusOperation = operation{
 	Name: "nrsyncd_status", Label: "Neighbor report sync status",
-	Class: operationRead, Roles: []string{"admin"},
+	Class: operationRead, Roles: rolesAdmin,
 	Timeout: healthCheckTimeout, OutputLimit: healthOutputLimit,
 	Audit: auditBestEffort, command: "sh -c 'ubus call nrsyncd status >/dev/null 2>&1 && echo installed || echo not_installed'",
 }

@@ -76,7 +76,7 @@ type practiceFixRequest struct {
 // a normal settings-batch preview. The client then applies it through the existing
 // POST /api/devices/{id}/config-change-batches/{change}/apply. Nothing changes on the device here.
 func (a *app) practiceFixPreview(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "practice_fix_preview") {
 		return
 	}
 	var req practiceFixRequest

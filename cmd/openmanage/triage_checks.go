@@ -23,7 +23,7 @@ type triageDevice interface {
 
 func triageOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationRead, Roles: []string{"admin"},
+		Name: name, Label: label, Class: operationRead, Roles: rolesAdmin,
 		Timeout: triageCheckTimeout, OutputLimit: 32 * 1024, Audit: auditBestEffort,
 		command: command,
 	}

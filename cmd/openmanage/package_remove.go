@@ -134,7 +134,7 @@ func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "remove_device_package") {
 		return
 	}
 	var in packageRemovalRequest
@@ -212,7 +212,7 @@ func (a *app) listPackageRemovals(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_removals") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageRemovalColumns+` FROM package_removals

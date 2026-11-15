@@ -243,7 +243,7 @@ func loadRADIUSCertInfo(ctx context.Context, db *pgxpool.Pool) (*radiusCertInfo,
 
 // downloadRADIUSCA serves the CA certificate so it can be installed on clients.
 func (a *app) downloadRADIUSCA(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "download_r_a_d_i_u_s_c_a") {
 		return
 	}
 	info, caDER, err := loadRADIUSCertInfo(r.Context(), a.db)

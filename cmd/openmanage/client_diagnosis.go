@@ -168,7 +168,7 @@ func diagnoseClient(in diagInput, now time.Time) []diagVerdict {
 
 // diagnoseWifiClient serves GET /api/wifi-clients/{id}/diagnosis for every signed-in role.
 func (a *app) diagnoseWifiClient(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "diagnose_wifi_client") {
 		return
 	}
 	id := r.PathValue("id")

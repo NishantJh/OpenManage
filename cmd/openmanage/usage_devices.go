@@ -205,7 +205,7 @@ type deviceUsageView struct {
 // getDeviceUsage returns the top devices by Internet bytes over the last ?hours= (1 to 720,
 // default 24). Operator and admin. Hidden clients are left out, as on the map.
 func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_device_usage") {
 		return
 	}
 	hours := 24

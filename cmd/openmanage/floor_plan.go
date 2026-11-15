@@ -127,7 +127,7 @@ func (a *app) getFloorPlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) putFloorPlan(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "put_floor_plan") {
 		return
 	}
 	var in floorLayout

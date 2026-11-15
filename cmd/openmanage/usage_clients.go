@@ -90,7 +90,7 @@ type clientUsageView struct {
 // getClientUsage returns the top clients by bytes over the last ?hours= (1 to 720, default 24).
 // Operator and admin. Hidden clients are left out, as on the map.
 func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_client_usage") {
 		return
 	}
 	hours := 24

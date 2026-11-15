@@ -59,7 +59,7 @@ type optimizeApplyResult struct {
 
 // applyWifiOptimize serves POST /api/wifi/optimize/{id}/apply.
 func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_wifi_optimize") {
 		return
 	}
 	runID, ok := pathInt64(r, "id")
@@ -135,7 +135,7 @@ func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
 
 // undoWifiOptimize serves POST /api/wifi/optimize/{id}/undo.
 func (a *app) undoWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_wifi_optimize") {
 		return
 	}
 	runID, ok := pathInt64(r, "id")

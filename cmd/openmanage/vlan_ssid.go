@@ -311,7 +311,7 @@ func (a *app) vlanSSIDAPReady(ctx context.Context, run vlanSSIDRun) string {
 }
 
 func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_v_l_a_n_s_s_i_d") {
 		return
 	}
 	var ack vlanSSIDAck
@@ -505,7 +505,7 @@ func (a *app) finishVLANSSID(id int64, vlanID int, deviceID, status, detail stri
 
 // listVLANSSID serves GET /api/network/vlan-ssid-applies.
 func (a *app) listVLANSSID(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_v_l_a_n_s_s_i_d") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanSSIDColumns+` FROM vlan_ssid_runs ORDER BY id DESC LIMIT 20`)

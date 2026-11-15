@@ -522,7 +522,7 @@ func (a *app) undoVLANApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_v_l_a_n_apply") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -671,7 +671,7 @@ func (a *app) finishVLANApply(id int64, vlanID int, routerID, status, detail str
 
 // listVLANApplies serves GET /api/network/vlan-applies.
 func (a *app) listVLANApplies(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_v_l_a_n_applies") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanApplyRunColumns+` FROM vlan_apply_runs ORDER BY id DESC LIMIT 20`)

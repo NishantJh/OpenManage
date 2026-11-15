@@ -177,7 +177,7 @@ func writeChatKeyError(w http.ResponseWriter, err error) {
 // read it because operators must pick a destination to send to; it carries only id, kind,
 // label, disabled and created_at, never a credential. Changes stay administrator-only.
 func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_chat_destinations") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, created_at
@@ -224,7 +224,7 @@ const chatLabelRule = "label must be 1 to 60 characters with no control characte
 
 // createChatDestination serves POST /api/chat-destinations.
 func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_chat_destination") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -301,7 +301,7 @@ func (a *app) createChatDestination(w http.ResponseWriter, r *http.Request) {
 // updateChatDestination serves PATCH /api/chat-destinations/{id}: label and/or disabled,
 // or a full replacement of the credentials for the existing kind.
 func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_chat_destination") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -399,7 +399,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 
 // deleteChatDestination serves DELETE /api/chat-destinations/{id}.
 func (a *app) deleteChatDestination(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_chat_destination") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

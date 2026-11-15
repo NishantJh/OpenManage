@@ -53,7 +53,7 @@ func autoChangeView(it autoItem, deviceName string) autoChangeJSON {
 
 // listAutoIPAM serves GET /api/ipam/auto: every DHCP host's rule and the latest changes.
 func (a *app) listAutoIPAM(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_auto_i_p_a_m") {
 		return
 	}
 	ctx := r.Context()
@@ -110,7 +110,7 @@ type autoRuleRequest struct {
 // putAutoRule serves PUT /api/devices/{id}/ipam-auto-rule (administrators). The rule is off
 // until saved enabled, and only on a router marked as the DHCP host.
 func (a *app) putAutoRule(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_auto_rule") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -270,7 +270,7 @@ func (a *app) loadAutoItem(ctx context.Context, id int64) (autoItem, string, err
 // the DHCP pool values, or re-adding a reservation the stale rule removed. It is refused when
 // the router no longer matches what the automatic change left behind.
 func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_auto_change") {
 		return
 	}
 	id, ok := parseAutoID(w, r)
@@ -379,7 +379,7 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 // rearmAutoChange serves POST /api/ipam/auto-changes/{id}/rearm (administrators): it forgets
 // an undone, failed or rolled-back item so the rule may act on that address again.
 func (a *app) rearmAutoChange(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "rearm_auto_change") {
 		return
 	}
 	id, ok := parseAutoID(w, r)

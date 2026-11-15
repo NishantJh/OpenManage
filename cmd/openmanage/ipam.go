@@ -640,7 +640,7 @@ func suggestIPAMNames(rows []ipamAddress) {
 func ipamForRole(v ipamView, role string) ipamView {
 	out := v
 	out.Addresses = make([]ipamAddress, len(v.Addresses))
-	if role != "admin" {
+	if !canDo(role, "ipam_see_macs") {
 		out.Conflicts = make([]ipamConflict, len(v.Conflicts))
 		for i, c := range v.Conflicts {
 			c.Fix = nil // the guided fix is a reservation change: administrators only
@@ -648,11 +648,11 @@ func ipamForRole(v ipamView, role string) ipamView {
 		}
 	}
 	for i, a := range v.Addresses {
-		if role != "admin" {
+		if !canDo(role, "ipam_see_macs") {
 			a.ReservationDeviceID = ""
 			a.MACs = nil
 		}
-		if role != "admin" && role != "operator" {
+		if !canDo(role, "ipam_see_names") {
 			a.Hostname = ""
 			a.DeviceGuess, a.NameSuggestion = "", "" // naming hints are for people who can see names
 		}
@@ -664,7 +664,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 // listIPAM serves GET /api/ipam. It decrypts stored snapshots of DHCP hosts but contacts no
 // device, writes nothing and logs no addresses, names or snapshot text.
 func (a *app) listIPAM(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_i_p_a_m") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)

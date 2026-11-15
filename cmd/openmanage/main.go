@@ -708,22 +708,6 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// requireAnyRole enforces authorization at the API boundary; UI visibility is not a security control.
-func requireAnyRole(w http.ResponseWriter, r *http.Request, allowed ...string) bool {
-	user, ok := r.Context().Value(userContextKey).(authUser)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "authentication required")
-		return false
-	}
-	for _, role := range allowed {
-		if user.Role == role {
-			return true
-		}
-	}
-	writeError(w, http.StatusForbidden, "insufficient role for this action")
-	return false
-}
-
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Username string `json:"username"`
@@ -907,7 +891,7 @@ func claimDeviceAddress(ctx context.Context, tx pgx.Tx, address string) error {
 }
 
 func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "create_device") {
 		return
 	}
 	var in struct {
@@ -996,7 +980,7 @@ type deleteDeviceRequest struct {
 }
 
 func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_device") {
 		return
 	}
 	id := r.PathValue("id")
@@ -1067,7 +1051,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listAudit(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_audit") {
 		return
 	}
 	// Optional paging and filters: before (RFC 3339 time of the oldest event already shown),

@@ -48,7 +48,7 @@ var (
 
 func pskOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin", "operator"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesOperate,
 		Timeout: changeStepTimeout, OutputLimit: pskMaxFileBytes, Audit: auditTransactional,
 		command: command,
 	}

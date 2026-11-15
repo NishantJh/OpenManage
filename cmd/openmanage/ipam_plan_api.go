@@ -53,7 +53,7 @@ func (a *app) loadPlanTags(ctx context.Context, deviceID string) (map[string]str
 
 // getIPAMPlan serves GET /api/ipam/plan.
 func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "get_i_p_a_m_plan") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
@@ -93,7 +93,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 		for _, x := range pr {
 			roles = append(roles, planRoleJSON{DeviceID: rt.DeviceID, DeviceName: rt.Name, Name: x.Name, Start: x.Start, End: x.End, Clients: counts[x.Name]})
 		}
-		if user.Role != "admin" && user.Role != "operator" {
+		if !canDo(user.Role, "ipam_see_names") {
 			continue
 		}
 		// Suggest a defined role for untagged clients whose hostname gives a clear hint. It is
@@ -114,7 +114,7 @@ func (a *app) getIPAMPlan(w http.ResponseWriter, r *http.Request) {
 		}
 		proposals = append(proposals, planProposals(v, rt.DeviceID, pr, clients, reserved)...)
 	}
-	if user.Role != "admin" && user.Role != "operator" {
+	if !canDo(user.Role, "ipam_see_names") {
 		tagged = []planTagJSON{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"mode": "ask", "roles": roles, "tagged": tagged, "proposals": proposals, "suggestions": suggestions})
@@ -127,7 +127,7 @@ type planRoleRequest struct {
 
 // putPlanRole serves PUT /api/devices/{id}/ipam-plan/roles/{name} (administrators).
 func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_plan_role") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
@@ -205,7 +205,7 @@ func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
 // deletePlanRole serves DELETE /api/devices/{id}/ipam-plan/roles/{name}. Tags of the role go
 // with it; no device is touched.
 func (a *app) deletePlanRole(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_plan_role") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
@@ -250,7 +250,7 @@ type planTagRequest struct {
 // device live at the address; its MAC is resolved here, stored only as a keyed digest, and
 // never returned.
 func (a *app) putPlanTag(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_plan_tag") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)

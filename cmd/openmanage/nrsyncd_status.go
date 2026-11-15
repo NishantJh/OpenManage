@@ -10,7 +10,7 @@ import (
 // nrsyncdVerifyOperation confirms nrsyncd is running.
 var nrsyncdVerifyOperation = operation{
 	Name: "nrsyncd_verify", Label: "Verify neighbor report sync",
-	Class: operationRead, Roles: []string{"admin"},
+	Class: operationRead, Roles: rolesAdmin,
 	Timeout: healthCheckTimeout, OutputLimit: healthOutputLimit,
 	Audit: auditBestEffort, command: "sh -c 'ubus call nrsyncd status >/dev/null 2>&1 && echo running || echo not_running'",
 }
@@ -18,7 +18,7 @@ var nrsyncdVerifyOperation = operation{
 // nrsyncdNeighborsOperation reads nrsyncd's metrics file.
 var nrsyncdNeighborsOperation = operation{
 	Name: "nrsyncd_neighbors", Label: "Neighbor report counts",
-	Class: operationRead, Roles: []string{"admin"},
+	Class: operationRead, Roles: rolesAdmin,
 	Timeout: healthCheckTimeout, OutputLimit: healthOutputLimit,
 	Audit: auditBestEffort, command: "cat /tmp/nrsyncd_metrics 2>/dev/null || true",
 }
@@ -26,7 +26,7 @@ var nrsyncdNeighborsOperation = operation{
 // nrsyncdStatusHandler serves GET /api/devices/{id}/nrsyncd. It reports whether nrsyncd
 // is installed and running on the device.
 func (a *app) nrsyncdStatusHandler(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "nrsyncd_status_handler") {
 		return
 	}
 	deviceID := r.PathValue("id")
