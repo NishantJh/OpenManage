@@ -315,3 +315,35 @@ func TestOtherDHCPHostsFresh(t *testing.T) {
 		t.Fatal("unpolled second host accepted")
 	}
 }
+
+func TestAutomaticIPAMRequiresCompleteClientObservations(t *testing.T) {
+	short := []ipamObsInput{{Obs: ipamObservation{
+		Leases: make([]ipamLease, ipamObsMax-1),
+		Neigh:  make([]ipamNeighbour, ipamObsMax-1),
+	}}}
+	if !autoObservationsComplete(short) {
+		t.Fatal("complete cached observations should be accepted")
+	}
+	truncatedNeighbor := []ipamObsInput{{Obs: ipamObservation{
+		Neigh: make([]ipamNeighbour, ipamObsMax),
+	}}}
+	if autoObservationsComplete(truncatedNeighbor) {
+		t.Fatal("a neighbour list at the cap must block automatic IPAM changes")
+	}
+	truncatedLease := []ipamObsInput{{Obs: ipamObservation{
+		Leases: make([]ipamLease, ipamObsMax),
+	}}}
+	if autoObservationsComplete(truncatedLease) {
+		t.Fatal("a lease list at the cap must block automatic IPAM changes")
+	}
+
+	shortPoll := "##leases\naa host\n##leaseips\naa 192.168.1.10\n##neigh\naa 192.168.1.11\n"
+	if !autoPollComplete(shortPoll) {
+		t.Fatal("a complete fresh poll should be accepted")
+	}
+	truncatedPoll := "##leaseips\naa 192.168.1.10\n##neigh\n" +
+		strings.Repeat("aa:bb:cc:00:00:01 192.168.1.11\n", ipamObsMax)
+	if autoPollComplete(truncatedPoll) {
+		t.Fatal("a neighbour list at the cap must block automatic IPAM changes")
+	}
+}

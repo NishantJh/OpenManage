@@ -43,7 +43,7 @@ const (
 	autoWaitDailyLimit       = "The daily limit of automatic changes for this router was reached, so nothing was changed."
 	autoWaitRefused          = "The router's settings did not allow a safe automatic change, so nothing was changed."
 	autoWaitNotInPool        = "The address is no longer inside a DHCP pool on the router, so nothing was changed."
-	autoWaitLeasesIncomplete = "The router's lease list was too long to read completely, so a lease on this address cannot be ruled out and nothing was changed."
+	autoWaitLeasesIncomplete = "The router's client or lease list was too long to read completely, so another device or lease on this address cannot be ruled out and nothing was changed."
 	autoRetryBusy            = "Another change was running on the router or live data was unavailable; will check again."
 )
 

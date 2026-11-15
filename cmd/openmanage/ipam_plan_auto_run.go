@@ -58,6 +58,9 @@ func (a *app) evaluatePlanAuto(ctx context.Context, deviceID string, now time.Ti
 	if !otherDHCPHostsFresh(in.Routers, deviceID, now) {
 		return // another DHCP host may know a client we cannot see
 	}
+	if !autoObservationsComplete(in.Observations) {
+		return // a cached lease or neighbour list hit its cap: unknown, so do nothing
+	}
 	// A restart or crash can leave a claim in flight; fail it rather than block the device
 	// forever. The change itself is never retried automatically.
 	_, _ = a.db.Exec(ctx, `UPDATE ipam_plan_auto_changes SET status='failed', updated_at=NOW(),
@@ -116,6 +119,10 @@ func (a *app) actOnPlanAutoCandidate(ctx context.Context, key []byte, rule planA
 	session.Close()
 	cfg, nerr := parseNetworkInterfaces(ires.Output)
 	if poll.Status != "ok" || herr != nil || ires.Status != "ok" || nerr != nil || perr != nil {
+		a.dropPlanAutoClaim(ctx, itemID)
+		return
+	}
+	if !autoPollComplete(leaseSection(poll.Output)) {
 		a.dropPlanAutoClaim(ctx, itemID)
 		return
 	}
