@@ -1,4 +1,5 @@
 import { askAdminPassword } from "./AdminPasswordPrompt";
+import { startPoll } from "../useApi";
 import { Button, Callout, Checkbox, TextInput, shortTime } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
@@ -121,8 +122,7 @@ export default function UpgradeJob({
   }, [deviceId, upgradeId]);
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => void load(), 3000);
-    return () => clearInterval(t);
+    return startPoll(() => void load(), 3000);
   }, [active, deviceId]);
   useEffect(() => {
     setTyped("");

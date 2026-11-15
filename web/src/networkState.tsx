@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { startPoll } from "./useApi";
 import type { ReactNode } from "react";
 import { apiFetch } from "./api";
 import type { NetworkState } from "./types";
@@ -39,11 +40,11 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 30000);
+    const stopPoll = startPoll(() => void refresh(), 30000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     return () => {
-      window.clearInterval(timer);
+      stopPoll();
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh]);

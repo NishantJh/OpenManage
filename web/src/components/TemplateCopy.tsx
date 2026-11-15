@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import { Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
@@ -51,8 +52,7 @@ export default function TemplateCopy({
   }, [loadRuns]);
   useEffect(() => {
     if (!runs.some((r) => r.status === "applying")) return;
-    const t = setInterval(() => void loadRuns(), 3000);
-    return () => clearInterval(t);
+    return startPoll(() => void loadRuns(), 3000);
   }, [runs.map((r) => r.status).join()]);
   useEffect(() => {
     setPlan(null);

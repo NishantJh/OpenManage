@@ -9,6 +9,7 @@ import {
   useMediaQuery,
   PHONE_QUERY,
 } from "../ui";
+import { startPoll } from "../../useApi";
 import { useEffect, useRef, useState } from "react";
 import { MapPinned, Pencil, Plus } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
@@ -186,8 +187,7 @@ export default function MapPage({
     })();
     void loadSettings();
     void loadClients();
-    const t = setInterval(() => void loadClients(), REFRESH_MS);
-    return () => clearInterval(t);
+    return startPoll(() => void loadClients(), REFRESH_MS);
   }, []);
 
   // Settings are read again just before saving so a monitoring change made elsewhere is not overwritten.

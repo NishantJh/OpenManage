@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { startPoll } from "../useApi";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -121,7 +122,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [apUndoAck, setAPUndoAck] = useState(false);
   const [apApplying, setAPApplying] = useState(false);
   const [apNotice, setAPNotice] = useState("");
-  const apPoll = useRef<number | null>(null);
+  const apPoll = useRef<(() => void) | null>(null);
   const [ssidSource, setSSIDSource] = useState("");
   const [ssid, setSSID] = useState("");
   const [passphrase, setPassphrase] = useState("");
@@ -131,9 +132,9 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [ssidUndoAck, setSSIDUndoAck] = useState(false);
   const [ssidApplying, setSSIDApplying] = useState(false);
   const [ssidNotice, setSSIDNotice] = useState("");
-  const ssidPoll = useRef<number | null>(null);
+  const ssidPoll = useRef<(() => void) | null>(null);
   const [applyNotice, setApplyNotice] = useState("");
-  const poll = useRef<number | null>(null);
+  const poll = useRef<(() => void) | null>(null);
 
   async function loadApplies() {
     if (!isAdmin) return;
@@ -172,24 +173,24 @@ export default function NetworkPlan({ role }: { role: Role }) {
   }, [isAdmin]);
   useEffect(
     () => () => {
-      if (poll.current) window.clearInterval(poll.current);
-      if (apPoll.current) window.clearInterval(apPoll.current);
-      if (ssidPoll.current) window.clearInterval(ssidPoll.current);
+      if (poll.current) poll.current?.();
+      if (apPoll.current) apPoll.current?.();
+      if (ssidPoll.current) ssidPoll.current?.();
     },
     [],
   );
 
   async function build() {
     if (poll.current) {
-      window.clearInterval(poll.current);
+      poll.current?.();
       poll.current = null;
     }
     if (apPoll.current) {
-      window.clearInterval(apPoll.current);
+      apPoll.current?.();
       apPoll.current = null;
     }
     if (ssidPoll.current) {
-      window.clearInterval(ssidPoll.current);
+      ssidPoll.current?.();
       ssidPoll.current = null;
     }
     setApplying(false);
@@ -278,7 +279,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       if (["applied", "failed", "rolled_back", "undone"].includes(row.status)) {
         setApplying(false);
         if (poll.current) {
-          window.clearInterval(poll.current);
+          poll.current?.();
           poll.current = null;
         }
         setApplyNotice(
@@ -309,7 +310,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setApplyPreview(started);
       setApplying(true);
-      poll.current = window.setInterval(() => {
+      poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
     } catch (e) {
@@ -333,7 +334,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setApplyPreview(started);
       setApplying(true);
-      poll.current = window.setInterval(() => {
+      poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
     } catch (e) {
@@ -378,7 +379,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       const row = list.find((x) => x.id === id);
       if (!row) {
         if (ssidPoll.current) {
-          window.clearInterval(ssidPoll.current);
+          ssidPoll.current?.();
           ssidPoll.current = null;
         }
         setSSIDApplying(false);
@@ -388,7 +389,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       if (["applied", "failed", "undone"].includes(row.status)) {
         setSSIDApplying(false);
         if (ssidPoll.current) {
-          window.clearInterval(ssidPoll.current);
+          ssidPoll.current?.();
           ssidPoll.current = null;
         }
         setSSIDNotice(
@@ -417,7 +418,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setSSIDApply(started);
       setSSIDApplying(true);
-      ssidPoll.current = window.setInterval(() => {
+      ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
     } catch (e) {
@@ -440,7 +441,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setSSIDApply(started);
       setSSIDApplying(true);
-      ssidPoll.current = window.setInterval(() => {
+      ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
     } catch (e) {
@@ -489,7 +490,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       if (["applied", "failed", "rolled_back", "undone"].includes(row.status)) {
         setAPApplying(false);
         if (apPoll.current) {
-          window.clearInterval(apPoll.current);
+          apPoll.current?.();
           apPoll.current = null;
         }
         setAPNotice(
@@ -518,7 +519,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setAPApply(started);
       setAPApplying(true);
-      apPoll.current = window.setInterval(() => {
+      apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
     } catch (e) {
@@ -541,7 +542,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
       );
       setAPApply(started);
       setAPApplying(true);
-      apPoll.current = window.setInterval(() => {
+      apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
     } catch (e) {
