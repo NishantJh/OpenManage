@@ -1957,6 +1957,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   if (p === "/api/ipam/plan") return [200, { mode: "ask", roles: [], tagged: [], proposals: [] }];
   if (p === "/api/ipam/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
   if (p === "/api/ipam/stale-rules") return [200, { rules: [], daily_cap: 5, grace_hours: 24 }];
+  if (p === "/api/wifi/roaming-excluded") return [200, { ssids: [] }];
   if (p === "/api/wifi/roaming-check")
     return [200, { ...roaming, devices_without_snapshot: demoMissingSnapshots }];
   if (p === "/api/settings/best-practice")

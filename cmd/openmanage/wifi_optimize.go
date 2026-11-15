@@ -422,9 +422,18 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 		}
 	}
 	report := analyzeRoaming(liveDevices, key)
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		a.failOptimizeRun(runID, "could not read the excluded networks")
+		return
+	}
 	seen := map[string]bool{}
 	ssids := []string{}
 	for _, network := range report.Networks {
+		if excluded[network.SSID] {
+			notes = append(notes, "Roaming is skipped for "+network.SSID+" because you chose never to add roaming to it.")
+			continue
+		}
 		if network.SSID != "" && !seen[network.SSID] {
 			seen[network.SSID] = true
 			ssids = append(ssids, network.SSID)

@@ -43,6 +43,8 @@ type roamingNetwork struct {
 	Members []roamingMember `json:"members"`
 	Issues  []roamingIssue  `json:"issues"`
 	Uniform bool            `json:"uniform"`
+	// Excluded is true when the owner chose never to add roaming to this network.
+	Excluded bool `json:"excluded"`
 }
 
 type roamingDevice struct {
@@ -331,7 +333,14 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	writeJSON(w, http.StatusOK, analyzeRoaming(devices, key))
+	report := analyzeRoaming(devices, key)
+	excl, err := a.loadRoamingExcluded(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
+		return
+	}
+	applyRoamingExclusions(&report, excl)
+	writeJSON(w, http.StatusOK, report)
 }
 
 // wirelessExportOperation reads only the wireless package. The roaming check needs the
@@ -377,6 +386,12 @@ func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
 	live, stale := a.readLiveRoamingDevices(liveCtx, devices)
 	cancel()
 	report := analyzeRoaming(live, key)
+	excl, err := a.loadRoamingExcluded(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
+		return
+	}
+	applyRoamingExclusions(&report, excl)
 	report.Live = true
 	report.CheckedAt = &checkedAt
 	report.LiveDevices = len(live) - len(stale)

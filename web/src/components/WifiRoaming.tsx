@@ -1,6 +1,6 @@
 import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
 import type { RoamingReport } from "../types";
-import { Button, Callout, shortTime } from "./ui";
+import { Button, Callout, Checkbox, shortTime } from "./ui";
 
 const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 
@@ -34,11 +34,13 @@ export default function WifiRoaming({
   error,
   loading,
   onRefresh,
+  onExclude,
 }: {
   report: RoamingReport | null;
   error: string;
   loading: boolean;
   onRefresh: () => void;
+  onExclude: (ssid: string, excluded: boolean) => void;
 }) {
   const stale = (report?.stale_devices ?? []).map((s) =>
     s.captured_at
@@ -85,7 +87,11 @@ export default function WifiRoaming({
         <div className="roaming-network" key={n.ssid}>
           <div className="roaming-head">
             <b>{n.ssid}</b>
-            {n.uniform ? (
+            {n.excluded ? (
+              <span className="status">
+                <Info size={14} /> Roaming not added
+              </span>
+            ) : n.uniform ? (
               <span className="status online">
                 <CheckCircle2 size={14} /> Same everywhere
               </span>
@@ -95,6 +101,13 @@ export default function WifiRoaming({
               </span>
             )}
           </div>
+          <Checkbox
+            checked={!!n.excluded}
+            onChange={(next) => onExclude(n.ssid, next)}
+            disabled={loading}
+            label="Never add roaming to this network"
+            help="Use this for a network with older or smart-home (IoT) devices that fail when roaming is on. It will not be suggested or changed. Your Wi-Fi settings stay as they are, and you can untick this any time."
+          />
           {(n.issues ?? []).map((i) => (
             <Callout
               key={i.code}

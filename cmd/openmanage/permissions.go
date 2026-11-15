@@ -212,10 +212,12 @@ var permissions = map[string][]string{
 	"update_network_switch":                     rolesAdmin,
 	"update_network_user":                       rolesAdmin,
 	"update_r_a_d_i_u_s_settings":               rolesAdmin,
+	"set_wifi_roaming_excluded":                 rolesAdmin,
 	"update_user":                               rolesAdmin,
 	"update_wifi_client":                        rolesOperate,
 	"wifi_advisor_radio_plan":                   rolesAdmin,
 	"wifi_coverage":                             rolesAll,
+	"wifi_roaming_excluded":                     rolesOperate,
 	"wifi_roaming_learned":                      rolesOperate,
 	"wifi_score":                                rolesOperate,
 	// Rules inside handlers that are not a route's gate (visibility, rollout membership).

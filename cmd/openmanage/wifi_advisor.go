@@ -99,6 +99,8 @@ type advisorInput struct {
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
 	ClientTypes map[string]string // client ID -> device type (see classifyClientType); missing means unknown
 	Notes       []string          // data-quality notes, such as truncated history
+	// RoamingExcluded holds network names the owner never wants roaming advice for.
+	RoamingExcluded map[string]bool
 }
 
 type advisorClientRef struct {
@@ -579,7 +581,7 @@ func advisorRoamingGaps(in advisorInput, ids []string) []string {
 				continue
 			}
 			ssid := d.Cfg[path+".ssid"]
-			if ssid == "" {
+			if ssid == "" || in.RoamingExcluded[ssid] {
 				continue
 			}
 			if d.Cfg[path+".ieee80211r"] != "1" {
@@ -644,7 +646,7 @@ func neighborSyncMissing(in advisorInput) []advisorSuggestion {
 				continue
 			}
 			ssid := d.Cfg[path+".ssid"]
-			if ssid == "" {
+			if ssid == "" || in.RoamingExcluded[ssid] {
 				continue
 			}
 			if d.Cfg[path+".ieee80211k"] == "1" {

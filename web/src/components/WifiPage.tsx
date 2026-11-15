@@ -4,6 +4,7 @@ import type { Device, RoamingReport, Role } from "../types";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import WifiRoaming from "./WifiRoaming";
+import { setRoamingExcluded } from "./roamingExclude";
 import WifiNetworks from "./WifiNetworks";
 import WifiSnapshotNotice from "./WifiSnapshotNotice";
 import WifiAdvisor from "./WifiAdvisor";
@@ -83,6 +84,24 @@ export default function WifiPage({
       setReportError(e instanceof Error ? e.message : "Could not run the roaming check");
     } finally {
       setReportLoading(false);
+    }
+  }
+  async function excludeNetwork(ssid: string, excluded: boolean) {
+    setReportError("");
+    try {
+      await setRoamingExcluded(ssid, excluded);
+      setReport((r) =>
+        r
+          ? {
+              ...r,
+              networks: r.networks.map((n) => (n.ssid === ssid ? { ...n, excluded } : n)),
+            }
+          : r,
+      );
+      // Issues are hidden for an excluded network; read them again when it is allowed back.
+      if (!excluded) void loadReport();
+    } catch (e) {
+      setReportError(e instanceof Error ? e.message : "Could not save the choice");
     }
   }
   useEffect(() => {
@@ -187,6 +206,7 @@ export default function WifiPage({
                     error={reportError}
                     loading={reportLoading}
                     onRefresh={() => void loadReport(true)}
+                    onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
                   />
                 </WidgetBoundary>
               ) : (
