@@ -62,20 +62,6 @@ type ipamFix struct {
 	Recommended string          `json:"recommended"`
 }
 
-// request is the reservation preview request the option stands for. The rename action needs
-// a name typed by the user first.
-func (o ipamFixOption) request(name string) dhcpReservationRequest {
-	req := dhcpReservationRequest{Op: o.Op, Section: o.Section, TargetIP: o.TargetIP}
-	if o.Op == reservationOpRemove {
-		return req
-	}
-	req.IP, req.Name, req.FromIP, req.FromIPPrefixes, req.AddMACs = o.IP, o.Name, o.FromIP, o.FromIPPrefixes, o.AddMACs
-	if name != "" {
-		req.Name = name
-	}
-	return req
-}
-
 // isPrivateMAC reports a locally administered ("random private") MAC: the second hex digit
 // of the first byte is 2, 6, a or e.
 func isPrivateMAC(mac string) bool {

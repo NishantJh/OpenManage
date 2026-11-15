@@ -99,8 +99,6 @@ type restorePreflightError struct {
 	msg    string
 }
 
-func (e *restorePreflightError) Error() string { return e.msg }
-
 func refuse(status int, code, msg string) *restorePreflightError {
 	return &restorePreflightError{status: status, code: code, msg: msg}
 }

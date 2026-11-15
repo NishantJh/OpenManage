@@ -1212,8 +1212,6 @@ func frontendHandler() http.Handler {
 	return http.FileServer(http.FS(sub))
 }
 
-func securityHeaders(next http.Handler) http.Handler { return securityHeadersWith(next, false) }
-
 // securityHeadersWith adds HSTS when the deployment serves cookies as Secure (HTTPS).
 func securityHeadersWith(next http.Handler, hsts bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

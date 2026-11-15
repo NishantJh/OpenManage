@@ -48,39 +48,6 @@ type signalStats struct {
 	Hist      [signalBins]int
 }
 
-func (s *signalStats) add(dbm int, connected bool) {
-	dbm = clampDBM(dbm)
-	if s.Samples == 0 || dbm < s.Min {
-		s.Min = dbm
-	}
-	if s.Samples == 0 || dbm > s.Max {
-		s.Max = dbm
-	}
-	s.Samples++
-	if connected {
-		s.Connected++
-	}
-	s.Hist[signalBin(dbm)]++
-}
-
-// merge adds another summary into s.
-func (s *signalStats) merge(o signalStats) {
-	if o.Samples == 0 {
-		return
-	}
-	if s.Samples == 0 || o.Min < s.Min {
-		s.Min = o.Min
-	}
-	if s.Samples == 0 || o.Max > s.Max {
-		s.Max = o.Max
-	}
-	s.Samples += o.Samples
-	s.Connected += o.Connected
-	for i, n := range o.Hist {
-		s.Hist[i] += n
-	}
-}
-
 // median is the lower median read from the histogram: the middle of the bucket that holds the
 // (n+1)/2-th reading, clamped to the exact min and max. 0 when there are no samples.
 func (s signalStats) median() float64 {

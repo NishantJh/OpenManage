@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -269,28 +268,6 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	for _, id := range stale {
 		_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_changes WHERE id=$1 AND status IN ('confirming','waiting')`, id)
 	}
-}
-
-// leaseTablesTruncated reports whether either lease list of the client-poll output reached
-// the per-list line cap (wifiClientsOperation prints at most ipamObsMax lines of each), so
-// some leases may be missing.
-func leaseTablesTruncated(preamble string) bool {
-	section, n := "", 0
-	check := func() bool { return (section == "##leases" || section == "##leaseips") && n >= ipamObsMax }
-	for _, line := range strings.Split(preamble, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "##") {
-			if check() {
-				return true
-			}
-			section, n = line, 0
-			continue
-		}
-		if line != "" {
-			n++
-		}
-	}
-	return check()
 }
 
 // addressInLivePool reports whether ip lies in a usable DHCP pool of a config built from live data.

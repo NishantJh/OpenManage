@@ -101,8 +101,6 @@ func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
 
 // ---- space ----
 
-func ceilKB(bytes int64) int64 { return (bytes + 1023) / 1024 }
-
 // wifiPackagePreSpace is the check made before anything is downloaded.
 func wifiPackagePreSpace(overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
 	checks := []upgradeCheck{}
