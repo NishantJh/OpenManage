@@ -289,3 +289,10 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 	})
 	writeJSON(w, http.StatusOK, out)
 }
+
+// forget drops a deleted device's nlbwmon flag.
+func (c *usageNlbwCache) forget(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.data, id)
+}

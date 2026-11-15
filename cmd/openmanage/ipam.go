@@ -748,3 +748,11 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	}
 	return in, 0, ""
 }
+
+// forget drops a deleted device's observations, so its old leases stop showing in the
+// address list and conflict checks.
+func (c *ipamObservations) forget(deviceID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.byID, deviceID)
+}
