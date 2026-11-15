@@ -85,13 +85,6 @@ func hasWAN(ifaces []map[string]string) bool {
 	return false
 }
 
-func roleWord(r string) string {
-	if r == "router" {
-		return "a router"
-	}
-	return "an access point"
-}
-
 // checkClaims compares one device's claims with its stored records. Only claims the user made
 // are checked, and only against records the devices really reported.
 func checkClaims(id string, f claimFacts) []claimQuestion {
