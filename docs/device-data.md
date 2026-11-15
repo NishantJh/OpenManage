@@ -163,7 +163,7 @@ One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
 | S5 one reader (DONE) | `devicestate.go` accessors with digest-keyed parse cache; move the 15 readers in 2.3 off private queries. | Grep finds `FROM config_snapshots` only in `devicestate*.go` and config history handlers; feature tests unchanged. |
 | S6 refresh API (DONE) | `POST /api/devices/{id}/refresh`, `POST /api/network-state/refresh`, `GET /api/network-state/version`. Every RefreshButton calls these. | API tests; every `<RefreshButton>` (11 today) uses the shared refresh; api.md updated. |
 | S7 web provider | Provider in `AppShell`; Home, Map, Usage, Addresses, device page, Wi-Fi read it; version polling replaces private timers for state data. | Network tab shows one 30 s version poll for state; "Updated … from …" line on each data card; screenshots 1440 + 390, light + dark. M8, M10 fixed. |
-| S8 what changed | Change list on device page + Activity; attention card with "Keep it" (acknowledges drift). | One card per outside change batch; plain words; e2e test. |
+| S8 what changed (DONE) | Change list on device page + Activity; attention card with "Keep it" (acknowledges drift). | One card per outside change batch; plain words; e2e test. |
 | Then | Connections C1-C3 write links through ingest. | – |
 
 S7 as built (partial): `NetworkStateProvider` moved from `WifiPage` into `Dashboard`; it polls `GET /api/network-state/version` every 30 s and reads the snapshot only when the number moved (or on focus / after a Refresh). `GET /api/network-state` now carries `read_at` and `read_source`; `StateFreshness` shows "Updated 2 min ago, from a Refresh." on the device table, Addresses, Wi-Fi networks and Wi-Fi clients. `ReloadOnStateChange` re-reads the device list and attention feed when the version moves. Left for S9-S13 (each page rewire): Home, Map, Usage, device page and Wi-Fi advisor still fetch their own data. No double live read found: only roaming "Check again" reads live, and it does not call the refresh API.
@@ -171,6 +171,8 @@ S7 as built (partial): `NetworkStateProvider` moved from `WifiPage` into `Dashbo
 S6 as built: `devicestate_refresh.go` reads config + `system board` over one session per device and ingests both (source refresh). `RefreshButton readDevices` calls it, then the page re-reads the store; used by Wi-Fi, Wi-Fi networks, IPAM, radio plan, device table, best practice. Buttons for backups, firmware rollouts, package sources, monitoring history and the settings editor Reload stay as they are (not store data, or already end in the store via S4).
 
 S5 as built: `a.stateConfigs` / `stateConfigOf` in `devicestate.go` (one header query, decrypt + parse only on a new snapshot, copy per caller). Metadata-only queries stay (drift flag, drift card, snapshot schedule, config history). Readers still parse UCI text; the typed-record reader move is left to the slices that rewire each page (S6-S13).
+
+S8 as built: `GET /api/device-changes?device_id=&limit=` (config changes only, plain summaries, no values) and `POST /api/devices/{id}/changes/keep` (Admin; marks every unreviewed outside change seen, moves `state_version`, writes nothing to the device). `ChangesCard` on the device page overview and Activity; "Keep it" also on the attention card and beside the first New change of each device.
 
 Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
 

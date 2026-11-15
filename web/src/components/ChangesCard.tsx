@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from "react";
+import { GitCompareArrows } from "lucide-react";
+import { apiFetch, apiJSON } from "../api";
+import { useNetworkState } from "../networkState";
+import { STATE_REFRESHED_EVENT } from "../stateRefresh";
+import type { DeviceChange, Role } from "../types";
+import { Button, Callout, Card, EmptyState, ListRow, StatusPill, timeAgo } from "./ui";
+
+// What changed on the devices, newest first, in plain words (docs/device-data.md S8). A change
+// made outside OpenManage stays marked New until someone chooses Keep it, which only marks it
+// as seen: nothing is written to the device.
+export default function ChangesCard({
+  deviceId,
+  role,
+  limit = 20,
+}: {
+  deviceId?: string;
+  role: Role;
+  limit?: number;
+}) {
+  const { version } = useNetworkState();
+  const [changes, setChanges] = useState<DeviceChange[] | null>(null);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const q = "?limit=" + limit + (deviceId ? "&device_id=" + encodeURIComponent(deviceId) : "");
+      const r = await apiFetch("/api/device-changes" + q);
+      if (!r.ok) throw Error();
+      setChanges(((await r.json()) as { changes: DeviceChange[] }).changes);
+      setError("");
+    } catch {
+      setError("Could not load the list of changes.");
+    }
+  }, [deviceId, limit]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+  useEffect(() => {
+    const on = () => void load();
+    window.addEventListener(STATE_REFRESHED_EVENT, on);
+    return () => window.removeEventListener(STATE_REFRESHED_EVENT, on);
+  }, [load]);
+
+  async function keep(id: string) {
+    setBusyId(id);
+    setError("");
+    try {
+      await apiJSON("/api/devices/" + id + "/changes/keep", "POST", undefined, "Could not keep");
+      window.dispatchEvent(new Event(STATE_REFRESHED_EVENT));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not keep the changes.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  const rows = changes ?? [];
+  const firstNew = new Set<string>();
+  const keepRow = new Set<number>();
+  for (const c of rows) {
+    if (c.outside && !c.reviewed && !firstNew.has(c.device_id)) {
+      firstNew.add(c.device_id);
+      keepRow.add(c.id);
+    }
+  }
+  const canKeep = role === "admin";
+  return (
+    <Card
+      icon={<GitCompareArrows size={16} />}
+      tone="amber"
+      title="What changed"
+      subtitle="Settings changes OpenManage has seen on your devices."
+    >
+      {error && (
+        <Callout tone="warn" title={error}>
+          <div className="ui-inline-actions">
+            <Button size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
+        </Callout>
+      )}
+      {changes && rows.length === 0 && (
+        <EmptyState
+          title="No changes seen yet."
+          tone="slate"
+          icon={<GitCompareArrows size={20} />}
+        />
+      )}
+      {rows.length > 0 && (
+        <div className="ui-scroll-list" tabIndex={0} role="region" aria-label="Recent changes">
+          {rows.map((c) => (
+            <ListRow
+              key={c.id}
+              title={
+                <span className="ui-cluster">
+                  {c.outside && !c.reviewed && <StatusPill tone="warn">New</StatusPill>}
+                  <span>{c.summary}</span>
+                </span>
+              }
+              subtitle={
+                (deviceId ? "" : c.device_name + " · ") +
+                (c.outside ? "Changed outside OpenManage" : "Made in OpenManage") +
+                " · " +
+                timeAgo(c.at)
+              }
+              action={
+                keepRow.has(c.id) && canKeep ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    busy={busyId === c.device_id}
+                    onClick={() => void keep(c.device_id)}
+                  >
+                    Keep it
+                  </Button>
+                ) : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}

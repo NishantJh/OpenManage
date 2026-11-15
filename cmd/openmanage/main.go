@@ -360,6 +360,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/attention", a.listAttention)
 	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
 	handle("DELETE /api/attention/{key}", a.restoreAttention)
+	handle("GET /api/device-changes", a.listDeviceChanges)
+	handle("POST /api/devices/{id}/changes/keep", a.keepOutsideChanges)
 	handle("GET /api/network-state", a.getNetworkState)
 	handle("GET /api/network-state/version", a.getNetworkStateVersion)
 	handleLong("POST /api/network-state/refresh", refreshFleetTimeout+10*time.Second, a.refreshNetworkHandler)

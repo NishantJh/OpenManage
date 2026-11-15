@@ -1,3 +1,4 @@
+import ChangesCard from "./ChangesCard";
 import { useEffect, useState } from "react";
 import {
   Antenna,
@@ -420,6 +421,7 @@ export default function DevicePage({
               </p>
             </Card>
           )}
+          <ChangesCard deviceId={device.id} role={role} limit={10} />
           <div className="ui-home-kpis">
             <KpiTile
               compact

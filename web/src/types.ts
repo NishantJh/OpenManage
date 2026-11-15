@@ -1744,3 +1744,14 @@ export type PackageRemovalJob = {
   created_at: string;
   finished_at: string | null;
 };
+
+export type DeviceChange = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  summary: string;
+  source: string;
+  outside: boolean;
+  reviewed: boolean;
+  at: string;
+};
