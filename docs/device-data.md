@@ -1,0 +1,174 @@
+# Device data: one store, one update path
+
+Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
+
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Open questions](#7-open-questions-for-him)
+
+## 1. The bug and why it is everywhere
+
+He added an SSID on an AP outside OpenManage, then took a manual backup. "Make my Wi-Fi better" showed the SSID; the Wi-Fi page did not.
+
+- The Wi-Fi page Networks tab reads the newest row in `config_snapshots` (`wifi_consistency.go:505` `loadRoamingDevices`).
+- A backup stores only the `sysupgrade -b` tarball (`device_backups.go:182` `captureBackup`). It never writes a config snapshot, so nothing learns from it.
+- Scheduled snapshots are off by default (`migrations/006_scheduled_snapshots.sql:3`, `snapshots_enabled DEFAULT FALSE`).
+- "Make my Wi-Fi better" reads every AP live (`wifi_optimize.go:409` → `readRoamingLiveAll`, `roaming_profile_runs.go:203`) and throws the result away.
+- The Wi-Fi page Refresh button also reads live and stores nothing (`wifi_consistency.go:366-405`, comment "Nothing is stored"). Reload the page and the SSID is gone again.
+
+Same pattern across the app: about 15 features read a device live, use the answer once and drop it, while about 15 others read the last stored copy, which only some actions update. Two pages can disagree for days.
+
+## 2. Audit
+
+### 2.1 Where device data enters today
+
+| Source | Code | Reads | Stores to | Problem |
+|---|---|---|---|---|
+| Status poll (every 5 min) | `monitoring.go:457` `runPersistentCheck`, ops `operations.go:71` | board, uptime, memory, storage | `devices.status/model/firmware`, `monitoring_checks` | No config change check. |
+| Client poll | `wifi_clients.go:445` `runClientBatch`, op `wifi_clients.go:60` | assoc lists, leases, neighbours | `wifi_clients`, `wifi_client_state`, `wifi_client_events`; leases and neighbours to **in-memory** `a.ipamObs` (`main.go:66`, `wifi_clients.go:499`) | IPAM addresses lost on restart. |
+| Usage poll | `usage.go:263` `runUsageBatch` | interface counters | `usage_counters`, `usage_hourly` | Fine (time series). |
+| Scheduled snapshot | `scheduled_snapshots.go:77` | full `uci export` | `config_snapshots` | **Off by default.** |
+| Manual snapshot | `config_snapshots.go:104` | full `uci export` | `config_snapshots` | Only Wi-Fi notice and device page call it. |
+| Manual / scheduled backup | `device_backups.go:182`, `scheduled_backups.go:36` | tarball + board | `device_backups` | **Config not read.** The bug. |
+| Health check button | `device_health.go:40` | health ops + detail | `devices.status` | Detail not stored. |
+| Firmware inventory | `firmware_inventory.go:519` | packages, release | `firmware_inventories` | Second copy of model/release next to `devices`. |
+| Applies (batch) | `config_change_batch.go:696` (before), `:806` (after) | `uci export` | `config_snapshots` | Good. |
+| Applies (staged, no batch) | `config_changes.go:396/420`, `vlan_apply.go:364/399`, `wifi_secret.go:422/503`, `dhcp_reservation_changes.go:581`, `vlan_path.go:878` | `uci export` | `config_snapshots` | Good, but each calls `captureSnapshot` itself. |
+| Restore, flash, upgrade | `device_restore.go:385`, `firmware_flash.go:824`, `firmware_upgrade.go:606` | `uci export` | `config_snapshots` | Good. |
+| Writes with **no** read-back | guest keys `guest_pass_keys.go:190`, package install/remove `package_install.go:446`, `package_remove.go`, Wi-Fi package swap `wifi_package_upgrade_run.go:260`, management address move `management_address.go:186`, maintenance/reboot `maintenance_ops.go` | – | own run tables only | Stored config and facts stale after these. |
+| Device changed outside OpenManage | – | – | – | **Never noticed** unless a snapshot runs. |
+
+### 2.2 Live reads that are used once and dropped
+
+Each opens SSH, parses, uses, discards. Each should feed the store.
+
+| Feature | Code | Read |
+|---|---|---|
+| Wi-Fi page Refresh | `wifi_consistency.go:369` | `uci export wireless` |
+| Make my Wi-Fi better, roaming profile, shared settings, shared Wi-Fi | `roaming_profile_runs.go:203` (called from `wifi_optimize.go:409`, `roaming_profile_runs.go:273/668`, `shared_settings_runs.go:258/553`, `shared_wifi.go:416`) | wireless + packages |
+| Device settings editor | `settings_view.go:73-84` | `uci export` (settings) |
+| Topology page | `vlan_discovery.go:726` → `readVLADevice :795-806` | VLAN observation + network export, every page load |
+| VLAN plan | `vlan_plan.go:1225-1232` | same reads again |
+| VLAN path test | `vlan_path.go:953-964` | settings export |
+| Wi-Fi password change | `wifi_secret.go:126-135` | settings export |
+| Mesh best practice | `best_practice_mesh.go:178` | mesh probe |
+| Auto channel | `auto_channel_run.go:185-222` | radio info + scan (own table `wifi_channel_state`, fine) |
+| Neighbour sync status | `nrsyncd_status.go:44`, `wifi_consistency.go:490` | nrsyncd |
+| Triage | `triage.go:356` | diagnostics (fine: one-off) |
+| Batch preview | `config_change_batch.go:208` | `uci export` (must stay live: safety check) |
+
+### 2.3 Readers of stored config (`config_snapshots`)
+
+Wi-Fi Networks tab + roaming check + advisor radios + optimize device list (`wifi_consistency.go:505`), guest QR (`guest_wifi_qr.go:275/370`), guest pass (`guest_pass.go:108`), guest keys (`guest_pass_keys.go:275`), guest bot (`guest_bot.go:513`), package set plan (`package_set_plan.go:36`), shared settings (`shared_settings.go:186/220/271`), shared Wi-Fi drift (`shared_wifi.go:761`), IPAM reservations and subnets (`ipam.go:704`), best practice (`best_practice.go:330`), drift attention (`attention_sources.go:99`), device list drift flag (`main.go:155`).
+
+Two ways to read it: `latestSnapshotConfig` (`guest_wifi_qr.go:283`) and four private `LEFT JOIN LATERAL` copies (`wifi_consistency.go:508`, `ipam.go:704`, `best_practice.go:330`, `config_snapshots.go:229`). Each decrypts and parses the same text again on every request.
+
+### 2.4 Mismatches the user can see today
+
+| # | Mismatch | Cause |
+|---|---|---|
+| M1 | New SSID in "Make my Wi-Fi better", not on Wi-Fi page | live vs stored, backup does not store config |
+| M2 | Wi-Fi page Refresh shows it, reload hides it | refresh does not store |
+| M3 | Device settings editor shows a value; guest QR, IPAM, best practice show the old one | editor live, others stored |
+| M4 | Topology / VLAN plan see an interface; IPAM subnets do not | topology live, IPAM stored |
+| M5 | IPAM addresses empty after a server restart until the next client poll | `ipamObs` in memory |
+| M6 | Package installed; roaming advisor still says "no wpad" | install has no read-back to the store; advisor reads stored config |
+| M7 | Model/release differ between device list and Firmware page | `devices.model/firmware` vs `firmware_inventories` |
+| M8 | Wi-Fi page and Clients tab show "as of" times that differ by minutes | only the Wi-Fi page uses `NetworkStateProvider` (`WifiPage.tsx:20`); Home, Map, Usage, Addresses each fetch on their own; 21 components run private `startPoll` timers |
+| M9 | Change made outside OpenManage never shows as "changed" unless snapshots are on | no change check in the status poll |
+| M10 | After an apply, pages show the old value for up to 10 s | `/api/network-state` cache not invalidated on writes (`network_state.go:12`, design note N5 never built) |
+
+## 3. Design
+
+### 3.1 One store, split by kind of fact
+
+One owner per fact. Every page and feature reads through `devicestate` accessors, never SSH and never a private query.
+
+| Domain | Table (owner) | Today |
+|---|---|---|
+| Config (UCI) | `config_snapshots` (history; newest row = current) | same table, more writers |
+| Facts (model, release, board, MACs, radios, ports, packages) | `device_facts` (new; also planned as C9 in [connections](connections.md)) | `devices`, `firmware_inventories`, `device_port_counts` |
+| Status | `devices.status`, `last_seen_at` | same |
+| Clients | `wifi_client_state` | same |
+| Addresses (leases, neighbours) | `device_observations` (new, persisted `ipamObs`) | memory |
+| Links | `network_links` ([connections](connections.md) C1) | `device_uplinks` + per-feature guesses |
+| Usage | `usage_counters` / `usage_hourly` | same (time series, not "state") |
+
+Each domain row carries `read_at` and `source` (poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change).
+
+### 3.2 One update path
+
+`a.ingest(ctx, deviceID, source, reading)` in `devicestate_ingest.go`. A `reading` holds any of: config export text, facts, status, clients, observations. Ingest:
+
+1. For each part present: compare digest with the stored one. Unchanged → bump `last_verified_at` only. Changed → write a new row.
+2. Config changed and source is not OpenManage's own apply → mark drift (today's rule in `captureSnapshot`).
+3. Write one `device_changes` row per change with a plain summary built from `diffUCI` (e.g. "New Wi-Fi network Garden on AP2", "Channel 36 → 44 on Hall 5 GHz"). Kept 90 days.
+4. Invalidate the `/api/network-state` cache and bump `state_version`.
+
+`captureSnapshot` becomes a thin wrapper over ingest. No other code writes these tables.
+
+### 3.3 Every source goes through ingest
+
+| Source | Change |
+|---|---|
+| Backup (manual + scheduled) | Same SSH session also runs `uci export`; ingest config with source `backup`. Fixes M1. |
+| Status poll | Adds one cheap read: `stat -c '%n %Y %s' /etc/config/*` (names, mtimes, sizes; no secrets). Stamp differs from stored → full `uci export` + ingest, source `outside_change`. Fixes M9 without turning on full snapshots. |
+| Client poll | Leases + neighbours ingested to `device_observations`. Fixes M5. |
+| Every live read in 2.2 (except triage and batch preview check) | Keep the live read where safety needs it, then ingest the result. `readRoamingLiveAll`, `readLiveWireless`, `readVLADevice`, `getDeviceSettings`, `wifi_secret` export. Fixes M2, M3, M4. |
+| Writes with no read-back (2.1) | After the write, read export (and packages for installs) and ingest. Fixes M6. |
+| Applies, rollback, restore, flash | Already capture; switch call to ingest with the right source. |
+| Firmware inventory | Ingest to `device_facts`; `devices.model/firmware` become a view of it. Fixes M7. |
+
+### 3.4 Refresh buttons
+
+One meaning everywhere: "Read the devices now". `POST /api/devices/{id}/refresh` and `POST /api/network-state/refresh` (fleet, 3 at a time, like `readLiveRoamingDevices`). Server reads config + facts, ingests, returns the new `state_version`. The page then re-reads the store. No page keeps a live answer the store does not have.
+
+### 3.5 Web: one provider at the root
+
+- Move `NetworkStateProvider` from `WifiPage.tsx` to `AppShell` so every page shares one snapshot and one timer.
+- Add to `/api/network-state`: `state_version`, per device `config_read_at`, `config_source`, `facts`, `links` (C3), and the last 20 `device_changes`.
+- Pages poll only `GET /api/network-state/version` (tiny) every 30 s; refetch the snapshot when it moves. Fixes M8, M10.
+- Plain UX on every data card: "Updated 3 min ago, from a backup" and a Refresh button. A "What changed" list (device page + Activity): "Changed outside OpenManage: new Wi-Fi network Garden on AP2, seen 14:02." Outside changes also go to the attention feed as one card ("Keep it" acknowledges drift).
+
+### 3.6 Readers
+
+One Go accessor package in the main package, `devicestate.go`:
+`a.state.Config(ctx, id) (uciConfig, meta)`, `ConfigAll(ctx)`, `Facts`, `Observations`, `Links`. Parsed config cached in memory by digest, so the 15 readers stop decrypting and parsing per request. Feature code takes `uciConfig` and never queries `config_snapshots`.
+
+### 3.7 Not in scope
+
+No device agent, no push from devices, no WebSocket, no new service. Backups stay tarballs; we read `uci export` in the same session rather than parsing the archive.
+
+## 4. Safety
+
+- Ingest is read-only toward devices. Nothing new writes to a device.
+- Scheduled jobs still skip busy devices (`scheduledJobBusy`, `monitoring.go:360`), so a read inside a rollback window is not stored.
+- Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today).
+- The mtime stamp reads no file content.
+
+## 5. Fit with connections
+
+`network_links` is the Links domain. Its evidence writers (topology, client, usage polls) call ingest with a links part; the resolver runs after ingest. `device_facts` here is the same table as connections C9; build it once (slice S2 here), and C9 shrinks to "move MAC readers over".
+
+## 6. Slices
+
+One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
+
+| Slice | What | Done when |
+|---|---|---|
+| S0 quick fix | Backup also runs `uci export` and stores a snapshot (source backup); Wi-Fi Refresh stores what it reads; `readRoamingLiveAll` stores what it reads. | DB tests: backup of a device with a new SSID → Wi-Fi Networks GET lists it; refresh then plain GET lists it. M1, M2 fixed. |
+| S1 ingest core | `devicestate_ingest.go` `ingest()`, `source` + `read_at` columns, `device_changes` table + plain summaries from `diffUCI`; `captureSnapshot` wraps it; network-state cache invalidated and `state_version` bumped. | Unit tests for summaries (SSID add/remove, channel, password changed with no value shown); all existing snapshot tests pass; grep finds no `INSERT INTO config_snapshots` outside ingest. |
+| S2 facts + observations | `device_facts` (model, release, board, MACs, radios, ports, packages) from status poll + firmware inventory; `device_observations` persisted from client poll. | Restart keeps IPAM addresses; device list and Firmware page show the same model/release; M5, M7 fixed. |
+| S3 outside-change check | Status poll adds `/etc/config` stamp read; changed → export + ingest (source outside_change); attention card "Changed outside OpenManage". | Lab test: `uci set` + commit on the device by hand → within one poll the change is listed and the Wi-Fi page shows it. No extra SSH session (same poll session). M9 fixed. |
+| S4 live reads feed the store | Every live read in 2.2 (settings editor, topology, VLAN plan/path, Wi-Fi secret, mesh probe, nrsyncd, writes with no read-back) ingests. | Grep test: every `session.run(settingsExportOperation|configExportOperation|wirelessExportOperation|networkExportOperation)` result reaches `ingest` (allow-list: batch preview check, triage). M3, M4, M6 fixed. |
+| S5 one reader | `devicestate.go` accessors with digest-keyed parse cache; move the 15 readers in 2.3 off private queries. | Grep finds `FROM config_snapshots` only in `devicestate*.go` and config history handlers; feature tests unchanged. |
+| S6 refresh API | `POST /api/devices/{id}/refresh`, `POST /api/network-state/refresh`, `GET /api/network-state/version`. Every RefreshButton calls these. | API tests; every `<RefreshButton>` (11 today) uses the shared refresh; api.md updated. |
+| S7 web provider | Provider in `AppShell`; Home, Map, Usage, Addresses, device page, Wi-Fi read it; version polling replaces private timers for state data. | Network tab shows one 30 s version poll for state; "Updated … from …" line on each data card; screenshots 1440 + 390, light + dark. M8, M10 fixed. |
+| S8 what changed | Change list on device page + Activity; attention card with "Keep it" (acknowledges drift). | One card per outside change batch; plain words; e2e test. |
+| Then | Connections C1-C3 write links through ingest. | – |
+
+Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
+
+## 7. Open questions for him
+
+1. S3 outside-change check: on by default for every device (read-only, a few bytes per poll)? Recommend yes.
+2. Outside changes: attention card for every one, or only for Wi-Fi, network and DHCP changes? Recommend those three; others only in the change list.
+3. Keep full scheduled snapshots as an option once S3 exists? Recommend hide it (S3 covers it).
