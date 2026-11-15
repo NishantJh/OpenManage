@@ -1757,3 +1757,14 @@ export type DeviceChange = {
   reviewed: boolean;
   at: string;
 };
+
+export type ClaimQuestion = {
+  device_id: string;
+  device_name: string;
+  kind: string;
+  title: string;
+  mine: string;
+  seen: string;
+  use_label: string;
+  signature: string;
+};
