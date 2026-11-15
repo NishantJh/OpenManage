@@ -198,6 +198,9 @@ func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backu
 	boardResult := session.run(readOperation("system_board", "System information", "ubus call system board"))
 	hardwareResult := session.run(backupHardwareOperation)
 	archive, result := session.runBinary(backupOperation)
+	// The same session also reads the live configuration so the Wi-Fi page and the other
+	// readers of the stored configuration learn from every backup (docs/device-data.md S0).
+	exportResult := session.run(configExportOperation)
 	session.Close()
 	if result.Status != "ok" {
 		return out, &captureFailure{http.StatusBadGateway, "configuration backup failed: " + result.Error, "backup_failed"}
@@ -270,6 +273,10 @@ func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backu
 	}
 	if err != nil {
 		return out, storeFailed
+	}
+	// Best effort: the backup is already stored, so a failed export never fails it.
+	if exportResult.Status == "ok" {
+		_, _ = a.ingestConfigExport(ctx, deviceID, userID, false, exportResult.Output)
 	}
 	return out, nil
 }

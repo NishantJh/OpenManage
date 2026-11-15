@@ -136,13 +136,15 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string, withPackages
 		return l
 	}
 	defer session.Close()
-	cfg, err := exportDeviceConfig(session)
+	cfg, text, err := exportDeviceConfigText(session)
 	if err != nil {
 		_, msg := settingsReadError(err)
 		l.ReadErr = "It could not be read: " + msg + "."
 		return l
 	}
 	l.Cfg = cfg
+	// Keep what was read so the Wi-Fi page lists a new network without a second read.
+	_, _ = a.ingestConfigExport(ctx, id, "", false, text)
 	if withPackages {
 		inv := session.run(firmwareInventoryOperation)
 		if inv.Status != "ok" {

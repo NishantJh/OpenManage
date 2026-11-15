@@ -364,7 +364,7 @@ var nrsyncdStatusOperation = operation{
 }
 
 // configuration live from every enrolled device, then returns the same comparison as GET.
-// Nothing is stored: no snapshot or drift entry is created. A device that cannot be read
+// What it reads is stored as the newest snapshot (docs/device-data.md S0). A device that cannot be read
 // keeps its last saved snapshot and is named in stale_devices. Admin-only.
 func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{wirelessExportOperation}) {
@@ -403,7 +403,7 @@ func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 // readLiveRoamingDevices reads at most three devices at a time. A failed read keeps the
-// snapshot already loaded in devices and adds the device to stale. No database write.
+// snapshot already loaded in devices and adds the device to stale.
 func (a *app) readLiveRoamingDevices(ctx context.Context, devices []roamingDevice) ([]roamingDevice, []roamingStaleDevice) {
 	return readLiveRoamingDevices(ctx, devices, a.readLiveWireless, a.readNrsyncdStatus)
 }
@@ -461,8 +461,9 @@ func readLiveRoamingDevices(ctx context.Context, devices []roamingDevice, read f
 	return out, stale
 }
 
-// readLiveWireless runs the fixed wireless export over verified SSH and parses it. The
-// returned message is safe to show; the raw output never leaves this function.
+// readLiveWireless runs the fixed full configuration export over verified SSH, stores what it
+// read (so a reload shows the same as Refresh) and parses it. The returned message is safe to
+// show; the raw output never leaves this function.
 func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig, string) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
@@ -474,7 +475,7 @@ func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig,
 		return nil, "could not open a verified SSH session"
 	}
 	defer session.Close()
-	res := session.run(wirelessExportOperation)
+	res := session.run(configExportOperation)
 	if res.Status != "ok" {
 		return nil, "could not read the Wi-Fi configuration"
 	}
@@ -482,6 +483,8 @@ func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig,
 	if err != nil {
 		return nil, "the device did not return a readable Wi-Fi configuration"
 	}
+	// Best effort: the live answer is already in hand.
+	_, _ = a.ingestConfigExport(ctx, deviceID, "", false, res.Output)
 	return cfg, ""
 }
 

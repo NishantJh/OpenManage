@@ -220,15 +220,22 @@ func readDeviceUCIExport(ctx context.Context, a *app, deviceID string) (deviceTa
 }
 
 func exportDeviceConfig(session *deviceSession) (uciConfig, error) {
+	cfg, _, err := exportDeviceConfigText(session)
+	return cfg, err
+}
+
+// exportDeviceConfigText is exportDeviceConfig that also returns the raw export, for callers
+// that must store what they read (docs/device-data.md S0). Never return the text to a client.
+func exportDeviceConfigText(session *deviceSession) (uciConfig, string, error) {
 	result := session.run(settingsExportOperation)
 	if result.Status != "ok" {
-		return nil, errors.New("configuration export failed")
+		return nil, "", errors.New("configuration export failed")
 	}
 	cfg, err := parseUCIExport(result.Output)
 	if err != nil {
-		return nil, errors.New("the device did not return a UCI configuration export")
+		return nil, "", errors.New("the device did not return a UCI configuration export")
 	}
-	return cfg, nil
+	return cfg, result.Output, nil
 }
 
 func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
