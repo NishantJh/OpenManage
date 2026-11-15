@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -70,10 +69,6 @@ func scanRoamingRun(row pgx.Row, r *roamingRun) error {
 		return err
 	}
 	return json.Unmarshal(warnings, &r.Warnings)
-}
-
-func validRoamingSSID(ssid string) bool {
-	return len(ssid) >= 1 && len(ssid) <= 32 && strings.IndexFunc(ssid, func(r rune) bool { return r < 0x20 || r == 0x7f }) < 0
 }
 
 func (r roamingRun) readyChangeIDs() []int64 {
@@ -310,7 +305,7 @@ func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		SSID string `json:"ssid"`
 	}
-	if err := decodeJSONBody(w, r, roamingRunBodyLimit, &in); err != nil || !validRoamingSSID(in.SSID) {
+	if err := decodeJSONBody(w, r, roamingRunBodyLimit, &in); err != nil || !validSSID(in.SSID) {
 		writeError(w, http.StatusBadRequest, "choose a Wi-Fi network name")
 		return
 	}
@@ -852,19 +847,4 @@ func (a *app) completeRoamingUndo(ctx context.Context, key []byte, userID string
 		return run, http.StatusInternalServerError, "could not start the undo"
 	}
 	return run, 0, ""
-}
-
-func pathInt64(r *http.Request, name string) (int64, bool) {
-	v := r.PathValue(name)
-	var n int64
-	if v == "" || len(v) > 18 {
-		return 0, false
-	}
-	for _, c := range v {
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-		n = n*10 + int64(c-'0')
-	}
-	return n, n > 0
 }

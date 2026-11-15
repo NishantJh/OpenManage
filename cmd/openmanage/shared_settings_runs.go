@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -87,13 +86,6 @@ func sharedSummary(entries []roamingEntry) string {
 		return ""
 	}
 	return plural(change, "device changes", "devices change") + ", " + plural(match, "already matches", "already match")
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + many
 }
 
 func (r sharedRun) readyChangeIDs() []int64 {
