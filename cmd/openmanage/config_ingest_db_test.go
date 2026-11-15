@@ -44,13 +44,13 @@ func TestIngestConfigExportShowsNewSSIDOnWifiPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &app{db: db}
-	if _, fail := a.ingestConfigExport(ctx, deviceID, "", false, ingestWifiBase); fail != nil {
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiBase); fail != nil {
 		t.Fatalf("first ingest: %+v", fail)
 	}
 	if got := ingestSSIDs(t, a, deviceID); !got["Home"] || got["NewIoT"] {
 		t.Fatalf("before: %v", got)
 	}
-	res, fail := a.ingestConfigExport(ctx, deviceID, "", false, ingestWifiNew)
+	res, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiNew)
 	if fail != nil {
 		t.Fatalf("second ingest: %+v", fail)
 	}
@@ -61,7 +61,7 @@ func TestIngestConfigExportShowsNewSSIDOnWifiPage(t *testing.T) {
 		t.Fatalf("new SSID missing after ingest: %v", got)
 	}
 	// Same text again stores no extra row.
-	again, fail := a.ingestConfigExport(ctx, deviceID, "", false, ingestWifiNew)
+	again, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiNew)
 	if fail != nil || again.Changed {
 		t.Fatalf("repeat: %+v %+v", again, fail)
 	}
@@ -76,7 +76,7 @@ func TestIngestConfigExportRejectsNonUCI(t *testing.T) {
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, _ := seedDeviceAndUser(t, db)
 	a := &app{db: db}
-	if _, fail := a.ingestConfigExport(context.Background(), deviceID, "", false, "not uci \x00"); fail == nil {
+	if _, fail := a.ingestConfigExportAs(context.Background(), ingestSourceBackup, deviceID, "", false, "not uci \x00"); fail == nil {
 		t.Fatal("garbage was stored")
 	}
 }

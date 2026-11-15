@@ -40,11 +40,6 @@ func defaultIngestSource(userID string, ownChange bool) string {
 	return ingestSourceManual
 }
 
-// ingestConfigExport reads a `uci export` with the default source for the caller.
-func (a *app) ingestConfigExport(ctx context.Context, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
-	return a.ingestConfigExportAs(ctx, defaultIngestSource(userID, ownChange), deviceID, userID, ownChange, output)
-}
-
 // ingestConfigExportAs is the one place a `uci export` text becomes stored device state (design:
 // docs/device-data.md, slices S0 and S1). Every path that reads a device's full configuration
 // ends here. In one transaction it stores the snapshot (history, for diffs and restore), rewrites
