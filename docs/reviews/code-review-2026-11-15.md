@@ -2,14 +2,14 @@
 
 Part of the [plan](../../plan.md) · [all reviews](../reviews.md)
 
-Read-only review of `main` at `f39e0fd`. No code was changed. Purpose: find what many agents left mixed up, judge how well each feature is built, and hand out fix work as small single-purpose PRs.
+Read-only review of `main` at `f39e0fd`. No code was changed by the review. Decisions D1-D5 were answered on 2026-11-15 and are folded into the slices below. Purpose: find what many agents left mixed up, judge how well each feature is built, and hand out fix work as small single-purpose PRs.
 
 Contents:
 
 - [1. Verdict](#1-verdict)
 - [2. How it was checked](#2-how-it-was-checked)
 - [3. Feature scorecard](#3-feature-scorecard)
-- [4. Fix slices](#4-fix-slices) (A = bugs now, B = safety consistency, C = backend cleanup, W = web)
+- [4. Fix slices](#4-fix-slices) (A = bugs now, B = safety consistency, C = backend cleanup, W = web; W10 builds two missing screens)
 - [5. Owner decisions](#5-owner-decisions)
 - [6. Not problems](#6-not-problems)
 
@@ -67,12 +67,12 @@ Each slice is one PR. "Done when" is the acceptance test. Run the checks in [AGE
 - Fix: put the route back. Add a Go test that walks `web/src` for `/api/...` paths and fails when one has no registered route.
 - Done when: the Wi-Fi page loads its networks without pressing "Check again", and the new test fails if the route line is removed.
 
-**A2. nrsyncd install runs unpinned internet code as root, with no audit (from #523, #537).**
+**A2. nrsyncd install runs unpinned internet code as root, with no audit (from #523, #537). Decided D1: remove now, rebuild through package sources.**
 - Where: `cmd/openmanage/nrsyncd_install.go:14-20`. The install command downloads `Fail-Safe/nrsyncd` branch `main` with `wget` and runs its `install.sh --deps-auto-yes`. No pinned commit, no hash. This breaks the project rules for package sources (confirmed, hash-checked) and "no package-manager command".
-- Also: the operation is marked `auditTransactional` but `installNrsyncdHandler` and `uninstallNrsyncdHandler` (`:75-130`) write no audit event, take no device lock and no busy check. The session allows 120 s but every API request is cut at 25 s (`apiRequestTimeout`, `main.go:1234`, applied by `apiDeadline`, `main.go:1257`), so a slow install is killed part way.
-- Also: no screen calls these routes. The advisor and roaming check tell the user to "install nrsyncd" (`wifi_advisor.go:663`, `wifi_consistency.go:280`) with no button, which is a dead end.
-- Fix (smallest safe): pin the download to a commit and check its SHA-256, or register it through the existing package source flow; add audit events in the same transaction; use the device gate from B1; make it a background job like package installs. Until then, return 503 from the two write routes.
-- Done when: no command fetches a moving branch; install and remove appear in Activity; a second write on the device gets 409; the advice has a working button or is not shown. See decision D1.
+- Also: `installNrsyncdHandler` and `uninstallNrsyncdHandler` (`:75-130`) write no audit event, take no device lock and no busy check, and a 120 s install is cut at the 25 s API limit (`apiRequestTimeout`, `main.go:1234`).
+- Step 1 (now, one PR): delete the install and uninstall routes, their handlers and the two write operations. Keep the read-only status route and operation. Keep the advice where the user already sees it (`wifi_advisor.go:663`, `wifi_consistency.go:280`) as a plain suggestion with no button: "Install neighbour report sync (nrsyncd) on these access points. OpenManage cannot install it yet." Remove the matching lines from `docs/api.md` and `docs/wifi.md`.
+- Step 2 (later, own slice, after B1): rebuild the install as a package source (confirmed source, pinned version, SHA-256 checked) using the existing typed install job, so it gets the device gate, audit and background run for free. Then the suggestion gets an Install button.
+- Done when (step 1): no command in the code fetches a moving branch; the suggestion still shows in the advisor and the roaming check; `POST` and `DELETE /api/devices/{id}/nrsyncd` answer 404.
 
 **A2b. nrsyncd leftovers.**
 - `wifi_clients.go:373-396, 514-549`: `nrsyncdNeighbors` is filled on every client poll (one extra SSH command per access point per poll) but nothing reads it. Remove the cache and the poll read, or use it.
@@ -184,13 +184,17 @@ Each slice is one PR. "Done when" is the acceptance test. Run the checks in [AGE
 
 **W9. First web unit tests.** There are none. Add Vitest and test the pure files first: `ipamFix.ts`, `floorplan/geometry.ts`, `outcomes.ts`, `guidance.ts`, `timezone.ts`, `ui/format.ts`, `ui/time.ts`.
 
+**W10. Screens for package removal and the advisor radio plan (decision D3).** Two built routes have no screen: `/api/devices/{id}/package-removals` (firmware step 5c) and `GET /api/wifi/advisor/radio-plan`. Two PRs. (1) An Opus design step decides where each belongs in the web (page, tab, wording in simple mode) and writes it into `docs/ui.md` or the topic doc; no code. (2) A Sonnet PR builds both screens with the kit, typed-name confirmation for removal as the API requires, and plain wording. Done when: both routes have a caller in `web/src`, the route/caller test from A1 passes, and the click audit reaches both screens.
+
 ## 5. Owner decisions
 
-- **D1. nrsyncd.** Keep the installer (then A2 in full), or remove the install routes and keep only the read-only "not installed" note with a link to manual steps. Recommended: remove the routes now, rebuild through package sources later.
-- **D2. Old single-setting change path.** `config_changes.go` (hostname only), `ChangeSettingPanel.tsx` and `ConfigModal.tsx` do what the Settings editor's batch path also does. Recommended: move hostname into the batch editor and retire the old path as part of the settings rework. It is a built feature, so it needs your say.
-- **D3. Routes with no screen.** Package removal (`/api/devices/{id}/package-removals`, built as firmware step 5c) and the advisor radio plan (`/api/wifi/advisor/radio-plan`) have no caller in the web. Either wait for the Software page or remove them.
-- **D4. Fewer ways to change Wi-Fi.** Seven places can change channel, power or roaming settings. Recommended for simple mode: one entry ("Make my Wi-Fi better", already planned) plus Auto channel; move the rest under Advanced.
-- **D5. Package layout.** All Go code is one package. Splitting it is high risk for little gain today. Recommended: keep one package, do C2 and C4, and move pure planners (address plan, VLAN plan, advisor) into sub-packages only when they are next changed.
+Answered by Nishant on 2026-11-15.
+
+- **D1. nrsyncd: rebuild through package sources.** Remove the install routes now, keep the suggestion where it shows today, rebuild the install later as a package source. See A2.
+- **D2. Old single-setting change path: okay.** Move hostname into the batch editor and retire `config_changes.go`, `ChangeSettingPanel.tsx` and `ConfigModal.tsx` as part of the settings rework (plan.md, central settings).
+- **D3. Routes with no screen: build the screens.** One PR to build them in the web; an Opus design step decides where they go. See W10.
+- **D4. Fewer ways to change Wi-Fi: okay.** Simple mode gets one entry ("Make my Wi-Fi better", already planned under guided care) plus Auto channel. Roaming profile, Learned roaming, Advisor apply, Shared Wi-Fi and Template copy move under Advanced. Plan this together with the guided-care "make my Wi-Fi better" slice.
+- **D5. Package layout: okay, put the split in the plan.** Keep one Go package while the fixes land. Right after slices A, B and C are merged, do the split: pure planners (address plan, VLAN plan, advisor, Wi-Fi optimize planning) move into sub-packages with no behaviour change. Tracked in plan.md under Code cleanup.
 
 ## 6. Not problems
 
