@@ -549,7 +549,7 @@ Method: `VITE_DEMO=1` run, every page and tab at 1440 px and 390 px (light) plus
 
 Principles: P1 Clarity, P2 Consistency, P3 Visual hierarchy, P4 Feedback, P5 Accessibility, P6 Simplicity, P7 Flexibility, P8 Error prevention, P9 Affordance, P10 User control, P11 Efficiency, P12 Familiarity, P13 Closure, P14 Progressive disclosure.
 
-### Relation to UI v2 (docs/ui-v2)
+### Relation to UI v2 (docs/ui.md)
 
 U0-U13 are merged. Several flow-audit items in `docs/ui.md` section 2 are only partly done. These findings finish them:
 F3 Wi-Fi Overview (S5.1), F5 Activity text (S11.5), F6 machine dates (S4), F8 dead-end empty states (S8.3, S11.2), F9 repeated paragraphs (S5.3, S9.3, S10.2), F11 subtitle repeated as card title (S11.7). Everything else is new.

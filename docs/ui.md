@@ -2,7 +2,7 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
-Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. Mocks and shared assets for the v2 design are in `docs/ui-v2/` (HTML, `mock.css`, `shell.js`, `icons.js`).
+Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. The v2 HTML mocks were removed once the design was built; the running app (`VITE_DEMO=1 npm run dev` in `web/`) is the reference, and the mock files stay in git history (before the docs cleanup).
 
 Contents:
 
@@ -167,7 +167,7 @@ A PR that touches web/ includes this checklist in its body with each item ticked
 Status: approved and implemented. U0-U13 are built (2026-11-10); a real-device UI check remains. Revision 2, 2026-11-09: builds on his own UI work on main (#272 shell, tabbed Wi-Fi, Firmware updates; #273 Package details), adds a flow audit, a Wi-Fi rework, a Settings page and more colour.
 Target look: the two Dribbble shots he picked (Salesforce CRM invoice management, HR management dashboard): light canvas, white rounded cards, soft shadows, a strong blue accent, colourful icon tiles, pill status chips, roomy tables, soft charts. Dribbble is blocked from our network, so this follows that style family, not pixel copies.
 
-Mocks (open in a browser): [home](ui-v2/home.html) · [devices](ui-v2/devices.html) · [device](ui-v2/device.html) · [firmware](ui-v2/firmware.html) · [wifi](ui-v2/wifi.html). Tokens live in [mock.css](ui-v2/mock.css). PNGs: project files `designs/ui-v2/`.
+The v2 mocks (home, devices, device, firmware, wifi) were removed once built; screenshots are in the project files `designs/ui-v2/`. Tokens are in section 3 below and in `web/src/theme.css`.
 
 ### 1. Decisions
 
@@ -308,7 +308,7 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 
 ### 9. Rules for implementers
 
-- Read this file and the mock HTML before each slice; copy values from `mock.css`.
+- Read this file before each slice; take token values from section 3 and `web/src/theme.css`.
 - Tokens only; add a token here first if one is missing. No new dependencies except the font (U2). No chart library.
 - One primary button per view; buttons name the action. Say "device", never "router" in generic text.
 - Every card gets an icon; every empty state gets a next step.
@@ -350,13 +350,9 @@ The process for any future UI slice. Do not start a slice without Nishant assign
 
 ### Read first
 1. The Design system above: decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes.
-2. The mock for your page: `home.html`, `devices.html`, `device.html`, `firmware.html`, `wifi.html`. Shared: `mock.css` (all tokens), `shell.js` (sidebar + top bar), `icons.js` (Lucide icons, ISC).
+2. The running demo (`VITE_DEMO=1 npm run dev`) and the screenshots in project files `designs/ui-v2/*.png` (2x).
 3. Repo rules: AGENTS.md and plan.md.
 
-Screenshots of the mocks: project files `designs/ui-v2/*.png` (2x).
-
-### View the mocks
-Open the HTML in a browser. The font loads from `docs/ui-v2/fonts/pjs-{400,500,600,700}.woff2`, which is not committed; without it the mocks fall back to the system font. To get it: `npm i @fontsource/plus-jakarta-sans` anywhere, then copy `files/plus-jakarta-sans-latin-<w>-normal.woff2` to `fonts/pjs-<w>.woff2` (keep that folder out of Git).
 
 ### One slice = one thread = one PR
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
@@ -368,7 +364,7 @@ Open the HTML in a browser. The font loads from `docs/ui-v2/fonts/pjs-{400,500,6
 - Ask Nishant before merging (not docs-only).
 
 ### Prompt template for a slice thread
-> Build UI slice <name> for OpenManage. Read docs/ui.md (Design system and Build history) and the matching mock. Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
+> Build UI slice <name> for OpenManage. Read docs/ui.md (Design system and Build history). Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
 
 ### Known facts
 - App Settings route is `/preferences` (D9). `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. Use the `settings` nav key for `/preferences` and rename the existing `/settings` page key (for example `deviceSettings`) in `nav.ts`; `useDeviceRoute` keeps `/settings/<id>`.
