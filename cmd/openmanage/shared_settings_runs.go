@@ -60,10 +60,7 @@ func scanSharedRun(row pgx.Row, r *sharedRun) error {
 		&r.CreatedAt, &r.StartedAt, &r.FinishedAt); err != nil {
 		return err
 	}
-	if err := json.Unmarshal(entries, &r.Entries); err != nil {
-		return err
-	}
-	if err := json.Unmarshal(warnings, &r.Warnings); err != nil {
+	if err := decodeRunJSON(entries, warnings, &r.Entries, &r.Warnings); err != nil {
 		return err
 	}
 	r.Summary = sharedSummary(r.Entries)
@@ -88,110 +85,40 @@ func sharedSummary(entries []roamingEntry) string {
 	return plural(change, "device changes", "devices change") + ", " + plural(match, "already matches", "already match")
 }
 
-func (r sharedRun) readyChangeIDs() []int64 {
-	var ids []int64
-	for _, e := range r.Entries {
-		if e.Status == entryReady && e.ChangeID > 0 {
-			ids = append(ids, e.ChangeID)
-		}
-	}
-	return ids
-}
+func (r sharedRun) readyChangeIDs() []int64 { return readyEntryChangeIDs(r.Entries) }
 
-func (r sharedRun) deviceIDs() []string {
-	ids := []string{}
-	for _, e := range r.Entries {
-		ids = append(ids, e.DeviceID)
-	}
-	return ids
-}
+func (r sharedRun) deviceIDs() []string { return entryDeviceIDs(r.Entries) }
 
-// reapSharedRuns expires old previews and fails runs interrupted by a restart. The device's
-// own rollback timer has already restored any device that was mid-apply.
+// reapSharedRuns expires old previews and fails runs interrupted by a restart.
 func reapSharedRuns(ctx context.Context, q interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }) error {
-	if _, err := q.Exec(ctx, `UPDATE shared_settings_runs SET status='expired',finished_at=NOW()
-		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
-		return err
-	}
-	if _, err := q.Exec(ctx, `UPDATE shared_settings_runs SET status='failed',finished_at=NOW(),
-		detail='interrupted while preparing; preview again'
-		WHERE status IN ('previewing','preparing') AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int((2 * roamingPrepareTimeout).Seconds())); err != nil {
-		return err
-	}
-	_, err := q.Exec(ctx, `UPDATE shared_settings_runs SET status='failed',finished_at=NOW(),
-		detail='interrupted while applying; check each device'
-		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - ($1 * INTERVAL '1 second')`, int(roamingRunStaleness.Seconds()))
-	return err
+	return reapFleetRuns(ctx, q, "shared_settings_runs", "interrupted while applying; check each device")
 }
 
-func hasAppliedEntry(r sharedRun) bool {
-	for _, e := range r.Entries {
-		if e.Status == entryApplied {
-			return true
-		}
-	}
-	return false
-}
-
-// annotateSharedRuns marks which applied runs were undone and which can be undone now. Runs
-// are newest first. Only the newest run still in effect can be undone, because an older
-// backup would overwrite the newer values.
 func annotateSharedRuns(runs []sharedRun) {
-	undone := map[int64]bool{}
-	running := false
-	for _, r := range runs {
-		if r.Kind == "undo" && r.Status == "applied" && r.SourceRunID != nil {
-			undone[*r.SourceRunID] = true
-		}
-		if r.Status == "applying" || r.Status == "preparing" {
-			running = true
-		}
-	}
-	newerActive := false
+	refs := make([]fleetRunRef, len(runs))
 	for i := range runs {
 		r := &runs[i]
-		// A run marked failed by the restart reaper keeps its applied entries and backups, so it
-		// stays undoable.
-		if r.Kind != "apply" || (r.Status != "applied" && r.Status != "partial" && r.Status != "failed") || !hasAppliedEntry(*r) {
-			continue
-		}
-		r.Undone = undone[r.ID]
-		switch {
-		case r.Undone:
-			r.UndoBlocked = "These settings were already undone."
-		case running:
-			r.UndoBlocked = "Another shared settings run is in progress."
-		case newerActive:
-			r.UndoBlocked = "A newer shared settings run is still in effect; undo that one first."
-		default:
-			r.CanUndo = true
-		}
-		if !r.Undone {
-			newerActive = true
-		}
+		refs[i] = fleetRunRef{ID: r.ID, Kind: r.Kind, Status: r.Status, Source: r.SourceRunID, Entries: r.Entries,
+			Undone: &r.Undone, CanUndo: &r.CanUndo, Blocked: &r.UndoBlocked}
 	}
+	// A run marked failed by the restart reaper keeps its applied entries and backups, so it
+	// stays undoable. Only the newest run still in effect can be undone.
+	annotateFleetRuns(refs, fleetUndoRules{
+		UndoableStatuses: []string{"applied", "partial", "failed"},
+		AlreadyUndone:    "These settings were already undone.",
+		InProgress:       "Another shared settings run is in progress.",
+		NewerActive:      "A newer shared settings run is still in effect; undo that one first.",
+	})
 }
 
 func queryRunList(ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }) ([]sharedRun, error) {
-	rows, err := q.Query(ctx, `SELECT `+sharedRunColumns+` FROM shared_settings_runs ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
+	out, err := loadFleetRuns(ctx, q, "shared_settings_runs", sharedRunColumns, scanSharedRun)
 	if err != nil {
 		return nil, err
-	}
-	defer rows.Close()
-	out := []sharedRun{}
-	for rows.Next() {
-		var r sharedRun
-		if err := scanSharedRun(rows, &r); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	if rows.Err() != nil {
-		return nil, rows.Err()
 	}
 	annotateSharedRuns(out)
 	return out, nil
@@ -534,27 +461,9 @@ func (a *app) runSharedRun(runID int64, userID string) {
 }
 
 func (a *app) finishSharedRun(runID int64, userID string, run sharedRun, status, detail string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return
-	}
-	defer tx.Rollback(ctx)
-	data, _ := json.Marshal(run.Entries)
-	if _, err = tx.Exec(ctx, `UPDATE shared_settings_runs SET status=$2,detail=$3,entries=$4,finished_at=NOW() WHERE id=$1`,
-		runID, status, detail, data); err != nil {
-		return
-	}
-	results := []map[string]any{}
-	for _, e := range run.Entries {
-		results = append(results, map[string]any{"device_id": e.DeviceID, "result": e.Status})
-	}
-	if err = insertAuditEvent(ctx, tx, userID, "shared_settings."+run.Kind, "shared_settings", "",
-		map[string]any{"run_id": runID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
-		return
-	}
-	commitRunFinish(ctx, tx, "shared settings")
+	a.finishFleetRun("shared_settings_runs", "shared settings", runID, status, detail, run.Entries,
+		userID, "shared_settings."+run.Kind, "shared_settings", "",
+		map[string]any{"run_id": runID, "phase": "finished", "status": status, "devices": run.deviceIDs()})
 }
 
 // undoSharedSettings serves POST /api/shared-settings/runs/{run}/undo. It returns 202 with an

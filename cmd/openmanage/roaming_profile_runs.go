@@ -65,112 +65,39 @@ func scanRoamingRun(row pgx.Row, r *roamingRun) error {
 		&r.CreatedAt, &r.StartedAt, &r.FinishedAt); err != nil {
 		return err
 	}
-	if err := json.Unmarshal(entries, &r.Entries); err != nil {
-		return err
-	}
-	return json.Unmarshal(warnings, &r.Warnings)
+	return decodeRunJSON(entries, warnings, &r.Entries, &r.Warnings)
 }
 
-func (r roamingRun) readyChangeIDs() []int64 {
-	var ids []int64
-	for _, e := range r.Entries {
-		if e.Status == entryReady && e.ChangeID > 0 {
-			ids = append(ids, e.ChangeID)
-		}
-	}
-	return ids
-}
+func (r roamingRun) readyChangeIDs() []int64 { return readyEntryChangeIDs(r.Entries) }
 
-func (r roamingRun) deviceIDs() []string {
-	ids := []string{}
-	for _, e := range r.Entries {
-		ids = append(ids, e.DeviceID)
-	}
-	return ids
-}
+func (r roamingRun) deviceIDs() []string { return entryDeviceIDs(r.Entries) }
 
-// reapRoamingRuns expires old previews and fails runs interrupted by a restart. The device's
-// own rollback timer has already restored any access point that was mid-apply.
+// reapRoamingRuns expires old previews and fails runs interrupted by a restart.
 func reapRoamingRuns(ctx context.Context, q interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }) error {
-	if _, err := q.Exec(ctx, `UPDATE roaming_profile_runs SET status='expired',finished_at=NOW()
-		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
-		return err
-	}
-	if _, err := q.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',finished_at=NOW(),
-		detail='interrupted while preparing; preview again'
-		WHERE status IN ('previewing','preparing') AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int((2 * roamingPrepareTimeout).Seconds())); err != nil {
-		return err
-	}
-	_, err := q.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',finished_at=NOW(),
-		detail='interrupted while applying; check each access point'
-		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - ($1 * INTERVAL '1 second')`, int(roamingRunStaleness.Seconds()))
-	return err
+	return reapFleetRuns(ctx, q, "roaming_profile_runs", "interrupted while applying; check each access point")
 }
 
-// annotateRoamingRuns marks which applied runs have been undone and which can be undone now.
-// Runs are newest first. An older run cannot be undone while a newer one for the same network
-// is still in effect, because its backup would overwrite the newer values.
 func annotateRoamingRuns(runs []roamingRun) {
-	undone := map[int64]bool{}
-	running := false
-	for _, r := range runs {
-		if r.Kind == "undo" && r.Status == "applied" && r.SourceRunID != nil {
-			undone[*r.SourceRunID] = true
-		}
-		if r.Status == "applying" || r.Status == "preparing" {
-			running = true
-		}
-	}
-	newerActive := map[string]bool{}
+	refs := make([]fleetRunRef, len(runs))
 	for i := range runs {
 		r := &runs[i]
-		if r.Kind != "apply" || (r.Status != "applied" && r.Status != "partial") {
-			continue
-		}
-		hasApplied := false
-		for _, e := range r.Entries {
-			if e.Status == entryApplied {
-				hasApplied = true
-			}
-		}
-		if !hasApplied {
-			continue
-		}
-		r.Undone = undone[r.ID]
-		switch {
-		case r.Undone:
-			r.UndoBlocked = "This profile was already undone."
-		case running:
-			r.UndoBlocked = "Another roaming profile run is in progress."
-		case newerActive[r.SSID]:
-			r.UndoBlocked = "A newer roaming profile run for this network is still in effect; undo that one first."
-		default:
-			r.CanUndo = true
-		}
-		if !r.Undone {
-			newerActive[r.SSID] = true
-		}
+		refs[i] = fleetRunRef{ID: r.ID, Kind: r.Kind, Status: r.Status, Source: r.SourceRunID, Entries: r.Entries,
+			Network: r.SSID, Undone: &r.Undone, CanUndo: &r.CanUndo, Blocked: &r.UndoBlocked}
 	}
+	annotateFleetRuns(refs, fleetUndoRules{
+		UndoableStatuses: []string{"applied", "partial"},
+		AlreadyUndone:    "This profile was already undone.",
+		InProgress:       "Another roaming profile run is in progress.",
+		NewerActive:      "A newer roaming profile run for this network is still in effect; undo that one first.",
+	})
 }
 
 func (a *app) loadRoamingRuns(ctx context.Context) ([]roamingRun, error) {
-	rows, err := a.db.Query(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
+	out, err := loadFleetRuns(ctx, a.db, "roaming_profile_runs", roamingRunColumns, scanRoamingRun)
 	if err != nil {
 		return nil, err
-	}
-	defer rows.Close()
-	out := []roamingRun{}
-	for rows.Next() {
-		var r roamingRun
-		if err := scanRoamingRun(rows, &r); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	if rows.Err() != nil {
-		return nil, rows.Err()
 	}
 	annotateRoamingRuns(out)
 	return out, nil
@@ -615,27 +542,9 @@ func (a *app) runRoamingRunCtxSettle(ctx context.Context, runID int64, userID st
 }
 
 func (a *app) finishRoamingRun(runID int64, userID string, run roamingRun, status, detail string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return
-	}
-	defer tx.Rollback(ctx)
-	data, _ := json.Marshal(run.Entries)
-	if _, err = tx.Exec(ctx, `UPDATE roaming_profile_runs SET status=$2,detail=$3,entries=$4,finished_at=NOW() WHERE id=$1`,
-		runID, status, detail, data); err != nil {
-		return
-	}
-	results := []map[string]any{}
-	for _, e := range run.Entries {
-		results = append(results, map[string]any{"device_id": e.DeviceID, "result": e.Status})
-	}
-	if err = insertAuditEvent(ctx, tx, userID, "wifi.roaming_profile."+run.Kind, "wifi_network", run.SSID,
-		map[string]any{"run_id": runID, "ssid": run.SSID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
-		return
-	}
-	commitRunFinish(ctx, tx, "roaming profile")
+	a.finishFleetRun("roaming_profile_runs", "roaming profile", runID, status, detail, run.Entries,
+		userID, "wifi.roaming_profile."+run.Kind, "wifi_network", run.SSID,
+		map[string]any{"run_id": runID, "ssid": run.SSID, "phase": "finished", "status": status, "devices": run.deviceIDs()})
 }
 
 // undoRoamingProfile serves POST /api/wifi/roaming-profile/{run}/undo. It returns 202 with an
