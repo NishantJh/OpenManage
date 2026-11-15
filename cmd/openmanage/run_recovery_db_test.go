@@ -121,7 +121,7 @@ func TestRecoverInterruptedRunsSettlesEveryRunTable(t *testing.T) {
 	}
 }
 
-var writeSQLRe = regexp.MustCompile("UPDATE [a-z_]+ SET|DELETE FROM|INSERT INTO|tx\\.Commit|reap[A-Z]\\w*\\(")
+var writeSQLRe = regexp.MustCompile(`UPDATE [a-z_]+ SET|DELETE FROM|INSERT INTO|tx\.Commit|reap[A-Z]\w*\(`)
 
 // GET handlers must not write. Interrupted runs are settled at start-up and by the clean-up loop.
 func TestGetHandlersDoNotWrite(t *testing.T) {
