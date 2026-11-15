@@ -2,7 +2,7 @@
 
 Design review, 2026-11-15. Status: proposed, not built. Build slices in [section 5](#5-slices).
 
-Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask)
+Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what)
 
 ## 1. Why topology is wrong
 
@@ -132,3 +132,44 @@ Works the same on any network; nothing is tuned to one home.
 4. **Keep checking.** A user-set link that discovery later contradicts raises one "did it move?" card; never silently changed.
 
 Slice C5 builds the cards, C4 adds fix-in-place (form shared with C5).
+
+## 7. Data sources and who adds what
+
+Checked against the device operations in code (2026-11-15). "Read today" = already collected by a poll; "New read" = fixed read-only command still to add, no package needed unless noted.
+
+### Learned from the devices
+
+| Fact | Command / source | State | Gives |
+|---|---|---|---|
+| Ports, kind (cable, Wi-Fi, bridge, CPU), link up, speed | `/sys/class/net/*` | Read today (`vlan_discovery.go:48-57`) | port list, cable vs Wi-Fi |
+| Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`) | device or client behind a port, shared segments |
+| IP to MAC | `/proc/net/arp`, `ip neigh` | Read today | device MACs |
+| Default route and gateway | `ip route` | Read today for routes; gateway port only in the mesh probe (`best_practice_mesh.go:60-100`) | **which port is the uplink** on every device, without asking |
+| Own bridge MAC | `/sys/class/net/br-lan/address` | **New read**; today MACs are guessed from other devices' ARP | reliable device MAC |
+| Wi-Fi clients per AP and radio | `ubus hostapd.* get_clients`, `network.wireless status` | Read today (`wifi_clients.go:60-68`) | client to AP, signal, SSID |
+| Roam hints | `ubus usteer get_clients` | Read today if installed | roaming, steering |
+| Wireless uplink of an AP (it is a Wi-Fi client of another AP) | `uci export wireless` (mode `sta`/`mesh`), `iw dev <if> link` for the parent BSSID | Config read today (`wifi_consistency.go:344`); **BSSID read is new** | exact wireless backhaul parent |
+| Mesh and WDS peers | `iw dev <if> station dump` | Read today in the mesh probe only | mesh topology |
+| DHCP leases, static hosts | `/tmp/dhcp.leases`, `uci show dhcp` | Read today | IP, name, which device runs DHCP |
+| Bridge and VLAN layout | `uci export network` | Read today | ports in bridge, VLANs |
+| Link-layer neighbours (switch name and port) | LLDP, needs `lldpd` on the device (`lldpcli show neighbors`) | **New, optional**; unmanaged switches that send LLDP only show up this way | switch to port on both ends |
+| Switch's own table | switch web page or SNMP | **Not possible** (web-login switches; read-only rule) | – |
+
+The first six rows let OpenManage place every enrolled device and every client behind the right port with no input. Wireless backhaul and the uplink port are the two reads still missing for full auto discovery.
+
+### What the user supplies
+
+Only what no read can know, each on the page where the question comes up:
+
+| What | Where the user adds it |
+|---|---|
+| That an unmanaged switch exists, its name, port count | Network page → "Add a switch", or the ask card "Several devices share this port. Is a switch there?" |
+| Which port of the switch each device or the next switch is on | Ask card "Which port of <switch>?", or topology: click the line → "Change where this is plugged in" |
+| What a switch is plugged into (router, device port, other switch) | Same card; or switch form field "Plugged into" |
+| A device behind something OpenManage cannot see (dumb hub, powerline, other router) | Topology: click the device → "Change where this is plugged in" → "Something else (name it)" |
+| Corrections of any wrong line | Topology: click the line or device → change, or "Not plugged in like this" |
+| Add-AP wizard | Optional last step: "Where is it plugged in?" (cards from section 3, skippable) |
+| A client the user knows is wired somewhere unusual | Topology: click the client → move |
+| Port notes ("Living room TV") | Existing port note on the device page (display only) |
+
+Rule: everything the user adds is stored once as a "You set this" link (section 2) and read by every page; the old Wiring card becomes a view of that link, not a second copy.
