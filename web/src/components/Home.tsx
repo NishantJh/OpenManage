@@ -416,14 +416,12 @@ export default function Home({
             />
           ) : (
             <ActivityFeed
-              items={audit
-                .slice(0, 5)
-                .map((e) => ({
-                  id: e.id,
-                  avatar: e.username.slice(0, 2).toUpperCase(),
-                  text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
-                  time: timeAgo(e.created_at),
-                }))}
+              items={audit.slice(0, 5).map((e) => ({
+                id: e.id,
+                avatar: e.username.slice(0, 2).toUpperCase(),
+                text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
+                time: timeAgo(e.created_at),
+              }))}
             />
           )}
           {last && monitoring && (

@@ -568,21 +568,19 @@ const roaming = {
           text: "Fast roaming is on for Living room AP but off for Upstairs AP.",
         },
       ],
-      members: devices
-        .slice(1, 3)
-        .map((d, i) => ({
-          device_id: d.id,
-          device_name: d.name,
-          section: "default_radio" + i,
-          band: "5g",
-          channel: i ? "44" : "36",
-          encryption: "sae-mixed",
-          disabled: false,
-          fast_roaming: i === 0,
-          neighbor_reports: true,
-          bss_transition: true,
-          mobility_domain: "4f57",
-        })),
+      members: devices.slice(1, 3).map((d, i) => ({
+        device_id: d.id,
+        device_name: d.name,
+        section: "default_radio" + i,
+        band: "5g",
+        channel: i ? "44" : "36",
+        encryption: "sae-mixed",
+        disabled: false,
+        fast_roaming: i === 0,
+        neighbor_reports: true,
+        bss_transition: true,
+        mobility_domain: "4f57",
+      })),
     },
   ],
   devices_without_snapshot: ["Garage AP"],
@@ -1292,19 +1290,17 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   if (p === "/api/wifi-client-events")
     return [
       200,
-      clients
-        .slice(0, 3)
-        .map((c, i) => ({
-          id: i + 1,
-          client_id: c.id,
-          label: c.label,
-          mac_hint: c.mac_hint,
-          kind: ["connect", "roam", "disconnect"][i],
-          from_device_id: i === 1 ? "d2" : null,
-          to_device_id: i < 2 ? "d3" : null,
-          signal_dbm: -60,
-          at: ago(10 + i * 25),
-        })),
+      clients.slice(0, 3).map((c, i) => ({
+        id: i + 1,
+        client_id: c.id,
+        label: c.label,
+        mac_hint: c.mac_hint,
+        kind: ["connect", "roam", "disconnect"][i],
+        from_device_id: i === 1 ? "d2" : null,
+        to_device_id: i < 2 ? "d3" : null,
+        signal_dbm: -60,
+        at: ago(10 + i * 25),
+      })),
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
