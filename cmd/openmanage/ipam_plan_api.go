@@ -190,6 +190,11 @@ func (a *app) putPlanRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the role")
 		return
 	}
+	if err = setUserFact(ctx, tx, ufIPAMPlan, "role:"+deviceID+":"+name, user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the role")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(ctx, tx, user.ID, "ipam.plan.role_set", "device", deviceID, map[string]any{"role": name, "start": in.Start, "end": in.End}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the role")
 		return
@@ -230,6 +235,11 @@ func (a *app) deletePlanRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "role not found")
 		return
 	}
+	if err = setUserFact(ctx, tx, ufIPAMPlan, "role:"+deviceID+":"+name, user.ID, true); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the role")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(ctx, tx, user.ID, "ipam.plan.role_removed", "device", deviceID, map[string]any{"role": name}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not remove the role")
 		return
@@ -321,6 +331,10 @@ func (a *app) putPlanTag(w http.ResponseWriter, r *http.Request) {
 				deviceID, digest, in.Role, maskMAC(mac), user.ID)
 		}
 	}
+	if err == nil {
+		err = setUserFact(ctx, tx, ufIPAMPlan, "tag:"+deviceID+":"+digest, user.ID, in.Role == "")
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, action, "device", deviceID, map[string]any{"role": in.Role, "ip": in.IP, "mac_hint": maskMAC(mac)})
 	}

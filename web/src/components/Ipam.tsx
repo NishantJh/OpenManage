@@ -16,6 +16,7 @@ import {
   shortTime,
 } from "./ui";
 import StateFreshness from "./StateFreshness";
+import UserFactLine from "./UserFactLine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
@@ -559,6 +560,7 @@ export default function Ipam({ role }: { role: Role }) {
                       </div>
                     )}
                     {a.note && <div className="muted ipam-note">{a.note}</div>}
+                    {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
                   </>
                 ),
               },

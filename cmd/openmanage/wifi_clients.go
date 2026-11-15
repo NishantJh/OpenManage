@@ -864,6 +864,10 @@ func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufClient, id, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		// The audit record names the client by its hashed ID prefix, never by MAC or label.
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_client.update", "wifi_client", id[:12],
 			map[string]any{"label_changed": in.Label != nil, "hidden": in.Hidden, "room_pinned": in.PinnedRoomID != nil})
@@ -891,6 +895,10 @@ func (a *app) clearWifiClients(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_clients`)
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufClient, "all", actor.ID, true)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_client.clear", "wifi_client", "",
 			map[string]any{"clients": tag.RowsAffected()})

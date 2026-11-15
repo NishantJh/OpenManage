@@ -251,6 +251,8 @@ export type NetworkState = {
   read_source: string;
   devices: Device[];
   clients: WifiClient[];
+  // What the user entered, with who and when (docs/device-data.md section 8).
+  user_facts?: { kind: string; key: string; updated_at: string; updated_by?: string }[];
 };
 export type CalibrationRoom = {
   room_id: string;

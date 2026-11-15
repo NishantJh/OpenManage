@@ -187,6 +187,10 @@ func (a *app) putFloorPlan(w http.ResponseWriter, r *http.Request) {
 	err = tx.QueryRow(r.Context(), `UPDATE floor_plan SET layout=$1, updated_by=$2, updated_at=NOW() WHERE id=TRUE RETURNING updated_at`,
 		raw, actor.ID).Scan(&resp.UpdatedAt)
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufFloorPlan, "layout", actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "floor_plan.update", "floor_plan", "",
 			map[string]any{"rooms": len(in.Rooms), "placements": len(in.Placements)})
 	}

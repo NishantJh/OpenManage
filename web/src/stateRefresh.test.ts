@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshnessText, versionMoved } from "./stateRefresh";
+import { freshnessText, userFactText, versionMoved } from "./stateRefresh";
 
 const now = Date.parse("2026-11-15T12:00:00Z");
 
@@ -34,5 +34,21 @@ describe("versionMoved", () => {
     expect(versionMoved(4, 5)).toBe(true);
     expect(versionMoved(4, undefined)).toBe(false);
     expect(versionMoved(4, "5")).toBe(false);
+  });
+});
+
+describe("userFactText", () => {
+  const facts = [
+    { kind: "ipam_note", key: "192.168.1.9", updated_at: "2026-11-03T10:00:00", updated_by: "sam" },
+  ];
+  it("says who set it", () => {
+    expect(userFactText(facts, "ipam_note", "192.168.1.9", "sam")).toBe("You set this, 3 Nov.");
+    expect(userFactText(facts, "ipam_note", "192.168.1.9", "kim")).toBe("Set by sam, 3 Nov.");
+    expect(userFactText(facts, "ipam_note", "192.168.1.9")).toBe("Set by sam, 3 Nov.");
+  });
+  it("is empty when the user never set it", () => {
+    expect(userFactText(facts, "ipam_note", "192.168.1.10", "sam")).toBe("");
+    expect(userFactText(undefined, "ipam_note", "x")).toBe("");
+    expect(userFactText([{ kind: "a", key: "b", updated_at: "garbage" }], "a", "b")).toBe("");
   });
 });

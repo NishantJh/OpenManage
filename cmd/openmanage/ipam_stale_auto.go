@@ -429,6 +429,10 @@ func (a *app) putStaleRule(w http.ResponseWriter, r *http.Request) {
 			deviceID, in.Enabled, in.Days, dest, user.ID)
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufIPAMRule, "stale:"+deviceID, user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "ipam.stale_rule.update", "device", deviceID, map[string]any{
 			"enabled": in.Enabled, "was_enabled": was, "days": in.Days, "notify_destination_id": nilIfEmpty(dest)})
 	}

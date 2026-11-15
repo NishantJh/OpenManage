@@ -191,6 +191,10 @@ func (a *app) putAutoRule(w http.ResponseWriter, r *http.Request) {
 			deviceID, in.Enabled, in.Action, dest, user.ID)
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufIPAMRule, "auto:"+deviceID, user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "ipam.auto_rule.update", "device", deviceID, map[string]any{
 			"enabled": in.Enabled, "was_enabled": was, "action": in.Action, "notify_destination_id": nilIfEmpty(dest)})
 	}

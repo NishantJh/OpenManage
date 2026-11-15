@@ -951,6 +951,10 @@ func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
 	err = tx.QueryRow(r.Context(), `INSERT INTO devices(name,address,model,firmware,status,role,dhcp_host) VALUES($1,$2,$3,$4,'unknown',$5,$6) RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`, in.Name, in.Address, in.Model, in.Firmware, in.Role, in.DHCPHost).
 		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufDevice, d.ID, user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "device.create", "device", d.ID, map[string]string{"name": d.Name, "address": d.Address})
 	}
 	if err == nil {
@@ -1046,6 +1050,11 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not delete device")
 		return
 	}
+	if err = setUserFact(r.Context(), tx, ufDevice, id, user.ID, true); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete device")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.delete", "device", id, map[string]any{"id": id, "backups_deleted": backups}); err == nil {
 		err = tx.Commit(r.Context())
 	}

@@ -102,6 +102,11 @@ func (a *app) putDeviceWiring(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the wiring")
 		return
 	}
+	if err = setUserFact(r.Context(), tx, ufWiring, deviceID, user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the wiring")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.wiring", "device", deviceID,
 		map[string]any{"port_count": in.PortCount, "uplink_kind": in.Uplink, "uplink_name": in.Name, "local_port": in.LocalPort}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the wiring")
@@ -179,6 +184,11 @@ func (a *app) patchDevicePortLabel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the note")
 		return
 	}
+	if err = setUserFact(r.Context(), tx, ufWiring, deviceID+":"+in.Port, user.ID, in.Label == ""); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the note")
+		return
+	}
+	defer a.invalidateNetworkState()
 	// The note text itself is not logged: it is free text that could hold anything. A clear
 	// that removed nothing is not an event either.
 	if changed {

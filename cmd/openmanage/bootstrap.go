@@ -388,6 +388,10 @@ func (a *app) storeBootstrap(ctx context.Context, userID string, req bootstrapRe
 			d.ID, req.Username, ciphertext, req.ExpectedFingerprint)
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufDevice, d.ID, userID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, userID, "device.bootstrapped", "device", d.ID, map[string]string{
 			"username": req.Username, "host_key_fingerprint": req.ExpectedFingerprint, "address": req.Address,
 		})

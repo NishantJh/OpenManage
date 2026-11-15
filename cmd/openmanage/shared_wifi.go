@@ -260,6 +260,10 @@ func (a *app) putSharedWifi(w http.ResponseWriter, r *http.Request) {
 			ON CONFLICT (profile_key) DO UPDATE SET ciphertext=EXCLUDED.ciphertext,updated_at=NOW()`, profileKey, sealed)
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufSharedSet, profileKey+":"+in.ScopeKind+":"+in.ScopeRef, user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "shared_settings.wifi_network.set", "shared_settings", profileKey,
 			map[string]any{"ssid": in.SSID, "band": in.Band, "encryption": in.Encryption, "scope_kind": in.ScopeKind, "scope_ref": in.ScopeRef})
 	}
@@ -313,6 +317,11 @@ func (a *app) deleteSharedWifi(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if err = setUserFact(r.Context(), tx, ufSharedSet, in.Key+":"+in.ScopeKind+":"+in.ScopeRef, user.ID, true); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the shared Wi-Fi network")
+		return
+	}
+	defer a.invalidateNetworkState()
 	_ = insertAuditEvent(r.Context(), tx, user.ID, "shared_settings.wifi_network.remove", "shared_settings", in.Key,
 		map[string]any{"scope_kind": in.ScopeKind, "scope_ref": in.ScopeRef})
 	if err = tx.Commit(r.Context()); err != nil {

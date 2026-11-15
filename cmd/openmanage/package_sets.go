@@ -212,6 +212,7 @@ func (a *app) putDevicePackageSet(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	defer a.invalidateNetworkState()
 	if err = tx.Commit(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the package set")
 		return
@@ -302,6 +303,9 @@ func appendPackageSetRevision(ctx context.Context, tx pgx.Tx, deviceID, userID s
 	if _, err = tx.Exec(ctx, `UPDATE device_package_sets SET current_revision_id=$2, updated_at=NOW() WHERE id=$1`, setID, revisionID); err != nil {
 		return err
 	}
+	if err = setUserFact(ctx, tx, ufPackageSet, deviceID, userID, false); err != nil {
+		return err
+	}
 	details := map[string]any{"revision": revision, "based_on_revision": basedOn, "official_packages": in.OfficialPackages, "removed_defaults": in.RemovedDefaults, "sources": sourceAudit}
 	return insertAuditEvent(ctx, tx, userID, action, "device", deviceID, details)
 }
@@ -382,6 +386,7 @@ func (a *app) restoreDevicePackageSetRevision(w http.ResponseWriter, r *http.Req
 		}
 		return
 	}
+	defer a.invalidateNetworkState()
 	if err = tx.Commit(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not restore the package set")
 		return

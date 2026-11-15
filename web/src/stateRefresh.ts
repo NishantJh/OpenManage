@@ -58,3 +58,25 @@ export function freshnessText(
 export function versionMoved(known: number | null, polled: unknown): boolean {
   return typeof polled === "number" && polled !== known;
 }
+
+// One user edit as the store keeps it (docs/device-data.md section 8): who changed it and when.
+export type UserFact = { kind: string; key: string; updated_at: string; updated_by?: string };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "Set by sam, 3 Nov." ("You set this" when the signed-in name is passed and matches). Empty when the store has no edit for it, so the
+// value came from the devices and the page shows no user line.
+export function userFactText(
+  facts: UserFact[] | undefined,
+  kind: string,
+  key: string,
+  me?: string,
+): string {
+  const f = facts?.find((x) => x.kind === kind && x.key === key);
+  if (!f) return "";
+  const d = new Date(f.updated_at);
+  if (!Number.isFinite(d.getTime())) return "";
+  const when = d.getDate() + " " + MONTHS[d.getMonth()];
+  const who = f.updated_by && f.updated_by !== me ? "Set by " + f.updated_by : "You set this";
+  return who + ", " + when + ".";
+}

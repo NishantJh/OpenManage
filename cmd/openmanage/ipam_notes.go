@@ -102,6 +102,10 @@ func (a *app) putIPAMNote(w http.ResponseWriter, r *http.Request) {
 			ip, label, note, user.ID)
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufIPAMNote, ip, user.ID, label == "" && note == "")
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, action, "ipam_address", ip, map[string]any{"ip": ip, "has_label": label != "", "has_note": note != ""})
 	}
 	if err == nil {

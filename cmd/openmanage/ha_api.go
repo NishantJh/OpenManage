@@ -719,6 +719,10 @@ func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE anchor_key IN (SELECT mac_key FROM ha_anchors WHERE area_id=$1)`, area)
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufHomeAssist, "area:"+area, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "home_assistant_api.map_area", "home_assistant", area, map[string]any{"room_id": in.RoomID})
 	}
 	if err == nil {
@@ -760,6 +764,10 @@ func (a *app) putHAAPIAnchor(w http.ResponseWriter, r *http.Request) {
 	if err == nil && *in.Excluded {
 		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE anchor_key=$1`, key)
 	}
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufHomeAssist, "anchor:"+hex.EncodeToString(key), actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "home_assistant_api.anchor", "home_assistant", "", map[string]any{"excluded": *in.Excluded})
 	}

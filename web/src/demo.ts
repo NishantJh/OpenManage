@@ -1284,6 +1284,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         read_source: "refresh",
         devices,
         clients,
+        user_facts: [],
       },
     ];
   if (p === "/api/device-changes")

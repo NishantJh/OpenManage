@@ -201,6 +201,10 @@ func (a *app) putFloorPlanImage(w http.ResponseWriter, r *http.Request) {
 			raw, actor.ID).Scan(&resp.UpdatedAt)
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufFloorPlan, "image", actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "floor_plan.image_upload", "floor_plan", "", map[string]any{"bytes": len(data), "type": ct})
 	}
 	if err == nil {
@@ -235,6 +239,10 @@ func (a *app) deleteFloorPlanImage(w http.ResponseWriter, r *http.Request) {
 			_, err = tx.Exec(r.Context(), `UPDATE floor_plan SET layout=$1, updated_by=$2, updated_at=NOW() WHERE id=TRUE`, raw, actor.ID)
 		}
 	}
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufFloorPlan, "image", actor.ID, true)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "floor_plan.image_delete", "floor_plan", "", nil)
 	}

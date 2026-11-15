@@ -145,6 +145,10 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	err = scanNetworkSwitch(tx.QueryRow(r.Context(), `INSERT INTO network_switches(name,address,port_count,notes)
 		VALUES($1,$2,$3,$4) RETURNING `+networkSwitchColumns, in.Name, in.Address, in.PortCount, in.Notes), &s)
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufSwitch, s.ID, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network.switch.create", "network_switch", s.ID,
 			map[string]string{"name": s.Name})
 	}
@@ -224,6 +228,10 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufSwitch, id, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network.switch.update", "network_switch", id,
 			map[string]string{"name": after.Name})
 	}
@@ -259,6 +267,10 @@ func (a *app) deleteNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "switch not found")
 		return
 	}
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufSwitch, id, actor.ID, true)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network.switch.delete", "network_switch", id,
 			map[string]string{"name": name})
