@@ -2,7 +2,7 @@
 
 Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
 
-Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Open questions](#7-open-questions-for-him)
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules) · [9. Buckets](#9-every-fact-in-a-bucket) · [10. Exact place per fact](#10-exact-place-for-every-fact)
 
 ## 1. The bug and why it is everywhere
 
@@ -74,6 +74,7 @@ Two ways to read it: `latestSnapshotConfig` (`guest_wifi_qr.go:283`) and four pr
 | M7 | Model/release differ between device list and Firmware page | `devices.model/firmware` vs `firmware_inventories` |
 | M8 | Wi-Fi page and Clients tab show "as of" times that differ by minutes | only the Wi-Fi page uses `NetworkStateProvider` (`WifiPage.tsx:20`); Home, Map, Usage, Addresses each fetch on their own; 21 components run private `startPoll` timers |
 | M9 | Change made outside OpenManage never shows as "changed" unless snapshots are on | no change check in the status poll |
+| M11 | Topology and VLAN plan never use stored config: every page load reads every device live (`vlan_discovery.go:726-814`, `vlan_plan.go:1219-1240`) and keeps nothing; the only stored input is the user's wiring (`device_uplinks`, `device_port_labels`). A slow or offline AP drops out of the map instead of showing its last known place. | live-and-drop |
 | M10 | After an apply, pages show the old value for up to 10 s | `/api/network-state` cache not invalidated on writes (`network_state.go:12`, design note N5 never built) |
 
 ## 3. Design
@@ -157,7 +158,7 @@ One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
 | S0 quick fix | Backup also runs `uci export` and stores a snapshot (source backup); Wi-Fi Refresh stores what it reads; `readRoamingLiveAll` stores what it reads. | DB tests: backup of a device with a new SSID → Wi-Fi Networks GET lists it; refresh then plain GET lists it. M1, M2 fixed. |
 | S1 ingest core | `devicestate_ingest.go` `ingest()`, `source` + `read_at` columns, `device_changes` table + plain summaries from `diffUCI`; `captureSnapshot` wraps it; network-state cache invalidated and `state_version` bumped. | Unit tests for summaries (SSID add/remove, channel, password changed with no value shown); all existing snapshot tests pass; grep finds no `INSERT INTO config_snapshots` outside ingest. |
 | S2 facts + observations | `device_facts` (model, release, board, MACs, radios, ports, packages) from status poll + firmware inventory; `device_observations` persisted from client poll. | Restart keeps IPAM addresses; device list and Firmware page show the same model/release; M5, M7 fixed. |
-| S3 outside-change check | Status poll adds `/etc/config` stamp read; changed → export + ingest (source outside_change); attention card "Changed outside OpenManage". | Lab test: `uci set` + commit on the device by hand → within one poll the change is listed and the Wi-Fi page shows it. No extra SSH session (same poll session). M9 fixed. |
+| S3 outside-change check | Status poll adds `/etc/config` stamp read; changed → export + ingest (source outside_change); attention card "Changed outside OpenManage" for every change. On by default. | Lab test: `uci set` + commit on the device by hand → within one poll the change is listed and the Wi-Fi page shows it. No extra SSH session (same poll session). M9 fixed. |
 | S4 live reads feed the store | Every live read in 2.2 (settings editor, topology, VLAN plan/path, Wi-Fi secret, mesh probe, nrsyncd, writes with no read-back) ingests. | Grep test: every `session.run(settingsExportOperation|configExportOperation|wirelessExportOperation|networkExportOperation)` result reaches `ingest` (allow-list: batch preview check, triage). M3, M4, M6 fixed. |
 | S5 one reader | `devicestate.go` accessors with digest-keyed parse cache; move the 15 readers in 2.3 off private queries. | Grep finds `FROM config_snapshots` only in `devicestate*.go` and config history handlers; feature tests unchanged. |
 | S6 refresh API | `POST /api/devices/{id}/refresh`, `POST /api/network-state/refresh`, `GET /api/network-state/version`. Every RefreshButton calls these. | API tests; every `<RefreshButton>` (11 today) uses the shared refresh; api.md updated. |
@@ -167,8 +168,136 @@ One PR each, Sonnet, sequential. Each updates the one-line plan.md entry.
 
 Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
 
-## 7. Open questions for him
+## 7. Decisions (his answers, 2026-11-15)
 
-1. S3 outside-change check: on by default for every device (read-only, a few bytes per poll)? Recommend yes.
-2. Outside changes: attention card for every one, or only for Wi-Fi, network and DHCP changes? Recommend those three; others only in the change list.
-3. Keep full scheduled snapshots as an option once S3 exists? Recommend hide it (S3 covers it).
+1. S3 outside-change check: on by default for every device.
+2. Every outside change gets an attention card (not only Wi-Fi, network, DHCP). One card per device per poll batch, listing all changes.
+3. Scheduled snapshots stay as a setting; they keep running alongside S3.
+
+## 8. User-entered data and merge rules
+
+The store holds two layers for each fact: what the devices report (discovered) and what the user typed (user). Pages show one merged value plus where it came from ("You set this", "Seen on the device", "Best guess").
+
+### 8.1 What the user enters today
+
+| Kind | Tables (page) |
+|---|---|
+| Labels and intent | `devices.name`, `wifi_clients.label/hidden` (Map, Clients), `device_port_labels` (wiring card), `ipam_notes` (Addresses), `network_users` (People), `floor_plan` rooms + placements (Map), `ha_areas`, `ha_anchors` (Home Assistant) |
+| Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
+| Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
+| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
+
+App settings (users, chat, firmware settings, monitoring) are not network facts and stay out of scope.
+
+### 8.2 Merge rules
+
+1. **Labels and intent: user always wins.** Discovery never overwrites them. Discovery only fills gaps (lease name, rDNS, vendor guess), marked "Seen" or "Best guess".
+2. **Claims about the network: user wins, but is checked.** After each ingest, compare the claim with what the devices show (uplink port, role, has radios, serves DHCP). Disagreement sets `conflict` and raises one ask card: "You said Hall AP plugs into switch port 3. The devices now see it on port 5. Which is right?" Answer updates the user layer. Never a silent overwrite (same as connections rule 6).
+3. **Wanted state: the device is the truth about what is running.** OpenManage's own applies come back through ingest. If the device later differs from what the user wanted (outside change, rollback, flash), show it as drift on the existing drift card: "Keep what the device has" (updates the wanted state) or "Put mine back" (normal preview and apply).
+4. **Choices and rules** apply as they are, but each is keyed to a real thing (SSID, MAC, device). When that thing disappears (SSID removed, client unseen 90 days, device deleted), raise a tidy-up card. Never auto-delete user data.
+5. **One writer.** Every user edit goes through `setUserFact(ctx, tx, kind, key, value, user)`: validates, audits, bumps `state_version`, so all pages see it at once. The value is in `/api/network-state`.
+6. **Plain source line** on each field: "You set this, 3 Nov" or "Seen on Hall AP, 2 min ago".
+
+### 8.3 Topology and VLAN plan on the store
+
+- Read `config_snapshots` (network config) and a stored observation (ports, links, neighbours, FDB) from the store instead of SSH on every page load. The observation becomes part of the status poll reading (ingested to `device_observations` with leases and neighbours).
+- The user's wiring and switches are the user layer of `network_links`; the resolver merges them with discovered evidence by rule 2.
+- Refresh on the topology page = "Read the devices now" (section 3.4), then reload from the store. An offline device keeps its last known place, marked "Last seen 14:02".
+- VLAN apply still reads live right before writing (safety), and ingests that read.
+
+### 8.4 Slices (add to section 6)
+
+| Slice | What | Done when |
+|---|---|---|
+| S9 user layer | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
+| S10 claim checks | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
+| S11 tidy-up | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
+| S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
+
+## 9. Every fact in a bucket
+
+His rule (2026-11-15): every piece of data OpenManage learns, from devices, from the user, from probes and broadcast checks, or any other way, goes into a bucket in the store. Nothing is read and dropped. A feature that learns a fact without storing it is a bug.
+
+### 9.1 Buckets
+
+| Bucket | Holds | Owner table(s) | Fed by |
+|---|---|---|---|
+| Config | Full UCI per device | `config_snapshots` | polls (on change), backups, Refresh, previews, applies, rollbacks, restores, flashes |
+| Facts | Model, board, release, MACs, radios, ports, packages | `device_facts` | status poll, firmware inventory, package installs |
+| Status | Online, health, uptime, memory, storage | `devices`, `monitoring_checks`, health detail (new) | status poll, health button |
+| Observations | Leases, neighbours (ARP), bridge FDB, port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
+| Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
+| Clients | Wi-Fi clients, signal, roams, rooms | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
+| Radio environment | Channel scans, neighbour APs, noise | `wifi_channel_state` (+ scan results, new) | auto channel scan, advisor |
+| Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
+| Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
+| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
+| User layer | Everything in section 8.1 | as listed in 8.1 | every page |
+| Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
+
+### 9.2 Rules
+
+1. **Every reader of a device or outside source ends in `ingest`** (or `setUserFact` for user input). Test: a grep-based Go test lists every `session.run(` and outside lookup and fails if its result does not reach `ingest`. Allow-list only for safety re-checks right before a write (which also ingest) and triage text shown once.
+2. **Each fact has one bucket and one owner table.** A second copy is a bug (e.g. `devices.model` vs `firmware_inventories`).
+3. **Every row has `source` and `read_at`**, so a page can say where and when.
+4. **Raw history stays bounded** (evidence 7 days, changes 90 days, time series as today); the current value never expires, it only goes "last seen".
+5. **Derived results** (advisor findings, scores, plans) are not buckets. They are recomputed from buckets, so they can never disagree with them.
+
+### 9.3 Slice
+
+| Slice | What | Done when |
+|---|---|---|
+| S13 coverage guard | Go test from 9.2 rule 1; probes, scans, rDNS, OUI and HA results ingested to their buckets. | Test passes on main with an empty allow-list except the two allowed kinds; restart keeps rDNS names and scan results. |
+
+## 10. Exact place for every fact
+
+His clarification (2026-11-15): a bucket means the exact category and place a fact fits, not a blob. An SSID read from a backup must land as "Wi-Fi network Garden, on Hall AP, 5 GHz radio", the same row the Wi-Fi page reads. Raw UCI text stays only as history for diffs and restore.
+
+### 10.1 How
+
+- Ingest parses each reading once into **typed records**, each with an address: `category / entity / key / field`, e.g. `wifi / network / Garden@hall-ap:radio1 / encryption`.
+- One typed table (or JSONB-typed rows in one `device_records` table, decided in S1) per entity. Pages and features read typed records only. No feature parses UCI or command output itself.
+- Every record keeps `device_id`, `source`, `read_at`, `first_seen`, `last_seen`, and its user-layer overrides (section 8).
+- One parser per source in one place (`devicestate_parse.go`); today's duplicates (`parseUCIExport` callers in 11 files, `wirelessFields`, `parseNetworkConfig`, `radioBand`, `roamingMembers`, `parseVLANObservation`, IPAM `uciSections`) become callers of the typed records.
+
+### 10.2 Category tree
+
+| Category | Entity (key) | Main fields | From |
+|---|---|---|---|
+| device | device (id) | name, role, model, board, release, MACs, uptime, memory, storage, status | facts, status poll, user |
+| device | package (device, name) | version, source | firmware inventory |
+| device | port (device, port) | kind (ethernet, wifi, bridge, conduit), link, speed, label | VLAN observation, user label |
+| wifi | radio (device, radio) | band, channel, width, power, country, disabled | UCI `wireless` |
+| wifi | network (SSID) | security, roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
+| wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
+| wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
+| wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
+| wifi | client on AP (client, device) | signal, connected, room, since | client poll, rooms |
+| network | interface (device, name) | proto, IP/CIDR, gateway, DNS, device/bridge | UCI `network` |
+| network | VLAN (device, id) | ports, tagged/untagged | UCI `network`, VLAN observation |
+| network | link (child) | parent, ports, medium, state, confidence | section 8.3, connections |
+| network | switch (id) | name, ports, uplink | user |
+| network | route (device, prefix) | via | VLAN observation |
+| addresses | subnet (device, interface) | CIDR, pool start/end, lease time | UCI `dhcp` + `network` |
+| addresses | reservation (device, section) | name, MACs, IP | UCI `dhcp` |
+| addresses | lease (device, MAC) | IP, name, expires | lease file |
+| addresses | neighbour (device, IP) | MAC, seen | ARP |
+| addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
+| firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
+| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
+| system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
+| traffic | counters (device/iface/client, hour) | rx, tx | usage poll |
+| probes | probe run (id) | kind, result, evidence | port probe, mesh, path test, rogue DHCP |
+| outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |
+| home | room, placement, anchor | name, shape, position | user, Home Assistant |
+| history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
+
+UCI packages with no category yet (e.g. `uhttpd`, `dropbear`) are stored as raw sections under `other / uci section (device, package, section)` so nothing is dropped; a new category is added when a feature needs it.
+
+### 10.3 Slice
+
+| Slice | What | Done when |
+|---|---|---|
+| S1b typed records | Parser + typed records for wifi, network, addresses, firewall, system; written by ingest; change rows use record addresses. Part of S1. | Fixture tests: one UCI export produces the expected records; an SSID added by hand appears as a `wifi / network on AP` record and as a change "New Wi-Fi network Garden on Hall AP". |
+| S5 (updated) | Readers move to typed records, not to `config_snapshots`. | Grep: `parseUCIExport` called only in `devicestate_parse.go` and config history. |
+
