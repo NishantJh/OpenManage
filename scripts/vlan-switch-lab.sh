@@ -41,13 +41,13 @@ cleanup() {
 }
 trap cleanup EXIT
 # A killed run leaves containers and the fixed cable subnets behind; clear this lab's own names.
-docker ps -aq --filter "name=^omvsw-" | xargs -r docker rm -f >/dev/null
-docker network ls -q --filter "name=^omvsw-" | xargs -r docker network rm >/dev/null
+docker ps -aq --filter "label=com.openmanage.vlan-lab=true" | xargs -r docker rm -f >/dev/null
+docker network ls -q --filter "label=com.openmanage.vlan-lab=true" | xargs -r docker network rm >/dev/null
 
 echo "Starting ${#nodes[@]} OpenWrt containers ($image) ..."
 for c in "${cables[@]}"; do
   read -r name octet _ <<<"$c"
-  docker network create --internal --subnet "10.250.$octet.0/29" "$p-$name" >/dev/null
+  docker network create --label com.openmanage.vlan-lab=true --internal --subnet "10.250.$octet.0/29" "$p-$name" >/dev/null
 done
 for n in "${nodes[@]}"; do
   created=0
@@ -55,7 +55,7 @@ for n in "${nodes[@]}"; do
     read -r name _ end1 end2 <<<"$c"
     [[ "${end1%%:*}" == "$n" || "${end2%%:*}" == "$n" ]] || continue
     if [[ "$created" == 0 ]]; then
-      docker create --name "$p-$n" --privileged --network "$p-$name" "$image" /sbin/init >/dev/null
+      docker create --label com.openmanage.vlan-lab=true --name "$p-$n" --privileged --network "$p-$name" "$image" /sbin/init >/dev/null
       created=1
     else
       docker network connect "$p-$name" "$p-$n"
