@@ -209,6 +209,10 @@ func (a *app) dismissAttention(w http.ResponseWriter, r *http.Request) {
 		SET dismissed_until=EXCLUDED.dismissed_until
 		RETURNING dismissed_until`, user.ID, key, in.Days).Scan(&until)
 	if err == nil {
+		err = setUserFact(ctx, tx, ufDismissal, "attention:"+user.ID+":"+key, user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "attention.dismiss", "attention", key, map[string]any{"days": in.Days})
 	}
 	if err == nil {
@@ -243,6 +247,10 @@ func (a *app) restoreAttention(w http.ResponseWriter, r *http.Request) {
 	if err == nil && tag.RowsAffected() > 0 {
 		err = insertAuditEvent(ctx, tx, user.ID, "attention.restore", "attention", key, map[string]string{})
 	}
+	if err == nil {
+		err = setUserFact(ctx, tx, ufDismissal, "attention:"+user.ID+":"+key, user.ID, true)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = tx.Commit(ctx)
 	}

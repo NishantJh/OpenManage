@@ -312,6 +312,10 @@ func (a *app) practiceDismiss(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufDismissal, "best_practice:"+req.DeviceID+":"+req.Code, user.ID, restore)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, action, "device", req.DeviceID, map[string]string{"code": req.Code})
 	}
 	if err == nil {

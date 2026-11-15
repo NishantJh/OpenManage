@@ -1,5 +1,6 @@
 import { useState } from "react";
 import StateFreshness from "./StateFreshness";
+import UserFactLine from "./UserFactLine";
 import { Users } from "lucide-react";
 import type { Device, WifiClient } from "../types";
 import { useNetworkState } from "../networkState";
@@ -58,6 +59,7 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
               <div>
                 <b>{c.label || c.name || "Unnamed device"}</b>
                 <small className="muted mono">{c.mac_hint}</small>
+                {c.label && <UserFactLine kind="client" id={c.id} />}
               </div>
             ),
           },

@@ -43,6 +43,11 @@ func (a *app) setWifiAbsent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
+	if err = setUserFact(ctx, tx, ufDeviceClaim, id, user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the setting")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(ctx, tx, user.ID, "device.wifi_absent", "device", id, map[string]any{"absent": in.Absent}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the setting")
 		return
@@ -92,6 +97,11 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
+	if err = setUserFact(r.Context(), tx, ufDeviceClaim, id, user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update device")
+		return
+	}
+	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.update_role", "device", d.ID,
 		map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost}); err == nil {
 		err = tx.Commit(r.Context())

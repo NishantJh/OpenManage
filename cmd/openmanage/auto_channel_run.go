@@ -634,6 +634,10 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 		last_run_at=CASE WHEN $6 THEN NOW() ELSE last_run_at END, updated_at=NOW()
 		WHERE id=TRUE RETURNING `+acSettingsColumns, in.Enabled, in.AllowDFS, in.QuietEnabled, in.QuietStart, in.QuietEnd, turningOn, user.ID), &updated)
 	if err == nil {
+		err = setUserFact(ctx, tx, ufAutoChannel, "settings", user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "wifi.auto_channel.settings", "wifi", "auto-channel",
 			map[string]any{"enabled": in.Enabled, "allow_dfs": in.AllowDFS, "quiet_enabled": in.QuietEnabled, "quiet_start": in.QuietStart,
 				"quiet_end": in.QuietEnd, "acknowledged_drop": turningOn})

@@ -70,16 +70,29 @@ func (a *app) setWifiRoamingExcluded(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := currentUser(r)
-	var err error
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the choice")
+		return
+	}
+	defer tx.Rollback(ctx)
 	if in.Excluded {
-		_, err = a.db.Exec(r.Context(), `INSERT INTO wifi_roaming_excluded (ssid, created_by) VALUES ($1, $2)
+		_, err = tx.Exec(ctx, `INSERT INTO wifi_roaming_excluded (ssid, created_by) VALUES ($1, $2)
 			ON CONFLICT (ssid) DO NOTHING`, in.SSID, user.ID)
 	} else {
-		_, err = a.db.Exec(r.Context(), `DELETE FROM wifi_roaming_excluded WHERE ssid = $1`, in.SSID)
+		_, err = tx.Exec(ctx, `DELETE FROM wifi_roaming_excluded WHERE ssid = $1`, in.SSID)
+	}
+	if err == nil {
+		err = setUserFact(ctx, tx, ufRoamingSkip, in.SSID, user.ID, !in.Excluded)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the choice")
 		return
 	}
+	a.invalidateNetworkState()
 	a.wifiRoamingExcluded(w, r)
 }

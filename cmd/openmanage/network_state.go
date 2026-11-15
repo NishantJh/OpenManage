@@ -31,6 +31,8 @@ type networkState struct {
 	ReadSource string           `json:"read_source"`
 	Devices    []device         `json:"devices"`
 	Clients    []wifiClientView `json:"clients"`
+	// UserFacts is the newest user edits (who and when), so pages can print "You set this, 3 Nov".
+	UserFacts []userFactView `json:"user_facts"`
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
@@ -70,6 +72,9 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 		return networkState{}, err
 	}
 	st.ReadAt, st.ReadSource = readAt, source
+	if st.UserFacts, err = a.loadUserFacts(ctx); err != nil {
+		return networkState{}, err
+	}
 	return st, nil
 }
 

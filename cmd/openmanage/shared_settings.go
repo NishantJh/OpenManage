@@ -299,6 +299,10 @@ func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
 		ON CONFLICT (key,scope_kind,scope_ref) DO UPDATE SET value=EXCLUDED.value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
 		in.Key, scopeDevice, strings.ToLower(in.DeviceID), value, user.ID)
 	if err == nil {
+		err = setUserFact(ctx, tx, ufSharedSet, in.Key+":"+scopeDevice+":"+strings.ToLower(in.DeviceID), user.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "shared_settings.adopt", "shared_setting", in.Key,
 			map[string]any{"key": in.Key, "device_id": in.DeviceID})
 	}
@@ -962,6 +966,10 @@ func (a *app) changeSharedSetting(w http.ResponseWriter, r *http.Request, set bo
 			return
 		}
 	}
+	if err == nil {
+		err = setUserFact(ctx, tx, ufSharedSet, s.Key+":"+s.ScopeKind+":"+s.ScopeRef, user.ID, !set)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, action, "shared_setting", s.Key,
 			map[string]any{"key": s.Key, "scope_kind": s.ScopeKind, "scope_ref": s.ScopeRef})

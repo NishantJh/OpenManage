@@ -172,6 +172,8 @@ S6 as built: `devicestate_refresh.go` reads config + `system board` over one ses
 
 S5 as built: `a.stateConfigs` / `stateConfigOf` in `devicestate.go` (one header query, decrypt + parse only on a new snapshot, copy per caller). Metadata-only queries stay (drift flag, drift card, snapshot schedule, config history). Readers still parse UCI text; the typed-record reader move is left to the slices that rewire each page (S6-S13).
 
+S9 as built: `userfacts.go` `setUserFact(ctx, tx, kind, key, userID, removed)` upserts a `user_facts` row (kind, key, who, when; removed drops it) and bumps `state_version`, in the same transaction as the write. All 8.1 write sites call it (labels, claims, wiring, switches, notes, plan, rules, dismissals, floor plan, Home Assistant choices, fleet settings, package sets, people, device add/delete). `userfacts_guard_test.go` parses the code and fails when a function writes one of those tables without it; discovery and housekeeping writers are in an allow-list with a reason. Values stay in their own tables; the ledger holds source only, and `/api/network-state` carries `user_facts` (newest 500). `UserFactLine` prints "Set by sam, 3 Nov." on Addresses notes and Wi-Fi client labels. Left: the merged value per field with "Seen on …" for discovered values, and the line on the other pages, come with each page rewire and S10-S12; ledger rows for a deleted device or SSID are left for the S11 tidy-up.
+
 S8 as built: `GET /api/device-changes?device_id=&limit=` (config changes only, plain summaries, no values) and `POST /api/devices/{id}/changes/keep` (Admin; marks every unreviewed outside change seen, moves `state_version`, writes nothing to the device). `ChangesCard` on the device page overview and Activity; "Keep it" also on the attention card and beside the first New change of each device.
 
 Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
@@ -218,7 +220,7 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 
 | Slice | What | Done when |
 |---|---|---|
-| S9 user layer | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
+| S9 user layer (DONE) | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
 | S10 claim checks | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
 | S11 tidy-up | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
 | S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |

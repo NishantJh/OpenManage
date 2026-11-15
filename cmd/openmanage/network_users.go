@@ -95,6 +95,10 @@ func (a *app) createNetworkUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufPerson, u.ID, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network_user.create", "network_user", u.ID,
 			map[string]string{"username": u.Username})
 	}
@@ -147,6 +151,10 @@ func (a *app) updateNetworkUser(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"username": after.Username, "disabled_before": before.Disabled, "disabled": after.Disabled})
 	}
 	if err == nil {
+		err = setUserFact(r.Context(), tx, ufPerson, id, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {
@@ -198,6 +206,10 @@ func (a *app) resetNetworkUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "network user not found")
 		return
 	}
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufPerson, id, actor.ID, false)
+	}
+	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network_user.password_reset", "network_user", id,
 			map[string]string{"username": username})
