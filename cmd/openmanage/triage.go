@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"sort"
 	"sync"
@@ -209,24 +207,16 @@ func (a *app) listTriageRunbooks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := triageCatalog{Runbooks: triageRunbooks, Devices: []triageDeviceView{}}
-	rows, err := a.db.Query(r.Context(), `SELECT id::text,name,role,status FROM devices ORDER BY role DESC, name`)
+	devs, err := queryAll(r.Context(), a.db, func(rows pgx.Rows) (triageDeviceView, error) {
+		var d triageDeviceView
+		err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Status)
+		return d, err
+	}, `SELECT id::text,name,role,status FROM devices ORDER BY role DESC, name`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not list devices")
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var d triageDeviceView
-		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Status); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not list devices")
-			return
-		}
-		out.Devices = append(out.Devices, d)
-	}
-	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not list devices")
-		return
-	}
+	out.Devices = devs
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -243,7 +233,7 @@ func (a *app) startTriageRun(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DeviceID string `json:"device_id"`
 	}
-	if decodeTriageBody(w, r, &in) != nil {
+	if decodeJSONBody(w, r, triageBodyMax, &in, allowEmpty) != nil {
 		writeError(w, http.StatusBadRequest, "invalid check request")
 		return
 	}
@@ -261,7 +251,7 @@ func (a *app) startTriageRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "a check is already running for that device")
 		return
 	}
-	user := r.Context().Value(userContextKey).(authUser)
+	user := currentUser(r)
 	view, err := newTriageRun(rb, deviceID, deviceName, time.Now())
 	if err != nil {
 		unlock()
@@ -271,24 +261,6 @@ func (a *app) startTriageRun(w http.ResponseWriter, r *http.Request) {
 	a.triageRuns.put(view)
 	go a.runTriage(view.ID, rb, deviceID, user.ID, unlock)
 	writeJSON(w, http.StatusAccepted, view)
-}
-
-// decodeTriageBody accepts an empty body as "no fields", so a runbook that needs no target
-// can be started with a plain POST.
-func decodeTriageBody(w http.ResponseWriter, r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, triageBodyMax)
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		return err
-	}
-	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return errors.New("trailing data")
-	}
-	return nil
 }
 
 func (a *app) resolveTriageTarget(ctx context.Context, rb triageRunbook, requested string) (string, string, int, string) {

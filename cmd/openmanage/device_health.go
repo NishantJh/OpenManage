@@ -38,8 +38,7 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 func (b *boundedBuffer) String() string { return b.buf.String() }
 
 func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
-	if !validUUID(r.PathValue("id")) {
-		writeError(w, http.StatusBadRequest, "invalid device ID")
+	if _, ok := pathDeviceID(w, r); !ok {
 		return
 	}
 	if !requireOperationRoles(w, r, healthOperations) {
@@ -136,7 +135,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 			deviceStatus, r.PathValue("id"), inv.Model, inv.Firmware)
 	}
 	if err == nil {
-		err = insertAuditEvent(saveCtx, tx, r.Context().Value(userContextKey).(authUser).ID, "device.health_check", "device", r.PathValue("id"), map[string]any{
+		err = insertAuditEvent(saveCtx, tx, currentUser(r).ID, "device.health_check", "device", r.PathValue("id"), map[string]any{
 			"device_name": target.Name, "outcome": outcome, "commands_run": len(results), "commands_failed": failures,
 			"inventory_reported": inv.Model != "" || inv.Firmware != "",
 		})

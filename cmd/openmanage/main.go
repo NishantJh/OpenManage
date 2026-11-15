@@ -1250,11 +1250,20 @@ var errTrailingJSON = errors.New("request must contain a single JSON object")
 
 // decodeJSONBody reads exactly one JSON object of at most limit bytes into dst,
 // rejecting unknown fields and trailing data.
-func decodeJSONBody(w http.ResponseWriter, r *http.Request, limit int64, dst any) error {
+// bodyOption changes how decodeJSONBody treats the body.
+type bodyOption int
+
+// allowEmpty accepts an empty body as "no fields", so a plain POST works.
+const allowEmpty bodyOption = 1
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, limit int64, dst any, opts ...bodyOption) error {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) && len(opts) > 0 && opts[0] == allowEmpty {
+			return nil
+		}
 		return err
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
