@@ -631,48 +631,31 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 // applies it with the rollback armed, reads it back over a fresh session and confirms. The
 // caller has already checked staleness and validity and still holds the open session.
 func applyStagedReservation(deps reservationDeps, session *deviceSession, plan reservationPlan) (string, string) {
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var rpc struct {
-		ID string `json:"ubus_rpc_session"`
+	status, detail := runStagedApply(stagedApplySpec{
+		Session:      session,
+		Grants:       [][]string{{"dhcp", "read"}, {"dhcp", "write"}},
+		GrantFailMsg: "could not grant access to the DHCP settings; nothing was applied",
+		Open:         deps.open,
+		Stage: func(rpcID string) string {
+			op, params := reservationStage(rpcID, plan)
+			if plan.Op == reservationOpPool {
+				op, params = poolStage(rpcID, *plan.Pool)
+			}
+			if res := session.runWrite(op, params); res.Status != "ok" {
+				return op.Label + " failed; nothing was applied"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			if !readBackMatches(verify, plan) {
+				return "the new " + planNoun(plan) + " did not read back"
+			}
+			return ""
+		},
+	})
+	if status != "applied" {
+		return status, detail
 	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpc) != nil || rpc.ID == "" {
-		return "failed", "could not open an rpcd session on the device"
-	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
-	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpc.ID, "scope": "uci",
-		"objects": [][]string{{"dhcp", "read"}, {"dhcp", "write"}}}); res.Status != "ok" {
-		return "failed", "could not grant access to the DHCP settings; nothing was applied"
-	}
-	op, params := reservationStage(rpc.ID, plan)
-	if plan.Op == reservationOpPool {
-		op, params = poolStage(rpc.ID, *plan.Pool)
-	}
-	if res = session.runWrite(op, params); res.Status != "ok" {
-		return "failed", op.Label + " failed; nothing was applied"
-	}
-	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
-	}
-	rollback := func(reason string) (string, string) {
-		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpc.ID}); res.Status != "ok" {
-			return "rolled_back", reason + "; the device's rollback timer will restore the previous configuration within " + strconv.Itoa(changeRollbackSeconds) + " seconds"
-		}
-		return "rolled_back", reason + "; the previous configuration was restored"
-	}
-	verify, err := deps.open()
-	if err != nil {
-		return rollback("OpenManage could not reconnect after applying")
-	}
-	if !readBackMatches(verify, plan) {
-		verify.Close()
-		return rollback("the new " + planNoun(plan) + " did not read back")
-	}
-	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID})
-	verify.Close()
-	if res.Status != "ok" {
-		return rollback("the device did not accept the confirmation")
-	}
-	detail := "applied, verified over a new connection, and confirmed"
 	if msg := deps.snapshot(true); msg != "" {
 		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
 	}

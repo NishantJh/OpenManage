@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -435,106 +434,72 @@ func (a *app) runWifiSecretChange(changeID int64, userID string) {
 		return
 	}
 	defer session.Close()
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var sess struct {
-		ID string `json:"ubus_rpc_session"`
-	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &sess) != nil || sess.ID == "" {
-		a.finishWifiSecret(ctx, changeID, "failed", "could not open an rpcd session on the device")
-		return
-	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": sess.ID})
 	values := map[string]string{}
 	for _, option := range options {
 		values[option] = string(newPass)
 	}
-	for _, step := range []struct {
-		op    operation
-		input any
-	}{
-		{opSessionGrant, map[string]any{"ubus_rpc_session": sess.ID, "scope": "uci", "objects": [][]string{{"wireless", "read"}, {"wireless", "write"}}}},
-		{opUCISet, map[string]any{"ubus_rpc_session": sess.ID, "config": "wireless", "section": section, "values": values}},
-	} {
-		if res := session.runWrite(step.op, step.input); res.Status != "ok" {
-			a.finishWifiSecret(ctx, changeID, "failed", step.op.Label+" failed; nothing was applied")
-			return
-		}
-	}
-	// A fresh connection still sees the old running configuration: staged changes live in
-	// the rpcd session. Recheck there before applying, so a LuCI write in the meantime is
-	// not overwritten.
-	preapply, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		a.finishWifiSecret(ctx, changeID, "failed", "could not recheck the network before applying; nothing was applied")
-		return
-	}
-	preCfg, err := exportDeviceConfig(preapply)
-	preapply.Close()
-	if err != nil {
-		a.finishWifiSecret(ctx, changeID, "failed", "could not recheck the network before applying; nothing was applied")
-		return
-	}
-	preSSID, preOptions, preValues, preReason := wifiSecretOptions(preCfg, section)
-	changed := preReason != "" || preSSID != ssid || strings.Join(preOptions, ",") != strings.Join(options, ",")
-	if !changed {
-		for _, option := range options {
-			if subtle.ConstantTimeCompare([]byte(preValues[option]), oldPass) != 1 {
-				changed = true
+	outcome, detail := runStagedApply(stagedApplySpec{
+		Target: target, Session: session,
+		Grants: [][]string{{"wireless", "read"}, {"wireless", "write"}},
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "wireless", "section": section, "values": values}); res.Status != "ok" {
+				return opUCISet.Label + " failed; nothing was applied"
 			}
-		}
-	}
-	if changed {
-		a.finishWifiSecret(ctx, changeID, "failed", "the network changed while preparing; nothing was applied")
+			return ""
+		},
+		// A fresh connection still sees the old running configuration: staged changes live
+		// in the rpcd session. Recheck there before applying, so a LuCI write in the
+		// meantime is not overwritten.
+		BeforeApply: func() string {
+			const recheckFailed = "could not recheck the network before applying; nothing was applied"
+			preapply, err := openDeviceSession(ctx, target, changeStepTimeout)
+			if err != nil {
+				return recheckFailed
+			}
+			preCfg, err := exportDeviceConfig(preapply)
+			preapply.Close()
+			if err != nil {
+				return recheckFailed
+			}
+			preSSID, preOptions, preValues, preReason := wifiSecretOptions(preCfg, section)
+			changed := preReason != "" || preSSID != ssid || strings.Join(preOptions, ",") != strings.Join(options, ",")
+			if !changed {
+				for _, option := range options {
+					if subtle.ConstantTimeCompare([]byte(preValues[option]), oldPass) != 1 {
+						changed = true
+					}
+				}
+			}
+			if changed {
+				return "the network changed while preparing; nothing was applied"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			res := verify.run(settingsExportOperation)
+			if res.Status != "ok" {
+				return "the device did not return a configuration export"
+			}
+			gotCfg, err := parseUCIExport(res.Output)
+			if err != nil {
+				return "the device did not return a configuration export"
+			}
+			gotSSID, gotOptions, gotValues, reason := wifiSecretOptions(gotCfg, section)
+			if reason != "" || gotSSID != ssid || strings.Join(gotOptions, ",") != strings.Join(options, ",") {
+				return "the network did not read back as expected"
+			}
+			for _, option := range options {
+				if subtle.ConstantTimeCompare([]byte(gotValues[option]), newPass) != 1 {
+					return "the new passphrase did not read back"
+				}
+			}
+			return ""
+		},
+	})
+	if outcome != "applied" {
+		a.finishWifiSecret(ctx, changeID, outcome, detail)
 		return
 	}
-	if res := session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": sess.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		a.finishWifiSecret(ctx, changeID, "failed", "the device refused to apply; nothing was applied")
-		return
-	}
-	rollback := func(reason string) {
-		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": sess.ID}); res.Status != "ok" {
-			a.finishWifiSecret(ctx, changeID, "rolled_back", reason+"; the device's rollback timer will restore the previous configuration")
-		} else {
-			a.finishWifiSecret(ctx, changeID, "rolled_back", reason+"; the previous configuration was restored")
-		}
-	}
-	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		rollback("OpenManage could not reconnect after applying")
-		return
-	}
-	gotCfg, vstatus, vmsg := func() (uciConfig, int, string) {
-		defer verify.Close()
-		res := verify.run(settingsExportOperation)
-		if res.Status != "ok" {
-			return nil, http.StatusBadGateway, "the device did not return a configuration export"
-		}
-		cfg, err := parseUCIExport(res.Output)
-		if err != nil {
-			return nil, http.StatusBadGateway, "the device did not return a configuration export"
-		}
-		return cfg, 0, ""
-	}()
-	if vstatus != 0 {
-		rollback(vmsg)
-		return
-	}
-	gotSSID, gotOptions, gotValues, reason := wifiSecretOptions(gotCfg, section)
-	if reason != "" || gotSSID != ssid || strings.Join(gotOptions, ",") != strings.Join(options, ",") {
-		rollback("the network did not read back as expected")
-		return
-	}
-	for _, option := range options {
-		if subtle.ConstantTimeCompare([]byte(gotValues[option]), newPass) != 1 {
-			rollback("the new passphrase did not read back")
-			return
-		}
-	}
-	if res := session.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": sess.ID}); res.Status != "ok" {
-		rollback("the device did not accept the confirmation")
-		return
-	}
-	detail := "applied, verified over a new connection, and confirmed"
 	if _, fail := a.captureSnapshot(ctx, deviceID, userID, true); fail != nil {
 		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
 	}

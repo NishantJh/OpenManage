@@ -248,7 +248,7 @@ func (a *app) failSharedRun(runID int64, userID, detail string) {
 		map[string]any{"run_id": runID, "phase": "finished", "status": "failed"}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "shared settings")
 }
 
 // previewSharedSettings serves POST /api/shared-settings/preview. It returns 202 with a run in
@@ -562,7 +562,7 @@ func (a *app) finishSharedRun(runID int64, userID string, run sharedRun, status,
 		map[string]any{"run_id": runID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "shared settings")
 }
 
 // undoSharedSettings serves POST /api/shared-settings/runs/{run}/undo. It returns 202 with an

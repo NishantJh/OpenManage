@@ -859,11 +859,8 @@ func (a *app) vlanPathManagementLostOnce(ctx context.Context, plan vlanPathPlan)
 	return "", ""
 }
 
-type vlanPathHandle struct {
-	session *deviceSession
-	rpcID   string
-	target  deviceTarget
-}
+// vlanPathHandle is the staged configuration left armed on one device of a path test.
+type vlanPathHandle = stagedApplyHandle
 
 func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vlanID int, userID string) (*vlanPathHandle, string) {
 	target, err := a.loadDeviceTarget(ctx, d.DeviceID)
@@ -881,79 +878,64 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 	if _, fail := a.captureSnapshot(ctx, d.DeviceID, userID, false); fail != nil {
 		return closeWith("could not take a baseline snapshot on " + d.Name)
 	}
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": d.RollbackSeconds + changeRollbackSeconds})
-	var rpc struct {
-		ID string `json:"ubus_rpc_session"`
-	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpc) != nil || rpc.ID == "" {
-		return closeWith("could not open an rpcd session on " + d.Name)
-	}
-	handle := &vlanPathHandle{session: session, rpcID: rpc.ID, target: target}
-	fail := func(msg string) (*vlanPathHandle, string) {
-		session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
-		session.Close()
-		return nil, msg
-	}
-	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpc.ID, "scope": "uci",
-		"objects": [][]string{{"network", "read"}, {"network", "write"}, {"firewall", "read"}, {"firewall", "write"}}}); res.Status != "ok" {
-		return fail("could not grant network access on " + d.Name)
-	}
 	type stagedSection struct {
 		config string
 		typ    string
 		name   string
 		values map[string]any
 	}
-	var staged []stagedSection
-	if d.VLAN1Ports != "" {
-		// Fresh bridge: VLAN 1 untagged/PVID on every port goes in first, in the same apply,
-		// so management stays untagged when filtering turns on. The rollback removes it.
-		staged = append(staged, stagedSection{"network", "bridge-vlan", vlanPathVLAN1Section,
-			map[string]any{"device": d.Bridge, "vlan": "1", "ports": uciTokens(d.VLAN1Ports)}})
-	}
-	if d.TogglesFiltering {
-		for _, sec := range d.MoveIfaces {
-			if res = session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpc.ID, "config": "network",
-				"section": sec, "values": map[string]any{"device": d.Bridge + ".1"}}); res.Status != "ok" {
-				return fail("could not stage the temporary configuration on " + d.Name)
+	handle, outcome, msg, _ := beginStagedApply(&stagedApplySpec{
+		Target: target, Session: session,
+		Rollback:       d.RollbackSeconds,
+		SessionTimeout: d.RollbackSeconds + changeRollbackSeconds,
+		Grants:         [][]string{{"network", "read"}, {"network", "write"}, {"firewall", "read"}, {"firewall", "write"}},
+		GrantFailMsg:   "could not grant network access on " + d.Name,
+		ApplyFailMsg:   "the device did not confirm the temporary configuration; its rollback timer will restore the old configuration if it was applied",
+		OpenFailMsg:    "could not open an rpcd session on " + d.Name,
+		Stage: func(rpcID string) string {
+			const stageFailed = "could not stage the temporary configuration on "
+			var staged []stagedSection
+			if d.VLAN1Ports != "" {
+				// Fresh bridge: VLAN 1 untagged/PVID on every port goes in first, in the same apply,
+				// so management stays untagged when filtering turns on. The rollback removes it.
+				staged = append(staged, stagedSection{"network", "bridge-vlan", vlanPathVLAN1Section,
+					map[string]any{"device": d.Bridge, "vlan": "1", "ports": uciTokens(d.VLAN1Ports)}})
 			}
-		}
-	}
-	for _, section := range append(staged, []stagedSection{
-		{"network", "bridge-vlan", d.Section, map[string]any{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
-		{"network", "interface", vlanPathIface, map[string]any{"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
-			"ipaddr": d.IP, "netmask": vlanPathNetmask}},
-		{"firewall", "zone", "omvtest_zone", map[string]any{"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT",
-			"forward": "REJECT", "network": vlanPathIface}},
-	}...) {
-		if res = session.runWrite(opUCIAdd, map[string]any{"ubus_rpc_session": rpc.ID, "config": section.config,
-			"type": section.typ, "name": section.name, "values": section.values}); res.Status != "ok" {
-			return fail("could not stage the temporary configuration on " + d.Name)
-		}
-	}
-	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": d.RollbackSeconds}); res.Status != "ok" {
-		return fail("the device did not confirm the temporary configuration; its rollback timer will restore the old configuration if it was applied")
+			if d.TogglesFiltering {
+				for _, sec := range d.MoveIfaces {
+					if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "network",
+						"section": sec, "values": map[string]any{"device": d.Bridge + ".1"}}); res.Status != "ok" {
+						return stageFailed + d.Name
+					}
+				}
+			}
+			for _, section := range append(staged, []stagedSection{
+				{"network", "bridge-vlan", d.Section, map[string]any{"device": d.Bridge, "vlan": strconv.Itoa(vlanID), "ports": d.Port + ":t"}},
+				{"network", "interface", vlanPathIface, map[string]any{"proto": "static", "device": d.Bridge + "." + strconv.Itoa(vlanID),
+					"ipaddr": d.IP, "netmask": vlanPathNetmask}},
+				{"firewall", "zone", "omvtest_zone", map[string]any{"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT",
+					"forward": "REJECT", "network": vlanPathIface}},
+			}...) {
+				if res := session.runWrite(opUCIAdd, map[string]any{"ubus_rpc_session": rpcID, "config": section.config,
+					"type": section.typ, "name": section.name, "values": section.values}); res.Status != "ok" {
+					return stageFailed + d.Name
+				}
+			}
+			return ""
+		},
+	})
+	if outcome != "ok" {
+		return closeWith(msg)
 	}
 	return handle, ""
 }
 
+// rollbackVLANPathDevice undoes the temporary configuration and closes the connection.
 func rollbackVLANPathDevice(h *vlanPathHandle) bool {
 	if h == nil {
 		return true
 	}
-	res := h.session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": h.rpcID})
-	ok := res.Status == "ok"
-	if !ok {
-		// The apply may have restarted the network and dropped this SSH connection. The
-		// rpcd session still exists on the device, so roll it back over a fresh one.
-		ctx, cancel := context.WithTimeout(context.Background(), changeStepTimeout)
-		if session, err := openDeviceSession(ctx, h.target, changeStepTimeout); err == nil {
-			res = session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": h.rpcID})
-			ok = res.Status == "ok"
-			session.Close()
-		}
-		cancel()
-	}
+	ok := h.rollBack()
 	h.session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": h.rpcID})
 	h.session.Close()
 	return ok

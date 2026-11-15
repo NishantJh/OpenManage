@@ -640,7 +640,7 @@ func (a *app) finishRoamingRun(runID int64, userID string, run roamingRun, statu
 		map[string]any{"run_id": runID, "ssid": run.SSID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "roaming profile")
 }
 
 // undoRoamingProfile serves POST /api/wifi/roaming-profile/{run}/undo. It returns 202 with an
