@@ -988,3 +988,34 @@ func (a *app) listWifiClientEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// forget drops everything remembered about a deleted device.
+func (t *pollTracker) forget(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.last, id)
+	delete(t.status, id)
+}
+
+// forget drops a deleted device's lease table.
+func (c *leaseCache) forget(deviceID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.names, deviceID)
+	delete(c.at, deviceID)
+}
+
+// forget drops a deleted device's interface labels.
+func (c *ifaceLabels) forget(deviceID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.byDevice, deviceID)
+}
+
+// forget drops a deleted device's neighbor data.
+func (c *nrsyncdNeighbors) forget(deviceID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.byDevice, deviceID)
+	delete(c.at, deviceID)
+}

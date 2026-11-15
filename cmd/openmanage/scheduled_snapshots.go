@@ -88,3 +88,10 @@ func (a *app) runScheduledSnapshot(parent context.Context, deviceID string) {
 	}
 	a.snapshotRetry.succeed(deviceID)
 }
+
+// forget drops a deleted device's failure record.
+func (t *retryTracker) forget(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.failed, id)
+}
