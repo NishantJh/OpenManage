@@ -16,7 +16,7 @@ func TestTruncateKeepsCharactersWhole(t *testing.T) {
 	}
 }
 
-func TestValidSSID(t *testing.T) {
+func TestOneSSIDValidator(t *testing.T) {
 	for _, ok := range []string{"Home", "Café", strings.Repeat("a", 32)} {
 		if !validSSID(ok) {
 			t.Errorf("%q should be valid", ok)
