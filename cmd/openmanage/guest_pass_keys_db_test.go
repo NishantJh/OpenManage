@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -166,5 +167,80 @@ config wifi-iface 'guest2g'
 	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "")
 	if rec := call(a.listGuestPassKeys, http.MethodGet, base, "", "id", router); rec.Code != http.StatusNotFound {
 		t.Fatalf("flag off: %d", rec.Code)
+	}
+}
+
+// One device that cannot be reached must not stop keys on other devices from expiring.
+func TestGuestPassExpiryOfflineDeviceDoesNotStarveOthers(t *testing.T) {
+	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "1")
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	offline, online := ids["AP1"], ids["AP2"]
+	key, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	export := "package network\n\nconfig interface 'guest'\n\toption proto 'static'\n\toption ipaddr '192.168.2.1'\n\toption netmask '255.255.255.0'\n\npackage wireless\n\nconfig wifi-iface 'guest2g'\n\toption device 'radio0'\n\toption mode 'ap'\n\toption ssid 'Guests'\n\toption encryption 'psk2'\n\toption key 'guestpass123'\n\toption network 'guest'\n\toption ieee80211w '0'\n\toption wpa_psk_file '/etc/hostapd/om-guest.psk'\n"
+	ct, err := sealSecret(key, []byte(export), configSnapshotAAD(online))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO config_snapshots(device_id,digest,size_bytes,option_count,ciphertext) VALUES($1,'d',$2,1,$3)`, online, len(export), ct); err != nil {
+		t.Fatal(err)
+	}
+	f := newFakePSK("/etc/hostapd/om-guest.psk", "")
+	open := startFakeSSH(t, fakeGuestIface(f, `{"radio0":{"interfaces":[{"section":"guest2g","ifname":"phy0-guest"}]}}`))
+	a.guestPassDeps = func(ctx context.Context, deviceID string) (pskDeps, string) {
+		if deviceID == offline {
+			return pskDeps{}, "could not connect to the device"
+		}
+		return pskDeps{open: open}, ""
+	}
+
+	// 50 due keys on the offline device (more than one pass window).
+	for i := 0; i < 50; i++ {
+		id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+		ct, err := sealGuestPassKey(id, fmt.Sprintf("offlinekey%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,path,iface,key_ciphertext,expires_at)
+			VALUES($1,$2,'guest2g','guest','/etc/hostapd/om-guest.psk','phy0-guest',$3,NOW()-INTERVAL '1 hour')`, id, offline, ct); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One key created through the API on the reachable device, then made due.
+	req := asRole(userRequest(http.MethodPost, "/api/devices/"+online+"/guest-pass-keys", `{"section":"guest2g","lifetime":"2h"}`, "admin"), "admin")
+	req.SetPathValue("id", online)
+	rec := httptest.NewRecorder()
+	a.createGuestPassKey(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE guest_pass_keys SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	a.expireGuestPassKeys(ctx)
+
+	var removed *time.Time
+	if err := a.db.QueryRow(ctx, `SELECT removed_at FROM guest_pass_keys WHERE id=$1`, created.ID).Scan(&removed); err != nil || removed == nil {
+		t.Fatalf("key on the reachable device was not expired: removed_at=%v err=%v", removed, err)
+	}
+	var left int
+	if err := a.db.QueryRow(ctx, `SELECT COUNT(*) FROM guest_pass_keys WHERE device_id=$1 AND removed_at IS NULL`, offline).Scan(&left); err != nil || left != 50 {
+		t.Fatalf("offline device keys left = %d, err = %v", left, err)
+	}
+
+	// The stuck keys show in the attention feed.
+	items, err := a.attentionGuestKeyItems(ctx, time.Now())
+	if err != nil || len(items) != 1 || items[0].Devices[0].ID != offline {
+		t.Fatalf("attention items = %+v, err = %v", items, err)
 	}
 }

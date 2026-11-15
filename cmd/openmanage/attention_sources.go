@@ -26,6 +26,8 @@ const (
 	attentionBackupGrace      = 24 * time.Hour
 	attentionIPAMConflictCap  = 12
 	attentionFirmwareTimeout  = 3 * time.Second
+	// A guest key still on a device this long after expiry is stuck (expiry runs every minute).
+	attentionGuestKeyGrace = 15 * time.Minute
 )
 
 // attentionKeyPart makes a value safe for one URL path segment in an item key.
@@ -466,6 +468,38 @@ func (a *app) attentionBackupItems(ctx context.Context, now time.Time) ([]attent
 			Action:      attentionAction{Kind: "navigate", Path: "/devices/" + id + "/backups", Label: "Open backups"},
 			Since:       *last,
 			Dismissible: true,
+		})
+	}
+	return out, rows.Err()
+}
+
+// attentionGuestKeyItems lists guest keys still on a device well past their expiry. That
+// happens when the device was offline for a long time or a stored key cannot be decrypted.
+func (a *app) attentionGuestKeyItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, COUNT(*), MIN(k.expires_at)
+		FROM guest_pass_keys k JOIN devices d ON d.id=k.device_id
+		WHERE k.removed_at IS NULL AND k.expires_at < $1
+		GROUP BY d.id, d.name ORDER BY d.name, d.id`, now.Add(-attentionGuestKeyGrace))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		var n int
+		var oldest time.Time
+		if err := rows.Scan(&id, &name, &n, &oldest); err != nil {
+			return nil, err
+		}
+		out = append(out, attentionItem{
+			Key: "guest_keys_expired:" + id, Severity: "warning", Source: "guest_wifi",
+			Title:    "Expired guest keys are still on " + name,
+			Detail:   "OpenManage could not remove " + fmt.Sprintf("%d guest key%s", n, attentionPlural(n)) + " after the expiry time. The device may be offline, or a stored key cannot be read.",
+			Devices:  []attentionDevice{{ID: id, Name: name}},
+			Evidence: attentionEvidence{From: attentionTime(oldest), To: attentionTime(now), Figures: []attentionFigure{{Label: "Keys past expiry", Value: float64(n)}}},
+			Action:   attentionAction{Kind: "navigate", Path: "/devices/" + id, Label: "Open device"},
+			Since:    oldest, Dismissible: false,
 		})
 	}
 	return out, rows.Err()
