@@ -130,9 +130,8 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(saveCtx)
 	if err == nil {
-		_, err = tx.Exec(saveCtx, `UPDATE devices SET status=$1,last_seen_at=NOW(),updated_at=NOW(),
-			model=COALESCE(NULLIF($3,''),model), firmware=COALESCE(NULLIF($4,''),firmware) WHERE id=$2`,
-			deviceStatus, r.PathValue("id"), inv.Model, inv.Firmware)
+		_, err = tx.Exec(saveCtx, `UPDATE devices SET status=$1,last_seen_at=NOW(),updated_at=NOW() WHERE id=$2`,
+			deviceStatus, r.PathValue("id"))
 	}
 	if err == nil {
 		err = insertAuditEvent(saveCtx, tx, currentUser(r).ID, "device.health_check", "device", r.PathValue("id"), map[string]any{
@@ -148,6 +147,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.ingestFactsAs(saveCtx, ingestSourceManual, r.PathValue("id"), inv)
 	a.alertDeviceStatus(ctx, r.PathValue("id"), target.Name, prevStatus, deviceStatus)
 	writeJSON(w, http.StatusOK, healthCheckResponse{
 		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results, Detail: detail,

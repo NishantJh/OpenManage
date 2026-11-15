@@ -497,6 +497,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	leases, neigh := parsePreamble(leaseSection(result.Output))
 	obs := buildObservation(parseSideTables(leaseSection(result.Output)), dhcpHost, time.Now())
 	a.ipamObs.set(deviceID, obs)
+	a.ingestObservationsAs(ctx, ingestSourcePoll, deviceID, obs) // persisted: a restart keeps the addresses
 	a.recordMACsSeen(ctx, obs)
 	if dhcpHost {
 		a.wakeAutoRule(deviceID)  // phase I3b: a no-op unless an administrator turned the rule on

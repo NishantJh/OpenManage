@@ -148,33 +148,77 @@ func (a *app) invalidateNetworkState() {
 	a.netState.mu.Unlock()
 }
 
-// writeDeviceRecords makes the stored records match the newest read: upsert what is present,
-// delete what is gone. first_seen survives; the raw history stays in config_snapshots.
+// writeDeviceRecords makes the stored config records match the newest read: upsert what is
+// present, delete config records that are gone. first_seen survives; the raw history stays in
+// config_snapshots. Facts and observations are other domains and are left alone.
 func writeDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID, source string, recs []deviceRecord) error {
-	cats, ents, keys := make([]string, 0, len(recs)), make([]string, 0, len(recs)), make([]string, 0, len(recs))
-	for _, r := range recs {
-		fieldsJSON, err := json.Marshal(r.Fields)
+	if err := upsertDeviceRecords(ctx, tx, deviceID, source, recs, false); err != nil {
+		return err
+	}
+	return deleteMissingRecords(ctx, tx, deviceID, recs, isConfigRecord)
+}
+
+// upsertDeviceRecords writes records in one statement. merge keeps fields an earlier source
+// stored and only overwrites the ones named now (facts come from several sources).
+func upsertDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID, source string, recs []deviceRecord, merge bool) error {
+	if len(recs) == 0 {
+		return nil
+	}
+	cats, ents, keys, fields := make([]string, len(recs)), make([]string, len(recs)), make([]string, len(recs)), make([]string, len(recs))
+	for i, r := range recs {
+		b, err := json.Marshal(r.Fields)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
-			VALUES($1,$2,$3,$4,$5::jsonb,$6,NOW())
-			ON CONFLICT (device_id,category,entity,key) DO UPDATE
-			SET fields=EXCLUDED.fields, source=EXCLUDED.source, read_at=NOW(), last_seen=NOW()`,
-			deviceID, r.Category, r.Entity, r.Key, string(fieldsJSON), source); err != nil {
+		cats[i], ents[i], keys[i], fields[i] = r.Category, r.Entity, r.Key, string(b)
+	}
+	set := "fields=EXCLUDED.fields"
+	if merge {
+		set = "fields=device_records.fields || EXCLUDED.fields"
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
+		SELECT $1,t.c,t.e,t.k,t.f::jsonb,$6,NOW() FROM unnest($2::text[],$3::text[],$4::text[],$5::text[]) AS t(c,e,k,f)
+		ON CONFLICT (device_id,category,entity,key) DO UPDATE
+		SET `+set+`, source=EXCLUDED.source, read_at=NOW(), last_seen=NOW()`,
+		deviceID, cats, ents, keys, fields, source)
+	return err
+}
+
+// deleteMissingRecords removes stored records the caller owns (owns says which) that the newest
+// read no longer has.
+func deleteMissingRecords(ctx context.Context, tx pgx.Tx, deviceID string, recs []deviceRecord, owns func(category, entity string) bool) error {
+	keep := map[string]bool{}
+	for _, r := range recs {
+		keep[r.id()] = true
+	}
+	rows, err := tx.Query(ctx, `SELECT category,entity,key FROM device_records WHERE device_id=$1`, deviceID)
+	if err != nil {
+		return err
+	}
+	var dc, de, dk []string
+	for rows.Next() {
+		var r deviceRecord
+		if err := rows.Scan(&r.Category, &r.Entity, &r.Key); err != nil {
+			rows.Close()
 			return err
 		}
-		cats, ents, keys = append(cats, r.Category), append(ents, r.Entity), append(keys, r.Key)
+		if owns(r.Category, r.Entity) && !keep[r.id()] {
+			dc, de, dk = append(dc, r.Category), append(de, r.Entity), append(dk, r.Key)
+		}
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM device_records WHERE device_id=$1 AND (category,entity,key) NOT IN (
-		SELECT * FROM unnest($2::text[],$3::text[],$4::text[]))`, deviceID, cats, ents, keys)
+	rows.Close()
+	if err := rows.Err(); err != nil || len(dc) == 0 {
+		return err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM device_records WHERE device_id=$1 AND (category,entity,key) IN (
+		SELECT * FROM unnest($2::text[],$3::text[],$4::text[]))`, deviceID, dc, de, dk)
 	return err
 }
 
 func writeDeviceChanges(ctx context.Context, tx pgx.Tx, deviceID string, snapshotID int64, source string, ownChange bool, changes []deviceChange) error {
 	for _, c := range changes {
 		if _, err := tx.Exec(ctx, `INSERT INTO device_changes(device_id,snapshot_id,category,entity,key,field,kind,summary,old_value,new_value,source,own_change)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+			VALUES($1,NULLIF($2::bigint,0),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 			deviceID, snapshotID, c.Category, c.Entity, c.Key, c.Field, c.Kind, c.Summary, c.Old, c.New, source, ownChange); err != nil {
 			return err
 		}
@@ -260,6 +304,12 @@ func fieldChange(dev string, o, n deviceRecord, field string) deviceChange {
 	case n.Category == "wifi" && n.Entity == "radio" && field == "channel":
 		c.Summary = fmt.Sprintf("Channel %s → %s on %s %s radio", showVal(ov), showVal(nv), dev, bandName(n.Fields["band"]))
 		c.Old, c.New = ov, nv
+	case n.Category == "device" && n.Entity == "device" && field == "release":
+		c.Summary = fmt.Sprintf("Release %s → %s on %s", showVal(ov), showVal(nv), dev)
+		c.Old, c.New = ov, nv
+	case n.Category == "device" && n.Entity == "package" && field == "version":
+		c.Summary = fmt.Sprintf("Package %s %s → %s on %s", n.Key, showVal(ov), showVal(nv), dev)
+		c.Old, c.New = ov, nv
 	default:
 		c.Summary = fmt.Sprintf("%s: %s %s → %s on %s", capFirst(recordLabel(n)), field, showVal(ov), showVal(nv), dev)
 		c.Old, c.New = clipValue(ov), clipValue(nv)
@@ -324,6 +374,10 @@ func recordLabel(r deviceRecord) string {
 		return "port forward " + r.Key
 	case "system/settings":
 		return "system settings"
+	case "device/device":
+		return "device details"
+	case "device/package":
+		return "package " + r.Key
 	}
 	return "setting " + r.Key
 }

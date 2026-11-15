@@ -12,6 +12,10 @@ import (
 type deviceInventory struct {
 	Model    string
 	Firmware string
+	// Board, Version and Distribution feed the stored device facts (device-data S2).
+	Board        string
+	Version      string
+	Distribution string
 }
 
 // parseSystemBoard reads `ubus call system board` output. Real hardware reports model
@@ -29,7 +33,8 @@ func parseSystemBoard(output string) deviceInventory {
 	if json.Unmarshal([]byte(output), &board) != nil {
 		return deviceInventory{}
 	}
-	inv := deviceInventory{Model: cleanInventoryField(board.Model)}
+	inv := deviceInventory{Model: cleanInventoryField(board.Model), Board: cleanInventoryField(board.BoardName),
+		Version: cleanInventoryField(board.Release.Version), Distribution: cleanInventoryField(board.Release.Distribution)}
 	if inv.Model == "" {
 		inv.Model = cleanInventoryField(board.BoardName)
 	}

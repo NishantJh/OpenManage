@@ -591,6 +591,7 @@ func main() {
 	} else {
 		close(radiusDone)
 	}
+	a.loadObservationsAtStartup(ctx)
 	monitorDone := make(chan struct{})
 	go func() {
 		defer close(monitorDone)

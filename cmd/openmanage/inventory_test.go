@@ -13,17 +13,17 @@ func TestParseSystemBoard(t *testing.T) {
 		{
 			name:   "hardware",
 			output: `{"model":"GL.iNet GL-MT6000","board_name":"glinet,gl-mt6000","release":{"distribution":"OpenWrt","version":"24.10.4","description":"OpenWrt 24.10.4 r28959-29397011cc"}}`,
-			want:   deviceInventory{Model: "GL.iNet GL-MT6000", Firmware: "OpenWrt 24.10.4 r28959-29397011cc"},
+			want:   deviceInventory{Model: "GL.iNet GL-MT6000", Firmware: "OpenWrt 24.10.4 r28959-29397011cc", Board: "glinet,gl-mt6000", Version: "24.10.4", Distribution: "OpenWrt"},
 		},
 		{
 			name:   "board name only",
 			output: `{"board_name":"qemu-standard-pc","release":{"distribution":"OpenWrt","version":"23.05.5"}}`,
-			want:   deviceInventory{Model: "qemu-standard-pc", Firmware: "OpenWrt 23.05.5"},
+			want:   deviceInventory{Model: "qemu-standard-pc", Firmware: "OpenWrt 23.05.5", Board: "qemu-standard-pc", Version: "23.05.5", Distribution: "OpenWrt"},
 		},
 		{
 			name:   "container reports no model",
 			output: `{"kernel":"6.6","release":{"distribution":"OpenWrt","version":"24.10.4","description":"OpenWrt 24.10.4 r28959-29397011cc"}}`,
-			want:   deviceInventory{Firmware: "OpenWrt 24.10.4 r28959-29397011cc"},
+			want:   deviceInventory{Firmware: "OpenWrt 24.10.4 r28959-29397011cc", Version: "24.10.4", Distribution: "OpenWrt"},
 		},
 		{name: "not JSON", output: "ubus: command not found"},
 		{name: "empty", output: ""},
