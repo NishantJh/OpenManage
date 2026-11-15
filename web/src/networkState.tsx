@@ -3,24 +3,29 @@ import { startPoll } from "./useApi";
 import type { ReactNode } from "react";
 import { apiFetch } from "./api";
 import type { NetworkState } from "./types";
-import { STATE_REFRESHED_EVENT } from "./stateRefresh";
+import { STATE_REFRESHED_EVENT, versionMoved } from "./stateRefresh";
 
 type NetworkStateValue = {
   state: NetworkState | null;
   loading: boolean;
   error: string;
   refresh: () => Promise<void>;
+  // Moves when stored device state changed. 0 until the first read.
+  version: number;
 };
 
 const NetworkStateContext = createContext<NetworkStateValue | null>(null);
 
-// One snapshot for every page under the provider. The server composes it from the canonical
-// tables and caches it briefly, so pages read the same facts instead of fetching their own.
+// One snapshot for the whole signed-in app. The server composes it from the canonical tables
+// (docs/device-data.md). Every 30 seconds the provider asks only for the small state version and
+// reads the whole snapshot again when that number moved, a window gains focus, or a Refresh
+// button read the devices.
 export function NetworkStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<NetworkState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
+  const known = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -28,7 +33,9 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
     try {
       const r = await apiFetch("/api/network-state");
       if (!r.ok) throw Error("request failed");
-      setState((await r.json()) as NetworkState);
+      const next = (await r.json()) as NetworkState;
+      known.current = next.state_version;
+      setState(next);
       setError("");
     } catch {
       // Keep the last good snapshot on screen; the page decides how to show the error.
@@ -39,21 +46,35 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const checkVersion = useCallback(async () => {
+    try {
+      const r = await apiFetch("/api/network-state/version");
+      if (!r.ok) return;
+      const body = (await r.json()) as { state_version?: unknown };
+      if (versionMoved(known.current, body.state_version)) await refresh();
+    } catch {
+      /* the next tick tries again */
+    }
+  }, [refresh]);
+
   useEffect(() => {
     void refresh();
-    const stopPoll = startPoll(() => void refresh(), 30000);
-    const onFocus = () => void refresh();
+    const stopPoll = startPoll(() => void checkVersion(), 30000);
+    const onFocus = () => void checkVersion();
+    const onRead = () => void refresh();
     window.addEventListener("focus", onFocus);
-    window.addEventListener(STATE_REFRESHED_EVENT, onFocus);
+    window.addEventListener(STATE_REFRESHED_EVENT, onRead);
     return () => {
       stopPoll();
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener(STATE_REFRESHED_EVENT, onFocus);
+      window.removeEventListener(STATE_REFRESHED_EVENT, onRead);
     };
-  }, [refresh]);
+  }, [refresh, checkVersion]);
 
   return (
-    <NetworkStateContext.Provider value={{ state, loading, error, refresh }}>
+    <NetworkStateContext.Provider
+      value={{ state, loading, error, refresh, version: state?.state_version ?? 0 }}
+    >
       {children}
     </NetworkStateContext.Provider>
   );

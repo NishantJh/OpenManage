@@ -1,4 +1,5 @@
 import { useState } from "react";
+import StateFreshness from "./StateFreshness";
 import {
   ChevronRight,
   CircleCheck,
@@ -125,6 +126,7 @@ export default function DeviceTable({
           </div>
         }
       >
+        <StateFreshness />
         <div className="ui-device-filters">
           <Chips
             items={[

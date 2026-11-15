@@ -21,6 +21,8 @@ import PasswordModal from "./PasswordModal";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import { Button, Modal, useAutoClear } from "./ui";
 import { useUIPrefs } from "../useUIPrefs";
+import { NetworkStateProvider } from "../networkState";
+import ReloadOnStateChange from "./ReloadOnStateChange";
 
 // Owns the app-wide state (devices, audit, checks, notice and the device dialogs) and hands it to
 // AppShell (chrome) and PageRouter (the current page).
@@ -89,190 +91,198 @@ export default function Dashboard({
   const { radiusShown, setRadiusShown, showAdd, setShowAdd } = addDevice;
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
-    <AppShell
-      username={username}
-      role={role}
-      devices={devices}
-      needsYou={needsYou}
-      simple={uiPrefs.simple}
-      onLogout={onLogout}
-      onChangePassword={() => setChangingPassword(true)}
-      overlays={
-        <>
-          {healthDevice && (
-            <HealthModal
-              healthDevice={healthDevice}
-              healthResult={healthResult}
-              healthBusy={healthBusy}
-              onClose={() => {
-                health.setHealthDevice(null);
-                health.setHealthResult(null);
-              }}
-              onRunAgain={() => void runHealthCheck(healthDevice)}
-            />
-          )}
-          {enrollingDevice && (
-            <EnrollModal
-              enrollingDevice={enrollingDevice}
-              enrollForm={enrollment.enrollForm}
-              setEnrollForm={enrollment.setEnrollForm}
-              enrollError={enrollment.enrollError}
-              enrollSaving={enrollment.enrollSaving}
-              enroll={enrollment.enroll}
-              closeEnrollment={enrollment.closeEnrollment}
-            />
-          )}
-          {configDevice && (
-            <ConfigModal
-              device={configDevice}
-              onClose={() => setConfigDevice(null)}
-              onChanged={() => {
-                void load(true);
-                void loadAudit();
-              }}
-            />
-          )}
-          {backupAsk && (
-            <Modal
-              title="Delete backups too?"
-              subtitle={backupAsk.d.name}
-              onClose={() => setBackupAsk(null)}
-            >
-              <p>{backupAsk.msg}.</p>
-              <div className="tools">
-                <Button variant="danger" onClick={() => void remove(backupAsk.d, true)}>
-                  Delete device and backups
-                </Button>
-                <Button variant="ghost" onClick={() => setBackupAsk(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </Modal>
-          )}
-          <AdminPasswordPrompt />
-          {changingPassword && (
-            <PasswordModal
-              target={null}
-              onClose={() => setChangingPassword(false)}
-              onDone={(text) => {
-                setChangingPassword(false);
-                setNotice(text);
-                if (role === "admin") void loadAudit();
-              }}
-            />
-          )}
-          {showWizard && (
-            <AddApWizard
-              existing={wizardDevice}
-              onClose={() => setShowWizard(false)}
-              onAdvanced={() => {
-                setShowWizard(false);
-                if (wizardDevice) openEnrollment(wizardDevice);
-                else setShowAdd(true);
-              }}
-              onAdded={(d) => {
-                setShowWizard(false);
-                setDevices((prev) =>
-                  prev.some((x) => x.id === d.id)
-                    ? prev.map((x) => (x.id === d.id ? d : x))
-                    : [d, ...prev],
-                );
-                void loadAudit();
-                void runHealthCheck(d);
-                setNotice(
-                  (wizardDevice ? "Set up " : "Added ") +
-                    d.name +
-                    ". Key installed and connection verified.",
-                );
-              }}
-            />
-          )}
-          {radiusShown && (
-            <div className="overlay">
-              <div className="modal" style={wideModal}>
-                <div className="modal-head">
-                  <div>
-                    <div className="eyebrow">WI-FI</div>
-                    <h2>RADIUS secret for {radiusShown.device.name}</h2>
-                    <p>Set up RADIUS on the device with the steps below.</p>
-                  </div>
-                </div>
-                <RadiusSetupSteps
-                  deviceName={radiusShown.device.name}
-                  deviceAddress={radiusShown.device.address}
-                  secret={radiusShown.secret}
-                />
-                <div className="modal-actions">
-                  <button type="button" className="primary" onClick={() => setRadiusShown(null)}>
-                    I have saved it
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-          {showAdd && (
-            <AddDeviceModal
-              form={addDevice.form}
-              setForm={addDevice.setForm}
-              saving={addDevice.saving}
-              add={addDevice.add}
-              onClose={() => setShowAdd(false)}
-            />
-          )}
-        </>
-      }
-    >
-      <PageRouter
+    <NetworkStateProvider>
+      <ReloadOnStateChange
+        onChange={() => {
+          void load(true);
+          void attention.reload();
+        }}
+      />
+      <AppShell
         username={username}
         role={role}
-        simple={uiPrefs.simple}
-        onSimpleChange={(next) => void uiPrefs.setSimple(next)}
-        simpleBusy={uiPrefs.busy}
-        simpleError={uiPrefs.error}
         devices={devices}
-        filtered={filtered}
-        loading={loading}
-        error={error}
-        query={query}
-        onQuery={setQuery}
-        notice={notice}
-        onDismissNotice={() => setNotice("")}
-        onRetryLoad={() => void load()}
-        onRefreshDevices={() => {
-          setNotice("");
-          return load();
-        }}
-        onAdd={() => openWizard(null)}
-        onEnroll={(d) => {
-          if (d.has_key) {
-            openEnrollment(d);
-            return;
-          }
-          setNotice("");
-          openWizard(d);
-        }}
-        onHealthCheck={(d) => void runHealthCheck(d)}
-        onRemove={(d) => void remove(d)}
-        attention={attention}
-        onReviewChanges={reviewChanges}
-        onSetWifiAbsent={(d, a) => void setWifiAbsent(d, a)}
-        healthBusy={healthBusy}
-        savedSettings={savedSettings}
-        onSettingsSaved={(s) => {
-          setSavedSettings(s);
-          setMonitoring(Boolean(s.enabled));
-          void loadMonitoring();
-          void loadAudit();
-        }}
-        monitoring={monitoring}
-        monitorError={monitorError}
-        monitorHistory={monitorHistory}
-        onReloadMonitoring={() => void loadMonitoring()}
-        audit={audit}
-        auditLoading={auditLoading}
-        auditError={auditError}
-        onChanged={() => void loadAudit()}
-      />
-    </AppShell>
+        needsYou={needsYou}
+        simple={uiPrefs.simple}
+        onLogout={onLogout}
+        onChangePassword={() => setChangingPassword(true)}
+        overlays={
+          <>
+            {healthDevice && (
+              <HealthModal
+                healthDevice={healthDevice}
+                healthResult={healthResult}
+                healthBusy={healthBusy}
+                onClose={() => {
+                  health.setHealthDevice(null);
+                  health.setHealthResult(null);
+                }}
+                onRunAgain={() => void runHealthCheck(healthDevice)}
+              />
+            )}
+            {enrollingDevice && (
+              <EnrollModal
+                enrollingDevice={enrollingDevice}
+                enrollForm={enrollment.enrollForm}
+                setEnrollForm={enrollment.setEnrollForm}
+                enrollError={enrollment.enrollError}
+                enrollSaving={enrollment.enrollSaving}
+                enroll={enrollment.enroll}
+                closeEnrollment={enrollment.closeEnrollment}
+              />
+            )}
+            {configDevice && (
+              <ConfigModal
+                device={configDevice}
+                onClose={() => setConfigDevice(null)}
+                onChanged={() => {
+                  void load(true);
+                  void loadAudit();
+                }}
+              />
+            )}
+            {backupAsk && (
+              <Modal
+                title="Delete backups too?"
+                subtitle={backupAsk.d.name}
+                onClose={() => setBackupAsk(null)}
+              >
+                <p>{backupAsk.msg}.</p>
+                <div className="tools">
+                  <Button variant="danger" onClick={() => void remove(backupAsk.d, true)}>
+                    Delete device and backups
+                  </Button>
+                  <Button variant="ghost" onClick={() => setBackupAsk(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </Modal>
+            )}
+            <AdminPasswordPrompt />
+            {changingPassword && (
+              <PasswordModal
+                target={null}
+                onClose={() => setChangingPassword(false)}
+                onDone={(text) => {
+                  setChangingPassword(false);
+                  setNotice(text);
+                  if (role === "admin") void loadAudit();
+                }}
+              />
+            )}
+            {showWizard && (
+              <AddApWizard
+                existing={wizardDevice}
+                onClose={() => setShowWizard(false)}
+                onAdvanced={() => {
+                  setShowWizard(false);
+                  if (wizardDevice) openEnrollment(wizardDevice);
+                  else setShowAdd(true);
+                }}
+                onAdded={(d) => {
+                  setShowWizard(false);
+                  setDevices((prev) =>
+                    prev.some((x) => x.id === d.id)
+                      ? prev.map((x) => (x.id === d.id ? d : x))
+                      : [d, ...prev],
+                  );
+                  void loadAudit();
+                  void runHealthCheck(d);
+                  setNotice(
+                    (wizardDevice ? "Set up " : "Added ") +
+                      d.name +
+                      ". Key installed and connection verified.",
+                  );
+                }}
+              />
+            )}
+            {radiusShown && (
+              <div className="overlay">
+                <div className="modal" style={wideModal}>
+                  <div className="modal-head">
+                    <div>
+                      <div className="eyebrow">WI-FI</div>
+                      <h2>RADIUS secret for {radiusShown.device.name}</h2>
+                      <p>Set up RADIUS on the device with the steps below.</p>
+                    </div>
+                  </div>
+                  <RadiusSetupSteps
+                    deviceName={radiusShown.device.name}
+                    deviceAddress={radiusShown.device.address}
+                    secret={radiusShown.secret}
+                  />
+                  <div className="modal-actions">
+                    <button type="button" className="primary" onClick={() => setRadiusShown(null)}>
+                      I have saved it
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {showAdd && (
+              <AddDeviceModal
+                form={addDevice.form}
+                setForm={addDevice.setForm}
+                saving={addDevice.saving}
+                add={addDevice.add}
+                onClose={() => setShowAdd(false)}
+              />
+            )}
+          </>
+        }
+      >
+        <PageRouter
+          username={username}
+          role={role}
+          simple={uiPrefs.simple}
+          onSimpleChange={(next) => void uiPrefs.setSimple(next)}
+          simpleBusy={uiPrefs.busy}
+          simpleError={uiPrefs.error}
+          devices={devices}
+          filtered={filtered}
+          loading={loading}
+          error={error}
+          query={query}
+          onQuery={setQuery}
+          notice={notice}
+          onDismissNotice={() => setNotice("")}
+          onRetryLoad={() => void load()}
+          onRefreshDevices={() => {
+            setNotice("");
+            return load();
+          }}
+          onAdd={() => openWizard(null)}
+          onEnroll={(d) => {
+            if (d.has_key) {
+              openEnrollment(d);
+              return;
+            }
+            setNotice("");
+            openWizard(d);
+          }}
+          onHealthCheck={(d) => void runHealthCheck(d)}
+          onRemove={(d) => void remove(d)}
+          attention={attention}
+          onReviewChanges={reviewChanges}
+          onSetWifiAbsent={(d, a) => void setWifiAbsent(d, a)}
+          healthBusy={healthBusy}
+          savedSettings={savedSettings}
+          onSettingsSaved={(s) => {
+            setSavedSettings(s);
+            setMonitoring(Boolean(s.enabled));
+            void loadMonitoring();
+            void loadAudit();
+          }}
+          monitoring={monitoring}
+          monitorError={monitorError}
+          monitorHistory={monitorHistory}
+          onReloadMonitoring={() => void loadMonitoring()}
+          audit={audit}
+          auditLoading={auditLoading}
+          auditError={auditError}
+          onChanged={() => void loadAudit()}
+        />
+      </AppShell>
+    </NetworkStateProvider>
   );
 }

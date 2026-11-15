@@ -1,4 +1,5 @@
 import { Wifi } from "lucide-react";
+import StateFreshness from "./StateFreshness";
 import type { RoamingReport } from "../types";
 import { Callout, Card, DataTable, RefreshButton, StatusPill } from "./ui";
 
@@ -45,6 +46,7 @@ export default function WifiNetworks({
       ) : (
         <>
           {error && <Callout tone="error">{error}</Callout>}
+          <StateFreshness />
           <DataTable
             rows={rows}
             rowKey={(n) => n.ssid}
