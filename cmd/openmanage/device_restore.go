@@ -382,7 +382,7 @@ func (a *app) runRestore(rec deviceRestore, b deviceBackup, digest string, archi
 		// A snapshot taken right after is the new baseline, not drift.
 		snapCtx, snapCancel := context.WithTimeout(context.Background(), healthCheckTimeout+3*time.Second)
 		defer snapCancel()
-		_, _ = a.captureSnapshot(snapCtx, rec.DeviceID, userID, true)
+		_, _ = a.captureSnapshotAs(snapCtx, ingestSourceRestore, rec.DeviceID, userID, true)
 	}
 }
 

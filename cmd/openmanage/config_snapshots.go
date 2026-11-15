@@ -129,6 +129,12 @@ func (a *app) captureConfigSnapshot(w http.ResponseWriter, r *http.Request) {
 // audited, so a quiet fleet does not fill the audit log. ownChange marks a capture
 // taken right after OpenManage applied a change, which is not drift.
 func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownChange bool) (captureResult, *captureFailure) {
+	return a.captureSnapshotAs(ctx, defaultIngestSource(userID, ownChange), deviceID, userID, ownChange)
+}
+
+// captureSnapshotAs is captureSnapshot with the source named, for callers that know it
+// (restore, flash).
+func (a *app) captureSnapshotAs(ctx context.Context, source, deviceID, userID string, ownChange bool) (captureResult, *captureFailure) {
 	var out captureResult
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
@@ -144,83 +150,7 @@ func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownC
 	if result.Status != "ok" {
 		return out, &captureFailure{http.StatusBadGateway, "configuration export failed: " + result.Error, "export_failed"}
 	}
-	return a.ingestConfigExport(ctx, deviceID, userID, ownChange, result.Output)
-}
-
-// ingestConfigExport is the one place a `uci export` text becomes a stored snapshot (design:
-// docs/device-data.md, slice S0). Every path that reads a device's full configuration (manual and
-// scheduled snapshot, backup, Wi-Fi refresh, roaming reads) ends here, so every page that reads the
-// latest snapshot sees what was learned. ownChange marks a read taken right after OpenManage applied
-// a change, which is not drift.
-func (a *app) ingestConfigExport(ctx context.Context, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
-	var out captureResult
-	cfg, err := parseUCIExport(output)
-	if err != nil {
-		return out, &captureFailure{http.StatusBadGateway, "the device did not return a UCI configuration export", "not_uci"}
-	}
-	key, err := encryptionKey()
-	if err != nil {
-		return out, &captureFailure{status: http.StatusServiceUnavailable, msg: "SSH operations are disabled: server encryption key is not configured"}
-	}
-	digest := configDigest(key, output)
-	storeFailed := &captureFailure{status: http.StatusInternalServerError, msg: "could not store the configuration snapshot"}
-
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return out, storeFailed
-	}
-	defer tx.Rollback(ctx)
-	var prevID int64
-	var prevDigest string
-	var prevCiphertext []byte
-	err = tx.QueryRow(ctx, `SELECT id, digest, ciphertext FROM config_snapshots WHERE device_id=$1
-		ORDER BY captured_at DESC, id DESC LIMIT 1 FOR UPDATE`, deviceID).Scan(&prevID, &prevDigest, &prevCiphertext)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		out.First = true
-	case err != nil:
-		return out, &captureFailure{status: http.StatusInternalServerError, msg: "could not load the previous snapshot"}
-	}
-
-	if !out.First && prevDigest == digest {
-		err = scanConfigSnapshot(tx.QueryRow(ctx, `UPDATE config_snapshots SET last_verified_at=NOW() WHERE id=$1
-			RETURNING `+configSnapshotColumns, prevID), &out.Snapshot)
-	} else {
-		if !out.First {
-			out.Changed = true
-			if prevText, derr := openSecret(key, prevCiphertext, configSnapshotAAD(deviceID)); derr == nil {
-				if prevCfg, perr := parseUCIExport(string(prevText)); perr == nil {
-					out.ChangeCount = len(diffUCI(prevCfg, cfg))
-				}
-			}
-		}
-		var ciphertext []byte
-		ciphertext, err = sealSecret(key, []byte(output), configSnapshotAAD(deviceID))
-		if err == nil {
-			err = scanConfigSnapshot(tx.QueryRow(ctx, `INSERT INTO config_snapshots(device_id,captured_by,digest,size_bytes,option_count,ciphertext,drift)
-				VALUES($1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7)
-				RETURNING `+configSnapshotColumns,
-				deviceID, userID, digest, len(output), len(cfg), ciphertext, out.Changed && !ownChange), &out.Snapshot)
-		}
-		if err == nil {
-			_, err = tx.Exec(ctx, `DELETE FROM config_snapshots WHERE device_id=$1 AND id NOT IN (
-				SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT $2)`,
-				deviceID, configSnapshotsPerDevice)
-		}
-	}
-	if err == nil && (userID != "" || out.First || out.Changed) {
-		err = insertAuditEvent(ctx, tx, userID, "device.config_snapshot", "device", deviceID, map[string]any{
-			"snapshot_id": out.Snapshot.ID, "first": out.First, "changed": out.Changed, "change_count": out.ChangeCount,
-			"size_bytes": out.Snapshot.SizeBytes, "scheduled": userID == "",
-		})
-	}
-	if err == nil {
-		err = tx.Commit(ctx)
-	}
-	if err != nil {
-		return out, storeFailed
-	}
-	return out, nil
+	return a.ingestConfigExportAs(ctx, source, deviceID, userID, ownChange, result.Output)
 }
 
 // configDeltaFromSnapshot reports how many options differ between a stored baseline and the
