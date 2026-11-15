@@ -33,6 +33,14 @@ const (
 	autoItemListSize = 100
 )
 
+func autoObservationsComplete(observations []ipamObsInput) bool {
+	return !observationsTruncated(observations)
+}
+
+func autoPollComplete(preamble string) bool {
+	return !sideTablesTruncated(preamble)
+}
+
 // autoRule is the per-router setting. No row means off.
 type autoRule struct {
 	DeviceID            string
@@ -217,8 +225,8 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	if !fresh {
 		return // no recent poll or snapshot: unknown, so do nothing
 	}
-	if len(rt.Obs.Leases) >= ipamObsMax {
-		return // the cached lease list hit its cap and may be incomplete: unknown, do nothing
+	if !autoObservationsComplete(in.Observations) {
+		return // a cached lease or neighbour list hit its cap and may be incomplete: unknown, do nothing
 	}
 	keep := map[int64]bool{}
 	acted := false
@@ -360,7 +368,7 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 		a.autoRetryLater(ctx, claimed)
 		return false
 	}
-	if leaseTablesTruncated(leaseSection(poll.Output)) {
+	if !autoPollComplete(leaseSection(poll.Output)) {
 		a.autoWait(ctx, rule, claimed, autoWaitLeasesIncomplete)
 		return false
 	}
