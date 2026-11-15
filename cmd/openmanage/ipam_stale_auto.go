@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -96,19 +97,11 @@ func findStaleCandidates(rt ipamRouterInput, obs []ipamObsInput, key []byte, see
 			continue
 		}
 		macs := append([]string(nil), r.MACs...)
-		sortStrings(macs)
+		sort.Strings(macs)
 		r.MACs = macs // sorted, so the live comparison later is order-insensitive
 		out = append(out, staleCandidate{Res: r, Digest: keyedDigest(key, staleLabel, r.IP+"|"+strings.Join(macs, ","))})
 	}
 	return out
-}
-
-func sortStrings(s []string) {
-	for i := 1; i < len(s); i++ {
-		for j := i; j > 0 && s[j] < s[j-1]; j-- {
-			s[j], s[j-1] = s[j-1], s[j]
-		}
-	}
 }
 
 // observationsTruncated reports whether any cached poll hit a table cap. A device beyond the

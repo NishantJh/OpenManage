@@ -582,17 +582,3 @@ func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attenti
 	}
 	return out, nil
 }
-
-func attentionPlural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
-}
-
-func attentionPluralVerb(n int) string {
-	if n == 1 {
-		return "s"
-	}
-	return ""
-}
