@@ -1,8 +1,8 @@
 # UI
 
-Design principles, v2 design system and handover.
+Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. Mocks and shared assets for the v2 design are in `docs/ui-v2/` (HTML, `mock.css`, `shell.js`, `icons.js`).
 
-## The 14 UI design principles
+## Design principles
 
 The 14 UI Design Principles
 Principle #1: Clarity
@@ -118,9 +118,9 @@ Progressive disclosure keeps the interface simple for most users while still pro
 
 ---
 
-## Development rules for large, complex UI
+### Development rules for large, complex UI
 
-Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews.md](reviews.md#ui-review-against-uidesignprinciplesmd-2026-11-13) (section S0).
+Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews.md](reviews.md#ui-review-against-docsuimd-2026-11-13) (section S0).
 
 0. **Same job, same component.** One job has one kit component and one look on every page: dropdown `Select`, text `TextInput`, search `SearchInput`, on/off setting `Toggle`, list/ack tick `Checkbox`, 2-5 options `Segmented`, filters with counts `Chips`, row actions `Menu`, status `StatusPill`, buttons `Button`, lists `DataTable`, messages `Callout`, confirms `ConfirmDialog`. No raw `select`, `input`, checkbox or `details` menu in pages. If the kit lacks the control, add it to `components/ui` first. Pages never restyle kit controls. Inventory and migration: S15 in the review file.
 1. **Design system.** No hex colours, rgba, pixel font sizes below 11 px or z-index numbers in new code. Use theme tokens. Reuse `components/ui` before writing markup. Use an 8 pt spacing scale. Build mobile first with `rem`, `%`, `dvh`. Use container queries for reusable widgets.
@@ -132,7 +132,7 @@ Engineering rules that apply to every UI change. Full how-to and per-slice check
 
 ---
 
-## Element checklist (applies to every element, on every page)
+### Element checklist (applies to every element, on every page)
 
 Every button, link, field, dropdown, toggle, tab, chip, card, table, pill, menu, dialog, chart, tile and message must pass all of these before a PR merges. Reviewers check the elements the PR adds or touches.
 
@@ -153,7 +153,7 @@ Every button, link, field, dropdown, toggle, tab, chip, card, table, pill, menu,
 
 A PR that touches web/ includes this checklist in its body with each item ticked or an exception noted.
 
-## OpenManage UI v2: design system and build plan
+## Design system (v2)
 
 Status: approved and implemented. U0-U13 are built (2026-11-10); a real-device UI check remains. Revision 2, 2026-11-09: builds on his own UI work on main (#272 shell, tabbed Wi-Fi, Firmware updates; #273 Package details), adds a flow audit, a Wi-Fi rework, a Settings page and more colour.
 Target look: the two Dribbble shots he picked (Salesforce CRM invoice management, HR management dashboard): light canvas, white rounded cards, soft shadows, a strong blue accent, colourful icon tiles, pill status chips, roomy tables, soft charts. Dribbble is blocked from our network, so this follows that style family, not pixel copies.
@@ -277,30 +277,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. |
 | **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. |
 
-### 8. PR slices (Sonnet, in order)
-
-Each slice: one PR, `npm run build` green, before/after screenshots at 1440 and 390 in demo mode, no feature removed, plan.md 6b line updated. No Opus review (styling and layout only); the firmware confirm step is not touched.
-
-| # | Slice | Done when |
-|---|---|---|
-| U0 | **Demo data fix** (F10): add missing mocks so every page renders with `VITE_DEMO=1`. | All pages and tabs render with no console error. |
-| U1 | **Tokenize colours** in `styles.css`, `theme.css`, `settings.css`, inline styles; values = today's dark palette. | Screenshots unchanged; hex only in token blocks. |
-| U2 | **Light palette + font + theme toggle.** | Both themes readable; AA spot-checked. |
-| U3 | **UI kit** (section 5) incl. Toggle, DevicePicker, relative time helper. | Kit used by at least one page. |
-| U4 | **Shell**: coloured sidebar, groups, Usage (`/usage`) + Settings (`/preferences`) entries, top bar, PageHeader. | Old URLs work; the `settings` nav key belongs to `/preferences`. |
-| U5 | **Settings page** (F1) at `/preferences`: move schedules, notifications, NTP/timezone, Home Assistant; links left in old places. | Each setting in one place only; `/settings` still picks a device. |
-| U6 | **Home.** | Matches `home.html`. |
-| U7 | **Devices section**: list (F4), Checks, Addresses (F8); `/settings` and `/backups` use DevicePicker (F2). | Matches `devices.html`. |
-| U8 | **Device page.** | Matches `device.html`. |
-| U9 | **Firmware updates** restyle. | Matches `firmware.html`; flash confirm unchanged. |
-| U10 | **Wi-Fi rework** (F3): Networks, Clients, merged Suggestions, dissolve Advanced. | Matches `wifi.html`; every old Wi-Fi feature reachable. |
-| U11 | **Activity** sentences + feed (F5), **People**. | No raw action codes shown. |
-| U12 | **Map, settings editor, modals, login.** | Tokens and kit only. |
-| U13 | **Cleanup + phone + dark pass**: delete CSS made dead, 390px check, focus rings. | CSS smaller than today; no sideways scroll. |
-
-B1c Usage page: build directly in v2 once U3 is in.
-
-### 9. Room for future features
+### 8. Room for future features
 
 The layout must take every planned feature without a new menu shape. Rule: a feature that acts on **one device** is a device-page tab or card; a feature that acts on **the whole network** is a sidebar section or a tab inside one; a **setting** goes to Settings. The sidebar grows to at most 12 items; past that, new things are tabs.
 
@@ -320,21 +297,52 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 | Idea pool: traffic monitor | Usage > Flows. |
 | Alerts, chat bots, integrations | Settings > Notifications / Integrations. |
 
-### 10. Rules for implementers
+### 9. Rules for implementers
 
 - Read this file and the mock HTML before each slice; copy values from `mock.css`.
 - Tokens only; add a token here first if one is missing. No new dependencies except the font (U2). No chart library.
 - One primary button per view; buttons name the action. Say "device", never "router" in generic text.
 - Every card gets an icon; every empty state gets a next step.
 
-## UI v2 handover (for the agent that builds a slice)
+### Build history
 
-Status: design approved and merged 2026-11-09. U0-U13 are built (2026-11-10). Remaining: a real-device UI check and a public `COMMERCIAL.md` for the sidebar link. The slice process below is for future UI work; do not start a new slice without Nishant assigning it.
+Slices U0-U13 are all built and merged (2026-11-09 to 2026-11-10); the later review slices are in [reviews.md](reviews.md). One slice was one PR with before/after screenshots at 1440 and 390 px in demo mode and no feature removed.
+
+| # | Slice |
+|---|---|
+| U0 | Demo data fix (F10): every page renders with `VITE_DEMO=1` |
+| U1 | Tokenize colours (hex only in token blocks) |
+| U2 | Light palette, font and theme toggle |
+| U3 | UI kit (components above) incl. Toggle, DevicePicker, relative-time helper |
+| U4 | Shell: coloured sidebar, groups, Usage and Settings entries, top bar, PageHeader |
+| U5 | Settings page at `/preferences` (F1) |
+| U6 | Home |
+| U7 | Devices section: list, Checks, Addresses; `/settings` and `/backups` use DevicePicker |
+| U8 | Device page |
+| U9 | Firmware updates restyle (flash confirm unchanged) |
+| U10 | Wi-Fi rework: Networks, Clients, merged Suggestions, Advanced dissolved |
+| U11 | Activity sentences and feed, People |
+| U12 | Map, settings editor, modals, login |
+| U13 | Cleanup, phone and dark pass |
+
+Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.md` for the sidebar link.
+
+### Mobile
+
+- Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
+- Compact device page; the firmware flow reads as one step at a time on a phone.
+- Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
+- No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.
+- Only after VLANs (pillar 8); RADIUS follows.
+
+## Working on the UI
+
+The process for any future UI slice. Do not start a slice without Nishant assigning it.
 
 ### Read first
-1. [design-system.md](#openmanage-ui-v2-design-system-and-build-plan): decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes, slices U0-U13.
+1. The Design system above: decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes.
 2. The mock for your page: `home.html`, `devices.html`, `device.html`, `firmware.html`, `wifi.html`. Shared: `mock.css` (all tokens), `shell.js` (sidebar + top bar), `icons.js` (Lucide icons, ISC).
-3. Repo rules: AGENTS.md, AGENTS.md, plan.md 6b.
+3. Repo rules: AGENTS.md and plan.md.
 
 Screenshots of the mocks: project files `designs/ui-v2/*.png` (2x).
 
@@ -343,15 +351,15 @@ Open the HTML in a browser. The font loads from `docs/ui-v2/fonts/pjs-{400,500,6
 
 ### One slice = one thread = one PR
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
-- Order: U0 first (demo data fix), then U1, U2 ... Each slice assumes the previous ones merged.
+- Each slice assumes earlier ones are merged.
 - Branch from latest main. Run `cd web && npm ci && npm run build`.
 - Before/after screenshots at 1440 and 390 px wide with `VITE_DEMO=1 npm run dev`; attach to the PR.
 - No feature removed. Moving is fine; old URLs must keep working.
-- Update the plan.md 6b line (mark the slice done) in the same PR.
+- Update plan.md in the same PR.
 - Ask Nishant before merging (not docs-only).
 
 ### Prompt template for a slice thread
-> Build UI v2 slice U<n> (<name>) for OpenManage. Read docs/ui.md and design-system.md section 8 row U<n>, plus the matching mock. Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
+> Build UI slice <name> for OpenManage. Read docs/ui.md (Design system and Build history) and the matching mock. Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
 
 ### Known facts
 - App Settings route is `/preferences` (D9). `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. Use the `settings` nav key for `/preferences` and rename the existing `/settings` page key (for example `deviceSettings`) in `nav.ts`; `useDeviceRoute` keeps `/settings/<id>`.
@@ -359,25 +367,3 @@ Open the HTML in a browser. The font loads from `docs/ui-v2/fonts/pjs-{400,500,6
 - Demo mode renders every page and tab (U0 merged 2026-11-09). The crash came from the desired package set (`/api/devices/{id}/package-set`), not package sources.
 - Nav source: `web/src/nav.ts` (sections) and `components/Sidebar.tsx`. Device tabs: `components/DevicePage.tsx`. Wi-Fi tabs: `components/WifiPage.tsx`.
 - Package details already uses an expandable section with a hint (#273); the kit Disclosure (U3) should reuse that behaviour.
-
-## Plan notes: UI layout (target)
-
-The menu follows the pillars. Every built page stays; some move, each as its own small UI PR.
-
-- **Home:** what needs attention, plus suggestions from every pillar.
-- **Devices:** list, device page (Overview, Settings, Wi-Fi, Backups, Updates tabs), Checks.
-- **Updates:** firmware and packages; Advanced keeps plans for many devices, package sets, inventory, rollouts.
-- **Addresses:** IPAM, moved out of Devices.
-- **Map:** floor plan at `/floor-plan`.
-- **Wi-Fi:** roaming check, profile, advisor, channels. **Guest Wi-Fi:** guest QR, temporary keys and chat delivery. People and RADIUS in a collapsed Advanced block.
-- **Usage:** new, pillar 6.
-- **Settings:** fleet settings and best-practice checks, plus app settings (users, chat destinations, Home Assistant).
-- **Activity:** audit log.
-
-## Plan notes: 9. Mobile UI
-
-- Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
-- Compact device page; the firmware flow reads as one step at a time on a phone.
-- Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
-- No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.
-- Only after VLANs (Pillar 8); RADIUS follows.

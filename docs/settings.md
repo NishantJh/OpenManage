@@ -106,7 +106,7 @@ Outcomes `applied`, `rolled_back`, `failed`. Details never contain a passphrase.
 
 #### UI
 
-Per the U10 design, the Wi-Fi > Networks SSID card gets a **Settings** button opening a drawer ([ui-v2 design system](ui.md#openmanage-ui-v2-design-system-and-build-plan), "Section 9"). Fields: new passphrase (or "Generate"), show-once box with copy button for a generated one, the disconnect warning with a required tickbox, Apply, then the result and the device rollback status. Reuse existing components; no new dependency. No QR code here (the guest QR feature already exists).
+Per the U10 design, the Wi-Fi > Networks SSID card gets a **Settings** button opening a drawer ([ui-v2 design system](ui.md#design-system-v2), "Section 9"). Fields: new passphrase (or "Generate"), show-once box with copy button for a generated one, the disconnect warning with a required tickbox, Apply, then the result and the device rollback status. Reuse existing components; no new dependency. No QR code here (the guest QR feature already exists).
 
 #### Tests
 
