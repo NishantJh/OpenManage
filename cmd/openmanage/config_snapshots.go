@@ -144,7 +144,17 @@ func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownC
 	if result.Status != "ok" {
 		return out, &captureFailure{http.StatusBadGateway, "configuration export failed: " + result.Error, "export_failed"}
 	}
-	cfg, err := parseUCIExport(result.Output)
+	return a.ingestConfigExport(ctx, deviceID, userID, ownChange, result.Output)
+}
+
+// ingestConfigExport is the one place a `uci export` text becomes a stored snapshot (design:
+// docs/device-data.md, slice S0). Every path that reads a device's full configuration (manual and
+// scheduled snapshot, backup, Wi-Fi refresh, roaming reads) ends here, so every page that reads the
+// latest snapshot sees what was learned. ownChange marks a read taken right after OpenManage applied
+// a change, which is not drift.
+func (a *app) ingestConfigExport(ctx context.Context, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
+	var out captureResult
+	cfg, err := parseUCIExport(output)
 	if err != nil {
 		return out, &captureFailure{http.StatusBadGateway, "the device did not return a UCI configuration export", "not_uci"}
 	}
@@ -152,7 +162,7 @@ func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownC
 	if err != nil {
 		return out, &captureFailure{status: http.StatusServiceUnavailable, msg: "SSH operations are disabled: server encryption key is not configured"}
 	}
-	digest := configDigest(key, result.Output)
+	digest := configDigest(key, output)
 	storeFailed := &captureFailure{status: http.StatusInternalServerError, msg: "could not store the configuration snapshot"}
 
 	tx, err := a.db.Begin(ctx)
@@ -185,12 +195,12 @@ func (a *app) captureSnapshot(ctx context.Context, deviceID, userID string, ownC
 			}
 		}
 		var ciphertext []byte
-		ciphertext, err = sealSecret(key, []byte(result.Output), configSnapshotAAD(deviceID))
+		ciphertext, err = sealSecret(key, []byte(output), configSnapshotAAD(deviceID))
 		if err == nil {
 			err = scanConfigSnapshot(tx.QueryRow(ctx, `INSERT INTO config_snapshots(device_id,captured_by,digest,size_bytes,option_count,ciphertext,drift)
 				VALUES($1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7)
 				RETURNING `+configSnapshotColumns,
-				deviceID, userID, digest, len(result.Output), len(cfg), ciphertext, out.Changed && !ownChange), &out.Snapshot)
+				deviceID, userID, digest, len(output), len(cfg), ciphertext, out.Changed && !ownChange), &out.Snapshot)
 		}
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM config_snapshots WHERE device_id=$1 AND id NOT IN (
