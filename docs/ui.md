@@ -391,6 +391,15 @@ Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.m
 - No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.
 - Only after VLANs (pillar 8); RADIUS follows.
 
+### 11. Planned changes (review before build, 2026-11-15)
+
+Nishant reviews these after the other UI work is built. Do not implement yet.
+
+1. **Addresses** (IPAM) gets its own top-level page. It covers the whole network, not one device, so it is no longer a device-page tab.
+2. **People** moves into Settings as a tab (with the phone UI work). Replaces the older People note.
+3. **Guest Wi-Fi QR sending** moves into the Guest Wi-Fi page, likely as a tab.
+4. **Map bug:** selecting a room draws a very thick black oval. Change to a subtle selection style.
+
 ## Working on the UI
 
 The process for any future UI slice. Do not start a slice without Nishant assigning it.
