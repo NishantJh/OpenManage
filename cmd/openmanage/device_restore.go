@@ -164,8 +164,6 @@ func (a *app) listDeviceRestores(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
 		return
 	}
-	// A restore whose server stopped midway has no worker left to finish its row.
-	_, _ = a.db.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
 	rows, err := a.db.Query(r.Context(), `SELECT `+deviceRestoreColumns+` FROM device_restores
 		WHERE device_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20`, deviceID)
 	if err != nil {

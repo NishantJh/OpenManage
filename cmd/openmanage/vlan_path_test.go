@@ -390,6 +390,7 @@ func TestVLANPathResultStored(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body)
 	}
+	a.recoverInterruptedRuns(ctx) // listing never writes; the start-up recovery settles it
 	test, err = scanVLANPathTest(a.db.QueryRow(ctx, `SELECT `+vlanPathTestColumns+` FROM vlan_path_tests WHERE id=$1`, stale))
 	if err != nil {
 		t.Fatal(err)

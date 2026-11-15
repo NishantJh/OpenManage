@@ -26,7 +26,6 @@ const (
 	vlanSSIDBodyLimit      = 4 << 10
 	vlanSSIDPreviewTTL     = 10 * time.Minute
 	vlanSSIDRunBudget      = 2 * time.Minute
-	vlanSSIDStaleAfter     = 5 * time.Minute
 	vlanSSIDKeyPlaceholder = "omv"
 	vlanSSIDEncryption     = "sae-mixed"
 )
@@ -527,7 +526,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 
 // wipeVLANSSIDSecret clears the sealed passphrase when a preview can no longer be
 // applied. It is best effort: the preview row stays for history, and the next list call
-// also clears expired previews.
+// the clean-up loop (run_recovery.go) also clears expired previews.
 func (a *app) wipeVLANSSIDSecret(ctx context.Context, id int64) {
 	if _, err := a.db.Exec(ctx, `UPDATE vlan_ssid_runs SET secret_ciphertext=NULL WHERE id=$1 AND status='previewed'`, id); err != nil {
 		log.Printf("vlan SSID run %d: could not clear the sealed passphrase: %v", id, err)
@@ -537,48 +536,26 @@ func (a *app) wipeVLANSSIDSecret(ctx context.Context, id int64) {
 func (a *app) finishVLANSSID(id int64, vlanID int, deviceID, status, detail string, guards map[string]string, undo bool, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		log.Printf("vlan SSID run %d: could not record result: %v", id, err)
-		return
-	}
-	defer tx.Rollback(ctx)
 	guardsJSON, _ := json.Marshal(guards)
-	if undo {
-		_, err = tx.Exec(ctx, `UPDATE vlan_ssid_runs SET status=$2, detail=$3, secret_ciphertext=NULL,
-			undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1`, id, status, detail)
-	} else {
-		_, err = tx.Exec(ctx, `UPDATE vlan_ssid_runs SET status=$2, detail=$3, applied_guards=$4, secret_ciphertext=NULL,
-			finished_at=NOW() WHERE id=$1`, id, status, detail, string(guardsJSON))
-	}
-	if err != nil {
-		log.Printf("vlan SSID run %d: could not save result: %v", id, err)
-		return
-	}
-	if err := insertAuditEvent(ctx, tx, userID, "vlan.ssid_apply", "device", deviceID,
-		map[string]any{"run_id": id, "vlan_id": vlanID, "phase": "finish", "result": status, "undo": undo}); err != nil {
-		log.Printf("vlan SSID run %d: could not record audit event: %v", id, err)
-	}
-	_ = tx.Commit(ctx)
+	a.finishRun(ctx, fmt.Sprintf("vlan SSID run %d", id), func(ctx context.Context, q runResultExec) error {
+		var err error
+		if undo {
+			_, err = q.Exec(ctx, `UPDATE vlan_ssid_runs SET status=$2, detail=$3, secret_ciphertext=NULL,
+				undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1`, id, status, detail)
+		} else {
+			_, err = q.Exec(ctx, `UPDATE vlan_ssid_runs SET status=$2, detail=$3, applied_guards=$4, secret_ciphertext=NULL,
+				finished_at=NOW() WHERE id=$1`, id, status, detail, string(guardsJSON))
+		}
+		return err
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		return insertAuditEvent(ctx, tx, userID, "vlan.ssid_apply", "device", deviceID,
+			map[string]any{"run_id": id, "vlan_id": vlanID, "phase": "finish", "result": status, "undo": undo})
+	})
 }
 
 // listVLANSSID serves GET /api/network/vlan-ssid-applies.
 func (a *app) listVLANSSID(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
-		return
-	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ssid_runs SET status='expired', detail='preview expired before it was applied',
-		secret_ciphertext=NULL, finished_at=NOW() WHERE status='previewed' AND expires_at < NOW()`); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load SSID applies")
-		return
-	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ssid_runs SET status='failed',
-		detail=CASE WHEN status='undoing' THEN 'interrupted; the applied SSID may still be live'
-			ELSE 'interrupted; the access point rollback timer may have restored the old configuration' END,
-		secret_ciphertext=NULL, finished_at=NOW()
-		WHERE status IN ('applying','undoing') AND started_at < NOW() - ($1 * INTERVAL '1 second')`,
-		int(vlanSSIDStaleAfter.Seconds())); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load SSID applies")
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanSSIDColumns+` FROM vlan_ssid_runs ORDER BY id DESC LIMIT 20`)

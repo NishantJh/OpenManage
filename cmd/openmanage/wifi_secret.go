@@ -345,11 +345,6 @@ func (a *app) listWifiSecrets(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE wifi_secret_changes SET status='expired',finished_at=NOW(),new_ciphertext=NULL,old_ciphertext=NULL
-		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load passphrase changes")
-		return
-	}
 	rows, err := a.db.Query(r.Context(), `SELECT id,device_id::text,section,ssid,options,generated,status,detail,created_at,finished_at
 		FROM wifi_secret_changes WHERE device_id=$1 ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID)
 	if err != nil {
