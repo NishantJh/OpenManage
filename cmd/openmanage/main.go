@@ -990,8 +990,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	var req deleteDeviceRequest
 	if r.ContentLength != 0 {
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := decodeJSONBody(w, r, 4096, &req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request")
 			return
 		}
@@ -1017,7 +1016,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
-	busy, err := deviceBusy(r.Context(), tx, id)
+	busy, err := claimDevice(r.Context(), tx, id, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not delete device")
 		return
@@ -1047,7 +1046,25 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.radius.invalidateClients()
+	a.forgetDevice(id)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// forgetDevice clears everything held in memory about a deleted device. Without it the
+// device's old leases keep showing in the address list and conflict checks until a restart.
+func (a *app) forgetDevice(id string) {
+	a.clientPolls.forget(id)
+	a.usagePolls.forget(id)
+	a.snapshotRetry.forget(id)
+	a.backupRetry.forget(id)
+	a.portClients.forget(id)
+	a.usageOffload.forget(id)
+	a.usageNlbw.forget(id)
+	a.leaseNames.forget(id)
+	a.clientIPs.forget(id)
+	a.wifiLabels.forget(id)
+	a.nrsyncdNeighbors.forget(id)
+	a.ipamObs.forget(id)
 }
 
 func (a *app) listAudit(w http.ResponseWriter, r *http.Request) {

@@ -532,3 +532,10 @@ func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// forget drops a deleted device's offload flags.
+func (c *usageOffloadCache) forget(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.data, id)
+}

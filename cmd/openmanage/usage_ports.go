@@ -362,3 +362,10 @@ func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
 	}
 	attachWifiClients(list, clients, a.wifiLabels.get)
 }
+
+// forget drops a deleted device's port observations.
+func (c *portClientCache) forget(deviceID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.data, deviceID)
+}
