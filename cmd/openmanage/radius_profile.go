@@ -7,7 +7,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
-	"unicode/utf8"
 )
 
 // Apple configuration profile (.mobileconfig) for iPhone, iPad and Mac. It installs
@@ -16,18 +15,6 @@ import (
 // user to trust an unknown certificate. The profile is unsigned and holds no
 // password. If a Wi-Fi username is given it is preset, so the device asks only for
 // the password; otherwise it asks for both when joining.
-
-func validSSID(ssid string) bool {
-	if len(ssid) == 0 || len(ssid) > 32 || !utf8.ValidString(ssid) {
-		return false
-	}
-	for _, r := range ssid {
-		if r < 0x20 || r == 0x7f {
-			return false
-		}
-	}
-	return true
-}
 
 // profileUUID derives a stable UUID-shaped identifier, so reinstalling a profile for
 // the same CA and SSID replaces the earlier one instead of adding a duplicate.

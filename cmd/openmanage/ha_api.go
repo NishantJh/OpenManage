@@ -179,14 +179,6 @@ type haAnchorEntry struct {
 	Name   string
 }
 
-func clip(s string, max int) string {
-	r := []rune(strings.TrimSpace(s))
-	if len(r) > max {
-		r = r[:max]
-	}
-	return string(r)
-}
-
 // haAnchorsFromRegistry returns the areas, and one anchor per distinct hardware address of an
 // enabled device that sits in a known area. Pure.
 func haAnchorsFromRegistry(reg haRegistry, key []byte) ([]haArea, []haAnchorEntry) {

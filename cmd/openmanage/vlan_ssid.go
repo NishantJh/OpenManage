@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -82,18 +81,6 @@ func scanVLANSSIDRun(row pgx.Row) (vlanSSIDRun, error) {
 
 func vlanSSIDAAD(id int64, deviceID string) string {
 	return fmt.Sprintf("openmanage:vlan-ssid:%d:%s", id, deviceID)
-}
-
-func validVLANSSID(s string) bool {
-	if s == "" || len(s) > 32 {
-		return false
-	}
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			return false
-		}
-	}
-	return true
 }
 
 func vlanSSIDSlug(ssid string) string {
@@ -182,7 +169,7 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid Wi-Fi mapping request")
 		return
 	}
-	if !validVLANSSID(strings.TrimSpace(in.SSID)) {
+	if !validSSID(strings.TrimSpace(in.SSID)) {
 		writeError(w, http.StatusBadRequest, "the SSID must be 1 to 32 printable characters")
 		return
 	}

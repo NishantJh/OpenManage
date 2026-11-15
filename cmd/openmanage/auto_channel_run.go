@@ -347,13 +347,6 @@ func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
 		WHERE (device_id::text || '/' || radio) <> ALL($1::text[])`, live)
 }
 
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
-
 // revalidateACDecisions runs just before an access point is written, because a cycle can take
 // minutes: it re-applies the DFS permission as it is now and re-counts connected devices, so
 // a client that joined since the scan is not disconnected by a non-urgent move. Anything it
