@@ -111,8 +111,8 @@ let uiPrefs={simple_mode:false};
 
 function route(path:string,method:string,body:any):[number,unknown]|null{
  const p=path.split("?")[0];
- if(p==="/api/auth/me")return [200,{user:{username:"demo",role:"admin"}}];
- if(p==="/api/auth/login")return [200,{user:{username:"demo",role:"admin"}}];
+ if(p==="/api/auth/me")return [200,{user:{username:"demo",role:"admin"},actions:["*"]}];
+ if(p==="/api/auth/login")return [200,{user:{username:"demo",role:"admin"},actions:["*"]}];
  if(p.startsWith("/api/auth/"))return [200,{ok:true}];
  if(p==="/api/devices"){
   if(method==="POST"){const d=mk("d"+(devices.length+5),body?.name||"New device",body?.address||"192.168.1.9","Demo device","OpenWrt 24.10.4","unknown",body?.role||"access_point");devices=[d,...devices];return [201,d]}

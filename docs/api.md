@@ -5,7 +5,7 @@ All routes are under `/api`. Every route except `GET /api/healthz` and `POST /ap
 ## Health and sessions
 
 - `GET /api/healthz` — application and database health.
-- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` — sign in, sign out, and read the signed-in user. Login attempts are rate-limited.
+- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` — sign in, sign out, and read the signed-in user. Login and `me` also return `actions`, the sorted list of action names the role may do (the table in `permissions.go`); the web `can(action)` uses it to show or hide controls, the server still checks every request. Login attempts are rate-limited.
 - `POST /api/auth/password` — changes the caller's own password (JSON `current_password`, `new_password`, 12–72 bytes). Other sessions of that user are signed out; wrong current passwords count towards the login rate limit.
 - `GET /api/audit` — the latest 100 audit events. Admin.
 
