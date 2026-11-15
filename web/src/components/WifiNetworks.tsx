@@ -77,7 +77,7 @@ export default function WifiNetworks({
                     <a
                       className="ui-card-link"
                       aria-label={"Review the differences for " + n.ssid}
-                      href="/configuration?tab=roaming"
+                      href="/wifi?tab=roaming"
                       onClick={(e) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                         e.preventDefault();

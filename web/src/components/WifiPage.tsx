@@ -105,7 +105,7 @@ export default function WifiPage({
     <NetworkStateProvider>
       <div className="wifi-page">
         <Tabs
-          items={tabs.map((t) => ({ ...t, href: "/configuration?tab=" + t.key }))}
+          items={tabs.map((t) => ({ ...t, href: "/wifi?tab=" + t.key }))}
           value={tab}
           onChange={changeTab}
           label="Wi-Fi sections"

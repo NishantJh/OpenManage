@@ -100,7 +100,7 @@ function DiagnosisBody({ d, onClose }: { d: ClientDiagnosis; onClose: () => void
               variant="primary"
               onClick={() => {
                 onClose();
-                navigate(next.action?.path ?? "/configuration");
+                navigate(next.action?.path ?? "/wifi");
               }}
             >
               {next.action?.label ?? "Open Wi-Fi advice"}

@@ -209,7 +209,7 @@ const runbookCopy: Record<
       severity: "warning",
       text: "Pixel had trouble in the last day: it dropped and reconnected often. Open Wi-Fi advice for what to change.",
       evidence: { figures: [{ label: "Devices with trouble", value: 1 }] },
-      action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+      action: { kind: "navigate", path: "/wifi", label: "Open Wi-Fi advice" },
     },
   },
   device_missing: {
@@ -875,7 +875,7 @@ const attentionDemoItems = [
         { label: "Stronger AP, typical signal", value: -61, unit: "dBm" },
       ],
     },
-    action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+    action: { kind: "navigate", path: "/wifi", label: "Open Wi-Fi advice" },
     since: ago(10080),
     dismissible: false,
   },
@@ -887,7 +887,7 @@ const attentionDemoItems = [
     detail:
       "Configuration drift and best-practice checks need saved snapshots; without them those checks have no fresh data.",
     evidence: { from: ago(2880), to: now() },
-    action: { kind: "navigate", path: "/monitoring", label: "Open checks" },
+    action: { kind: "navigate", path: "/checks", label: "Open checks" },
     since: ago(2880),
     dismissible: true,
   },
@@ -1250,7 +1250,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           { label: "Connected hours", value: 6, unit: "hours" },
         ],
       },
-      action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+      action: { kind: "navigate", path: "/wifi", label: "Open Wi-Fi advice" },
     };
     return [
       200,
@@ -1280,7 +1280,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
               to: now(),
               figures: [{ label: "Back-and-forth roams", value: 3, unit: "roams" }],
             },
-            action: { kind: "navigate", path: "/configuration", label: "Open Wi-Fi advice" },
+            action: { kind: "navigate", path: "/wifi", label: "Open Wi-Fi advice" },
           },
         ],
         next,

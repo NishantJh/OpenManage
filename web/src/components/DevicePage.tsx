@@ -480,7 +480,7 @@ export default function DevicePage({
                   : "Client tracking may be off"
               }
               action={
-                <Button size="sm" variant="ghost" onClick={() => navigate("/configuration")}>
+                <Button size="sm" variant="ghost" onClick={() => navigate("/wifi")}>
                   Open Wi-Fi
                 </Button>
               }
