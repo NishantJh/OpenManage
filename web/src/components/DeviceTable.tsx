@@ -52,15 +52,9 @@ export default function DeviceTable({
   filtered: Device[];
   loading: boolean;
   query: string;
-  role: string;
-  healthBusy: boolean;
   error?: string;
   onRefresh?: () => void;
-  onHealthCheck: (d: Device) => void;
-  onEnroll: (d: Device) => void;
-  onRemove: (d: Device) => void;
   onAdd: () => void;
-  onConfig: (d: Device) => void;
   onQuery: (query: string) => void;
 }) {
   const [status, setStatus] = useState<StatusFilter>("all");
