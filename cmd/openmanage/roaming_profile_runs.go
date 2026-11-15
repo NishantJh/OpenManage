@@ -144,7 +144,7 @@ func (a *app) readRoamingLive(ctx context.Context, id, name string, withPackages
 	}
 	l.Cfg = cfg
 	// Keep what was read so the Wi-Fi page lists a new network without a second read.
-	_, _ = a.ingestConfigExport(ctx, id, "", false, text)
+	_, _ = a.ingestConfigExportAs(ctx, ingestSourceRefresh, id, "", false, text)
 	if withPackages {
 		inv := session.run(firmwareInventoryOperation)
 		if inv.Status != "ok" {

@@ -484,7 +484,7 @@ func (a *app) readLiveWireless(ctx context.Context, deviceID string) (uciConfig,
 		return nil, "the device did not return a readable Wi-Fi configuration"
 	}
 	// Best effort: the live answer is already in hand.
-	_, _ = a.ingestConfigExport(ctx, deviceID, "", false, res.Output)
+	_, _ = a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, "", false, res.Output)
 	return cfg, ""
 }
 

@@ -821,7 +821,7 @@ func (a *app) postFlashChecks(ctx context.Context, rec upgradeRecord) []upgradeC
 	// never with whatever snapshot happens to be newest.
 	if rec.BaselineSnapshotID == nil || *rec.BaselineSnapshotID == 0 {
 		checks = append(checks, upgradeCheck{"Settings", "warning", "no pre-flash baseline snapshot; the settings check was skipped"})
-	} else if _, sfail := a.captureSnapshot(ctx, rec.DeviceID, "", false); sfail != nil {
+	} else if _, sfail := a.captureSnapshotAs(ctx, ingestSourceFlash, rec.DeviceID, "", false); sfail != nil {
 		checks = append(checks, upgradeCheck{"Settings", "warning", "could not take a configuration snapshot to compare: " + sfail.msg})
 	} else if changed, err := a.configDeltaFromSnapshot(ctx, rec.DeviceID, *rec.BaselineSnapshotID); err != nil {
 		checks = append(checks, upgradeCheck{"Settings", "warning", "could not compare the configuration with the pre-flash baseline"})

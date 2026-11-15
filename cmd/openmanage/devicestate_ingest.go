@@ -1,0 +1,334 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Sources: where a read of a device came from (docs/device-data.md section 3.1).
+const (
+	ingestSourcePoll          = "poll"
+	ingestSourceScheduled     = "scheduled"
+	ingestSourceManual        = "manual"
+	ingestSourceBackup        = "backup"
+	ingestSourceRefresh       = "refresh"
+	ingestSourceApply         = "apply"
+	ingestSourceRestore       = "restore"
+	ingestSourceFlash         = "flash"
+	ingestSourceOutsideChange = "outside_change"
+)
+
+const deviceChangesKeepDays = 90
+
+// defaultIngestSource names the source when a caller did not say: OpenManage's own change is
+// "apply", a signed-in user's read is "manual", a scheduler's is "scheduled".
+func defaultIngestSource(userID string, ownChange bool) string {
+	switch {
+	case ownChange:
+		return ingestSourceApply
+	case userID == "":
+		return ingestSourceScheduled
+	}
+	return ingestSourceManual
+}
+
+// ingestConfigExport reads a `uci export` with the default source for the caller.
+func (a *app) ingestConfigExport(ctx context.Context, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
+	return a.ingestConfigExportAs(ctx, defaultIngestSource(userID, ownChange), deviceID, userID, ownChange, output)
+}
+
+// ingestConfigExportAs is the one place a `uci export` text becomes stored device state (design:
+// docs/device-data.md, slices S0 and S1). Every path that reads a device's full configuration
+// ends here. In one transaction it stores the snapshot (history, for diffs and restore), rewrites
+// the typed records, adds a plain change row per difference, bumps the state version, and drops
+// the network-state cache. ownChange marks a read taken right after OpenManage applied a change,
+// which is not drift. It never touches a device.
+func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
+	var out captureResult
+	cfg, err := parseUCIExport(output)
+	if err != nil {
+		return out, &captureFailure{http.StatusBadGateway, "the device did not return a UCI configuration export", "not_uci"}
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return out, &captureFailure{status: http.StatusServiceUnavailable, msg: "SSH operations are disabled: server encryption key is not configured"}
+	}
+	digest := configDigest(key, output)
+	storeFailed := &captureFailure{status: http.StatusInternalServerError, msg: "could not store the configuration snapshot"}
+	newRecords := buildDeviceRecords(cfg, key)
+
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return out, storeFailed
+	}
+	defer tx.Rollback(ctx)
+	var prevID int64
+	var prevDigest string
+	var prevCiphertext []byte
+	err = tx.QueryRow(ctx, `SELECT id, digest, ciphertext FROM config_snapshots WHERE device_id=$1
+		ORDER BY captured_at DESC, id DESC LIMIT 1 FOR UPDATE`, deviceID).Scan(&prevID, &prevDigest, &prevCiphertext)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		out.First = true
+	case err != nil:
+		return out, &captureFailure{status: http.StatusInternalServerError, msg: "could not load the previous snapshot"}
+	}
+
+	var changes []deviceChange
+	var devName string
+	if !out.First && prevDigest == digest {
+		err = scanConfigSnapshot(tx.QueryRow(ctx, `UPDATE config_snapshots SET last_verified_at=NOW(), read_at=NOW(), source=$2 WHERE id=$1
+			RETURNING `+configSnapshotColumns, prevID, source), &out.Snapshot)
+	} else {
+		if !out.First {
+			out.Changed = true
+			if prevText, derr := openSecret(key, prevCiphertext, configSnapshotAAD(deviceID)); derr == nil {
+				if prevCfg, perr := parseUCIExport(string(prevText)); perr == nil {
+					out.ChangeCount = len(diffUCI(prevCfg, cfg))
+					_ = tx.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&devName)
+					changes = diffDeviceRecords(devName, buildDeviceRecords(prevCfg, key), newRecords)
+				}
+			}
+		}
+		var ciphertext []byte
+		ciphertext, err = sealSecret(key, []byte(output), configSnapshotAAD(deviceID))
+		if err == nil {
+			err = scanConfigSnapshot(tx.QueryRow(ctx, `INSERT INTO config_snapshots(device_id,captured_by,digest,size_bytes,option_count,ciphertext,drift,source,read_at)
+				VALUES($1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7,$8,NOW())
+				RETURNING `+configSnapshotColumns,
+				deviceID, userID, digest, len(output), len(cfg), ciphertext, out.Changed && !ownChange, source), &out.Snapshot)
+		}
+		if err == nil {
+			_, err = tx.Exec(ctx, `DELETE FROM config_snapshots WHERE device_id=$1 AND id NOT IN (
+				SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT $2)`,
+				deviceID, configSnapshotsPerDevice)
+		}
+	}
+	if err == nil {
+		err = writeDeviceChanges(ctx, tx, deviceID, out.Snapshot.ID, source, ownChange, changes)
+	}
+	recordsWritten := false
+	if err == nil {
+		// Records are rewritten when the config changed, and also when none exist yet (a snapshot
+		// taken before records were stored), so the store catches up on the next read.
+		var have bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_records WHERE device_id=$1)`, deviceID).Scan(&have)
+		if err == nil && (out.First || out.Changed || !have) {
+			err = writeDeviceRecords(ctx, tx, deviceID, source, newRecords)
+			recordsWritten = true
+		}
+	}
+	if err == nil && (recordsWritten || len(changes) > 0) {
+		_, err = tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`)
+	}
+	if err == nil && (userID != "" || out.First || out.Changed) {
+		err = insertAuditEvent(ctx, tx, userID, "device.config_snapshot", "device", deviceID, map[string]any{
+			"snapshot_id": out.Snapshot.ID, "first": out.First, "changed": out.Changed, "change_count": out.ChangeCount,
+			"size_bytes": out.Snapshot.SizeBytes, "scheduled": userID == "", "source": source,
+		})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		return out, storeFailed
+	}
+	a.invalidateNetworkState()
+	return out, nil
+}
+
+// invalidateNetworkState drops the cached network snapshot so the next page load sees what was
+// just stored.
+func (a *app) invalidateNetworkState() {
+	a.netState.mu.Lock()
+	a.netState.at = time.Time{}
+	a.netState.mu.Unlock()
+}
+
+// writeDeviceRecords makes the stored records match the newest read: upsert what is present,
+// delete what is gone. first_seen survives; the raw history stays in config_snapshots.
+func writeDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID, source string, recs []deviceRecord) error {
+	cats, ents, keys := make([]string, 0, len(recs)), make([]string, 0, len(recs)), make([]string, 0, len(recs))
+	for _, r := range recs {
+		fieldsJSON, err := json.Marshal(r.Fields)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
+			VALUES($1,$2,$3,$4,$5::jsonb,$6,NOW())
+			ON CONFLICT (device_id,category,entity,key) DO UPDATE
+			SET fields=EXCLUDED.fields, source=EXCLUDED.source, read_at=NOW(), last_seen=NOW()`,
+			deviceID, r.Category, r.Entity, r.Key, string(fieldsJSON), source); err != nil {
+			return err
+		}
+		cats, ents, keys = append(cats, r.Category), append(ents, r.Entity), append(keys, r.Key)
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM device_records WHERE device_id=$1 AND (category,entity,key) NOT IN (
+		SELECT * FROM unnest($2::text[],$3::text[],$4::text[]))`, deviceID, cats, ents, keys)
+	return err
+}
+
+func writeDeviceChanges(ctx context.Context, tx pgx.Tx, deviceID string, snapshotID int64, source string, ownChange bool, changes []deviceChange) error {
+	for _, c := range changes {
+		if _, err := tx.Exec(ctx, `INSERT INTO device_changes(device_id,snapshot_id,category,entity,key,field,kind,summary,old_value,new_value,source,own_change)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+			deviceID, snapshotID, c.Category, c.Entity, c.Key, c.Field, c.Kind, c.Summary, c.Old, c.New, source, ownChange); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM device_changes WHERE device_id=$1 AND created_at < NOW() - make_interval(days => $2)`, deviceID, deviceChangesKeepDays)
+	return err
+}
+
+// deviceChange is one difference between two reads, in plain words. Old and New never hold a
+// secret: secret options are digests, and digest changes are summarised without values.
+type deviceChange struct {
+	Category, Entity, Key, Field, Kind string
+	Summary, Old, New                  string
+}
+
+// diffDeviceRecords lists what differs between two sets of records, sorted by address.
+func diffDeviceRecords(devName string, before, after []deviceRecord) []deviceChange {
+	if devName == "" {
+		devName = "the device"
+	}
+	old := map[string]deviceRecord{}
+	for _, r := range before {
+		old[r.id()] = r
+	}
+	cur := map[string]deviceRecord{}
+	for _, r := range after {
+		cur[r.id()] = r
+	}
+	var out []deviceChange
+	for id, n := range cur {
+		o, ok := old[id]
+		if !ok {
+			out = append(out, deviceChange{n.Category, n.Entity, n.Key, "", "added",
+				"New " + recordLabel(n) + " on " + devName, "", ""})
+			continue
+		}
+		for _, f := range changedFields(o.Fields, n.Fields) {
+			out = append(out, fieldChange(devName, o, n, f))
+		}
+	}
+	for id, o := range old {
+		if _, ok := cur[id]; !ok {
+			out = append(out, deviceChange{o.Category, o.Entity, o.Key, "", "removed",
+				"Removed " + recordLabel(o) + " from " + devName, "", ""})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		return a.Category+a.Entity+a.Key+a.Field+a.Kind < b.Category+b.Entity+b.Key+b.Field+b.Kind
+	})
+	return out
+}
+
+func changedFields(a, b map[string]string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for f, v := range a {
+		if b[f] != v {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	for f := range b {
+		if _, ok := a[f]; !ok && !seen[f] {
+			out = append(out, f)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func fieldChange(dev string, o, n deviceRecord, field string) deviceChange {
+	c := deviceChange{Category: n.Category, Entity: n.Entity, Key: n.Key, Field: field, Kind: "changed"}
+	ov, nv := o.Fields[field], n.Fields[field]
+	switch {
+	case strings.HasSuffix(field, "_digest"):
+		opt := strings.TrimSuffix(field, "_digest")
+		what := "Setting " + opt
+		if opt == "key" || strings.Contains(opt, "psk") || strings.Contains(opt, "pass") {
+			what = "Password"
+		}
+		c.Summary = fmt.Sprintf("%s changed for %s on %s (value not shown)", what, recordLabel(n), dev)
+	case n.Category == "wifi" && n.Entity == "radio" && field == "channel":
+		c.Summary = fmt.Sprintf("Channel %s → %s on %s %s radio", showVal(ov), showVal(nv), dev, bandName(n.Fields["band"]))
+		c.Old, c.New = ov, nv
+	default:
+		c.Summary = fmt.Sprintf("%s: %s %s → %s on %s", capFirst(recordLabel(n)), field, showVal(ov), showVal(nv), dev)
+		c.Old, c.New = clipValue(ov), clipValue(nv)
+	}
+	return c
+}
+
+func showVal(v string) string {
+	if v == "" {
+		return "(none)"
+	}
+	return clipValue(v)
+}
+
+func clipValue(v string) string {
+	v = strings.ReplaceAll(v, "\n", ", ")
+	if len(v) > 60 {
+		return v[:57] + "..."
+	}
+	return v
+}
+
+func capFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// recordLabel names a record the way a person would.
+func recordLabel(r deviceRecord) string {
+	switch r.Category + "/" + r.Entity {
+	case "wifi/network on AP":
+		if r.Fields["ssid"] != "" {
+			return "Wi-Fi network " + r.Fields["ssid"]
+		}
+	case "wifi/radio":
+		if b := r.Fields["band"]; b != "" {
+			return bandName(b) + " radio"
+		}
+		return "radio " + r.Key
+	case "network/interface":
+		return "network interface " + r.Key
+	case "network/VLAN":
+		return "VLAN " + r.Key
+	case "network/route":
+		return "route " + r.Key
+	case "addresses/subnet":
+		return "address pool " + r.Key
+	case "addresses/reservation":
+		if n := r.Fields["name"]; n != "" {
+			return "address reservation " + n
+		}
+		return "address reservation " + r.Key
+	case "firewall/zone":
+		return "firewall zone " + r.Key
+	case "firewall/forwarding":
+		return "firewall forwarding " + r.Key
+	case "firewall/rule":
+		return "firewall rule " + r.Key
+	case "firewall/redirect":
+		return "port forward " + r.Key
+	case "system/settings":
+		return "system settings"
+	}
+	return "setting " + r.Key
+}

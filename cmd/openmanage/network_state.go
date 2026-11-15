@@ -22,9 +22,11 @@ const networkStateRetryDelay = 2 * time.Second
 // networkState is the canonical snapshot pages read instead of fetching and re-deriving the
 // same facts. GeneratedAt is when the snapshot was built, not when it was served.
 type networkState struct {
-	GeneratedAt time.Time        `json:"generated_at"`
-	Devices     []device         `json:"devices"`
-	Clients     []wifiClientView `json:"clients"`
+	GeneratedAt time.Time `json:"generated_at"`
+	// StateVersion moves whenever stored device state changes (docs/device-data.md S1).
+	StateVersion int64            `json:"state_version"`
+	Devices      []device         `json:"devices"`
+	Clients      []wifiClientView `json:"clients"`
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
@@ -54,7 +56,11 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	if err != nil {
 		return networkState{}, err
 	}
-	return networkState{GeneratedAt: time.Now().UTC(), Devices: devices, Clients: clients}, nil
+	var version int64
+	if err := a.db.QueryRow(ctx, `SELECT COALESCE((SELECT state_version FROM device_state_meta WHERE id=1), 0)`).Scan(&version); err != nil {
+		return networkState{}, err
+	}
+	return networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients}, nil
 }
 
 // cachedNetworkState serves the newest snapshot while it is younger than the TTL. A miss builds
