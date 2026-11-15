@@ -206,9 +206,6 @@ func queryRunList(ctx context.Context, q interface {
 }
 
 func (a *app) loadSharedRuns(ctx context.Context) ([]sharedRun, error) {
-	if err := reapSharedRuns(ctx, a.db); err != nil {
-		return nil, err
-	}
 	return queryRunList(ctx, a.db)
 }
 

@@ -321,6 +321,9 @@ func TestOptimizeReaperFailsStaleApply(t *testing.T) {
 		VALUES('applying',NOW() - INTERVAL '120 minutes',NOW() + INTERVAL '10 minutes') RETURNING id`).Scan(&runID); err != nil {
 		t.Fatal(err)
 	}
+	if err := reapWifiOptimizeRuns(ctx, db); err != nil {
+		t.Fatal(err)
+	}
 	view, err := a.loadOptimizeRun(ctx, runID)
 	if err != nil {
 		t.Fatal(err)

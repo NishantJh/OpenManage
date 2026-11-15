@@ -556,19 +556,6 @@ func (a *app) sweepSharedWifiRuns(ctx context.Context) {
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds()))
 }
 
-// recoverChangeRunsAtStartup clears everything a restart interrupted. No background worker
-// survives a restart, so any run still marked running is dead.
-func (a *app) recoverChangeRunsAtStartup(ctx context.Context) {
-	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	_, _ = a.db.Exec(sctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted by a server restart', finished_at=NOW()
-		WHERE status IN ('previewing','applying')`)
-	_, _ = a.db.Exec(sctx, `UPDATE template_runs SET status='failed', detail='interrupted by a server restart', finished_at=NOW()
-		WHERE status='applying'`)
-	_, _ = a.db.Exec(sctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
-		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds()))
-}
-
 func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -647,33 +646,19 @@ func (a *app) vlanPathRun(ctx context.Context, plan vlanPathPlan, userID string)
 func (a *app) finishVLANPathTest(id int64, status, detail, cleanup, userID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		log.Printf("vlan path test %d: could not record result: %v", id, err)
-		return
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `UPDATE vlan_path_tests SET status=$2, detail=$3, cleanup=$4, finished_at=NOW() WHERE id=$1`,
-		id, status, detail, cleanup); err != nil {
-		log.Printf("vlan path test %d: could not save result: %v", id, err)
-		return
-	}
-	if err := insertAuditEvent(ctx, tx, userID, "vlan.path_test", "device", "",
-		map[string]any{"test_id": id, "phase": "finish", "result": status, "cleanup": cleanup}); err != nil {
-		return
-	}
-	_ = tx.Commit(ctx)
+	a.finishRun(ctx, fmt.Sprintf("vlan path test %d", id), func(ctx context.Context, q runResultExec) error {
+		_, err := q.Exec(ctx, `UPDATE vlan_path_tests SET status=$2, detail=$3, cleanup=$4, finished_at=NOW() WHERE id=$1`,
+			id, status, detail, cleanup)
+		return err
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		return insertAuditEvent(ctx, tx, userID, "vlan.path_test", "device", "",
+			map[string]any{"test_id": id, "phase": "finish", "result": status, "cleanup": cleanup})
+	})
 }
 
 // listVLANPathTests serves GET /api/network/vlan-path-tests.
 func (a *app) listVLANPathTests(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
-		return
-	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_path_tests SET status='failed', detail='interrupted; the device rollback timers restored the old configuration',
-		finished_at=NOW() WHERE status='running' AND started_at < NOW() - ($1 * INTERVAL '1 second')`,
-		int(vlanPathStaleAfter.Seconds())); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load path tests")
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanPathTestColumns+` FROM vlan_path_tests ORDER BY id DESC LIMIT 20`)

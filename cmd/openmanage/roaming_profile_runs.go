@@ -161,9 +161,6 @@ func annotateRoamingRuns(runs []roamingRun) {
 }
 
 func (a *app) loadRoamingRuns(ctx context.Context) ([]roamingRun, error) {
-	if err := reapRoamingRuns(ctx, a.db); err != nil {
-		return nil, err
-	}
 	rows, err := a.db.Query(ctx, `SELECT `+roamingRunColumns+` FROM roaming_profile_runs ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
 	if err != nil {
 		return nil, err
