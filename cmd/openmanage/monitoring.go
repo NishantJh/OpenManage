@@ -461,7 +461,7 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 
 	var prevStatus, devName string
 	_ = a.db.QueryRow(ctx, `SELECT status, name FROM devices WHERE id=$1`, deviceID).Scan(&prevStatus, &devName)
-	status, reason, inv := a.monitorDevice(ctx, deviceID)
+	status, reason, inv, cfg := a.monitorDevice(ctx, deviceID)
 	finished := time.Now().UTC()
 	duration := finished.Sub(started).Milliseconds()
 
@@ -492,39 +492,41 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	}
 	if status == "online" || status == "degraded" {
 		a.ingestFactsAs(ctx, ingestSourcePoll, deviceID, inv) // model and release: devices.model/firmware follow the stored facts
+		a.ingestOutsideChange(ctx, deviceID, cfg)
 	}
 	if status != "error" {
 		a.alertDeviceStatus(ctx, deviceID, devName, prevStatus, status)
 	}
 }
 
-// monitorDevice returns the device status, a short reason, and any inventory it reported.
-func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, string, deviceInventory) {
+// monitorDevice returns the device status, a short reason, any inventory it reported, and the
+// outside-change read (docs/device-data.md S3) taken in the same SSH session.
+func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, string, deviceInventory, configCheck) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	switch {
 	case err == nil:
 	case errors.Is(err, errTargetNotFound), errors.Is(err, errTargetNotEnrolled):
-		return "error", "device is not enrolled", deviceInventory{}
+		return "error", "device is not enrolled", deviceInventory{}, configCheck{}
 	case errors.Is(err, errTargetNotPrivate):
-		return "error", "device address is not an allowed private IP", deviceInventory{}
+		return "error", "device address is not an allowed private IP", deviceInventory{}, configCheck{}
 	case errors.Is(err, errTargetKeyUnavailable):
-		return "error", "server encryption key is unavailable", deviceInventory{}
+		return "error", "server encryption key is unavailable", deviceInventory{}, configCheck{}
 	case errors.Is(err, errTargetDecrypt):
-		return "error", "stored credential could not be decrypted", deviceInventory{}
+		return "error", "stored credential could not be decrypted", deviceInventory{}, configCheck{}
 	case errors.Is(err, errTargetBadCredential):
-		return "error", "stored credential is invalid", deviceInventory{}
+		return "error", "stored credential is invalid", deviceInventory{}, configCheck{}
 	default:
-		return "error", "could not load device credentials", deviceInventory{}
+		return "error", "could not load device credentials", deviceInventory{}, configCheck{}
 	}
 
 	session, err := openDeviceSession(ctx, target, monitorCheckTimeout)
 	var dialErr *sshDialError
 	if errors.As(err, &dialErr) {
-		return "offline", "SSH port unreachable", deviceInventory{}
+		return "offline", "SSH port unreachable", deviceInventory{}, configCheck{}
 	}
 	if err != nil {
 		// Do not label authentication or host-key verification failures as device outages.
-		return "error", "SSH authentication or pinned host-key verification failed", deviceInventory{}
+		return "error", "SSH authentication or pinned host-key verification failed", deviceInventory{}, configCheck{}
 	}
 	defer session.Close()
 
@@ -532,7 +534,7 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 	results := make([]operationResult, 0, len(healthOperations))
 	for _, op := range healthOperations {
 		if ctx.Err() != nil {
-			return "degraded", "health check timed out", inventoryFromResults(results)
+			return "degraded", "health check timed out", inventoryFromResults(results), configCheck{}
 		}
 		result := session.run(op)
 		if result.Status != "ok" {
@@ -541,8 +543,9 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		results = append(results, result)
 	}
 	inv := inventoryFromResults(results)
+	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {
-		return "degraded", strings.TrimSpace(strconv.Itoa(failures) + " read-only health command(s) failed"), inv
+		return "degraded", strings.TrimSpace(strconv.Itoa(failures) + " read-only health command(s) failed"), inv, cfg
 	}
-	return "online", "SSH and read-only health checks passed", inv
+	return "online", "SSH and read-only health checks passed", inv, cfg
 }

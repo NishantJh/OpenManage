@@ -114,7 +114,7 @@ func (a *app) attentionDriftItems(ctx context.Context, now time.Time) ([]attenti
 		}
 		out = append(out, attentionItem{
 			Key: "drift:" + id, Severity: "warning", Source: "drift",
-			Title:   name + " has unreviewed configuration changes",
+			Title:   name + " was changed outside OpenManage",
 			Detail:  fmt.Sprintf("%d saved snapshot%s differ%s from the previous baseline. If you did not make the change, review it before changing the device.", count, attentionPlural(count), attentionPluralVerb(count)),
 			Devices: []attentionDevice{{ID: id, Name: name}},
 			Evidence: attentionEvidence{From: attentionTime(first), To: attentionTime(last),
@@ -124,7 +124,59 @@ func (a *app) attentionDriftItems(ctx context.Context, now time.Time) ([]attenti
 			Dismissible: false,
 		})
 	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		sums, err := a.outsideChangeSummaries(ctx, out[i].Devices[0].ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(sums) > 0 {
+			out[i].Detail = outsideChangeDetail(sums) + " " + out[i].Detail
+		}
+	}
+	return out, nil
+}
+
+const attentionChangeLines = 5
+
+// outsideChangeSummaries lists the plain change lines for a device's unreviewed drift, newest
+// first. Only configuration changes count: facts (release, packages) and observations are not
+// something a person edited outside OpenManage.
+func (a *app) outsideChangeSummaries(ctx context.Context, deviceID string) ([]string, error) {
+	rows, err := a.db.Query(ctx, `SELECT dc.category, dc.entity, dc.summary
+		FROM device_changes dc JOIN config_snapshots cs ON cs.id=dc.snapshot_id
+		WHERE dc.device_id=$1 AND NOT dc.own_change AND cs.drift AND cs.acknowledged_at IS NULL
+		ORDER BY dc.created_at DESC, dc.id DESC LIMIT 200`, deviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var category, entity, summary string
+		if err := rows.Scan(&category, &entity, &summary); err != nil {
+			return nil, err
+		}
+		if isConfigRecord(category, entity) && !volatileRecord(category, entity) {
+			out = append(out, summary)
+		}
+	}
 	return out, rows.Err()
+}
+
+func outsideChangeDetail(sums []string) string {
+	shown := sums
+	if len(shown) > attentionChangeLines {
+		shown = shown[:attentionChangeLines]
+	}
+	d := "Changed: " + strings.Join(shown, "; ")
+	if more := len(sums) - len(shown); more > 0 {
+		d += fmt.Sprintf("; and %d more", more)
+	}
+	return d + "."
 }
 
 func (a *app) attentionBestPracticeItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
