@@ -154,3 +154,24 @@ func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestRestorePreflightRequiresConfirmationWhenBackupHardwareIsMissing(t *testing.T) {
+	signer := testSigner(t)
+	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
+	good := archiveInfo{
+		AuthorizedKeys:     ssh.MarshalAuthorizedKey(signer.PublicKey()),
+		HostKeyFingerprint: "SHA256:pinned",
+	}
+	live := backupBoard{Name: "tplink,c7", Release: "24.10.4"}
+	backup := deviceBackup{BoardName: "tplink,c7", Release: "24.10.4"}
+
+	if err := restorePreflight(backup, good, target, live, "aa:bb:cc:dd:ee:ff", false); err == nil || err.code != "hardware_unreadable" {
+		t.Fatalf("missing backup hardware identity: got %v, want hardware_unreadable", err)
+	}
+	if err := restorePreflight(backup, good, target, live, "aa:bb:cc:dd:ee:ff", true); err != nil {
+		t.Fatalf("explicit confirmation should allow missing backup hardware identity: %v", err)
+	}
+	if err := restorePreflight(backup, good, target, live, "", false); err == nil || err.code != "hardware_unreadable" {
+		t.Fatalf("both hardware identities missing: got %v, want hardware_unreadable", err)
+	}
+}
