@@ -136,15 +136,15 @@ func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liv
 	if liveHardware != "" && b.HardwareID != "" && liveHardware != b.HardwareID {
 		return refuse(http.StatusConflict, "hardware_mismatch", "this backup was taken on different hardware; a backup can only be restored to the device it came from")
 	}
-	if (liveHardware == "" || b.HardwareID == "") && !acceptRelease {
-		return refuse(http.StatusConflict, "hardware_unreadable", "the backup's hardware identifier is missing or the device's hardware address could not be read, so only the board name protects against restoring onto a sibling device; confirm again to continue")
-	}
 	if (b.Release == "" || liveBoard.Release == "") && !acceptRelease {
 		return refuse(http.StatusConflict, "release_mismatch", "the backup or device has no recorded OpenWrt release; confirm again to continue")
 	}
 	if liveBoard.Release != b.Release && !acceptRelease {
 		return refuse(http.StatusConflict, "release_mismatch", "the device runs OpenWrt "+liveBoard.Release+" but the backup was taken on "+b.Release+
 			"; restoring across releases does not migrate settings. Confirm again to continue")
+	}
+	if (liveHardware == "" || b.HardwareID == "") && !acceptRelease {
+		return refuse(http.StatusConflict, "hardware_unreadable", "the backup's hardware identifier is missing or the device's hardware address could not be read, so only the board name protects against restoring onto a sibling device; confirm again to continue")
 	}
 	if !archiveAuthorizesKey(info.AuthorizedKeys, target.signer.PublicKey()) {
 		return refuse(http.StatusConflict, "lockout_key", "restoring this backup would remove OpenManage's SSH key (as a plain, unrestricted entry) from the device and lock OpenManage out")
