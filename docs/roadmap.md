@@ -1,6 +1,15 @@
 # Roadmap detail and test checklists
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Working detail behind [plan.md](../plan.md): per-pillar done and planned lists with slice IDs and order, and the full test checklists. Section numbers are stable references used by code comments.
+
+Contents:
+
+- [2. Done](#2-done)
+- [3. Planned, not built](#3-planned-not-built)
+- [4. Tests remaining](#4-tests-remaining)
+
 
 ### 2. Done
 

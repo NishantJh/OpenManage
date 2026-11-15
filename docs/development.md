@@ -1,6 +1,18 @@
 # Development
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Architecture, CI, static analysis and the test lab.
+
+Contents:
+
+- [Architecture and security boundaries](#architecture-and-security-boundaries)
+- [CI runners](#ci-runners)
+- [Static analysis (gosec + Semgrep)](#static-analysis-gosec--semgrep)
+- [Isolated test lab (spare router)](#isolated-test-lab-spare-router)
+- [Design notes: 1. Hardening detail (Section 0)](#design-notes-1-hardening-detail-section-0)
+- [Design notes: 12. Unified network state (Section 18)](#design-notes-12-unified-network-state-section-18)
+
 
 ## Architecture and security boundaries
 
@@ -330,11 +342,11 @@ unchanged.
   opt-in.
 - Firmware flashes stay user-initiated.
 
-## Plan notes: 1. Hardening detail (Section 0)
+## Design notes: 1. Hardening detail (Section 0)
 
 Atomic audit with state changes, login rate limits, request-size and timeout caps, lockfiles, formatting checks, restore drill (re-run on the production LXC before go-live), loopback default bind.
 
-## Plan notes: 12. Unified network state (Section 18)
+## Design notes: 12. Unified network state (Section 18)
 
 Why: pages used to answer the same question from different sources. The Usage radio tiles counted wired ports only and read 0, while the Map and the device page knew the real clients from `wifi_client_state`. Every such disagreement is a bug the user sees.
 

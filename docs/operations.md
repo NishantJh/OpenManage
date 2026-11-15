@@ -1,6 +1,17 @@
 # Operations
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Install, back up, secure and monitor a deployment.
+
+Contents:
+
+- [Home setup on Proxmox: install, add devices, get ready for Wi-Fi sign-in](#home-setup-on-proxmox-install-add-devices-get-ready-for-wi-fi-sign-in)
+- [Backup and recovery](#backup-and-recovery)
+- [HTTPS deployment (recommended default)](#https-deployment-recommended-default)
+- [Persistent monitoring (MVP)](#persistent-monitoring-mvp)
+- [Web demo](#web-demo)
+
 
 ## Home setup on Proxmox: install, add devices, get ready for Wi-Fi sign-in
 

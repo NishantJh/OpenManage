@@ -1,6 +1,17 @@
 # VLANs
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 VLAN design, firewall editor spec and switch setup.
+
+Contents:
+
+- [VLANs: design (pillar 8, Section 10)](#vlans-design-pillar-8-section-10)
+- [VLAN firewall editor: pick and choose (spec)](#vlan-firewall-editor-pick-and-choose-spec)
+- [VLAN tagging through managed switches](#vlan-tagging-through-managed-switches)
+- [Design notes: 8. VLANs](#design-notes-8-vlans)
+- [What is built](#what-is-built)
+
 
 ## VLANs: design (pillar 8, Section 10)
 
@@ -380,7 +391,7 @@ The switch is modelled as a strict 802.1Q bridge (a Trunk port carries only list
 
 Run: `bash scripts/vlan-switch-lab.sh` (docker, privileged containers, host kernel with bridge VLAN filtering and 802.1Q).
 
-## Plan notes: 8. VLANs
+## Design notes: 8. VLANs
 
 Full design: [vlan-design.md](#vlans-design-pillar-8-section-10).
 
@@ -392,6 +403,6 @@ Full design: [vlan-design.md](#vlans-design-pillar-8-section-10).
 - IoT policy: main to IoT allowed; IoT to main only established traffic plus narrow pinholes to Home Assistant (MQTT 1883, ESPHome API, webhooks). mDNS needs a scoped reflector (avahi or umdns) offered with a warning about casting and printer discovery. Cast and print devices stay on main unless moved.
 - Per-passphrase VLANs (`wpa_psk_file` with `vlanid`) need no RADIUS.
 
-## Built detail (moved from plan.md)
+## What is built
 
 V1 discovery (Network page, `GET /api/network/topology`): live ports and link state, DSA/swconfig/bridge detection, existing VLANs and networks, a VLAN 1 management check, and which port each AP is behind (wired or wireless backhaul). Read-only, admin only, nothing stored. V2 plan (VLAN plan tab, `POST /api/network/vlan-plan`): presets (Guest, IoT, Cameras, Custom), VLAN id and subnet suggestion with IPAM and live-route clash checks, per-device UCI diff (VLAN 1 repair, tagged trunks, interface, DHCP pool, firewall zone and rules), blockers, and a generic per-AP switch checklist. Read-only; no switch is configured. A manual managed-switch inventory (name, address, port count and notes) is available on the Network page, and access points are grouped under a switch by their Wiring uplink name. V3 path test (Path test tab, `POST /api/network/vlan-path-tests/preview` and `.../{id}/run`): a temporary VLAN interface on the router and one wired AP, link-local ping across, then an explicit rollback (router 120 s, AP 90 s; the ping window stops 30 s before the router timer) and a fresh management check on both devices after the ping. A fresh device with no VLAN 1 gets it added untagged/PVID by the test itself, inside the same rolled-back apply, so V3 runs before V4. Previewed before it runs, one test at a time, never carries a real network, admin only. V4 router apply (`POST /api/network/vlan-applies/preview`, `.../{id}/apply`, `.../{id}/undo`): stores the router part of a plan, applies it with a baseline snapshot, 60 second rollback, fresh read-back and confirmation, and keeps the exact inverse for undo. Per-preset firewall rows are wired in (router locked to DNS/DHCP/NTP, IPv6 off, IoT Home Assistant and cameras NVR pinholes only when an address is given). Access points are not touched by V4. V5 AP apply (`POST /api/network/vlan-ap-applies/preview`, `.../{id}/apply`, `.../{id}/undo`): one AP at a time, using the same apply engine and 60 second rollback; tags the VLAN on the AP's trunk/uplink and adds the address-less interface. V5b Wi-Fi mapping (`POST /api/network/vlan-ssid-applies/preview`, `.../{id}/apply`, `.../{id}/undo`): adds a new SSID per radio to that interface, seals the passphrase at rest, shows a generated one once, and requires a client-reconnect acknowledgement. Moving an existing SSID stays with V7. User-run services: the plan accepts optional DNS, NTP and DHCP server lists (`address` or `address:port`), so split resolvers on one machine and non-53 ports are reachable; the router stays the default, a non-53 DNS port needs client configuration or a later dnsmasq forward, and an external DHCP server outside the subnet shows a relay warning.

@@ -1,6 +1,17 @@
 # Central settings
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Fleet settings, device settings editor and batch changes.
+
+Contents:
+
+- [Central settings: build design (pillar 7)](#central-settings-build-design-pillar-7)
+- [Shared settings and fleet preview: design (pillar 7)](#shared-settings-and-fleet-preview-design-pillar-7)
+- [Device settings batch changes](#device-settings-batch-changes)
+- [Design notes: 7. Central settings: model](#design-notes-7-central-settings-model)
+- [What is built](#what-is-built)
+
 
 ## Central settings: build design (pillar 7)
 
@@ -725,7 +736,7 @@ commit 2 and keep the UI unchanged; the stale-snapshot tests move with it.
       not run with the reason.
 - [ ] `AGENTS.md` Section 18 completion report in the PR body.
 
-## Plan notes: 7. Central settings: model
+## Design notes: 7. Central settings: model
 
 - **Shared settings with scopes:** defined once for all devices, a role (routers or APs), or one device; narrower scope wins. Candidates: Wi-Fi networks, country, timezone, NTP, roaming profile, admin access. DHCP and DNS are not assumed to be on the router: OpenManage finds which devices run them (dnsmasq, odhcpd, or external such as AdGuard Home) and offers those settings only there, per service, each with the subnets it serves.
 - **Rendered per device:** intent mapped to each device's radios and sections, diffed against the latest snapshot, one fleet preview (for example "3 devices change, 1 already matches"), applied via the Section 3 workflow.
@@ -741,6 +752,6 @@ commit 2 and keep the UI unchanged; the stale-snapshot tests move with it.
   - **Screen per feature:** each settings page lives in its own module, with its logic kept apart from the UI. Current `web/src` keeps components in `components/`; the split is a later refactor, not part of this change.
 - **Best-practice checks per role**, read-only from snapshots, can ship early. AP: DHCP off unless deliberate, gateway and DNS point to a working DNS server, WAN unused. Router: SSH and LuCI on LAN only, WAN input rejected, UPnP off unless wanted. Any device: NTP set. Any Wi-Fi: country code, WPA2/WPA3 with 802.11w, sensible widths, uniform roaming. Each finding has severity and reason and can be dismissed per device; fixes use the normal workflow.
 
-## Built detail (moved from plan.md)
+## What is built
 
 read-only settings view (secrets redacted); batch writes for curated fields; C1 best-practice checks, C1b dismiss, C1c fixes, C1d and C1e undo, C1f mesh-on-AP guard; S1 fleet safe keys (timezone, zone, NTP); S2 drift with Adopt (device value becomes a device-scoped profile entry) and Revert (per-device preview using the normal apply path); S3 shared Wi-Fi keys (802.11w, country code, channel width, roaming helpers) keyed by SSID plus band, mapped to each device's own radio sections, with the reconnect tickbox. The dedicated R1 panel remains for package-aware previews and its history. Fleet preview can be limited to a chosen device set. S4 Wi-Fi passphrase writes: sealed preview/old values, generated-once passphrase, stale check, baseline snapshot, 60 s rollback, fresh read-back, confirm, wipe on every terminal state. W1: editable fields for every live network interface, with management-interface address changes behind the typed device name, a private/unicast/conflict probe, a verified reconnect at the new address before confirm, a pending move row and startup reconciliation (`devices.address` is updated only after the verified confirm). W2: dnsmasq and DHCP-pool fields from the live configuration, with DNS-service detection and DHCP-option validation; APs cannot allocate DHCP pools or enable their DHCP server, and pool ranges must stay inside the interface subnet. W3: per-network Wireless fields (SSID, encryption, hidden, isolation, network, WMM, DTIM, inactivity, roaming helpers) and per-radio country/channel width/transmit power from the live configuration. W4: one device Settings tab with Interfaces, DHCP and DNS, Wireless, System, Firewall and Raw UCI sub-pages. F1: fleet keys for the dnsmasq domain, upstream DNS servers and DHCP lease time, mapped to the live anonymous dnsmasq section. F2/F3: fleet-shared Wi-Fi SSID and sealed passphrase per SSID+band, preview/apply APs first with the disconnect tickbox, and keyed-hash passphrase drift with Revert. F4: Fleet settings shows which scope wins on each device and why. T: new device from template, built on demand from two live reads, with curated system, DHCP/DNS, interface (addresses excluded), radio and Wi-Fi values, a pinned pre-apply backup, one settings batch, and Wi-Fi passphrases through the sealed S4 path. A failed run always records a reason and a reason per item; the pre-apply backup of a failed or partial run stays pinned until an admin releases it from Copy history.

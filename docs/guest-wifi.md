@@ -1,6 +1,16 @@
 # Guest Wi-Fi
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Guest QR (E1/E2) and temporary keys with the bot (E3).
+
+Contents:
+
+- [Guest Wi-Fi QR (Phase E1)](#guest-wi-fi-qr-phase-e1)
+- [Send to Telegram or Discord (Phase E2)](#send-to-telegram-or-discord-phase-e2)
+- [Guest Wi-Fi E3: temporary guest key and `/guestqr` bot command (design)](#guest-wi-fi-e3-temporary-guest-key-and-guestqr-bot-command-design)
+- [Design notes: 5. Guest Wi-Fi: E0-E4](#design-notes-5-guest-wi-fi-e0-e4)
+
 
 ## Guest Wi-Fi QR (Phase E1)
 
@@ -178,7 +188,7 @@ Built behaviour (2026-11-09): `chat_destinations.accept_commands` is the per-des
 2. No plain `/guestqr` before E3a to E3c are lab-tested.
 3. Minimum lifetime 10 min; at most 10 live keys per device.
 
-## Plan notes: 5. Guest Wi-Fi: E0-E4
+## Design notes: 5. Guest Wi-Fi: E0-E4
 
 - E0: only the v2 guest design from the fork is kept; LED, watchdog, battery and adb extras and per-guest speed limits are dropped.
 - E1: QR for an existing guest network (a UCI network named `guest...`), from the latest snapshot.

@@ -1,6 +1,18 @@
 # Wi-Fi: roaming, channels, floor plan
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Roaming profile, learned roaming, auto channel, floor plan and Home Assistant.
+
+Contents:
+
+- [Wi-Fi roaming profile](#wi-fi-roaming-profile)
+- [Learned roaming settings (R8)](#learned-roaming-settings-r8)
+- [Auto channel by congestion (design)](#auto-channel-by-congestion-design)
+- [Device location map: design](#device-location-map-design)
+- [Home Assistant room presence (plan.md Section 12, R4)](#home-assistant-room-presence-planmd-section-12-r4)
+- [Design notes: 4. Roaming: R7 and R8 detail](#design-notes-4-roaming-r7-and-r8-detail)
+
 
 ## Wi-Fi roaming profile
 
@@ -437,7 +449,7 @@ An anchor is also a tracked Wi-Fi client, so its own mapped area places it direc
 
 **Rollback.** Migration 050 is additive. Rolling back loses the settings, the mapping, the anchor list and anchor fingerprints; hand-made calibration stays.
 
-## Plan notes: 4. Roaming: R7 and R8 detail
+## Design notes: 4. Roaming: R7 and R8 detail
 
 - **R7:** OpenManage reads HA areas and devices (read-only API token, stored encrypted). HA Wi-Fi devices with a room (plugs, bulbs, TVs) are matched by MAC and become fixed calibration anchors, so calibration needs no walking around. Zigbee devices give room presence hints only. Each HA area is mapped to a floor-plan room once. Nothing is written to HA. Areas and device MACs are not in MQTT messages; expected from HA's WebSocket API (area and device registries), to be confirmed in design. Integrations that do not report a MAC cannot be anchors.
 - **R8:** collect signal and roam data until enough exists (minimum days, roams and distinct devices, set in design), show "collecting data" until then, then recalculate roaming settings (802.11r/k/v, usteer thresholds, transmit power) and suggest them with evidence. "Apply to all APs" uses the R1 flow (one preview, one opt-in, backup, undo, per-AP rollback). After a change, compare roam quality before and after. Nothing applies by itself.

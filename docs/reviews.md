@@ -1,6 +1,18 @@
 # Audits and reviews
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Security audit, reviews and live-run results. History; findings carry status.
+
+Contents:
+
+- [OpenManage safety audit](#openmanage-safety-audit)
+- [Security and risk review, 2026-11-12](#security-and-risk-review-2026-11-12)
+- [Settings editor review (pillar 7), 2026-11-11](#settings-editor-review-pillar-7-2026-11-11)
+- [Settings editor safety fix plan (P1-1, P1-2, P1-3), 2026-11-12](#settings-editor-safety-fix-plan-p1-1-p1-2-p1-3-2026-11-12)
+- [UI review against docs/ui.md (2026-11-13)](#ui-review-against-docsuimd-2026-11-13)
+- [AX23 live run, 2026-11-10](#ax23-live-run-2026-11-10)
+
 
 ## OpenManage safety audit
 

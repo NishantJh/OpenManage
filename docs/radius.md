@@ -1,6 +1,14 @@
 # Built-in RADIUS
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Design and client setup.
+
+Contents:
+
+- [Built-in RADIUS: design](#built-in-radius-design)
+- [Wi-Fi sign-in with built-in RADIUS: setup and iPhone test](#wi-fi-sign-in-with-built-in-radius-setup-and-iphone-test)
+
 
 ## Built-in RADIUS: design
 

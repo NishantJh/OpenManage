@@ -1,6 +1,14 @@
 # Guided network care (pillar 11)
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Design and step-by-step build guide.
+
+Contents:
+
+- [OpenManage update plan — guided network care for non-experts](#openmanage-update-plan--guided-network-care-for-non-experts)
+- [Pillar 11 build guide (step by step, for any coding model)](#pillar-11-build-guide-step-by-step-for-any-coding-model)
+
 
 ## OpenManage update plan — guided network care for non-experts
 

@@ -1,6 +1,16 @@
 # Addresses (IPAM)
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 IPAM design (built) and the v2 design.
+
+Contents:
+
+- [Addresses (IPAM, phases I1, I2, I2b, I3, I3b, I4, I5)](#addresses-ipam-phases-i1-i2-i2b-i3-i3b-i4-i5)
+- [Addresses v2 (IPAM and DHCP): design](#addresses-v2-ipam-and-dhcp-design)
+- [Design notes: 3. IPAM: I5 address plan](#design-notes-3-ipam-i5-address-plan)
+- [What is built](#what-is-built)
+
 
 ## Addresses (IPAM, phases I1, I2, I2b, I3, I3b, I4, I5)
 
@@ -271,12 +281,12 @@ Part 0 first (P9, P2, P1 at least), then A1 → A3 → A2 → A5 → A4 → B2 s
 2. A4 history retention: 90 days.
 3. B2: spike on the lab router before building.
 
-## Plan notes: 3. IPAM: I5 address plan
+## Design notes: 3. IPAM: I5 address plan
 
 The user defines ranges by role (for example infrastructure .1-.20, servers .21-.50, IoT .100-.150, DHCP pool .200-.250) and tags devices with a role (OpenManage may suggest one from hostname and vendor). For each new or untagged device it proposes the next free address in its range as a reservation. Modes: **Ask** (default, user accepts each) and **Auto** (opt-in per router; reserve the client's current address when it is already inside its role range, notify, undo). Auto never moves a connected device: a proposal that would change its address always waits for the Ask review. It never re-addresses a connected device; moving an existing device needs the per-change opt-in.
 
 I2 conflict types: one IP for two MACs, two reservations for one MAC, reservation inside the pool, unrecorded live client, duplicate names, address outside every subnet. I3b only adds a reservation for a fixed-IP device (default) or moves a pool edge, never while a live lease holds the address.
 
-## Built detail (moved from plan.md)
+## What is built
 
 I1 subnets and address list; I2/I2b conflicts; I3 reservations via Section 3 workflow; I3b opt-in conflict rule; I4 labels and notes; I5 Ask and Auto modes, role suggestion by hostname and vendor table; "Check my DHCP" guided cleanup; DHCP pool suggestion from current allocations; opt-in stale-reservation auto-remove with undo; guided "Fix…" card per address conflict (plain cause, recommended choice pre-filled, then the normal reservation preview). The fix is planned on the server from the merged view and knows existing reservations, so it only offers changes whose preview can succeed (logic tests walk option -> preview -> result); covers several MACs on one address, a reserved address used by another device, two entries for one address or MAC, and one name on two addresses (add the new MAC to the reservation, or give one address its own name). The reservation form shows the full MAC to administrators. A reservation without a name shows "Add name" with a device guess and a suggested name from the MAC's maker. Conflicts list ignores polls older than 30 min; notes collapsed; recent reservation changes show the reserved device and the router. Addresses page split into five tabs: Overview, Addresses, Reservations, Address plan, Automatic (`/addresses?tab=`, #353).

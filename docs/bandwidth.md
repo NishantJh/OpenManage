@@ -1,6 +1,15 @@
 # Bandwidth and flow tracking
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Design (B0) and the B2/B3 build plan.
+
+Contents:
+
+- [Bandwidth and flow tracking: design (B0)](#bandwidth-and-flow-tracking-design-b0)
+- [Bandwidth B2 and B3: build plan](#bandwidth-b2-and-b3-build-plan)
+- [Design notes: 6. Bandwidth and flow tracking](#design-notes-6-bandwidth-and-flow-tracking)
+
 
 ## Bandwidth and flow tracking: design (B0)
 
@@ -198,7 +207,7 @@ B2a, B2b, B2c, then B3a, B3b. One PR each, Sonnet. All ops are read-only, so non
 - VLAN-tagged WAN (`eth0.35` under PPPoE): the `lower_*` walk is by design, not run on a device.
 - OpenWrt 24.10: `nlbw` JSON and `/proc/net/nf_conntrack` format assumed the same as 25.12 (B0 on 24.10 is still open).
 
-## Plan notes: 6. Bandwidth and flow tracking
+## Design notes: 6. Bandwidth and flow tracking
 
 - **Per AP and radio:** interface byte counters, no package.
 - **Per Wi-Fi client per AP:** byte counts from the client-tracking poll; accurate regardless of router offloading.

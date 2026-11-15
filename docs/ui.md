@@ -1,6 +1,15 @@
 # UI
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. Mocks and shared assets for the v2 design are in `docs/ui-v2/` (HTML, `mock.css`, `shell.js`, `icons.js`).
+
+Contents:
+
+- [Design principles](#design-principles)
+- [Design system (v2)](#design-system-v2)
+- [Working on the UI](#working-on-the-ui)
+
 
 ## Design principles
 

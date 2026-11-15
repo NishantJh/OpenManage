@@ -1,6 +1,14 @@
 # Firmware and packages
 
+Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+
 Firmware upgrade design and the Wi-Fi package upgrade.
+
+Contents:
+
+- [Firmware build and upgrade: design](#firmware-build-and-upgrade-design)
+- [Full Wi-Fi package upgrade (plan.md R1b)](#full-wi-fi-package-upgrade-planmd-r1b)
+
 
 ## Firmware build and upgrade: design
 
