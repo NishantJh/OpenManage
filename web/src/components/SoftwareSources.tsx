@@ -1,7 +1,7 @@
 import "./software.css";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
-import { Download, PackagePlus, RefreshCw, Trash2 } from "lucide-react";
+import { Download, PackagePlus, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import type {
   Device,

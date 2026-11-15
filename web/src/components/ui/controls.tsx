@@ -340,10 +340,6 @@ export function Menu({
           : enabled[(at + (e.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length];
     itemRefs.current[next]?.focus();
   }
-  function close() {
-    setOpen(false);
-    trigger.current?.focus();
-  }
   return (
     <span className={"ui-menu " + className} ref={wrap}>
       <Button

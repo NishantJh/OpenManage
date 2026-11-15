@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
 import type { OptimizeItem, Role } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Stepper, useConfirm } from "../ui";
 import { useOptimizeRun } from "./useOptimizeRun";

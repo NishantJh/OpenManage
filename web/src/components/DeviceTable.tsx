@@ -8,7 +8,6 @@ import {
   Search,
   TriangleAlert,
   Wifi,
-  WifiOff,
 } from "lucide-react";
 import { navigate } from "../nav";
 import type { Device } from "../types";
@@ -44,15 +43,9 @@ export default function DeviceTable({
   filtered,
   loading,
   query,
-  role,
-  healthBusy,
   error,
   onRefresh,
-  onHealthCheck,
-  onEnroll,
-  onRemove,
   onAdd,
-  onConfig,
   onQuery,
 }: {
   devices: Device[];

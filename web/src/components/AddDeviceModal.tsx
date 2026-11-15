@@ -3,7 +3,6 @@ import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
 import { useDialog, Checkbox, Field, Segmented, TextInput } from "./ui";
-import { looksEnrollable } from "../guidance";
 export type DeviceForm = {
   name: string;
   address: string;

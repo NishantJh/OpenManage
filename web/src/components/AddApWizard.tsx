@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
 import type { Device, RadiusStatus } from "../types";
-import { enrollGuidance, looksEnrollable } from "../guidance";
+import { enrollGuidance } from "../guidance";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
 
 type Err = { message: string; code?: string };

@@ -8,14 +8,12 @@ import {
   AlertTriangle,
   Info,
   LogOut,
-  Router,
   KeyRound,
   Moon,
   Sun,
   Bell,
   ChevronDown,
   Menu,
-  X,
 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type {
@@ -52,7 +50,6 @@ import AddDeviceModal from "./AddDeviceModal";
 import type { DeviceForm } from "./AddDeviceModal";
 import ConfigModal from "./ConfigModal";
 import SettingsLink from "./SettingsLink";
-import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
 import FirmwareRollouts from "./FirmwareRollouts";
 import SoftwareSources from "./SoftwareSources";
@@ -69,7 +66,6 @@ import Home from "./Home";
 import FloorPlan from "./floorplan/MapPage";
 import PasswordModal from "./PasswordModal";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
-import DeviceSettings from "./DeviceSettings";
 import AppSettings from "./AppSettings";
 import GlobalSearch from "./GlobalSearch";
 import { Button, Callout, Modal, PageHeader, useAutoClear } from "./ui";
@@ -414,9 +410,6 @@ export default function Dashboard({
       void loadAudit();
     } else setNotice("Could not remove device.");
   }
-  const online = devices.filter((d) => d.status === "online").length,
-    offline = devices.filter((d) => d.status === "offline").length,
-    drifted = devices.filter((d) => d.config_drift).length;
   const needsYou = devices.reduce(
     (n, d) =>
       n +

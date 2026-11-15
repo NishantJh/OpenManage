@@ -16,7 +16,7 @@ import {
   shortTime,
 } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal, Network, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";

@@ -22,7 +22,6 @@ import type {
   DeviceSettings,
   DeviceSettingsSchema,
   SettingField,
-  SettingsPageSchema,
 } from "../types";
 import { navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";

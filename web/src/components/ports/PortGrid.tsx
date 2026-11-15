@@ -5,19 +5,6 @@ import { physicalPorts, portNumber, wifiParts } from "../PortTiles";
 import PortCard, { type PortStatus } from "./PortCard";
 import "./ports.css";
 
-const friendlyIface = (row: UsageInterface) => {
-  if (row.label) return row.label;
-  if (row.kind === "wifi") return "Wi-Fi";
-  if (row.kind === "wan") return "Internet (WAN)";
-  if (row.kind === "bridge")
-    return row.name === "br-lan"
-      ? "LAN bridge"
-      : row.name.startsWith("br-")
-        ? row.name.slice(3) + " bridge"
-        : row.name;
-  return row.name;
-};
-
 const uplinkLabel = (kind: string, name: string) =>
   kind === "router"
     ? "Router"
@@ -69,7 +56,6 @@ const rowStatus = (row: UsageInterface): PortStatus =>
 // Network -> Devices and ports is what the card shows.
 function RowCard({
   row,
-  localPort,
   uplink,
   uplinkName,
   uplinkSub,

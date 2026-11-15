@@ -1,4 +1,4 @@
-import { Activity, CircleCheck, Clock, RefreshCw, Router } from "lucide-react";
+import { Activity, CircleCheck, Clock, Router } from "lucide-react";
 import type { MonitoringCheck } from "../types";
 import { navigate } from "../nav";
 import {

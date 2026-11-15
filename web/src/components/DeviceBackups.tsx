@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, HardDriveDownload, Pin, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Download, HardDriveDownload, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type {
   BackupResult,
