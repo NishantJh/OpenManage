@@ -646,13 +646,8 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// optimizeChangeRunning reports whether an apply or undo is in progress. The table may not
-// exist on an older database; that means no optimize change is running.
+// optimizeChangeRunning reports whether an apply or undo is in progress.
 func (a *app) optimizeChangeRunning(ctx context.Context) bool {
-	var exists bool
-	if err := a.db.QueryRow(ctx, `SELECT to_regclass('wifi_optimize_runs') IS NOT NULL`).Scan(&exists); err != nil || !exists {
-		return false
-	}
 	var running bool
 	if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wifi_optimize_runs
 		WHERE status IN ('applying','undoing') AND started_at > NOW() - ($1 * INTERVAL '1 second'))`,

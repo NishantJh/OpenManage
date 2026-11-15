@@ -104,7 +104,8 @@ type app struct {
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
 	// digestSend replaces alert delivery in tests; nil means sendAlert.
-	digestSend func(ctx context.Context, destinationID, title, text string) error
+	digestTries digestAttempts
+	digestSend  func(ctx context.Context, destinationID, title, text string) error
 	// guestBot owns the inbound /guestqr bot pollers (E3d); nil disables the supervisor.
 	guestBot *guestBotManager
 	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.

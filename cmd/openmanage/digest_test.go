@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +91,67 @@ func TestMaybeSendDigestClaimsOnce(t *testing.T) {
 	a.maybeSendDigest(ctx)
 	if calls != 1 {
 		t.Fatalf("second call sent again (%d)", calls)
+	}
+}
+
+func TestMaybeSendDigestRetriesAfterFailure(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	ctx := context.Background()
+	a := &app{db: db}
+	var dest string
+	if err := db.QueryRow(ctx, `INSERT INTO chat_destinations(kind,label,secret_ciphertext)
+		VALUES('telegram','digest','\x00') RETURNING id::text`).Scan(&dest); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if _, err := db.Exec(ctx, `UPDATE monitoring_settings SET digest_enabled=TRUE,
+		digest_weekday=$1, digest_hour=$2, alert_destination_id=$3`, digestISODay(now), now.Hour(), dest); err != nil {
+		t.Fatal(err)
+	}
+	calls, failOnce := 0, true
+	a.digestSend = func(_ context.Context, _, _, _ string) error {
+		calls++
+		if failOnce {
+			failOnce = false
+			return errors.New("network down")
+		}
+		return nil
+	}
+	a.maybeSendDigest(ctx)
+	var sent *time.Time
+	if err := db.QueryRow(ctx, `SELECT digest_last_sent_at FROM monitoring_settings WHERE id=TRUE`).Scan(&sent); err != nil || sent != nil {
+		t.Fatalf("after a failed send digest_last_sent_at = %v, err = %v; want NULL", sent, err)
+	}
+	// Too soon: the retry gap has not passed.
+	a.maybeSendDigest(ctx)
+	if calls != 1 {
+		t.Fatalf("retried inside the gap (%d calls)", calls)
+	}
+	// A later check, past the gap, tries again and succeeds.
+	a.digestTries.mu.Lock()
+	a.digestTries.last = a.digestTries.last.Add(-time.Hour)
+	a.digestTries.mu.Unlock()
+	a.maybeSendDigest(ctx)
+	if calls != 2 {
+		t.Fatalf("no retry on a later tick (%d calls)", calls)
+	}
+	if err := db.QueryRow(ctx, `SELECT digest_last_sent_at FROM monitoring_settings WHERE id=TRUE`).Scan(&sent); err != nil || sent == nil {
+		t.Fatalf("digest_last_sent_at = %v, err = %v; want set after success", sent, err)
+	}
+}
+
+func TestDigestAttemptsLimitPerDay(t *testing.T) {
+	var d digestAttempts
+	now := time.Date(2026, 11, 15, 9, 0, 0, 0, time.UTC)
+	for i := 0; i < digestMaxAttemptsPerDay; i++ {
+		if !d.try(now.Add(time.Duration(i) * time.Hour)) {
+			t.Fatalf("attempt %d refused", i+1)
+		}
+	}
+	if d.try(now.Add(5 * time.Hour)) {
+		t.Fatal("fourth attempt in one day allowed")
+	}
+	if !d.try(now.Add(24 * time.Hour)) {
+		t.Fatal("next day refused")
 	}
 }

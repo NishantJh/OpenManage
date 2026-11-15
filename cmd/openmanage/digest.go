@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -17,7 +18,36 @@ const (
 	digestLookback = 7 * 24 * time.Hour
 	digestMinGap   = 6 * 24 * time.Hour
 	digestMaxItems = 5
+	// A failed send is tried again on a later check, at most this many times a day and no
+	// closer together than the gap.
+	digestMaxAttemptsPerDay = 3
+	digestRetryGap          = 10 * time.Minute
 )
+
+// digestAttempts counts today's send attempts. It lives in memory: after a restart the day
+// starts again, which at worst allows three more tries.
+type digestAttempts struct {
+	mu   sync.Mutex
+	day  string
+	n    int
+	last time.Time
+}
+
+// try reserves an attempt and reports whether one is allowed now.
+func (d *digestAttempts) try(now time.Time) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	day := now.Format("2006-01-02")
+	if d.day != day {
+		d.day, d.n, d.last = day, 0, time.Time{}
+	}
+	if d.n >= digestMaxAttemptsPerDay || (d.n > 0 && now.Sub(d.last) < digestRetryGap) {
+		return false
+	}
+	d.n++
+	d.last = now
+	return true
+}
 
 // digestServerTime is the display string for the server clock, not the browser's.
 func digestServerTime(t time.Time) string {
@@ -87,7 +117,9 @@ func digestText(items []attentionItem, unavailable []string, optimizeRuns, chann
 }
 
 // maybeSendDigest is called from the monitoring loop. It claims the slot in the database so
-// two instances cannot both send, and it never retries within the same week.
+// two instances cannot both send. If delivery fails the claim is given back, so a later check
+// in the same hour tries again (up to digestMaxAttemptsPerDay times); after that it waits for
+// the next week.
 func (a *app) maybeSendDigest(ctx context.Context) {
 	var enabled bool
 	var weekday, hour int
@@ -105,11 +137,16 @@ func (a *app) maybeSendDigest(ctx context.Context) {
 	}
 	text := digestText(items, unavailable, a.digestOptimizeCount(ctx, now), a.digestChannelCount(ctx, now), now)
 
+	if !a.digestTries.try(now) {
+		return
+	}
 	var dest *string
-	err = a.db.QueryRow(ctx, `UPDATE monitoring_settings SET digest_last_sent_at=NOW()
+	var previous *time.Time
+	err = a.db.QueryRow(ctx, `WITH old AS (SELECT digest_last_sent_at AS prev FROM monitoring_settings WHERE id=TRUE)
+		UPDATE monitoring_settings SET digest_last_sent_at=NOW()
 		WHERE id=TRUE AND digest_enabled AND alert_destination_id IS NOT NULL
 		AND (digest_last_sent_at IS NULL OR digest_last_sent_at < NOW() - ($1 * INTERVAL '1 second'))
-		RETURNING alert_destination_id::text`, int(digestMinGap.Seconds())).Scan(&dest)
+		RETURNING alert_destination_id::text, (SELECT prev FROM old)`, int(digestMinGap.Seconds())).Scan(&dest, &previous)
 	if err != nil || dest == nil {
 		return
 	}
@@ -118,16 +155,14 @@ func (a *app) maybeSendDigest(ctx context.Context) {
 		send = a.sendAlert
 	}
 	if err := send(ctx, *dest, "OpenManage weekly digest", text); err != nil {
-		log.Printf("weekly digest not delivered")
+		log.Printf("weekly digest not delivered; it will be tried again")
+		if _, err := a.db.Exec(ctx, `UPDATE monitoring_settings SET digest_last_sent_at=$1 WHERE id=TRUE`, previous); err != nil {
+			log.Printf("weekly digest: could not release the send slot: %v", err)
+		}
 	}
 }
 
-// digestOptimizeCount is 0 when the optimize tables are not present (an older database).
 func (a *app) digestOptimizeCount(ctx context.Context, now time.Time) int {
-	var exists bool
-	if err := a.db.QueryRow(ctx, `SELECT to_regclass('wifi_optimize_runs') IS NOT NULL`).Scan(&exists); err != nil || !exists {
-		return 0
-	}
 	var n int
 	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM wifi_optimize_runs
 		WHERE created_at >= $1 AND status IN ('applied','partially_applied')`, now.Add(-digestLookback)).Scan(&n); err != nil {
