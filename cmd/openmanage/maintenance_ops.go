@@ -30,7 +30,7 @@ type maintenanceOp struct {
 
 func maintenanceOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin", "operator"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesOperate,
 		Timeout: maintenanceTimeout, OutputLimit: healthOutputLimit, Audit: auditBestEffort,
 		command: command,
 	}
@@ -74,7 +74,7 @@ func parseMaintenanceServices(out string) map[string]bool {
 func maintenanceOpsFor(role string, services map[string]bool) []maintenanceOp {
 	out := []maintenanceOp{}
 	for _, m := range maintenanceOps {
-		if m.Admin && role != "admin" {
+		if m.Admin && !canDo(role, "run_admin_maintenance") {
 			continue
 		}
 		if m.Service != "" && !services[m.Service] {
@@ -91,7 +91,7 @@ func (a *app) listDeviceMaintenanceOps(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_device_maintenance_ops") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -134,7 +134,7 @@ type maintenanceRequest struct {
 
 // checkMaintenanceRequest says why a request must be refused before touching the device.
 func checkMaintenanceRequest(m maintenanceOp, role, deviceName string, in maintenanceRequest) (int, string) {
-	if m.Admin && role != "admin" {
+	if m.Admin && !canDo(role, "run_admin_maintenance") {
 		return http.StatusForbidden, "insufficient role for this action"
 	}
 	if m.Disruptive && !in.ConfirmDisruptive {
@@ -147,13 +147,13 @@ func checkMaintenanceRequest(m maintenanceOp, role, deviceName string, in mainte
 }
 
 func (a *app) listMaintenanceOps(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_maintenance_ops") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	out := []maintenanceOp{}
 	for _, m := range maintenanceOps {
-		if !m.Admin || user.Role == "admin" {
+		if !m.Admin || canDo(user.Role, "run_admin_maintenance") {
 			out = append(out, m)
 		}
 	}
@@ -172,7 +172,7 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "run_maintenance_op") {
 		return
 	}
 	var in maintenanceRequest

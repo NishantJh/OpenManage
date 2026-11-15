@@ -57,7 +57,7 @@ const (
 	operationErrLimit  = 1024
 )
 
-var readOnlyRoles = []string{"admin", "operator", "readonly"}
+var readOnlyRoles = rolesAll
 
 func readOperation(name, label, command string) operation {
 	return operation{

@@ -107,7 +107,7 @@ func (a *app) deviceActivity(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "device_activity") {
 		return
 	}
 	after, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)

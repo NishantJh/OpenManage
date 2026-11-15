@@ -69,7 +69,7 @@ func (a *app) guestPassQR(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "guest_pass_q_r") {
 		return
 	}
 	deviceID, keyID := strings.ToLower(r.PathValue("id")), strings.ToLower(r.PathValue("key"))
@@ -114,7 +114,7 @@ func (a *app) sendGuestPassQR(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "send_guest_pass_q_r") {
 		return
 	}
 	deviceID, keyID := strings.ToLower(r.PathValue("id")), strings.ToLower(r.PathValue("key"))

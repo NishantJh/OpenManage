@@ -159,11 +159,10 @@ func (a *app) enrollDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	user, ok := r.Context().Value(userContextKey).(authUser)
-	if !ok || user.Role != "admin" {
-		writeError(w, http.StatusForbidden, "administrator role required for SSH enrollment")
+	if !require(w, r, "enroll_device") {
 		return
 	}
+	user := r.Context().Value(userContextKey).(authUser)
 	key, err := encryptionKey()
 	if errors.Is(err, errEncryptionKeyInvalid) {
 		writeErrorCode(w, http.StatusServiceUnavailable, enrollCodeKeyInvalid, "SSH enrollment is disabled: server encryption key is not a base64-encoded 32-byte key")

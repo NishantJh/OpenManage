@@ -91,7 +91,7 @@ var attentionKeyRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:@\[\],-]{0,19
 // listAttention serves GET /api/attention. Every signed-in role may read the feed; the
 // response includes the caller's own dismissed items so the UI can offer Restore.
 func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "list_attention") {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -137,7 +137,7 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 
 // dismissAttention serves POST /api/attention/{key}/dismiss with {"days": 1..30}.
 func (a *app) dismissAttention(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "dismiss_attention") {
 		return
 	}
 	key := r.PathValue("key")
@@ -216,7 +216,7 @@ func (a *app) dismissAttention(w http.ResponseWriter, r *http.Request) {
 
 // restoreAttention serves DELETE /api/attention/{key} and makes the item visible again.
 func (a *app) restoreAttention(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "restore_attention") {
 		return
 	}
 	key := r.PathValue("key")

@@ -237,7 +237,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_config_change_batch") {
 		return
 	}
 	var in configBatchRequest
@@ -451,7 +451,7 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_config_change_batches") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged, undo_of,
@@ -490,7 +490,7 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or change ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_config_change_batch") {
 		return
 	}
 	var in struct {

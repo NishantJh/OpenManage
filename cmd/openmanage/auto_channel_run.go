@@ -562,7 +562,7 @@ type acChangeRow struct {
 }
 
 func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "auto_channel_status") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -607,7 +607,7 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_auto_channel") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
@@ -658,7 +658,7 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 // previewAutoChannel serves POST /api/wifi/auto-channel/preview: a dry run that scans (which
 // briefly leaves each radio's channel) and reports what would happen. It writes nothing.
 func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_auto_channel") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), acRequestTimeout)
@@ -692,7 +692,7 @@ func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
 
 // revertAutoChannel serves POST /api/wifi/auto-channel/changes/{id}/revert.
 func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "revert_auto_channel") {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)

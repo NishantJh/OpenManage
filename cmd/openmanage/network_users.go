@@ -29,7 +29,7 @@ func scanNetworkUser(row pgx.Row, u *networkUser) error {
 }
 
 func (a *app) listNetworkUsers(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_network_users") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+networkUserColumns+` FROM network_users ORDER BY username`)
@@ -55,7 +55,7 @@ func (a *app) listNetworkUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) createNetworkUser(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_network_user") {
 		return
 	}
 	var in struct {
@@ -109,7 +109,7 @@ func (a *app) createNetworkUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateNetworkUser(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_network_user") {
 		return
 	}
 	id := r.PathValue("id")
@@ -160,7 +160,7 @@ func (a *app) updateNetworkUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) resetNetworkUserPassword(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "reset_network_user_password") {
 		return
 	}
 	id := r.PathValue("id")
@@ -224,7 +224,7 @@ type radiusClientInfo struct {
 // getRADIUSStatus reports whether the listener is on and which APs have a secret.
 // Secrets themselves are never returned here.
 func (a *app) getRADIUSStatus(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_r_a_d_i_u_s_status") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, rc.created_at, rc.rotated_at
@@ -270,7 +270,7 @@ func (a *app) getRADIUSStatus(w http.ResponseWriter, r *http.Request) {
 // updateRADIUSSettings saves the OpenManage LAN address that APs send RADIUS requests to,
 // so the AP setup commands are filled in for every device without asking again.
 func (a *app) updateRADIUSSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_r_a_d_i_u_s_settings") {
 		return
 	}
 	var in struct {
@@ -312,7 +312,7 @@ func (a *app) updateRADIUSSettings(w http.ResponseWriter, r *http.Request) {
 // once, so it can be entered on the AP. Until the AP side is pushed through the
 // change workflow, rotating breaks authentication until the AP is updated.
 func (a *app) rotateRADIUSSecret(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "rotate_r_a_d_i_u_s_secret") {
 		return
 	}
 	id := r.PathValue("id")
@@ -382,7 +382,7 @@ func (a *app) rotateRADIUSSecret(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) deleteRADIUSSecret(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_r_a_d_i_u_s_secret") {
 		return
 	}
 	id := r.PathValue("id")

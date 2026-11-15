@@ -109,7 +109,7 @@ func appleWiFiProfile(caDER []byte, ssid, username string) []byte {
 // downloadAppleWiFiProfile serves the profile for ?ssid=<network name>, with an
 // optional &username=<Wi-Fi user> to preset.
 func (a *app) downloadAppleWiFiProfile(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "download_apple_wi_fi_profile") {
 		return
 	}
 	ssid := r.URL.Query().Get("ssid")

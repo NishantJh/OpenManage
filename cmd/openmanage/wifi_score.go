@@ -173,7 +173,7 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 // wifiScore serves GET /api/wifi/score?days=14. Admin and operator: it names no client and
 // returns aggregate numbers only. Nothing is written.
 func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "wifi_score") {
 		return
 	}
 	days := scoreDefaultDays

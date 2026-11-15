@@ -140,7 +140,7 @@ func (a *app) readWifiConfig(ctx context.Context, deviceID string) (uciConfig, i
 }
 
 func (a *app) previewWifiSecret(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_wifi_secret") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -247,7 +247,7 @@ func (a *app) previewWifiSecret(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_wifi_secret") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -326,7 +326,7 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listWifiSecrets(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_wifi_secrets") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))

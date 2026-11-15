@@ -70,7 +70,7 @@ var writableSettings = map[string]writableSetting{
 
 func ubusWriteOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesAdmin,
 		Timeout: changeStepTimeout, OutputLimit: healthOutputLimit, Audit: auditTransactional,
 		command: command,
 	}

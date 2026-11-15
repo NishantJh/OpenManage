@@ -252,7 +252,7 @@ type guestSendRequest struct {
 
 // sendGuestWifiQR serves POST /api/devices/{id}/guest-wifi/{section}/send.
 func (a *app) sendGuestWifiQR(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "send_guest_wifi_q_r") {
 		return
 	}
 	deviceID, section := strings.ToLower(r.PathValue("id")), r.PathValue("section")

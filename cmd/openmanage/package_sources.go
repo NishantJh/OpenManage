@@ -225,7 +225,7 @@ func readPackageUpload(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 
 // createPackageSource registers a package file as a pending source.
 func (a *app) createPackageSource(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_package_source") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -341,7 +341,7 @@ type confirmPackageRequest struct {
 // confirmPackageSource makes a reviewed pending source usable. The administrator repeats
 // the SHA-256 shown on the review screen, so the file they confirm is the file they saw.
 func (a *app) confirmPackageSource(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "confirm_package_source") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -417,13 +417,13 @@ func (a *app) confirmPackageSource(w http.ResponseWriter, r *http.Request) {
 // listPackageSources never returns file contents. Operators see confirmed sources;
 // administrators also see the ones awaiting review.
 func (a *app) listPackageSources(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_sources") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageSourceColumns+` FROM package_sources
 		WHERE status='confirmed' OR ($1 AND created_at >= NOW() - $2::interval) ORDER BY name, version DESC, id DESC`,
-		user.Role == "admin", fmt.Sprintf("%d seconds", int(packagePendingTTL.Seconds())))
+		canDo(user.Role, "see_pending_package_sources"), fmt.Sprintf("%d seconds", int(packagePendingTTL.Seconds())))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load package sources")
 		return
@@ -446,7 +446,7 @@ func (a *app) listPackageSources(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) deletePackageSource(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_package_source") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

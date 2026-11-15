@@ -19,7 +19,7 @@ type wiringResponse struct {
 }
 
 func (a *app) getDeviceWiring(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "get_device_wiring") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -42,7 +42,7 @@ func (a *app) getDeviceWiring(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) putDeviceWiring(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_device_wiring") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -120,7 +120,7 @@ var portNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-]{1,32}$`)
 // patchDevicePortLabel sets or clears the optional human note on one port ("Living room TV").
 // The note is display metadata only; it is never sent to a device or used for a plan.
 func (a *app) patchDevicePortLabel(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "patch_device_port_label") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))

@@ -205,7 +205,7 @@ type triageCatalog struct {
 
 // listTriageRunbooks serves GET /api/triage/runbooks.
 func (a *app) listTriageRunbooks(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_triage_runbooks") {
 		return
 	}
 	out := triageCatalog{Runbooks: triageRunbooks, Devices: []triageDeviceView{}}
@@ -232,7 +232,7 @@ func (a *app) listTriageRunbooks(w http.ResponseWriter, r *http.Request) {
 
 // startTriageRun serves POST /api/triage/runbooks/{id}/run.
 func (a *app) startTriageRun(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_triage_run") {
 		return
 	}
 	rb, ok := triageRunbookByID(r.PathValue("id"))
@@ -322,7 +322,7 @@ func (a *app) resolveTriageTarget(ctx context.Context, rb triageRunbook, request
 
 // getTriageRun serves GET /api/triage/runs/{id}. Results are memory only.
 func (a *app) getTriageRun(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_triage_run") {
 		return
 	}
 	view, ok := a.triageRuns.get(r.PathValue("id"), time.Now())

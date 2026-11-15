@@ -512,7 +512,7 @@ func (a *app) previewVLANPathTest(w http.ResponseWriter, r *http.Request) {
 
 // runVLANPathTest serves POST /api/network/vlan-path-tests/{id}/run.
 func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "run_v_l_a_n_path_test") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -658,7 +658,7 @@ func (a *app) finishVLANPathTest(id int64, status, detail, cleanup, userID strin
 
 // listVLANPathTests serves GET /api/network/vlan-path-tests.
 func (a *app) listVLANPathTests(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_v_l_a_n_path_tests") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanPathTestColumns+` FROM vlan_path_tests ORDER BY id DESC LIMIT 20`)

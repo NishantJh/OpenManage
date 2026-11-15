@@ -303,7 +303,7 @@ func ipamFreeAddress(v ipamView, cidr, from, to string) (ip, reason, errMsg stri
 // ipamFreeAddress serves GET /api/ipam/free?subnet=<cidr>&from=<ip>&to=<ip>. Read-only. The
 // suggestion skips the DHCP pool (see ipamFreeAddress) and is never applied anywhere.
 func (a *app) ipamFreeAddressHandler(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "ipam_free_address_handler") {
 		return
 	}
 	v, ok := a.loadIPAMView(w, r)

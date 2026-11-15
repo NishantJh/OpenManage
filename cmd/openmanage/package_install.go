@@ -43,7 +43,7 @@ func packageStagePath(format string) string { return packageStageDir + "/pkg." +
 
 func packageOperation(name, label, command string, timeout time.Duration) operation {
 	op := upgradeOperation(name, label, command, timeout)
-	op.Roles = []string{"admin"}
+	op.Roles = rolesAdmin
 	return op
 }
 
@@ -220,7 +220,7 @@ func (a *app) listPackageInstalls(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_installs") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageInstallColumns+` FROM package_installs WHERE device_id=$1

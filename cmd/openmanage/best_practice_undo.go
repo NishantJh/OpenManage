@@ -105,7 +105,7 @@ type practiceUndoRequest struct {
 // it changes nothing on the device; the client applies the returned batch through the
 // existing config-change-batches apply endpoint.
 func (a *app) practiceUndoPreview(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "practice_undo_preview") {
 		return
 	}
 	var req practiceUndoRequest

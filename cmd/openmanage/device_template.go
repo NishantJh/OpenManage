@@ -402,7 +402,7 @@ func templateRadios(cfg uciConfig) map[string]string {
 }
 
 func (a *app) previewDeviceTemplate(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_device_template") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -435,7 +435,7 @@ func (a *app) previewDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_device_template") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -622,7 +622,7 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 // releaseTemplateBackup lets a person acknowledge a failed or partly copied run, which
 // unpins the pre-apply backup that run left behind. Admin only; once per run.
 func (a *app) releaseTemplateBackup(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "release_template_backup") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -892,7 +892,7 @@ func templateSectionExists(cfg uciConfig, section string) bool {
 }
 
 func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_device_template_runs") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))

@@ -744,7 +744,7 @@ func validBotRole(role string) bool { return role == "qr_only" || role == "qr_an
 
 // listBotChatRoles serves GET /api/chat-destinations/{id}/bot-chats.
 func (a *app) listBotChatRoles(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_bot_chat_roles") {
 		return
 	}
 	destinationID := strings.ToLower(r.PathValue("destination"))
@@ -807,7 +807,7 @@ type botChatRoleInput struct {
 // validated, sealed, and checked against the existing allowlist inside a table lock so two
 // simultaneous requests cannot add the same chat twice or exceed the cap.
 func (a *app) createBotChatRole(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_bot_chat_role") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -927,7 +927,7 @@ func (a *app) createBotChatRole(w http.ResponseWriter, r *http.Request) {
 
 // deleteBotChatRole serves DELETE /api/chat-destinations/{id}/bot-chats/{chat}.
 func (a *app) deleteBotChatRole(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_bot_chat_role") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -975,7 +975,7 @@ type guestBotStatus struct {
 
 // getGuestBot serves GET /api/guest-bot, the admin kill-switch status.
 func (a *app) getGuestBot(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_guest_bot") {
 		return
 	}
 	var out guestBotStatus
@@ -1002,7 +1002,7 @@ func (a *app) getGuestBot(w http.ResponseWriter, r *http.Request) {
 // putGuestBot serves PUT /api/guest-bot. Turning the kill switch on stops every poller
 // immediately and removes all bot-created keys that are still live.
 func (a *app) putGuestBot(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_guest_bot") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

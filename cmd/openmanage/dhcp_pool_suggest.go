@@ -220,7 +220,7 @@ func suggestPool(sub ipamSubnet, addrs []ipamAddress, roles []planRole) poolSugg
 
 // GET /api/ipam/pool-suggestions. Read-only, from the saved snapshots and the last client poll.
 func (a *app) listPoolSuggestions(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_pool_suggestions") {
 		return
 	}
 	v, ok := a.loadIPAMView(w, r)

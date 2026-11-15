@@ -156,7 +156,7 @@ func (a *app) getDevicePackageSet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_device_package_set") {
 		return
 	}
 	var exists bool
@@ -182,7 +182,7 @@ func (a *app) putDevicePackageSet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_device_package_set") {
 		return
 	}
 	var in packageSetRequest
@@ -313,7 +313,7 @@ func (a *app) restoreDevicePackageSetRevision(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid device or revision")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "restore_device_package_set_revision") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

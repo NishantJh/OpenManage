@@ -69,7 +69,7 @@ func withVLANOutput(op operation) operation {
 // raw export never leaves the server.
 var networkExportOperation = operation{
 	Name: "uci_export_network", Label: "Network configuration export", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: vlanOperationTTL, OutputLimit: vlanExportLimit,
+	Roles: rolesAdmin, Timeout: vlanOperationTTL, OutputLimit: vlanExportLimit,
 	Audit: auditBestEffort, command: "uci export network",
 }
 

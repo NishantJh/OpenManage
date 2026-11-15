@@ -293,7 +293,7 @@ func (a *app) listPackageReinstallBatches(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_reinstall_batches") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageReinstallBatchColumns+` FROM package_reinstall_batches WHERE device_id=$1

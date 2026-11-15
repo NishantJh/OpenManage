@@ -88,7 +88,7 @@ func networkSwitchValidation(name, address string, portCount int, notes string) 
 }
 
 func (a *app) listNetworkSwitches(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_network_switches") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+networkSwitchColumns+` FROM network_switches ORDER BY lower(name), id`)
@@ -114,7 +114,7 @@ func (a *app) listNetworkSwitches(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_network_switch") {
 		return
 	}
 	var in struct {
@@ -159,7 +159,7 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_network_switch") {
 		return
 	}
 	id := r.PathValue("id")
@@ -238,7 +238,7 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) deleteNetworkSwitch(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_network_switch") {
 		return
 	}
 	id := r.PathValue("id")

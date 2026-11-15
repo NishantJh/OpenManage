@@ -71,7 +71,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_wifi_package_preview") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
@@ -113,7 +113,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_wifi_package_upgrade") {
 		return
 	}
 	var in wifiUpgradeRequest
@@ -188,7 +188,7 @@ func (a *app) listWifiPackageUpgrades(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_wifi_package_upgrades") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+wifiUpgradeColumns+` FROM wifi_package_upgrades
@@ -223,7 +223,7 @@ func (a *app) cancelWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "cancel_wifi_package_upgrade") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

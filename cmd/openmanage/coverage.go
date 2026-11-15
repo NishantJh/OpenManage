@@ -170,7 +170,7 @@ func buildCoverage(layout floorLayout, samples []roomSample, names map[string]st
 }
 
 func (a *app) wifiCoverage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "wifi_coverage") {
 		return
 	}
 	layout, err := a.loadFloorLayout(r.Context())

@@ -464,7 +464,7 @@ type haInput struct {
 }
 
 func (a *app) getHomeAssistant(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_home_assistant") {
 		return
 	}
 	s, err := a.loadHASettings(r.Context())
@@ -540,7 +540,7 @@ func applyHAInput(cur haSettings, in haInput) (next haSettings, creds *haCredent
 }
 
 func (a *app) putHomeAssistant(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_home_assistant") {
 		return
 	}
 	var in haInput
@@ -655,7 +655,7 @@ func (a *app) putHomeAssistant(w http.ResponseWriter, r *http.Request) {
 // settings (enabled or not), so the connection, TLS and login can be checked before turning
 // the feature on. The message holds no client information.
 func (a *app) testHomeAssistant(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "test_home_assistant") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
