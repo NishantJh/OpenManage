@@ -19,7 +19,7 @@ const pages = [
   { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
-  { section: "Devices", tab: "Checks", label: "Checks", path: "/monitoring", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
+  { section: "Devices", tab: "Checks", label: "Checks", path: "/checks", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
@@ -27,7 +27,7 @@ const pages = [
   { section: "Firmware updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },
   { section: "Firmware updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
   { section: "Firmware updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
-  { section: "Wi-Fi", label: "Wi-Fi", path: "/configuration", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi", label: "Wi-Fi", path: "/wifi", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
@@ -85,9 +85,12 @@ try {
   }
   await page.goBack();
   await check(pages.find(p => p.path === "/people"));
-  await page.goto(baseUrl + "/monitoring"); // deep link / reload must hit the SPA fallback
+  await page.goto(baseUrl + "/checks"); // deep link / reload must hit the SPA fallback
   await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
-  await check(pages.find(p => p.path === "/monitoring"));
+  await check(pages.find(p => p.path === "/checks"));
+  await page.goto(baseUrl + "/monitoring"); // old address redirects
+  await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
+  await check(pages.find(p => p.path === "/checks"));
   // Phone width hides the sidebar; the page switcher must still reach every page. Four sections
   // are anchors in the bottom bar; the rest open from the More sheet.
   await page.setViewportSize({ width: 390, height: 800 });
