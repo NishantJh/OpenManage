@@ -10,13 +10,13 @@ import (
 )
 
 // nrsyncdInstallOperation runs nrsyncd's remote installer on the device. It downloads
-// the latest nrsyncd release and installs it. The device needs internet access for this.
+// the current upstream main-branch archive and installs it. The device needs internet access.
 var nrsyncdInstallOperation = operation{
 	Name: "nrsyncd_install", Label: "Install neighbor report sync",
 	Class: operationWrite, Roles: []string{"admin"},
 	Timeout: 120 * time.Second, OutputLimit: 64 * 1024,
 	Audit:   auditTransactional,
-	command: `sh -c 'cd /tmp && rm -rf nrsyncd_install && mkdir nrsyncd_install && cd nrsyncd_install && wget -q https://github.com/Fail-Safe/nrsyncd/archive/refs/heads/main.tar.gz -O nrsyncd.tar.gz && tar xzf nrsyncd.tar.gz && cd nrsyncd-main && sh scripts/install.sh --deps-auto-yes --no-start 2>&1; /etc/init.d/nrsyncd enable 2>/dev/null; /etc/init.d/nrsyncd start 2>&1; echo "EXIT:$?"'`,
+	command: `sh -c 'set -eu; cd /tmp && rm -rf nrsyncd_install && mkdir nrsyncd_install && cd nrsyncd_install && wget -q https://github.com/Fail-Safe/nrsyncd/archive/refs/heads/main.tar.gz -O nrsyncd.tar.gz && tar xzf nrsyncd.tar.gz && cd nrsyncd-main && sh scripts/install.sh --deps-auto-yes --no-start 2>&1 && /etc/init.d/nrsyncd enable && /etc/init.d/nrsyncd start'`,
 }
 
 // nrsyncdUninstallOperation removes nrsyncd from the device.
@@ -51,9 +51,8 @@ func installNrsyncd(ctx context.Context, session *deviceSession) error {
 	if res.Status != "ok" {
 		return fmt.Errorf("could not install neighbor report sync: %s", res.Error)
 	}
-	if !strings.Contains(res.Output, "EXIT:0") {
-		return fmt.Errorf("neighbor report sync installation did not complete successfully")
-	}
+	// A non-zero remote exit status is already reported by runWriteRaw. Verify the
+	// service separately; do not infer success from text printed by the installer.
 	// Verify it's running.
 	res = session.run(nrsyncdVerifyOperation)
 	if res.Status != "ok" || strings.TrimSpace(res.Output) != "running" {
