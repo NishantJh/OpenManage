@@ -42,10 +42,17 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => void refresh(), 30000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", onFocus) };
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [refresh]);
 
-  return <NetworkStateContext.Provider value={{ state, loading, error, refresh }}>{children}</NetworkStateContext.Provider>;
+  return (
+    <NetworkStateContext.Provider value={{ state, loading, error, refresh }}>
+      {children}
+    </NetworkStateContext.Provider>
+  );
 }
 
 export function useNetworkState(): NetworkStateValue {

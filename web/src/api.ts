@@ -1,35 +1,68 @@
 // Every API call goes through here so state-changing requests always carry the CSRF token.
-export function csrfToken(){return document.cookie.split("; ").find(c=>c.startsWith("om_csrf="))?.slice("om_csrf=".length)??""}
+export function csrfToken() {
+  return (
+    document.cookie
+      .split("; ")
+      .find((c) => c.startsWith("om_csrf="))
+      ?.slice("om_csrf=".length) ?? ""
+  );
+}
 
 // The app listens for this to return to the sign-in screen when a session expires.
-export const unauthorizedEvent="om:unauthorized";
-export function onUnauthorized(fn:()=>void){window.addEventListener(unauthorizedEvent,fn);return()=>window.removeEventListener(unauthorizedEvent,fn)}
+export const unauthorizedEvent = "om:unauthorized";
+export function onUnauthorized(fn: () => void) {
+  window.addEventListener(unauthorizedEvent, fn);
+  return () => window.removeEventListener(unauthorizedEvent, fn);
+}
 
-type Method="GET"|"POST"|"PUT"|"PATCH"|"DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-function noteUnauthorized(r:Response,path:string){
-  if(r.status===401&&!path.startsWith("/api/auth/login")&&!path.startsWith("/api/auth/me"))window.dispatchEvent(new Event(unauthorizedEvent));
+function noteUnauthorized(r: Response, path: string) {
+  if (r.status === 401 && !path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/me"))
+    window.dispatchEvent(new Event(unauthorizedEvent));
 }
 
 // apiFetch sends a request with the CSRF header on every non-GET call and a JSON body when given one.
-export function apiFetch(path:string,method:Method="GET",body?:unknown,{csrf=true,signal}:{csrf?:boolean;signal?:AbortSignal}={}){
- const headers:Record<string,string>={};
- if(body!==undefined)headers["Content-Type"]="application/json";
- if(method!=="GET"&&csrf)headers["X-CSRF-Token"]=csrfToken();
- const request=fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
- request.then(r=>noteUnauthorized(r,path)).catch(()=>{});
- return request;
+export function apiFetch(
+  path: string,
+  method: Method = "GET",
+  body?: unknown,
+  { csrf = true, signal }: { csrf?: boolean; signal?: AbortSignal } = {},
+) {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrfToken();
+  const request = fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  request.then((r) => noteUnauthorized(r, path)).catch(() => {});
+  return request;
 }
 
 // apiJSON returns the parsed body, or throws an Error carrying the server's message (or fallback).
-export async function apiJSON<T>(path:string,method:Method="GET",body?:unknown,fallback="Request failed",opts?:{csrf?:boolean;signal?:AbortSignal}):Promise<T>{
- const r=await apiFetch(path,method,body,opts);
- const text=await r.text();
- let data:{error?:string}={};
- if(text){try{data=JSON.parse(text)}catch{/* an empty or non-JSON body is allowed for 204 responses */}}
- if(!r.ok){
-  if(r.status===401)throw Error("Your session expired. Sign in again.");
-  throw Error(data.error||fallback);
- }
- return data as T;
+export async function apiJSON<T>(
+  path: string,
+  method: Method = "GET",
+  body?: unknown,
+  fallback = "Request failed",
+  opts?: { csrf?: boolean; signal?: AbortSignal },
+): Promise<T> {
+  const r = await apiFetch(path, method, body, opts);
+  const text = await r.text();
+  let data: { error?: string } = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      /* an empty or non-JSON body is allowed for 204 responses */
+    }
+  }
+  if (!r.ok) {
+    if (r.status === 401) throw Error("Your session expired. Sign in again.");
+    throw Error(data.error || fallback);
+  }
+  return data as T;
 }

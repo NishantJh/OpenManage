@@ -10,6 +10,15 @@ import "./theme.css";
 import "./components/ui/ui.css";
 import { installDemo } from "./demo";
 // Light is the default. A saved choice wins; the top-bar toggle writes it.
-try{document.documentElement.dataset.theme=localStorage.getItem("om_theme")==="dark"?"dark":"light"}catch{document.documentElement.dataset.theme="light"}
-if(import.meta.env.VITE_DEMO==="1")installDemo();
-createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+try {
+  document.documentElement.dataset.theme =
+    localStorage.getItem("om_theme") === "dark" ? "dark" : "light";
+} catch {
+  document.documentElement.dataset.theme = "light";
+}
+if (import.meta.env.VITE_DEMO === "1") installDemo();
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);

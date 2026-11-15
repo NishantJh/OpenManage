@@ -26,36 +26,69 @@ const tabs: { key: Tab; label: string }[] = [
   { key: "roaming", label: "Roaming" },
   { key: "channels", label: "Channels" },
 ];
-const tabKeys = tabs.map(t => t.key);
+const tabKeys = tabs.map((t) => t.key);
 function tabFromURL(): Tab {
   const t = new URLSearchParams(window.location.search).get("tab") ?? "";
   return (tabKeys.includes(t as Tab) ? t : "networks") as Tab;
 }
 
 function Section({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
-  return <section className="audit-section">
-    <div className="section-head"><div><h2>{title}</h2><p>{desc}</p></div></div>
-    {children}
-  </section>;
+  return (
+    <section className="audit-section">
+      <div className="section-head">
+        <div>
+          <h2>{title}</h2>
+          <p>{desc}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
 }
 
 // One page for the Wi-Fi work, split by job. The long single scroll mixed roaming,
 // channels, Home Assistant, fleet settings and RADIUS; each tab now owns one job.
 // Guest Wi-Fi has its own sidebar page.
-export default function WifiPage({ devices, role, onChanged, simple = false }: { devices: Device[]; role: Role; onChanged: () => void; simple?: boolean }) {
+export default function WifiPage({
+  devices,
+  role,
+  onChanged,
+  simple = false,
+}: {
+  devices: Device[];
+  role: Role;
+  onChanged: () => void;
+  simple?: boolean;
+}) {
   const [tab, setTab] = useState<Tab>(tabFromURL);
-  const [report, setReport] = useState<RoamingReport | null>(null), [reportError, setReportError] = useState(""), [reportLoading, setReportLoading] = useState(true);
-  const isAdmin = role === "admin", canWrite = isAdmin || role === "operator";
+  const [report, setReport] = useState<RoamingReport | null>(null),
+    [reportError, setReportError] = useState(""),
+    [reportLoading, setReportLoading] = useState(true);
+  const isAdmin = role === "admin",
+    canWrite = isAdmin || role === "operator";
   async function loadReport(live = false) {
-    setReportLoading(true); setReportError("");
+    setReportLoading(true);
+    setReportError("");
     try {
       const path = live ? "/api/wifi/roaming-check/refresh" : "/api/wifi/roaming-check";
-      setReport(await apiJSON<RoamingReport>(path, live ? "POST" : "GET", undefined, "Could not run the roaming check"));
+      setReport(
+        await apiJSON<RoamingReport>(
+          path,
+          live ? "POST" : "GET",
+          undefined,
+          "Could not run the roaming check",
+        ),
+      );
     } catch (e) {
       setReportError(e instanceof Error ? e.message : "Could not run the roaming check");
-    } finally { setReportLoading(false); }
+    } finally {
+      setReportLoading(false);
+    }
   }
-  useEffect(() => { if (isAdmin) void loadReport(); else setReportLoading(false) }, [isAdmin]);
+  useEffect(() => {
+    if (isAdmin) void loadReport();
+    else setReportLoading(false);
+  }, [isAdmin]);
   useEffect(() => {
     const onPop = () => setTab(tabFromURL());
     window.addEventListener("popstate", onPop);
@@ -68,42 +101,130 @@ export default function WifiPage({ devices, role, onChanged, simple = false }: {
     u.searchParams.set("tab", next);
     window.history.pushState(null, "", u);
   }
-  return <NetworkStateProvider><div className="wifi-page">
-    <Tabs items={tabs.map(t => ({ ...t, href: "/configuration?tab=" + t.key }))} value={tab} onChange={changeTab} label="Wi-Fi sections"/>
-    <WifiSnapshotNotice report={report} devices={devices} onCaptured={() => void loadReport()}/>
+  return (
+    <NetworkStateProvider>
+      <div className="wifi-page">
+        <Tabs
+          items={tabs.map((t) => ({ ...t, href: "/configuration?tab=" + t.key }))}
+          value={tab}
+          onChange={changeTab}
+          label="Wi-Fi sections"
+        />
+        <WifiSnapshotNotice
+          report={report}
+          devices={devices}
+          onCaptured={() => void loadReport()}
+        />
 
-    {tab === "networks" && <>
-      <WifiNetworks isAdmin={isAdmin} report={report} loading={reportLoading} error={reportError} onRefresh={() => void loadReport()} onOpenRoaming={() => changeTab("roaming")}/>
-      {isAdmin && <WifiPassphraseCard onChanged={onChanged}/>}
-      {isAdmin ? <>
-        <Section title="Best-practice checks" desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied.">
-          <BestPractice onChanged={onChanged} />
-        </Section>
-        <div className="tools"><span className="muted">Related settings:</span><p className="settings-moved"><a href="/preferences?tab=general" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=general")}}>Time zone and NTP</a> · <a href="/preferences?tab=integrations" onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.button!==0)return;e.preventDefault();navigate("/preferences?tab=integrations")}}>Home Assistant</a></p></div>
-        <WifiSection devices={devices} onChanged={onChanged} />
-      </> : <Callout tone="info">Advanced Wi-Fi settings are available to administrators.</Callout>}
-      {canWrite && <WifiScore/>}
-    </>}
+        {tab === "networks" && (
+          <>
+            <WifiNetworks
+              isAdmin={isAdmin}
+              report={report}
+              loading={reportLoading}
+              error={reportError}
+              onRefresh={() => void loadReport()}
+              onOpenRoaming={() => changeTab("roaming")}
+            />
+            {isAdmin && <WifiPassphraseCard onChanged={onChanged} />}
+            {isAdmin ? (
+              <>
+                <Section
+                  title="Best-practice checks"
+                  desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied."
+                >
+                  <BestPractice onChanged={onChanged} />
+                </Section>
+                <div className="tools">
+                  <span className="muted">Related settings:</span>
+                  <p className="settings-moved">
+                    <a
+                      href="/preferences?tab=general"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        navigate("/preferences?tab=general");
+                      }}
+                    >
+                      Time zone and NTP
+                    </a>{" "}
+                    ·{" "}
+                    <a
+                      href="/preferences?tab=integrations"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        navigate("/preferences?tab=integrations");
+                      }}
+                    >
+                      Home Assistant
+                    </a>
+                  </p>
+                </div>
+                <WifiSection devices={devices} onChanged={onChanged} />
+              </>
+            ) : (
+              <Callout tone="info">
+                Advanced Wi-Fi settings are available to administrators.
+              </Callout>
+            )}
+            {canWrite && <WifiScore />}
+          </>
+        )}
 
-    {tab === "clients" && <WifiClients devices={devices}/>}
+        {tab === "clients" && <WifiClients devices={devices} />}
 
-    {tab === "roaming" && <>
-      <Section title="Roaming check" desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed.">
-        {isAdmin?<WifiRoaming report={report} error={reportError} loading={reportLoading} onRefresh={() => void loadReport(true)} />:<Callout tone="info">The roaming check is available to administrators.</Callout>}
-      </Section>
-      {isAdmin && <Section title="Roaming profile" desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo.">
-        <RoamingProfile onChanged={onChanged} />
-      </Section>}
-      {isAdmin && <Section title="Learned roaming settings" desc="Waits until enough roaming data is collected, then suggests turning on fast roaming and later shows whether it helped. This only suggests.">
-        <LearnedRoaming />
-      </Section>}
-      <Section title="Roaming advisor" desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests.">
-        <WifiAdvisor role={role} simple={simple}/>
-      </Section>
-    </>}
+        {tab === "roaming" && (
+          <>
+            <Section
+              title="Roaming check"
+              desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
+            >
+              {isAdmin ? (
+                <WifiRoaming
+                  report={report}
+                  error={reportError}
+                  loading={reportLoading}
+                  onRefresh={() => void loadReport(true)}
+                />
+              ) : (
+                <Callout tone="info">The roaming check is available to administrators.</Callout>
+              )}
+            </Section>
+            {isAdmin && (
+              <Section
+                title="Roaming profile"
+                desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo."
+              >
+                <RoamingProfile onChanged={onChanged} />
+              </Section>
+            )}
+            {isAdmin && (
+              <Section
+                title="Learned roaming settings"
+                desc="Waits until enough roaming data is collected, then suggests turning on fast roaming and later shows whether it helped. This only suggests."
+              >
+                <LearnedRoaming />
+              </Section>
+            )}
+            <Section
+              title="Roaming advisor"
+              desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
+            >
+              <WifiAdvisor role={role} simple={simple} />
+            </Section>
+          </>
+        )}
 
-    {tab === "channels" && <Section title="Auto channel" desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change.">
-      <AutoChannel onChanged={onChanged} />
-    </Section>}
-  </div></NetworkStateProvider>;
+        {tab === "channels" && (
+          <Section
+            title="Auto channel"
+            desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change."
+          >
+            <AutoChannel onChanged={onChanged} />
+          </Section>
+        )}
+      </div>
+    </NetworkStateProvider>
+  );
 }
