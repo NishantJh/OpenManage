@@ -58,8 +58,6 @@ type app struct {
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
 	wifiLabels ifaceLabels
-	// nrsyncdNeighbors holds per-device neighbor report data from nrsyncd.
-	nrsyncdNeighbors nrsyncdNeighbors
 	// clientIPs holds MAC -> IP from each device's leases and neighbour table, so a client on
 	// an AP can be looked up in DNS even though that AP never saw its address.
 	clientIPs leaseCache
@@ -1063,7 +1061,6 @@ func (a *app) forgetDevice(id string) {
 	a.leaseNames.forget(id)
 	a.clientIPs.forget(id)
 	a.wifiLabels.forget(id)
-	a.nrsyncdNeighbors.forget(id)
 	a.ipamObs.forget(id)
 }
 
