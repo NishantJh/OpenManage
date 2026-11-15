@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -25,7 +24,7 @@ const (
 	acBatchMaxItems  = 4
 	acBatchMaxGroups = 4
 	// Manual check and revert may scan or apply on several access points, so they outlast
-	// apiRequestTimeout (see apiDeadline); the write deadline is extended to match.
+	// apiRequestTimeout (see handleLong); the write deadline is extended to match.
 	acRequestTimeout = 4 * time.Minute
 )
 
@@ -677,7 +676,6 @@ func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "a Wi-Fi change is running; try again when it finishes")
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(acRequestTimeout + 5*time.Second))
 	if !acRunning.CompareAndSwap(false, true) {
 		writeError(w, http.StatusConflict, "a check is already running")
 		return
@@ -703,7 +701,6 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid change id")
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(acRequestTimeout + 5*time.Second))
 	ctx, cancel := context.WithTimeout(r.Context(), acRequestTimeout)
 	defer cancel()
 	var deviceID, radio, band, from, to, status, kind string
@@ -753,11 +750,4 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 		last_changed_at=NOW(), pending_target=0, pending_count=0, checked_at=NOW() WHERE device_id=$1 AND radio=$2`,
 		deviceID, radio, restoredCh, "Put back to "+from+" by an administrator.")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reverted"})
-}
-
-// isAutoChannelLong matches the two requests that may outlast apiRequestTimeout.
-func isAutoChannelLong(r *http.Request) bool {
-	p := r.URL.Path
-	return r.Method == http.MethodPost && (p == "/api/wifi/auto-channel/preview" ||
-		(strings.HasPrefix(p, "/api/wifi/auto-channel/changes/") && strings.HasSuffix(p, "/revert")))
 }

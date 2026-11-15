@@ -252,8 +252,6 @@ func (a *app) createPackageSource(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		// The server write timeout is shorter than a slow download; extend it for this response only.
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(packageRequestTimeout + 5*time.Second))
 		if data, err = fetchPackageFile(r.Context(), path); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
 			return
@@ -522,10 +520,4 @@ func (a *app) deletePackageSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": id})
-}
-
-// isPackageSourceCreate matches POST /api/package-sources, which may download a file and so
-// outlasts apiRequestTimeout.
-func isPackageSourceCreate(r *http.Request) bool {
-	return r.Method == http.MethodPost && r.URL.Path == "/api/package-sources"
 }
