@@ -159,7 +159,7 @@ func TestRestorePreflightRequiresConfirmationWhenBackupHardwareIsMissing(t *test
 	signer := testSigner(t)
 	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
 	good := archiveInfo{
-		AuthorizedKeys: ssh.MarshalAuthorizedKey(signer.PublicKey()),
+		AuthorizedKeys:     ssh.MarshalAuthorizedKey(signer.PublicKey()),
 		HostKeyFingerprint: "SHA256:pinned",
 	}
 	live := backupBoard{Name: "tplink,c7", Release: "24.10.4"}
