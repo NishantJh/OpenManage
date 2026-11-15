@@ -12,6 +12,7 @@ Contents:
 - [Settings editor safety fix plan (P1-1, P1-2, P1-3), 2026-11-12](#settings-editor-safety-fix-plan-p1-1-p1-2-p1-3-2026-11-12)
 - [UI review against docs/ui.md (2026-11-13)](#ui-review-against-docsuimd-2026-11-13)
 - [AX23 live run, 2026-11-10](#ax23-live-run-2026-11-10)
+- [Full code review, 2026-11-15](reviews/code-review-2026-11-15.md) (separate file: fix slices for cleanup work)
 
 
 ## OpenManage safety audit

@@ -52,6 +52,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **RADIUS** ([radius](docs/radius.md)): MAC authentication, pushing AP settings, dynamic VLAN per user.
 - **Guided care** ([guided-care](docs/guided-care.md)): one-tap "make my Wi-Fi better" with trial and keep, coverage advice, guest wizard, client verdicts.
 - **Unified network state** ([development](docs/development.md)): move the remaining pages onto the shared snapshot.
+- **Code cleanup** ([code review 2026-11-15](docs/reviews/code-review-2026-11-15.md)): fix slices A (bugs), B (safety consistency), C (backend cleanup), W (web). Not started.
 - **Release** ([operations](docs/operations.md)): public copy of the commercial licence page, public container image.
 
 ## 4. Tests remaining
