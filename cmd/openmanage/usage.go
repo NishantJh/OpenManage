@@ -286,6 +286,9 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 }
 
 func (a *app) pollUsage(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+usageTimeout)
 	defer cancel()
 	a.usagePolls.mark(deviceID, time.Now()) // failures wait a full interval too
