@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Access-point apply, phase V5 (plan.md Section 10, docs/vlan-design.md). One AP at a
+// Access-point apply, phase V5 (plan.md Section 10, docs/vlans.md). One AP at a
 // time: tag the VLAN on its uplink/trunk ports and add the address-less interface an
 // SSID will attach to. Uses the same apply engine, 60 second rollback, fresh read-back
 // and inverse undo as V4. SSID mapping and passphrases are a later slice.

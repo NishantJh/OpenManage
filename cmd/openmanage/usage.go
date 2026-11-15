@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Bandwidth tracking, phase B1a (plan.md Section 13, docs/bandwidth-design.md). Opt-in, run
+// Bandwidth tracking, phase B1a (plan.md Section 13, docs/bandwidth.md). Opt-in, run
 // from the monitoring loop under its advisory lock. Each device is asked, over one typed
 // read-only operation, for the byte counters of its network interfaces. The change since the
 // previous read is added to that clock hour's row. A counter that went backwards (reboot) is

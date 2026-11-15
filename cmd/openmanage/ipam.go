@@ -15,7 +15,7 @@ import (
 // Read-only IPAM (plan.md Section 11, phase I1). Everything here is derived from data
 // OpenManage already holds: the latest configuration snapshot of each DHCP host (subnets,
 // DHCP pools, static reservations) and the lease and neighbour tables the client poll already
-// reads. Nothing contacts a device and nothing is written. See docs/ipam.md.
+// reads. Nothing contacts a device and nothing is written. See docs/addresses.md.
 
 const (
 	defaultPoolStart = 100
@@ -352,7 +352,7 @@ type ipamAddress struct {
 	InPool   bool       `json:"in_pool"`
 	Label    string     `json:"label,omitempty"` // I4, visible to every role
 	Note     string     `json:"note,omitempty"`
-	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/ipam.md (phase I2b)
+	FixedIP  bool       `json:"fixed_ip"` // heuristic, see docs/addresses.md (phase I2b)
 	// DeviceGuess says in plain words what the device probably is (from the MAC's maker), and
 	// NameSuggestion offers a name for a row that has none. Hints only; see ipam_device_guess.go.
 	DeviceGuess    string `json:"device_guess,omitempty"`

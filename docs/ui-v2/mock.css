@@ -1,4 +1,4 @@
-/* OpenManage UI v2 mock styles. Source of truth for tokens: docs/ui-v2/design-system.md.
+/* OpenManage UI v2 mock styles. Source of truth for tokens: docs/ui.md.
    Mocks only: the app gets these tokens in web/src/theme.css (slice U1). */
 @font-face{font-family:"Plus Jakarta Sans";font-weight:400;src:url(fonts/pjs-400.woff2) format("woff2")}
 @font-face{font-family:"Plus Jakarta Sans";font-weight:500;src:url(fonts/pjs-500.woff2) format("woff2")}

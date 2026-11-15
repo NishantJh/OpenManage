@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Package sources (docs/firmware-upgrades.md, "Package sources"): package files an
+// Package sources (docs/firmware.md, "Package sources"): package files an
 // administrator registers so they can be installed on devices later, such as a LuCI
 // theme that is not in the official feeds. A file comes from an upload or a one-time
 // https download. OpenManage reads its metadata, shows it (including install scripts,

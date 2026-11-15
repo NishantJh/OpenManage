@@ -14,7 +14,7 @@ import (
 
 // DHCP reservations (plan.md Section 11, phase I3): pure validation, planning and client-impact
 // logic for add, edit and remove of a UCI dhcp "host" section. Nothing here touches a device
-// or the database; dhcp_reservation_changes.go runs the workflow. See docs/ipam.md.
+// or the database; dhcp_reservation_changes.go runs the workflow. See docs/addresses.md.
 
 const (
 	dhcpReservationSetting = "dhcp.reservation"

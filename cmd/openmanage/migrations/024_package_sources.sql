@@ -1,4 +1,4 @@
--- Package sources (docs/firmware-upgrades.md, "Package sources"): package files an
+-- Package sources (docs/firmware.md, "Package sources"): package files an
 -- administrator registered for installation on devices, such as a LuCI theme that is not
 -- in the official feeds. A source starts pending and is usable only once confirmed after
 -- the administrator reviewed its metadata and scripts. The stored copy is what gets

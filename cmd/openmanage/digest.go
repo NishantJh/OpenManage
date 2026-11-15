@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Pillar 11 S4a (docs/updateplan-build.md): one weekly digest on the server clock. It reuses
+// Pillar 11 S4a (docs/guided-care.md): one weekly digest on the server clock. It reuses
 // the attention feed, the optimize-run history and automatic channel changes, and sends one
 // plain-text message to the configured alert destination. Read-only; it never contacts a
 // device and never carries a credential.

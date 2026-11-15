@@ -1,4 +1,4 @@
--- Package installs (docs/firmware-upgrades.md, "Installing a package source"): one row per
+-- Package installs (docs/firmware.md, "Installing a package source"): one row per
 -- request to install a confirmed package source on a device, with the checks that ran.
 -- The source is kept by id for reference and by name, version and hash for the record, so
 -- deleting a source later does not erase what was installed. Old app versions ignore this

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// One-click reinstall (docs/firmware-upgrades.md, "Reinstalling everything that is missing").
+// One-click reinstall (docs/firmware.md, "Reinstalling everything that is missing").
 // An administrator asks for it from the app, after a flash, by typing the device name and
 // acknowledging that install scripts run as root. The server then installs the confirmed
 // sources that fit, one at a time through the ordinary install job, and stops at the first

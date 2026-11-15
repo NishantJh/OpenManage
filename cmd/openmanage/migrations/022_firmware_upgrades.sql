@@ -1,4 +1,4 @@
--- Firmware upgrade jobs (docs/firmware-upgrades.md, step 3). A job prepares an image
+-- Firmware upgrade jobs (docs/firmware.md, step 3). A job prepares an image
 -- (build, hash check, pinned backup, staged on the device, sysupgrade -T) and later
 -- flashes it. The image itself is never stored here, only its name, size and hash.
 -- At most one open job per device. Old app versions ignore this table; dropping it

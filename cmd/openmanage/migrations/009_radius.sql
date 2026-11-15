@@ -1,4 +1,4 @@
--- Built-in RADIUS (docs/radius-design.md). Network users are Wi-Fi identities, kept
+-- Built-in RADIUS (docs/radius.md). Network users are Wi-Fi identities, kept
 -- apart from the users table so a Wi-Fi account can never sign in to OpenManage.
 CREATE TABLE IF NOT EXISTS network_users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

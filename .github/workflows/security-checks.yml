@@ -96,7 +96,7 @@ jobs:
       - name: Prepare embedded assets
         run: mkdir -p cmd/openmanage/web/dist && touch cmd/openmanage/web/dist/index.html
       - name: Run gosec
-        # Excluded classes (reviewed 2026-11-05, see docs/static-analysis.md):
+        # Excluded classes (reviewed 2026-11-05, see docs/development.md):
         # G104 best-effort Close/cleanup, G115 bounded protocol integers, G118 deliberate
         # detached job goroutines, G705/G706 non-HTML responses and operator-visible logs.
         # Individual sites use `#nosec Gxxx -- reason`.

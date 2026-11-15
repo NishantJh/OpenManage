@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Pillar 11 (docs/updateplan-build.md S5a): per-room coverage from the stored calibration
+// Pillar 11 (docs/guided-care.md S5a): per-room coverage from the stored calibration
 // fingerprints. Read-only; no device is contacted. A room is judged from the best AP that
 // heard it, and an AP with no reading is "unknown", never "weak".
 

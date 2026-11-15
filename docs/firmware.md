@@ -1,12 +1,16 @@
-# Firmware build and upgrade: design
+# Firmware and packages
+
+Firmware upgrade design and the Wi-Fi package upgrade.
+
+## Firmware build and upgrade: design
 
 Status: in progress (started 2026-10-29). Phase 0 (device backups), Phase 1 (inventory, plan, preparation, flash, verification, package sources and desired package sets) and the single-device path of plan.md Section 5 are built. Step 6 rollout is built through 6d. Sections marked "(as built)" describe the code. Other sections are design notes; where they differ from the code, the as-built notes and plan.md win.
 
-## Goal
+### Goal
 
 For each managed OpenWrt device, build a firmware image that already contains every package installed on that device (including third-party ones such as `luci-theme-fluent`), flash it, and end up with the same configuration, like ASU's "attended sysupgrade" but covering packages ASU cannot know about.
 
-## Feasibility verdict
+### Feasibility verdict
 
 Feasible, with one hard limit: the part that matches ASU (official packages, official releases) is a modest amount of work. The part that goes beyond ASU (third-party packages, config carried across releases, recovery from a bad flash) is where the effort and risk are. I would not promise "everything survives every upgrade" for the first release.
 
@@ -20,7 +24,7 @@ Hardest parts, in order:
 
 Overall size estimate: a large feature, best done in the phases below. Each phase is useful alone.
 
-## How a device is described
+### How a device is described
 
 A **package manifest** is captured per device by typed read operations and stored as a versioned snapshot beside config snapshots:
 
@@ -38,7 +42,7 @@ As built (`firmware_inventory`, `POST`/`GET /api/devices/{id}/firmware-inventory
 - Custom feed lines lose URL credentials and query strings before they are stored. Extroot means an enabled fstab mount targets `/overlay`.
 - The newest 20 inventories per device are kept. A capture that differs only in free space and memory updates the newest row instead of adding one.
 
-### Upgrade plan (as built)
+#### Upgrade plan (as built)
 
 Decided with Nishant 2026-10-29: every release the build server offers is listed (final releases, release candidates and snapshots), newest first, and the admin picks one, as in the ASU web client. apk (25.x) is supported from the start. The order agreed is: single-device upgrade with official packages first, then the package source registry.
 
@@ -49,7 +53,7 @@ Decided with Nishant 2026-10-29: every release the build server offers is listed
 - **Blockers:** extroot, no board name, no image for the board or target, and going from apk back to an opkg release. **Warnings:** same release, downgrade, snapshot, release candidate, new branch, opkg to apk, packages missing from the feeds, and no `/rom` to compare with.
 - API: `GET`/`PUT /api/firmware/settings`, `GET /api/firmware/releases`, `GET /api/devices/{id}/firmware-plan?version=` (admins and operators). The plan uses the newest stored inventory.
 
-### Comparing a device with the stock image (as built)
+#### Comparing a device with the stock image (as built)
 
 `GET /api/devices/{id}/firmware-stock-diff` (administrators and operators; needs the build server turned on) compares the device's newest inventory with the official image for the release it runs and its device profile. The stock list is the profile's default packages from upstream `profiles.json` (target defaults plus the profile's device packages, minus its `-name` entries), the same list ASU and the ImageBuilder start from.
 
@@ -58,7 +62,7 @@ Decided with Nishant 2026-10-29: every release the build server offers is listed
 - Packages installed and later uninstalled appear in neither list, and library dependencies are not listed as removed, because the stock list names only what an image build is asked for. A library installed under a dated name matches its plain stock name.
 - The Firmware page shows these two lists instead of "Installed by you" and "Removed from the image" when the build server is on, and tags added packages in the all-packages table. Without the build server it falls back to the device's own image copy (`/rom`), which can list packages that were installed and removed separately, and says so.
 
-### Preparing an upgrade (as built)
+#### Preparing an upgrade (as built)
 
 Step 3, part 1. Approved by Nishant 2026-10-29: confirmation is typing the device name (no password), settings are always kept (the flash command can never carry `-n` or `-F`), a newer release must be in the same release family or the next one the build server lists (never a snapshot); downgrades are allowed for single-device updates with a warning that must be ticked before the flash (staged rollouts still refuse) (changed by Nishant 2026-11-10: never refuse, only warn), and the first flash test is an OpenWrt x86-64 VM before his spare TP-Link Archer AX23.
 
@@ -71,7 +75,7 @@ Preparing never flashes and never touches clients; its only device write is one 
 - API (admins and operators): `POST /api/devices/{id}/firmware-upgrades` with `{"version"}`, `GET` the same path, `POST /api/devices/{id}/firmware-upgrades/{job}/cancel`. Audited: `device.firmware_upgrade_prepare`, `_ready`, `_stopped`.
 - The flash and the post-reboot checks are described next; the screens for all of it are the next part of step 3.
 
-### Flashing and verifying (as built)
+#### Flashing and verifying (as built)
 
 - **Flash** (`POST /api/devices/{id}/firmware-upgrades/{job}/flash`) is admin only and needs `confirm_name` equal to the device name, and `acknowledge_warnings` when the plan has warnings. The server claims the device with a row lock, so a restore or config change cannot start at the same moment, and moves a still-ready, unexpired job to `flashing`.
 - **Re-checks on the live device** before anything is sent: same boot id as when the image was staged, same package and release digest, the staged image still has its hash, and `sysupgrade -T` still accepts it. Any failure ends the job as `stopped` with "not flashed", removes the staged file and unpins the backup.
@@ -80,7 +84,7 @@ Preparing never flashes and never touches clients; its only device write is one 
 - **Outcomes:** `done`, `done_with_warnings`, `needs_attention`. The pinned backup stays pinned until a person acknowledges the result (`POST .../acknowledge`, admins and operators). A server restart while flashing or verifying resumes watching if the command may have been sent, and stops the job otherwise.
 - **Tested** in the container lab (OpenWrt 25.12 by default, 24.10 selectable) for the claim, the re-checks and the "never restarted" outcome; the post-reboot checks need a real restart and are tested in the VM step before the first real device.
 
-### Resuming a paused rollout (as built)
+#### Resuming a paused rollout (as built)
 
 - A rollout pauses by hand or when a device job stops or needs attention. `POST /api/firmware/rollouts/{id}/resume` (admins only, audited as `firmware.rollout_resume`) returns it to where it was: `awaiting_canary`, `canary_running`, `batch_running`, or `awaiting_batch` when the current group is already done and acknowledged. The next group is still released only by `advance`.
 - A device whose job stopped before any flash command was sent (`flash_sent_at` empty) goes back to `queued` with its job link cleared; it must be prepared again. The old job stays in the device history.
@@ -89,11 +93,11 @@ Preparing never flashes and never touches clients; its only device write is one 
 - The plan view shows a "What to do" note on every stopped or needs-attention device (`guidance` in the API).
 - Tests: `firmware_rollout_resume_test.go` (resume targets, requeue, each refusal, role check, audit, untouched state on refusal).
 
-### Real restart test (OpenWrt VM)
+#### Real restart test (OpenWrt VM)
 
 `scripts/openwrt-vm-flash-test.sh` (GitHub workflow "OpenWrt VM flash", run it by hand) boots an official OpenWrt x86-64 image in QEMU, enrolls it, prepares an upgrade to the next release and flashes it. A small stand-in for the ASU build server (`scripts/openwrt-vm/asu.py`) hands out the official image of the next release, whose checksum is first checked against the published `sha256sums`. After the VM restarts, the script requires the job to end as `done` with every check `ok`, a new boot id, the new release, the staged file gone, and the pinned backup released only on acknowledge. It starts on 24.10.3 and flashes 24.10.4 by default; both are inputs. It does not test a real ASU build or package changes, and it is not a hardware test: the first flash on real hardware is still done by hand on a spare device.
 
-## Building the image
+### Building the image
 
 | Option | Extra service | Third-party packages | Notes |
 | --- | --- | --- | --- |
@@ -102,7 +106,7 @@ Preparing never flashes and never touches clients; its only device write is one 
 | **C. Self-hosted ASU** | Yes (server plus queue) | Limited | Breaks the "no extra services" rule. Not recommended. |
 | **D. On-device `owut` / `auc`** | None | No | Quick path for official packages only; the device itself asks ASU. Weak control over verification. |
 
-### Online build services (checked 2026-10-23)
+#### Online build services (checked 2026-10-23)
 
 | Service | Third-party packages (e.g. `luci-theme-fluent`) | Trust and cost |
 | --- | --- | --- |
@@ -115,7 +119,7 @@ So no online service builds third-party packages for you without you running som
 
 Decision (Nishant, 2026-10-23): **public ASU is the default** (official packages, third-party ones reinstalled after the flash). **Self-hosted ASU is an optional mode** for users who want to run their own server, kept entirely outside the OpenManage stack so the core still has no extra services. A local Image Builder (B) is not planned unless the self-hosted mode proves insufficient. OpenManage never gets access to the Docker or Podman socket.
 
-### Optional self-hosted ASU mode
+#### Optional self-hosted ASU mode
 
 - **Setting:** an administrator-set "build server URL" (default `https://sysupgrade.openwrt.org`). OpenManage only speaks the ASU HTTP API to it, so the same code serves both modes. The URL must be `https` or an explicitly allowed private address, and is validated like other inventory addresses (bounded timeouts, no redirects to other hosts).
 - **One-command setup (planned, not yet written):** a script in the repo (for example `scripts/asu-server-setup.sh`) that the user runs on a Linux machine, such as a separate VM or LXC, never inside the OpenManage container. Spec:
@@ -129,11 +133,11 @@ Decision (Nishant, 2026-10-23): **public ASU is the default** (official packages
 
 Profile mapping: ASU needs release, target, profile and package list. The profile comes from `board_name` (commas replaced with underscores). To be confirmed in the lab for each supported model.
 
-## Third-party packages
+### Third-party packages
 
 Goal: adding an external package (for example the `luci-theme-fluent` theme) works the way OpenWrt users already do it, and is then remembered so every future upgrade restores it.
 
-### Package sources
+#### Package sources
 
 Decision (Nishant, 2026-10-23): custom packages come from a **release file** (a direct `.ipk`/`.apk` URL, typically a GitHub release asset, which is how many LuCI themes ship) or an **upload**, and are installed **allow-untrusted**, meaning the package manager's signature check is skipped for that file. Custom feeds are not part of the first version.
 
@@ -149,7 +153,7 @@ OpenManage keeps a **package source** registry (admin-managed, audited). A packa
 
 **Packages already on the device** (installed by hand before OpenManage): the inventory marks them "third-party, source unknown". The admin resolves each one by attaching a source (release file or upload). This is a one-time step and cannot be automated, because the package manager does not keep the original file. On `opkg`, a package from a custom feed the user configured by hand also shows as source unknown; the admin attaches the same kind of file source.
 
-### Package sources (as built, registry only)
+#### Package sources (as built, registry only)
 
 Registering a package source installs nothing on any device yet; installing and reinstalling after a flash come in later PRs.
 
@@ -159,7 +163,7 @@ Registering a package source installs nothing on any device yet; installing and 
 - **Review and confirm:** a registered file is stored as *pending* for one hour. An administrator confirms it by sending the SHA-256 shown on the review screen, which must match; only then is the source usable. The same file cannot be registered twice. At most 100 sources and 512 MiB are stored.
 - **Audit:** `package_source.create`, `package_source.confirm` and `package_source.delete`, each with name, version, hash and the script names.
 
-### Installing a package source (as built)
+#### Installing a package source (as built)
 
 `POST /api/devices/{id}/package-installs` (administrators only) installs a confirmed source on one device; `GET` lists the device's recent installs. It returns at once and the install runs in the background, one per device. It never runs on its own.
 
@@ -171,7 +175,7 @@ Registering a package source installs nothing on any device yet; installing and 
 - **Audit:** `device.package_install` records the source, version and hash. The package manager's output is never stored: an install script runs as root and could print a secret, and operators can read install records.
 - **Tested** on a real OpenWrt VM in the opt-in "OpenWrt VM flash test" workflow, after the flash: register, review, confirm, install, check the files and the post-install script on the VM, and a second install of the same version refused.
 
-### Removing a package now (Step 5c)
+#### Removing a package now (Step 5c)
 
 `POST /api/devices/{id}/package-removals` starts a typed, administrator-only removal job; `GET` lists recent removal attempts. This is an explicit apply-now action, separate from editing a desired package set.
 
@@ -183,13 +187,13 @@ Registering a package source installs nothing on any device yet; installing and 
 - On apk devices the job first asks `apk info -r <name>` which installed packages depend on it and refuses to continue when any do, naming them (only names matching the device's own package list are kept). apk itself never removes a dependent: it keeps the package and prints "not removed due to", so a package that is still installed after a successful command is reported as kept by the package manager. opkg refuses such a removal on its own.
 - `device.package_remove` records the device and package name. No package is removed automatically by firmware planning, flashing, desired-set editing or reinstall reporting.
 
-### Reinstalling after a flash (as built)
+#### Reinstalling after a flash (as built)
 
 The packages the official feeds do not offer (the plan's "unavailable" list, typically third-party themes) are left out of the image on purpose. After the device restarts, the upgrade's checks add **Third-party packages**: for each of those packages the device does not have, the newest confirmed package source that fits the device (same name; `.ipk` for opkg or `.apk` for apk; architecture `all`/`noarch` or equal to the device's) is named, or the reason none fits (no source, wrong format after an opkg to apk switch, wrong architecture). Any missing package makes the upgrade end "done with warnings".
 
 **Nothing is reinstalled by the flash.** (See "Reinstall all" below for the one-click version, which an administrator starts.) `GET /api/devices/{id}/package-reinstalls` lists the same candidates from the newest finished upgrade and the newest inventory; an administrator then installs each one with the install request above, typing the device name. Tested in the OpenWrt VM workflow: a package is installed from the app, the VM is flashed, the upgrade reports it missing with its source, the flash did not bring it back, and an administrator installs it again.
 
-### Reinstall all (as built)
+#### Reinstall all (as built)
 
 Still never automatic: a flash does not start it. After a flash, an administrator can press **Reinstall all** on the Software sources screen instead of installing each package.
 
@@ -201,12 +205,12 @@ Still never automatic: a flash does not start it. After a flash, an administrato
 - `GET /api/devices/{id}/package-reinstall-batches` lists the last five (administrators and operators). Migration 031 adds `package_reinstall_batches` and `package_installs.batch_id`; it is additive, and old app versions ignore both.
 - Not tested on a real device or an OpenWrt 25.x VM; the database-backed tests cover the request rules, a three-package run in order, stop at the first failed install, stop when a source is no longer confirmed, the audit trail and restart recovery. The per-package install itself is replaced by a stub in those tests; it is covered by the single-install tests.
 
-### Software sources screen and update check (as built)
+#### Software sources screen and update check (as built)
 
 - **Screen:** the Firmware page has an Extra packages section. Administrators add a package (upload or GitHub release link), read its description, dependencies and install scripts, and confirm by repeating the SHA-256. Operators see confirmed sources. Per device it shows installs, results, and the packages that need reinstalling after a flash, each with an Install button that opens the same typed-device-name confirmation.
 - **Check for update:** `POST /api/package-sources/{id}/check-update` (administrators; confirmed sources registered from a GitHub release link). It asks GitHub for the latest release tag (github.com only, same address checks as downloads), works out the matching file link by replacing the old tag in the file name, and returns `up_to_date` or `newer` with the link. It downloads and registers nothing; the administrator presses "Download for review" and the new file is a new pending source with the normal review and confirmation. It runs only when the button is pressed; there is no background check.
 
-### Desired package sets (Steps 5a–5b)
+#### Desired package sets (Steps 5a–5b)
 
 PR #132 adds a per-device desired package set with immutable, numbered revisions. Each revision records official packages to add, firmware defaults to remove, and confirmed package sources either pinned to a registered source id/version or following the latest confirmed source registered for that package name. The actor and timestamp are retained, and restoring an earlier revision creates a new revision rather than mutating history.
 
@@ -217,7 +221,7 @@ PR #132 adds a per-device desired package set with immutable, numbered revisions
 
 - Custom package sources are resolved when the firmware plan is prepared. Both `pinned` and `latest` tracking record the selected source id and version in the plan; `latest` means the latest confirmed source at plan time, not an unreviewed source swap during flashing. After the flash, the reinstall report uses that exact source and reports compatibility or availability problems. It never installs automatically; an administrator still starts the typed install operation.
 
-### The package set changes over time
+#### The package set changes over time
 
 The desired package set is per device; there is no device-group model or inheritance yet. It contains official packages to add, firmware defaults to remove, and custom package sources. Every edit creates an immutable, audited revision. Restoring history creates another revision rather than rewriting an earlier one.
 
@@ -229,7 +233,7 @@ Package install and package removal are separate, explicitly administrator-start
 
 Drift reporting against the desired package set is deferred. The current UI provides the desired-set editor and revision history, while the firmware plan is the point at which desired state is compared with the target release.
 
-### What an upgrade keeps and adds
+#### What an upgrade keeps and adds
 
 One upgrade does three things, in this order:
 1. **Keeps what is installed.** The build request carries every package the device has, plus removed defaults (see "Common cases").
@@ -238,7 +242,7 @@ One upgrade does three things, in this order:
 
 **Auto-reinstall: not built.** Custom packages are never reinstalled automatically. After the flash, the upgrade report lists the packages the device lacks, with their sources, and an administrator starts the reinstall (see "Reinstall all"). The desired set stays as it was, so the next upgrade keeps the same packages. Editing the set changes only the next firmware plan.
 
-### Using sources during an upgrade
+#### Using sources during an upgrade
 
 1. **Reinstall after the flash** (built; an administrator starts it). Once the device is back, the upgrade report lists the third-party packages it lacks, and an administrator installs each one from its source. Risk: the device briefly runs without the package (for a LuCI theme it falls back to the default theme), and the package must still suit the new release; a LuCI theme built for another LuCI version can fail to load.
 2. **Baked into the image: not supported for file sources.** ASU can only add packages through a feed allow list, not single files, so file and upload sources are always reinstalled after the flash. Feed support (and baking) is a possible later addition.
@@ -248,7 +252,7 @@ Compatibility warnings before an upgrade: list third-party packages that are arc
 
 Out of scope: building packages from source, and a package store or search across the internet.
 
-## Common cases
+### Common cases
 
 Checked with Nishant 2026-10-23. Sources for the claims below are forum posts, not official docs, so confirm each in the lab.
 
@@ -259,7 +263,7 @@ Checked with Nishant 2026-10-23. Sources for the claims below are forum posts, n
 5. **Held package versions, custom files and scripts** (`rc.local`, hotplug scripts, certificates, `authorized_keys`): kept through the sysupgrade keep list (`/etc/sysupgrade.conf`). The upgrade plan shows that list so the admin can check it before flashing.
 6. **Packages on a USB drive (extroot):** out of scope for now. Devices using extroot are detected and the upgrade is refused with an explanation.
 
-## Preserving and reapplying configuration
+### Preserving and reapplying configuration
 
 - Default path: `sysupgrade` with config kept (`-k`, the default), which restores `/etc/config` and files listed in `/etc/sysupgrade.conf` and package keep lists.
 - Before flashing, take an OpenManage config snapshot (already exists) **and** a `sysupgrade -b` backup archive, handled as described in "Device config backup (Phase 0)" below. The pre-flash archive is pinned until the upgrade is done and acknowledged.
@@ -267,7 +271,7 @@ Checked with Nishant 2026-10-23. Sources for the claims below are forum posts, n
 - After the flash and package reinstall, run the existing drift diff and show the result. Differences caused by release migrations are expected and are reviewed by the administrator, not silently overwritten.
 - Large release jumps (for example 23.05 to 24.10) are blocked in Phase 1; only the same release family or the next one is allowed, with a warning.
 
-## Device config backup (Phase 0)
+### Device config backup (Phase 0)
 
 A `sysupgrade -b` archive is root-equivalent for the router. As data it holds Wi-Fi PSKs, RADIUS shared secrets, the dropbear host private key, TLS and VPN private keys, and `/etc/shadow` (an offline-crackable root hash). As code, restoring it writes `rc.local`, hotplug and `uci-defaults` scripts, `authorized_keys` and `/etc/shadow`, then reboots. The rules below follow from that. Security review: [#72 comment](https://github.com/NishantJh/OpenManage/pull/72#issuecomment-6416376878).
 
@@ -322,9 +326,9 @@ Audit details carry only backup id, device id, size, keyed digest, actor and sch
 - Removing a device from inventory deletes its backups; the UI says so first.
 - Honesty notes in the UI and docs: old backups keep old secrets, so after rotating a leaked Wi-Fi or root password, older backups still hold the old one and restoring brings it back (delete them after a rotation). Deleting a row does not remove it from earlier database dumps or Proxmox backups.
 
-**Database and host backups.** With router archives in PostgreSQL, a `pg_dump` plus the key, or a Proxmox backup of the container (which includes `.env`), is root-equivalent for every managed router. [Backup and recovery](backup-recovery.md) and [home setup](home-setup.md) must say these files are stored encrypted and off-host.
+**Database and host backups.** With router archives in PostgreSQL, a `pg_dump` plus the key, or a Proxmox backup of the container (which includes `.env`), is root-equivalent for every managed router. [Backup and recovery](operations.md#backup-and-recovery) and [home setup](operations.md#home-setup-on-proxmox-install-add-devices-get-ready-for-wi-fi-sign-in) must say these files are stored encrypted and off-host.
 
-## Safety
+### Safety
 
 - **Preflight (read-only):** model/target match, upgrade path allowed, free RAM for staging the image in `/tmp`, enough flash, fresh config snapshot and backup archive exist, management path known (device reachable, pinned host key matches, a second path such as the LAN IP noted).
 - **Download verification:** the image's SHA-256 is checked against the build service's response, and `sysupgrade -T` on the device validates the image for that board before flashing (both built). Not built yet: checking official images against the release's `sha256sums` and their `usign` signatures, planned with pinned OpenWrt keys.
@@ -335,7 +339,7 @@ Audit details carry only backup id, device id, size, keyed digest, actor and sch
 - **Recovery honesty:** if the device does not return, the job ends as `needs_attention` with plain guidance: wait for the timeout, power-cycle, failsafe mode, then serial/TFTP recovery. No claim of automatic rollback unless the hardware has a dual-partition setup that is actually verified.
 - **Privacy:** option A sends model and package names to the build service. Show this once and make it an explicit opt-in setting.
 
-## Fit with the operations engine
+### Fit with the operations engine
 
 Everything runs as named typed operations with validated parameters, like `system.hostname` in config_changes.go. No generic shell and no free-form command fields.
 
@@ -354,7 +358,7 @@ New operations (names indicative):
 
 Write operations audit transactionally (a Section 2 rule). A job state machine in PostgreSQL (`planned`, `built`, `staged`, `flashing`, `verifying`, `done`, `needs_attention`) survives restarts, with no worker service: the existing server process drives it, like the monitoring loop. Migrations are additive.
 
-## Phases
+### Phases
 
 Status: 0 is built. 1 is built, including package sources, desired package sets, removals and reinstall batches. 2 is built for single devices; reinstalling third-party packages is a manual step. 3 is built through Step 6d below; 6e is not finished. 4 is not started, and only the design exists.
 
@@ -365,7 +369,7 @@ Status: 0 is built. 1 is built, including package sources, desired package sets,
 3. **Staged rollout** with canary and concurrency limits.
 4. **Optional self-hosted ASU mode:** the build-server URL setting and the setup script, with optional extra feeds (not needed for release-file or upload packages, which are reinstalled after the flash).
 
-## Open questions for Nishant
+### Open questions for Nishant
 
 1. (Decided) Public ASU by default, self-hosted ASU optional. Is the privacy note shown at first use enough?
 2. Which third-party packages do you use today besides `luci-theme-fluent`? Any with install scripts or compiled code?
@@ -376,31 +380,31 @@ Status: 0 is built. 1 is built, including package sources, desired package sets,
 7. (Decided) Release file or upload, installed allow-untrusted; feeds later if ever.
 
 
-### Desired package set UI (Step 5d)
+#### Desired package set UI (Step 5d)
 
 The Firmware page exposes the per-device desired package set. Administrators can edit official package additions, firmware-default removals, and custom package-source references. Custom sources must already be confirmed in Software sources; each entry can pin an exact registered source id/version or follow the latest confirmed source for that package name. The UI displays the current revision and the latest 50 immutable revisions. Restoring a revision creates a new revision based on the selected historical revision; it does not rewrite history.
 
 These controls change desired metadata only. Saving or restoring does not contact a device, install or remove packages, or alter an existing firmware plan. The selected revision is incorporated when a new firmware plan is prepared (Step 5b). Custom packages remain manual post-flash installs; no automatic reinstall is enabled. Operators and readonly users can inspect revision history; only administrators can edit or restore. Package-source selection is available to administrators and operators, while readonly users see recorded source references without registry details.
 
-## Step 6 — staged firmware rollout
+### Step 6 — staged firmware rollout
 
 Step 6 builds campaign coordination around the existing single-device firmware job. It does not replace that job or weaken its checks.
 
 Status: 6a to 6d are built; 6e (UI, audit and integration tests) is not finished. No fleet flashing is enabled until a physical-hardware qualification is recorded for the board, model and release.
 
-### 6a. Campaign drafts and immutable membership — implemented in PR #140
+#### 6a. Campaign drafts and immutable membership — implemented in PR #140
 
 An administrator creates a draft with a final stable target release, exactly one canary device, and up to four ordered batches (maximum five devices per batch, twenty total). The API snapshots device identity, latest stored inventory id/digest/manifest, and desired-package-set revision. Draft creation is metadata-only: no device contact, build-server request, package operation, image preparation, or flash. A draft is not executable. Admins create drafts; admins and operators can inspect the latest 20 campaigns.
 
-### 6b. Server-computed plan preview — implemented in the Step 6b PR
+#### 6b. Server-computed plan preview — implemented in the Step 6b PR
 
 An administrator requests a preview after enabling the firmware build server. OpenManage computes each member's plan from the draft's stored inventory manifest and the exact immutable desired-package-set revision captured by the draft (not the device's current revision or latest inventory). Custom package sources are resolved once and stored with the plan. The server rejects a changed device identity, newer inventory, changed desired-set revision, unsupported release path, or any plan blocker. Each plan is persisted with a SHA-256 digest over its release, member snapshot, and computed plan. Saving all member plans, moving the campaign to `previewed`, and writing the audit event are one transaction. A preview is immutable; changed inputs require a new draft. Planning uses bounded concurrency (at most eight devices at once). A request/build-server timeout aborts the entire preview before any plan or campaign state is persisted.
 
-### 6c. Physical-hardware qualification — implemented in the Step 6c PR
+#### 6c. Physical-hardware qualification — implemented in the Step 6c PR
 
 Administrators can record immutable qualification evidence through the hardware-qualification API. A record includes exact board/model, source and target release, test date, physical-hardware attestation, required upgrade checks, upgrade and recovery outcomes, recovery method, and an evidence reference. A record qualifies only when it is physical hardware, both outcomes passed, all required checks are present, the recovery drill was exercised, and the evidence reference is non-empty. The recovery drill is a restore from a backup in the OpenManage UI (admin password plus typed device name). Hardware recovery by hand (failsafe, TFTP, serial) is not part of OpenManage and is not required for qualification. Qualifications expire after 365 days and must match each campaign member's exact board, model, source release, and campaign target release. Qualification records are append-only at the database layer. VM/container records remain visible for traceability but never satisfy the gate. Step 6d will enforce this qualification status before allowing the canary to start.
 
-### 6d. Canary and batches — implemented in the Step 6d PR
+#### 6d. Canary and batches — implemented in the Step 6d PR
 
 An administrator starts a previewed campaign only after every distinct hardware/release group has a current exact-match physical qualification and every immutable plan is digest-valid, warning-free, blocker-free, and still current. The canary is the only device eligible for the first prepare/flash. Each device is prepared from its stored rollout plan and must pass the existing per-device typed-name flash confirmation. Campaign plan warnings cannot be acknowledged through the single-device warning override.
 
@@ -408,10 +412,75 @@ The campaign defaults to at most two concurrent flashes; an administrator may lo
 
 Any `needs_attention`, `done_with_warnings`, timeout, unreachable device, stale plan or package-set revision, failed verification, audit/persistence failure, or ambiguous flash state pauses progression. Inventory capture and desired-package-set edits are blocked while a campaign flash command is active. No automatic retry is permitted after the flash command may have been sent. Recovery is operator-led; single-partition devices may need failsafe, reset, serial, or TFTP recovery.
 
-### 6e. UI, audit and verification
+#### 6e. UI, audit and verification
 
 The UI reports campaign, canary, batch, and per-device states and the exact reason a campaign is paused. Pause/cancel operations are audited and cannot imply that an already-sent flash was cancelled. Campaign state and device membership survive app restarts. Tests cover duplicate requests, concurrent device confirmations, stale inventory/package-set snapshots, partial failure, app restart during each state, audit failures, and enforcement of the physical-hardware gate.
 
-### Explicit non-goals
+#### Explicit non-goals
 
 No unattended fleet-wide flash, no single campaign action that silently approves all devices, no forced sysupgrade flags, no snapshot/release skipping (a downgrade is refused in rollouts; single-device only with the ticked warning), no automatic package install/removal or reinstall, no retry after an ambiguous flash, and no claim of automatic rollback on single-partition hardware. The rollout controller must reuse the existing single-device prepare/flash/verify/acknowledge flow.
+
+## Full Wi-Fi package upgrade (plan.md R1b)
+
+Replaces the basic `wpad` build on one access point with the full build of the same TLS flavour, so 802.11v (BSS transition) works. It is a typed, administrator-only, per-AP job. It never runs automatically and no package name comes from a request.
+
+Code: `cmd/openmanage/wifi_package_upgrade.go` (fixed vocabulary), `wifi_package_upgrade_run.go` (SSH driver), `wifi_package_upgrade_api.go` (HTTP and storage). Migration `037_wifi_package_upgrades.sql` (additive; dropping it later loses job history only).
+
+### Allowlist
+
+Only these pairs exist (installed -> replacement). Anything else is refused.
+
+| installed | replaced by |
+| --- | --- |
+| `wpad-basic-mbedtls` | `wpad-mbedtls` |
+| `wpad-basic-wolfssl` | `wpad-wolfssl` |
+| `wpad-basic-openssl` | `wpad-openssl` |
+| `wpad-mini` | `wpad-mbedtls` (mini has no TLS library, so the default is used) |
+
+Already-full builds are reported as nothing to do. Zero or several wpad packages installed is refused.
+
+### opkg only (OpenWrt 24.10); apk is refused
+
+Devices that use apk (OpenWrt 25.12 and later) are refused when a swap would be needed. A device that already has a full build (for example `wpad-openssl`) is reported as nothing to do on either package manager. Checked against apk-tools 3.0.5 (the version OpenWrt 25.12 builds) and OpenWrt's package rules:
+
+- OpenWrt does not sign packages one by one (only the index), so `apk add` refuses a local `.apk` as untrusted unless `--allow-untrusted` is given.
+- `apk add` of a local file puts it in `/etc/apk/world` pinned by checksum, and `apk fetch --recursive` returns the whole dependency closure (libc included), so every one of those would be pinned.
+- `apk del` of the basic build also removes dependencies only it needed (for example `hostapd-common`), which the offline rollback set would not contain.
+
+Supporting apk needs a different swap design (for example one `apk add` transaction that replaces the world entry, served from a local cache that apk verifies against the signed index). That is an open decision.
+
+Probe of the AX23 (apk-tools 3.0.5, 25.12.5, read-only, 2026-11-13): `/etc/apk/world` names `wpad-openssl` and `hostapd-common` separately, so deleting the wpad entry would leave `hostapd-common`; the package indexes are not cached on the device (`apk add --simulate` finds no `wpad-mbedtls` until an index update), and only about 5 MiB of flash is free. The swap still needs a lab device with a basic build.
+
+### Flow
+
+1. **Preflight (read-only).** Inventory plus a fixed probe: installed wpad and version, uplink, Wi-Fi state, free flash and `/tmp`. Used by `GET /api/devices/{id}/wifi-package` and again by the job.
+2. **Stage, changing nothing.** Into `/tmp/.om-wifi-pkg/{new,old}`: the full package with the dependencies that are not installed yet, and the exact installed version of the current package. opkg-lede saves `--download-only` and `download` results in the current directory (`--tmp-dir` is only its scratch directory, removed on exit), so each command first changes into its staging directory. The new set uses `opkg --download-only install`, which checks the signed list and each file's hash. The old set uses `opkg download`, which checks no hash, so its SHA-256 must appear in a list under `/var/opkg-lists`. `install --force-reinstall` is never used: opkg would remove the installed package first, even with `--download-only`. Every downloaded file must be the full package, or an installed package at its installed version; if the feed no longer offers the installed version, the job stops. Hashes of the staged files are recorded.
+3. **Space.** Before download, floors: 4 MiB flash, 8 MiB `/tmp`. After staging, exact: flash needs `3 x (new + old) + 2 MiB` (3 x is a conservative estimate of installed size from package file size; both sets are counted so a rollback also fits), and `/tmp` must still have 4 MiB free with both sets staged.
+4. **Swap, detached.** A script rendered from a fixed template (package names only from the allowlist) is written to the staging directory and started with `setsid`, so an SSH drop cannot interrupt it. It re-checks the staged hashes, removes the old package (`opkg remove --force-depends`, which leaves its dependencies installed), installs from the staged files only (`opkg install` with local paths; opkg prefers files given by hand, and every missing dependency is staged), restarts wpad and reloads Wi-Fi, then waits up to about 150 s for the read-back (long enough for a DFS channel availability check). OpenManage polls the script's status file over fresh connections.
+5. **Read-back.** Wi-Fi radios up at least as many as before, one `hostapd.*` ubus object per AP interface, and each offering the `bss_transition_request` ubus method (OpenWrt's hostapd registers it only when built with `CONFIG_WNM`, which the full builds set and the basic and mini builds do not). OpenManage also repeats this, and checks the inventory (new package present, old gone), independently of the script's own verdict.
+6. **Rollback.** If the swap or the read-back fails, the script removes the new package and reinstalls the staged old files. If the script said `ok` but OpenManage's own read-back disagrees, OpenManage removes the status file and starts the same script in `rollback` mode. Outcomes: `done`, `rolled_back`, `failed` (including a failed rollback or an unconfirmed state, where the staged files are kept until reboot), `cancelled`.
+
+Decision logic is the pure function `wifiUpgradeDecision`; the script is tested by executing it against stub package managers.
+
+### Uplink refusal (heuristic)
+
+Wi-Fi restarts, so an AP that reaches the router over Wi-Fi would be cut off. Refused when any of these hold, using live state:
+
+- an enabled `wifi-iface` in `sta`, `mesh` or `adhoc` mode, or an `ap` with `wds '1'` (from `uci show wireless`);
+- no default route;
+- the default route leaves through a wireless interface;
+- the default route leaves through a bridge with no wired member port.
+
+It errs on the side of refusing. An AP with a wired uplink that also has a Wi-Fi client or mesh interface is refused too.
+
+### Safety and operations
+
+- Start needs the admin role, the exact device name, `apply_now` and an acknowledgement that Wi-Fi restarts. Audited as `device.wifi_package_upgrade` (upgrade id and flags only; no package output). One job per device, blocked while a restore, config change, firmware upgrade or other package job runs, and it blocks them.
+- Package-manager output is discarded; stored checks hold fixed text. Staging is bounded by per-command timeouts and a 20 minute job limit. Cancel works only before the swap starts (`swap_started_at`); afterwards the on-device script owns the outcome.
+- Network reached: the AP's package feeds (during staging only, from the AP itself) and the AP over SSH.
+- If the server restarts mid-job the record is marked failed with a pointer to check the device; the script finishes or rolls back by itself.
+- Rollback of this feature: the table can be left in place. On a device, a failed rollback needs the staged files in `/tmp/.om-wifi-pkg` (lost on reboot) or a configuration backup and a package reinstall; wired SSH is unaffected.
+
+### Not yet qualified
+
+The opkg command shapes and the ubus method used for the read-back were checked against the opkg-lede and hostapd sources OpenWrt 24.10 builds, but have not been run on a real 24.10 device. The read-back waits about 150 s because a 5 GHz radio on a DFS channel listens for at least 60 s before it transmits; a weather-radar channel (10 min check) can still exceed it and roll back a swap that worked. Run it on a spare AP first. A wrong shape fails safe at staging (nothing changed).

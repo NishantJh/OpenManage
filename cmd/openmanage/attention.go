@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Pillar 11 (plan.md Section 17, docs/updateplan.md G1): one ranked attention feed across
+// Pillar 11 (plan.md Section 17, docs/guided-care.md G1): one ranked attention feed across
 // the fleet. Everything is computed from data OpenManage already holds; no source contacts a
 // device. Items are safe for every signed-in role: no MACs, passphrases, keys or raw UCI.
 //

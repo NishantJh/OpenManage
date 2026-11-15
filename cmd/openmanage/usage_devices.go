@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Bandwidth B2b (docs/bandwidth-b2-b3.md): per-device Internet totals. The router that owns the
+// Bandwidth B2b (docs/bandwidth.md): per-device Internet totals. The router that owns the
 // WAN runs nlbwmon, which counts bytes per device MAC. When it is installed, OpenManage reads
 // those totals (read-only) and adds the change since the last read to that device's hour.
 // Nothing is installed or changed on the device. The first read only sets the baseline; a lower

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Guest pass keys, step E3b (docs/guest-wifi-e3-design.md section 2). Temporary guest keys need
+// Guest pass keys, step E3b (docs/guest-wifi.md section 2). Temporary guest keys need
 // the guest network on WPA2-PSK with protected management frames off and a wpa_psk_file. This
 // file only PREVIEWS that switch from the latest stored snapshot: nothing is written to the
 // device and nothing is stored. The apply step arrives with E3c, after the lab test of the

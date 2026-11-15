@@ -1,4 +1,4 @@
--- Pillar 11 (docs/updateplan-build.md S8a): per-user UI preferences. The first key is
+-- Pillar 11 (docs/guided-care.md S8a): per-user UI preferences. The first key is
 -- simple_mode; the object leaves room for later display preferences without another column.
 --
 -- Additive and restart-safe: an older app ignores the column and every user keeps the default

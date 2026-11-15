@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Room stays (plan.md Section 12, R4, docs/device-location-map.md). A stay is one period a
+// Room stays (plan.md Section 12, R4, docs/wifi.md). A stay is one period a
 // tracked client was placed in one floor plan room. Stays are derived from the placement the
 // poll round already stores (wifi_client_state.est_device_id, which has the R3 hysteresis
 // applied), so a signal flicker that does not move the estimate never opens or closes a stay.

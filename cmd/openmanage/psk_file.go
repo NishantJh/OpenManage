@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Typed non-UCI file operation psk_file.update (guest Wi-Fi step E3a, docs/guest-wifi-e3-design.md
+// Typed non-UCI file operation psk_file.update (guest Wi-Fi step E3a, docs/guest-wifi.md
 // section 1). `uci apply` rollback does not cover files, so this has its own rollback.
 //
 //   - Not a generic file write. The path must sit under /etc/hostapd/ or /tmp/ with a
@@ -173,7 +173,7 @@ func validatePSKEntries(entries []pskEntry) error {
 
 // renderPSKFile builds the file the server wants on the device. The line format is
 // hostapd's wpa_psk_file format; the design draft's "keymaterial=" form was wrong and is
-// corrected in docs/guest-wifi-e3-design.md.
+// corrected in docs/guest-wifi.md.
 func renderPSKFile(entries []pskEntry) []byte {
 	var b bytes.Buffer
 	b.WriteString("# Managed by OpenManage guest pass keys. Edits are overwritten.\n")

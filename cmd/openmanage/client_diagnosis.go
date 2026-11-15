@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Pillar 11 (docs/updateplan-build.md S7a): a read-only diagnosis for one Wi-Fi client.
+// Pillar 11 (docs/guided-care.md S7a): a read-only diagnosis for one Wi-Fi client.
 // Everything comes from stored state, hourly signal summaries and association events; no
 // device is contacted. MACs stay masked and the text names only the client/AP.
 

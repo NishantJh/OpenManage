@@ -14,7 +14,7 @@ import (
 )
 
 // The MQTT client is the Eclipse Paho Go client rather than hand-written protocol code (see
-// docs/home-assistant.md for why). It is used one-shot: connect, publish a batch with QoS 1,
+// docs/wifi.md for why). It is used one-shot: connect, publish a batch with QoS 1,
 // disconnect. There is no long-lived connection, no subscription and no inbound message
 // handler, so the broker cannot send OpenManage anything it acts on. Paho's own loggers are
 // left at their default (discarded), so no connection detail or credential reaches the log.

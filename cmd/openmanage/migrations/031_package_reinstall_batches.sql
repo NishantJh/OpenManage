@@ -1,4 +1,4 @@
--- One-click reinstall after a flash (docs/firmware-upgrades.md, "Reinstalling everything
+-- One-click reinstall after a flash (docs/firmware.md, "Reinstalling everything
 -- that is missing"). A batch records one administrator request to install several confirmed
 -- package sources on a device, one after another, stopping at the first failure. Each step
 -- is an ordinary package_installs row that points back here. Additive and re-runnable; old

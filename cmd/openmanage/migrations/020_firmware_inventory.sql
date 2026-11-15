@@ -1,4 +1,4 @@
--- Read-only firmware and package inventories (docs/firmware-upgrades.md, Phase 1). The
+-- Read-only firmware and package inventories (docs/firmware.md, Phase 1). The
 -- manifest is validated device output with feed credentials removed; it holds no
 -- secrets. digest is a plain SHA-256 of the manifest without free space and memory, so
 -- an unchanged device updates its newest row instead of storing a copy. The app keeps the newest 20 per device.

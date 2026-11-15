@@ -11,7 +11,7 @@ import (
 )
 
 // Multi-AP signal collection and placement (plan.md Section 12, R2 and R3,
-// docs/device-location-map.md). hostapd only lists clients associated to one AP, so the other
+// docs/wifi.md). hostapd only lists clients associated to one AP, so the other
 // APs' view of a client comes from usteer, which shares what every AP hears (probe requests
 // and associations) between APs. Read-only: nothing here changes a device.
 

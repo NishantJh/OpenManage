@@ -1,4 +1,4 @@
--- Pillar 11 (plan.md Section 17, docs/updateplan.md G1): per-user dismissals for the
+-- Pillar 11 (plan.md Section 17, docs/guided-care.md G1): per-user dismissals for the
 -- attention feed. Read-only suggestions are computed from data OpenManage already holds;
 -- this table only remembers that one user asked to hide one note for a while. A missing or
 -- expired row means the item is visible.

@@ -20,7 +20,7 @@ import (
 )
 
 // The upgrade plan is the read-only second step of firmware upgrades
-// (docs/firmware-upgrades.md, Phase 1). It lists every release the build server
+// (docs/firmware.md, Phase 1). It lists every release the build server
 // offers and, for one device and one chosen release, shows what an upgrade would
 // request: the ASU profile, the packages the owner installed (renamed where the
 // release renamed them), the defaults left out, and the packages the official feeds

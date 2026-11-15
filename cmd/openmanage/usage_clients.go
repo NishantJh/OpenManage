@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Bandwidth tracking, phase B1b (docs/bandwidth-design.md). The client poll already reads
+// Bandwidth tracking, phase B1b (docs/bandwidth.md). The client poll already reads
 // hostapd's per-station byte counters; when usage tracking is on, the change since the previous
 // poll is added to that client's hour. A counter that went backwards means the client
 // re-associated, so the new value is the traffic since then. A client no longer listed on an AP

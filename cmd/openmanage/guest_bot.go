@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Inbound guest Wi-Fi bot, step E3d (docs/guest-wifi-e3-design.md section 4). A Telegram
+// Inbound guest Wi-Fi bot, step E3d (docs/guest-wifi.md section 4). A Telegram
 // destination that has "Accept commands" turned on gets one long-polling goroutine. Only
 // chat IDs on its allowlist are answered; every other update is ignored without a reply.
 // The bot token is read from the sealed destination at every poll and is never logged.

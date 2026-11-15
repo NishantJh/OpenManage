@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// VLAN discovery, phase V1 (plan.md Section 10, docs/vlan-design.md). Read-only: each
+// VLAN discovery, phase V1 (plan.md Section 10, docs/vlans.md). Read-only: each
 // enrolled device is asked for the state of its network ports and for `uci export
 // network`. Nothing is stored and nothing on a device is changed. The result tells the
 // wizard which devices can carry a VLAN, which switch model each one has, which VLANs

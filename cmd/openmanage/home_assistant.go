@@ -18,7 +18,7 @@ import (
 )
 
 // Opt-in Home Assistant room presence over MQTT (plan.md Section 12, R4,
-// docs/home-assistant.md). Outbound only: the app connects to the one broker the administrator
+// docs/wifi.md). Outbound only: the app connects to the one broker the administrator
 // configured, publishes, and disconnects. For each floor plan room it publishes the number of
 // tracked clients currently placed there plus a retained Home Assistant discovery config for one
 // sensor. It never publishes a MAC, name, hostname, label or client ID: the only per-client

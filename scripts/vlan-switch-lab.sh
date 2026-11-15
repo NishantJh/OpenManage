@@ -15,7 +15,7 @@ set -Eeuo pipefail
 # sw1 and sw2 model a web-managed switch with per-port Access/Trunk modes, a Native VLAN
 # and a Trunk VLAN list (Horaco and similar). The model is strict: a Trunk port carries
 # only the VLANs in its list, and its native VLAN is untagged only when it is in the list.
-# The step order below is the order docs/vlan-switch-setup.md gives the user. After every
+# The step order below is the order docs/vlans.md gives the user. After every
 # step the PC must still reach every management address, and the new VLAN must come up
 # exactly when the last link of a path is set.
 image="${OPENWRT_IMAGE:-openwrt/rootfs:x86-64-25.12.6}"

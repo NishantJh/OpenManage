@@ -16,7 +16,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// Restore of a stored device backup (docs/firmware-upgrades.md, "Restore"). The archive
+// Restore of a stored device backup (docs/firmware.md, "Restore"). The archive
 // can rewrite rc.local, hotplug scripts, authorized_keys and /etc/shadow, so:
 //   - only archives OpenManage captured, by backup id, onto the same device;
 //   - admin only, with the administrator's password re-entered and the device name

@@ -1433,10 +1433,10 @@ expect_probe accept "accepts the rotated secret" "$new_secret" lab-wifi lab-wifi
 api GET /api/radius
 json 'assert len(d["clients"])==1 and d["dropped_packets"]>=4, d' < "$body"
 ! grep -q "$new_secret" "$body" || fail "RADIUS status returned the shared secret"
-# Run the AP commands from docs/radius-client-setup.md step 3 as written, so a guide
+# Run the AP commands from docs/radius.md step 3 as written, so a guide
 # step that uci rejects fails here first. The lab router has no radio, so the
 # section is only checked, not brought up (no wifi reload).
-guide_ap_cmds="$(python3 - docs/radius-client-setup.md <<'PY'
+guide_ap_cmds="$(python3 - docs/radius.md <<'PY'
 import re, sys
 text = open(sys.argv[1]).read()
 section = text.split("## 3. Configure the AP", 1)[1].split("\n## ", 1)[0]

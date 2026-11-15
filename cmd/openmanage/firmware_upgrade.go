@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Preparing a firmware upgrade (docs/firmware-upgrades.md, "Flash and verify design").
+// Preparing a firmware upgrade (docs/firmware.md, "Flash and verify design").
 // Preparation builds the image through the build server, checks its hash, takes and pins
 // a backup, stages the image on the device and runs sysupgrade -T. The only device write
 // is one file under /tmp, which a reboot clears, so clients notice nothing. Nothing here

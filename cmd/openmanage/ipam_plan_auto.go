@@ -15,7 +15,7 @@ import (
 // move a connected device is never acted on automatically; it stays in the Ask list.
 //
 // The full MAC is needed for the reservation but is never serialised, logged or audited; the
-// change log stores a keyed digest and a masked hint. See docs/ipam.md.
+// change log stores a keyed digest and a masked hint. See docs/addresses.md.
 
 const (
 	planAutoMACLabel  = "openmanage:ipam-plan-auto-mac:v1"

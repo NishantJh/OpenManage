@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Tagged-path test, phase V3 (plan.md Section 10, docs/vlan-design.md). It writes a
+// Tagged-path test, phase V3 (plan.md Section 10, docs/vlans.md). It writes a
 // temporary VLAN interface on the router and one access point, pings across it with
 // link-local addresses, then rolls both devices back. The 60 second rollback timer is
 // armed on both devices before the first section is applied, so a stuck test, a lost

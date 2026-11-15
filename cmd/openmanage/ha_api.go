@@ -19,7 +19,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// Home Assistant placement hints (plan.md Section 12, R7, docs/home-assistant.md). Opt-in and
+// Home Assistant placement hints (plan.md Section 12, R7, docs/wifi.md). Opt-in and
 // read-only. The app opens one WebSocket to the Home Assistant URL the administrator entered,
 // authenticates with a long-lived access token, reads the area and device registries and
 // closes. Nothing is ever written to Home Assistant. A Home Assistant device that has an area

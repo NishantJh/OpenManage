@@ -22,7 +22,7 @@ import (
 )
 
 // radiusServerName is the name in the server certificate. Clients that validate the
-// server are told to expect it together with the CA (docs/radius-design.md).
+// server are told to expect it together with the CA (docs/radius.md).
 const radiusServerName = "radius.openmanage.home.arpa"
 
 const (

@@ -3,7 +3,7 @@
 # Run on a device: ssh root@DEVICE 'sh -s' < scripts/bandwidth-b0-probe.sh
 # Optional env on the device: WINDOW=60 (seconds), generate traffic during the window.
 # Changes nothing: no UCI writes, no installs, no service restarts.
-# Prints key=value lines; paste them into docs/bandwidth-design.md (Results).
+# Prints key=value lines; paste them into docs/bandwidth.md (Results).
 WINDOW="${WINDOW:-60}"
 
 kv() { printf '%s=%s\n' "$1" "$2"; }

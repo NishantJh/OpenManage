@@ -1,4 +1,4 @@
--- Flashing and verifying a prepared firmware upgrade (docs/firmware-upgrades.md). Additive:
+-- Flashing and verifying a prepared firmware upgrade (docs/firmware.md). Additive:
 -- flash_sent_at is set just before the flash command is sent, so a restarted server knows
 -- the device may have flashed; result holds the post-reboot checks; acknowledged_at is
 -- when a person reviewed the outcome, which is when the pinned backup is released.

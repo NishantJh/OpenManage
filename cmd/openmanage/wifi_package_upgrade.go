@@ -13,7 +13,7 @@ import (
 // allowlist of package pairs, the fixed commands, the device-side swap script template,
 // the space maths, the uplink heuristic and the rollback decision. Nothing here touches
 // a device; wifi_package_upgrade_run.go drives it over SSH. See
-// docs/wifi-package-upgrade.md.
+// docs/firmware.md.
 
 const (
 	wifiPkgDir         = "/tmp/.om-wifi-pkg"
@@ -260,7 +260,7 @@ func parseWifiUplink(uplinkLines, wirelessLines []string) wifiUplink {
 }
 
 // wifiUplinkCheck refuses unless the AP demonstrably has a wired path to the router.
-// It is a heuristic over live state (see docs/wifi-package-upgrade.md): when in doubt it
+// It is a heuristic over live state (see docs/firmware.md): when in doubt it
 // refuses, because replacing the Wi-Fi package restarts Wi-Fi and a Wi-Fi-only uplink
 // would cut the AP off from OpenManage, and from the router, mid-swap.
 func wifiUplinkCheck(u wifiUplink) upgradeCheck {

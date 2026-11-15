@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Auto channel by congestion (plan.md R9, docs/auto-channel-design.md). This file is the
+// Auto channel by congestion (plan.md R9, docs/wifi.md). This file is the
 // pure planner: it takes what the scans saw and the stored history, and decides which radios
 // should change channel. It never talks to a device.
 

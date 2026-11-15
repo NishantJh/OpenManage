@@ -1,4 +1,4 @@
--- Pillar 11 S2a (docs/updateplan-build.md): one server-side Wi-Fi optimize preview.
+-- Pillar 11 S2a (docs/guided-care.md): one server-side Wi-Fi optimize preview.
 -- A run records the items a "Make my Wi-Fi better" preview would change, so apply can run in
 -- the background without the browser. Nothing here changes a device.
 --
