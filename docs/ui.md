@@ -399,6 +399,8 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 2. **People** moves into Settings as a tab (with the phone UI work). Replaces the older People note.
 3. **Guest Wi-Fi QR sending** moves into the Guest Wi-Fi page, likely as a tab.
 4. **Map bug:** selecting a room draws a very thick black oval. Change to a subtle selection style.
+5. **Map: Wi-Fi coverage from wall types (planned, not built).** The range estimate uses the walls on the floor plan. The user marks each wall with a material (drywall, brick, concrete, glass, and so on). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map; they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (add a `floor_plan` wall material row there). Estimates are a guide, not a measurement; the page says so.
+6. **Map: coverage drawn as radial arcs (planned, not built).** Nishant prefers coverage as radial arcs around each AP, not the current style. Each arc shows one signal band (for example strong, usable, weak), so the reach reads at a glance. Design the arcs with the wall-type estimate (item 5) in mind, and check the look in both themes at 1440 and 390 px.
 
 ## Working on the UI
 
