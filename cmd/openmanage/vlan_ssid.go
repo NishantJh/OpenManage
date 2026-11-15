@@ -310,58 +310,8 @@ func (a *app) vlanSSIDAPReady(ctx context.Context, run vlanSSIDRun) string {
 	return ""
 }
 
-// vlanChangeBusySQL reports any in-flight VLAN write on a device. It is also checked by
-// the shared configuration-change paths, so a settings batch cannot start under an
-// apply or a tagged-path test.
-const vlanChangeBusySQL = `SELECT
-	EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))
-	OR EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))
-	OR EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))
-	OR EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`
-
-const vlanChangeBusyMessage = "a VLAN change is running on this device"
-
-// vlanDeviceBusy reports another write that must not overlap with a VLAN change on this
-// device. It covers the shared Section 3 writes, Wi-Fi changes and both VLAN scopes.
-func vlanDeviceBusy(ctx context.Context, tx pgx.Tx, deviceID string) (string, error) {
-	return deviceBusy(ctx, tx, deviceID, false)
-}
-
-// deviceBusy is the one list of jobs that must not overlap on a device. Call it after
-// lockDeviceSQL. The firmware flash passes skipUpgrade because its own upgrade row is open
-// by then; every other claim (and device delete) passes false.
-func deviceBusy(ctx context.Context, tx pgx.Tx, deviceID string, skipUpgrade bool) (string, error) {
-	queries := []struct {
-		sql string
-		msg string
-	}{
-		{`SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, "a backup restore is running on this device"},
-		{openUpgradeSQL, openUpgradeMessage},
-		{`SELECT ` + packageInstallRunningSQL, packageInstallBusyMessage},
-		{wifiChangeBusySQL, wifiChangeBusyMessage},
-		{`SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, "another configuration change is running on this device"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))`, "a router VLAN apply is running on this device"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "an access-point VLAN apply is running on this device"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "a Wi-Fi mapping change is running on this device"},
-		{`SELECT EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`, "a tagged-path test is running on this device"},
-	}
-	for _, q := range queries {
-		if skipUpgrade && q.sql == openUpgradeSQL {
-			continue
-		}
-		var busy bool
-		if err := tx.QueryRow(ctx, q.sql, deviceID).Scan(&busy); err != nil {
-			return "", err
-		}
-		if busy {
-			return q.msg, nil
-		}
-	}
-	return "", nil
-}
-
 func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_v_l_a_n_s_s_i_d") {
 		return
 	}
 	var ack vlanSSIDAck
@@ -460,7 +410,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
 		return
 	}
-	if msg, err := vlanDeviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+	if msg, err := deviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
 		return
 	} else if msg != "" {
@@ -555,7 +505,7 @@ func (a *app) finishVLANSSID(id int64, vlanID int, deviceID, status, detail stri
 
 // listVLANSSID serves GET /api/network/vlan-ssid-applies.
 func (a *app) listVLANSSID(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_v_l_a_n_s_s_i_d") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanSSIDColumns+` FROM vlan_ssid_runs ORDER BY id DESC LIMIT 20`)

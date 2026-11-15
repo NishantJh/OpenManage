@@ -34,7 +34,7 @@ const (
 	maxBackupRetention = 20
 	backupBodyLimit    = 2 * 1024
 	// backupJobTimeout covers connecting plus the three reads of one capture. Manual
-	// requests get this long instead of apiRequestTimeout (see apiDeadline), with the
+	// requests get this long instead of apiRequestTimeout (see handleLong), with the
 	// write deadline extended to match; scheduled batches use it inside the monitoring loop.
 	backupJobTimeout = 45 * time.Second
 	backupWriteGrace = 5 * time.Second
@@ -44,7 +44,7 @@ const (
 // creates private, and stderr is dropped because it can echo file names.
 var backupOperation = operation{
 	Name: "firmware_backup", Label: "Configuration backup", Class: operationRead,
-	Roles: []string{"admin", "operator"}, Timeout: backupTimeout, OutputLimit: backupOutputLimit,
+	Roles: rolesOperate, Timeout: backupTimeout, OutputLimit: backupOutputLimit,
 	Audit: auditTransactional, command: "umask 077; sysupgrade -b - 2>/dev/null",
 }
 
@@ -164,8 +164,6 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	// The server write timeout is shorter than a slow capture; extend it for this response only.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(backupJobTimeout + backupWriteGrace))
 	ctx, cancel := context.WithTimeout(r.Context(), backupJobTimeout)
 	defer cancel()
 	out, fail := a.captureBackup(ctx, deviceID, user.ID)
@@ -289,7 +287,7 @@ func (a *app) listDeviceBackups(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_device_backups") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+deviceBackupColumns+` FROM device_backups
@@ -324,7 +322,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or backup ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "download_device_backup") {
 		return
 	}
 	var in struct {
@@ -395,7 +393,7 @@ func (a *app) deleteDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or backup ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_device_backup") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

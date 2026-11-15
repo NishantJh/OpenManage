@@ -52,7 +52,7 @@ func (a *app) undoBatchPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_batch_preview") {
 		return
 	}
 	var req batchUndoRequest

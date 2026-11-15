@@ -302,7 +302,7 @@ var settingsPages = []settingsPage{
 // getConfigSchema serves the settings schema to the browser. It is metadata only;
 // nothing here can change a device.
 func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "get_config_schema") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -311,7 +311,7 @@ func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
 		pages[i] = page
 		pages[i].Fields = append([]settingField(nil), page.Fields...)
 		for j := range pages[i].Fields {
-			pages[i].Fields[j].Editable = user.Role == "admin" && batchEditableField(pages[i].Fields[j])
+			pages[i].Fields[j].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(pages[i].Fields[j])
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pages": pages})

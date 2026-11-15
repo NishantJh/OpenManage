@@ -43,7 +43,7 @@ func packageStagePath(format string) string { return packageStageDir + "/pkg." +
 
 func packageOperation(name, label, command string, timeout time.Duration) operation {
 	op := upgradeOperation(name, label, command, timeout)
-	op.Roles = []string{"admin"}
+	op.Roles = rolesAdmin
 	return op
 }
 
@@ -87,12 +87,6 @@ var packageInstallOperations = []operation{
 	installFormats["apk"].stage, installFormats["apk"].hash, installFormats["apk"].install,
 	opPackageCleanup,
 }
-
-// packageInstallRunningSQL is true while any package operation is running on the device.
-const packageInstallRunningSQL = `EXISTS(SELECT 1 FROM package_installs WHERE device_id=$1 AND status='running')
-	OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
-	OR EXISTS(SELECT 1 FROM wifi_package_upgrades WHERE device_id=$1 AND status='running')
-	OR EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`
 
 const packageInstallBusyMessage = "a package operation is running on this device; wait for it to finish"
 
@@ -183,8 +177,7 @@ func (a *app) installPackageSource(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the install")
 		return
 	}
-	var busy string
-	err = tx.QueryRow(r.Context(), `SELECT `+packageStepBusySQL(true), deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the install")
 		return
@@ -227,7 +220,7 @@ func (a *app) listPackageInstalls(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_installs") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageInstallColumns+` FROM package_installs WHERE device_id=$1

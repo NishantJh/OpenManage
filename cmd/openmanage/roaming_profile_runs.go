@@ -183,7 +183,7 @@ func (a *app) loadRoamingRuns(ctx context.Context) ([]roamingRun, error) {
 
 // listRoamingRuns serves GET /api/wifi/roaming-profile/runs.
 func (a *app) listRoamingRuns(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_roaming_runs") {
 		return
 	}
 	runs, err := a.loadRoamingRuns(r.Context())
@@ -304,7 +304,7 @@ func (a *app) readRoamingLiveAll(ctx context.Context, devices []roamingDevice, w
 // the background (membership is decided from the live configuration, never from snapshots)
 // and the run becomes "previewed" (or failed). The browser polls the run list.
 func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_roaming_profile") {
 		return
 	}
 	var in struct {
@@ -437,7 +437,7 @@ type roamingAckRequest struct {
 // returns 202; the access points are then changed one at a time in the background and the
 // browser polls the run list.
 func (a *app) applyRoamingProfile(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_roaming_profile") {
 		return
 	}
 	runID, ok := pathInt64(r, "run")
@@ -640,7 +640,7 @@ func (a *app) finishRoamingRun(runID int64, userID string, run roamingRun, statu
 		map[string]any{"run_id": runID, "ssid": run.SSID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "roaming profile")
 }
 
 // undoRoamingProfile serves POST /api/wifi/roaming-profile/{run}/undo. It returns 202 with an
@@ -648,7 +648,7 @@ func (a *app) finishRoamingRun(runID int64, userID string, run roamingRun, statu
 // again, batches that put the backed-up values back are stored (options that were absent are
 // deleted), and the run starts applying them one at a time.
 func (a *app) undoRoamingProfile(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_roaming_profile") {
 		return
 	}
 	runID, ok := pathInt64(r, "run")

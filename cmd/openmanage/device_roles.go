@@ -11,7 +11,7 @@ func validDeviceRole(role string) bool { return role == "access_point" || role =
 // device deliberately has no Wi-Fi radios, so the roaming check and the Wi-Fi poll warnings
 // skip it. The acknowledgement can be undone with the same endpoint.
 func (a *app) setWifiAbsent(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "set_wifi_absent") {
 		return
 	}
 	id := strings.ToLower(r.PathValue("id"))
@@ -57,7 +57,7 @@ func (a *app) setWifiAbsent(w http.ResponseWriter, r *http.Request) {
 // updateDeviceRole sets what an enrolled device is for. It changes only how OpenManage
 // reads names for Wi-Fi clients; nothing is written to the device itself.
 func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "update_device_role") {
 		return
 	}
 	id := r.PathValue("id")

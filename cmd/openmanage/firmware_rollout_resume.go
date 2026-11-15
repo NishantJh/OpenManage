@@ -65,7 +65,7 @@ func firmwareRolloutResumeStatus(currentBatch int, batchStarted, batchAcked bool
 }
 
 func (a *app) resumeFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "resume_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)

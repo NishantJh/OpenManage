@@ -134,7 +134,7 @@ func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "remove_device_package") {
 		return
 	}
 	var in packageRemovalRequest
@@ -178,13 +178,7 @@ func (a *app) removeDevicePackage(w http.ResponseWriter, r *http.Request) {
 	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
-	busy := ""
-	err = tx.QueryRow(r.Context(), `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1 AND status IN ('preparing','ready','flashing','verifying')) THEN 'a firmware upgrade is open on this device; cancel or finish it first'
-		WHEN `+packageInstallRunningSQL+` THEN 'a package operation is already running on this device'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start package removal")
 		return
@@ -218,7 +212,7 @@ func (a *app) listPackageRemovals(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_removals") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageRemovalColumns+` FROM package_removals

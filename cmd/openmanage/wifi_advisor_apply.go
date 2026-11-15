@@ -58,7 +58,7 @@ type advisorRadioPlan struct {
 // wifiAdvisorRadioPlan serves GET /api/wifi/advisor/radio-plan. Admin-only: the next step can
 // change radios. It is read-only and never contacts a device.
 func (a *app) wifiAdvisorRadioPlan(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "wifi_advisor_radio_plan") {
 		return
 	}
 	now := time.Now()

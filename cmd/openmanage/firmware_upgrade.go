@@ -67,7 +67,7 @@ var (
 
 func upgradeOperation(name, label, command string, timeout time.Duration) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin", "operator"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesOperate,
 		Timeout: timeout, OutputLimit: healthOutputLimit, Audit: auditTransactional,
 		command: command,
 	}
@@ -89,9 +89,6 @@ var (
 )
 
 var upgradeOperations = []operation{opUpgradeUpload, opUpgradeHash, opUpgradeCheck, opUpgradeCleanup}
-
-const openUpgradeSQL = `SELECT EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1
-	AND status IN ('preparing','ready','flashing','verifying'))`
 
 // lockDeviceSQL takes a lock on the device's row for the rest of the transaction. Every
 // path that claims a device for a long job (upgrade, restore, config change) takes it
@@ -785,7 +782,7 @@ func (a *app) startFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return
 	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID, false)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return
@@ -832,7 +829,7 @@ func (a *app) listFirmwareUpgrades(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_firmware_upgrades") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+firmwareUpgradeColumns+` FROM firmware_upgrades WHERE device_id=$1

@@ -211,7 +211,7 @@ func (a *app) loadSharedRuns(ctx context.Context) ([]sharedRun, error) {
 
 // listSharedRuns serves GET /api/shared-settings/runs.
 func (a *app) listSharedRuns(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_shared_runs") {
 		return
 	}
 	runs, err := a.loadSharedRuns(r.Context())
@@ -248,7 +248,7 @@ func (a *app) failSharedRun(runID int64, userID, detail string) {
 		map[string]any{"run_id": runID, "phase": "finished", "status": "failed"}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "shared settings")
 }
 
 // previewSharedSettings serves POST /api/shared-settings/preview. It returns 202 with a run in
@@ -260,7 +260,7 @@ type sharedPreviewRequest struct {
 }
 
 func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_shared_settings") {
 		return
 	}
 	var in sharedPreviewRequest
@@ -425,7 +425,7 @@ func (a *app) completeSharedPreview(ctx context.Context, key []byte, userID stri
 // applySharedSettings serves POST /api/shared-settings/runs/{run}/apply. It claims the run and
 // returns 202; the devices are then changed one at a time in the background.
 func (a *app) applySharedSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_shared_settings") {
 		return
 	}
 	runID, ok := pathInt64(r, "run")
@@ -562,14 +562,14 @@ func (a *app) finishSharedRun(runID int64, userID string, run sharedRun, status,
 		map[string]any{"run_id": runID, "phase": "finished", "status": status, "devices": run.deviceIDs(), "results": results}); err != nil {
 		return
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "shared settings")
 }
 
 // undoSharedSettings serves POST /api/shared-settings/runs/{run}/undo. It returns 202 with an
 // undo run in the "preparing" state; in the background each changed device is read again,
 // batches that put the backed-up values back are stored and the run starts applying them.
 func (a *app) undoSharedSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_shared_settings") {
 		return
 	}
 	runID, ok := pathInt64(r, "run")

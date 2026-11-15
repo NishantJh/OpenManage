@@ -364,94 +364,42 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 	if _, fail := a.captureSnapshot(ctx, deviceID, userID, false); fail != nil {
 		return "could not take a baseline snapshot", nil
 	}
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var rpc struct {
-		ID string `json:"ubus_rpc_session"`
-	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpc) != nil || rpc.ID == "" {
-		return "could not open an rpcd session on the device", nil
-	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
-	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpc.ID, "scope": "uci",
-		"objects": vlanApplyGrantObjects(ops)}); res.Status != "ok" {
-		return "could not grant access to the selected settings", nil
-	}
-	if msg := stageVLANApply(session, rpc.ID, ops, secret); msg != "" {
-		return msg + "; nothing was applied", nil
-	}
-	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpc.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return "the device did not confirm the apply; its 60 second rollback timer will restore the old configuration if it was applied", nil
-	}
-	rollback := func(reason string) (string, map[string]string) {
-		res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpc.ID})
-		if res.Status != "ok" {
-			// The apply may have restarted the network and dropped this SSH connection.
-			// The rpcd session still exists on the router, so roll back over a fresh one.
-			rctx, rcancel := context.WithTimeout(context.Background(), changeStepTimeout)
-			if fresh, err := openDeviceSession(rctx, target, changeStepTimeout); err == nil {
-				res = fresh.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpc.ID})
-				fresh.Close()
+	var cfg uciConfig
+	status, detail := runStagedApply(stagedApplySpec{
+		Target: target, Session: session,
+		Grants:       vlanApplyGrantObjects(ops),
+		GrantFailMsg: "could not grant access to the selected settings",
+		// The apply restarts the network, so a dropped reply is common: check the device.
+		RecoverLostApply: true,
+		AppliedDetail:    "applied, verified over a fresh connection, and confirmed",
+		ApplyFailMsg:     "the device did not confirm the apply; its 60 second rollback timer will restore the old configuration if it was applied",
+		Stage: func(rpcID string) string {
+			if msg := stageVLANApply(session, rpcID, ops, secret); msg != "" {
+				return msg + "; nothing was applied"
 			}
-			rcancel()
-		}
-		if res.Status != "ok" {
-			return "the rollback could not be started; the 60 second timer will restore the old configuration — do not change the device now", nil
-		}
-		return reason + "; the previous configuration was restored", nil
-	}
-	// A dropped response after uci apply does not mean the apply failed. Reconnect, read
-	// the exact operations back, and confirm when they are present instead of reverting
-	// a working configuration. A missing read-back still rolls back.
-	if res.Status != "ok" {
-		rctx, rcancel := context.WithTimeout(context.Background(), changeStepTimeout)
-		check, err := openDeviceSession(rctx, target, changeStepTimeout)
-		var cfg uciConfig
-		if err == nil {
-			export := check.run(withTimeout(10*time.Second, settingsExportOperation))
-			if export.Status == "ok" {
-				cfg, _ = parseUCIExport(export.Output)
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			export := verify.run(withTimeout(10*time.Second, settingsExportOperation))
+			if export.Status != "ok" {
+				return "OpenManage could not read the settings after applying"
 			}
-			if cfg != nil && verifyVLANApply(cfg, ops, secret) {
-				if cres := check.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID}); cres.Status == "ok" {
-					check.Close()
-					rcancel()
-					return "applied (the response was lost, but the fresh read-back matched and the apply was confirmed)", vlanApplyGuards(cfg, ops)
-				}
+			parsed, err := parseUCIExport(export.Output)
+			if err != nil || !verifyVLANApply(parsed, ops, secret) {
+				return "the new settings did not read back"
 			}
-			check.Close()
-		}
-		rcancel()
-		return rollback("the device did not confirm the apply")
-	}
-	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		return rollback("OpenManage could not reconnect after applying")
-	}
-	export := verify.run(withTimeout(10*time.Second, settingsExportOperation))
-	if export.Status != "ok" {
-		verify.Close()
-		return rollback("OpenManage could not read the settings after applying")
-	}
-	cfg, err := parseUCIExport(export.Output)
-	if err != nil || !verifyVLANApply(cfg, ops, secret) {
-		verify.Close()
-		return rollback("the new settings did not read back")
-	}
-	// Confirm on the original session first, then over the fresh one. rpcd sessions are
-	// host-wide, but this keeps the common path on the connection that created it.
-	res = session.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID})
-	if res.Status != "ok" {
-		res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpc.ID})
-	}
-	verify.Close()
-	if res.Status != "ok" {
-		return rollback("the device did not accept the confirmation")
+			cfg = parsed
+			return ""
+		},
+	})
+	if status != "applied" {
+		return detail, nil
 	}
 	digests := vlanApplyGuards(cfg, ops)
 	if _, fail := a.captureSnapshot(ctx, deviceID, userID, true); fail != nil {
 		return "applied, verified and confirmed; the follow-up snapshot failed", digests
 	}
-	return "applied, verified over a fresh connection, and confirmed", digests
+	return detail, digests
 }
 
 // readVLANApplyConfig reads one device's live UCI export for stale checks.
@@ -574,7 +522,7 @@ func (a *app) undoVLANApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_v_l_a_n_apply") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -648,7 +596,7 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
-	if msg, err := vlanDeviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
+	if msg, err := deviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	} else if msg != "" {
@@ -723,7 +671,7 @@ func (a *app) finishVLANApply(id int64, vlanID int, routerID, status, detail str
 
 // listVLANApplies serves GET /api/network/vlan-applies.
 func (a *app) listVLANApplies(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_v_l_a_n_applies") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+vlanApplyRunColumns+` FROM vlan_apply_runs ORDER BY id DESC LIMIT 20`)

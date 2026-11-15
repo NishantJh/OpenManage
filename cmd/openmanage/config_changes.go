@@ -70,7 +70,7 @@ var writableSettings = map[string]writableSetting{
 
 func ubusWriteOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesAdmin,
 		Timeout: changeStepTimeout, OutputLimit: healthOutputLimit, Audit: auditTransactional,
 		command: command,
 	}
@@ -344,40 +344,12 @@ func (a *app) claimConfigChange(ctx context.Context, deviceID string, changeID i
 			WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
 			deviceID, int(changePreviewTTL.Seconds()))
 	}
-	var restoring bool
+	var busyMsg string
 	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&restoring)
+		busyMsg, err = deviceBusy(ctx, tx, deviceID)
 	}
-	if err == nil && restoring {
-		return c, http.StatusConflict, "a backup restore is running on this device"
-	}
-	var upgrading bool
-	if err == nil {
-		err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		return c, http.StatusConflict, openUpgradeMessage
-	}
-	var installing bool
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&installing)
-	}
-	if err == nil && installing {
-		return c, http.StatusConflict, packageInstallBusyMessage
-	}
-	var wifiBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
-	}
-	if err == nil && wifiBusy {
-		return c, http.StatusConflict, wifiChangeBusyMessage
-	}
-	var vlanBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, vlanChangeBusySQL, deviceID).Scan(&vlanBusy)
-	}
-	if err == nil && vlanBusy {
-		return c, http.StatusConflict, vlanChangeBusyMessage
+	if err == nil && busyMsg != "" {
+		return c, http.StatusConflict, busyMsg
 	}
 	if err == nil {
 		err = scanConfigChange(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=$3
@@ -425,54 +397,26 @@ func (a *app) runConfigChange(ctx context.Context, change configChangeRecord, se
 		return "failed", "could not take a baseline snapshot: " + fail.msg
 	}
 
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var sess struct {
-		ID string `json:"ubus_rpc_session"`
+	status, detail := runStagedApply(stagedApplySpec{
+		Target: target, Session: session,
+		Grants: [][]string{{setting.Config, "read"}, {setting.Config, "write"}},
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": setting.Config, "section": setting.Section,
+				"values": map[string]string{setting.Option: change.NewValue}}); res.Status != "ok" {
+				return opUCISet.Label + " failed; nothing was applied"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			if got, err := readSetting(verify, setting); err != nil || got != change.NewValue {
+				return "the new value did not read back"
+			}
+			return ""
+		},
+	})
+	if status != "applied" {
+		return status, detail
 	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &sess) != nil || sess.ID == "" {
-		return "failed", "could not open an rpcd session on the device"
-	}
-	defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": sess.ID})
-	steps := []struct {
-		op    operation
-		input any
-	}{
-		{opSessionGrant, map[string]any{"ubus_rpc_session": sess.ID, "scope": "uci",
-			"objects": [][]string{{setting.Config, "read"}, {setting.Config, "write"}}}},
-		{opUCISet, map[string]any{"ubus_rpc_session": sess.ID, "config": setting.Config, "section": setting.Section,
-			"values": map[string]string{setting.Option: change.NewValue}}},
-	}
-	for _, step := range steps {
-		if res := session.runWrite(step.op, step.input); res.Status != "ok" {
-			return "failed", step.op.Label + " failed; nothing was applied"
-		}
-	}
-	if res := session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": sess.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
-	}
-
-	// From here the change is live with rollback armed. Verify over a new connection.
-	rollback := func(reason string) (string, string) {
-		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": sess.ID}); res.Status != "ok" {
-			return "rolled_back", reason + "; the device's rollback timer will restore the previous configuration within " + strconv.Itoa(changeRollbackSeconds) + " seconds"
-		}
-		return "rolled_back", reason + "; the previous configuration was restored"
-	}
-	verify, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		return rollback("OpenManage could not reconnect after applying")
-	}
-	got, err := readSetting(verify, setting)
-	if err != nil || got != change.NewValue {
-		verify.Close()
-		return rollback("the new value did not read back")
-	}
-	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": sess.ID})
-	verify.Close()
-	if res.Status != "ok" {
-		return rollback("the device did not accept the confirmation")
-	}
-	detail := "applied, verified over a new connection, and confirmed"
 	if _, fail := a.captureSnapshot(ctx, change.DeviceID, userID, true); fail != nil {
 		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
 	}

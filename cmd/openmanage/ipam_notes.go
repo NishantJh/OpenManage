@@ -64,7 +64,7 @@ func (a *app) loadIPAMNotes(ctx context.Context) (map[string]ipamNoteRequest, er
 // putIPAMNote serves PUT /api/ipam/notes/{ip} (administrators). An empty label and note
 // removes the entry.
 func (a *app) putIPAMNote(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "put_i_p_a_m_note") {
 		return
 	}
 	n, ok := ip4Uint(net.ParseIP(r.PathValue("ip")))

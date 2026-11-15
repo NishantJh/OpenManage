@@ -15,7 +15,7 @@ import (
 // radio off its channel, which is part of what the administrator accepted when turning the
 // feature on. Only fixed grep patterns are applied, so neighbouring SSIDs never leave the device.
 var acInfoOperation = operation{
-	Name: "wifi_channel_info", Label: "Wi-Fi radio list", Class: operationRead, Roles: []string{"admin"},
+	Name: "wifi_channel_info", Label: "Wi-Fi radio list", Class: operationRead, Roles: rolesAdmin,
 	Timeout: 30 * time.Second, OutputLimit: 128 * 1024, Audit: auditBestEffort,
 	command: `echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; ` +
 		`for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
@@ -33,7 +33,7 @@ func acScanOperationFor(iface string) (operation, bool) {
 		return operation{}, false
 	}
 	return operation{
-		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: []string{"admin"},
+		Name: "wifi_channel_scan", Label: "Wi-Fi channel scan", Class: operationRead, Roles: rolesAdmin,
 		Timeout: 60 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400; ` +
 			`if o=$(iw dev ` + iface + ` scan 2>/dev/null); then echo "@@scan ` + iface + `"; echo "$o" | ` +

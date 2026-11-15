@@ -22,7 +22,7 @@ const (
 // validUsername keeps names readable in the audit log and free of lookalike tricks.
 var validUsername = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
-var validRoles = map[string]bool{"admin": true, "operator": true, "readonly": true}
+var validRoles = map[string]bool{roleAdmin: true, roleOperator: true, roleReadonly: true}
 
 type userRecord struct {
 	ID         string     `json:"id"`
@@ -50,7 +50,7 @@ func checkNewPassword(password string) string {
 }
 
 func (a *app) listUsers(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_users") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+userColumns+` FROM users ORDER BY created_at, username`)
@@ -76,7 +76,7 @@ func (a *app) listUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) createUser(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_user") {
 		return
 	}
 	var in struct {
@@ -157,7 +157,7 @@ func lockActiveAdmins(ctx context.Context, tx pgx.Tx) (int, error) {
 // updateUser changes a user's role or disables/re-enables them. Either change
 // revokes the user's sessions, so a demotion takes effect immediately.
 func (a *app) updateUser(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_user") {
 		return
 	}
 	id := r.PathValue("id")
@@ -211,8 +211,8 @@ func (a *app) updateUser(w http.ResponseWriter, r *http.Request) {
 	if in.Disabled != nil {
 		disabled = *in.Disabled
 	}
-	wasActiveAdmin := before.Role == "admin" && !before.Disabled
-	if wasActiveAdmin && (role != "admin" || disabled) && activeAdmins <= 1 {
+	wasActiveAdmin := before.Role == roleAdmin && !before.Disabled
+	if wasActiveAdmin && (role != roleAdmin || disabled) && activeAdmins <= 1 {
 		writeError(w, http.StatusConflict, "at least one active administrator must remain")
 		return
 	}
@@ -241,7 +241,7 @@ func (a *app) updateUser(w http.ResponseWriter, r *http.Request) {
 // resetUserPassword lets an administrator set another user's password. It revokes
 // that user's sessions.
 func (a *app) resetUserPassword(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "reset_user_password") {
 		return
 	}
 	id := r.PathValue("id")

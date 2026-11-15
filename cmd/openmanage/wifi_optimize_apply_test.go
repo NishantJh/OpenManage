@@ -130,17 +130,6 @@ func TestRunRoamingEntriesSettlesBetweenAPs(t *testing.T) {
 	}
 }
 
-func TestIsWifiOptimizeApply(t *testing.T) {
-	yes := httptest.NewRequest(http.MethodPost, "/api/wifi/optimize/12/apply", nil)
-	if !isWifiOptimizeApply(yes) {
-		t.Fatal("apply path was not recognized")
-	}
-	no := httptest.NewRequest(http.MethodPost, "/api/wifi/optimize/12/apply/x", nil)
-	if isWifiOptimizeApply(no) {
-		t.Fatal("a longer path was recognized as apply")
-	}
-}
-
 func TestOptimizeApplyValidation(t *testing.T) {
 	call := func(body, role string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/wifi/optimize/1/apply", strings.NewReader(body))

@@ -167,8 +167,7 @@ func (a *app) startPackageReinstallBatch(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "acknowledge that the packages' install scripts run as root on the device")
 		return
 	}
-	var busy string
-	err = tx.QueryRow(r.Context(), `SELECT `+packageStepBusySQL(true), deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the reinstall")
 		return
@@ -194,26 +193,6 @@ func (a *app) startPackageReinstallBatch(w http.ResponseWriter, r *http.Request)
 	}
 	go a.runPackageReinstallBatch(batch.ID, user.ID)
 	writeJSON(w, http.StatusAccepted, batch)
-}
-
-// packageStepBusySQL is the reason the device cannot take a package install now, or ”. A
-// batch's own steps pass withBatch=false: the batch itself is running, which blocks other
-// jobs, but must not block its own next step.
-func packageStepBusySQL(withBatch bool) string {
-	other := `EXISTS(SELECT 1 FROM package_installs WHERE device_id=$1 AND status='running')
-		OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
-		OR EXISTS(SELECT 1 FROM wifi_package_upgrades WHERE device_id=$1 AND status='running')`
-	if withBatch {
-		other += `
-		OR EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`
-	}
-	return `CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying') THEN '` + wifiChangeBusyMessage + `'
-		WHEN EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1 AND status IN ('preparing','ready','flashing','verifying')) THEN 'a firmware upgrade is open on this device; cancel or finish it first'
-		WHEN ` + other + ` THEN 'a package operation is already running on this device'
-		ELSE '' END`
 }
 
 // finishPackageReinstallBatch ends the batch. A running batch blocks the device's other jobs,
@@ -257,8 +236,8 @@ func (a *app) startBatchStep(ctx context.Context, batchID int64, deviceID string
 	if err != nil {
 		return 0, "could not look up the next package source"
 	}
-	var busy string
-	if err = tx.QueryRow(ctx, `SELECT `+packageStepBusySQL(false), deviceID).Scan(&busy); err != nil {
+	busy, err := deviceBusy(ctx, tx, deviceID, busyPackageBatch)
+	if err != nil {
 		return 0, "could not check the device"
 	}
 	if busy != "" {
@@ -314,7 +293,7 @@ func (a *app) listPackageReinstallBatches(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_package_reinstall_batches") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+packageReinstallBatchColumns+` FROM package_reinstall_batches WHERE device_id=$1

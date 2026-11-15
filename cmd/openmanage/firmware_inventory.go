@@ -60,7 +60,7 @@ true`
 // inventory; every role may view the stored result.
 var firmwareInventoryOperation = operation{
 	Name: "firmware_inventory", Label: "Firmware and package inventory", Class: operationRead,
-	Roles: []string{"admin", "operator"}, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
+	Roles: rolesOperate, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
 	Audit: auditBestEffort, command: firmwareInventoryCommand,
 }
 
@@ -637,7 +637,7 @@ func (a *app) getFirmwareInventory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_firmware_inventory") {
 		return
 	}
 	var inv firmwareInventory

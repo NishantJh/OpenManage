@@ -96,7 +96,7 @@ func (a *app) cachedNetworkStateWith(ctx context.Context, build func(context.Con
 // getNetworkState serves GET /api/network-state. Read-only and available to every signed-in
 // role; the snapshot carries no secrets.
 func (a *app) getNetworkState(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_network_state") {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

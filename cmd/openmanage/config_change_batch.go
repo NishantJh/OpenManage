@@ -25,7 +25,7 @@ const (
 	roamingBatchMaxItems  = 48
 	roamingBatchMaxGroups = 8
 	// A management-address move needs the write, the reconnect at the new address inside
-	// the 60 s rollback window, and the response. apiDeadline extends this route to match.
+	// the 60 s rollback window, and the response. handleLong extends this route to match.
 	configBatchApplyTimeout = 90 * time.Second
 )
 
@@ -237,7 +237,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_config_change_batch") {
 		return
 	}
 	var in configBatchRequest
@@ -451,7 +451,7 @@ func (a *app) listConfigChangeBatches(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_config_change_batches") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+configChangeColumns+`, batch_changes, base_versions, disruption_acknowledged, undo_of,
@@ -490,10 +490,9 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device or change ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_config_change_batch") {
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(configBatchApplyTimeout + 5*time.Second))
 	var in struct {
 		ConfirmName string `json:"confirm_name"`
 	}
@@ -605,35 +604,9 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 		WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`, deviceID, int(changePreviewTTL.Seconds())); err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}
-	var restoring, upgrading, operating bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&restoring); err == nil && restoring {
-		return batch, nil, http.StatusConflict, "a backup restore is running on this device"
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		return batch, nil, http.StatusConflict, openUpgradeMessage
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&operating)
-	}
-	if err == nil && operating {
-		return batch, nil, http.StatusConflict, packageInstallBusyMessage
-	}
-	var wifiBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
-	}
-	if err == nil && wifiBusy {
-		return batch, nil, http.StatusConflict, wifiChangeBusyMessage
-	}
-	var vlanBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, vlanChangeBusySQL, deviceID).Scan(&vlanBusy)
-	}
-	if err == nil && vlanBusy {
-		return batch, nil, http.StatusConflict, vlanChangeBusyMessage
+	busyMsg, err := deviceBusy(ctx, tx, deviceID)
+	if err == nil && busyMsg != "" {
+		return batch, nil, http.StatusConflict, busyMsg
 	}
 	if err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
@@ -741,104 +714,88 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 		return "failed", "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
-	res := session.runWrite(opSessionCreate, map[string]int{"timeout": changeRollbackSeconds * 2})
-	var rpcSession struct {
-		ID string `json:"ubus_rpc_session"`
-	}
-	if res.Status != "ok" || json.Unmarshal([]byte(res.Output), &rpcSession) != nil || rpcSession.ID == "" {
-		return "failed", "could not open an rpcd session on the device"
-	}
-	if move == nil {
+	spec := stagedApplySpec{
+		Target: target, Session: session,
+		Grants:       batchGrantObjects(fields),
+		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
-		defer session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpcSession.ID})
-	}
-	if res = session.runWrite(opSessionGrant, map[string]any{"ubus_rpc_session": rpcSession.ID, "scope": "uci", "objects": batchGrantObjects(fields)}); res.Status != "ok" {
-		return "failed", "could not grant access to the selected settings"
-	}
-	for _, change := range batchSetGroups(fields, batch.Changes) {
-		if res = session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcSession.ID, "config": change.Config,
-			"section": change.Section, "values": change.Values}); res.Status != "ok" {
-			return "failed", "could not stage the selected settings"
-		}
-	}
-	for _, removal := range batchRemovals(fields, batch.Changes) {
-		if res = session.runWrite(opUCIDelete, map[string]any{"ubus_rpc_session": rpcSession.ID, "config": removal.Config,
-			"section": removal.Section, "option": removal.Option}); res.Status != "ok" {
-			return "failed", "could not stage the selected settings"
-		}
-	}
-	// Recheck the exact page snapshot after staging but before committing UCI. This
-	// narrows the race with LuCI or another configuration writer during preflight.
-	preapply, err := openDeviceSession(ctx, target, changeStepTimeout)
-	if err != nil {
-		return "failed", "could not recheck settings before applying; nothing was applied"
-	}
-	preapplyConfig, err := exportDeviceConfig(preapply)
-	preapply.Close()
-	if err != nil || !settingsVersionsMatch(preapplyConfig, key, versions) || !configBatchOldValuesMatch(preapplyConfig, fields, batch.Changes) {
-		return "failed", "device settings changed while preparing; nothing was applied"
+		NoDestroy: move != nil,
+		Stage: func(rpcID string) string {
+			for _, change := range batchSetGroups(fields, batch.Changes) {
+				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": change.Config,
+					"section": change.Section, "values": change.Values}); res.Status != "ok" {
+					return "could not stage the selected settings"
+				}
+			}
+			for _, removal := range batchRemovals(fields, batch.Changes) {
+				if res := session.runWrite(opUCIDelete, map[string]any{"ubus_rpc_session": rpcID, "config": removal.Config,
+					"section": removal.Section, "option": removal.Option}); res.Status != "ok" {
+					return "could not stage the selected settings"
+				}
+			}
+			return ""
+		},
+		// Recheck the exact page snapshot after staging but before committing UCI. This
+		// narrows the race with LuCI or another configuration writer during preflight.
+		BeforeApply: func() string {
+			preapply, err := openDeviceSession(ctx, target, changeStepTimeout)
+			if err != nil {
+				return "could not recheck settings before applying; nothing was applied"
+			}
+			preapplyConfig, err := exportDeviceConfig(preapply)
+			preapply.Close()
+			if err != nil || !settingsVersionsMatch(preapplyConfig, key, versions) || !configBatchOldValuesMatch(preapplyConfig, fields, batch.Changes) {
+				return "device settings changed while preparing; nothing was applied"
+			}
+			if move != nil {
+				// Re-probe just before writing: the target may have been taken while we staged.
+				if msg := a.addressConflict(ctx, target, move.To); msg != "" {
+					return msg + "; nothing was applied"
+				}
+				if err := a.recordAddressMove(ctx, batch.DeviceID, move.From, move.To); err != nil {
+					return "could not record the address move; nothing was applied"
+				}
+			}
+			return ""
+		},
+		OnNotApplied: func() {
+			if move != nil {
+				_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
+			}
+		},
+		Open: func() (*deviceSession, error) {
+			if move != nil {
+				// Retry while the new address settles. Leave half the rollback window for the
+				// read-back and the confirm itself.
+				return openSessionAtAddress(ctx, target, move.To, time.Now().Add(changeRollbackSeconds*time.Second/2))
+			}
+			return openDeviceSession(ctx, target, changeStepTimeout)
+		},
+		Verify: func(verify *deviceSession, appliedAt time.Time) string {
+			verifiedConfig, err := exportDeviceConfig(verify)
+			if err != nil {
+				return "OpenManage could not read settings after applying"
+			}
+			for i, item := range batch.Changes {
+				got, sectionExists := readSettingFromConfig(verifiedConfig, fields[i])
+				if !sectionExists || got != item.NewValue {
+					return "the new settings did not read back"
+				}
+			}
+			if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
+				return "the rollback window was too close to confirm the address move safely"
+			}
+			return ""
+		},
+		AppliedDetail: "settings applied, read back over a fresh connection, and confirmed",
 	}
 	if move != nil {
-		// Re-probe just before writing: the target may have been taken while we staged.
-		if msg := a.addressConflict(ctx, target, move.To); msg != "" {
-			return "failed", msg + "; nothing was applied"
-		}
-		if err := a.recordAddressMove(ctx, batch.DeviceID, move.From, move.To); err != nil {
-			return "failed", "could not record the address move; nothing was applied"
-		}
+		spec.ReconnectFailMsg = "OpenManage could not reach the device at the new address"
 	}
-	if res = session.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": rpcSession.ID, "rollback": true, "timeout": changeRollbackSeconds}); res.Status != "ok" {
-		if move != nil {
-			_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
-		}
-		return "failed", "the device refused to apply (another apply may be pending); nothing was applied"
+	status, detail := runStagedApply(spec)
+	if status != "applied" {
+		return status, detail
 	}
-	appliedAt := time.Now()
-	rollback := func(reason string) (string, string) {
-		if move != nil {
-			_ = a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "failed")
-		}
-		if res := session.runWrite(opUCIRollback, map[string]string{"ubus_rpc_session": rpcSession.ID}); res.Status != "ok" {
-			return "rolled_back", reason + "; the device rollback timer will restore the previous configuration within " + strconv.Itoa(changeRollbackSeconds) + " seconds"
-		}
-		return "rolled_back", reason + "; the previous configuration was restored"
-	}
-	var verify *deviceSession
-	if move != nil {
-		// Retry while the new address settles. Leave half the rollback window for the
-		// read-back and the confirm itself.
-		verify, err = openSessionAtAddress(ctx, target, move.To, appliedAt.Add(changeRollbackSeconds*time.Second/2))
-	} else {
-		verify, err = openDeviceSession(ctx, target, changeStepTimeout)
-	}
-	if err != nil {
-		if move != nil {
-			return rollback("OpenManage could not reach the device at the new address")
-		}
-		return rollback("OpenManage could not reconnect after applying")
-	}
-	verifiedConfig, err := exportDeviceConfig(verify)
-	if err != nil {
-		verify.Close()
-		return rollback("OpenManage could not read settings after applying")
-	}
-	for i, item := range batch.Changes {
-		got, sectionExists := readSettingFromConfig(verifiedConfig, fields[i])
-		if !sectionExists || got != item.NewValue {
-			verify.Close()
-			return rollback("the new settings did not read back")
-		}
-	}
-	if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
-		verify.Close()
-		return rollback("the rollback window was too close to confirm the address move safely")
-	}
-	res = verify.runWrite(opUCIConfirm, map[string]string{"ubus_rpc_session": rpcSession.ID})
-	verify.Close()
-	if res.Status != "ok" {
-		return rollback("the device did not accept the confirmation")
-	}
-	detail := "settings applied, read back over a fresh connection, and confirmed"
 	if move != nil {
 		if err := a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "confirmed"); err != nil {
 			detail += "; the device moved to " + move.To + " but the inventory address could not be saved"

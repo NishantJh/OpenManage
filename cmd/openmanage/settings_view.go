@@ -14,7 +14,7 @@ import (
 // response also redacts secret-looking values before they leave the server.
 var settingsExportOperation = operation{
 	Name: "uci_export", Label: "Configuration export", Class: operationRead,
-	Roles: []string{"admin"}, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
 	Audit: auditBestEffort, command: "uci export",
 }
 
@@ -94,16 +94,16 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	fields := wirelessFields(cfg)
 	for i := range fields {
-		fields[i].Editable = user.Role == "admin" && batchEditableField(fields[i])
+		fields[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(fields[i])
 	}
 	interfaces := interfaceFields(cfg, target.Address)
 	for i := range interfaces {
-		interfaces[i].Editable = user.Role == "admin" &&
+		interfaces[i].Editable = canDo(user.Role, "edit_settings_fields") &&
 			(batchEditableField(interfaces[i]) || (interfaces[i].Management && addressEditableField(interfaces[i])))
 	}
 	dhcp := dhcpFields(cfg)
 	for i := range dhcp {
-		dhcp[i].Editable = user.Role == "admin" && batchEditableField(dhcp[i])
+		dhcp[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(dhcp[i])
 	}
 	writeJSON(w, http.StatusOK, deviceSettings{
 		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp,

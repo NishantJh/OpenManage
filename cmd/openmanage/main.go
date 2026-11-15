@@ -104,7 +104,8 @@ type app struct {
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
 	// digestSend replaces alert delivery in tests; nil means sendAlert.
-	digestSend func(ctx context.Context, destinationID, title, text string) error
+	digestTries digestAttempts
+	digestSend  func(ctx context.Context, destinationID, title, text string) error
 	// guestBot owns the inbound /guestqr bot pollers (E3d); nil disables the supervisor.
 	guestBot *guestBotManager
 	// mqtt sends room counts to Home Assistant; tests replace it. Nil means the real client.
@@ -250,7 +251,15 @@ func applyMigrations(ctx context.Context, db *pgxpool.Pool) error {
 
 // registerRoutes lists every API route once. main passes the real mux; tests pass a recorder
 // to check each write route refuses a read-only user (security review C1).
-func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWriter, *http.Request))) {
+func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWriter, *http.Request))) {
+	handle := func(pattern string, h func(http.ResponseWriter, *http.Request)) {
+		register(pattern, withDeadline(apiRequestTimeout, h))
+	}
+	// handleLong is the only way a route may outlast apiRequestTimeout. It sets the request
+	// context deadline and the response write deadline together, so neither half can be forgotten.
+	handleLong := func(pattern string, timeout time.Duration, h func(http.ResponseWriter, *http.Request)) {
+		register(pattern, withDeadline(timeout, h))
+	}
 	handle("GET /api/healthz", a.health)
 	handle("POST /api/auth/login", a.login)
 	handle("GET /api/auth/me", a.me)
@@ -279,7 +288,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("GET /api/devices/{id}/config-snapshots", a.listConfigSnapshots)
 	handle("GET /api/devices/{id}/config-snapshots/{snapshot}/changes", a.configSnapshotChanges)
 	handle("POST /api/devices/{id}/config-snapshots/{snapshot}/acknowledge", a.acknowledgeConfigDrift)
-	handle("POST /api/devices/{id}/backups", a.createDeviceBackup)
+	handleLong("POST /api/devices/{id}/backups", backupJobTimeout, a.createDeviceBackup)
 	handle("GET /api/devices/{id}/backups", a.listDeviceBackups)
 	handle("POST /api/devices/{id}/backups/{backup}/download", a.downloadDeviceBackup)
 	handle("DELETE /api/devices/{id}/backups/{backup}", a.deleteDeviceBackup)
@@ -290,7 +299,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("GET /api/devices/{id}/firmware-plan", a.getFirmwarePlan)
 	handle("GET /api/devices/{id}/firmware-stock-diff", a.getFirmwareStockDiff)
 	handle("GET /api/package-sources", a.listPackageSources)
-	handle("POST /api/package-sources", a.createPackageSource)
+	handleLong("POST /api/package-sources", packageRequestTimeout, a.createPackageSource)
 	handle("POST /api/package-sources/{id}/confirm", a.confirmPackageSource)
 	handle("POST /api/package-sources/{id}/check-update", a.checkPackageSourceUpdate)
 	handle("DELETE /api/package-sources/{id}", a.deletePackageSource)
@@ -331,8 +340,6 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	handle("GET /api/config-settings", a.listWritableSettings)
 	handle("GET /api/config-schema", a.getConfigSchema)
-	handle("POST /api/devices/{id}/nrsyncd", a.installNrsyncdHandler)
-	handle("DELETE /api/devices/{id}/nrsyncd", a.uninstallNrsyncdHandler)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
 	handle("GET /api/wifi/roaming-check", a.roamingCheck)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
@@ -348,7 +355,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/wifi/optimize/preview", a.previewWifiOptimize)
 	handle("GET /api/wifi/optimize", a.listWifiOptimize)
 	handle("GET /api/wifi/optimize/{id}", a.getWifiOptimize)
-	handle("POST /api/wifi/optimize/{id}/apply", a.applyWifiOptimize)
+	handleLong("POST /api/wifi/optimize/{id}/apply", optimizePreflightTimeout+30*time.Second, a.applyWifiOptimize)
 	handle("POST /api/wifi/optimize/{id}/undo", a.undoWifiOptimize)
 	handle("GET /api/attention", a.listAttention)
 	handle("POST /api/attention/{key}/dismiss", a.dismissAttention)
@@ -377,8 +384,8 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
 	handle("GET /api/wifi/auto-channel", a.autoChannelStatus)
 	handle("PUT /api/wifi/auto-channel", a.updateAutoChannel)
-	handle("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
-	handle("POST /api/wifi/auto-channel/changes/{id}/revert", a.revertAutoChannel)
+	handleLong("POST /api/wifi/auto-channel/preview", acRequestTimeout, a.previewAutoChannel)
+	handleLong("POST /api/wifi/auto-channel/changes/{id}/revert", acRequestTimeout, a.revertAutoChannel)
 	handle("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
 	handle("GET /api/wifi/roaming-profile/runs", a.listRoamingRuns)
 	handle("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
@@ -460,7 +467,7 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/devices/{id}/config-changes/{change}/apply", a.applyConfigChange)
 	handle("GET /api/devices/{id}/config-change-batches", a.listConfigChangeBatches)
 	handle("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
-	handle("POST /api/devices/{id}/config-change-batches/{change}/apply", a.applyConfigChangeBatch)
+	handleLong("POST /api/devices/{id}/config-change-batches/{change}/apply", configBatchApplyTimeout, a.applyConfigChangeBatch)
 	handle("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
 	handle("POST /api/auth/password", a.changeOwnPassword)
 	handle("GET /api/users", a.listUsers)
@@ -601,7 +608,7 @@ func main() {
 	go a.guestPassExpiryLoop(ctx)
 	go a.guestBotLoop(ctx)
 
-	handler := securityHeadersWith(frontendFallback(apiDeadline(a.authMiddleware(mux))), a.secureCookie)
+	handler := securityHeadersWith(frontendFallback(a.authMiddleware(mux)), a.secureCookie)
 	srv := &http.Server{
 		Addr:              env("LISTEN_ADDR", ":8080"),
 		Handler:           handler,
@@ -699,22 +706,6 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), userContextKey, user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-// requireAnyRole enforces authorization at the API boundary; UI visibility is not a security control.
-func requireAnyRole(w http.ResponseWriter, r *http.Request, allowed ...string) bool {
-	user, ok := r.Context().Value(userContextKey).(authUser)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "authentication required")
-		return false
-	}
-	for _, role := range allowed {
-		if user.Role == role {
-			return true
-		}
-	}
-	writeError(w, http.StatusForbidden, "insufficient role for this action")
-	return false
 }
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
@@ -900,7 +891,7 @@ func claimDeviceAddress(ctx context.Context, tx pgx.Tx, address string) error {
 }
 
 func (a *app) createDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "create_device") {
 		return
 	}
 	var in struct {
@@ -989,7 +980,7 @@ type deleteDeviceRequest struct {
 }
 
 func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "delete_device") {
 		return
 	}
 	id := r.PathValue("id")
@@ -1026,7 +1017,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
-	busy, err := vlanDeviceBusy(r.Context(), tx, id)
+	busy, err := deviceBusy(r.Context(), tx, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not delete device")
 		return
@@ -1060,7 +1051,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listAudit(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_audit") {
 		return
 	}
 	// Optional paging and filters: before (RFC 3339 time of the oldest event already shown),
@@ -1257,60 +1248,22 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, limit int64, dst any
 	return nil
 }
 
-// apiDeadline gives every API request a context deadline so database queries and
-// device operations cannot outlive the HTTP write timeout.
-func apiDeadline(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/api/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-		timeout := apiRequestTimeout
-		if isBackupCreate(r) {
-			timeout = backupJobTimeout
-		}
-		if isPackageSourceCreate(r) {
-			timeout = packageRequestTimeout
-		}
-		if isAutoChannelLong(r) {
-			timeout = acRequestTimeout
-		}
-		if isConfigBatchApply(r) {
-			timeout = configBatchApplyTimeout
-		}
-		if isWifiOptimizeApply(r) {
-			timeout = optimizePreflightTimeout + 30*time.Second
+// withDeadline bounds one API request: a context deadline so database queries and device
+// operations cannot outlive the request, and, for routes longer than apiRequestTimeout, a
+// matching response write deadline (the server-wide one is shorter).
+func withDeadline(timeout time.Duration, h func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if timeout > apiRequestTimeout {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + longWriteGrace))
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+		h(w, r.WithContext(ctx))
+	}
 }
 
-// isConfigBatchApply matches POST /api/devices/{id}/config-change-batches/{change}/apply,
-// which may re-address and then reconnect to the device before it can answer.
-func isConfigBatchApply(r *http.Request) bool {
-	p := r.URL.Path
-	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/devices/") &&
-		strings.HasSuffix(p, "/apply") && strings.Contains(p, "/config-change-batches/") &&
-		strings.Count(p, "/") == 6
-}
-
-// isWifiOptimizeApply matches POST /api/wifi/optimize/{id}/apply. It preflights every selected
-// radio over verified SSH before accepting the run, so it needs a longer request deadline.
-func isWifiOptimizeApply(r *http.Request) bool {
-	p := r.URL.Path
-	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/wifi/optimize/") &&
-		strings.HasSuffix(p, "/apply") && strings.Count(p, "/") == 5
-}
-
-// isBackupCreate matches POST /api/devices/{id}/backups, the one request that may outlast
-// apiRequestTimeout because building an archive on a slow device takes long.
-func isBackupCreate(r *http.Request) bool {
-	p := r.URL.Path
-	return r.Method == http.MethodPost && strings.HasPrefix(p, "/api/devices/") && strings.HasSuffix(p, "/backups") &&
-		strings.Count(p, "/") == 4
-}
+// longWriteGrace leaves room to write the response after a long request's own deadline.
+const longWriteGrace = 5 * time.Second
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

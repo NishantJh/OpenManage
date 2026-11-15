@@ -19,7 +19,10 @@ const (
 	monitorBatchLimit         = 5
 	monitorWorkers            = 3
 	monitorAdvisoryLock int64 = 0x4f50454e4d4f4e
-	monitorCheckTimeout       = 20 * time.Second
+	// trackingAdvisoryLock is the same guard for the tracking lane (client and usage polls),
+	// which runs on its own ticker so a slow backup cannot delay client tracking.
+	trackingAdvisoryLock int64 = 0x4f50454e545243
+	monitorCheckTimeout        = 20 * time.Second
 )
 
 type monitoringSettings struct {
@@ -89,7 +92,7 @@ func (a *app) getMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "update_monitoring_settings") {
 		return
 	}
 	// The snapshot fields are optional so older clients keep the current values.
@@ -242,6 +245,7 @@ func (a *app) monitorLoop(ctx context.Context) {
 	defer ticker.Stop()
 	lastPrune := time.Time{}
 	log.Printf("persistent monitoring scheduler started")
+	go a.trackingLoop(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -265,11 +269,25 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	a.pruneWifiClients(ctx)
 }
 
-// runDueMonitoringChecks runs due health checks and, separately opt-in, due
-// configuration snapshots.
-func (a *app) runDueMonitoringChecks(ctx context.Context) {
-	// A PostgreSQL session-level advisory lock prevents duplicate polling if a
-	// second OpenManage instance is started during an upgrade or recovery.
+// trackingLoop is the second lane: client and usage polls. They feed the map and roaming
+// history, so they must not wait behind health checks, snapshots or backups.
+func (a *app) trackingLoop(ctx context.Context) {
+	ticker := time.NewTicker(monitorPollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			a.runDueTracking(ctx)
+		}
+	}
+}
+
+// withMonitorLock takes a PostgreSQL session-level advisory lock, so a second OpenManage
+// instance started during an upgrade or recovery does not poll twice, then loads the
+// settings and calls fn. It does nothing when the lock is held elsewhere.
+func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpool.Conn, monitoringSettings)) {
 	lockCtx, lockCancel := context.WithTimeout(ctx, 3*time.Second)
 	lockConn, err := a.db.Acquire(lockCtx)
 	lockCancel()
@@ -278,14 +296,14 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	}
 	defer lockConn.Release()
 	var locked bool
-	if err := lockConn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", monitorAdvisoryLock).Scan(&locked); err != nil || !locked {
+	if err := lockConn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&locked); err != nil || !locked {
 		return
 	}
 	defer func() {
 		unlockCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		var unlocked bool
-		if err := lockConn.QueryRow(unlockCtx, "SELECT pg_advisory_unlock($1)", monitorAdvisoryLock).Scan(&unlocked); err != nil || !unlocked {
+		if err := lockConn.QueryRow(unlockCtx, "SELECT pg_advisory_unlock($1)", lockID).Scan(&unlocked); err != nil || !unlocked {
 			log.Printf("monitoring advisory lock release failed")
 		}
 	}()
@@ -298,27 +316,57 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	if settings.Enabled {
-		a.runMonitoringBatch(ctx, lockConn, settings)
+	fn(lockConn, settings)
+}
+
+// runDueMonitoringChecks runs due health checks and, separately opt-in, due
+// configuration snapshots and backups.
+func (a *app) runDueMonitoringChecks(ctx context.Context) {
+	a.withMonitorLock(ctx, monitorAdvisoryLock, func(lockConn *pgxpool.Conn, settings monitoringSettings) {
+		if settings.Enabled {
+			a.runMonitoringBatch(ctx, lockConn, settings)
+		}
+		if settings.SnapshotsEnabled {
+			a.runSnapshotBatch(ctx, lockConn, settings)
+		}
+		if settings.BackupsEnabled {
+			a.runBackupBatch(ctx, lockConn, settings)
+		}
+		a.maybeRunAutoChannel(ctx)
+		a.maybeSendDigest(ctx)
+	})
+}
+
+// runDueTracking runs the usage and client polls (the tracking lane).
+func (a *app) runDueTracking(ctx context.Context) {
+	a.withMonitorLock(ctx, trackingAdvisoryLock, func(lockConn *pgxpool.Conn, settings monitoringSettings) {
+		if settings.UsageTrackingEnabled {
+			a.runUsageBatch(ctx, lockConn)
+		} else {
+			a.pruneUsage(ctx) // stored data still expires while collection is off
+		}
+		if settings.ClientTrackingEnabled {
+			a.runClientBatch(ctx, lockConn, settings)
+		} else {
+			a.closeOpenStays(ctx)
+		}
+	})
+}
+
+// scheduledJobBusy says whether a change, restore, flash or other long job holds the
+// device. Scheduled snapshots, backups and polls skip a busy device and try again on the
+// next tick: a read taken inside a rollback window can store a state that is then undone
+// and later shows as drift. A failed check counts as busy (skip, do not guess).
+func (a *app) scheduledJobBusy(ctx context.Context, deviceID string) bool {
+	qctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tx, err := a.db.Begin(qctx)
+	if err != nil {
+		return true
 	}
-	if settings.SnapshotsEnabled {
-		a.runSnapshotBatch(ctx, lockConn, settings)
-	}
-	if settings.BackupsEnabled {
-		a.runBackupBatch(ctx, lockConn, settings)
-	}
-	a.maybeRunAutoChannel(ctx)
-	a.maybeSendDigest(ctx)
-	if settings.UsageTrackingEnabled {
-		a.runUsageBatch(ctx, lockConn)
-	} else {
-		a.pruneUsage(ctx) // stored data still expires while collection is off
-	}
-	if settings.ClientTrackingEnabled {
-		a.runClientBatch(ctx, lockConn, settings)
-	} else {
-		a.closeOpenStays(ctx)
-	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	reason, err := deviceBusy(qctx, tx, deviceID)
+	return err != nil || reason != ""
 }
 
 func (a *app) runMonitoringBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {

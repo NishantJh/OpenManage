@@ -90,7 +90,7 @@ func (a *app) getFirmwareStockDiff(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_firmware_stock_diff") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*buildServerTimeout)

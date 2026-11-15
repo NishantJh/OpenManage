@@ -168,7 +168,7 @@ func planSharedDrift(d sharedDevice, cfg uciConfig, profile []sharedSetting) sha
 }
 
 func (a *app) sharedSettingsDrift(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "shared_settings_drift") {
 		return
 	}
 	profile, err := a.loadSharedProfile(r.Context())
@@ -202,7 +202,7 @@ func (a *app) sharedSettingsDrift(w http.ResponseWriter, r *http.Request) {
 // listWifiSharedSettings serves GET /api/shared-settings/wifi: the networks that can carry
 // a Wi-Fi shared key and the Wi-Fi entries already in the profile.
 func (a *app) listWifiSharedSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_wifi_shared_settings") {
 		return
 	}
 	profile, err := a.loadSharedProfile(r.Context())
@@ -256,7 +256,7 @@ type sharedAdoptRequest struct {
 // adoptSharedSetting makes the device's current value the profile for that device, as a
 // device-scoped entry. Other devices keep their existing profile.
 func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "adopt_shared_setting") {
 		return
 	}
 	var in sharedAdoptRequest
@@ -842,7 +842,7 @@ func (a *app) loadSharedDevices(ctx context.Context) ([]sharedDevice, error) {
 
 // listSharedSettings serves GET /api/shared-settings: the profile and the keys it may carry.
 func (a *app) listSharedSettings(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_shared_settings") {
 		return
 	}
 	profile, err := a.loadSharedProfile(r.Context())
@@ -914,7 +914,7 @@ func (a *app) deleteSharedSetting(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) changeSharedSetting(w http.ResponseWriter, r *http.Request, set bool) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "change_shared_setting") {
 		return
 	}
 	var in sharedSettingRequest

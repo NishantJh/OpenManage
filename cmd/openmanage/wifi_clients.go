@@ -495,6 +495,9 @@ func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 }
 
 func (a *app) pollWifiClients(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+3*time.Second)
 	defer cancel()
 	a.clientPolls.mark(deviceID, time.Now()) // failures wait a full interval too
@@ -845,7 +848,7 @@ func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 var clientIDPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "update_wifi_client") {
 		return
 	}
 	id := r.PathValue("id")
@@ -907,7 +910,7 @@ func (a *app) updateWifiClient(w http.ResponseWriter, r *http.Request) {
 
 // clearWifiClients deletes every tracked client, its location and its history.
 func (a *app) clearWifiClients(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "clear_wifi_clients") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)

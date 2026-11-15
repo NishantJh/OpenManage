@@ -48,7 +48,7 @@ var opUpgradeFlash = func() operation {
 	op := upgradeOperation("firmware_flash", "Flash firmware image",
 		"read -r want; cd "+upgradeDir+" && echo \"$want  "+upgradeImageName+"\" | sha256sum -c -s && { (sleep 2; sysupgrade "+upgradeImageName+") >/dev/null 2>&1 & }",
 		30*time.Second)
-	op.Roles = []string{"admin"}
+	op.Roles = rolesAdmin
 	return op
 }()
 
@@ -399,7 +399,7 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not inspect rollout membership")
 		return
 	}
-	if rolloutID > 0 && user.Role != "admin" {
+	if rolloutID > 0 && !canDo(user.Role, "flash_rollout_device") {
 		writeError(w, http.StatusForbidden, "only an administrator can flash a rollout device")
 		return
 	}
@@ -553,7 +553,7 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID, true)
+	busy, err := deviceBusy(r.Context(), tx, deviceID, busyUpgrade)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the flash")
 		return
@@ -942,7 +942,7 @@ func (a *app) acknowledgeFirmwareUpgrade(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, "could not inspect rollout membership")
 		return
 	}
-	if rolloutID > 0 && user.Role != "admin" {
+	if rolloutID > 0 && !canDo(user.Role, "acknowledge_rollout_result") {
 		writeError(w, http.StatusForbidden, "only an administrator can acknowledge a campaign result")
 		return
 	}

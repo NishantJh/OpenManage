@@ -59,7 +59,7 @@ type optimizeApplyResult struct {
 
 // applyWifiOptimize serves POST /api/wifi/optimize/{id}/apply.
 func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_wifi_optimize") {
 		return
 	}
 	runID, ok := pathInt64(r, "id")
@@ -119,7 +119,6 @@ func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
 	// for this read, and the response is deferred until it finishes.
 	checkCtx, cancel := context.WithTimeout(r.Context(), optimizePreflightTimeout)
 	defer cancel()
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(optimizePreflightTimeout + 10*time.Second))
 	if detail, ok := a.optimizePreflight(checkCtx, chosen); !ok {
 		a.failOptimizeApply(runID, ids, detail, user.ID)
 		writeError(w, http.StatusConflict, detail)
@@ -136,7 +135,7 @@ func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
 
 // undoWifiOptimize serves POST /api/wifi/optimize/{id}/undo.
 func (a *app) undoWifiOptimize(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "undo_wifi_optimize") {
 		return
 	}
 	runID, ok := pathInt64(r, "id")
@@ -283,7 +282,7 @@ func (a *app) failOptimizeApply(runID int64, selected []int64, detail, userID st
 		_ = insertAuditEvent(ctx, tx, userID, "wifi.optimize.apply", "wifi_optimize", strconv.FormatInt(runID, 10),
 			map[string]any{"run_id": runID, "phase": "refused", "items": selected})
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "optimize apply")
 }
 
 func (a *app) loadOptimizeApplyItems(ctx context.Context, runID int64) ([]optimizeApplyItem, error) {
@@ -515,7 +514,7 @@ func (a *app) finishWifiOptimizeRun(runID int64, userID, action, status, detail 
 			return
 		}
 	}
-	_ = tx.Commit(ctx)
+	commitRunFinish(ctx, tx, "optimize apply")
 }
 
 func (a *app) runWifiOptimizeUndo(runID int64, userID string) {
@@ -646,13 +645,8 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// optimizeChangeRunning reports whether an apply or undo is in progress. The table may not
-// exist on an older database; that means no optimize change is running.
+// optimizeChangeRunning reports whether an apply or undo is in progress.
 func (a *app) optimizeChangeRunning(ctx context.Context) bool {
-	var exists bool
-	if err := a.db.QueryRow(ctx, `SELECT to_regclass('wifi_optimize_runs') IS NOT NULL`).Scan(&exists); err != nil || !exists {
-		return false
-	}
 	var running bool
 	if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wifi_optimize_runs
 		WHERE status IN ('applying','undoing') AND started_at > NOW() - ($1 * INTERVAL '1 second'))`,

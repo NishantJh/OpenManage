@@ -319,7 +319,7 @@ func writeGuestLookupError(w http.ResponseWriter, err error) {
 
 // listGuestWifi serves GET /api/devices/{id}/guest-wifi. It never returns a passphrase.
 func (a *app) listGuestWifi(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_guest_wifi") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -349,7 +349,7 @@ func (a *app) listGuestWifi(w http.ResponseWriter, r *http.Request) {
 // listGuestWifiGroups serves GET /api/guest-wifi. It merges guest networks from every
 // device with a stored snapshot so the UI can show one QR code per guest network.
 func (a *app) listGuestWifiGroups(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_guest_wifi_groups") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT d.id, d.name FROM devices d
@@ -389,7 +389,7 @@ func (a *app) listGuestWifiGroups(w http.ResponseWriter, r *http.Request) {
 // guestWifiQR serves GET /api/devices/{id}/guest-wifi/{section}/qr.svg. The fetch is
 // audited before the image is returned; if the audit cannot be written, no QR is served.
 func (a *app) guestWifiQR(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "guest_wifi_q_r") {
 		return
 	}
 	deviceID, section := strings.ToLower(r.PathValue("id")), r.PathValue("section")

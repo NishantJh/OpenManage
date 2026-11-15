@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -504,27 +502,6 @@ func TestBuildACRadiosScanGating(t *testing.T) {
 	}
 	if _, ok := acScanOperationFor("x; reboot"); ok {
 		t.Fatal("bad name accepted")
-	}
-}
-
-func TestAutoChannelLongRequests(t *testing.T) {
-	long := func(method, path string) time.Duration {
-		var got time.Duration
-		h := apiDeadline(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			d, _ := r.Context().Deadline()
-			got = time.Until(d)
-		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil))
-		return got
-	}
-	if d := long(http.MethodPost, "/api/wifi/auto-channel/preview"); d <= apiRequestTimeout {
-		t.Fatalf("preview deadline %v", d)
-	}
-	if d := long(http.MethodPost, "/api/wifi/auto-channel/changes/3/revert"); d <= apiRequestTimeout {
-		t.Fatalf("revert deadline %v", d)
-	}
-	if d := long(http.MethodGet, "/api/wifi/auto-channel"); d > apiRequestTimeout {
-		t.Fatalf("status deadline %v", d)
 	}
 }
 

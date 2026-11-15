@@ -71,7 +71,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_wifi_package_preview") {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
@@ -113,7 +113,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_wifi_package_upgrade") {
 		return
 	}
 	var in wifiUpgradeRequest
@@ -154,13 +154,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the Wi-Fi package upgrade")
 		return
 	}
-	busy := ""
-	err = tx.QueryRow(r.Context(), `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1 AND status IN ('preparing','ready','flashing','verifying')) THEN 'a firmware upgrade is open on this device; cancel or finish it first'
-		WHEN `+packageInstallRunningSQL+` THEN 'a package operation is already running on this device'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade")
 		return
@@ -194,7 +188,7 @@ func (a *app) listWifiPackageUpgrades(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_wifi_package_upgrades") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+wifiUpgradeColumns+` FROM wifi_package_upgrades
@@ -229,7 +223,7 @@ func (a *app) cancelWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "cancel_wifi_package_upgrade") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

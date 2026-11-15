@@ -103,7 +103,7 @@ func firmwareRolloutBranches(ctx context.Context, serverURL string) ([]string, e
 }
 
 func (a *app) startFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "start_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)
@@ -257,7 +257,7 @@ func qualificationIDs(records []firmwareHardwareQualification) []int64 {
 }
 
 func (a *app) prepareFirmwareRolloutDevice(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "prepare_firmware_rollout_device") {
 		return
 	}
 	rolloutID, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)
@@ -377,12 +377,7 @@ func (a *app) prepareFirmwareRolloutDevice(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusConflict, "hardware qualification was not recorded for this campaign")
 		return
 	}
-	var busy string
-	err = tx.QueryRow(ctx, `SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running') THEN 'a backup restore is running on this device'
-		WHEN EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying') THEN 'a configuration change is being applied to this device'
-		WHEN `+packageInstallRunningSQL+` THEN '`+packageInstallBusyMessage+`'
-		ELSE '' END`, deviceID).Scan(&busy)
+	busy, err := deviceBusy(ctx, tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check device activity")
 		return
@@ -452,7 +447,7 @@ func (a *app) prepareFirmwareRolloutDevice(w http.ResponseWriter, r *http.Reques
 }
 
 func (a *app) advanceFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "advance_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)
@@ -534,7 +529,7 @@ type firmwareRolloutPauseRequest struct {
 }
 
 func (a *app) pauseFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "pause_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)
@@ -572,7 +567,7 @@ func (a *app) pauseFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) cancelFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "cancel_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)

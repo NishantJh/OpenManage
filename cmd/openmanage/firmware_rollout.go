@@ -114,7 +114,7 @@ func normalizeFirmwareRolloutRequest(in firmwareRolloutRequest) (firmwareRollout
 // createFirmwareRollout stores a metadata-only draft. It deliberately does not
 // contact a device or the build server and cannot prepare or flash an upgrade.
 func (a *app) createFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "create_firmware_rollout") {
 		return
 	}
 	var in firmwareRolloutRequest
@@ -279,7 +279,7 @@ func loadFirmwareRollout(ctx context.Context, db *pgxpool.Pool, id int64) (firmw
 }
 
 func (a *app) getFirmwareRollout(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_firmware_rollout") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("rollout"), 10, 64)
@@ -300,7 +300,7 @@ func (a *app) getFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) listFirmwareRollouts(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "list_firmware_rollouts") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT id FROM firmware_rollouts ORDER BY created_at DESC,id DESC LIMIT $1`, firmwareRolloutListLimit)

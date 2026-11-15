@@ -46,7 +46,7 @@ const (
 
 func restoreOperation(name, label, command string) operation {
 	return operation{
-		Name: name, Label: label, Class: operationWrite, Roles: []string{"admin"},
+		Name: name, Label: label, Class: operationWrite, Roles: rolesAdmin,
 		Timeout: restoreStepTimeout, OutputLimit: healthOutputLimit, Audit: auditTransactional,
 		command: command,
 	}
@@ -161,7 +161,7 @@ func (a *app) listDeviceRestores(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator", "readonly") {
+	if !require(w, r, "list_device_restores") {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+deviceRestoreColumns+` FROM device_restores
@@ -313,7 +313,7 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	var busy string
 	if err == nil {
-		busy, err = deviceBusy(r.Context(), tx, deviceID, false)
+		busy, err = deviceBusy(r.Context(), tx, deviceID)
 	}
 	if err == nil && busy != "" {
 		writeError(w, http.StatusConflict, busy)

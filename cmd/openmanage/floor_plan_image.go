@@ -160,7 +160,7 @@ func (a *app) getFloorPlanImage(w http.ResponseWriter, r *http.Request) {
 // putFloorPlanImage stores the uploaded picture. The layout keeps its rooms; if it had no image
 // placement yet the picture starts at the origin with a default width the user then scales.
 func (a *app) putFloorPlanImage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "put_floor_plan_image") {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, floorImageMaxBytes)
@@ -217,7 +217,7 @@ func (a *app) putFloorPlanImage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) deleteFloorPlanImage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "delete_floor_plan_image") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)

@@ -274,7 +274,7 @@ type dismissRequest struct {
 // practiceDismiss serves POST (dismiss) and DELETE (restore) on
 // /api/settings/best-practice/dismissals. Admin-only, audited, changes no device.
 func (a *app) practiceDismiss(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "practice_dismiss") {
 		return
 	}
 	var req dismissRequest

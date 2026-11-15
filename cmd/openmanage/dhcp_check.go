@@ -364,7 +364,7 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 
 // getDHCPCheck serves GET /api/devices/{id}/dhcp-check?stale_days=N (administrators only).
 func (a *app) getDHCPCheck(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "get_d_h_c_p_check") {
 		return
 	}
 	days := checkDefaultStaleDays

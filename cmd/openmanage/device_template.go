@@ -402,7 +402,7 @@ func templateRadios(cfg uciConfig) map[string]string {
 }
 
 func (a *app) previewDeviceTemplate(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "preview_device_template") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -435,7 +435,7 @@ func (a *app) previewDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "apply_device_template") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -509,33 +509,14 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the template run")
 		return
 	}
-	var busy bool
-	checks := []string{
-		`SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`,
-		openUpgradeSQL,
-		`SELECT ` + packageInstallRunningSQL,
-		`SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`,
-		`SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`,
-		`SELECT EXISTS(SELECT 1 FROM template_runs WHERE target_id=$1 AND status='applying')`,
+	busy, err := deviceBusy(r.Context(), tx, targetID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the template run")
+		return
 	}
-	for i, query := range checks {
-		if err = tx.QueryRow(r.Context(), query, targetID).Scan(&busy); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not start the template run")
-			return
-		}
-		if busy {
-			switch i {
-			case 0:
-				writeError(w, http.StatusConflict, "a backup restore is running on this device")
-			case 1:
-				writeError(w, http.StatusConflict, openUpgradeMessage)
-			case 2:
-				writeError(w, http.StatusConflict, packageInstallBusyMessage)
-			default:
-				writeError(w, http.StatusConflict, "another change is being applied to this device")
-			}
-			return
-		}
+	if busy != "" {
+		writeError(w, http.StatusConflict, busy)
+		return
 	}
 	var runID int64
 	err = tx.QueryRow(r.Context(), `INSERT INTO template_runs (source_id,target_id,status,plan,created_by,started_at)
@@ -641,7 +622,7 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 // releaseTemplateBackup lets a person acknowledge a failed or partly copied run, which
 // unpins the pre-apply backup that run left behind. Admin only; once per run.
 func (a *app) releaseTemplateBackup(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "release_template_backup") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))
@@ -911,7 +892,7 @@ func templateSectionExists(cfg uciConfig, section string) bool {
 }
 
 func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "list_device_template_runs") {
 		return
 	}
 	targetID := strings.ToLower(r.PathValue("id"))

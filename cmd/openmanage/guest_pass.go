@@ -97,7 +97,7 @@ func guestPassChanges(enc, pmf, file, wantFile string) []guestPassChange {
 
 // guestPassPreviewHandler serves GET /api/devices/{id}/guest-pass. It never writes.
 func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "guest_pass_preview_handler") {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))

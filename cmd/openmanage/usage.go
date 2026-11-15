@@ -286,6 +286,9 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 }
 
 func (a *app) pollUsage(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+usageTimeout)
 	defer cancel()
 	a.usagePolls.mark(deviceID, time.Now()) // failures wait a full interval too
@@ -428,7 +431,7 @@ func (c *usageOffloadCache) any() (sw, hw bool) {
 // getUsage returns per-interface totals and hourly series for the last ?hours= (1 to 720,
 // default 24). Operator and admin; readonly users do not see traffic.
 func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_usage") {
 		return
 	}
 	hours := 24
@@ -491,7 +494,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 
 // clearUsage deletes all stored usage data (admin, audited).
 func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, "admin") {
+	if !require(w, r, "clear_usage") {
 		return
 	}
 	actor := r.Context().Value(userContextKey).(authUser)

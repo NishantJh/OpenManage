@@ -156,7 +156,7 @@ func (a *app) getPackageReinstalls(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if !requireAnyRole(w, r, "admin", "operator") {
+	if !require(w, r, "get_package_reinstalls") {
 		return
 	}
 	candidates, status, msg := a.newestReinstallCandidates(r.Context(), deviceID)

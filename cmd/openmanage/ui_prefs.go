@@ -28,7 +28,7 @@ func uiPrefsFromJSON(raw []byte) uiPrefs {
 
 // getUIPrefs serves GET /api/preferences/ui for the signed-in user.
 func (a *app) getUIPrefs(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "get_u_i_prefs") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -48,7 +48,7 @@ func (a *app) getUIPrefs(w http.ResponseWriter, r *http.Request) {
 // putUIPrefs serves PUT /api/preferences/ui. Only the caller's row is updated, and only the
 // keys in this request are merged, so a later preference does not erase simple_mode.
 func (a *app) putUIPrefs(w http.ResponseWriter, r *http.Request) {
-	if !requireAnyRole(w, r, readOnlyRoles...) {
+	if !require(w, r, "put_u_i_prefs") {
 		return
 	}
 	var in uiPrefs

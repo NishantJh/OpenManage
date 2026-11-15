@@ -11,16 +11,18 @@ import (
 	"time"
 )
 
-func TestPackageStepBusySQLOnlyOwnBatchIsExcluded(t *testing.T) {
-	if strings.Contains(packageStepBusySQL(false), "package_reinstall_batches") {
-		t.Error("a batch's own steps must not be blocked by the batch")
+func TestDeviceGateSeesRunningBatch(t *testing.T) {
+	var batchCheck busyCheck
+	for _, c := range deviceBusyChecks {
+		if c.kind == busyPackageBatch {
+			batchCheck = c
+		}
 	}
-	if !strings.Contains(packageStepBusySQL(true), "package_reinstall_batches") {
-		t.Error("a new batch must be blocked by a running batch")
+	if !strings.Contains(batchCheck.sql, "package_reinstall_batches") {
+		t.Fatal("the gate must see a running batch, so other jobs wait while it runs between steps")
 	}
-	if !strings.Contains(packageInstallRunningSQL, "package_reinstall_batches") {
-		t.Error("other jobs must be blocked while a batch runs between steps")
-	}
+	// A batch's own steps skip busyPackageBatch (see startBatchStep); every other kind
+	// still applies to them.
 }
 
 func TestPackageReinstallBatchRequest(t *testing.T) {
