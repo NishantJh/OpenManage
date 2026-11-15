@@ -74,7 +74,7 @@ func TestBuildDeviceRecordsPlacesEveryFact(t *testing.T) {
 	recs := recordsOf(t, fixtureHall)
 	got := map[string]deviceRecord{}
 	for _, r := range recs {
-		got[r.address()] = r
+		got[recordAddress(r)] = r
 	}
 	for _, addr := range []string{
 		"wifi / radio / radio1", "wifi / network on AP / Home@radio1", "network / interface / lan",
@@ -213,3 +213,5 @@ func TestIngestStoresRecordsChangesAndVersion(t *testing.T) {
 		t.Errorf("wifi records after removal=%d", recs)
 	}
 }
+
+func recordAddress(r deviceRecord) string { return r.Category + " / " + r.Entity + " / " + r.Key }

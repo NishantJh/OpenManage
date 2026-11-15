@@ -16,8 +16,6 @@ type deviceRecord struct {
 	Fields   map[string]string
 }
 
-func (r deviceRecord) address() string { return r.Category + " / " + r.Entity + " / " + r.Key }
-
 func (r deviceRecord) id() string { return r.Category + "\x00" + r.Entity + "\x00" + r.Key }
 
 // recordClass says where one UCI section type lives in the category tree.
