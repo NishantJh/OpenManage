@@ -2,7 +2,7 @@
 
 Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
 
-Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15)
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules)
 
 ## 1. The bug and why it is everywhere
 
@@ -74,6 +74,7 @@ Two ways to read it: `latestSnapshotConfig` (`guest_wifi_qr.go:283`) and four pr
 | M7 | Model/release differ between device list and Firmware page | `devices.model/firmware` vs `firmware_inventories` |
 | M8 | Wi-Fi page and Clients tab show "as of" times that differ by minutes | only the Wi-Fi page uses `NetworkStateProvider` (`WifiPage.tsx:20`); Home, Map, Usage, Addresses each fetch on their own; 21 components run private `startPoll` timers |
 | M9 | Change made outside OpenManage never shows as "changed" unless snapshots are on | no change check in the status poll |
+| M11 | Topology and VLAN plan never use stored config: every page load reads every device live (`vlan_discovery.go:726-814`, `vlan_plan.go:1219-1240`) and keeps nothing; the only stored input is the user's wiring (`device_uplinks`, `device_port_labels`). A slow or offline AP drops out of the map instead of showing its last known place. | live-and-drop |
 | M10 | After an apply, pages show the old value for up to 10 s | `/api/network-state` cache not invalidated on writes (`network_state.go:12`, design note N5 never built) |
 
 ## 3. Design
@@ -172,3 +173,44 @@ Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 ma
 1. S3 outside-change check: on by default for every device.
 2. Every outside change gets an attention card (not only Wi-Fi, network, DHCP). One card per device per poll batch, listing all changes.
 3. Scheduled snapshots stay as a setting; they keep running alongside S3.
+
+## 8. User-entered data and merge rules
+
+The store holds two layers for each fact: what the devices report (discovered) and what the user typed (user). Pages show one merged value plus where it came from ("You set this", "Seen on the device", "Best guess").
+
+### 8.1 What the user enters today
+
+| Kind | Tables (page) |
+|---|---|
+| Labels and intent | `devices.name`, `wifi_clients.label/hidden` (Map, Clients), `device_port_labels` (wiring card), `ipam_notes` (Addresses), `network_users` (People), `floor_plan` rooms + placements (Map), `ha_areas`, `ha_anchors` (Home Assistant) |
+| Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
+| Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
+| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
+
+App settings (users, chat, firmware settings, monitoring) are not network facts and stay out of scope.
+
+### 8.2 Merge rules
+
+1. **Labels and intent: user always wins.** Discovery never overwrites them. Discovery only fills gaps (lease name, rDNS, vendor guess), marked "Seen" or "Best guess".
+2. **Claims about the network: user wins, but is checked.** After each ingest, compare the claim with what the devices show (uplink port, role, has radios, serves DHCP). Disagreement sets `conflict` and raises one ask card: "You said Hall AP plugs into switch port 3. The devices now see it on port 5. Which is right?" Answer updates the user layer. Never a silent overwrite (same as connections rule 6).
+3. **Wanted state: the device is the truth about what is running.** OpenManage's own applies come back through ingest. If the device later differs from what the user wanted (outside change, rollback, flash), show it as drift on the existing drift card: "Keep what the device has" (updates the wanted state) or "Put mine back" (normal preview and apply).
+4. **Choices and rules** apply as they are, but each is keyed to a real thing (SSID, MAC, device). When that thing disappears (SSID removed, client unseen 90 days, device deleted), raise a tidy-up card. Never auto-delete user data.
+5. **One writer.** Every user edit goes through `setUserFact(ctx, tx, kind, key, value, user)`: validates, audits, bumps `state_version`, so all pages see it at once. The value is in `/api/network-state`.
+6. **Plain source line** on each field: "You set this, 3 Nov" or "Seen on Hall AP, 2 min ago".
+
+### 8.3 Topology and VLAN plan on the store
+
+- Read `config_snapshots` (network config) and a stored observation (ports, links, neighbours, FDB) from the store instead of SSH on every page load. The observation becomes part of the status poll reading (ingested to `device_observations` with leases and neighbours).
+- The user's wiring and switches are the user layer of `network_links`; the resolver merges them with discovered evidence by rule 2.
+- Refresh on the topology page = "Read the devices now" (section 3.4), then reload from the store. An offline device keeps its last known place, marked "Last seen 14:02".
+- VLAN apply still reads live right before writing (safety), and ingests that read.
+
+### 8.4 Slices (add to section 6)
+
+| Slice | What | Done when |
+|---|---|---|
+| S9 user layer | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
+| S10 claim checks | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
+| S11 tidy-up | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
+| S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
+
