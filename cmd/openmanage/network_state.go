@@ -62,6 +62,12 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 // database. The build uses a detached context: a browser that disconnects mid-build should not
 // leave the cache empty for the next caller.
 func (a *app) cachedNetworkState(ctx context.Context) (networkState, error) {
+	return a.cachedNetworkStateWith(ctx, a.loadNetworkState)
+}
+
+// cachedNetworkStateWith is split from the production loader so the cache timing and retry
+// behavior can be tested with a slow or failing build.
+func (a *app) cachedNetworkStateWith(ctx context.Context, build func(context.Context) (networkState, error)) (networkState, error) {
 	a.netState.mu.Lock()
 	defer a.netState.mu.Unlock()
 	now := time.Now()
@@ -73,12 +79,15 @@ func (a *app) cachedNetworkState(ctx context.Context) (networkState, error) {
 	}
 	buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), networkStateBuildTimeout)
 	defer cancel()
-	state, err := a.loadNetworkState(buildCtx)
+	state, err := build(buildCtx)
 	if err != nil {
-		a.netState.failedAt, a.netState.err = now, err
+		// Start the cooldown when the failed build finishes, not when it started. A slow
+		// failure must not let every queued caller immediately retry the same DB work.
+		a.netState.failedAt, a.netState.err = time.Now(), err
 		return networkState{}, err
 	}
-	a.netState.at = now
+	// The TTL begins when the snapshot is ready, not before its database queries run.
+	a.netState.at = time.Now()
 	a.netState.state = state
 	a.netState.failedAt, a.netState.err = time.Time{}, nil
 	return state, nil
