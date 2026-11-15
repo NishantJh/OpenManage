@@ -77,10 +77,6 @@ func encryptSecret(key []byte, plaintext []byte) ([]byte, error) {
 	return sealSecret(key, plaintext, sshKeyAAD)
 }
 
-func decryptSecret(key, ciphertext []byte) ([]byte, error) {
-	return openSecret(key, ciphertext, sshKeyAAD)
-}
-
 // sshKeyAADFor binds an SSH key ciphertext to its device row, so one copied onto another
 // device's row fails to open (security review S13).
 func sshKeyAADFor(deviceID string) string {

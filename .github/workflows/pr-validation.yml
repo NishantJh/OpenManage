@@ -98,6 +98,13 @@ jobs:
           export GOBIN="$RUNNER_TEMP/gobin"
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           "$GOBIN/staticcheck" ./...
+      - name: Dead code
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          export GOBIN="$RUNNER_TEMP/gobin"
+          go install golang.org/x/tools/cmd/deadcode@v0.52.0
+          out="$("$GOBIN/deadcode" ./...)"
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
       - name: Verify dependency metadata
         if: steps.scope.outputs.docs_only != 'true'
         run: |

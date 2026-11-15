@@ -481,10 +481,6 @@ func sharedDeviceField(key string, cfg uciConfig) (settingField, bool) {
 	return settingsField(key)
 }
 
-func planSharedDevice(d sharedDevice, cfg uciConfig, profile []sharedSetting) roamingEntry {
-	return planSharedDeviceWithDomains(d, cfg, profile, nil)
-}
-
 // planSharedDeviceWithDomains takes the mobility domain chosen for the whole preview so
 // every participating access point enables 802.11r under the same domain.
 func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []sharedSetting, domains map[string]string) roamingEntry {

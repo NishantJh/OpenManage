@@ -61,7 +61,7 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 ## Checks (run from repo root)
 
 - Frontend: `cd web && npm ci && npm run build`
-- Backend: `go test ./...; go vet ./...; staticcheck ./...` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`)
+- Backend: `go test ./...; go vet ./...; staticcheck ./...` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`); `deadcode ./...` must print nothing (`go install golang.org/x/tools/cmd/deadcode@v0.52.0`)
 - PostgreSQL tests run only when `OPENMANAGE_TEST_DATABASE_URL` is set (PR validation sets it).
 - Format: `gofmt -w cmd/openmanage/*.go; gofmt -l cmd/openmanage/*.go`
 - Container: `docker build -t openmanage:local .`

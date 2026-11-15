@@ -40,12 +40,6 @@ func sourceFits(format, arch string, m firmwareManifest) (bool, string) {
 	return true, ""
 }
 
-// reinstallCandidates lists packages missing after a flash and remains as a compatibility
-// wrapper for callers that do not have a desired package-set snapshot.
-func (a *app) reinstallCandidates(ctx context.Context, wanted []string, m firmwareManifest) ([]reinstallCandidate, error) {
-	return a.reinstallCandidatesWithDesired(ctx, wanted, nil, m)
-}
-
 // reinstallCandidatesWithDesired combines packages missing from official feeds with custom
 // sources selected by the desired package-set revision. Source IDs are captured in the plan.
 func (a *app) reinstallCandidatesWithDesired(ctx context.Context, wanted []string, desired []packageSetSource, m firmwareManifest) ([]reinstallCandidate, error) {

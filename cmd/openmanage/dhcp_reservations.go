@@ -77,8 +77,6 @@ type reservationPlanError struct {
 	Reasons []string
 }
 
-func (e *reservationPlanError) Error() string { return e.Message }
-
 type reservationPlan struct {
 	Op           string
 	Section      string
