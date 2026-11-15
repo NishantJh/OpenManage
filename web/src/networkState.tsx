@@ -3,6 +3,7 @@ import { startPoll } from "./useApi";
 import type { ReactNode } from "react";
 import { apiFetch } from "./api";
 import type { NetworkState } from "./types";
+import { STATE_REFRESHED_EVENT } from "./stateRefresh";
 
 type NetworkStateValue = {
   state: NetworkState | null;
@@ -43,9 +44,11 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
     const stopPoll = startPoll(() => void refresh(), 30000);
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
+    window.addEventListener(STATE_REFRESHED_EVENT, onFocus);
     return () => {
       stopPoll();
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(STATE_REFRESHED_EVENT, onFocus);
     };
   }, [refresh]);
 

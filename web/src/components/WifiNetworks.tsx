@@ -36,7 +36,9 @@ export default function WifiNetworks({
       tone="violet"
       title="Your Wi-Fi networks"
       subtitle="Every SSID in the saved snapshots, with its bands and access points."
-      action={isAdmin ? <RefreshButton onRefresh={onRefresh} disabled={loading} /> : undefined}
+      action={
+        isAdmin ? <RefreshButton readDevices onRefresh={onRefresh} disabled={loading} /> : undefined
+      }
     >
       {!isAdmin ? (
         <p className="muted">Wi-Fi networks are visible to administrators.</p>

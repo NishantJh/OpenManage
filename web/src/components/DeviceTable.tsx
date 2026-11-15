@@ -121,7 +121,7 @@ export default function DeviceTable({
                 onChange={(e) => onQuery(e.target.value)}
               />
             </div>
-            {onRefresh && <RefreshButton onRefresh={() => onRefresh()} />}
+            {onRefresh && <RefreshButton readDevices onRefresh={() => onRefresh()} />}
           </div>
         }
       >

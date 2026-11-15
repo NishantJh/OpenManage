@@ -52,7 +52,7 @@ export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: (
         </p>
         {plan && (
           <div className="ui-controls-row">
-            <RefreshButton onRefresh={load} />
+            <RefreshButton readDevices onRefresh={load} />
             <small className="muted">
               Built from the last saved settings, {timeAgo(plan.generated_at)}.
             </small>

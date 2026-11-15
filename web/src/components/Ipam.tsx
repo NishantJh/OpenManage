@@ -474,7 +474,7 @@ export default function Ipam({ role }: { role: Role }) {
             </div>
             <div className="tools">
               <SearchInput label="Filter addresses" value={query} onChange={setQuery} />
-              <RefreshButton onRefresh={() => load()} />
+              <RefreshButton readDevices onRefresh={() => load()} />
             </div>
           </div>
           {subnetCIDRs.length > 1 && (
