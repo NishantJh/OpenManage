@@ -4,6 +4,7 @@ import type { Device } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
 import { useDevices } from "../dashboard/useDevices";
+import { useAttention } from "./attention/useAttention";
 import { useAudit } from "../dashboard/useAudit";
 import { useMonitoring } from "../dashboard/useMonitoring";
 import { useHealthCheck } from "../dashboard/useHealthCheck";
@@ -52,6 +53,7 @@ export default function Dashboard({
     loadMonitoring,
   } = useMonitoring();
   const shared = { setDevices, loadAudit, setNotice };
+  const attention = useAttention();
   const health = useHealthCheck({ ...shared, load });
   const enrollment = useEnrollment(shared);
   const addDevice = useAddDevice(shared);
@@ -63,19 +65,17 @@ export default function Dashboard({
     return startPoll(() => {
       void load(true);
       void loadMonitoring();
+      void attention.reload();
     }, 30000);
   }, []);
   const filtered = devices.filter((d) =>
     [d.name, d.address, d.model, d.firmware].join(" ").toLowerCase().includes(query.toLowerCase()),
   );
-  const needsYou = devices.reduce(
-    (n, d) =>
-      n +
-      (d.status === "offline" ? 1 : 0) +
-      (d.status === "degraded" ? 1 : 0) +
-      (d.config_drift ? 1 : 0),
-    0,
-  );
+  // The bell shows the same number as the Needs you card on Home: the server's attention feed.
+  const needsYou =
+    attention.state.phase === "ready"
+      ? attention.state.data.items.filter((i) => i.source !== "setup").length
+      : 0;
   const openWizard = (d: Device | null) => {
     setWizardDevice(d);
     setShowWizard(true);
@@ -253,6 +253,7 @@ export default function Dashboard({
         }}
         onHealthCheck={(d) => void runHealthCheck(d)}
         onRemove={(d) => void remove(d)}
+        attention={attention}
         onReviewChanges={reviewChanges}
         onSetWifiAbsent={(d, a) => void setWifiAbsent(d, a)}
         healthBusy={healthBusy}

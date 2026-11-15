@@ -31,7 +31,7 @@ import {
   timeAgo,
 } from "./ui";
 import AttentionCard from "./attention/AttentionCard";
-import { useAttention } from "./attention/useAttention";
+import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 
 const statusText: Record<Device["status"], string> = {
@@ -68,6 +68,7 @@ export default function Home({
   loading,
   loadError,
   onAdd,
+  attention,
   onReviewChanges,
 }: {
   username: string;
@@ -79,11 +80,11 @@ export default function Home({
   loading: boolean;
   loadError?: string;
   onAdd: () => void;
+  attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
 }) {
   const [clients, setClients] = useState<WifiClient[] | null>(null);
   const [usage, setUsage] = useState<UsageView | null>(null);
-  const attention = useAttention();
   const canSeeUsage = role === "admin" || role === "operator";
   useEffect(() => {
     let live = true;
