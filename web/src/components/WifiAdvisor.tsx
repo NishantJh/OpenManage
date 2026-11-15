@@ -121,6 +121,9 @@ export default function WifiAdvisor({ role, simple = false }: { role: Role; simp
 
 function Suggestion({ s }: { s: AdvisorSuggestion }) {
   const ev = s.evidence;
+  const clients = ev?.clients ?? [];
+  const figures = ev?.figures ?? [];
+  const hasSpan = !!ev?.from && !ev.from.startsWith("0001");
   return (
     <div className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}>
       <div className="roaming-head">
@@ -159,19 +162,24 @@ function Suggestion({ s }: { s: AdvisorSuggestion }) {
       <details className="roaming-details">
         <summary>Evidence</summary>
         <small>
-          {when(ev.from)} to {when(ev.to)}. Devices affected: {ev.client_count}
-          {ev.clients.length > 0 && (
+          {hasSpan && (
             <>
-              {" "}
-              ({ev.clients.map((c) => (c.label ? c.label + " " : "") + c.mac_hint).join(", ")}
-              {ev.client_count > ev.clients.length ? ", …" : ""})
+              {when(ev.from)} to {when(ev.to)}.{" "}
             </>
           )}
-          . Access points: {s.devices.join(", ")}.
+          Devices affected: {ev?.client_count ?? 0}
+          {clients.length > 0 && (
+            <>
+              {" "}
+              ({clients.map((c) => (c.label ? c.label + " " : "") + c.mac_hint).join(", ")}
+              {(ev?.client_count ?? 0) > clients.length ? ", …" : ""})
+            </>
+          )}
+          . Access points: {(s.devices ?? []).join(", ")}.
         </small>
-        {ev.figures.length > 0 && (
+        {figures.length > 0 && (
           <small>
-            {ev.figures
+            {figures
               .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
               .join("  |  ")}
           </small>
