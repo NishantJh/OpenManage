@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    "no-debugger": "error",
+    "no-dupe-keys": "error"
+  },
+  "ignorePatterns": ["dist", "node_modules"]
+}

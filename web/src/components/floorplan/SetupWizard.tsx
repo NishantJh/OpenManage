@@ -63,7 +63,7 @@ export default function SetupWizard({
   const k = target > 0 ? Math.sqrt(sqm(target, unit) / base) : 1,
     rooms = layoutRooms(tpl, Math.min(3, Math.max(0.4, k)));
   const [pick, setPick] = useState<Choice>({});
-  const choose = (id: string) =>
+  const choose = (_id: string) =>
     setPick(
       Object.fromEntries(
         devices.map((d) => {

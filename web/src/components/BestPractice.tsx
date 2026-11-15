@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, AlertTriangle, Info, RefreshCw, Undo2 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
   AppliedFix,

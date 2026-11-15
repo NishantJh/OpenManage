@@ -280,7 +280,6 @@ function DeviceUsageCard({
   fleetPeak: number;
 }) {
   const physical = physicalPorts(rows);
-  const radios = rows.filter((r) => r.kind === "wifi");
   const portCount = rows[0]?.port_count ?? 0;
   const rx = rows.reduce((s, r) => s + r.rx_bytes, 0),
     tx = rows.reduce((s, r) => s + r.tx_bytes, 0);
