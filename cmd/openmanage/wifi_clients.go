@@ -495,6 +495,9 @@ func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 }
 
 func (a *app) pollWifiClients(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+3*time.Second)
 	defer cancel()
 	a.clientPolls.mark(deviceID, time.Now()) // failures wait a full interval too

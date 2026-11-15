@@ -34,6 +34,9 @@ func (a *app) runBackupBatch(ctx context.Context, lockConn *pgxpool.Conn, settin
 }
 
 func (a *app) runScheduledBackup(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, backupJobTimeout)
 	defer cancel()
 	if _, fail := a.captureBackup(ctx, deviceID, ""); fail != nil {

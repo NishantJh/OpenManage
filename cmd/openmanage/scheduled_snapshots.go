@@ -75,6 +75,9 @@ func (a *app) runSnapshotBatch(ctx context.Context, lockConn *pgxpool.Conn, sett
 }
 
 func (a *app) runScheduledSnapshot(parent context.Context, deviceID string) {
+	if a.scheduledJobBusy(parent, deviceID) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(parent, healthCheckTimeout+3*time.Second)
 	defer cancel()
 	if _, fail := a.captureSnapshot(ctx, deviceID, "", false); fail != nil {
