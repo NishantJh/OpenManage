@@ -510,37 +510,36 @@ func (a *app) readNrsyncdStatus(ctx context.Context, deviceID string) bool {
 
 // non-zero status is the HTTP status for the returned message.
 func (a *app) loadRoamingDevices(ctx context.Context, key []byte) ([]roamingDevice, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, s.captured_at, s.ciphertext
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
-		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
-			WHERE device_id=d.id ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
 		WHERE NOT d.wifi_absent
 		ORDER BY d.name`)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not load devices"
 	}
-	defer rows.Close()
 	var devices []roamingDevice
+	var ids []string
 	for rows.Next() {
 		var d roamingDevice
-		var captured *time.Time
-		var ciphertext []byte
-		if err := rows.Scan(&d.ID, &d.Name, &captured, &ciphertext); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name); err != nil {
+			rows.Close()
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
-		if captured != nil && len(ciphertext) > 0 {
-			text, err := openSecret(key, ciphertext, configSnapshotAAD(d.ID))
-			if err != nil {
-				return nil, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
-			}
-			if cfg, err := parseUCIExport(string(text)); err == nil {
-				d.Cfg, d.CapturedAt = cfg, *captured
-			}
-		}
 		devices = append(devices, d)
+		ids = append(ids, d.ID)
 	}
+	rows.Close()
 	if rows.Err() != nil {
 		return nil, http.StatusInternalServerError, "could not read devices"
+	}
+	configs, status, msg := a.loadStateConfigs(ctx, ids)
+	if status != 0 {
+		return nil, status, msg
+	}
+	for i := range devices {
+		if sc, ok := configs[devices[i].ID]; ok {
+			devices[i].Cfg, devices[i].CapturedAt = sc.Cfg, sc.CapturedAt
+		}
 	}
 	return devices, 0, ""
 }

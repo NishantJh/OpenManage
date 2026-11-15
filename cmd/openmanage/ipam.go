@@ -690,7 +690,7 @@ func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bo
 // observations. A non-zero status carries a message that is safe to show.
 func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	var in ipamInputs
-	key, err := encryptionKey()
+	_, err := encryptionKey()
 	if err != nil {
 		return in, http.StatusServiceUnavailable, "server encryption key is not configured"
 	}
@@ -699,52 +699,57 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		return in, http.StatusInternalServerError, "could not load notes"
 	}
 	in.Notes = notes
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host, s.captured_at, s.ciphertext
-		FROM devices d
-		LEFT JOIN LATERAL (SELECT captured_at, ciphertext FROM config_snapshots
-			WHERE device_id=d.id AND d.dhcp_host ORDER BY captured_at DESC, id DESC LIMIT 1) s ON TRUE
-		ORDER BY d.name, d.id`)
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host FROM devices d ORDER BY d.name, d.id`)
 	if err != nil {
 		return in, http.StatusInternalServerError, "could not load devices"
 	}
-	defer rows.Close()
+	type devRow struct {
+		id, name, address string
+		dhcpHost          bool
+	}
+	var devs []devRow
+	var routerIDs []string
 	for rows.Next() {
-		var id, name, address string
-		var dhcpHost bool
-		var captured *time.Time
-		var ciphertext []byte
-		if err := rows.Scan(&id, &name, &address, &dhcpHost, &captured, &ciphertext); err != nil {
+		var d devRow
+		if err := rows.Scan(&d.id, &d.name, &d.address, &d.dhcpHost); err != nil {
+			rows.Close()
 			return in, http.StatusInternalServerError, "could not read devices"
 		}
-		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: id, Name: name, Address: address})
-		obs, hasObs := a.ipamObs.get(id)
+		devs = append(devs, d)
+		if d.dhcpHost {
+			routerIDs = append(routerIDs, d.id)
+		}
+	}
+	rows.Close()
+	if rows.Err() != nil {
+		return in, http.StatusInternalServerError, "could not read devices"
+	}
+	configs, status, msg := a.loadStateConfigs(ctx, routerIDs)
+	if status != 0 {
+		return in, status, msg
+	}
+	for _, d := range devs {
+		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: d.id, Name: d.name, Address: d.address})
+		obs, hasObs := a.ipamObs.get(d.id)
 		if hasObs && ipamObsStale(obs, time.Now()) {
 			hasObs = false // an old poll must not keep showing conflicts that are already fixed
 		}
 		if hasObs {
-			in.Observations = append(in.Observations, ipamObsInput{DeviceID: id, Name: name, Obs: obs})
+			in.Observations = append(in.Observations, ipamObsInput{DeviceID: d.id, Name: d.name, Obs: obs})
 		}
-		if !dhcpHost {
+		if !d.dhcpHost {
 			continue
 		}
-		rt := ipamRouterInput{DeviceID: id, Name: name}
+		rt := ipamRouterInput{DeviceID: d.id, Name: d.name}
 		if hasObs {
 			rt.Obs = &obs
 		}
-		if captured != nil && len(ciphertext) > 0 {
-			text, err := openSecret(key, ciphertext, configSnapshotAAD(id))
-			if err != nil {
-				return in, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
-			}
-			rt.CapturedAt = captured
-			if cfg, err := parseUCIExport(string(text)); err == nil {
-				rt.Cfg = cfg
-			}
+		if sc, ok := configs[d.id]; ok {
+			captured := sc.CapturedAt
+			rt.CapturedAt = &captured
+			rt.Cfg = sc.Cfg
 		}
 		in.Routers = append(in.Routers, rt)
-	}
-	if rows.Err() != nil {
-		return in, http.StatusInternalServerError, "could not read devices"
 	}
 	return in, 0, ""
 }
