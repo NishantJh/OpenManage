@@ -332,8 +332,6 @@ func registerRoutes(a *app, handle func(pattern string, h func(http.ResponseWrit
 	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	handle("GET /api/config-settings", a.listWritableSettings)
 	handle("GET /api/config-schema", a.getConfigSchema)
-	handle("POST /api/devices/{id}/nrsyncd", a.installNrsyncdHandler)
-	handle("DELETE /api/devices/{id}/nrsyncd", a.uninstallNrsyncdHandler)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
 	handle("GET /api/wifi/roaming-check", a.roamingCheck)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
