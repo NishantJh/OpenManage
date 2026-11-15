@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import { LockKeyhole, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, SharedWifiDriftItem, SharedWifiProfile, SharedWifiRun } from "../types";
@@ -101,12 +102,11 @@ export default function SharedWifiSettings({
   }, []);
   useEffect(() => {
     if (!runs.some((r) => r.status === "applying")) return;
-    const t = setInterval(() => {
+    return startPoll(() => {
       void refreshRuns().then((rs) => {
         if (!rs.some((r) => r.status === "applying")) void load();
       });
     }, 3000);
-    return () => clearInterval(t);
   }, [runs.map((r) => r.status).join(), refreshRuns, load]);
   const known = profiles.some((p) => p.ssid === ssid.trim() && p.band === band && p.has_secret);
   const needsPassphrase = scope === "all" || !known;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
 import type {
   Device,
@@ -183,11 +184,10 @@ export default function FirmwareRollouts({
   }, [selectedID]);
   useEffect(() => {
     if (!detail || !activeStatuses.includes(detail.status)) return;
-    const timer = window.setInterval(() => {
+    return startPoll(() => {
       void loadDetail(detail.id);
       void loadRollouts();
     }, 5000);
-    return () => window.clearInterval(timer);
   }, [detail?.id, detail?.status]);
   useEffect(() => {
     const gap = qualification?.missing[gapIndex];

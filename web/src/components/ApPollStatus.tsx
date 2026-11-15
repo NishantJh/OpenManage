@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import { apiFetch } from "../api";
 import { Callout } from "./ui";
 import type { Device } from "../types";
@@ -41,10 +42,10 @@ export default function ApPollStatus({
       }
     };
     void load();
-    const t = setInterval(() => void load(), 60000);
+    const stop = startPoll(() => void load(), 60000);
     return () => {
       live = false;
-      clearInterval(t);
+      stop();
     };
   }, [tracking]);
   const absent = new Set(devices.filter((d) => d.wifi_absent).map((d) => d.id));

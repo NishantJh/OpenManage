@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { startPoll } from "../useApi";
 import { Cable, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
@@ -70,12 +71,12 @@ export default function DevicePortsCard({
         if (live) setLoaded(true);
       });
     // The server reads devices every 5 minutes, so re-read on that beat while the tab is visible.
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") read().catch(() => {});
+    const stop = startPoll(() => {
+      read().catch(() => {});
     }, 300000);
     return () => {
       live = false;
-      window.clearInterval(id);
+      stop();
     };
   }, [device.id, refreshKey]);
 

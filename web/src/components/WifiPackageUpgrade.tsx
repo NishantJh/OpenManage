@@ -1,4 +1,5 @@
 import { Button, Callout, Checkbox, TextInput, shortTime } from "./ui";
+import { startPoll } from "../useApi";
 import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
@@ -64,8 +65,7 @@ export default function WifiPackageUpgrade({
   }, [device.id]);
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => void loadJobs(), 3000);
-    return () => clearInterval(t);
+    return startPoll(() => void loadJobs(), 3000);
   }, [running, device.id]);
   useEffect(() => {
     if (wasRunning.current && !running) {

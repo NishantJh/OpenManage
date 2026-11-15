@@ -9,6 +9,7 @@ import {
   shortTime,
   useConfirm,
 } from "./ui";
+import { startPoll } from "../useApi";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -151,8 +152,7 @@ export default function FleetSettings({
   const reading = runs.some((r) => r.status === "previewing" || r.status === "preparing");
   useEffect(() => {
     if (!running && !reading && previewId === null) return;
-    const t = setInterval(() => void load(), 3000);
-    return () => clearInterval(t);
+    return startPoll(() => void load(), 3000);
   }, [running?.id, reading, previewId, load]);
   useEffect(() => {
     if (previewId === null) return;
