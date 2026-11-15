@@ -246,6 +246,19 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
+	// The web page reads these as arrays; a nil slice would serialize as null and blank the page.
+	for i := range rep.Suggestions {
+		e := &rep.Suggestions[i].Evidence
+		if e.Clients == nil {
+			e.Clients = []advisorClientRef{}
+		}
+		if e.Figures == nil {
+			e.Figures = []advisorFigure{}
+		}
+		if rep.Suggestions[i].Devices == nil {
+			rep.Suggestions[i].Devices = []string{}
+		}
+	}
 	sort.SliceStable(rep.Suggestions, func(i, j int) bool {
 		a, b := rep.Suggestions[i], rep.Suggestions[j]
 		if (a.Severity == "warning") != (b.Severity == "warning") {
@@ -665,6 +678,7 @@ func neighborSyncMissing(in advisorInput) []advisorSuggestion {
 			Setting:   "Install 802.11k neighbour report sync (nrsyncd) on these access points so they share neighbour lists over the network.",
 			Devices:   in.names(unique...),
 			deviceIDs: unique,
+			Evidence:  advisorEvidence{Clients: []advisorClientRef{}, Figures: []advisorFigure{}},
 		}
 		out = append(out, s)
 	}

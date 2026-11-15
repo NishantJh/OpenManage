@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -365,5 +366,34 @@ config wifi-iface 'b'
 	got := advisorRadios([]roamingDevice{{ID: "ap1", Name: "Hall", Cfg: cfg, CapturedAt: advBase}}, []byte("k"))
 	if len(got) != 1 || got[0].Band != "5g" {
 		t.Fatalf("a disabled radio must not count: %+v", got)
+	}
+}
+
+// A suggestion built without evidence must still serialize arrays, not null: the web page calls
+// .length on them, and a null blanked the whole Roaming tab.
+func TestAdvisorSuggestionsNeverHaveNullArrays(t *testing.T) {
+	cfg := func() uciConfig {
+		return uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.a.mode": "ap", "wireless.a.ieee80211k": "1"}
+	}
+	in := advisorInput{
+		Devices:     []roamingDevice{{ID: "d1", Name: "A", Cfg: cfg()}, {ID: "d2", Name: "B", Cfg: cfg()}},
+		DeviceNames: map[string]string{"d1": "A", "d2": "B"},
+	}
+	rep := analyzeAdvisor(in, advBase)
+	found := false
+	for _, s := range rep.Suggestions {
+		if s.Code == "neighbor_sync_missing" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected a neighbor_sync_missing suggestion")
+	}
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "null") {
+		t.Fatalf("report JSON contains null: %s", raw)
 	}
 }
