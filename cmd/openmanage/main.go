@@ -362,6 +362,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/triage/runbooks", a.listTriageRunbooks)
 	handle("POST /api/triage/runbooks/{id}/run", a.startTriageRun)
 	handle("GET /api/triage/runs/{id}", a.getTriageRun)
+	handle("GET /api/wifi/roaming-excluded", a.getWifiRoamingExcluded)
+	handle("PUT /api/wifi/roaming-excluded", a.setWifiRoamingExcluded)
 	handle("GET /api/wifi/roaming-learned", a.wifiRoamingLearned)
 	handle("GET /api/shared-settings", a.listSharedSettings)
 	handle("GET /api/shared-settings/drift", a.sharedSettingsDrift)

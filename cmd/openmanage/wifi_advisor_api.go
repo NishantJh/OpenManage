@@ -163,6 +163,11 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 			in.Radios = advisorRadios(devices, key)
 		}
 	}
+	excl, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		return in, err
+	}
+	in.RoamingExcluded = excl
 	return in, nil
 }
 

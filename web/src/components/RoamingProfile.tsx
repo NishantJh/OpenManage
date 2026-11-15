@@ -184,7 +184,7 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
     void loadRuns();
     apiJSON<RoamingReport>("/api/wifi/roaming-check", "GET", undefined, "Could not list networks")
       .then((r) => {
-        const names = r.networks.map((n) => n.ssid);
+        const names = r.networks.filter((n) => !n.excluded).map((n) => n.ssid);
         setSsids(names);
         setSsid((s) => s || names[0] || "");
       })

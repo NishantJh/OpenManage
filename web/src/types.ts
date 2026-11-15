@@ -565,6 +565,7 @@ export type RoamingNetwork = {
   members: RoamingMember[];
   issues: RoamingIssue[];
   uniform: boolean;
+  excluded?: boolean;
 };
 export type RoamingStaleDevice = { device_name: string; captured_at: string | null };
 export type RoamingReport = {

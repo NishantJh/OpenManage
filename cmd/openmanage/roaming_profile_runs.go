@@ -241,6 +241,13 @@ func (a *app) previewRoamingProfile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "settings changes are disabled: server encryption key is not configured")
 		return
 	}
+	if excl, err := a.loadRoamingExcluded(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
+		return
+	} else if excl[in.SSID] {
+		writeError(w, http.StatusConflict, "You chose never to add roaming to this network. Allow roaming for it again first.")
+		return
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	run, err := a.newRoamingRun(r.Context(), "apply", in.SSID, "previewing", user.ID, nil)
 	if err != nil {

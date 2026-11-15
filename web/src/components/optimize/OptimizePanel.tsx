@@ -4,6 +4,7 @@ import type { OptimizeItem, Role } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Stepper, useConfirm } from "../ui";
 import { useOptimizeRun } from "./useOptimizeRun";
 import OptimizeResult from "./OptimizeResult";
+import { setRoamingExcluded } from "../roamingExclude";
 
 const stepText: Record<string, string> = {
   applying: "Applying",
@@ -24,11 +25,13 @@ function ItemRow({
   item,
   checked,
   onChange,
+  onExclude,
   disabled,
 }: {
   item: OptimizeItem;
   checked: boolean;
   onChange: (next: boolean) => void;
+  onExclude: (ssid: string) => void;
   disabled: boolean;
 }) {
   return (
@@ -42,6 +45,16 @@ function ItemRow({
       />
       {item.device_name || item.ssid ? (
         <small className="muted">{item.device_name || item.ssid}</small>
+      ) : null}
+      {item.kind === "roaming" && item.ssid ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          onClick={() => onExclude(item.ssid as string)}
+        >
+          Never add roaming to {item.ssid}
+        </Button>
       ) : null}
       {item.changes.length > 0 && (
         <Disclosure title="Exact changes" count={item.changes.length}>
@@ -68,6 +81,7 @@ export default function OptimizePanel({ role }: { role: Role }) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [ack, setAck] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
+  const [excludeError, setExcludeError] = useState("");
   const { confirm, dialog } = useConfirm();
   const run = state.run;
   const busy = state.phase === "loading";
@@ -87,6 +101,19 @@ export default function OptimizePanel({ role }: { role: Role }) {
       else copy.delete(id);
       return copy;
     });
+  }
+
+  // Remember the choice on the server, then plan again so the network drops out of the list.
+  async function excludeNetwork(ssid: string) {
+    try {
+      await setRoamingExcluded(ssid, true);
+    } catch (e) {
+      setExcludeError(e instanceof Error ? e.message : "Could not save the choice");
+      return;
+    }
+    setExcludeError("");
+    reset();
+    await preview();
   }
 
   async function applySelected() {
@@ -197,11 +224,13 @@ export default function OptimizePanel({ role }: { role: Role }) {
                   item={item}
                   checked={selected.has(item.id)}
                   onChange={(next) => toggle(item.id, next)}
+                  onExclude={(ssid) => void excludeNetwork(ssid)}
                   disabled={!isAdmin}
                 />
               ))}
             </ul>
           )}
+          {excludeError && <Callout tone="error">{excludeError}</Callout>}
           {run.skipped.length > 0 && (
             <Disclosure title={"Not changed (" + run.skipped.length + ")"}>
               <ul>
