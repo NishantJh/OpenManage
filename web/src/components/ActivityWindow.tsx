@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { startPoll } from "../useApi";
 import { Terminal, X } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, DeviceActivity } from "../types";
@@ -42,7 +43,7 @@ export default function ActivityWindow({
       }
     }
     void poll();
-    const t = window.setInterval(
+    const stop = startPoll(
       () => {
         void poll();
       },
@@ -50,7 +51,7 @@ export default function ActivityWindow({
     );
     return () => {
       live = false;
-      window.clearInterval(t);
+      stop();
     };
   }, [device.id, device.has_key, open]);
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingReport, WifiSecretChange } from "../types";
@@ -75,8 +76,7 @@ export default function WifiPassphraseCard({ onChanged }: { onChanged?: () => vo
   }, [loadHistory]);
   useEffect(() => {
     if (!preview || preview.status !== "applying") return;
-    const t = setInterval(() => void loadHistory(), 3000);
-    return () => clearInterval(t);
+    return startPoll(() => void loadHistory(), 3000);
   }, [preview?.id, preview?.status, loadHistory]);
   const option = options.find((o) => o.key === selected);
   async function doPreview() {

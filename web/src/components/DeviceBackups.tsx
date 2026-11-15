@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { startPoll } from "../useApi";
 import { Download, HardDriveDownload, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type {
@@ -112,10 +113,9 @@ export default function DeviceBackups({
   const running = restores.some((r) => r.status === "running");
   useEffect(() => {
     if (!running) return;
-    const t = window.setInterval(() => {
+    return startPoll(() => {
       void load(true);
     }, 4000);
-    return () => window.clearInterval(t);
   }, [running, deviceId]);
   useEffect(() => {
     if (!running && restores.length) onChanged();

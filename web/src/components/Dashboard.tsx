@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startPoll } from "../useApi";
 import type { Device } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
@@ -59,11 +60,10 @@ export default function Dashboard({
     void load();
     void loadAudit();
     void loadMonitoring();
-    const timer = window.setInterval(() => {
+    return startPoll(() => {
       void load(true);
       void loadMonitoring();
     }, 30000);
-    return () => window.clearInterval(timer);
   }, []);
   const filtered = devices.filter((d) =>
     [d.name, d.address, d.model, d.firmware].join(" ").toLowerCase().includes(query.toLowerCase()),

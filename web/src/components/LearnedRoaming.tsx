@@ -1,4 +1,5 @@
 import { Button, Callout, Checkbox, shortDate, shortTime } from "./ui";
+import { startPoll } from "../useApi";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -40,7 +41,7 @@ export default function LearnedRoaming() {
   }, []);
   useEffect(() => {
     if (!pending) return;
-    const t = setInterval(() => {
+    return startPoll(() => {
       void apiJSON<RoamingRun[]>(
         "/api/wifi/roaming-profile/runs",
         "GET",
@@ -59,7 +60,6 @@ export default function LearnedRoaming() {
           /* the next poll retries */
         });
     }, 3000);
-    return () => clearInterval(t);
   }, [pending]);
   async function previewSuggestion(ssid: string) {
     setBusy(ssid);

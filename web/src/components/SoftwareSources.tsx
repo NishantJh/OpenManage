@@ -1,4 +1,5 @@
 import "./software.css";
+import { startPoll } from "../useApi";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, Trash2 } from "lucide-react";
@@ -127,8 +128,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
   }, [deviceId]);
   // A flash finishing elsewhere on the page changes the reinstall list, so it is read again every 15 seconds.
   useEffect(() => {
-    const t = setInterval(() => void loadDevice(), running ? 3000 : 15000);
-    return () => clearInterval(t);
+    return startPoll(() => void loadDevice(), running ? 3000 : 15000);
   }, [running, deviceId]);
   async function run(fn: () => Promise<void>, fail: string) {
     setBusy(true);
