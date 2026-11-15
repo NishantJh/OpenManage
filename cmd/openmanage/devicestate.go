@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // The one reader of stored device configuration (docs/device-data.md section 3.6). Features ask
@@ -187,4 +189,19 @@ func (a *app) loadStateConfigs(ctx context.Context, ids []string) (map[string]st
 		return nil, http.StatusInternalServerError, "a stored snapshot could not be decrypted; verify the configured encryption key"
 	}
 	return nil, http.StatusInternalServerError, "could not read stored configuration"
+}
+
+// newestStateRead says when and how the newest device read reached the store. A fresh install
+// has read nothing yet: nil time, empty source.
+func (a *app) newestStateRead(ctx context.Context) (*time.Time, string, error) {
+	var readAt time.Time
+	var source string
+	err := a.db.QueryRow(ctx, `SELECT read_at, source FROM config_snapshots ORDER BY read_at DESC LIMIT 1`).Scan(&readAt, &source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return &readAt, source, nil
 }

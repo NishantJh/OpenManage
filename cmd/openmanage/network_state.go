@@ -2,12 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"sync"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // networkStateTTL bounds how long one snapshot is served. Several pages mount at once after a
@@ -68,14 +65,11 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 		return networkState{}, err
 	}
 	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients}
-	// No row is fine: a fresh install has read nothing yet.
-	var readAt time.Time
-	var source string
-	if err := a.db.QueryRow(ctx, `SELECT read_at, source FROM config_snapshots ORDER BY read_at DESC LIMIT 1`).Scan(&readAt, &source); err == nil {
-		st.ReadAt, st.ReadSource = &readAt, source
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	readAt, source, err := a.newestStateRead(ctx)
+	if err != nil {
 		return networkState{}, err
 	}
+	st.ReadAt, st.ReadSource = readAt, source
 	return st, nil
 }
 
