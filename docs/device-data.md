@@ -2,7 +2,7 @@
 
 Design and audit, 2026-11-15. Status: proposed, not built. Build slices in [section 6](#6-slices). Line numbers are for main at 85488ad.
 
-Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules)
+Contents: [1. The bug](#1-the-bug-and-why-it-is-everywhere) · [2. Audit](#2-audit) · [3. Design](#3-design) · [4. Safety](#4-safety) · [5. Fit with connections](#5-fit-with-connections) · [6. Slices](#6-slices) · [7. Decisions](#7-decisions-his-answers-2026-11-15) · [8. User-entered data](#8-user-entered-data-and-merge-rules) · [9. Buckets](#9-every-fact-in-a-bucket)
 
 ## 1. The bug and why it is everywhere
 
@@ -213,4 +213,39 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 | S10 claim checks | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
 | S11 tidy-up | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
 | S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
+
+## 9. Every fact in a bucket
+
+His rule (2026-11-15): every piece of data OpenManage learns, from devices, from the user, from probes and broadcast checks, or any other way, goes into a bucket in the store. Nothing is read and dropped. A feature that learns a fact without storing it is a bug.
+
+### 9.1 Buckets
+
+| Bucket | Holds | Owner table(s) | Fed by |
+|---|---|---|---|
+| Config | Full UCI per device | `config_snapshots` | polls (on change), backups, Refresh, previews, applies, rollbacks, restores, flashes |
+| Facts | Model, board, release, MACs, radios, ports, packages | `device_facts` | status poll, firmware inventory, package installs |
+| Status | Online, health, uptime, memory, storage | `devices`, `monitoring_checks`, health detail (new) | status poll, health button |
+| Observations | Leases, neighbours (ARP), bridge FDB, port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
+| Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
+| Clients | Wi-Fi clients, signal, roams, rooms | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
+| Radio environment | Channel scans, neighbour APs, noise | `wifi_channel_state` (+ scan results, new) | auto channel scan, advisor |
+| Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
+| Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
+| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
+| User layer | Everything in section 8.1 | as listed in 8.1 | every page |
+| Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
+
+### 9.2 Rules
+
+1. **Every reader of a device or outside source ends in `ingest`** (or `setUserFact` for user input). Test: a grep-based Go test lists every `session.run(` and outside lookup and fails if its result does not reach `ingest`. Allow-list only for safety re-checks right before a write (which also ingest) and triage text shown once.
+2. **Each fact has one bucket and one owner table.** A second copy is a bug (e.g. `devices.model` vs `firmware_inventories`).
+3. **Every row has `source` and `read_at`**, so a page can say where and when.
+4. **Raw history stays bounded** (evidence 7 days, changes 90 days, time series as today); the current value never expires, it only goes "last seen".
+5. **Derived results** (advisor findings, scores, plans) are not buckets. They are recomputed from buckets, so they can never disagree with them.
+
+### 9.3 Slice
+
+| Slice | What | Done when |
+|---|---|---|
+| S13 coverage guard | Go test from 9.2 rule 1; probes, scans, rDNS, OUI and HA results ingested to their buckets. | Test passes on main with an empty allow-list except the two allowed kinds; restart keeps rDNS names and scan results. |
 
