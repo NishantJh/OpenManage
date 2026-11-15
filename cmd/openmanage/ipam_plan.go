@@ -15,7 +15,7 @@ import (
 // range. A proposal is only a suggestion: the person accepts it through the normal
 // reservation workflow (phase I3), which previews, asks for the client-impact opt-in when a
 // connected device would move, applies with rollback and audits. Nothing here writes to a
-// device. Auto mode is a later phase. See docs/ipam.md.
+// device. Auto mode is a later phase. See docs/addresses.md.
 
 const (
 	planMaxRolesPerRouter = 12

@@ -12,7 +12,7 @@ import (
 // helpers for one SSID on every access point that carries it: fast transition (802.11r),
 // neighbour reports (802.11k) and, where the installed hostapd supports it, BSS transition
 // (802.11v). This file is the pure planning half: which access points qualify, which options
-// change, what the backup holds and how an undo is built. docs/roaming-profile.md has the
+// change, what the backup holds and how an undo is built. docs/wifi.md has the
 // sources. Nothing here reads a passphrase: only the typed roaming options, the SSID, the
 // encryption mode and the radio band are looked at.
 

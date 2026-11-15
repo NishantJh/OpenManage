@@ -17,7 +17,7 @@ import (
 	"layeh.com/radius/rfc2869"
 )
 
-// EAP-TTLS with inner PAP (RFC 5281), as chosen in docs/radius-design.md. The AP
+// EAP-TTLS with inner PAP (RFC 5281), as chosen in docs/radius.md. The AP
 // relays EAP inside RADIUS; each conversation is keyed by the RADIUS State
 // attribute and runs a TLS 1.2 server over an in-memory connection.
 

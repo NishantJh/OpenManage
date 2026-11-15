@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Installing a confirmed package source on a device (docs/firmware-upgrades.md,
+// Installing a confirmed package source on a device (docs/firmware.md,
 // "Installing a package source"). An administrator asks for it from the app; nothing runs
 // on its own. The safety rules:
 //   - only a confirmed source can be installed, and only the stored copy is used: its

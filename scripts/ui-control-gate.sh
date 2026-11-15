@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # UI control gate (ratchet). Counts raw controls in web/src outside the shared kit
 # (web/src/components/ui/) and compares them with scripts/ui-control-baseline.txt.
-# A count above its baseline fails: new code must use the kit (UIDesignPrinciples.md rule 0).
+# A count above its baseline fails: new code must use the kit (docs/ui.md rule 0).
 # A count below its baseline also fails until the baseline is lowered, so a cleanup cannot
 # silently creep back. Usage: scripts/ui-control-gate.sh [--update]
 set -euo pipefail
@@ -36,7 +36,7 @@ for k in "${keys[@]}"; do
   base="$(awk -v k="$k" '$1==k{print $2}' "$baseline")"
   base="${base:-0}"; n="${now[$k]}"
   if [ "$n" -gt "$base" ]; then
-    echo "FAIL $k: $n (baseline $base). Use the kit component from web/src/components/ui instead (UIDesignPrinciples.md rule 0)."
+    echo "FAIL $k: $n (baseline $base). Use the kit component from web/src/components/ui instead (docs/ui.md rule 0)."
     fail=1
   elif [ "$n" -lt "$base" ]; then
     echo "FAIL $k: $n is below baseline $base. Good cleanup: run scripts/ui-control-gate.sh --update and commit the baseline."

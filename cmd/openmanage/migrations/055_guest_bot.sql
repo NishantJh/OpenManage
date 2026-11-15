@@ -1,4 +1,4 @@
--- Inbound guest Wi-Fi bot (E3d, docs/guest-wifi-e3-design.md section 4). Additive and
+-- Inbound guest Wi-Fi bot (E3d, docs/guest-wifi.md section 4). Additive and
 -- re-runnable: two new columns on chat_destinations, two new tables, no data change.
 --
 -- accept_commands is the per-destination opt-in. It is off by default and only meaningful

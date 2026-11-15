@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Per-room calibration (plan.md Section 12, R6, docs/device-location-map.md). The owner stands
+// Per-room calibration (plan.md Section 12, R6, docs/wifi.md). The owner stands
 // in a room with a tracked device and presses "Calibrate"; the smoothed signal each access
 // point hears from it is stored as one fingerprint of that room. Later, a device whose live
 // signals match a trained room's fingerprints is placed in that room, which separates rooms

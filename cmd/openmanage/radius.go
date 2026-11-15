@@ -20,7 +20,7 @@ import (
 	"layeh.com/radius/rfc2869"
 )
 
-// The built-in RADIUS listener (docs/radius-design.md, milestone 2). It answers
+// The built-in RADIUS listener (docs/radius.md, milestone 2). It answers
 // PAP Access-Requests from enrolled APs only, and is off unless
 // OPENMANAGE_RADIUS_LISTEN is set. EAP is rejected until EAP-TTLS lands.
 

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Pillar 11 S7c (docs/updateplan-build.md): the fixed, server-owned checks behind the
+// Pillar 11 S7c (docs/guided-care.md): the fixed, server-owned checks behind the
 // runbooks. Every command is a constant with its own timeout and output limit; nothing from
 // the browser or the device ever becomes command text, and no raw output is kept.
 

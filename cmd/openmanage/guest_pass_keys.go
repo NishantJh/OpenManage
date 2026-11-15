@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Guest pass keys, step E3c (docs/guest-wifi-e3-design.md section 3). A temporary WPA2 passphrase
+// Guest pass keys, step E3c (docs/guest-wifi.md section 3). A temporary WPA2 passphrase
 // is added to an existing guest network's wpa_psk_file through the typed psk_file.update
 // operation (E3a), with an expiry time, and removed by a background job. Nothing here runs unless
 // OPENMANAGE_GUEST_PASS_KEYS is set: E3c stays behind a flag until the hostapd reload is

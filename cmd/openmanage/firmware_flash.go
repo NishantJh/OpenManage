@@ -14,7 +14,7 @@ import (
 )
 
 // Flashing a prepared firmware upgrade and verifying the device afterwards
-// (docs/firmware-upgrades.md, "Flash and verify design").
+// (docs/firmware.md, "Flash and verify design").
 //
 //   - flashing is admin only, per device, and needs the device name typed exactly;
 //     every warning in the plan must be acknowledged;

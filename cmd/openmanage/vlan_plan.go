@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// VLAN plan, phase V2 (plan.md Section 10, docs/vlan-design.md). Read-only: it reads
+// VLAN plan, phase V2 (plan.md Section 10, docs/vlans.md). Read-only: it reads
 // every enrolled device live, works out what a new VLAN would need on each one, and
 // returns a per-device diff plus the manual switch checklist. Nothing is written and
 // nothing is stored. The apply phases (V4/V5) use the same shapes later.
@@ -57,7 +57,7 @@ type vlanPlanRequest struct {
 	Internet   *bool  `json:"internet,omitempty"`
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
-	// Firewall pinhole targets, as in docs/vlan-design.md "Firewall rules per preset".
+	// Firewall pinhole targets, as in docs/vlans.md "Firewall rules per preset".
 	HomeAssistantIP string              `json:"home_assistant_ip,omitempty"`
 	NVRIP           string              `json:"nvr_ip,omitempty"`
 	NVRPorts        string              `json:"nvr_ports,omitempty"`

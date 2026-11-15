@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Checking a package source for a newer release (docs/firmware-upgrades.md, "Package
+// Checking a package source for a newer release (docs/firmware.md, "Package
 // sources"). It only asks GitHub which release is the latest and works out the link a
 // newer file would have. Nothing is downloaded or registered here: the administrator
 // registers the link through the normal path, so the new file gets the same review and

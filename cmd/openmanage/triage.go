@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Pillar 11 S7c (docs/updateplan-build.md): three guided checks that answer "what is wrong?"
+// Pillar 11 S7c (docs/guided-care.md): three guided checks that answer "what is wrong?"
 // with stored facts and a few fixed, read-only device commands. Runs live in memory only,
 // expire after ten minutes, and never store raw device output.
 

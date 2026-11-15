@@ -1,4 +1,4 @@
--- Wi-Fi client tracking for the device location map (docs/device-location-map.md).
+-- Wi-Fi client tracking for the device location map (docs/wifi.md).
 -- Opt-in and off by default. Additive; an older app version ignores these tables, and
 -- rolling back loses only the tracked client state and roam history.
 ALTER TABLE monitoring_settings

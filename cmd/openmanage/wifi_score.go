@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Pillar 11 S3a (docs/updateplan-build.md): a read-only whole-home Wi-Fi score, one row per
+// Pillar 11 S3a (docs/guided-care.md): a read-only whole-home Wi-Fi score, one row per
 // day. It exists to study real data for a week before any trial changes quality. No writes.
 //
 // Inputs are the hourly signal summaries and association events the client poll already

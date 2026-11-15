@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Pillar 11 S2a (docs/updateplan-build.md): a server-side Wi-Fi optimize preview. The preview
+// Pillar 11 S2a (docs/guided-care.md): a server-side Wi-Fi optimize preview. The preview
 // records what "Make my Wi-Fi better" would change, so apply can later run in the background
 // without the browser. This file never changes a device: roaming items come from the existing
 // roaming preview planner, radio items from the advisor's radio plan.

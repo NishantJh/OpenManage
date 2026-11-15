@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Pillar 11 S2b (docs/updateplan-build.md): apply the previewed Wi-Fi changes one access
+// Pillar 11 S2b (docs/guided-care.md): apply the previewed Wi-Fi changes one access
 // point at a time on the server, with a fixed settle between them, and undo in reverse order.
 // Every write still goes through the existing settings-batch engine: rollback timer, read-back
 // over a fresh connection, confirm, audit. Roaming runs keep their own one-AP-at-a-time engine.

@@ -15,7 +15,7 @@ import (
 
 // Shared settings (plan.md Section 14, slice S1). A profile entry is one curated safe setting
 // key with a value and a scope: all devices, a role (router or ap) or one device; the narrowest
-// scope wins. The profile is stored in shared_settings. docs/shared-settings-design.md has the
+// scope wins. The profile is stored in shared_settings. docs/settings.md has the
 // full model. S1 carries timezone, zone name and NTP only; the DNS domain waits for DNS-service
 // detection. Management and disruptive keys stay per-device.
 

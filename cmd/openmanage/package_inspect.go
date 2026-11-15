@@ -17,7 +17,7 @@ import (
 )
 
 // Reading the metadata of a package file that an administrator registers as a package
-// source (docs/firmware-upgrades.md, "Package sources"). The file is untrusted input:
+// source (docs/firmware.md, "Package sources"). The file is untrusted input:
 // every read is bounded, nothing is extracted to disk, and nothing is executed. Two
 // formats are understood: .ipk (opkg: a gzip-compressed tar or an ar archive holding
 // control.tar.gz) and .apk (apk-tools 3: the ADB format, deflate-compressed).

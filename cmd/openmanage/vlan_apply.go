@@ -18,7 +18,7 @@ import (
 )
 
 // Router apply and undo for a VLAN plan, phase V4 (plan.md Section 10,
-// docs/vlan-design.md). The preview stores the exact UCI operations for the router that
+// docs/vlans.md). The preview stores the exact UCI operations for the router that
 // V2 would propose. Applying them uses the normal Section 3 flow: a baseline snapshot,
 // a 60 second rpcd rollback, a fresh read-back and confirmation. Undo replays the stored
 // inverse. Access-point changes wait for V5; this phase never touches an AP.

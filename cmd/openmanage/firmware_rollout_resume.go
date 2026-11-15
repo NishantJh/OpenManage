@@ -14,7 +14,7 @@ import (
 func firmwareRolloutRecoveryGuidance(m firmwareRolloutMember) string {
 	switch m.Status {
 	case "needs_attention":
-		return "The result on this device is unclear. Open its update job and check that it is reachable, on the new release and working. If it is not, recover it by hand (failsafe mode, factory reset, serial console or TFTP, see docs/firmware-upgrades.md) and restore its backup. Do not send the flash again. Then acknowledge the job. This plan cannot go on: make a new plan for the devices not yet updated."
+		return "The result on this device is unclear. Open its update job and check that it is reachable, on the new release and working. If it is not, recover it by hand (failsafe mode, factory reset, serial console or TFTP, see docs/firmware.md) and restore its backup. Do not send the flash again. Then acknowledge the job. This plan cannot go on: make a new plan for the devices not yet updated."
 	case "stopped":
 		if m.FlashSent {
 			return "The flash command may have been sent, so the device may be restarting or changed. Check it by hand before doing anything else. This plan cannot go on: make a new plan for the devices not yet updated."

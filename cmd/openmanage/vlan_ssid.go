@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// VLAN Wi-Fi mapping, phase V5b (plan.md Section 10, docs/vlan-design.md). One AP at a
+// VLAN Wi-Fi mapping, phase V5b (plan.md Section 10, docs/vlans.md). One AP at a
 // time: add a new SSID as one wifi-iface section per radio, mapped to the VLAN interface
 // that V5a created. The passphrase is sealed at rest and never stored in ops or changes;
 // a placeholder in the operations is replaced only while staging on the device. Apply and

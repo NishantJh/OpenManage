@@ -1,4 +1,4 @@
--- Bandwidth B2b (docs/bandwidth-b2-b3.md): per-device Internet totals from nlbwmon on the
+-- Bandwidth B2b (docs/bandwidth.md): per-device Internet totals from nlbwmon on the
 -- device that owns the WAN. Additive and restart-safe. Keyed by the same keyed MAC hash as
 -- wifi_clients but with no foreign key, so wired devices fit. No MAC is stored, only the
 -- masked hint. Rollback: drop both tables; older apps ignore them.

@@ -18,7 +18,7 @@ import (
 )
 
 // Firmware inventory is the read-only first step of firmware upgrades
-// (docs/firmware-upgrades.md, Phase 1): what release a device runs, which package
+// (docs/firmware.md, Phase 1): what release a device runs, which package
 // manager it uses, which packages the owner added or removed compared with the
 // firmware image, custom feeds, the sysupgrade keep list and free space. Nothing here
 // changes a device. The output is not secret, but it is untrusted: every field is

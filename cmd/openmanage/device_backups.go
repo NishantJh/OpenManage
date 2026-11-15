@@ -23,7 +23,7 @@ import (
 //   - the archive is held in memory only, validated by backup_archive.go, sealed with
 //     AES-256-GCM bound to the device and backup id, and never logged or audited;
 //   - roles: create admin/operator, list any role (metadata), download and delete admin.
-// See docs/firmware-upgrades.md, "Device config backup (Phase 0)".
+// See docs/firmware.md, "Device config backup (Phase 0)".
 
 const (
 	backupOutputLimit = 4 << 20

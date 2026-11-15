@@ -1,4 +1,4 @@
--- Guest pass keys, step E3c (docs/guest-wifi-e3-design.md section 3). Additive and re-runnable:
+-- Guest pass keys, step E3c (docs/guest-wifi.md section 3). Additive and re-runnable:
 -- one new table, no change to an existing table.
 --
 -- A row is one temporary key. The key itself is sealed (AES-256-GCM, AAD bound to the row id)

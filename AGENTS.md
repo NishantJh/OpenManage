@@ -1,6 +1,6 @@
 # Instructions for coding agents and contributors
 
-Any change under web/ must follow [UIDesignPrinciples.md](UIDesignPrinciples.md) (14 principles, development rules, and the element checklist) for every element it adds or touches; list any exception with a reason in the PR body. Read plan.md before planning work. Read [CODEQUALITY.md](CODEQUALITY.md) before any change: it is the short quality standard (think first, simplicity, surgical changes, verified goals). This file is the repository-specific guide; where they overlap, this file wins. Long-form rules, CI details and check commands: [docs/agent-details.md](docs/agent-details.md). For any UI work, follow UIDesignPrinciples.md. 
+Read [plan.md](plan.md) before planning work and the quality standard below before any change. Any change under `web/` must follow [docs/ui.md](docs/ui.md) (14 principles, development rules, element checklist); list any exception with a reason in the PR body. Topic designs live in `docs/` (map in [README.md](README.md)). This file is the repository guide; where they overlap, this file wins.
 
 ## Workflow
 
@@ -20,22 +20,37 @@ Any change under web/ must follow [UIDesignPrinciples.md](UIDesignPrinciples.md)
 - Migrations additive and restart-safe; explain old/new app interaction and whether rollback loses data.
 - Sanitize API errors. Never log credentials, session tokens, private keys, encryption keys, RADIUS secrets, CSRF tokens, backup contents or sensitive command output.
 - Backups are stored encrypted in PostgreSQL (device_backups). Any restore path re-checks the administrator's password.
-- Desired package sets and firmware: UI edits are intent-only; no generic shell or package-manager command; package names validated, sources typed. Details: docs/agent-details.md.
-- Staged firmware rollout follows plan.md Section 5 and docs/firmware-upgrades.md: physical-hardware qualification, canary first, explicit admin confirmation per device, at most two concurrent flashes, automatic pause on any warning or failure, never a second flash or retry after flash_sent_at. Reuse the single-device firmware job. Full invariants: docs/agent-details.md.
 - SSH enrollment needs an independently verified host-key fingerprint and OPENMANAGE_ENCRYPTION_KEY. Never return stored private keys. No arbitrary remote-command execution.
 - Never put secrets in Git, fixtures, test output, PR text or audit details. Use generated test keys and fake credentials.
 - Treat inventory addresses as untrusted. Bound network operations with timeouts and cancellation, and document the targets a feature can reach.
 - Keep browser-side secrets out of local storage; do not persist private-key material beyond enrollment.
-- IPAM (plan.md Section 11) reservations are typed Section 3 writes, user-initiated by default. A change that can move a connected client needs explicit per-change opt-in. Only opt-in rules may act automatically: I3b (fixed-address conflict) and I5 Auto (only a tagged client's current address already inside its role range; never a move) and stale-reservation removal (user-set days unseen, 24 h grace). Details: docs/agent-details.md.
+
+## Invariants
+
+### Desired package sets (firmware Steps 5a-5d)
+
+Per-device, admin-edited through the Firmware page, immutable audited revisions. 5d exposes the current set, official additions, stock-default removals, confirmed custom-source tracking (pinned or latest), and the latest 50 revisions; restore creates a new revision. UI edits are intent-only and never contact devices or install/remove packages. 5a stores intent only. 5b snapshots the selected revision into each firmware plan, adds only target-feed-available official packages, removes only target-release stock defaults, and resolves custom sources to exact source ids/versions for post-flash reporting. 5c adds an administrator-started typed removal job: exact device and package-name confirmation, explicit apply-now acknowledgement, user-installed-only scope, protected-package denylist, fixed apk/opkg commands, audit and result verification. Plan creation and post-flash checks never install or remove packages. Keep package names validated, package-source references typed, and never expose a generic shell or package-manager command.
+
+### Staged firmware rollout invariants
+
+Follow plan.md Section 5 and docs/firmware.md. Require recorded physical-hardware upgrade/recovery qualification, immutable campaign preview, one canary, warning-free immutable plans, fully successful and acknowledged canary verification before batches, explicit admin confirmation for every device, per-campaign flash concurrency of one or two (never above two), and automatic pause on any warning/failure/ambiguous state. Cancellation only before a device job starts; after flash_sent_at never claim cancellation or retry. Preview plans use the exact inventory manifest and desired-package-set revision captured by the draft, reject stale device/inventory/intent snapshots, persist a digest of each complete plan, and commit all plans plus the audit event atomically. Never substitute the current desired-set revision for the captured one. Reuse the existing single-device firmware job; never issue a second flash after flash_sent_at or retry automatically. A qualifying record must be physical hardware, include the required upgrade checks and a successful UI restore drill (restore from a backup, admin password plus typed device name), and match board/model/source/target exactly within 365 days; QEMU/container success is not qualification. Never bypass name confirmation, warning acknowledgement, backup pinning, image validation or post-reboot checks. One open firmware job per device. `done_with_warnings` is not success. Never claim automatic rollback on single-partition hardware.
+
+### IPAM writes
+
+Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections on the enrolled OpenWrt DHCP server for the subnets it serves, user-initiated by default. Any change that can move a connected client to a new address needs explicit per-change opt-in. Only opt-in rules may act automatically: the I3b conflict rule (opt-in per router, off by default, only adds a reservation for a fixed-IP device or moves a pool edge, never while a live lease holds the address or a client could be affected), I5 Auto mode (opt-in per router, off by default, only a tagged client's current address already inside its role range, so it can never move a device), and stale-reservation removal (opt-in per router, off by default, user-set days unseen, only with live tracking, a 24 h grace and nothing using the address). All use the same workflow, are rate-limited, notified, audited and undoable, and a failed or rolled-back automatic change is not retried.
 
 ## CI and security
 
+- ci.yml runs on trusted pushes to main on the persistent Ubuntu runner (`self-hosted, Linux, X64, openmanage-ci`): gofmt, `npm ci` frontend build, `go mod tidy -diff`, embedded assets, Go tests, Docker build, full smoke test with browser navigation.
+- pr-validation.yml runs on PRs on GitHub-hosted runners only: gofmt, vet, staticcheck, `go test -race`, `docker compose config`, Docker build, smoke test, disposable PostgreSQL. Skips heavy steps for docs-only PRs but still reports `validate`. The repo is public, so PR authors can edit workflow definitions: an in-workflow condition is not a safe boundary for the persistent runner.
+- security-checks: PR scans GitHub-hosted; trusted main/scheduled scans on the persistent runner. Dependency-lockfile generator and opt-in OpenWrt lab/VM workflows also use it. publish-image.yml publishes the GHCR image nightly (if main changed) and on `v*` tags on a GitHub-hosted runner only, with provenance and a keyless cosign signature. See docs/development.md.
+- dependency-lockfiles.yml: only trusted `main` pushes trigger it; generator has `contents: read` and no persisted credentials; only the separate publish job has `contents: write`, must not install dependencies or run project scripts. Both jobs use the exact triggering `github.sha`; the artifact contains only `go.mod`, `go.sum`, `web/package-lock.json`.
 - The repo is private (PRs from the owner only), so PR jobs follow `CI_RUNNER`. If it turns public, move PR jobs back to GitHub-hosted. Every `workflow_dispatch` job targeting the runner gates `github.ref == 'refs/heads/main'`. Never use `pull_request_target` to execute PR code.
-- Keep runner accounts unprivileged: no blanket passwordless sudo; the QEMU VM test uses only the fixed-purpose helper in docs/ci-runners.md. Never make `/dev/kvm` world-writable.
+- Never run PR workflow definitions or PR code on the persistent runner; every `workflow_dispatch` job targeting it gates `github.ref == 'refs/heads/main'`; never `pull_request_target` to execute PR code.
+- Runner accounts stay unprivileged: no blanket passwordless sudo. The QEMU VM test may use only root-owned `scripts/openwrt-vm-net-helper.sh` at `/usr/local/sbin/openmanage-vm-net` with exact-command sudoers entries for `setup` and `cleanup` (docs/development.md). Never make `/dev/kvm` world-writable.
 - Minimal workflow permissions; pin third-party actions to full SHAs when practical.
-- Dependency lockfile generation stays isolated (`dependency-lockfiles.yml`, trusted main only, publish job installs nothing).
 - A failed or cancelled check means find the cause in the run logs/annotations and fix it. Never just re-run. A "cancelled" check is usually fail-fast from a sibling job that really failed: open that job. Re-run only for a proven infra flake (runner offline, network), and say so in the PR. Install CI tools with a per-job `GOBIN="$RUNNER_TEMP/gobin"`, never the shared `~/go/bin`.
-- Check post-merge CI for important changes. Workflow details: docs/agent-details.md and docs/ci-runners.md.
+- Check post-merge CI for important changes. Workflow details: this file and docs/development.md.
 
 ## Reviews
 
@@ -43,9 +58,22 @@ Any change under web/ must follow [UIDesignPrinciples.md](UIDesignPrinciples.md)
 - Resolve every blocker and should-fix finding before calling the PR ready. Record the review result in the PR description or completion report. CI remains the automated gate (gofmt, vet, staticcheck, tests, build, smoke); the review is additional.
 - The review covers correctness, safety and rollback, security and secret handling, migration behavior, and test gaps. It does not replace the lab and real-device checks in plan.md.
 
-## Checks
+## Checks (run from repo root)
 
-Frontend `cd web && npm ci && npm run build`; backend `go test ./...`, `go vet ./...`, `staticcheck ./...`; `gofmt -l cmd/openmanage/*.go`; `docker build -t openmanage:local .`. PostgreSQL tests need OPENMANAGE_TEST_DATABASE_URL. Full list: docs/agent-details.md.
+- Frontend: `cd web && npm ci && npm run build`
+- Backend: `go test ./...; go vet ./...; staticcheck ./...` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`)
+- PostgreSQL tests run only when `OPENMANAGE_TEST_DATABASE_URL` is set (PR validation sets it).
+- Format: `gofmt -w cmd/openmanage/*.go; gofmt -l cmd/openmanage/*.go`
+- Container: `docker build -t openmanage:local .`
+- Browser navigation: `scripts/ui-nav-test.mjs` (run by `scripts/smoke-test.sh`; needs Node and Chromium).
+- Scripted click audit: `node scripts/ui-click-audit.mjs <base-url> [username] [password]` walks every page, internal link and tab, and fails when a URL changes but the content does not. Needs Playwright and Chromium.
+- Restore drill: `scripts/restore-drill.sh`. Lab UI checks: `scripts/ui-add-ap-test.mjs`, `scripts/ui-backups-test.mjs`, run by `scripts/openwrt-lab-test.sh` against a disposable OpenWrt container with throwaway credentials.
+- CI prepares embedded frontend assets before Go tests and Docker build; a standalone local Docker build failure is not an app defect until those assets are prepared.
+
+## Migrations
+- Each file under `cmd/openmanage/migrations/` runs once and is recorded in `schema_migrations`. Use the next free number (a test rejects new duplicates).
+- Never write a `DROP CONSTRAINT` / `ADD CONSTRAINT` pair for a status or kind list: it fails on the day a later migration allows a new value. Add a new constraint under a new name instead.
+- A binary refuses to start if the database lists a migration it does not have, so rollbacks to an older image need a database backup restore.
 
 ## Completion report
 
@@ -53,5 +81,54 @@ End every task with a short report: what changed (files), checks run with exact 
 
 ## Documentation discipline
 
-- plan.md is the roadmap; update it when milestones change. Work follows its pillar order; section numbers ("Section 3 workflow", "plan.md Section 11") are stable references, not the order. Never remove a built feature without the owner's say-so; moving it in the UI is fine.
+- plan.md is the single plan (summary, done, planned, tests remaining); update it when milestones change. Keep detail in the topic docs, not in plan.md, and prefer extending a topic doc over adding a file. Work follows its pillar order; section numbers ("Section 3 workflow", "plan.md Section 11") are stable references, not the order. Never remove a built feature without the owner's say-so; moving it in the UI is fine.
 - Keep docs concise and close to the code. No large source excerpts; explain interfaces, invariants, commands and failure modes.
+
+## Code quality standard
+
+Tradeoff: These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+
+1. Think Before Coding
+Don't assume. Don't hide confusion. Surface tradeoffs.
+
+Before implementing:
+State your assumptions explicitly. If uncertain, ask.
+If multiple interpretations exist, present them - don't pick silently.
+If a simpler approach exists, say so. Push back when warranted.
+If something is unclear, stop. Name what's confusing. Ask.
+
+2. Simplicity First
+Minimum code that solves the problem. Nothing speculative.
+No features beyond what was asked.
+No abstractions for single-use code.
+No "flexibility" or "configurability" that wasn't requested.
+No error handling for impossible scenarios.
+If you write 200 lines and it could be 50, rewrite it.
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+3. Surgical Changes
+Touch only what you must. Clean up only your own mess.
+
+When editing existing code:
+Don't "improve" adjacent code, comments, or formatting.
+Don't refactor things that aren't broken.
+Match existing style, even if you'd do it differently.
+If you notice unrelated dead code, mention it - don't delete it.
+When your changes create orphans:
+
+Remove imports/variables/functions that YOUR changes made unused.
+Don't remove pre-existing dead code unless asked.
+The test: Every changed line should trace directly to the user's request.
+
+4. Goal-Driven Execution
+Define success criteria. Loop until verified.
+
+Transform tasks into verifiable goals:
+"Add validation" → "Write tests for invalid inputs, then make them pass"
+"Fix the bug" → "Write a test that reproduces it, then make it pass"
+"Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]

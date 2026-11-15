@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Wi-Fi client tracking for the device location map (docs/device-location-map.md).
+// Wi-Fi client tracking for the device location map (docs/wifi.md).
 // Opt-in, run from the monitoring loop under its advisory lock. Each enrolled AP is
 // asked, over the typed operation below, which clients hostapd has associated. A
 // client's place is the AP it is associated with; nothing here measures position.
