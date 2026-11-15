@@ -182,7 +182,7 @@ Each slice is one PR. "Done when" is the acceptance test. Run the checks in [AGE
 
 **W8. Demo data cannot drift.** `demo.ts` (302 lines) hand-copies API answers. Type each answer with the types in `types.ts` so a changed field fails the build.
 
-**W9. First web unit tests.** There are none. Add Vitest and test the pure files first: `ipamFix.ts`, `floorplan/geometry.ts`, `outcomes.ts`, `guidance.ts`, `timezone.ts`, `ui/format.ts`, `ui/time.ts`.
+**W9. First web unit tests.** Done: Vitest (`npm test`, runs in PR validation); first tests cover the seven pure files. Add Vitest and test the pure files first: `ipamFix.ts`, `floorplan/geometry.ts`, `outcomes.ts`, `guidance.ts`, `timezone.ts`, `ui/format.ts`, `ui/time.ts`.
 
 **W10. Screens for package removal and the advisor radio plan (decision D3).** Two built routes have no screen: `/api/devices/{id}/package-removals` (firmware step 5c) and `GET /api/wifi/advisor/radio-plan`. Two PRs. (1) Done: placement, layout and copy are in [ui.md section 10](../ui.md#10-w10-screens-package-removal-and-radio-plan-placement-decided-2026-11-15). Was: an Opus design step decides where each belongs in the web (page, tab, wording in simple mode) and writes it into `docs/ui.md` or the topic doc; no code. (2) A Sonnet PR builds both screens with the kit, typed-name confirmation for removal as the API requires, and plain wording. Done when: both routes have a caller in `web/src`, the route/caller test from A1 passes, and the click audit reaches both screens.
 

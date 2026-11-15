@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import type { FloorRoom, WifiClient } from "../../types";
+import {
+  bars,
+  clamp,
+  clusterDots,
+  edgeSnap,
+  fitRoomName,
+  guessedRoom,
+  handlePos,
+  inRoom,
+  isFree,
+  nameRoomToken,
+  overlaps,
+  placeDots,
+  roomKey,
+  snapToWall,
+  toFt,
+  wallsOf,
+} from "./geometry";
+
+const room = (id: string, x: number, y: number, w: number, h: number, name = id): FloorRoom =>
+  ({ id, name, x, y, w, h }) as FloorRoom;
+const A = room("a", 0, 0, 4, 4, "Bedroom 1");
+const B = room("b", 4, 0, 4, 4, "Kitchen");
+
+describe("rooms", () => {
+  it("touching rooms do not overlap, intersecting ones do", () => {
+    expect(overlaps(A, B)).toBe(false);
+    expect(overlaps(A, room("c", 3, 0, 4, 4))).toBe(true);
+  });
+  it("isFree ignores the room itself", () => {
+    expect(isFree(A, [A, B])).toBe(true);
+    expect(isFree(room("c", 3, 0, 4, 4), [A, B])).toBe(false);
+  });
+  it("inRoom honours the edge tolerance", () => {
+    expect(inRoom(A, 4.005, 2)).toBe(false);
+    expect(inRoom(A, 4.005, 2, 0.01)).toBe(true);
+  });
+  it("handlePos gives corners and edge midpoints", () => {
+    expect(handlePos(A, "nw")).toEqual({ x: 0, y: 0 });
+    expect(handlePos(A, "se")).toEqual({ x: 4, y: 4 });
+    expect(handlePos(A, "n")).toEqual({ x: 2, y: 0 });
+  });
+  it("wallsOf skips the named room", () => {
+    expect(wallsOf([A, B], "a")).toEqual({ xs: [4, 8], ys: [0, 4] });
+  });
+});
+
+describe("helpers", () => {
+  it("clamp, toFt, bars", () => {
+    expect(clamp(-1, 5)).toBe(0);
+    expect(clamp(9, 5)).toBe(5);
+    expect(toFt(0.3048)).toBe(1);
+    expect(bars(null)).toBe(0);
+    expect(bars(-50)).toBe(4);
+    expect(bars(-60)).toBe(3);
+    expect(bars(-70)).toBe(2);
+    expect(bars(-90)).toBe(1);
+  });
+  it("edgeSnap picks the closest edge within range", () => {
+    const s = edgeSnap([1.1], [1, 5]);
+    expect(s?.d).toBeCloseTo(-0.1);
+    expect(s?.at).toBe(1);
+    expect(edgeSnap([2], [1, 5])).toBeNull();
+  });
+});
+
+describe("room guess from device name", () => {
+  it("reads br tokens", () => {
+    expect(nameRoomToken("phone-br1")).toBe("1");
+    expect(nameRoomToken("br2 tv")).toBe("2");
+    expect(nameRoomToken("abr1x")).toBeUndefined();
+  });
+  it("matches Bedroom N or BRN room names", () => {
+    expect(roomKey("Bed-Room 1")).toBe("bedroom1");
+    const c = { label: "tablet br1" } as WifiClient;
+    expect(guessedRoom(c, [A, B])?.id).toBe("a");
+    expect(guessedRoom({ name: "tv" } as WifiClient, [A, B])).toBeUndefined();
+    expect(guessedRoom(c, [])).toBeUndefined();
+  });
+});
+
+describe("fitRoomName", () => {
+  it("handles empty names", () => {
+    expect(fitRoomName("  ", 100)).toEqual({ fontPx: 11, lines: [""] });
+  });
+  it("wraps at word boundaries and keeps font in 9-13", () => {
+    const r = fitRoomName("Master bedroom closet", 80);
+    expect(r.fontPx).toBeGreaterThanOrEqual(9);
+    expect(r.fontPx).toBeLessThanOrEqual(13);
+    expect(r.lines.join(" ")).toBe("Master bedroom closet");
+    expect(r.lines.length).toBeGreaterThan(1);
+  });
+});
+
+describe("snapToWall", () => {
+  it("snaps a point near a wall onto it", () => {
+    const s = snapToWall([A], 4.3, 2);
+    expect(s?.x).toBeCloseTo(4);
+    expect(s?.y).toBeCloseTo(2);
+  });
+  it("sets an inside point just inside the wall", () => {
+    const s = snapToWall([A], 3.8, 2);
+    expect(s?.x).toBeCloseTo(3.85);
+  });
+});
+
+describe("placeDots", () => {
+  const items = ["x", "y", "z"].map((id) => ({ id, ap: { x: 2, y: 2 } }));
+  it("is deterministic and keeps dots inside the room", () => {
+    const a = placeDots([A, B], items, 0.5),
+      b = placeDots([A, B], [...items].reverse(), 0.5);
+    for (const it of items) {
+      const p = a.get(it.id)!;
+      expect(p).toEqual(b.get(it.id));
+      expect(p.room).toBe("Bedroom 1");
+      expect(inRoom(A, p.x, p.y)).toBe(true);
+    }
+  });
+  it("honours a forced room", () => {
+    const p = placeDots([A, B], [{ id: "x", ap: { x: 2, y: 2 }, room: "b" }], 0.5).get("x")!;
+    expect(p.room).toBe("Kitchen");
+  });
+  it("still places dots when there are no rooms", () => {
+    expect(placeDots([], items, 0.5).get("x")?.room).toBe("");
+  });
+});
+
+describe("clusterDots", () => {
+  const dot = (id: string, x: number, y: number) => ({ c: { id } as WifiClient, x, y, room: "" });
+  it("clusters more than three nearby dots, never the kept one", () => {
+    const dots = [
+      dot("1", 0, 0),
+      dot("2", 0.1, 0),
+      dot("3", 0, 0.1),
+      dot("4", 0.1, 0.1),
+      dot("k", 0, 0),
+    ];
+    const r = clusterDots(dots, 0.5, "k");
+    expect(r.clusters).toHaveLength(1);
+    expect(r.clusters[0].dots).toHaveLength(4);
+    expect(r.singles.map((d) => d.c.id)).toEqual(["k"]);
+  });
+  it("leaves three or fewer alone", () => {
+    const r = clusterDots([dot("1", 0, 0), dot("2", 0, 0), dot("3", 0, 0)], 0.5, "");
+    expect(r.clusters).toHaveLength(0);
+    expect(r.singles).toHaveLength(3);
+  });
+});
