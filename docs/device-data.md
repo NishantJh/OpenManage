@@ -183,6 +183,7 @@ The store holds two layers for each fact: what the devices report (discovered) a
 | Kind | Tables (page) |
 |---|---|
 | Labels and intent | `devices.name`, `wifi_clients.label/hidden` (Map, Clients), `device_port_labels` (wiring card), `ipam_notes` (Addresses), `network_users` (People), `floor_plan` rooms + placements (Map), `ha_areas`, `ha_anchors` (Home Assistant) |
+| Map layout (planned, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5) | wall material per floor-plan wall (drywall, brick, concrete, glass…), used for the Wi-Fi range estimate; user enters it on the Map |
 | Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
 | Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
 | Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
