@@ -605,35 +605,9 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 		WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`, deviceID, int(changePreviewTTL.Seconds())); err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}
-	var restoring, upgrading, operating bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&restoring); err == nil && restoring {
-		return batch, nil, http.StatusConflict, "a backup restore is running on this device"
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		return batch, nil, http.StatusConflict, openUpgradeMessage
-	}
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&operating)
-	}
-	if err == nil && operating {
-		return batch, nil, http.StatusConflict, packageInstallBusyMessage
-	}
-	var wifiBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
-	}
-	if err == nil && wifiBusy {
-		return batch, nil, http.StatusConflict, wifiChangeBusyMessage
-	}
-	var vlanBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, vlanChangeBusySQL, deviceID).Scan(&vlanBusy)
-	}
-	if err == nil && vlanBusy {
-		return batch, nil, http.StatusConflict, vlanChangeBusyMessage
+	busyMsg, err := deviceBusy(ctx, tx, deviceID)
+	if err == nil && busyMsg != "" {
+		return batch, nil, http.StatusConflict, busyMsg
 	}
 	if err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"

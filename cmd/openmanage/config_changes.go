@@ -344,40 +344,12 @@ func (a *app) claimConfigChange(ctx context.Context, deviceID string, changeID i
 			WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
 			deviceID, int(changePreviewTTL.Seconds()))
 	}
-	var restoring bool
+	var busyMsg string
 	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&restoring)
+		busyMsg, err = deviceBusy(ctx, tx, deviceID)
 	}
-	if err == nil && restoring {
-		return c, http.StatusConflict, "a backup restore is running on this device"
-	}
-	var upgrading bool
-	if err == nil {
-		err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&upgrading)
-	}
-	if err == nil && upgrading {
-		return c, http.StatusConflict, openUpgradeMessage
-	}
-	var installing bool
-	if err == nil {
-		err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&installing)
-	}
-	if err == nil && installing {
-		return c, http.StatusConflict, packageInstallBusyMessage
-	}
-	var wifiBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, wifiChangeBusySQL, deviceID).Scan(&wifiBusy)
-	}
-	if err == nil && wifiBusy {
-		return c, http.StatusConflict, wifiChangeBusyMessage
-	}
-	var vlanBusy bool
-	if err == nil {
-		err = tx.QueryRow(ctx, vlanChangeBusySQL, deviceID).Scan(&vlanBusy)
-	}
-	if err == nil && vlanBusy {
-		return c, http.StatusConflict, vlanChangeBusyMessage
+	if err == nil && busyMsg != "" {
+		return c, http.StatusConflict, busyMsg
 	}
 	if err == nil {
 		err = scanConfigChange(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=$3

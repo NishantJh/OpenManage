@@ -298,14 +298,7 @@ func TestVLANChangeBusySeesRunningPathTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx)
-	var busy bool
-	if err := tx.QueryRow(ctx, vlanChangeBusySQL, ids["AP2"]).Scan(&busy); err != nil {
-		t.Fatal(err)
-	}
-	if !busy {
-		t.Fatal("a running path test must make the device busy")
-	}
-	if msg, err := vlanDeviceBusy(ctx, tx, ids["AP2"]); err != nil || !strings.Contains(msg, "tagged-path test") {
+	if msg, err := deviceBusy(ctx, tx, ids["AP2"]); err != nil || !strings.Contains(msg, "tagged-path test") {
 		t.Fatalf("busy message %q, err %v", msg, err)
 	}
 }

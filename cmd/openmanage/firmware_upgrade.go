@@ -90,9 +90,6 @@ var (
 
 var upgradeOperations = []operation{opUpgradeUpload, opUpgradeHash, opUpgradeCheck, opUpgradeCleanup}
 
-const openUpgradeSQL = `SELECT EXISTS(SELECT 1 FROM firmware_upgrades WHERE device_id=$1
-	AND status IN ('preparing','ready','flashing','verifying'))`
-
 // lockDeviceSQL takes a lock on the device's row for the rest of the transaction. Every
 // path that claims a device for a long job (upgrade, restore, config change) takes it
 // first, so two claims cannot both see the device as idle. NO KEY UPDATE does not block
@@ -785,7 +782,7 @@ func (a *app) startFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return
 	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID, false)
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return

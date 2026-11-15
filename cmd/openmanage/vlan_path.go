@@ -586,7 +586,7 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not start the path test")
 			return
 		}
-		if msg, err := vlanDeviceBusy(r.Context(), tx, id); err != nil {
+		if msg, err := deviceBusy(r.Context(), tx, id); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not start the path test")
 			return
 		} else if msg != "" {

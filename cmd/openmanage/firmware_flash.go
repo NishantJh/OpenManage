@@ -553,7 +553,7 @@ func (a *app) flashFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID, true)
+	busy, err := deviceBusy(r.Context(), tx, deviceID, busyUpgrade)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the flash")
 		return

@@ -456,7 +456,7 @@ func TestWifiPackageUpgradeRequestAndCancel(t *testing.T) {
 		t.Fatalf("second start status=%d, want conflict", got)
 	}
 	var busy bool
-	if err := db.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err != nil || !busy {
+	if err := db.QueryRow(ctx, deviceBusyChecks[2].sql, deviceID).Scan(&busy); err != nil || !busy {
 		t.Fatalf("other package jobs must see the running upgrade: %v %v", busy, err)
 	}
 	cancelCall := func(id int64) int {
@@ -546,7 +546,7 @@ func TestRestartRecoveryKeepsDeviceLockedUntilScriptEnds(t *testing.T) {
 	var status string
 	var busy bool
 	_ = db.QueryRow(ctx, "SELECT status FROM wifi_package_upgrades WHERE id=$1", swapped).Scan(&status)
-	if err := db.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err != nil || status != "running" || !busy {
+	if err := db.QueryRow(ctx, deviceBusyChecks[2].sql, deviceID).Scan(&busy); err != nil || status != "running" || !busy {
 		t.Fatalf("a swap in progress must keep the device locked: status=%s busy=%v err=%v", status, busy, err)
 	}
 

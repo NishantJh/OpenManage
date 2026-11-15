@@ -1025,7 +1025,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
-	busy, err := vlanDeviceBusy(r.Context(), tx, id)
+	busy, err := deviceBusy(r.Context(), tx, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not delete device")
 		return

@@ -640,21 +640,12 @@ func (a *app) claimFleetWifiChange(ctx context.Context, changeID int64, deviceID
 		deviceID, int(changePreviewTTL.Seconds())); err != nil {
 		return http.StatusInternalServerError, "could not start the device change"
 	}
-	var busy bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&busy); err == nil && busy {
-		return http.StatusConflict, "a backup restore is running on this device"
-	}
-	if err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&busy); err == nil && busy {
-		return http.StatusConflict, openUpgradeMessage
-	}
-	if err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err == nil && busy {
-		return http.StatusConflict, packageInstallBusyMessage
-	}
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, deviceID).Scan(&busy); err == nil && busy {
-		return http.StatusConflict, "another settings change is being applied to this device"
-	}
+	busy, err := deviceBusy(ctx, tx, deviceID)
 	if err != nil {
 		return http.StatusInternalServerError, "could not start the device change"
+	}
+	if busy != "" {
+		return http.StatusConflict, busy
 	}
 	ct, err := tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1 AND device_id=$2 AND status='previewed'`, changeID, deviceID)
 	if err != nil || ct.RowsAffected() == 0 {

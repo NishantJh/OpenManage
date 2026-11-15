@@ -226,7 +226,7 @@ func TestFirmwareUpgradeJobsInDatabase(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	var open bool
-	if err := db.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&open); err != nil || !open {
+	if err := db.QueryRow(ctx, deviceBusyChecks[1].sql, deviceID).Scan(&open); err != nil || !open {
 		t.Fatalf("open = %v, %v", open, err)
 	}
 
@@ -270,7 +270,7 @@ func TestFirmwareUpgradeJobsInDatabase(t *testing.T) {
 	if !pinned {
 		t.Fatal("a backup pinned by someone else must stay pinned")
 	}
-	if err := db.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&open); err != nil || open {
+	if err := db.QueryRow(ctx, deviceBusyChecks[1].sql, deviceID).Scan(&open); err != nil || open {
 		t.Fatalf("after stopping, open = %v, %v", open, err)
 	}
 }

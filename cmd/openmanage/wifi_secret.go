@@ -21,8 +21,6 @@ import (
 
 const wifiSecretPassphraseAlphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-const wifiChangeBusySQL = `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`
-
 const wifiChangeBusyMessage = "a Wi-Fi passphrase change is running on this device"
 
 type wifiSecretChange struct {
@@ -291,21 +289,13 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
-	var busy bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_restores WHERE device_id=$1 AND status='running')`, deviceID).Scan(&busy); err == nil && busy {
-		writeError(w, http.StatusConflict, "a backup restore is running on this device")
+	busy, err := deviceBusy(ctx, tx, deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
-	if err = tx.QueryRow(ctx, openUpgradeSQL, deviceID).Scan(&busy); err == nil && busy {
-		writeError(w, http.StatusConflict, openUpgradeMessage)
-		return
-	}
-	if err = tx.QueryRow(ctx, `SELECT `+packageInstallRunningSQL, deviceID).Scan(&busy); err == nil && busy {
-		writeError(w, http.StatusConflict, packageInstallBusyMessage)
-		return
-	}
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, deviceID).Scan(&busy); err == nil && busy {
-		writeError(w, http.StatusConflict, "another settings change is being applied to this device")
+	if busy != "" {
+		writeError(w, http.StatusConflict, busy)
 		return
 	}
 	var status string

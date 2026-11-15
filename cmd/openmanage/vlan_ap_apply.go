@@ -299,7 +299,7 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 		writeError(w, http.StatusInternalServerError, "could not start the AP change")
 		return
 	}
-	if msg, err := vlanDeviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+	if msg, err := deviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the AP change")
 		return
 	} else if msg != "" {
