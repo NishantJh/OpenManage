@@ -43,7 +43,7 @@ const headings: Record<PageKey, [string, string]> = {
   monitoring: ["Checks", "Scheduled health checks and their history."],
   ipam: [
     "Addresses",
-    "Which IP addresses your network uses, and where each one comes from. Read-only.",
+    "Which IP addresses your network uses, and where each one comes from. Add, change or remove reservations here.",
   ],
   usage: [
     "Usage",
