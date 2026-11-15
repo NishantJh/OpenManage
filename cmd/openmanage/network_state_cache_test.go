@@ -25,16 +25,18 @@ func TestNetworkStateCacheTTLStartsAfterBuild(t *testing.T) {
 func TestNetworkStateFailureCooldownStartsAfterBuild(t *testing.T) {
 	a := &app{}
 	calls := 0
+	var buildFinished time.Time
 	build := func(context.Context) (networkState, error) {
 		calls++
-		time.Sleep(networkStateRetryDelay + 50*time.Millisecond)
+		time.Sleep(40 * time.Millisecond)
+		buildFinished = time.Now()
 		return networkState{}, errors.New("temporary database failure")
 	}
 	if _, err := a.cachedNetworkStateWith(context.Background(), build); err == nil {
 		t.Fatal("expected the first build to fail")
 	}
-	if a.netState.failedAt.IsZero() || time.Since(a.netState.failedAt) >= networkStateRetryDelay {
-		t.Fatalf("failure cooldown did not start at completion: %v", a.netState.failedAt)
+	if a.netState.failedAt.IsZero() || a.netState.failedAt.Before(buildFinished) {
+		t.Fatalf("failure cooldown timestamp %v predates build completion %v", a.netState.failedAt, buildFinished)
 	}
 	if _, err := a.cachedNetworkStateWith(context.Background(), build); err == nil {
 		t.Fatal("expected the second call to return the cached failure")
