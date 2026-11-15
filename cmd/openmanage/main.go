@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -84,6 +85,8 @@ type app struct {
 	planAutoRuns autoRunTracker
 	// guestPassLocks serialises guest key file changes per device (phase E3c).
 	guestPassLocks keyedMutex
+	// guestKeyUndecryptable remembers keys already logged as unreadable (log once per key).
+	guestKeyUndecryptable sync.Map
 	// vlanPathLocks serialises tagged-path tests per router (V3).
 	vlanPathLocks keyedMutex
 	// vlanApplyLocks serialises router applies and undos per router (V4).

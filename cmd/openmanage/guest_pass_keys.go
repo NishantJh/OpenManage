@@ -658,23 +658,54 @@ func (a *app) expireBotGuestKeys(ctx context.Context) int {
 	return a.expireGuestPassKeysWhere(ctx, "source='bot'", "kill_switch")
 }
 
-// expireGuestPassKeysWhere removes every due key selected by where, grouped per device. A
-// device that cannot be reached keeps its rows and is retried on the next pass.
+// expireGuestPassKeysWhere removes every due key selected by where, one device at a time. Each
+// device is queried on its own, so a device that cannot be reached (and keeps its rows for the
+// next pass) never fills a shared window and starves keys on reachable devices.
 func (a *app) expireGuestPassKeysWhere(ctx context.Context, where, reason string) int {
-	rows, err := a.db.Query(ctx, `SELECT id::text, device_id::text, key_ciphertext
-		FROM guest_pass_keys WHERE removed_at IS NULL AND `+where+` ORDER BY device_id, expires_at LIMIT 40`)
+	rows, err := a.db.Query(ctx, `SELECT DISTINCT device_id::text FROM guest_pass_keys
+		WHERE removed_at IS NULL AND `+where+` ORDER BY 1`)
+	if err != nil {
+		return 0
+	}
+	var deviceIDs []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			deviceIDs = append(deviceIDs, id)
+		}
+	}
+	rows.Close()
+	removed := 0
+	for _, deviceID := range deviceIDs {
+		if ctx.Err() != nil {
+			break
+		}
+		removed += a.expireDeviceGuestKeys(ctx, deviceID, where, reason)
+	}
+	return removed
+}
+
+// expireDeviceGuestKeys removes up to 40 due keys from one device.
+func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason string) int {
+	rows, err := a.db.Query(ctx, `SELECT id::text, key_ciphertext
+		FROM guest_pass_keys WHERE removed_at IS NULL AND device_id=$1 AND `+where+` ORDER BY expires_at LIMIT 40`, deviceID)
 	if err != nil {
 		return 0
 	}
 	byDevice := map[string]map[string][]string{} // device -> key value -> ids
 	for rows.Next() {
-		var id, deviceID string
+		var id string
 		var ciphertext []byte
-		if err := rows.Scan(&id, &deviceID, &ciphertext); err != nil {
+		if err := rows.Scan(&id, &ciphertext); err != nil {
 			continue
 		}
 		key, err := openGuestPassKey(id, ciphertext)
 		if err != nil {
+			// Logged once per key, not on every pass. The attention feed also lists keys
+			// that stay past their expiry.
+			if _, seen := a.guestKeyUndecryptable.LoadOrStore(id, true); !seen {
+				log.Printf("guest pass expiry: key %s on device %s cannot be decrypted and stays on the device", id, deviceID)
+			}
 			continue
 		}
 		if byDevice[deviceID] == nil {

@@ -307,6 +307,7 @@ func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, er
 		{"ipam", a.attentionIPAMItems},
 		{"advisor", a.attentionAdvisorItems},
 		{"backups", a.attentionBackupItems},
+		{"guest_keys", a.attentionGuestKeyItems},
 		{"setup", a.attentionSetupItems},
 	}
 	for _, source := range sources {
