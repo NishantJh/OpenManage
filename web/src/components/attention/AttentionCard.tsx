@@ -194,7 +194,7 @@ export default function AttentionCard({
             icon={<CircleCheck size={20} />}
             tone="green"
             title="Nothing needs you right now."
-            action={<Button onClick={() => navigate("/monitoring")}>Open checks</Button>}
+            action={<Button onClick={() => navigate("/checks")}>Open checks</Button>}
           />
         )}
 

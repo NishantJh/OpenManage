@@ -32,15 +32,15 @@ import AppSettings from "../components/AppSettings";
 import { Button, Callout, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
-  overview: ["Home", "What is running, and what needs you."],
+  home: ["Home", "What is running, and what needs you."],
   devices: ["Devices", "Every device OpenManage looks after."],
   floorplan: ["Map", "Where your access points and devices sit, room by room."],
-  configuration: ["Wi-Fi", "Your Wi-Fi networks, who is connected, roaming and channels."],
+  wifi: ["Wi-Fi", "Your Wi-Fi networks, who is connected, roaming and channels."],
   guestWifi: [
     "Guest Wi-Fi",
     "Show the QR code for an existing guest network and send it to a chat.",
   ],
-  monitoring: ["Checks", "Scheduled health checks and their history."],
+  checks: ["Checks", "Scheduled health checks and their history."],
   ipam: [
     "Addresses",
     "Which IP addresses your network uses, and where each one comes from. Add, change or remove reservations here.",
@@ -78,7 +78,7 @@ const headings: Record<PageKey, [string, string]> = {
     "Third-party .ipk and .apk sources, confirmed before anything is installed.",
   ],
   deviceSettings: ["Device settings", "See and change a device's settings."],
-  settings: ["Settings", "Schedules, notifications, time and integrations for the whole app."],
+  appSettings: ["Settings", "Schedules, notifications, time and integrations for the whole app."],
   device: ["Device", ""],
 };
 
@@ -158,7 +158,7 @@ export default function PageRouter({
   const deviceRoute = useDeviceRoute();
   return (
     <section className="content" id="main-content" tabIndex={-1}>
-      {!deviceRoute && page !== "overview" && (
+      {!deviceRoute && page !== "home" && (
         <PageHeader
           icon={sectionIcons[sectionOf(page).key]}
           title={headings[page][0]}
@@ -195,7 +195,7 @@ export default function PageRouter({
           </button>
         </div>
       )}
-      {page === "monitoring" && (
+      {page === "checks" && (
         <div className="section-head">
           <div>
             <h2>Scheduled checks</h2>
@@ -203,7 +203,7 @@ export default function PageRouter({
           </div>
         </div>
       )}
-      {page === "monitoring" &&
+      {page === "checks" &&
         (can("update_monitoring_settings") ? (
           <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
         ) : (
@@ -211,14 +211,14 @@ export default function PageRouter({
             An administrator sets the check interval and automatic checks.
           </div>
         ))}
-      {page === "monitoring" && monitorError && (
+      {page === "checks" && monitorError && (
         <div className="error">
           <AlertTriangle size={17} />
           {monitorError}
           <button onClick={onReloadMonitoring}>Retry</button>
         </div>
       )}
-      {page === "monitoring" && (
+      {page === "checks" && (
         <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
       )}
       {deviceRoute && (
@@ -258,7 +258,7 @@ export default function PageRouter({
         ) : (
           <div className="notice">Device settings are available to administrators.</div>
         ))}
-      {page === "settings" && (
+      {page === "appSettings" && (
         <AppSettings
           role={role as Role}
           devices={devices}
@@ -277,7 +277,7 @@ export default function PageRouter({
         ) : (
           <div className="notice">Only administrators can manage people.</div>
         ))}
-      {page === "configuration" && (
+      {page === "wifi" && (
         <WifiPage devices={devices} role={role as Role} simple={simple} onChanged={onChanged} />
       )}
       {page === "guestWifi" && <GuestWifiPage devices={devices} role={role as Role} />}
@@ -316,7 +316,7 @@ export default function PageRouter({
           onRefresh={onChanged}
         />
       )}
-      {page === "overview" && (
+      {page === "home" && (
         <Home
           username={username}
           role={role as Role}
@@ -350,7 +350,7 @@ export default function PageRouter({
       {page === "backups" && (
         <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
       )}
-      {page === "configuration" && role !== "admin" && (
+      {page === "wifi" && role !== "admin" && (
         <div className="notice">Only administrators can change network configuration.</div>
       )}
       <div className="support support-mobile">

@@ -2,7 +2,7 @@ import { navigate, pages, pathOf, sectionOf, useDeviceRoute, usePage, advancedPa
 import type { PageKey } from "../nav";
 import { Tabs } from "./ui";
 
-const adminOnly: PageKey[] = ["deviceSettings", "settings", "people"];
+const adminOnly: PageKey[] = ["deviceSettings", "appSettings", "people"];
 
 // Tabs for the pages inside one sidebar section. Pages only administrators can use are hidden
 // for everyone else, and simple mode hides the expert pages. Deep links still open them.

@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
 
 export const pages = [
-  { path: "/", key: "overview", label: "Home" },
+  { path: "/", key: "home", label: "Home" },
   { path: "/devices", key: "devices", label: "Devices" },
   { path: "/settings", key: "deviceSettings", label: "Device settings" },
   { path: "/backups", key: "backups", label: "Backups" },
-  { path: "/monitoring", key: "monitoring", label: "Checks" },
+  { path: "/checks", key: "checks", label: "Checks" },
   { path: "/addresses", key: "ipam", label: "Addresses" },
   { path: "/usage", key: "usage", label: "Usage" },
-  { path: "/preferences", key: "settings", label: "Settings" },
+  { path: "/preferences", key: "appSettings", label: "Settings" },
   { path: "/floor-plan", key: "floorplan", label: "Map" },
   { path: "/firmware", key: "firmware", label: "Firmware updates" },
   { path: "/firmware/rollouts", key: "firmwareRollouts", label: "Rollouts" },
   { path: "/firmware/software", key: "firmwareSoftware", label: "Software" },
   { path: "/firmware/packages", key: "firmwarePackages", label: "Extra packages" },
-  { path: "/configuration", key: "configuration", label: "Wi-Fi" },
+  { path: "/wifi", key: "wifi", label: "Wi-Fi" },
   { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
   { path: "/network", key: "network", label: "Network" },
   { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
@@ -55,13 +55,13 @@ export const sections: {
   pages: PageKey[];
   tabs?: PageKey[];
 }[] = [
-  { key: "home", label: "Home", group: "overview", pages: ["overview"] },
+  { key: "home", label: "Home", group: "overview", pages: ["home"] },
   {
     key: "devices",
     label: "Devices",
     group: "overview",
-    pages: ["devices", "deviceSettings", "backups", "monitoring", "ipam", "device"],
-    tabs: ["devices", "monitoring", "ipam"],
+    pages: ["devices", "deviceSettings", "backups", "checks", "ipam", "device"],
+    tabs: ["devices", "checks", "ipam"],
   },
   { key: "map", label: "Map", group: "overview", pages: ["floorplan"] },
   { key: "usage", label: "Usage", group: "overview", pages: ["usage"] },
@@ -71,7 +71,7 @@ export const sections: {
     group: "manage",
     pages: ["firmware", "firmwareRollouts", "firmwareSoftware", "firmwarePackages"],
   },
-  { key: "wifi", label: "Wi-Fi", group: "manage", pages: ["configuration"] },
+  { key: "wifi", label: "Wi-Fi", group: "manage", pages: ["wifi"] },
   { key: "guests", label: "Guest Wi-Fi", group: "manage", pages: ["guestWifi"] },
   {
     key: "network",
@@ -82,7 +82,7 @@ export const sections: {
   },
   { key: "people", label: "People", group: "manage", pages: ["people"] },
   { key: "activity", label: "Activity", group: "manage", pages: ["activity"] },
-  { key: "settings", label: "Settings", group: "manage", pages: ["settings"] },
+  { key: "settings", label: "Settings", group: "manage", pages: ["appSettings"] },
 ];
 export function sectionOf(page: PageKey) {
   return sections.find((s) => s.pages.includes(page))!;
@@ -91,14 +91,20 @@ export function pathOf(page: PageKey) {
   return pages.find((p) => p.key === page)!.path;
 }
 
+// Old addresses still work: the server stored some of them in attention items, and bookmarks may use them.
+const legacyPaths: Record<string, string> = { "/configuration": "/wifi", "/monitoring": "/checks" };
+
 function currentPage(): PageKey {
+  const legacy = legacyPaths[window.location.pathname.replace(/\/+$/, "")];
+  if (legacy)
+    window.history.replaceState(null, "", legacy + window.location.search + window.location.hash);
   if (window.location.pathname.replace(/\/+$/, "") === "/access") return "activity"; // old address of the audit log
   if (window.location.pathname.startsWith("/settings/")) return "deviceSettings";
   if (window.location.pathname.replace(/\/+$/, "") === "/firmware/advanced")
     return "firmwareSoftware"; // old combined page
   if (window.location.pathname.startsWith("/devices/")) return "device";
   const p = window.location.pathname.replace(/\/+$/, "") || "/";
-  return pages.find((x) => x.path === p)?.key ?? "overview";
+  return pages.find((x) => x.path === p)?.key ?? "home";
 }
 
 export function navigate(path: string) {

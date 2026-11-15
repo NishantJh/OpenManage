@@ -189,14 +189,11 @@ export default function Home({
         actions={
           <>
             {(role === "admin" || role === "operator") && (
-              <Button
-                icon={<Wifi size={16} />}
-                onClick={() => navigate("/configuration?tab=roaming")}
-              >
+              <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
                 Make Wi-Fi better
               </Button>
             )}
-            <Button icon={<RefreshCw size={16} />} onClick={() => navigate("/monitoring")}>
+            <Button icon={<RefreshCw size={16} />} onClick={() => navigate("/checks")}>
               Checks
             </Button>
             <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
