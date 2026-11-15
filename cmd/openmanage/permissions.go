@@ -77,6 +77,7 @@ var permissions = map[string][]string{
 	"get_firmware_plan":                         rolesOperate,
 	"get_firmware_rollout":                      rolesOperate,
 	"get_firmware_rollout_qualification_status": rolesAll,
+	"get_device_changes":                        rolesAll,
 	"get_firmware_settings":                     rolesAll,
 	"get_firmware_stock_diff":                   rolesOperate,
 	"get_guest_bot":                             rolesAdmin,

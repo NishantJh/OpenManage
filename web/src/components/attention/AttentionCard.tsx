@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Bell, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
+import { STATE_REFRESHED_EVENT } from "../../stateRefresh";
 import type { AttentionItem, AttentionSeverity, AttentionView, Device, Role } from "../../types";
 import {
   Button,
@@ -108,6 +110,22 @@ export default function AttentionCard({
       setJustHidden({ key: item.key, title: item.title });
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Could not hide this item");
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  async function handleKeep(item: AttentionItem) {
+    const id = item.devices?.[0]?.id;
+    if (!id) return;
+    setBusyKey(item.key);
+    setActionError("");
+    try {
+      await apiJSON("/api/devices/" + id + "/changes/keep", "POST", undefined, "Could not keep");
+      window.dispatchEvent(new Event(STATE_REFRESHED_EVENT));
+      onReload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not keep the changes");
     } finally {
       setBusyKey("");
     }
@@ -236,6 +254,15 @@ export default function AttentionCard({
                         onClick={() => void handleDismiss(item)}
                       >
                         Hide for 7 days
+                      </Button>
+                    )}
+                    {item.source === "drift" && role === "admin" && (
+                      <Button
+                        size="sm"
+                        busy={busyKey === item.key}
+                        onClick={() => void handleKeep(item)}
+                      >
+                        Keep it
                       </Button>
                     )}
                     <Button

@@ -84,6 +84,13 @@ type attentionCache struct {
 	unavailable []string
 }
 
+// invalidate drops the cached feed so the next read rebuilds it.
+func (c *attentionCache) invalidate() {
+	c.mu.Lock()
+	c.at = time.Time{}
+	c.mu.Unlock()
+}
+
 // attentionKeyRe matches the keys the sources produce. A segment cannot contain a slash, so
 // the key always fits one URL path value.
 var attentionKeyRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:@\[\],-]{0,199}$`)

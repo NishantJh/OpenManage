@@ -298,36 +298,54 @@ func (a *app) acknowledgeConfigDrift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not acknowledge configuration drift")
-		return
-	}
-	defer tx.Rollback(r.Context())
-	var capturedAt time.Time
-	err = tx.QueryRow(r.Context(), `SELECT captured_at FROM config_snapshots WHERE id=$1 AND device_id=$2`, snapshotID, deviceID).Scan(&capturedAt)
+	acknowledged, err := a.acknowledgeDriftUpTo(r.Context(), user.ID, deviceID, snapshotID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "snapshot not found")
 		return
-	}
-	var acknowledged int64
-	if err == nil {
-		var tag pgconn.CommandTag
-		tag, err = tx.Exec(r.Context(), `UPDATE config_snapshots SET acknowledged_at=NOW(), acknowledged_by=$1
-			WHERE device_id=$2 AND drift AND acknowledged_at IS NULL AND (captured_at, id) <= ($3, $4)`,
-			user.ID, deviceID, capturedAt, snapshotID)
-		acknowledged = tag.RowsAffected()
-	}
-	if err == nil && acknowledged > 0 {
-		err = insertAuditEvent(r.Context(), tx, user.ID, "device.config_drift.acknowledge", "device", deviceID,
-			map[string]any{"snapshot_id": snapshotID, "acknowledged": acknowledged})
-	}
-	if err == nil {
-		err = tx.Commit(r.Context())
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not acknowledge configuration drift")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"snapshot_id": snapshotID, "acknowledged": acknowledged})
+}
+
+// acknowledgeDriftUpTo marks drift up to and including the snapshot as reviewed. It returns
+// pgx.ErrNoRows when the snapshot does not belong to the device.
+func (a *app) acknowledgeDriftUpTo(ctx context.Context, userID, deviceID string, snapshotID int64) (int64, error) {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	var capturedAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT captured_at FROM config_snapshots WHERE id=$1 AND device_id=$2`, snapshotID, deviceID).Scan(&capturedAt); err != nil {
+		return 0, err
+	}
+	var tag pgconn.CommandTag
+	tag, err = tx.Exec(ctx, `UPDATE config_snapshots SET acknowledged_at=NOW(), acknowledged_by=$1
+		WHERE device_id=$2 AND drift AND acknowledged_at IS NULL AND (captured_at, id) <= ($3, $4)`,
+		userID, deviceID, capturedAt, snapshotID)
+	if err != nil {
+		return 0, err
+	}
+	acknowledged := tag.RowsAffected()
+	if acknowledged > 0 {
+		if err := insertAuditEvent(ctx, tx, userID, "device.config_drift.acknowledge", "device", deviceID,
+			map[string]any{"snapshot_id": snapshotID, "acknowledged": acknowledged}); err != nil {
+			return 0, err
+		}
+		// Pages polling the state version re-read the device list and the attention feed.
+		if _, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	if acknowledged > 0 {
+		a.invalidateNetworkState()
+		a.attention.invalidate()
+	}
+	return acknowledged, nil
 }

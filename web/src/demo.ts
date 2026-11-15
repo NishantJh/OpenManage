@@ -1286,6 +1286,36 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
         clients,
       },
     ];
+  if (p === "/api/device-changes")
+    return [
+      200,
+      {
+        changes: [
+          {
+            id: 2,
+            device_id: devices[0]?.id ?? "",
+            device_name: devices[0]?.name ?? "Device",
+            summary: "New Wi-Fi network Garden",
+            source: "outside_change",
+            outside: true,
+            reviewed: false,
+            at: new Date(Date.now() - 20 * 60000).toISOString(),
+          },
+          {
+            id: 1,
+            device_id: devices[0]?.id ?? "",
+            device_name: devices[0]?.name ?? "Device",
+            summary: "Channel 36 → 44",
+            source: "apply",
+            outside: false,
+            reviewed: true,
+            at: new Date(Date.now() - 5 * 3600000).toISOString(),
+          },
+        ],
+      },
+    ];
+  if (method === "POST" && /^\/api\/devices\/[^/]+\/changes\/keep$/.test(p))
+    return [200, { acknowledged: 1 }];
   if (p === "/api/network-state/version") return [200, { state_version: 1 }];
   if (
     method === "POST" &&
