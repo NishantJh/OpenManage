@@ -32,16 +32,28 @@ export function useRunbooks(enabled: boolean) {
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; stop(); };
+    return () => {
+      alive.current = false;
+      stop();
+    };
   }, [stop]);
 
   const load = useCallback(async () => {
     setCatalog({ phase: "loading" });
     try {
-      const data = await apiJSON<RunbookCatalog>("/api/triage/runbooks", "GET", undefined, "Could not load the checks");
+      const data = await apiJSON<RunbookCatalog>(
+        "/api/triage/runbooks",
+        "GET",
+        undefined,
+        "Could not load the checks",
+      );
       if (alive.current) setCatalog({ phase: "ready", data });
     } catch (e) {
-      if (alive.current) setCatalog({ phase: "error", message: e instanceof Error ? e.message : "Could not load the checks" });
+      if (alive.current)
+        setCatalog({
+          phase: "error",
+          message: e instanceof Error ? e.message : "Could not load the checks",
+        });
     }
   }, []);
 
@@ -49,37 +61,64 @@ export function useRunbooks(enabled: boolean) {
     if (enabled) void load();
   }, [enabled, load]);
 
-  const poll = useCallback((id: string) => {
-    stop();
-    timer.current = window.setTimeout(async () => {
-      if (!alive.current) return;
+  const poll = useCallback(
+    (id: string) => {
+      stop();
+      timer.current = window.setTimeout(async () => {
+        if (!alive.current) return;
+        try {
+          const run = await apiJSON<TriageRun>(
+            `/api/triage/runs/${id}`,
+            "GET",
+            undefined,
+            "Could not read the check",
+          );
+          if (!alive.current) return;
+          setFlow({ phase: run.status === "running" ? "running" : "done", run });
+          if (run.status === "running") poll(id);
+        } catch (e) {
+          if (!alive.current) return;
+          setFlow({
+            phase: "error",
+            run: null,
+            message: e instanceof Error ? e.message : "Could not read the check",
+          });
+        }
+      }, 700);
+    },
+    [stop],
+  );
+
+  const start = useCallback(
+    async (runbook: string, deviceID?: string) => {
+      stop();
+      setFlow({ phase: "starting" });
       try {
-        const run = await apiJSON<TriageRun>(`/api/triage/runs/${id}`, "GET", undefined, "Could not read the check");
+        const run = await apiJSON<TriageRun>(
+          `/api/triage/runbooks/${runbook}/run`,
+          "POST",
+          deviceID ? { device_id: deviceID } : {},
+          "Could not start the check",
+        );
         if (!alive.current) return;
         setFlow({ phase: run.status === "running" ? "running" : "done", run });
-        if (run.status === "running") poll(id);
+        if (run.status === "running") poll(run.id);
       } catch (e) {
-        if (!alive.current) return;
-        setFlow({ phase: "error", run: null, message: e instanceof Error ? e.message : "Could not read the check" });
+        if (alive.current)
+          setFlow({
+            phase: "error",
+            message: e instanceof Error ? e.message : "Could not start the check",
+            run: null,
+          });
       }
-    }, 700);
-  }, [stop]);
+    },
+    [poll, stop],
+  );
 
-  const start = useCallback(async (runbook: string, deviceID?: string) => {
+  const reset = useCallback(() => {
     stop();
-    setFlow({ phase: "starting" });
-    try {
-      const run = await apiJSON<TriageRun>(`/api/triage/runbooks/${runbook}/run`, "POST",
-        deviceID ? { device_id: deviceID } : {}, "Could not start the check");
-      if (!alive.current) return;
-      setFlow({ phase: run.status === "running" ? "running" : "done", run });
-      if (run.status === "running") poll(run.id);
-    } catch (e) {
-      if (alive.current) setFlow({ phase: "error", message: e instanceof Error ? e.message : "Could not start the check", run: null });
-    }
-  }, [poll, stop]);
-
-  const reset = useCallback(() => { stop(); setFlow({ phase: "idle" }); }, [stop]);
+    setFlow({ phase: "idle" });
+  }, [stop]);
 
   return { catalog, flow, load, start, reset };
 }

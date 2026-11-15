@@ -85,6 +85,7 @@ jobs:
         working-directory: web
         run: |
           npm ci --no-audit --no-fund
+          npm run format:check
           npm run build
       - name: Prepare embedded assets
         if: steps.scope.outputs.docs_only != 'true'

@@ -1,86 +1,151 @@
 import { useEffect, useState } from "react";
 
-export const pages=[
- {path:"/",key:"overview",label:"Home"},
- {path:"/devices",key:"devices",label:"Devices"},
- {path:"/settings",key:"deviceSettings",label:"Device settings"},
- {path:"/backups",key:"backups",label:"Backups"},
- {path:"/monitoring",key:"monitoring",label:"Checks"},
- {path:"/addresses",key:"ipam",label:"Addresses"},
- {path:"/usage",key:"usage",label:"Usage"},
- {path:"/preferences",key:"settings",label:"Settings"},
- {path:"/floor-plan",key:"floorplan",label:"Map"},
- {path:"/firmware",key:"firmware",label:"Firmware updates"},
- {path:"/firmware/rollouts",key:"firmwareRollouts",label:"Rollouts"},
- {path:"/firmware/software",key:"firmwareSoftware",label:"Software"},
- {path:"/firmware/packages",key:"firmwarePackages",label:"Extra packages"},
- {path:"/configuration",key:"configuration",label:"Wi-Fi"},
- {path:"/guest-wifi",key:"guestWifi",label:"Guest Wi-Fi"},
- {path:"/network",key:"network",label:"Network"},
- {path:"/network/plan",key:"networkPlan",label:"VLAN plan"},
- {path:"/network/path-test",key:"networkPathTest",label:"Path test"},
- {path:"/people",key:"people",label:"People"},
- {path:"/activity",key:"activity",label:"Activity"},
- {path:"/devices/:id",key:"device",label:"Device"},
+export const pages = [
+  { path: "/", key: "overview", label: "Home" },
+  { path: "/devices", key: "devices", label: "Devices" },
+  { path: "/settings", key: "deviceSettings", label: "Device settings" },
+  { path: "/backups", key: "backups", label: "Backups" },
+  { path: "/monitoring", key: "monitoring", label: "Checks" },
+  { path: "/addresses", key: "ipam", label: "Addresses" },
+  { path: "/usage", key: "usage", label: "Usage" },
+  { path: "/preferences", key: "settings", label: "Settings" },
+  { path: "/floor-plan", key: "floorplan", label: "Map" },
+  { path: "/firmware", key: "firmware", label: "Firmware updates" },
+  { path: "/firmware/rollouts", key: "firmwareRollouts", label: "Rollouts" },
+  { path: "/firmware/software", key: "firmwareSoftware", label: "Software" },
+  { path: "/firmware/packages", key: "firmwarePackages", label: "Extra packages" },
+  { path: "/configuration", key: "configuration", label: "Wi-Fi" },
+  { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
+  { path: "/network", key: "network", label: "Network" },
+  { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
+  { path: "/network/path-test", key: "networkPathTest", label: "Path test" },
+  { path: "/people", key: "people", label: "People" },
+  { path: "/activity", key: "activity", label: "Activity" },
+  { path: "/devices/:id", key: "device", label: "Device" },
 ] as const;
-export type PageKey=typeof pages[number]["key"];
+export type PageKey = (typeof pages)[number]["key"];
 
 // Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
-export const advancedPages:PageKey[]=["networkPlan","networkPathTest","firmwareSoftware","firmwarePackages","firmwareRollouts"];
-
-export type SectionKey="home"|"devices"|"map"|"usage"|"updates"|"wifi"|"guests"|"network"|"people"|"activity"|"settings";
-export type SectionGroup="overview"|"manage";
-// The sidebar shows sections; a section with several pages shows them as tabs above the page.
-export const sections:{key:SectionKey;label:string;group:SectionGroup;pages:PageKey[];tabs?:PageKey[]}[]=[
- {key:"home",label:"Home",group:"overview",pages:["overview"]},
- {key:"devices",label:"Devices",group:"overview",pages:["devices","deviceSettings","backups","monitoring","ipam","device"],tabs:["devices","monitoring","ipam"]},
- {key:"map",label:"Map",group:"overview",pages:["floorplan"]},
- {key:"usage",label:"Usage",group:"overview",pages:["usage"]},
- {key:"updates",label:"Firmware updates",group:"manage",pages:["firmware","firmwareRollouts","firmwareSoftware","firmwarePackages"]},
- {key:"wifi",label:"Wi-Fi",group:"manage",pages:["configuration"]},
- {key:"guests",label:"Guest Wi-Fi",group:"manage",pages:["guestWifi"]},
- {key:"network",label:"Network",group:"manage",pages:["network","networkPlan","networkPathTest"],tabs:["network","networkPlan","networkPathTest"]},
- {key:"people",label:"People",group:"manage",pages:["people"]},
- {key:"activity",label:"Activity",group:"manage",pages:["activity"]},
- {key:"settings",label:"Settings",group:"manage",pages:["settings"]},
+export const advancedPages: PageKey[] = [
+  "networkPlan",
+  "networkPathTest",
+  "firmwareSoftware",
+  "firmwarePackages",
+  "firmwareRollouts",
 ];
-export function sectionOf(page:PageKey){return sections.find(s=>s.pages.includes(page))!}
-export function pathOf(page:PageKey){return pages.find(p=>p.key===page)!.path}
 
-function currentPage():PageKey{
- if(window.location.pathname.replace(/\/+$/,"")==="/access")return "activity"; // old address of the audit log
- if(window.location.pathname.startsWith("/settings/"))return "deviceSettings";
- if(window.location.pathname.replace(/\/+$/,"")==="/firmware/advanced")return "firmwareSoftware"; // old combined page
- if(window.location.pathname.startsWith("/devices/"))return "device";
- const p=window.location.pathname.replace(/\/+$/,"")||"/";
- return pages.find(x=>x.path===p)?.key??"overview";
+export type SectionKey =
+  | "home"
+  | "devices"
+  | "map"
+  | "usage"
+  | "updates"
+  | "wifi"
+  | "guests"
+  | "network"
+  | "people"
+  | "activity"
+  | "settings";
+export type SectionGroup = "overview" | "manage";
+// The sidebar shows sections; a section with several pages shows them as tabs above the page.
+export const sections: {
+  key: SectionKey;
+  label: string;
+  group: SectionGroup;
+  pages: PageKey[];
+  tabs?: PageKey[];
+}[] = [
+  { key: "home", label: "Home", group: "overview", pages: ["overview"] },
+  {
+    key: "devices",
+    label: "Devices",
+    group: "overview",
+    pages: ["devices", "deviceSettings", "backups", "monitoring", "ipam", "device"],
+    tabs: ["devices", "monitoring", "ipam"],
+  },
+  { key: "map", label: "Map", group: "overview", pages: ["floorplan"] },
+  { key: "usage", label: "Usage", group: "overview", pages: ["usage"] },
+  {
+    key: "updates",
+    label: "Firmware updates",
+    group: "manage",
+    pages: ["firmware", "firmwareRollouts", "firmwareSoftware", "firmwarePackages"],
+  },
+  { key: "wifi", label: "Wi-Fi", group: "manage", pages: ["configuration"] },
+  { key: "guests", label: "Guest Wi-Fi", group: "manage", pages: ["guestWifi"] },
+  {
+    key: "network",
+    label: "Network",
+    group: "manage",
+    pages: ["network", "networkPlan", "networkPathTest"],
+    tabs: ["network", "networkPlan", "networkPathTest"],
+  },
+  { key: "people", label: "People", group: "manage", pages: ["people"] },
+  { key: "activity", label: "Activity", group: "manage", pages: ["activity"] },
+  { key: "settings", label: "Settings", group: "manage", pages: ["settings"] },
+];
+export function sectionOf(page: PageKey) {
+  return sections.find((s) => s.pages.includes(page))!;
+}
+export function pathOf(page: PageKey) {
+  return pages.find((p) => p.key === page)!.path;
 }
 
-export function navigate(path:string){
- if(window.location.pathname+window.location.search+window.location.hash!==path)window.history.pushState(null,"",path);
- window.dispatchEvent(new PopStateEvent("popstate"));
- window.scrollTo(0,0);
+function currentPage(): PageKey {
+  if (window.location.pathname.replace(/\/+$/, "") === "/access") return "activity"; // old address of the audit log
+  if (window.location.pathname.startsWith("/settings/")) return "deviceSettings";
+  if (window.location.pathname.replace(/\/+$/, "") === "/firmware/advanced")
+    return "firmwareSoftware"; // old combined page
+  if (window.location.pathname.startsWith("/devices/")) return "device";
+  const p = window.location.pathname.replace(/\/+$/, "") || "/";
+  return pages.find((x) => x.path === p)?.key ?? "overview";
 }
 
-export function usePage():PageKey{
- const [page,setPage]=useState<PageKey>(currentPage);
- useEffect(()=>{const on=()=>setPage(currentPage());window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
- return page;
+export function navigate(path: string) {
+  if (window.location.pathname + window.location.search + window.location.hash !== path)
+    window.history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo(0, 0);
 }
 
-export type DeviceTab="overview"|"settings"|"backups"|"updates";
-export function deviceTabPath(id:string,tab:DeviceTab){return tab==="settings"?"/settings/"+id:"/devices/"+id+(tab==="overview"?"":"/"+tab)}
+export function usePage(): PageKey {
+  const [page, setPage] = useState<PageKey>(currentPage);
+  useEffect(() => {
+    const on = () => setPage(currentPage());
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  return page;
+}
+
+export type DeviceTab = "overview" | "settings" | "backups" | "updates";
+export function deviceTabPath(id: string, tab: DeviceTab) {
+  return tab === "settings"
+    ? "/settings/" + id
+    : "/devices/" + id + (tab === "overview" ? "" : "/" + tab);
+}
 // The device page lives at /devices/<id>[/backups|/updates]; its settings tab keeps the existing /settings/<id> address.
-function parseDeviceRoute():{id:string;tab:DeviceTab}|null{
- const parts=window.location.pathname.replace(/\/+$/,"").split("/").filter(Boolean).map(decodeURIComponent);
- if(parts[0]==="settings"&&parts.length===2)return {id:parts[1],tab:"settings"};
- if(parts[0]==="devices"&&parts.length>=2){const tab=parts[2]==="backups"||parts[2]==="updates"?parts[2]:"overview";return {id:parts[1],tab}}
- return null;
+function parseDeviceRoute(): { id: string; tab: DeviceTab } | null {
+  const parts = window.location.pathname
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  if (parts[0] === "settings" && parts.length === 2) return { id: parts[1], tab: "settings" };
+  if (parts[0] === "devices" && parts.length >= 2) {
+    const tab = parts[2] === "backups" || parts[2] === "updates" ? parts[2] : "overview";
+    return { id: parts[1], tab };
+  }
+  return null;
 }
-export function useDeviceRoute():{id:string;tab:DeviceTab}|null{
- // Parse in this hook instead of deriving from usePage: every device tab maps to the same
- // page key, so a same-key navigation would otherwise not re-render the tab.
- const [route,setRoute]=useState(parseDeviceRoute);
- useEffect(()=>{const on=()=>setRoute(parseDeviceRoute());window.addEventListener("popstate",on);return()=>window.removeEventListener("popstate",on)},[]);
- return route;
+export function useDeviceRoute(): { id: string; tab: DeviceTab } | null {
+  // Parse in this hook instead of deriving from usePage: every device tab maps to the same
+  // page key, so a same-key navigation would otherwise not re-render the tab.
+  const [route, setRoute] = useState(parseDeviceRoute);
+  useEffect(() => {
+    const on = () => setRoute(parseDeviceRoute());
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  return route;
 }

@@ -1,212 +1,1736 @@
-export type Device={id:string;name:string;address:string;model:string;firmware:string;status:"online"|"offline"|"unknown"|"degraded";last_seen_at:string;enrollable:boolean;config_drift:boolean;role:"access_point"|"router";dhcp_host:boolean;has_key:boolean;wifi_absent:boolean};
-export type AuditEvent={id:number;username:string;action:string;resource_type:string;resource_id:string;details:Record<string,unknown>;created_at:string};
-export type HealthResult={name:string;label:string;status:"ok"|"error";output?:string;error?:string;duration_ms:number};
-export type HealthStorage={size_kb:number;used_kb:number;used_percent:number};
-export type HealthDetail={mem_total_kb:number;mem_available_kb:number;mem_used_percent:number;load?:number[];cpus?:number;temperature_c?:number;overlay?:HealthStorage;tmp?:HealthStorage;services?:{name:string;running:boolean}[];warnings?:string[]};
-export type HealthResponse={device_id:string;checked_at:string;status:string;results:HealthResult[];detail?:HealthDetail};
-export type MonitoringCheck={id:number;device_id:string;device_name:string;status:"online"|"offline"|"degraded"|"error";reason:string;started_at:string;finished_at:string;duration_ms:number};
-export type MonitoringSettings={enabled:boolean;interval_seconds:number;snapshots_enabled:boolean;snapshot_interval_seconds:number;client_tracking_enabled:boolean;client_poll_interval_seconds:number;backups_enabled:boolean;backup_interval_seconds:number;backup_retention:number;roam_history_days:number;alert_destination_id?:string|null;usage_tracking_enabled?:boolean;digest_enabled?:boolean;digest_weekday?:number;digest_hour?:number;digest_last_sent_at?:string|null;server_time?:string};
-export type ConfigSnapshot={id:number;device_id:string;captured_at:string;last_verified_at:string;size_bytes:number;option_count:number;drift:boolean;acknowledged_at:string|null};
-export type CaptureResult={snapshot:ConfigSnapshot;first:boolean;changed:boolean;change_count:number};
-export type ConfigChange={path:string;kind:"added"|"removed"|"changed";old?:string;new?:string;redacted?:boolean};
-export type SnapshotChanges={snapshot_id:number;first:boolean;changes:ConfigChange[]};
-export type Role="admin"|"operator"|"readonly";
-export type UserRecord={id:string;username:string;role:Role;created_at:string;disabled:boolean;disabled_at:string|null};
-export type WritableSetting={key:string;label:string;help:string};
-export type ConfigChangeRecord={id:number;device_id:string;setting:string;label:string;old_value:string;new_value:string;status:"previewed"|"applying"|"applied"|"rolled_back"|"failed"|"expired";detail:string;created_at:string;expires_at:string;finished_at:string|null};
-export type SettingField={key:string;label:string;kind:string;editable:boolean;unlock_required:boolean;options?:string[];min?:number;max?:number;secret:boolean;group?:string;risk:string;management?:boolean;help:string;config:string;section:string;option:string};
-export type SettingsPageSchema={key:string;label:string;group:string;packages:string[];fields:SettingField[]};
-export type DeviceSettingsSchema={pages:SettingsPageSchema[]};
-export type ConfigBatchItem={setting:string;label:string;old_value:string;new_value:string};
-export type ConfigChangeBatchRecord=ConfigChangeRecord&{changes:ConfigBatchItem[];undo_of?:number;can_undo?:boolean};
-export type DeviceSettingsOption={name:string;value?:string;secret:boolean};
-export type DeviceSettingsSection={name:string;type:string;options:DeviceSettingsOption[]};
-export type DeviceSettingsPackage={version:string;sections:DeviceSettingsSection[]};
-export type DeviceSettings={device_id:string;captured_at:string;packages:Record<string,DeviceSettingsPackage>;fields?:SettingField[];interface_fields?:SettingField[];dhcp_fields?:SettingField[]};
-export type NetworkUser={id:string;username:string;created_at:string;disabled:boolean;disabled_at:string|null};
-export type RadiusClient={device_id:string;device_name:string;address:string;created_at:string;rotated_at:string};
-export type RadiusCertificate={ca_fingerprint_sha256:string;ca_not_after:string;server_name:string;server_not_after:string};
-export type RadiusStatus={enabled:boolean;listen_addr:string;dropped_packets:number;clients:RadiusClient[];certificate:RadiusCertificate|null;server_address:string};
-export type FloorRoom={id:string;name:string;x:number;y:number;w:number;h:number};
-export type FloorPlacement={device_id:string;x:number;y:number};
-export type ImageCrop={x:number;y:number;w:number;h:number};
-export type FloorImage={x:number;y:number;width_m:number;crop?:ImageCrop;px_w?:number;px_h?:number;version?:string};
-export type FloorPlan={rooms:FloorRoom[];placements:FloorPlacement[];image?:FloorImage;updated_at?:string};
-export type WifiClient={id:string;label:string;name:string;mac_hint:string;hidden:boolean;device_id:string;interface:string;interface_label?:string;signal_dbm:number|null;connected:boolean;connected_since?:string;last_seen:string;estimated_device_id:string;placement_confidence:"high"|"medium"|"low"|"associated-only";signals:{device_name:string;smoothed_dbm:number;connected:boolean}[];room_id?:string;room_source?:""|"calibrated"|"pin"|"home_assistant";pinned_room_id?:string};
+export type Device = {
+  id: string;
+  name: string;
+  address: string;
+  model: string;
+  firmware: string;
+  status: "online" | "offline" | "unknown" | "degraded";
+  last_seen_at: string;
+  enrollable: boolean;
+  config_drift: boolean;
+  role: "access_point" | "router";
+  dhcp_host: boolean;
+  has_key: boolean;
+  wifi_absent: boolean;
+};
+export type AuditEvent = {
+  id: number;
+  username: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  details: Record<string, unknown>;
+  created_at: string;
+};
+export type HealthResult = {
+  name: string;
+  label: string;
+  status: "ok" | "error";
+  output?: string;
+  error?: string;
+  duration_ms: number;
+};
+export type HealthStorage = { size_kb: number; used_kb: number; used_percent: number };
+export type HealthDetail = {
+  mem_total_kb: number;
+  mem_available_kb: number;
+  mem_used_percent: number;
+  load?: number[];
+  cpus?: number;
+  temperature_c?: number;
+  overlay?: HealthStorage;
+  tmp?: HealthStorage;
+  services?: { name: string; running: boolean }[];
+  warnings?: string[];
+};
+export type HealthResponse = {
+  device_id: string;
+  checked_at: string;
+  status: string;
+  results: HealthResult[];
+  detail?: HealthDetail;
+};
+export type MonitoringCheck = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  status: "online" | "offline" | "degraded" | "error";
+  reason: string;
+  started_at: string;
+  finished_at: string;
+  duration_ms: number;
+};
+export type MonitoringSettings = {
+  enabled: boolean;
+  interval_seconds: number;
+  snapshots_enabled: boolean;
+  snapshot_interval_seconds: number;
+  client_tracking_enabled: boolean;
+  client_poll_interval_seconds: number;
+  backups_enabled: boolean;
+  backup_interval_seconds: number;
+  backup_retention: number;
+  roam_history_days: number;
+  alert_destination_id?: string | null;
+  usage_tracking_enabled?: boolean;
+  digest_enabled?: boolean;
+  digest_weekday?: number;
+  digest_hour?: number;
+  digest_last_sent_at?: string | null;
+  server_time?: string;
+};
+export type ConfigSnapshot = {
+  id: number;
+  device_id: string;
+  captured_at: string;
+  last_verified_at: string;
+  size_bytes: number;
+  option_count: number;
+  drift: boolean;
+  acknowledged_at: string | null;
+};
+export type CaptureResult = {
+  snapshot: ConfigSnapshot;
+  first: boolean;
+  changed: boolean;
+  change_count: number;
+};
+export type ConfigChange = {
+  path: string;
+  kind: "added" | "removed" | "changed";
+  old?: string;
+  new?: string;
+  redacted?: boolean;
+};
+export type SnapshotChanges = { snapshot_id: number; first: boolean; changes: ConfigChange[] };
+export type Role = "admin" | "operator" | "readonly";
+export type UserRecord = {
+  id: string;
+  username: string;
+  role: Role;
+  created_at: string;
+  disabled: boolean;
+  disabled_at: string | null;
+};
+export type WritableSetting = { key: string; label: string; help: string };
+export type ConfigChangeRecord = {
+  id: number;
+  device_id: string;
+  setting: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+  status: "previewed" | "applying" | "applied" | "rolled_back" | "failed" | "expired";
+  detail: string;
+  created_at: string;
+  expires_at: string;
+  finished_at: string | null;
+};
+export type SettingField = {
+  key: string;
+  label: string;
+  kind: string;
+  editable: boolean;
+  unlock_required: boolean;
+  options?: string[];
+  min?: number;
+  max?: number;
+  secret: boolean;
+  group?: string;
+  risk: string;
+  management?: boolean;
+  help: string;
+  config: string;
+  section: string;
+  option: string;
+};
+export type SettingsPageSchema = {
+  key: string;
+  label: string;
+  group: string;
+  packages: string[];
+  fields: SettingField[];
+};
+export type DeviceSettingsSchema = { pages: SettingsPageSchema[] };
+export type ConfigBatchItem = {
+  setting: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+};
+export type ConfigChangeBatchRecord = ConfigChangeRecord & {
+  changes: ConfigBatchItem[];
+  undo_of?: number;
+  can_undo?: boolean;
+};
+export type DeviceSettingsOption = { name: string; value?: string; secret: boolean };
+export type DeviceSettingsSection = { name: string; type: string; options: DeviceSettingsOption[] };
+export type DeviceSettingsPackage = { version: string; sections: DeviceSettingsSection[] };
+export type DeviceSettings = {
+  device_id: string;
+  captured_at: string;
+  packages: Record<string, DeviceSettingsPackage>;
+  fields?: SettingField[];
+  interface_fields?: SettingField[];
+  dhcp_fields?: SettingField[];
+};
+export type NetworkUser = {
+  id: string;
+  username: string;
+  created_at: string;
+  disabled: boolean;
+  disabled_at: string | null;
+};
+export type RadiusClient = {
+  device_id: string;
+  device_name: string;
+  address: string;
+  created_at: string;
+  rotated_at: string;
+};
+export type RadiusCertificate = {
+  ca_fingerprint_sha256: string;
+  ca_not_after: string;
+  server_name: string;
+  server_not_after: string;
+};
+export type RadiusStatus = {
+  enabled: boolean;
+  listen_addr: string;
+  dropped_packets: number;
+  clients: RadiusClient[];
+  certificate: RadiusCertificate | null;
+  server_address: string;
+};
+export type FloorRoom = { id: string; name: string; x: number; y: number; w: number; h: number };
+export type FloorPlacement = { device_id: string; x: number; y: number };
+export type ImageCrop = { x: number; y: number; w: number; h: number };
+export type FloorImage = {
+  x: number;
+  y: number;
+  width_m: number;
+  crop?: ImageCrop;
+  px_w?: number;
+  px_h?: number;
+  version?: string;
+};
+export type FloorPlan = {
+  rooms: FloorRoom[];
+  placements: FloorPlacement[];
+  image?: FloorImage;
+  updated_at?: string;
+};
+export type WifiClient = {
+  id: string;
+  label: string;
+  name: string;
+  mac_hint: string;
+  hidden: boolean;
+  device_id: string;
+  interface: string;
+  interface_label?: string;
+  signal_dbm: number | null;
+  connected: boolean;
+  connected_since?: string;
+  last_seen: string;
+  estimated_device_id: string;
+  placement_confidence: "high" | "medium" | "low" | "associated-only";
+  signals: { device_name: string; smoothed_dbm: number; connected: boolean }[];
+  room_id?: string;
+  room_source?: "" | "calibrated" | "pin" | "home_assistant";
+  pinned_room_id?: string;
+};
 // NetworkState is the canonical snapshot pages read (plan.md Section 18). generated_at is when
 // the server built it, so a page can show how fresh the facts are.
-export type NetworkState={generated_at:string;devices:Device[];clients:WifiClient[]};
-export type CalibrationRoom={room_id:string;room_name:string;samples:number;last_at:string|null;ready:boolean};
-export type WifiClientEvent={id:number;client_id:string;label:string;mac_hint:string;kind:"connect"|"roam"|"disconnect";from_device_id:string|null;to_device_id:string|null;signal_dbm:number|null;at:string};
-export type DeviceBackup={id:string;device_id:string;captured_at:string;last_verified_at:string;scheduled:boolean;pinned:boolean;size_bytes:number;file_count:number;board_name:string;target:string;release:string;hardware_id:string;host_key_fingerprint:string};
-export type BackupResult={backup:DeviceBackup;unchanged:boolean};
-export type DeviceRestore={id:number;device_id:string;backup_id:string;status:"running"|"done"|"failed"|"interrupted";step:string;detail:string;created_at:string;finished_at:string|null};
-export type FirmwarePackage={name:string;version:string;user_installed:boolean;hold?:boolean};
-export type FirmwareManifest={release:string;revision:string;target:string;arch:string;board_name:string;model:string;package_manager:"opkg"|"apk";packages:FirmwarePackage[];rom_known:boolean;user_installed:string[];removed_defaults:string[];custom_feeds:string[];keep_list:string[];extroot:boolean;overlay_total_kb:number;overlay_free_kb:number;mem_total_kb:number;mem_available_kb:number};
-export type FirmwareInventory={id:number;device_id:string;captured_at:string;last_verified_at:string;manifest:FirmwareManifest};
-export type FirmwareInventoryResult={inventory:FirmwareInventory;first:boolean;changed:boolean};
-export type FirmwareStockDiff={inventory_id:number;release:string;target:string;profile:string;profile_title:string;stock_count:number;added:string[];removed:string[];note?:string};
-export type FirmwareSettings={build_server_enabled:boolean;build_server_url:string;updated_at:string|null};
-export type FirmwareRelease={version:string;branch:string;snapshot:boolean;release_candidate:boolean};
-export type FirmwarePlan={version:string;version_code:string;kernel:string;target:string;profile:string;profile_title:string;package_manager:"opkg"|"apk";packages:string[];kept:string[];renamed:{from:string;to:string}[];dropped:string[];unavailable:string[];not_included?:string[];removed_defaults:string[];blockers:string[];warnings:string[]};
+export type NetworkState = { generated_at: string; devices: Device[]; clients: WifiClient[] };
+export type CalibrationRoom = {
+  room_id: string;
+  room_name: string;
+  samples: number;
+  last_at: string | null;
+  ready: boolean;
+};
+export type WifiClientEvent = {
+  id: number;
+  client_id: string;
+  label: string;
+  mac_hint: string;
+  kind: "connect" | "roam" | "disconnect";
+  from_device_id: string | null;
+  to_device_id: string | null;
+  signal_dbm: number | null;
+  at: string;
+};
+export type DeviceBackup = {
+  id: string;
+  device_id: string;
+  captured_at: string;
+  last_verified_at: string;
+  scheduled: boolean;
+  pinned: boolean;
+  size_bytes: number;
+  file_count: number;
+  board_name: string;
+  target: string;
+  release: string;
+  hardware_id: string;
+  host_key_fingerprint: string;
+};
+export type BackupResult = { backup: DeviceBackup; unchanged: boolean };
+export type DeviceRestore = {
+  id: number;
+  device_id: string;
+  backup_id: string;
+  status: "running" | "done" | "failed" | "interrupted";
+  step: string;
+  detail: string;
+  created_at: string;
+  finished_at: string | null;
+};
+export type FirmwarePackage = {
+  name: string;
+  version: string;
+  user_installed: boolean;
+  hold?: boolean;
+};
+export type FirmwareManifest = {
+  release: string;
+  revision: string;
+  target: string;
+  arch: string;
+  board_name: string;
+  model: string;
+  package_manager: "opkg" | "apk";
+  packages: FirmwarePackage[];
+  rom_known: boolean;
+  user_installed: string[];
+  removed_defaults: string[];
+  custom_feeds: string[];
+  keep_list: string[];
+  extroot: boolean;
+  overlay_total_kb: number;
+  overlay_free_kb: number;
+  mem_total_kb: number;
+  mem_available_kb: number;
+};
+export type FirmwareInventory = {
+  id: number;
+  device_id: string;
+  captured_at: string;
+  last_verified_at: string;
+  manifest: FirmwareManifest;
+};
+export type FirmwareInventoryResult = {
+  inventory: FirmwareInventory;
+  first: boolean;
+  changed: boolean;
+};
+export type FirmwareStockDiff = {
+  inventory_id: number;
+  release: string;
+  target: string;
+  profile: string;
+  profile_title: string;
+  stock_count: number;
+  added: string[];
+  removed: string[];
+  note?: string;
+};
+export type FirmwareSettings = {
+  build_server_enabled: boolean;
+  build_server_url: string;
+  updated_at: string | null;
+};
+export type FirmwareRelease = {
+  version: string;
+  branch: string;
+  snapshot: boolean;
+  release_candidate: boolean;
+};
+export type FirmwarePlan = {
+  version: string;
+  version_code: string;
+  kernel: string;
+  target: string;
+  profile: string;
+  profile_title: string;
+  package_manager: "opkg" | "apk";
+  packages: string[];
+  kept: string[];
+  renamed: { from: string; to: string }[];
+  dropped: string[];
+  unavailable: string[];
+  not_included?: string[];
+  removed_defaults: string[];
+  blockers: string[];
+  warnings: string[];
+};
 
-export type FirmwareUpgradeCheck={name:string;status:"ok"|"warning"|"failed";detail:string};
-export type FirmwareUpgrade={id:number;device_id:string;version:string;status:"preparing"|"ready"|"stopped"|"flashing"|"verifying"|"done"|"done_with_warnings"|"needs_attention";step:string;detail:string;plan:FirmwarePlan|null;image_name:string;image_sha256:string;image_size:number;backup_id:string|null;created_at:string;ready_at:string|null;expires_at:string|null;finished_at:string|null;flash_sent_at:string|null;result:FirmwareUpgradeCheck[]|null;acknowledged_at:string|null};
-export type PackageInfo={format:"ipk"|"apk";name:string;version:string;arch:string;description:string;depends:string[];scripts:{name:string;body:string}[];installed_size:number;unpacked_size?:number};
-export type PackageSource={id:number;name:string;version:string;arch:string;format:"ipk"|"apk";sha256:string;size:number;origin:string;status:"pending"|"confirmed";info:PackageInfo;created_at:string;confirmed_at:string|null};
-export type PackageUpdateCheck={status:"up_to_date"|"newer";tag:string;url?:string};
-export type PackageInstall={id:number;device_id:string;source_id:number|null;name:string;version:string;sha256:string;status:"running"|"done"|"failed";step:string;detail:string;checks:FirmwareUpgradeCheck[];created_at:string;finished_at:string|null};
-export type PackageReinstallBatch={id:number;device_id:string;source_ids:number[];completed:number;status:"running"|"done"|"stopped";detail:string;created_at:string;finished_at:string|null};
-export type PackageReinstall={name:string;source_id:number|null;version?:string;format?:string;reason?:string};
+export type FirmwareUpgradeCheck = {
+  name: string;
+  status: "ok" | "warning" | "failed";
+  detail: string;
+};
+export type FirmwareUpgrade = {
+  id: number;
+  device_id: string;
+  version: string;
+  status:
+    | "preparing"
+    | "ready"
+    | "stopped"
+    | "flashing"
+    | "verifying"
+    | "done"
+    | "done_with_warnings"
+    | "needs_attention";
+  step: string;
+  detail: string;
+  plan: FirmwarePlan | null;
+  image_name: string;
+  image_sha256: string;
+  image_size: number;
+  backup_id: string | null;
+  created_at: string;
+  ready_at: string | null;
+  expires_at: string | null;
+  finished_at: string | null;
+  flash_sent_at: string | null;
+  result: FirmwareUpgradeCheck[] | null;
+  acknowledged_at: string | null;
+};
+export type PackageInfo = {
+  format: "ipk" | "apk";
+  name: string;
+  version: string;
+  arch: string;
+  description: string;
+  depends: string[];
+  scripts: { name: string; body: string }[];
+  installed_size: number;
+  unpacked_size?: number;
+};
+export type PackageSource = {
+  id: number;
+  name: string;
+  version: string;
+  arch: string;
+  format: "ipk" | "apk";
+  sha256: string;
+  size: number;
+  origin: string;
+  status: "pending" | "confirmed";
+  info: PackageInfo;
+  created_at: string;
+  confirmed_at: string | null;
+};
+export type PackageUpdateCheck = { status: "up_to_date" | "newer"; tag: string; url?: string };
+export type PackageInstall = {
+  id: number;
+  device_id: string;
+  source_id: number | null;
+  name: string;
+  version: string;
+  sha256: string;
+  status: "running" | "done" | "failed";
+  step: string;
+  detail: string;
+  checks: FirmwareUpgradeCheck[];
+  created_at: string;
+  finished_at: string | null;
+};
+export type PackageReinstallBatch = {
+  id: number;
+  device_id: string;
+  source_ids: number[];
+  completed: number;
+  status: "running" | "done" | "stopped";
+  detail: string;
+  created_at: string;
+  finished_at: string | null;
+};
+export type PackageReinstall = {
+  name: string;
+  source_id: number | null;
+  version?: string;
+  format?: string;
+  reason?: string;
+};
 
-export type DevicePackageSetSource={name:string;mode:"pinned"|"latest";source_id?:number;version?:string};
-export type DevicePackageSetRevision={revision:number;official_packages:string[];removed_defaults:string[];sources:DevicePackageSetSource[];created_by?:string;created_at:string;based_on_revision?:number|null};
-export type DevicePackageSet={device_id:string;current_revision:number;current?:DevicePackageSetRevision;revisions:DevicePackageSetRevision[]};
+export type DevicePackageSetSource = {
+  name: string;
+  mode: "pinned" | "latest";
+  source_id?: number;
+  version?: string;
+};
+export type DevicePackageSetRevision = {
+  revision: number;
+  official_packages: string[];
+  removed_defaults: string[];
+  sources: DevicePackageSetSource[];
+  created_by?: string;
+  created_at: string;
+  based_on_revision?: number | null;
+};
+export type DevicePackageSet = {
+  device_id: string;
+  current_revision: number;
+  current?: DevicePackageSetRevision;
+  revisions: DevicePackageSetRevision[];
+};
 
-export type FirmwareRolloutMember={device_id:string;device_name:string;model:string;current_release:string;board_name:string;target:string;inventory_id:number;inventory_digest:string;inventory_verified_at:string;desired_package_set_revision:number;batch_number:number;position:number;status:string;plan?:FirmwarePlan|null;plan_digest?:string;upgrade_id?:number|null;requeued_count?:number;guidance?:string};
-export type FirmwareRollout={id:number;version:string;status:string;canary_device_id:string;created_by:string;created_at:string;updated_at:string;current_batch:number;max_concurrent_flashes:number;started_at?:string|null;completed_at?:string|null;pause_reason?:string;devices:FirmwareRolloutMember[]};
-export type FirmwareHardwareQualification={id:number;board_name:string;model:string;source_release:string;target_release:string;tested_on:string;physical_hardware:boolean;upgrade_checks:string[];upgrade_outcome:string;recovery_method:string;recovery_outcome:string;evidence_reference:string;notes?:string;created_by:string;created_at:string;qualifies:boolean};
-export type FirmwareRolloutQualificationGap={device_ids:string[];board_name:string;model:string;source_release:string;target_release:string};
-export type FirmwareRolloutQualificationStatus={rollout_id:number;qualified:boolean;required_hardware:number;matched:FirmwareHardwareQualification[];missing:FirmwareRolloutQualificationGap[]};
-export type RoamingIssue={level:"problem"|"note";code:string;text:string};
-export type RoamingMember={device_id:string;device_name:string;section:string;band:string;channel:string;encryption:string;disabled:boolean;fast_roaming:boolean;neighbor_reports:boolean;bss_transition:boolean;mobility_domain:string};
-export type RoamingNetwork={ssid:string;members:RoamingMember[];issues:RoamingIssue[];uniform:boolean};
-export type RoamingStaleDevice={device_name:string;captured_at:string|null};
-export type RoamingReport={networks:RoamingNetwork[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;device_count:number;live?:boolean;checked_at?:string|null;live_devices?:number;stale_devices?:RoamingStaleDevice[]};
-export type GuestWifiAP={section:string;ssid:string;network:string;radio:string;security:string;hidden:boolean;disabled:boolean;qr_supported:boolean;qr_unsupported_reason?:string};
-export type GuestWifiList={networks:GuestWifiAP[];snapshot_captured_at:string|null;note?:string};
-export type GuestWifiGroupDevice={device_id:string;device_name:string;section:string;qr_supported:boolean;qr_unsupported_reason?:string;snapshot_captured_at?:string|null};
-export type GuestWifiGroup={key:string;ssid:string;network:string;security:string;hidden:boolean;disabled:boolean;uniform:boolean;note?:string;devices:GuestWifiGroupDevice[];qr_device_id?:string;qr_section?:string};
-export type GuestWifiGroups={groups:GuestWifiGroup[];note?:string};
+export type FirmwareRolloutMember = {
+  device_id: string;
+  device_name: string;
+  model: string;
+  current_release: string;
+  board_name: string;
+  target: string;
+  inventory_id: number;
+  inventory_digest: string;
+  inventory_verified_at: string;
+  desired_package_set_revision: number;
+  batch_number: number;
+  position: number;
+  status: string;
+  plan?: FirmwarePlan | null;
+  plan_digest?: string;
+  upgrade_id?: number | null;
+  requeued_count?: number;
+  guidance?: string;
+};
+export type FirmwareRollout = {
+  id: number;
+  version: string;
+  status: string;
+  canary_device_id: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  current_batch: number;
+  max_concurrent_flashes: number;
+  started_at?: string | null;
+  completed_at?: string | null;
+  pause_reason?: string;
+  devices: FirmwareRolloutMember[];
+};
+export type FirmwareHardwareQualification = {
+  id: number;
+  board_name: string;
+  model: string;
+  source_release: string;
+  target_release: string;
+  tested_on: string;
+  physical_hardware: boolean;
+  upgrade_checks: string[];
+  upgrade_outcome: string;
+  recovery_method: string;
+  recovery_outcome: string;
+  evidence_reference: string;
+  notes?: string;
+  created_by: string;
+  created_at: string;
+  qualifies: boolean;
+};
+export type FirmwareRolloutQualificationGap = {
+  device_ids: string[];
+  board_name: string;
+  model: string;
+  source_release: string;
+  target_release: string;
+};
+export type FirmwareRolloutQualificationStatus = {
+  rollout_id: number;
+  qualified: boolean;
+  required_hardware: number;
+  matched: FirmwareHardwareQualification[];
+  missing: FirmwareRolloutQualificationGap[];
+};
+export type RoamingIssue = { level: "problem" | "note"; code: string; text: string };
+export type RoamingMember = {
+  device_id: string;
+  device_name: string;
+  section: string;
+  band: string;
+  channel: string;
+  encryption: string;
+  disabled: boolean;
+  fast_roaming: boolean;
+  neighbor_reports: boolean;
+  bss_transition: boolean;
+  mobility_domain: string;
+};
+export type RoamingNetwork = {
+  ssid: string;
+  members: RoamingMember[];
+  issues: RoamingIssue[];
+  uniform: boolean;
+};
+export type RoamingStaleDevice = { device_name: string; captured_at: string | null };
+export type RoamingReport = {
+  networks: RoamingNetwork[];
+  devices_without_snapshot: string[];
+  oldest_snapshot_at: string | null;
+  device_count: number;
+  live?: boolean;
+  checked_at?: string | null;
+  live_devices?: number;
+  stale_devices?: RoamingStaleDevice[];
+};
+export type GuestWifiAP = {
+  section: string;
+  ssid: string;
+  network: string;
+  radio: string;
+  security: string;
+  hidden: boolean;
+  disabled: boolean;
+  qr_supported: boolean;
+  qr_unsupported_reason?: string;
+};
+export type GuestWifiList = {
+  networks: GuestWifiAP[];
+  snapshot_captured_at: string | null;
+  note?: string;
+};
+export type GuestWifiGroupDevice = {
+  device_id: string;
+  device_name: string;
+  section: string;
+  qr_supported: boolean;
+  qr_unsupported_reason?: string;
+  snapshot_captured_at?: string | null;
+};
+export type GuestWifiGroup = {
+  key: string;
+  ssid: string;
+  network: string;
+  security: string;
+  hidden: boolean;
+  disabled: boolean;
+  uniform: boolean;
+  note?: string;
+  devices: GuestWifiGroupDevice[];
+  qr_device_id?: string;
+  qr_section?: string;
+};
+export type GuestWifiGroups = { groups: GuestWifiGroup[]; note?: string };
 
-export type IpamSubnet={device_id:string;device_name:string;interface:string;router_address:string;cidr:string;pool_start?:string;pool_end?:string};
-export type IpamAddress={ip:string;hostname:string;mac_hint:string;mac_hints?:string[];sources:string[];seen_on:string[];last_seen:string|null;subnet:string;in_pool:boolean;label?:string;note?:string;fixed_ip:boolean;reservation_device_id?:string;macs?:string[];device_guess?:string;name_suggestion?:string};
-export type IpamFixOption={key:string;action:"reserve"|"give"|"merge"|"rename"|"remove";device_id:string;op:"add"|"edit"|"remove";section?:string;target_ip?:string;ip?:string;name?:string;from_ip?:string;from_ip_prefixes?:string[];add_macs?:boolean;mac_hints?:string[];other_ip?:string;live?:boolean;lease?:boolean};
-export type IpamFix={cause:string;options:IpamFixOption[];recommended:string};
-export type IpamConflict={kind:string;ip?:string;subnet?:string;severity:"problem"|"warning"|"note";message:string;mac_hints?:string[];ips?:string[];fix?:IpamFix};
-export type DhcpHostView={name:string;ip:string;mac_hints:string[]};
-export type DhcpReservationRecord={id:number;device_id:string;op:"add"|"edit"|"remove"|"pool";section:string;status:string;detail:string;pool?:{old:{start:number;limit:number};new:{start:number;limit:number}};created_at:string;expires_at:string;finished_at:string|null;old:DhcpHostView|null;new:DhcpHostView|null;warnings:string[];client_impact:string[];client_impact_acknowledged:boolean;undo_of?:number;can_undo?:boolean};
-export type IpamAutoRule={device_id:string;name:string;enabled:boolean;action:"reservation"|"pool_exclusion";notify_destination_id:string|null;notify_label?:string};
-export type IpamAutoChange={id:number;device_id:string;device_name:string;ip:string;mac_hint:string;rule:"reservation"|"pool_exclusion"|"stale_removal";status:"confirming"|"waiting"|"applying"|"applied"|"rolled_back"|"failed"|"undoing"|"undone";detail:string;created_at:string;updated_at:string;applied_at:string|null;undone_at:string|null;can_undo:boolean;can_rearm:boolean};
-export type IpamStaleRule={device_id:string;name:string;enabled:boolean;days:number;notify_destination_id:string|null};
-export type IpamAuto={rules:IpamAutoRule[];changes:IpamAutoChange[];daily_cap:number};
-export type IpamPlanRole={device_id:string;device_name:string;name:string;start:string;end:string;clients:number};
-export type IpamPlanTag={device_id:string;ip:string;mac_hint:string;role:string};
-export type IpamPlanProposal={device_id:string;role:string;current_ip:string;ip:string;mac_hint:string;moves:boolean;reason?:string};
-export type IpamPlanSuggestion={device_id:string;ip:string;mac_hint:string;role:string};
-export type IpamPlan={mode:"ask";roles:IpamPlanRole[];tagged:IpamPlanTag[];proposals:IpamPlanProposal[];suggestions:IpamPlanSuggestion[]};
-export type IpamPlanAutoRule={device_id:string;name:string;enabled:boolean;notify_destination_id:string|null;notify_label?:string};
-export type IpamPlanAutoChange={id:number;device_id:string;device_name:string;ip:string;mac_hint:string;role:string;status:"applying"|"applied"|"failed"|"rolled_back";detail:string;created_at:string;updated_at:string;can_undo:boolean};
-export type IpamPlanAuto={rules:IpamPlanAutoRule[];changes:IpamPlanAutoChange[];daily_cap:number};
-export type PoolRange={start:string;end:string;size:number};
-export type PoolSuggestion={device_id:string;device_name:string;interface:string;cidr:string;status:"suggest"|"ok"|"none";reason?:string;current:PoolRange;suggested?:PoolRange;start_offset?:number;limit?:number;leases:number;fixed:number;why:string[];conflicts:string[];impact:string[]};
-export type IpamFree={ip:string|null;reason?:string};
-export type IpamRouter={device_id:string;name:string;snapshot_captured_at:string|null;polled_at:string|null;has_leases:boolean};
-export type IpamView={subnets:IpamSubnet[];addresses:IpamAddress[];routers:IpamRouter[];conflicts:IpamConflict[];notes:string[]};
-export type ChatDestination={id:string;kind:"telegram"|"discord"|"ntfy"|"gotify";label:string;disabled:boolean;accept_commands:boolean;bot_key_text:boolean;created_at:string};
-export type BotChatRole={id:string;role:"qr_only"|"qr_and_create";label:string;chat_id_masked:string;created_at:string};
-export type GuestBotStatus={killed:boolean;enabled_destinations:number;allowed_chats:number;running_pollers:number};
-export type WifiPackagePreview={package_manager:string;release:string;current_package:string;current_version:string;target_package:string;full:boolean;eligible:boolean;overlay_free_kb:number;overlay_total_kb:number;tmp_free_kb:number;min_flash_kb:number;min_tmp_kb:number;wifi_up:number;hostapd:number;bss_transition:number;checks:FirmwareUpgradeCheck[]};
-export type WifiPackageUpgrade={id:number;device_id:string;old_package:string;old_version:string;new_package:string;status:"running"|"done"|"failed"|"rolled_back"|"cancelled";step:string;detail:string;checks:FirmwareUpgradeCheck[];overlay_free_kb:number;tmp_free_kb:number;staged_new_kb:number;staged_old_kb:number;cancel_requested:boolean;swap_started_at:string|null;created_at:string;finished_at:string|null};
-export type AdvisorFigure={label:string;value:number;unit:string};
-export type AdvisorSuggestion={code:string;kind:"setting"|"physical";severity:"warning"|"note";title:string;detail:string;setting?:string;devices:string[];evidence:{from:string;to:string;client_count:number;clients:{id:string;label:string;mac_hint:string}[];figures:AdvisorFigure[]}};
-export type AdvisorReport={generated_at:string;from:string;to:string;hours_seen:number;notes:string[];types:AdvisorTypeStat[];suggestions:AdvisorSuggestion[]};
-export type AdvisorRadioItem={setting:string;label:string;old_value:string;new_value:string};
-export type AdvisorRadioBatch={device_id:string;device_name:string;role:string;changes:{setting:string;value:string}[];items:AdvisorRadioItem[]};
-export type AdvisorRadioSkip={device_name:string;item:string;reason:string};
-export type AdvisorRadioPlan={generated_at:string;batches:AdvisorRadioBatch[];skipped:AdvisorRadioSkip[];physical:string[];notes:string[]};
-export type AdvisorTypeStat={type:string;label:string;clients:number;connected_hours:number;sticky_hours:number;sticky_percent:number;roams:number;back_and_forth:number};
-export type LearnedMetrics={days:number;roams:number;clients:number;bounces:number;sticky_hours:number;connected_hours:number;weak_hours:number;roams_per_day:number;trouble_per_day:number;weak_share:number};
-export type LearnedReport={generated_at:string;progress:{ready:boolean;days:number;need_days:number;roams:number;need_roams:number;clients:number;need_clients:number};overall:LearnedMetrics;suggestions:{ssid:string;title:string;detail:string;setting:string;access_points:string[];evidence:AdvisorFigure[]}[];comparisons:{ssid:string;run_id:number;applied_at:string;status:"waiting"|"better"|"worse"|"similar";detail:string;before:LearnedMetrics;after:LearnedMetrics;after_days:number;need_after_days:number}[];notes:string[]};
-export type RoamingPackageUpgrade={from:string;to:string;unlocks:string[]};
-export type RoamingOptionChange={option:string;before:string|null;after:string|null};
-export type RoamingSectionPlan={section:string;band?:string;changes:RoamingOptionChange[]};
-export type RoamingEntry={device_id:string;device_name:string;status:string;reason?:string;detail?:string;change_id?:number;variant:string;package?:string;package_upgrade?:RoamingPackageUpgrade;inventory_at?:string;space?:{flash_free_kb:number;flash_total_kb:number;tmp_free_kb:number};sections:RoamingSectionPlan[];warnings?:string[]};
-export type RoamingRun={id:number;kind:"apply"|"undo";ssid:string;status:string;mobility_domain:string;source_run_id?:number;entries:RoamingEntry[];warnings:string[];detail:string;created_at:string;started_at:string|null;finished_at:string|null;undone:boolean;can_undo:boolean;undo_blocked_reason?:string};
-export type RoomStayRoom={room_id:string;room_name:string;entries:number;clients:number;seconds:number};
-export type RoomStayClient={id:string;label:string;mac_hint:string;entries:number;seconds:number;rooms:{room_id:string;room_name:string;entries:number;seconds:number}[]};
-export type RoomStay={room_id:string;room_name:string;started_at:string;ended_at:string|null;seconds:number};
-export type RoomStays={from:string;to:string;rooms:RoomStayRoom[];clients:RoomStayClient[];timeline:RoomStay[]};
-export type HomeAssistantSettings={enabled:boolean;host:string;port:number;tls:boolean;ca_pem:string;username_set:boolean;password_set:boolean;topic_prefix:string;discovery_prefix:string;published_rooms:number;status:""|"ok"|"error";message:string;last_attempt_at:string|null;last_success_at:string|null;updated_at:string};
+export type IpamSubnet = {
+  device_id: string;
+  device_name: string;
+  interface: string;
+  router_address: string;
+  cidr: string;
+  pool_start?: string;
+  pool_end?: string;
+};
+export type IpamAddress = {
+  ip: string;
+  hostname: string;
+  mac_hint: string;
+  mac_hints?: string[];
+  sources: string[];
+  seen_on: string[];
+  last_seen: string | null;
+  subnet: string;
+  in_pool: boolean;
+  label?: string;
+  note?: string;
+  fixed_ip: boolean;
+  reservation_device_id?: string;
+  macs?: string[];
+  device_guess?: string;
+  name_suggestion?: string;
+};
+export type IpamFixOption = {
+  key: string;
+  action: "reserve" | "give" | "merge" | "rename" | "remove";
+  device_id: string;
+  op: "add" | "edit" | "remove";
+  section?: string;
+  target_ip?: string;
+  ip?: string;
+  name?: string;
+  from_ip?: string;
+  from_ip_prefixes?: string[];
+  add_macs?: boolean;
+  mac_hints?: string[];
+  other_ip?: string;
+  live?: boolean;
+  lease?: boolean;
+};
+export type IpamFix = { cause: string; options: IpamFixOption[]; recommended: string };
+export type IpamConflict = {
+  kind: string;
+  ip?: string;
+  subnet?: string;
+  severity: "problem" | "warning" | "note";
+  message: string;
+  mac_hints?: string[];
+  ips?: string[];
+  fix?: IpamFix;
+};
+export type DhcpHostView = { name: string; ip: string; mac_hints: string[] };
+export type DhcpReservationRecord = {
+  id: number;
+  device_id: string;
+  op: "add" | "edit" | "remove" | "pool";
+  section: string;
+  status: string;
+  detail: string;
+  pool?: { old: { start: number; limit: number }; new: { start: number; limit: number } };
+  created_at: string;
+  expires_at: string;
+  finished_at: string | null;
+  old: DhcpHostView | null;
+  new: DhcpHostView | null;
+  warnings: string[];
+  client_impact: string[];
+  client_impact_acknowledged: boolean;
+  undo_of?: number;
+  can_undo?: boolean;
+};
+export type IpamAutoRule = {
+  device_id: string;
+  name: string;
+  enabled: boolean;
+  action: "reservation" | "pool_exclusion";
+  notify_destination_id: string | null;
+  notify_label?: string;
+};
+export type IpamAutoChange = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  ip: string;
+  mac_hint: string;
+  rule: "reservation" | "pool_exclusion" | "stale_removal";
+  status:
+    | "confirming"
+    | "waiting"
+    | "applying"
+    | "applied"
+    | "rolled_back"
+    | "failed"
+    | "undoing"
+    | "undone";
+  detail: string;
+  created_at: string;
+  updated_at: string;
+  applied_at: string | null;
+  undone_at: string | null;
+  can_undo: boolean;
+  can_rearm: boolean;
+};
+export type IpamStaleRule = {
+  device_id: string;
+  name: string;
+  enabled: boolean;
+  days: number;
+  notify_destination_id: string | null;
+};
+export type IpamAuto = { rules: IpamAutoRule[]; changes: IpamAutoChange[]; daily_cap: number };
+export type IpamPlanRole = {
+  device_id: string;
+  device_name: string;
+  name: string;
+  start: string;
+  end: string;
+  clients: number;
+};
+export type IpamPlanTag = { device_id: string; ip: string; mac_hint: string; role: string };
+export type IpamPlanProposal = {
+  device_id: string;
+  role: string;
+  current_ip: string;
+  ip: string;
+  mac_hint: string;
+  moves: boolean;
+  reason?: string;
+};
+export type IpamPlanSuggestion = { device_id: string; ip: string; mac_hint: string; role: string };
+export type IpamPlan = {
+  mode: "ask";
+  roles: IpamPlanRole[];
+  tagged: IpamPlanTag[];
+  proposals: IpamPlanProposal[];
+  suggestions: IpamPlanSuggestion[];
+};
+export type IpamPlanAutoRule = {
+  device_id: string;
+  name: string;
+  enabled: boolean;
+  notify_destination_id: string | null;
+  notify_label?: string;
+};
+export type IpamPlanAutoChange = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  ip: string;
+  mac_hint: string;
+  role: string;
+  status: "applying" | "applied" | "failed" | "rolled_back";
+  detail: string;
+  created_at: string;
+  updated_at: string;
+  can_undo: boolean;
+};
+export type IpamPlanAuto = {
+  rules: IpamPlanAutoRule[];
+  changes: IpamPlanAutoChange[];
+  daily_cap: number;
+};
+export type PoolRange = { start: string; end: string; size: number };
+export type PoolSuggestion = {
+  device_id: string;
+  device_name: string;
+  interface: string;
+  cidr: string;
+  status: "suggest" | "ok" | "none";
+  reason?: string;
+  current: PoolRange;
+  suggested?: PoolRange;
+  start_offset?: number;
+  limit?: number;
+  leases: number;
+  fixed: number;
+  why: string[];
+  conflicts: string[];
+  impact: string[];
+};
+export type IpamFree = { ip: string | null; reason?: string };
+export type IpamRouter = {
+  device_id: string;
+  name: string;
+  snapshot_captured_at: string | null;
+  polled_at: string | null;
+  has_leases: boolean;
+};
+export type IpamView = {
+  subnets: IpamSubnet[];
+  addresses: IpamAddress[];
+  routers: IpamRouter[];
+  conflicts: IpamConflict[];
+  notes: string[];
+};
+export type ChatDestination = {
+  id: string;
+  kind: "telegram" | "discord" | "ntfy" | "gotify";
+  label: string;
+  disabled: boolean;
+  accept_commands: boolean;
+  bot_key_text: boolean;
+  created_at: string;
+};
+export type BotChatRole = {
+  id: string;
+  role: "qr_only" | "qr_and_create";
+  label: string;
+  chat_id_masked: string;
+  created_at: string;
+};
+export type GuestBotStatus = {
+  killed: boolean;
+  enabled_destinations: number;
+  allowed_chats: number;
+  running_pollers: number;
+};
+export type WifiPackagePreview = {
+  package_manager: string;
+  release: string;
+  current_package: string;
+  current_version: string;
+  target_package: string;
+  full: boolean;
+  eligible: boolean;
+  overlay_free_kb: number;
+  overlay_total_kb: number;
+  tmp_free_kb: number;
+  min_flash_kb: number;
+  min_tmp_kb: number;
+  wifi_up: number;
+  hostapd: number;
+  bss_transition: number;
+  checks: FirmwareUpgradeCheck[];
+};
+export type WifiPackageUpgrade = {
+  id: number;
+  device_id: string;
+  old_package: string;
+  old_version: string;
+  new_package: string;
+  status: "running" | "done" | "failed" | "rolled_back" | "cancelled";
+  step: string;
+  detail: string;
+  checks: FirmwareUpgradeCheck[];
+  overlay_free_kb: number;
+  tmp_free_kb: number;
+  staged_new_kb: number;
+  staged_old_kb: number;
+  cancel_requested: boolean;
+  swap_started_at: string | null;
+  created_at: string;
+  finished_at: string | null;
+};
+export type AdvisorFigure = { label: string; value: number; unit: string };
+export type AdvisorSuggestion = {
+  code: string;
+  kind: "setting" | "physical";
+  severity: "warning" | "note";
+  title: string;
+  detail: string;
+  setting?: string;
+  devices: string[];
+  evidence: {
+    from: string;
+    to: string;
+    client_count: number;
+    clients: { id: string; label: string; mac_hint: string }[];
+    figures: AdvisorFigure[];
+  };
+};
+export type AdvisorReport = {
+  generated_at: string;
+  from: string;
+  to: string;
+  hours_seen: number;
+  notes: string[];
+  types: AdvisorTypeStat[];
+  suggestions: AdvisorSuggestion[];
+};
+export type AdvisorRadioItem = {
+  setting: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+};
+export type AdvisorRadioBatch = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  changes: { setting: string; value: string }[];
+  items: AdvisorRadioItem[];
+};
+export type AdvisorRadioSkip = { device_name: string; item: string; reason: string };
+export type AdvisorRadioPlan = {
+  generated_at: string;
+  batches: AdvisorRadioBatch[];
+  skipped: AdvisorRadioSkip[];
+  physical: string[];
+  notes: string[];
+};
+export type AdvisorTypeStat = {
+  type: string;
+  label: string;
+  clients: number;
+  connected_hours: number;
+  sticky_hours: number;
+  sticky_percent: number;
+  roams: number;
+  back_and_forth: number;
+};
+export type LearnedMetrics = {
+  days: number;
+  roams: number;
+  clients: number;
+  bounces: number;
+  sticky_hours: number;
+  connected_hours: number;
+  weak_hours: number;
+  roams_per_day: number;
+  trouble_per_day: number;
+  weak_share: number;
+};
+export type LearnedReport = {
+  generated_at: string;
+  progress: {
+    ready: boolean;
+    days: number;
+    need_days: number;
+    roams: number;
+    need_roams: number;
+    clients: number;
+    need_clients: number;
+  };
+  overall: LearnedMetrics;
+  suggestions: {
+    ssid: string;
+    title: string;
+    detail: string;
+    setting: string;
+    access_points: string[];
+    evidence: AdvisorFigure[];
+  }[];
+  comparisons: {
+    ssid: string;
+    run_id: number;
+    applied_at: string;
+    status: "waiting" | "better" | "worse" | "similar";
+    detail: string;
+    before: LearnedMetrics;
+    after: LearnedMetrics;
+    after_days: number;
+    need_after_days: number;
+  }[];
+  notes: string[];
+};
+export type RoamingPackageUpgrade = { from: string; to: string; unlocks: string[] };
+export type RoamingOptionChange = { option: string; before: string | null; after: string | null };
+export type RoamingSectionPlan = { section: string; band?: string; changes: RoamingOptionChange[] };
+export type RoamingEntry = {
+  device_id: string;
+  device_name: string;
+  status: string;
+  reason?: string;
+  detail?: string;
+  change_id?: number;
+  variant: string;
+  package?: string;
+  package_upgrade?: RoamingPackageUpgrade;
+  inventory_at?: string;
+  space?: { flash_free_kb: number; flash_total_kb: number; tmp_free_kb: number };
+  sections: RoamingSectionPlan[];
+  warnings?: string[];
+};
+export type RoamingRun = {
+  id: number;
+  kind: "apply" | "undo";
+  ssid: string;
+  status: string;
+  mobility_domain: string;
+  source_run_id?: number;
+  entries: RoamingEntry[];
+  warnings: string[];
+  detail: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  undone: boolean;
+  can_undo: boolean;
+  undo_blocked_reason?: string;
+};
+export type RoomStayRoom = {
+  room_id: string;
+  room_name: string;
+  entries: number;
+  clients: number;
+  seconds: number;
+};
+export type RoomStayClient = {
+  id: string;
+  label: string;
+  mac_hint: string;
+  entries: number;
+  seconds: number;
+  rooms: { room_id: string; room_name: string; entries: number; seconds: number }[];
+};
+export type RoomStay = {
+  room_id: string;
+  room_name: string;
+  started_at: string;
+  ended_at: string | null;
+  seconds: number;
+};
+export type RoomStays = {
+  from: string;
+  to: string;
+  rooms: RoomStayRoom[];
+  clients: RoomStayClient[];
+  timeline: RoomStay[];
+};
+export type HomeAssistantSettings = {
+  enabled: boolean;
+  host: string;
+  port: number;
+  tls: boolean;
+  ca_pem: string;
+  username_set: boolean;
+  password_set: boolean;
+  topic_prefix: string;
+  discovery_prefix: string;
+  published_rooms: number;
+  status: "" | "ok" | "error";
+  message: string;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  updated_at: string;
+};
 
-export interface GuestPassChange{option:string;label:string;old_value:string;new_value:string}
-export interface GuestPassNetwork{section:string;ssid:string;network:string;available:boolean;unavailable_reason?:string;enabled:boolean;psk_file?:string;changes:GuestPassChange[]}
-export interface GuestPassKey{id:string;device_id:string;section:string;ssid:string;source:"ui"|"bot";status:"active"|"expired"|"removed";created_at:string;expires_at:string;removed_at:string|null}
-export type GuestPassCreated={id:string;device_id:string;section:string;ssid:string;key:string;expires_at:string;reload:"ok"|"pending"};
-export interface GuestPassPreview{networks:GuestPassNetwork[];snapshot_captured_at:string|null;note?:string}
-export type PracticeFinding={device_id:string;device_name:string;code:string;severity:"problem"|"warning"|"note";title:string;reason:string;fix?:{summary:string;disruptive:boolean}};
-export type PracticeReport={findings:PracticeFinding[];dismissed:PracticeFinding[];devices_without_snapshot:string[];oldest_snapshot_at:string|null;devices_checked:number;offline:{device_id:string;device_name:string;role:string;since:string|null}[];applied_fixes?:AppliedFix[]};
-export type AppliedFix={change_id:number;device_id:string;device_name:string;code:string;applied_at:string;changes:{setting:string;label:string;old_value:string;new_value:string}[]};
-export type SharedKey={key:string;label:string;kind:string;help:string};
-export type SharedEntry={key:string;scope_kind:"all"|"role"|"device";scope_ref:string;value:string;updated_at:string};
-export type SharedItem={setting:string;label:string;before:string|null;after:string|null};
-export type SharedRunEntry=Omit<RoamingEntry,"items">&{items?:SharedItem[]};
-export type SharedRun={id:number;kind:"apply"|"undo";status:string;entries:SharedRunEntry[];warnings:string[];detail:string;summary?:string;created_at:string;started_at:string|null;finished_at:string|null;undone:boolean;can_undo:boolean;undo_blocked_reason?:string;disruptive?:boolean};
-export type WifiSharedNetwork={key:string;ssid:string;band:string;device_names:string[]};
-export type WifiSecretChange={id:number;device_id:string;section:string;ssid:string;options:string[];generated:boolean;status:"previewed"|"applying"|"applied"|"rolled_back"|"failed"|"expired";detail:string;created_at:string;finished_at?:string|null};
-export type SharedResolution={device_id:string;device_name:string;key:string;label:string;value:string;scope_kind:string;scope_ref:string;reason:string};
-export type SharedDriftItem={key:string;label:string;profile:string;current:string|null};
-export type SharedDriftEntry={device_id:string;device_name:string;role:string;status:"in_sync"|"drifted"|"no_snapshot"|"no_profile"|"unreadable";reason?:string;snapshot_at?:string|null;items:SharedDriftItem[]};
-export type SharedWifiProfile={key:string;ssid:string;band:string;encryption:string;scope_kind:string;scope_ref:string;has_secret:boolean};
-export type SharedWifiRunEntry={device_id:string;device_name:string;section:string;status:string;reason?:string;change_id?:number};
-export type SharedWifiRun={id:number;status:string;entries:SharedWifiRunEntry[];warnings:string[];detail:string;created_at:string;started_at?:string|null;finished_at?:string|null};
-export type SharedWifiDriftItem={device_id:string;device_name:string;key:string;ssid:string;band:string;section:string;status:string;reason?:string};
-export type TemplateSettingItem={key:string;group:string;label:string;before:string;after:string;section?:string};
-export type TemplateWifiItem={key:string;group:string;label:string;before:string;after:string;band:string;source_section:string;target_section:string;ssid:string;encryption:string};
-export type TemplateSkipped={label:string;reason:string};
-export type TemplateResult={key:string;status:string;detail?:string};
-export type TemplatePlan={source_id:string;source_name:string;target_id:string;target_name:string;settings:TemplateSettingItem[];wifi:TemplateWifiItem[];skipped:TemplateSkipped[];warnings:string[];results?:TemplateResult[]};
-export type TemplateRun={id:number;status:string;detail:string;backup_id?:string|null;created_at:string;started_at?:string|null;finished_at?:string|null;backup_released_at?:string|null;plan:TemplatePlan};
-export type AutoChannelSettings={enabled:boolean;allow_dfs:boolean;quiet_enabled:boolean;quiet_start:string;quiet_end:string;acknowledged_at?:string;last_run_at?:string};
-export type AutoChannelRadio={device_id:string;device_name:string;radio:string;band:string;channel:number;action:string;target?:number;cost_now:number;cost_best:number;reason:string;clients?:number;checked_at?:string};
-export type AutoChannelChange={id:number;device_id:string;device_name:string;radio:string;band:string;from:string;to:string;reason:string;status:string;detail?:string;kind:"auto"|"revert";reverted_at?:string;created_at:string};
-export type AutoChannelStatus={settings:AutoChannelSettings;radios:AutoChannelRadio[];changes:AutoChannelChange[];paused:string};
-export type AutoChannelPreview={radios:AutoChannelRadio[];applied:number;note?:string};
+export interface GuestPassChange {
+  option: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+}
+export interface GuestPassNetwork {
+  section: string;
+  ssid: string;
+  network: string;
+  available: boolean;
+  unavailable_reason?: string;
+  enabled: boolean;
+  psk_file?: string;
+  changes: GuestPassChange[];
+}
+export interface GuestPassKey {
+  id: string;
+  device_id: string;
+  section: string;
+  ssid: string;
+  source: "ui" | "bot";
+  status: "active" | "expired" | "removed";
+  created_at: string;
+  expires_at: string;
+  removed_at: string | null;
+}
+export type GuestPassCreated = {
+  id: string;
+  device_id: string;
+  section: string;
+  ssid: string;
+  key: string;
+  expires_at: string;
+  reload: "ok" | "pending";
+};
+export interface GuestPassPreview {
+  networks: GuestPassNetwork[];
+  snapshot_captured_at: string | null;
+  note?: string;
+}
+export type PracticeFinding = {
+  device_id: string;
+  device_name: string;
+  code: string;
+  severity: "problem" | "warning" | "note";
+  title: string;
+  reason: string;
+  fix?: { summary: string; disruptive: boolean };
+};
+export type PracticeReport = {
+  findings: PracticeFinding[];
+  dismissed: PracticeFinding[];
+  devices_without_snapshot: string[];
+  oldest_snapshot_at: string | null;
+  devices_checked: number;
+  offline: { device_id: string; device_name: string; role: string; since: string | null }[];
+  applied_fixes?: AppliedFix[];
+};
+export type AppliedFix = {
+  change_id: number;
+  device_id: string;
+  device_name: string;
+  code: string;
+  applied_at: string;
+  changes: { setting: string; label: string; old_value: string; new_value: string }[];
+};
+export type SharedKey = { key: string; label: string; kind: string; help: string };
+export type SharedEntry = {
+  key: string;
+  scope_kind: "all" | "role" | "device";
+  scope_ref: string;
+  value: string;
+  updated_at: string;
+};
+export type SharedItem = {
+  setting: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+};
+export type SharedRunEntry = Omit<RoamingEntry, "items"> & { items?: SharedItem[] };
+export type SharedRun = {
+  id: number;
+  kind: "apply" | "undo";
+  status: string;
+  entries: SharedRunEntry[];
+  warnings: string[];
+  detail: string;
+  summary?: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  undone: boolean;
+  can_undo: boolean;
+  undo_blocked_reason?: string;
+  disruptive?: boolean;
+};
+export type WifiSharedNetwork = { key: string; ssid: string; band: string; device_names: string[] };
+export type WifiSecretChange = {
+  id: number;
+  device_id: string;
+  section: string;
+  ssid: string;
+  options: string[];
+  generated: boolean;
+  status: "previewed" | "applying" | "applied" | "rolled_back" | "failed" | "expired";
+  detail: string;
+  created_at: string;
+  finished_at?: string | null;
+};
+export type SharedResolution = {
+  device_id: string;
+  device_name: string;
+  key: string;
+  label: string;
+  value: string;
+  scope_kind: string;
+  scope_ref: string;
+  reason: string;
+};
+export type SharedDriftItem = {
+  key: string;
+  label: string;
+  profile: string;
+  current: string | null;
+};
+export type SharedDriftEntry = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  status: "in_sync" | "drifted" | "no_snapshot" | "no_profile" | "unreadable";
+  reason?: string;
+  snapshot_at?: string | null;
+  items: SharedDriftItem[];
+};
+export type SharedWifiProfile = {
+  key: string;
+  ssid: string;
+  band: string;
+  encryption: string;
+  scope_kind: string;
+  scope_ref: string;
+  has_secret: boolean;
+};
+export type SharedWifiRunEntry = {
+  device_id: string;
+  device_name: string;
+  section: string;
+  status: string;
+  reason?: string;
+  change_id?: number;
+};
+export type SharedWifiRun = {
+  id: number;
+  status: string;
+  entries: SharedWifiRunEntry[];
+  warnings: string[];
+  detail: string;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+};
+export type SharedWifiDriftItem = {
+  device_id: string;
+  device_name: string;
+  key: string;
+  ssid: string;
+  band: string;
+  section: string;
+  status: string;
+  reason?: string;
+};
+export type TemplateSettingItem = {
+  key: string;
+  group: string;
+  label: string;
+  before: string;
+  after: string;
+  section?: string;
+};
+export type TemplateWifiItem = {
+  key: string;
+  group: string;
+  label: string;
+  before: string;
+  after: string;
+  band: string;
+  source_section: string;
+  target_section: string;
+  ssid: string;
+  encryption: string;
+};
+export type TemplateSkipped = { label: string; reason: string };
+export type TemplateResult = { key: string; status: string; detail?: string };
+export type TemplatePlan = {
+  source_id: string;
+  source_name: string;
+  target_id: string;
+  target_name: string;
+  settings: TemplateSettingItem[];
+  wifi: TemplateWifiItem[];
+  skipped: TemplateSkipped[];
+  warnings: string[];
+  results?: TemplateResult[];
+};
+export type TemplateRun = {
+  id: number;
+  status: string;
+  detail: string;
+  backup_id?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  backup_released_at?: string | null;
+  plan: TemplatePlan;
+};
+export type AutoChannelSettings = {
+  enabled: boolean;
+  allow_dfs: boolean;
+  quiet_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  acknowledged_at?: string;
+  last_run_at?: string;
+};
+export type AutoChannelRadio = {
+  device_id: string;
+  device_name: string;
+  radio: string;
+  band: string;
+  channel: number;
+  action: string;
+  target?: number;
+  cost_now: number;
+  cost_best: number;
+  reason: string;
+  clients?: number;
+  checked_at?: string;
+};
+export type AutoChannelChange = {
+  id: number;
+  device_id: string;
+  device_name: string;
+  radio: string;
+  band: string;
+  from: string;
+  to: string;
+  reason: string;
+  status: string;
+  detail?: string;
+  kind: "auto" | "revert";
+  reverted_at?: string;
+  created_at: string;
+};
+export type AutoChannelStatus = {
+  settings: AutoChannelSettings;
+  radios: AutoChannelRadio[];
+  changes: AutoChannelChange[];
+  paused: string;
+};
+export type AutoChannelPreview = { radios: AutoChannelRadio[]; applied: number; note?: string };
 
-export type DeviceActivity={seq:number;time:string;label:string;class:"read"|"write";command:string;status:"running"|"ok"|"error";error?:string;duration_ms:number};
+export type DeviceActivity = {
+  seq: number;
+  time: string;
+  label: string;
+  class: "read" | "write";
+  command: string;
+  status: "running" | "ok" | "error";
+  error?: string;
+  duration_ms: number;
+};
 
-export type HAPlacement={enabled:boolean;url:string;ca_pem:string;token_set:boolean;status:""|"ok"|"error";message:string;last_sync_at:string|null;areas:{area_id:string;name:string;room_id:string|null;devices:number}[];anchors:{id:string;name:string;area_id:string;excluded:boolean;matched:boolean}[];rooms:{id:string;name:string}[]};
-export type UsagePoint={hour:string;rx_bytes:number;tx_bytes:number};
-export type UsageInterface={device_id:string;device_name:string;name:string;kind:"wan"|"wifi"|"bridge"|"port";rx_bytes:number;tx_bytes:number;port_count:number;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;uplink_local_port:string;label:string;series:UsagePoint[];clients:{id?:string;name:string;mac_hint:string;ip?:string}[]};
-export type UsageView={enabled:boolean;hours:number;interfaces:UsageInterface[];offload_software?:boolean;offload_hardware?:boolean};
-export type ClientUsage={id:string;name:string;mac_hint:string;ip?:string;up_bytes:number;down_bytes:number};
-export type ClientUsageView={enabled:boolean;hours:number;clients:ClientUsage[]};
-export type DeviceUsage={id:string;name:string;mac_hint:string;ip?:string;wifi:boolean;up_bytes:number;down_bytes:number};
-export type DeviceUsageView={enabled:boolean;available:boolean;hours:number;wan_bytes:number;matched_percent?:number;devices:DeviceUsage[]};
-export type NetworkPortVLAN={id:number;tagged:boolean;pvid:boolean};
-export type NetworkPort={name:string;kind:string;present:boolean;up:boolean;speed_mbps?:number;vlans?:NetworkPortVLAN[];label?:string};
-export type NetworkVLAN={id:number;device?:string;ports:{port:string;tagged:boolean;pvid:boolean}[]};
-export type NetworkIface={name:string;proto:string;device?:string;disabled:boolean};
-export type NetworkSwitch={id:string;name:string;address:string;port_count:number;notes:string;created_at:string;updated_at:string};
-export type NetworkDevice={device_id:string;device_name:string;address:string;role:"router"|"access_point"|"";status:"ready"|"unsupported"|"unreadable";reason?:string;release?:string;switch:"dsa"|"swconfig"|"bridge"|"unknown";bridge?:string;uplink_kind:"auto"|"router"|"switch";uplink_name:string;uplink_port:string;uplink_local_port:string;ports:NetworkPort[];vlans:NetworkVLAN[];networks:NetworkIface[];warnings?:string[]};
-export type NetworkLink={device_id:string;device_name:string;behind_device_id?:string;behind_device_name?:string;port?:string;kind:"wired"|"wifi"|"unknown";mac_hint?:string;note?:string};
-export type NetworkTopology={checked_at:string;devices:NetworkDevice[];links:NetworkLink[];warnings?:string[]};
-export type NetworkPlanFinding={severity:"blocker"|"warning"|"note";code:string;device_id?:string;device_name?:string;text:string};
-export type NetworkPlanDevice={device_id:string;device_name:string;role:string;status:"ready"|"unchanged"|"blocked";reason?:string;summary:string[];changes:ConfigChange[]};
-export type NetworkSwitchInstruction={device_id:string;device_name:string;router_device_id:string;router_name:string;router_port?:string;ap_port?:string;vlan_id:number;steps:string[]};
-export type NetworkPlan={preset:string;name:string;vlan_id:number;subnet:string;gateway:string;auto_id:boolean;auto_subnet:boolean;read_only:boolean;checked_at:string;findings:NetworkPlanFinding[];devices:NetworkPlanDevice[];switches:NetworkSwitchInstruction[]};
-export type NetworkPathTest={id:number;vlan_id:number;router_device_id:string;router_name:string;ap_device_id:string;ap_name:string;router_port:string;ap_port:string;status:"previewed"|"running"|"passed"|"failed"|"blocked";cleanup?:string;detail?:string;findings:NetworkPlanFinding[];router_changes:ConfigChange[];ap_changes:ConfigChange[];created_at:string;expires_at:string;started_at?:string|null;finished_at?:string|null};
-export type VlanApplyOp={kind:"add_section"|"set_option"|"delete_section"|"delete_option";config:string;section:string;type?:string;option?:string;value?:string;list?:boolean;secret?:boolean};
-export type VlanApplyRun={id:number;vlan_id:number;name:string;preset:string;router_device_id:string;router_name:string;status:"previewed"|"applying"|"applied"|"failed"|"undoing"|"undone"|"rolled_back";detail?:string;ops:VlanApplyOp[];undo_ops?:VlanApplyOp[];changes:ConfigChange[];findings:NetworkPlanFinding[];created_at:string;expires_at:string;started_at?:string|null;finished_at?:string|null;undone_at?:string|null};
-export type VlanSSIDRun={id:number;ap_apply_id:number;ap_device_id:string;ap_name:string;vlan_id:number;name:string;ssid:string;generated:boolean;status:"previewed"|"applying"|"applied"|"failed"|"undoing"|"undone"|"expired";detail?:string;ops:VlanApplyOp[];undo_ops?:VlanApplyOp[];changes:ConfigChange[];created_at:string;expires_at:string;started_at?:string|null;finished_at?:string|null;undone_at?:string|null;passphrase?:string};
-export type VlanAPApplyRun={id:number;vlan_id:number;name:string;preset:string;ap_device_id:string;ap_name:string;status:"previewed"|"applying"|"applied"|"failed"|"undoing"|"undone"|"rolled_back";detail?:string;ops:VlanApplyOp[];undo_ops?:VlanApplyOp[];changes:ConfigChange[];findings:NetworkPlanFinding[];created_at:string;expires_at:string;started_at?:string|null;finished_at?:string|null;undone_at?:string|null};
-export type AttentionSeverity="problem"|"warning"|"note";
-export type AttentionItem={key:string;severity:AttentionSeverity;source:string;title:string;detail:string;devices?:{id?:string;name:string}[];evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action:{kind:"navigate"|"preview";path:string;label?:string};since:string;dismissible:boolean};
-export type AttentionView={items:AttentionItem[];dismissed:(AttentionItem&{dismissed_until:string})[];unavailable?:string[];generated_at:string};
-export type DiagVerdict={code:string;severity:"problem"|"warning"|"note";text:string;evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};action?:{kind:"navigate"|"preview";path:string;label?:string}};
-export type ClientDiagnosis={client_id:string;label:string;mac_hint:string;device_id:string;device_name:string;room_name:string;signal_dbm?:number;confidence:string;connected_since?:string;roams_24h:number;ping_pong_24h:number;disconnects_24h:number;roams_7d:number;lease_known:boolean;verdicts:DiagVerdict[];next?:DiagVerdict};
-export type Runbook={id:string;title:string;description:string;needs_device:boolean};
-export type RunbookDevice={id:string;name:string;role:string;status:string};
-export type RunbookCatalog={runbooks:Runbook[];devices:RunbookDevice[]};
-export type TriageStep={key:string;label:string;status:"pending"|"running"|"ok"|"failed";detail?:string};
-export type TriageRun={id:string;runbook:string;title:string;status:"running"|"done"|"failed";device_id?:string;device_name?:string;started_at:string;expires_at:string;steps:TriageStep[];verdict?:DiagVerdict;detail?:string};
-export type CoverageAP={device_id:string;name:string;median_dbm:number|null;samples:number};
-export type CoverageRoom={id:string;name:string;verdict:"good"|"fair"|"weak"|"none"|"unknown"|"uncalibrated";best?:CoverageAP;aps:CoverageAP[];samples:number;last_sample?:string;stale:boolean};
-export type CoverageHint={code:string;text:string;room_id?:string;device_id?:string};
-export type CoverageView={rooms:CoverageRoom[];hints:CoverageHint[];source:string};
-export type OptimizeChange={setting:string;label:string;old_value:string;new_value:string};
-export type OptimizeItem={id:number;kind:"roaming"|"channel"|"power";title:string;notice:string;device_name:string;ssid?:string;changes:OptimizeChange[];risk:"disconnect";selected:boolean;status:string;detail?:string};
-export type OptimizeSkip={device_name:string;item:string;reason:string};
-export type OptimizeRun={id:number;status:"previewing"|"previewed"|"applying"|"applied"|"partially_applied"|"failed"|"undoing"|"undone"|"expired";detail?:string;expires_at:string;started_at?:string;items:OptimizeItem[];skipped:OptimizeSkip[];notes:string[]};
-export type DayScore={day:string;client_hours:number;bad_hours_pct:number;ping_pong_per_100:number;drops_per_100:number;score:number;enough:boolean};
-export type PackageRemovalJob={id:number;device_id:string;name:string;status:"running"|"done"|"failed";step:string;detail:string;checks:FirmwareUpgradeCheck[];created_at:string;finished_at:string|null};
+export type HAPlacement = {
+  enabled: boolean;
+  url: string;
+  ca_pem: string;
+  token_set: boolean;
+  status: "" | "ok" | "error";
+  message: string;
+  last_sync_at: string | null;
+  areas: { area_id: string; name: string; room_id: string | null; devices: number }[];
+  anchors: { id: string; name: string; area_id: string; excluded: boolean; matched: boolean }[];
+  rooms: { id: string; name: string }[];
+};
+export type UsagePoint = { hour: string; rx_bytes: number; tx_bytes: number };
+export type UsageInterface = {
+  device_id: string;
+  device_name: string;
+  name: string;
+  kind: "wan" | "wifi" | "bridge" | "port";
+  rx_bytes: number;
+  tx_bytes: number;
+  port_count: number;
+  uplink_kind: "auto" | "router" | "switch";
+  uplink_name: string;
+  uplink_port: string;
+  uplink_local_port: string;
+  label: string;
+  series: UsagePoint[];
+  clients: { id?: string; name: string; mac_hint: string; ip?: string }[];
+};
+export type UsageView = {
+  enabled: boolean;
+  hours: number;
+  interfaces: UsageInterface[];
+  offload_software?: boolean;
+  offload_hardware?: boolean;
+};
+export type ClientUsage = {
+  id: string;
+  name: string;
+  mac_hint: string;
+  ip?: string;
+  up_bytes: number;
+  down_bytes: number;
+};
+export type ClientUsageView = { enabled: boolean; hours: number; clients: ClientUsage[] };
+export type DeviceUsage = {
+  id: string;
+  name: string;
+  mac_hint: string;
+  ip?: string;
+  wifi: boolean;
+  up_bytes: number;
+  down_bytes: number;
+};
+export type DeviceUsageView = {
+  enabled: boolean;
+  available: boolean;
+  hours: number;
+  wan_bytes: number;
+  matched_percent?: number;
+  devices: DeviceUsage[];
+};
+export type NetworkPortVLAN = { id: number; tagged: boolean; pvid: boolean };
+export type NetworkPort = {
+  name: string;
+  kind: string;
+  present: boolean;
+  up: boolean;
+  speed_mbps?: number;
+  vlans?: NetworkPortVLAN[];
+  label?: string;
+};
+export type NetworkVLAN = {
+  id: number;
+  device?: string;
+  ports: { port: string; tagged: boolean; pvid: boolean }[];
+};
+export type NetworkIface = { name: string; proto: string; device?: string; disabled: boolean };
+export type NetworkSwitch = {
+  id: string;
+  name: string;
+  address: string;
+  port_count: number;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+export type NetworkDevice = {
+  device_id: string;
+  device_name: string;
+  address: string;
+  role: "router" | "access_point" | "";
+  status: "ready" | "unsupported" | "unreadable";
+  reason?: string;
+  release?: string;
+  switch: "dsa" | "swconfig" | "bridge" | "unknown";
+  bridge?: string;
+  uplink_kind: "auto" | "router" | "switch";
+  uplink_name: string;
+  uplink_port: string;
+  uplink_local_port: string;
+  ports: NetworkPort[];
+  vlans: NetworkVLAN[];
+  networks: NetworkIface[];
+  warnings?: string[];
+};
+export type NetworkLink = {
+  device_id: string;
+  device_name: string;
+  behind_device_id?: string;
+  behind_device_name?: string;
+  port?: string;
+  kind: "wired" | "wifi" | "unknown";
+  mac_hint?: string;
+  note?: string;
+};
+export type NetworkTopology = {
+  checked_at: string;
+  devices: NetworkDevice[];
+  links: NetworkLink[];
+  warnings?: string[];
+};
+export type NetworkPlanFinding = {
+  severity: "blocker" | "warning" | "note";
+  code: string;
+  device_id?: string;
+  device_name?: string;
+  text: string;
+};
+export type NetworkPlanDevice = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  status: "ready" | "unchanged" | "blocked";
+  reason?: string;
+  summary: string[];
+  changes: ConfigChange[];
+};
+export type NetworkSwitchInstruction = {
+  device_id: string;
+  device_name: string;
+  router_device_id: string;
+  router_name: string;
+  router_port?: string;
+  ap_port?: string;
+  vlan_id: number;
+  steps: string[];
+};
+export type NetworkPlan = {
+  preset: string;
+  name: string;
+  vlan_id: number;
+  subnet: string;
+  gateway: string;
+  auto_id: boolean;
+  auto_subnet: boolean;
+  read_only: boolean;
+  checked_at: string;
+  findings: NetworkPlanFinding[];
+  devices: NetworkPlanDevice[];
+  switches: NetworkSwitchInstruction[];
+};
+export type NetworkPathTest = {
+  id: number;
+  vlan_id: number;
+  router_device_id: string;
+  router_name: string;
+  ap_device_id: string;
+  ap_name: string;
+  router_port: string;
+  ap_port: string;
+  status: "previewed" | "running" | "passed" | "failed" | "blocked";
+  cleanup?: string;
+  detail?: string;
+  findings: NetworkPlanFinding[];
+  router_changes: ConfigChange[];
+  ap_changes: ConfigChange[];
+  created_at: string;
+  expires_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+};
+export type VlanApplyOp = {
+  kind: "add_section" | "set_option" | "delete_section" | "delete_option";
+  config: string;
+  section: string;
+  type?: string;
+  option?: string;
+  value?: string;
+  list?: boolean;
+  secret?: boolean;
+};
+export type VlanApplyRun = {
+  id: number;
+  vlan_id: number;
+  name: string;
+  preset: string;
+  router_device_id: string;
+  router_name: string;
+  status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "rolled_back";
+  detail?: string;
+  ops: VlanApplyOp[];
+  undo_ops?: VlanApplyOp[];
+  changes: ConfigChange[];
+  findings: NetworkPlanFinding[];
+  created_at: string;
+  expires_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  undone_at?: string | null;
+};
+export type VlanSSIDRun = {
+  id: number;
+  ap_apply_id: number;
+  ap_device_id: string;
+  ap_name: string;
+  vlan_id: number;
+  name: string;
+  ssid: string;
+  generated: boolean;
+  status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "expired";
+  detail?: string;
+  ops: VlanApplyOp[];
+  undo_ops?: VlanApplyOp[];
+  changes: ConfigChange[];
+  created_at: string;
+  expires_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  undone_at?: string | null;
+  passphrase?: string;
+};
+export type VlanAPApplyRun = {
+  id: number;
+  vlan_id: number;
+  name: string;
+  preset: string;
+  ap_device_id: string;
+  ap_name: string;
+  status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "rolled_back";
+  detail?: string;
+  ops: VlanApplyOp[];
+  undo_ops?: VlanApplyOp[];
+  changes: ConfigChange[];
+  findings: NetworkPlanFinding[];
+  created_at: string;
+  expires_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  undone_at?: string | null;
+};
+export type AttentionSeverity = "problem" | "warning" | "note";
+export type AttentionItem = {
+  key: string;
+  severity: AttentionSeverity;
+  source: string;
+  title: string;
+  detail: string;
+  devices?: { id?: string; name: string }[];
+  evidence: {
+    from?: string;
+    to?: string;
+    figures?: { label: string; value: number; unit?: string }[];
+  };
+  action: { kind: "navigate" | "preview"; path: string; label?: string };
+  since: string;
+  dismissible: boolean;
+};
+export type AttentionView = {
+  items: AttentionItem[];
+  dismissed: (AttentionItem & { dismissed_until: string })[];
+  unavailable?: string[];
+  generated_at: string;
+};
+export type DiagVerdict = {
+  code: string;
+  severity: "problem" | "warning" | "note";
+  text: string;
+  evidence: {
+    from?: string;
+    to?: string;
+    figures?: { label: string; value: number; unit?: string }[];
+  };
+  action?: { kind: "navigate" | "preview"; path: string; label?: string };
+};
+export type ClientDiagnosis = {
+  client_id: string;
+  label: string;
+  mac_hint: string;
+  device_id: string;
+  device_name: string;
+  room_name: string;
+  signal_dbm?: number;
+  confidence: string;
+  connected_since?: string;
+  roams_24h: number;
+  ping_pong_24h: number;
+  disconnects_24h: number;
+  roams_7d: number;
+  lease_known: boolean;
+  verdicts: DiagVerdict[];
+  next?: DiagVerdict;
+};
+export type Runbook = { id: string; title: string; description: string; needs_device: boolean };
+export type RunbookDevice = { id: string; name: string; role: string; status: string };
+export type RunbookCatalog = { runbooks: Runbook[]; devices: RunbookDevice[] };
+export type TriageStep = {
+  key: string;
+  label: string;
+  status: "pending" | "running" | "ok" | "failed";
+  detail?: string;
+};
+export type TriageRun = {
+  id: string;
+  runbook: string;
+  title: string;
+  status: "running" | "done" | "failed";
+  device_id?: string;
+  device_name?: string;
+  started_at: string;
+  expires_at: string;
+  steps: TriageStep[];
+  verdict?: DiagVerdict;
+  detail?: string;
+};
+export type CoverageAP = {
+  device_id: string;
+  name: string;
+  median_dbm: number | null;
+  samples: number;
+};
+export type CoverageRoom = {
+  id: string;
+  name: string;
+  verdict: "good" | "fair" | "weak" | "none" | "unknown" | "uncalibrated";
+  best?: CoverageAP;
+  aps: CoverageAP[];
+  samples: number;
+  last_sample?: string;
+  stale: boolean;
+};
+export type CoverageHint = { code: string; text: string; room_id?: string; device_id?: string };
+export type CoverageView = { rooms: CoverageRoom[]; hints: CoverageHint[]; source: string };
+export type OptimizeChange = {
+  setting: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+};
+export type OptimizeItem = {
+  id: number;
+  kind: "roaming" | "channel" | "power";
+  title: string;
+  notice: string;
+  device_name: string;
+  ssid?: string;
+  changes: OptimizeChange[];
+  risk: "disconnect";
+  selected: boolean;
+  status: string;
+  detail?: string;
+};
+export type OptimizeSkip = { device_name: string; item: string; reason: string };
+export type OptimizeRun = {
+  id: number;
+  status:
+    | "previewing"
+    | "previewed"
+    | "applying"
+    | "applied"
+    | "partially_applied"
+    | "failed"
+    | "undoing"
+    | "undone"
+    | "expired";
+  detail?: string;
+  expires_at: string;
+  started_at?: string;
+  items: OptimizeItem[];
+  skipped: OptimizeSkip[];
+  notes: string[];
+};
+export type DayScore = {
+  day: string;
+  client_hours: number;
+  bad_hours_pct: number;
+  ping_pong_per_100: number;
+  drops_per_100: number;
+  score: number;
+  enough: boolean;
+};
+export type PackageRemovalJob = {
+  id: number;
+  device_id: string;
+  name: string;
+  status: "running" | "done" | "failed";
+  step: string;
+  detail: string;
+  checks: FirmwareUpgradeCheck[];
+  created_at: string;
+  finished_at: string | null;
+};
