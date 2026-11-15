@@ -119,7 +119,6 @@ func (a *app) applyWifiOptimize(w http.ResponseWriter, r *http.Request) {
 	// for this read, and the response is deferred until it finishes.
 	checkCtx, cancel := context.WithTimeout(r.Context(), optimizePreflightTimeout)
 	defer cancel()
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(optimizePreflightTimeout + 10*time.Second))
 	if detail, ok := a.optimizePreflight(checkCtx, chosen); !ok {
 		a.failOptimizeApply(runID, ids, detail, user.ID)
 		writeError(w, http.StatusConflict, detail)

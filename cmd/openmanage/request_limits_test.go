@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -78,43 +80,39 @@ func TestFieldLengthLimitsRejectBeforeDatabase(t *testing.T) {
 	}
 }
 
-func TestAPIDeadlineAppliesOnlyToAPIRoutes(t *testing.T) {
-	for _, tc := range []struct {
-		path         string
-		wantDeadline bool
-	}{
-		{path: "/api/devices", wantDeadline: true},
-		{path: "/api/healthz", wantDeadline: true},
-		{path: "/", wantDeadline: false},
-	} {
-		var deadline time.Time
-		var ok bool
-		h := apiDeadline(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			deadline, ok = r.Context().Deadline()
-		}))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tc.path, nil))
-		if ok != tc.wantDeadline {
-			t.Fatalf("%s: deadline present=%v, want %v", tc.path, ok, tc.wantDeadline)
-		}
-		if ok && time.Until(deadline) > apiRequestTimeout {
-			t.Fatalf("%s: deadline %v exceeds apiRequestTimeout", tc.path, time.Until(deadline))
-		}
+func TestWithDeadline(t *testing.T) {
+	got := func(timeout time.Duration) (ctxLeft time.Duration) {
+		withDeadline(timeout, func(w http.ResponseWriter, r *http.Request) {
+			d, ok := r.Context().Deadline()
+			if !ok {
+				t.Fatal("no deadline")
+			}
+			ctxLeft = time.Until(d)
+		})(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/x", nil))
+		return ctxLeft
+	}
+	if d := got(apiRequestTimeout); d > apiRequestTimeout {
+		t.Fatalf("default deadline %v exceeds apiRequestTimeout", d)
+	}
+	if d := got(backupJobTimeout); d <= apiRequestTimeout {
+		t.Fatalf("long deadline %v should exceed apiRequestTimeout", d)
 	}
 }
 
-func TestBackupCreateGetsLongerDeadline(t *testing.T) {
-	var got time.Duration
-	h := apiDeadline(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		d, _ := r.Context().Deadline()
-		got = time.Until(d)
-	}))
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/devices/x/backups", nil))
-	if got <= apiRequestTimeout {
-		t.Fatalf("backup create deadline %v should exceed apiRequestTimeout", got)
-	}
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/devices/x/backups", nil))
-	if got > apiRequestTimeout {
-		t.Fatalf("listing backups deadline %v should not exceed apiRequestTimeout", got)
+// Long routes must be declared with handleLong; no handler may set its own write deadline.
+func TestNoHandlerSetsWriteDeadline(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") || f == "main.go" || f == "eap.go" || f == "ha_api.go" {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(src), "SetWriteDeadline(") {
+			t.Errorf("%s sets a write deadline; declare the route with handleLong instead", f)
+		}
 	}
 }
 

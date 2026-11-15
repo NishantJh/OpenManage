@@ -34,7 +34,7 @@ const (
 	maxBackupRetention = 20
 	backupBodyLimit    = 2 * 1024
 	// backupJobTimeout covers connecting plus the three reads of one capture. Manual
-	// requests get this long instead of apiRequestTimeout (see apiDeadline), with the
+	// requests get this long instead of apiRequestTimeout (see handleLong), with the
 	// write deadline extended to match; scheduled batches use it inside the monitoring loop.
 	backupJobTimeout = 45 * time.Second
 	backupWriteGrace = 5 * time.Second
@@ -164,8 +164,6 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	// The server write timeout is shorter than a slow capture; extend it for this response only.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(backupJobTimeout + backupWriteGrace))
 	ctx, cancel := context.WithTimeout(r.Context(), backupJobTimeout)
 	defer cancel()
 	out, fail := a.captureBackup(ctx, deviceID, user.ID)

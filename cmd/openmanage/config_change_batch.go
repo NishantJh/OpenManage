@@ -25,7 +25,7 @@ const (
 	roamingBatchMaxItems  = 48
 	roamingBatchMaxGroups = 8
 	// A management-address move needs the write, the reconnect at the new address inside
-	// the 60 s rollback window, and the response. apiDeadline extends this route to match.
+	// the 60 s rollback window, and the response. handleLong extends this route to match.
 	configBatchApplyTimeout = 90 * time.Second
 )
 
@@ -493,7 +493,6 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	if !requireAnyRole(w, r, "admin") {
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(configBatchApplyTimeout + 5*time.Second))
 	var in struct {
 		ConfirmName string `json:"confirm_name"`
 	}
