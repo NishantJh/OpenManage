@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { RefreshCw } from "lucide-react";
 import type { Device, HealthDetail, HealthResponse, HealthStorage } from "../types";
+import { plainError } from "../plainError";
 import { useDialog, shortTime } from "./ui";
 
 const mb = (kb: number) => (kb / 1024).toFixed(kb >= 10240 ? 0 : 1) + " MB";
@@ -128,7 +129,7 @@ export default function HealthModal({
                     </span>
                   </div>
                   {item.output && <pre>{item.output}</pre>}
-                  {item.error && <p className="health-error">{item.error}</p>}
+                  {item.error && <p className="health-error">{plainError(item.error)}</p>}
                 </section>
               ))}
             </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiJSON } from "./api";
+import { setPlainErrors } from "./plainError";
 
 type UIPrefs = { simple_mode: boolean };
 
@@ -9,6 +10,8 @@ export function useUIPrefs() {
   const [simple, setSimpleState] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => setPlainErrors(simple), [simple]);
 
   useEffect(() => {
     let alive = true;
