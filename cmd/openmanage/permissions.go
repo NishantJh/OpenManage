@@ -1,6 +1,9 @@
 package main
 
-import "net/http"
+import (
+	"net/http"
+	"sort"
+)
 
 // The one place that says which role may do what. Handlers call require(w, r, action); a
 // route's rule is changed here and nowhere else. UI visibility is not a security control.
@@ -236,6 +239,19 @@ func canDo(role, action string) bool {
 		}
 	}
 	return false
+}
+
+// actionsFor lists, sorted, every action the role may do. The web UI uses it to show or hide
+// controls; the server still checks every request with require.
+func actionsFor(role string) []string {
+	out := []string{}
+	for action := range permissions {
+		if canDo(role, action) {
+			out = append(out, action)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // require enforces authorization at the API boundary: 401 with no user, 403 when the role

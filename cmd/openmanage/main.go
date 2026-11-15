@@ -783,7 +783,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	// CSRF double-submit cookie must be readable by the page script; Secure follows the deployment (plain-HTTP LAN installs).
 	// nosemgrep
 	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: csrfToken, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
-	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": csrfToken})
+	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": csrfToken, "actions": actionsFor(user.Role)})
 }
 
 func (a *app) me(w http.ResponseWriter, r *http.Request) {
@@ -797,7 +797,7 @@ func (a *app) me(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "session requires login")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": cookie.Value})
+	writeJSON(w, http.StatusOK, map[string]any{"user": user, "csrf_token": cookie.Value, "actions": actionsFor(user.Role)})
 }
 
 func (a *app) logout(w http.ResponseWriter, r *http.Request) {

@@ -66,3 +66,26 @@ func TestPathDeviceID(t *testing.T) {
 		t.Fatal("good id refused")
 	}
 }
+
+func TestActionsForFollowsPermissionTable(t *testing.T) {
+	admin, ro := actionsFor(roleAdmin), actionsFor(roleReadonly)
+	has := func(list []string, a string) bool {
+		for _, x := range list {
+			if x == a {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(admin, "list_users") || has(ro, "list_users") {
+		t.Fatal("list_users must be admin only")
+	}
+	if len(ro) == 0 || len(ro) >= len(admin) {
+		t.Fatalf("readonly %d, admin %d", len(ro), len(admin))
+	}
+	for i := 1; i < len(admin); i++ {
+		if admin[i-1] >= admin[i] {
+			t.Fatal("not sorted")
+		}
+	}
+}
