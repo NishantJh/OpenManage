@@ -70,6 +70,8 @@ type app struct {
 	// netState caches the unified network snapshot for a few seconds so pages mounting at the
 	// same time share one build (Section 18).
 	netState networkStateCache
+	// stateCache holds each device's parsed stored configuration (devicestate.go).
+	stateCache stateCache
 	// rdns names clients by reverse DNS of their IP when no DHCP host reports them.
 	rdns reverseDNS
 	// reservationDeps replaces the device-side effects of a reservation or pool change; tests

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"rsc.io/qr"
 )
 
@@ -279,7 +278,8 @@ func (a *app) latestGuestAPs(ctx context.Context, deviceID string) (aps []guestA
 	return guestAccessPoints(cfg), captured, true, nil
 }
 
-// latestSnapshotConfig decrypts and parses the device's newest stored snapshot.
+// latestSnapshotConfig returns the device's current stored configuration through the one
+// reader (devicestate.go).
 func (a *app) latestSnapshotConfig(ctx context.Context, deviceID string) (cfg uciConfig, captured time.Time, found bool, err error) {
 	var exists bool
 	if err = a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM devices WHERE id=$1)`, deviceID).Scan(&exists); err != nil {
@@ -288,28 +288,14 @@ func (a *app) latestSnapshotConfig(ctx context.Context, deviceID string) (cfg uc
 	if !exists {
 		return nil, time.Time{}, false, errGuestNoDevice
 	}
-	var ciphertext []byte
-	err = a.db.QueryRow(ctx, `SELECT captured_at, ciphertext FROM config_snapshots
-		WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&captured, &ciphertext)
-	if errors.Is(err, pgx.ErrNoRows) {
+	sc, found, err := a.stateConfigOf(ctx, deviceID)
+	if err != nil {
+		return nil, time.Time{}, found, err
+	}
+	if !found {
 		return nil, time.Time{}, false, nil
 	}
-	if err != nil {
-		return nil, time.Time{}, false, err
-	}
-	key, err := encryptionKey()
-	if err != nil {
-		return nil, time.Time{}, true, errEncryptionKeyMissing
-	}
-	text, err := openSecret(key, ciphertext, configSnapshotAAD(deviceID))
-	if err != nil {
-		return nil, time.Time{}, true, errSnapshotDecrypt
-	}
-	cfg, err = parseUCIExport(string(text))
-	if err != nil {
-		return nil, time.Time{}, true, errSnapshotParse
-	}
-	return cfg, captured, true, nil
+	return sc.Cfg, sc.CapturedAt, true, nil
 }
 
 func writeGuestLookupError(w http.ResponseWriter, err error) {
@@ -352,31 +338,20 @@ func (a *app) listGuestWifiGroups(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "list_guest_wifi_groups") {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id, d.name FROM devices d
-		WHERE EXISTS (SELECT 1 FROM config_snapshots s WHERE s.device_id=d.id) ORDER BY d.name`)
+	devices, err := a.stateDevicesWithConfig(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not list devices")
 		return
 	}
-	defer rows.Close()
 	var inputs []guestGroupInput
 	skipped := 0
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not list devices")
-			return
-		}
-		cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), id)
+	for _, d := range devices {
+		cfg, captured, found, err := a.latestSnapshotConfig(r.Context(), d.ID)
 		if err != nil || !found {
 			skipped++
 			continue
 		}
-		inputs = append(inputs, guestGroupInput{DeviceID: id, DeviceName: name, Captured: captured, APs: guestAccessPoints(cfg)})
-	}
-	if err := rows.Err(); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not list devices")
-		return
+		inputs = append(inputs, guestGroupInput{DeviceID: d.ID, DeviceName: d.Name, Captured: captured, APs: guestAccessPoints(cfg)})
 	}
 	out := guestWifiGroups{Groups: buildGuestGroups(inputs)}
 	if skipped > 0 {
