@@ -50,6 +50,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Connections** ([connections](docs/connections.md)): one store for what is plugged into what, auto-discovered first, then ask cards and fix-in-place on topology; fixes wrong topology. Slices C0-C9. C0 done: APs no longer shown behind sibling APs; wiring wins. Planned C3p: active port probe (device sends one frame, others' FDB say which port saw it; docs/connections.md section 8).
 - **VLANs** ([vlans](docs/vlans.md)): pick-and-choose firewall editor, access ports, moving an existing SSID, swconfig devices, mDNS reflector, AP-local guest zone, mesh.
 - **Mobile UI** ([ui](docs/ui.md#mobile)): phone-first navigation and optional installable app.
+- **UI changes** ([roadmap 6b](docs/roadmap.md#3-planned-not-built)): Addresses own page, People and Guest Wi-Fi QR into Settings/Guest tabs, Map selection style. Planned, review before build.
 - **RADIUS** ([radius](docs/radius.md)): MAC authentication, pushing AP settings, dynamic VLAN per user.
 - **Guided care** ([guided-care](docs/guided-care.md)): one-tap "make my Wi-Fi better" with trial and keep, coverage advice, guest wizard, client verdicts.
 - **Unified network state** ([development](docs/development.md)): move the remaining pages onto the shared snapshot.

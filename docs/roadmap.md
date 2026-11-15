@@ -60,7 +60,11 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 **6b. UI**
 - Public copy of `COMMERCIAL.md` for the sidebar link (currently the private repository).
 - Leftover raw controls in Dashboard, Usage, Users, NetworkPlan, GuestWifiQR.
-- Later: move People into Settings as a tab (with the phone UI work).
+- Planned, review before build (Nishant, 2026-11-15; do not build until he reviews):
+  1. Addresses (IPAM) gets its own top-level page, not tied to one device.
+  2. People page moves into Settings as a tab (with the phone UI work). Replaces the older People note.
+  3. Guest Wi-Fi QR sending moves into Guest Wi-Fi, likely as a tab.
+  4. Bug: selecting a room on the Map page draws a very thick black oval. Change to a subtle selection style.
 
 **7. Central settings**
 - Rework the settings editor after the 2026-11-11 review (Nishant: "buggy and not useful"; first ask what he uses it for). Review fixes: 3 safety items first (confirm before reload, unvalidated free-text fields, stuck passphrase row), then fleet-run and passphrase fixes; safety fix plan has 4 PRs (A-D), not built; editor refuses DFS for now: [docs/reviews.md](reviews.md).
