@@ -473,9 +473,8 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	defer tx.Rollback(ctx)
 	if status != "error" {
 		if status == "online" || status == "degraded" {
-			_, err = tx.Exec(ctx, `UPDATE devices SET status=$1,last_seen_at=$2,updated_at=NOW(),
-				model=COALESCE(NULLIF($4,''),model), firmware=COALESCE(NULLIF($5,''),firmware) WHERE id=$3`,
-				status, finished, deviceID, inv.Model, inv.Firmware)
+			_, err = tx.Exec(ctx, `UPDATE devices SET status=$1,last_seen_at=$2,updated_at=NOW() WHERE id=$3`,
+				status, finished, deviceID)
 		} else {
 			_, err = tx.Exec(ctx, `UPDATE devices SET status=$1,updated_at=NOW() WHERE id=$2`, status, deviceID)
 		}
@@ -490,6 +489,9 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	if err != nil {
 		log.Printf("monitoring result persistence failed")
 		return
+	}
+	if status == "online" || status == "degraded" {
+		a.ingestFactsAs(ctx, ingestSourcePoll, deviceID, inv) // model and release: devices.model/firmware follow the stored facts
 	}
 	if status != "error" {
 		a.alertDeviceStatus(ctx, deviceID, devName, prevStatus, status)

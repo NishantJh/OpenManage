@@ -626,6 +626,11 @@ func (a *app) takeFirmwareInventory(ctx context.Context, deviceID, userID string
 	if err != nil {
 		return out, storeFailed
 	}
+	src := ingestSourceManual
+	if userID == "" {
+		src = ingestSourceScheduled
+	}
+	a.ingestInventoryFacts(ctx, src, deviceID, manifest)
 	return out, nil
 }
 
