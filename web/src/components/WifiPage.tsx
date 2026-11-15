@@ -15,7 +15,7 @@ import WifiSection from "./WifiSection";
 import WifiClients from "./WifiClients";
 import WifiPassphraseCard from "./WifiPassphraseCard";
 import WifiScore from "./WifiScore";
-import { Callout, Tabs } from "./ui";
+import { Callout, Tabs, WidgetBoundary } from "./ui";
 import { NetworkStateProvider } from "../networkState";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -181,12 +181,14 @@ export default function WifiPage({
               desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
             >
               {isAdmin ? (
-                <WifiRoaming
-                  report={report}
-                  error={reportError}
-                  loading={reportLoading}
-                  onRefresh={() => void loadReport(true)}
-                />
+                <WidgetBoundary name="Roaming check">
+                  <WifiRoaming
+                    report={report}
+                    error={reportError}
+                    loading={reportLoading}
+                    onRefresh={() => void loadReport(true)}
+                  />
+                </WidgetBoundary>
               ) : (
                 <Callout tone="info">The roaming check is available to administrators.</Callout>
               )}
@@ -196,7 +198,9 @@ export default function WifiPage({
                 title="Roaming profile"
                 desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo."
               >
-                <RoamingProfile onChanged={onChanged} />
+                <WidgetBoundary name="Roaming profile">
+                  <RoamingProfile onChanged={onChanged} />
+                </WidgetBoundary>
               </Section>
             )}
             {isAdmin && (
@@ -204,14 +208,18 @@ export default function WifiPage({
                 title="Learned roaming settings"
                 desc="Waits until enough roaming data is collected, then suggests turning on fast roaming and later shows whether it helped. This only suggests."
               >
-                <LearnedRoaming />
+                <WidgetBoundary name="Learned roaming settings">
+                  <LearnedRoaming />
+                </WidgetBoundary>
               </Section>
             )}
             <Section
               title="Roaming advisor"
               desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
             >
-              <WifiAdvisor role={role} simple={simple} />
+              <WidgetBoundary name="Roaming advisor">
+                <WifiAdvisor role={role} simple={simple} />
+              </WidgetBoundary>
             </Section>
           </>
         )}
