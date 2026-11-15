@@ -271,3 +271,21 @@ Wi-Fi (network) users are separate from OpenManage logins. See [Built-in RADIUS]
 - `GET /api/wifi-client-events` — association history (connect, roam, disconnect with RSSI), newest first.
 - `GET /api/wifi/room-stays?from=&to=&client=` — time spent per room and per device, entries, and (with `client`) one device's stay timeline, from the stored placement. Any signed-in role. Masked hints only. 30 days of history.
 - `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test` — opt-in Home Assistant MQTT room counts. Admin only. Credentials are write-only; the response only says whether they are set. See [home-assistant.md](wifi.md#home-assistant-room-presence-planmd-section-12-r4).
+
+## Other routes (added to close the route-drift gap, 2026-11-15)
+
+Short entries; the handler in `cmd/openmanage` has the exact roles and fields. A test (`TestAPIDocListsEveryRoute`) fails when a registered route is missing from this file.
+
+- `GET /api/settings/best-practice` — best-practice checks across devices, read from stored snapshots. Admin. `POST` and `DELETE /api/settings/best-practice/dismissals` dismiss or restore one finding (audited, no device change). `POST /api/settings/best-practice/fix` and `POST /api/settings/best-practice/undo` store a normal settings-batch preview from a live read; nothing is written until the batch is applied.
+- `POST /api/devices/{id}/config-change-batches/{change}/undo` and `POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo` — preview an undo of a settings batch or a reservation change. Refused when the change was superseded.
+- `POST /api/network/vlan-applies/{id}/undo`, `POST /api/network/vlan-ap-applies/{id}/undo`, `POST /api/network/vlan-ssid-applies/{id}/undo` — undo a VLAN apply, an access point apply or a VLAN Wi-Fi name apply.
+- `GET /api/wifi/advisor` — Wi-Fi advisor findings. `GET /api/wifi/advisor/radio-plan` — exact radio changes the advisor would make; admin, read-only, never contacts a device. `GET /api/wifi/roaming-learned` — SSIDs and access points learned from snapshots; admin and operator.
+- `GET`, `POST` and `DELETE /api/wifi/calibration` — room fingerprints: list per floor plan room, store the signals heard from a device now, or reset one room (`?room_id=`).
+- `GET /api/home-assistant/api`, `PUT /api/home-assistant/api`, `POST /api/home-assistant/api/sync`, `PUT /api/home-assistant/api/anchors/{id}`, `PUT /api/home-assistant/api/areas/{id}` — Home Assistant settings, a test sync, excluding an anchor device from calibration, and mapping an area to a room.
+- `GET /api/shared-wifi/runs` — shared Wi-Fi runs (apply and undo use the run routes above).
+- `GET /api/guest-wifi` — guest Wi-Fi groups. `GET /api/devices/{id}/guest-pass` — guest pass preview (never writes). `GET` and `DELETE /api/devices/{id}/guest-pass-keys/{key}` — show again or remove a pass key; `GET /api/devices/{id}/guest-pass-keys/{key}/qr.svg` is its QR code and `POST /api/devices/{id}/guest-pass-keys/{key}/send` sends it.
+- `GET /api/devices/{id}/activity` — recent activity for one device. `GET /api/devices/{id}/dhcp-check` — DHCP check (admin, optional `?stale_days=N`). `GET /api/devices/{id}/nrsyncd` — whether nrsyncd is installed and running.
+- `GET /api/maintenance-ops`, `GET /api/devices/{id}/maintenance-ops`, `POST /api/devices/{id}/maintenance` — list and run named maintenance operations.
+- `POST /api/devices/{id}/template/runs/{run}/release-backup` — acknowledge a failed or partly copied template run and unpin its pre-apply backup (admin, once per run).
+- `POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel` — stop a Wi-Fi package upgrade that has not started its swap.
+- `POST /api/firmware/rollouts/{rollout}/pause`, `POST /api/firmware/rollouts/{rollout}/resume` and `POST /api/firmware/rollouts/{rollout}/cancel` — control a staged firmware rollout.
