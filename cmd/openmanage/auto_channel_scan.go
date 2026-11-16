@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 // Two fixed, read-only operations back auto channel. The first only lists: wireless
@@ -55,8 +57,8 @@ type acScanData struct {
 	RadioIfaces map[string][]string // UCI radio name -> interface names
 	Ifaces      map[string]*acIface
 	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
-	Scan        map[string][]acNeighbour
-	Phy         map[string]map[int]acChannel
+	Scan        map[string][]autochannel.Neighbour
+	Phy         map[string]map[int]autochannel.Channel
 	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
 	dfsSeen     map[string]bool
 	Truncated   bool
@@ -94,8 +96,8 @@ func freqToChannel(freq int) (int, string) {
 func parseACScan(output string) acScanData {
 	d := acScanData{
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
-		Survey: map[string]map[int]float64{}, Scan: map[string][]acNeighbour{},
-		Phy: map[string]map[int]acChannel{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
+		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{},
+		Phy: map[string]map[int]autochannel.Channel{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
 	}
 	section, name := "", ""
 	var wireless strings.Builder
@@ -108,7 +110,7 @@ func parseACScan(output string) acScanData {
 	flush := func() {
 		if scanBSS != "" && scanFreq > 0 && scanSig != nil {
 			if ch, band := freqToChannel(scanFreq); ch > 0 && band != "2g" {
-				d.Scan[name] = append(d.Scan[name], acNeighbour{BSSID: strings.ToLower(scanBSS), Channel: ch, Signal: *scanSig, Width: scanWidth})
+				d.Scan[name] = append(d.Scan[name], autochannel.Neighbour{BSSID: strings.ToLower(scanBSS), Channel: ch, Signal: *scanSig, Width: scanWidth})
 			}
 		}
 		scanBSS, scanFreq, scanSig, scanWidth = "", 0, nil, 20
@@ -155,7 +157,7 @@ func parseACScan(output string) acScanData {
 				}
 			}
 			if section == "scan" {
-				d.Scan[name] = []acNeighbour{}
+				d.Scan[name] = []autochannel.Neighbour{}
 			}
 			if section == "if" {
 				cur = &acIface{Name: name, Clients: -1}
@@ -173,7 +175,7 @@ func parseACScan(output string) acScanData {
 					section = ""
 					continue
 				}
-				d.Phy[name] = map[int]acChannel{}
+				d.Phy[name] = map[int]autochannel.Channel{}
 			}
 			continue
 		}
@@ -273,7 +275,7 @@ func parseACScan(output string) acScanData {
 					continue
 				}
 				if _, band := freqToChannel(int(freq)); band == "5g" || band == "6g" {
-					d.Phy[name][ch] = acChannel{DFS: strings.Contains(rest, "radar")}
+					d.Phy[name][ch] = autochannel.Channel{DFS: strings.Contains(rest, "radar")}
 				}
 			}
 		}

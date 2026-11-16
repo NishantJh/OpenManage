@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
+)
 
 func TestHealthDetailAndScanRecords(t *testing.T) {
 	temp := 51.5
@@ -14,7 +18,7 @@ func TestHealthDetailAndScanRecords(t *testing.T) {
 		t.Fatal("nil detail must store nothing")
 	}
 	scan := acScanData{
-		Scan:   map[string][]acNeighbour{"wlan1": {{BSSID: "aa:bb:cc:dd:ee:ff", Channel: 36, Signal: -60, Width: 80}}},
+		Scan:   map[string][]autochannel.Neighbour{"wlan1": {{BSSID: "aa:bb:cc:dd:ee:ff", Channel: 36, Signal: -60, Width: 80}}},
 		Survey: map[string]map[int]float64{"wlan1": {36: 12.5}},
 	}
 	got := scanRecords(scan)

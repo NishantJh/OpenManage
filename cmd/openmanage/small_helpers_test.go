@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 func TestQualificationIDs(t *testing.T) {
@@ -44,7 +46,7 @@ func TestQualificationIDs(t *testing.T) {
 func TestD0name(t *testing.T) {
 	cases := []struct {
 		name      string
-		decisions []acDecision
+		decisions []autochannel.Decision
 		want      string
 	}{
 		{
@@ -54,14 +56,14 @@ func TestD0name(t *testing.T) {
 		},
 		{
 			name:      "one decision",
-			decisions: []acDecision{{Radio: acRadio{DeviceName: "Hallway AP"}}},
+			decisions: []autochannel.Decision{{Radio: autochannel.Radio{DeviceName: "Hallway AP"}}},
 			want:      "Hallway AP",
 		},
 		{
 			name: "several decisions use the first one",
-			decisions: []acDecision{
-				{Radio: acRadio{DeviceName: "Hallway AP"}},
-				{Radio: acRadio{DeviceName: "Attic AP"}},
+			decisions: []autochannel.Decision{
+				{Radio: autochannel.Radio{DeviceName: "Hallway AP"}},
+				{Radio: autochannel.Radio{DeviceName: "Attic AP"}},
 			},
 			want: "Hallway AP",
 		},

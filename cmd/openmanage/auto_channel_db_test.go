@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 func acRequest(a *app, method, path, body string, user authUser, h http.HandlerFunc) *httptest.ResponseRecorder {
@@ -62,16 +64,16 @@ func TestAutoChannelSettingsAndState(t *testing.T) {
 	}
 
 	// State + history round trip.
-	r := acRadio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Channel: 36}
-	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 40, PendingN: 1, CostNow: 12, CostBest: 3, Reason: "x"}})
+	r := autochannel.Radio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Channel: 36}
+	a.saveACState(context.Background(), []autochannel.Decision{{Radio: r, Action: "waiting", Pending: 40, PendingN: 1, CostNow: 12, CostBest: 3, Reason: "x"}})
 	h, err := a.acHistory(context.Background())
-	if err != nil || h[r.key()].PendingTarget != 40 || h[r.key()].PendingCount != 1 {
+	if err != nil || h[r.Key()].PendingTarget != 40 || h[r.Key()].PendingCount != 1 {
 		t.Fatalf("history %+v %v", h, err)
 	}
 	a.markACResult(deviceID, "radio1", true, 40)
 	h, _ = a.acHistory(context.Background())
-	if h[r.key()].LastChange.IsZero() || h[r.key()].PendingTarget != 0 || time.Since(h[r.key()].LastChange) > time.Minute {
-		t.Fatalf("after change %+v", h[r.key()])
+	if h[r.Key()].LastChange.IsZero() || h[r.Key()].PendingTarget != 0 || time.Since(h[r.Key()].LastChange) > time.Minute {
+		t.Fatalf("after change %+v", h[r.Key()])
 	}
 	var gotCh int
 	var gotAct string
@@ -80,21 +82,21 @@ func TestAutoChannelSettingsAndState(t *testing.T) {
 		t.Fatalf("state after change: %d %s", gotCh, gotAct)
 	}
 	// A skipped or unseen radio loses its streak.
-	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
-	a.saveACState(context.Background(), []acDecision{{Radio: acRadio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Skip: "busy"}, Action: "skip"}})
+	a.saveACState(context.Background(), []autochannel.Decision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
+	a.saveACState(context.Background(), []autochannel.Decision{{Radio: autochannel.Radio{DeviceID: deviceID, Radio: "radio1", Band: "5g", Skip: "busy"}, Action: "skip"}})
 	h, _ = a.acHistory(context.Background())
-	if h[r.key()].PendingTarget != 0 {
-		t.Fatalf("streak survived a skip: %+v", h[r.key()])
+	if h[r.Key()].PendingTarget != 0 {
+		t.Fatalf("streak survived a skip: %+v", h[r.Key()])
 	}
-	a.saveACState(context.Background(), []acDecision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
+	a.saveACState(context.Background(), []autochannel.Decision{{Radio: r, Action: "waiting", Pending: 44, PendingN: 1}})
 	a.saveACState(context.Background(), nil)
 	h, _ = a.acHistory(context.Background())
-	if h[r.key()].PendingTarget != 0 {
-		t.Fatalf("streak survived an unseen radio: %+v", h[r.key()])
+	if h[r.Key()].PendingTarget != 0 {
+		t.Fatalf("streak survived an unseen radio: %+v", h[r.Key()])
 	}
 	a.markACResult(deviceID, "radio1", false, 40)
 	h, _ = a.acHistory(context.Background())
-	if h[r.key()].LastFailure.IsZero() {
+	if h[r.Key()].LastFailure.IsZero() {
 		t.Fatal("failure not stored")
 	}
 	a.recordACChange(deviceID, "radio1", "5g", "auto", "40", 12, 3, "r", "applied", "", "auto", userID)

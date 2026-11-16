@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 // acDevice is one access point's live configuration and scan output.
@@ -44,8 +46,8 @@ func acHasWifi(cfg uciConfig) bool {
 
 // buildACRadios lists the 5 GHz and 6 GHz radios of the given devices that auto channel
 // may consider, with reasons for the ones it must leave alone.
-func buildACRadios(devs []acDevice) []acRadio {
-	var radios []acRadio
+func buildACRadios(devs []acDevice) []autochannel.Radio {
+	var radios []autochannel.Radio
 	owner := map[string]string{} // band+family -> radio key
 	for _, d := range devs {
 		if d.Err != "" || d.Cfg == nil {
@@ -65,7 +67,7 @@ func buildACRadios(devs []acDevice) []acRadio {
 			if band != "5g" && band != "6g" {
 				continue
 			}
-			r := acRadio{DeviceID: d.ID, DeviceName: d.Name, Radio: name, Band: band, WidthMHz: acWidth(d.Cfg[base+".htmode"])}
+			r := autochannel.Radio{DeviceID: d.ID, DeviceName: d.Name, Radio: name, Band: band, WidthMHz: autochannel.Width(d.Cfg[base+".htmode"])}
 			ifaces := d.Scan.RadioIfaces[name]
 			apCount, otherMode := 0, ""
 			for path, typ := range d.Cfg {
@@ -112,7 +114,7 @@ func buildACRadios(devs []acDevice) []acRadio {
 				}
 				if i.Addr != "" {
 					if f := bssidFamily(i.Addr); f != "" {
-						owner[band+"|"+f] = r.key()
+						owner[band+"|"+f] = r.Key()
 					}
 				}
 			}
@@ -133,7 +135,7 @@ func buildACRadios(devs []acDevice) []acRadio {
 				}
 			}
 			if clientsUnknown {
-				r.Clients = acScanMaxClients + 1 // cannot prove the radio is quiet, so treat it as busy
+				r.Clients = autochannel.ScanMaxClients + 1 // cannot prove the radio is quiet, so treat it as busy
 			}
 			scanned := false
 			for _, in := range ifaces {
@@ -142,14 +144,14 @@ func buildACRadios(devs []acDevice) []acRadio {
 				}
 				if sc, ok := d.Scan.Scan[in]; ok && !scanned {
 					scanned = true
-					r.Neighbours = append([]acNeighbour(nil), sc...)
+					r.Neighbours = append([]autochannel.Neighbour(nil), sc...)
 				}
 			}
 			if r.Skip == "" && !scanned {
 				r.NeedsScan = true
 				if clientsUnknown {
 					r.Skip = "The number of connected devices could not be read; not scanning."
-				} else if r.Clients > acScanMaxClients {
+				} else if r.Clients > autochannel.ScanMaxClients {
 					r.Skip = fmt.Sprintf("%d devices are connected; not scanning a busy radio.", r.Clients)
 				} else {
 					r.Skip = "Not scanned."
@@ -161,8 +163,8 @@ func buildACRadios(devs []acDevice) []acRadio {
 		}
 	}
 	for i := range radios {
-		self := radios[i].key()
-		kept := make([]acNeighbour, 0, len(radios[i].Neighbours))
+		self := radios[i].Key()
+		kept := make([]autochannel.Neighbour, 0, len(radios[i].Neighbours))
 		for _, n := range radios[i].Neighbours {
 			if o, ok := owner[radios[i].Band+"|"+bssidFamily(n.BSSID)]; ok {
 				if o == self {
