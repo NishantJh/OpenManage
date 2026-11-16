@@ -1,3 +1,4 @@
+import { focusAttr } from "../focus";
 import { DataTable, Button, Callout, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw, Wrench, Ruler } from "lucide-react";
@@ -125,7 +126,10 @@ function Suggestion({ s }: { s: AdvisorSuggestion }) {
   const figures = ev?.figures ?? [];
   const hasSpan = !!ev?.from && !ev.from.startsWith("0001");
   return (
-    <div className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}>
+    <div
+      className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}
+      {...focusAttr("advisor:" + s.code)}
+    >
       <div className="roaming-head">
         <b>{s.title}</b>
         {s.severity === "warning" ? (

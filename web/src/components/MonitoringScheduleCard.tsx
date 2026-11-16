@@ -55,6 +55,7 @@ export default function MonitoringScheduleCard({
     <Card
       icon={<Activity size={20} />}
       title="Automatic checks"
+      focusId="monitoring-schedule"
       tone="teal"
       action={<StatusPill tone={enabled ? "ok" : "mute"}>{enabled ? "On" : "Off"}</StatusPill>}
     >

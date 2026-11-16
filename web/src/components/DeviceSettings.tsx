@@ -23,7 +23,7 @@ import type {
   DeviceSettingsSchema,
   SettingField,
 } from "../types";
-import { navigate } from "../nav";
+import { deviceTabPath, navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
 import {
@@ -684,7 +684,11 @@ export default function DeviceSettings({
             {deviceId && settings && current?.key === "software" && (
               <div className="settings-empty">
                 <p>Installed software and updates are managed on the Firmware page.</p>
-                <Button size="sm" variant="secondary" onClick={() => navigate("/firmware")}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate(deviceTabPath(deviceId, "updates"))}
+                >
                   Go to Firmware
                 </Button>
               </div>

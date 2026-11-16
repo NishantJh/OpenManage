@@ -93,7 +93,13 @@ export default function MonitoringHistory({
                 icon={<Activity size={20} />}
                 tone="blue"
                 title="No checks recorded yet. Turn on automatic checks in Settings."
-                action={<Button onClick={() => navigate("/preferences")}>Open Settings</Button>}
+                action={
+                  <Button
+                    onClick={() => navigate("/preferences?tab=schedules&focus=monitoring-schedule")}
+                  >
+                    Open Settings
+                  </Button>
+                }
               />
             )
           }

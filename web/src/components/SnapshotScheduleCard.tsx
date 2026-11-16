@@ -66,6 +66,7 @@ export default function SnapshotScheduleCard({
     <Card
       icon={<FileClock size={20} />}
       title="Scheduled snapshots"
+      focusId="snapshot-schedule"
       tone="blue"
       action={<StatusPill tone={enabled ? "ok" : "mute"}>{enabled ? "On" : "Off"}</StatusPill>}
     >

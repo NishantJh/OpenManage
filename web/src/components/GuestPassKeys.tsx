@@ -1,3 +1,4 @@
+import { focusAttr } from "../focus";
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -64,7 +65,7 @@ export default function GuestPassKeys({
     past = (keys ?? []).filter((k) => k.status !== "active");
   const tone = (s: string) => (s === "active" ? "ok" : "warn");
   return (
-    <div className="guest-pass-keys">
+    <div className="guest-pass-keys" {...focusAttr("guest_keys:" + deviceID)}>
       <h3>
         <KeyRound size={14} /> Guest passes on {deviceName}
       </h3>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
+import { focusAttr } from "../../focus";
 
 export type Tone =
   | "blue"
@@ -91,6 +92,7 @@ export function Card({
   tone = "blue",
   children,
   className = "",
+  focusId,
 }: {
   icon?: ReactNode;
   title: ReactNode;
@@ -99,9 +101,10 @@ export function Card({
   tone?: Tone;
   children: ReactNode;
   className?: string;
+  focusId?: string;
 }) {
   return (
-    <section className={`ui-card${className ? " " + className : ""}`}>
+    <section className={`ui-card${className ? " " + className : ""}`} {...focusAttr(focusId)}>
       <header className="ui-card-head">
         {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
         <div className="ui-card-title">
@@ -412,16 +415,19 @@ export function Callout({
   icon,
   children,
   className = "",
+  focusId,
 }: {
   tone?: "info" | "warn" | "error" | "ok";
   title?: ReactNode;
   icon?: ReactNode;
   children?: ReactNode;
   className?: string;
+  focusId?: string;
 }) {
   return (
     <div
       className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`}
+      {...focusAttr(focusId)}
       role={tone === "error" ? "alert" : tone === "ok" ? "status" : undefined}
     >
       {icon && <span className="ui-callout-icon">{icon}</span>}
