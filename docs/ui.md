@@ -4,6 +4,8 @@ Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
 Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. The v2 HTML mocks were removed once the design was built; the running app (`VITE_DEMO=1 npm run dev` in `web/`) is the reference, and the mock files stay in git history (before the docs cleanup).
 
+Next version: the v3 review and build plan is in [ui-redesign.md](ui-redesign.md) (not built).
+
 Contents:
 
 - [Design principles](#design-principles)
