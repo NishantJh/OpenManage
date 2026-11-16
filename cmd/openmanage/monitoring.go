@@ -492,7 +492,8 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	}
 	if status == "online" || status == "degraded" {
 		a.ingestFactsAs(ctx, ingestSourcePoll, deviceID, inv) // model and release: devices.model/firmware follow the stored facts
-		a.ingestOutsideChange(ctx, deviceID, cfg)
+		stored := a.ingestOutsideChange(ctx, deviceID, cfg)
+		a.storeConfigCheckState(ctx, deviceID, cfg, stored)
 	}
 	if status != "error" {
 		a.alertDeviceStatus(ctx, deviceID, devName, prevStatus, status)

@@ -317,6 +317,7 @@ func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, er
 		run  func(context.Context, time.Time) ([]attentionItem, error)
 	}{
 		{"drift", a.attentionDriftItems},
+		{"config_check", a.attentionConfigCheckItems},
 		{"best_practice", a.attentionBestPracticeItems},
 		{"firmware", a.attentionFirmwareItems},
 		{"ipam", a.attentionIPAMItems},

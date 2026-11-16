@@ -54,7 +54,13 @@ func (a *app) listDeviceChanges(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not list changes")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"changes": out})
+	// A check that cannot run is said here too, so an empty list never reads as "nothing changed".
+	problems, err := a.configCheckProblems(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not list changes")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"changes": out, "check_problems": problems})
 }
 
 func (a *app) deviceChanges(ctx context.Context, deviceID string, limit int) ([]deviceChangeView, error) {

@@ -1,0 +1,7 @@
+a6f8c7e25dbd65e84701131aad545518  /etc/config/dhcp
+84c56124eef3e26c18e0768744e391db  /etc/config/dropbear
+72d76f4aa8e567f3ea43cb2995c5ad66  /etc/config/firewall
+d990cd755580bf403306ee708bdb7b68  /etc/config/network
+3b7f86e74d3d31612dfb73698b19dd30  /etc/config/system
+d41d8cd98f00b204e9800998ecf8427e  /etc/config/ubootenv
+d0a90e9576bb353b6fcf526cc913ba43  /etc/config/wireless

@@ -179,6 +179,28 @@ func outsideChangeDetail(sums []string) string {
 	return d + "."
 }
 
+// attentionConfigCheckItems: one card per device whose outside-change check could not run on
+// its last poll (store review R1). Without the check an outside change would go unseen.
+func (a *app) attentionConfigCheckItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	problems, err := a.configCheckProblems(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	out := []attentionItem{}
+	for _, p := range problems {
+		out = append(out, attentionItem{
+			Key: "config_check:" + p.DeviceID, Severity: "warning", Source: "devices",
+			Title: "OpenManage cannot check " + p.DeviceName + " for outside changes", Detail: p.Detail,
+			Devices:     []attentionDevice{{ID: p.DeviceID, Name: p.DeviceName}},
+			Evidence:    attentionEvidence{From: attentionTime(p.At), To: attentionTime(now)},
+			Action:      attentionAction{Kind: "navigate", Path: "/devices/" + p.DeviceID, Label: "Open device"},
+			Since:       p.At,
+			Dismissible: false,
+		})
+	}
+	return out, nil
+}
+
 func (a *app) attentionBestPracticeItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
 	key, err := encryptionKey()
 	if err != nil {
