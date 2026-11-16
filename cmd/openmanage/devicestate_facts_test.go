@@ -20,7 +20,7 @@ func countRecords(t *testing.T, a *app, deviceID, where string) int {
 func TestRecordDomains(t *testing.T) {
 	for _, c := range []struct{ cat, ent, want string }{
 		{"device", "device", "facts"}, {"device", "package", "facts"}, {"wifi", "radio state", "facts"},
-		{"addresses", "lease", "observations"}, {"addresses", "neighbour", "observations"},
+		{"addresses", "lease", "observations"}, {"addresses", "neighbour", "observations"}, {"network", "port", "observations"}, {"network", "forwarding", "observations"}, {"network", "interface", "config"},
 		{"wifi", "radio", "config"}, {"addresses", "reservation", "config"}, {"other", "uci section", "config"},
 	} {
 		if got := recordDomain(c.cat, c.ent); got != c.want {

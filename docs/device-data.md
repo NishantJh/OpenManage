@@ -227,7 +227,9 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 | S9 user layer (DONE) | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
 | S10 claim checks (DONE) | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
 | S11 tidy-up (DONE) | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
-| S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
+| S12 topology + VLAN plan from store (DONE, see below) | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
+
+S12 as built: `topology_store.go`. The fixed port read (ports, link state, forwarding table, ARP, routes) is stored as `network/port`, `forwarding`, `arp`, `live route`, `port summary` records (domain observations; ports, forwarding and ARP are volatile, so no change rows and no version bump). Every live VLAN read (topology refresh, VLAN plan read) stores it. `GET /api/network/topology` builds from `stateConfigs` + stored observations, no SSH; `POST /api/network/topology/refresh` is "Read the devices now". Offline or unanswered devices stay drawn with "Last seen". VLAN plan/apply/path reads stay live right before writing and now also store what they saw. Left: user wiring in `device_uplinks` is still its own table (not yet `network_links`); the wiring claim check can now use the stored forwarding table (S10 leftover); Home, Map, Usage ports and roaming read their own data (S13 coverage guard).
 
 ## 9. Every fact in a bucket
 

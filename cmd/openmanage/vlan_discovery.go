@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -397,6 +396,8 @@ type vlanTopologyDevice struct {
 	VLANs           []deviceVLAN       `json:"vlans"`
 	Networks        []vlanNetwork      `json:"networks"`
 	Warnings        []string           `json:"warnings,omitempty"`
+	ReadAt          *time.Time         `json:"read_at,omitempty"` // when the stored data was read from the device
+	Offline         bool               `json:"offline,omitempty"` // device is offline now; the page shows its last known state
 }
 
 type vlanTopologyLink struct {
@@ -415,6 +416,7 @@ type vlanTopology struct {
 	Devices   []vlanTopologyDevice `json:"devices"`
 	Links     []vlanTopologyLink   `json:"links"`
 	Warnings  []string             `json:"warnings,omitempty"`
+	Source    string               `json:"source,omitempty"` // "store" (no SSH) or "live" (just read)
 }
 
 // vlanDeviceInput is one device's read: the fixed observation and, when reachable, its
@@ -430,6 +432,8 @@ type vlanDeviceInput struct {
 	UplinkLocalPort string
 	PortLabels      map[string]string
 	Reachable       bool
+	Offline         bool      // enrolled device is marked offline (data may be old)
+	ReadAt          time.Time // when the data was read from the device; zero when unknown
 	Reason          string
 	Obs             vlanObservation
 	Cfg             networkConfigInfo
@@ -532,6 +536,14 @@ func buildVLANTopologyDevice(in vlanDeviceInput) vlanTopologyDevice {
 		}
 		d.Switch = "unknown"
 		return d
+	}
+	if !in.ReadAt.IsZero() {
+		t := in.ReadAt.UTC()
+		d.ReadAt = &t
+	}
+	d.Offline = in.Offline
+	if in.Offline && d.ReadAt != nil {
+		d.Warnings = append(d.Warnings, "This device did not answer. Showing what it last reported.")
 	}
 	cfg := in.Cfg
 	switch {
@@ -711,47 +723,57 @@ func checkManagementVLAN(cfg networkConfigInfo) string {
 	return ""
 }
 
-// getNetworkTopology serves GET /api/network/topology. It reads every enrolled device
-// live (at most three at a time) and returns the page model. Each configuration read is kept in the store.
+// getNetworkTopology serves GET /api/network/topology from the store: stored configuration and
+// stored port observations, no SSH (device-data S12). A device that was never read says so; a
+// device that is offline keeps its last known place with the time it was read.
 func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT d.id::text, d.name, d.address, d.role,
-			COALESCE(ul.kind,'auto'), COALESCE(ul.name,''), COALESCE(ul.port,''), COALESCE(ul.local_port,''),
-			COALESCE((SELECT jsonb_object_agg(pl.port,pl.label) FROM device_port_labels pl WHERE pl.device_id=d.id),'{}'::jsonb)
-		FROM devices d JOIN device_credentials c ON c.device_id=d.id
-		LEFT JOIN device_uplinks ul ON ul.device_id=d.id
-		ORDER BY d.name`)
+	devices, status, msg := a.loadVLANTopologyDevices(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	inputs, err := a.fillVLANInputsFromStore(r.Context(), devices)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load devices")
+		writeError(w, http.StatusInternalServerError, "could not read the stored network state")
 		return
 	}
-	defer rows.Close()
-	var devices []vlanDeviceInput
-	for rows.Next() {
-		var d vlanDeviceInput
-		var labels []byte
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.UplinkKind, &d.UplinkName, &d.UplinkPort, &d.UplinkLocalPort, &labels); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read devices")
-			return
-		}
-		if len(labels) > 0 {
-			_ = json.Unmarshal(labels, &d.PortLabels) // labels are optional display data
-		}
-		devices = append(devices, d)
-	}
-	if rows.Err() != nil {
-		writeError(w, http.StatusInternalServerError, "could not read devices")
+	top := buildVLANTopology(inputs, time.Now().UTC())
+	top.Source = "store"
+	writeJSON(w, http.StatusOK, top)
+}
+
+// refreshNetworkTopology serves POST /api/network/topology/refresh: "read the devices now". It
+// reads every enrolled device live (at most three at a time), keeps what each read saw in the
+// store, and answers with the page model built from the store. A device that did not answer keeps
+// its last stored data.
+func (a *app) refreshNetworkTopology(w http.ResponseWriter, r *http.Request) {
+	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
-	if len(devices) > vlanMaxDevices {
-		devices = devices[:vlanMaxDevices]
+	devices, status, msg := a.loadVLANTopologyDevices(r.Context())
+	if status != 0 {
+		writeError(w, status, msg)
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), vlanReadTimeout)
 	defer cancel()
-	inputs := a.readVLADevices(ctx, devices)
-	writeJSON(w, http.StatusOK, buildVLANTopology(inputs, time.Now().UTC()))
+	read := a.readVLADevices(ctx, devices)
+	for i := range devices {
+		if !read[i].Reachable {
+			devices[i].Offline, devices[i].Reason = true, read[i].Reason // keep its last stored place
+		}
+	}
+	inputs, err := a.fillVLANInputsFromStore(r.Context(), devices)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the stored network state")
+		return
+	}
+	top := buildVLANTopology(inputs, time.Now().UTC())
+	top.Source = "live"
+	writeJSON(w, http.StatusOK, top)
 }
 
 // readVLADevices reads at most three devices at a time, so a large fleet cannot hold the
@@ -803,7 +825,9 @@ func (a *app) readVLADevice(ctx context.Context, deviceID string) (vlanObservati
 	if err != nil {
 		return vlanObservation{}, networkConfigInfo{}, vlanReasonUnread, false
 	}
-	return parseVLANObservation(obsResult.Output), parseNetworkConfig(cfg), "", true
+	obs := parseVLANObservation(obsResult.Output)
+	a.ingestPortObservation(ctx, ingestSourceRefresh, deviceID, obs)
+	return obs, parseNetworkConfig(cfg), "", true
 }
 
 // setLinkFromWiring fills the link from the wiring the user set. "router" puts the device

@@ -39,7 +39,7 @@ func recordDomain(category, entity string) string {
 	switch {
 	case category == "device", category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync):
 		return "facts"
-	case category == "addresses" && (entity == entityLease || entity == entityNeigh):
+	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
 	}
 	return "config"
@@ -50,7 +50,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityResources || entity == entityRadioUp
+	return entity == entityResources || entity == entityRadioUp || (isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 
 // recordWrite describes one non-config write into device_records.
@@ -324,7 +324,7 @@ func factsFromManifest(m firmwareManifest) []deviceRecord {
 func (a *app) ingestObservationsAs(ctx context.Context, source, deviceID string, obs ipamObservation) {
 	w := recordWrite{
 		Records: observationRecords(obs),
-		Replace: func(c, e string) bool { return recordDomain(c, e) == "observations" },
+		Replace: func(c, e string) bool { return c == "addresses" && recordDomain(c, e) == "observations" },
 	}
 	if err := a.ingestRecords(ctx, source, deviceID, w); err != nil {
 		log.Printf("address observations could not be stored for device %s", deviceID)

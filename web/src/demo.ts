@@ -2516,7 +2516,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     }
     return [404, { error: "Not available in the demo" }];
   }
-  if (p === "/api/network/topology")
+  if (p === "/api/network/topology" || p === "/api/network/topology/refresh")
     return [
       200,
       {
