@@ -12,7 +12,7 @@ One button per job, a few plain questions, best settings pre-filled, every write
 |---|---|---|
 | First AP | "Set up this access point" | Feasible. Mostly built parts (enroll wizard, template planner, batch engine, sealed secrets, roaming profile, auto channel, IPAM plan). New: rule set for "best" values, plan builder, one card. |
 | Next AP | same button, no questions | Feasible. Copy from the stored config of the existing APs (store, not live). Change only what must differ. |
-| Fresh router | "Set up this router" | Feasible if the app can reach the device. Hard part is first contact (default address clash), see 6.1. |
+| Fresh router | "Set up this router" | Feasible if the app can reach the device. Hard part is first contact (default address clash, both roles), see 6.1. |
 | SQM | offer on the router card | Feasible on OpenWrt 24.10 (opkg) and 25.12 (apk): `sqm-scripts` + `kmod-sched-cake`. Needs a CPU check and the flow-offload trade-off. |
 | SQM tuner | later, own module | Feasible. Data from speed tests, latency probes and `tc -s qdisc`, all stored. |
 | Wi-Fi link (mesh) | "Link by Wi-Fi", separate | Feasible, riskiest part. 802.11s needs a full `wpad-mesh-*`, a shared 5 GHz channel and a lab run on two devices first. |
@@ -103,14 +103,19 @@ No questions except the AP name.
 
 ## 6. Fresh router
 
-### 6.1 First contact (honest limit)
+### 6.1 First contact (applies to APs and routers)
 
-A fresh OpenWrt device sits at `192.168.1.1` with no root password. Two cases:
+A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has no root password. Plugged into a live LAN it clashes with the router and hands out rogue leases. So it must never be plugged into the live network before it has its own address. Paths, best first:
 
-- **Replace** the current router (its LAN is `192.168.1.0/24`, old router unplugged): the app reaches it. Works.
-- **Add** a device to a network that already uses that address: clash. v1 shows a plain guide: "Connect only this device, set a free address first (LuCI), then plug it in". Later, an OpenManage-built first-boot image (needs self-hosted ASU, [firmware](firmware.md)) can set DHCP-client LAN plus the SSH key, so it appears by itself.
+| Path | How | Needs |
+|---|---|---|
+| **A. Prepare helper (v1, default)** | "Prepare a new device" asks the role and picks the address from the IPAM plan (reserved). It shows 3 steps with a copy button: connect the device by cable to your PC only, open its page or SSH at 192.168.1.1, paste the short block (LAN set to the planned address and gateway, DHCP server off, SSH on), then plug it into the network. The wizard then enrolls it at that address. Replaces a router: same block, address kept. | Nothing new. A pasted block here only sets the address; the real setup still runs through OpenManage. |
+| **B. Auto, same segment** | The app finds the fresh device by IPv6 link-local (all-nodes ping, unknown MAC with SSH open), connects over it (the IPv4 clash does not matter), sets the planned address and DHCP off, then continues. Safe only if the device is plugged into an isolated port or switch first, because of the rogue DHCP. | Host networking for the app (not default Docker bridge), same L2 segment. Later slice. |
+| **C. First-boot image (later)** | OpenManage-built image from self-hosted ASU ([firmware](firmware.md)): LAN is a DHCP client, DHCP server off, SSH key preinstalled, so the device appears by itself and is safe on a live LAN. | ASU mode (planned) and a flash. |
 
-The wizard probes the default address, then falls back to the normal "enter IP". If the device has no root password, OpenManage sets a generated one stored sealed (shown once, same Reveal rules as other secrets) as part of the first apply, since the wizard needs a password once.
+**Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
+
+If the device has no root password, OpenManage sets a generated one stored sealed (shown once, same Reveal rules as other secrets) as part of the first apply, since the wizard needs a password once.
 
 ### 6.2 Questions (max five)
 
@@ -200,12 +205,13 @@ Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless
 | OB0 | `setup_profiles.go`: rule table, `buildSetupPlan` for roles ap/router, fresh-device fingerprint, network-profile derivation from the store. Pure code and tests; no UI, no writes. | Fixture tests: fresh AX23, adopt mode, two APs disagreeing, no `wpad` support, band missing. A test that no secret reaches a plan. |
 | OB1 | First AP: questions card, apply through Slice T and batch engine, checks, "Set up this AP" in the add-AP wizard end and on the device page. | Lab: fresh AP set up in one run; grep of DB and logs finds no passphrase; rollback test. |
 | OB2 | Next AP: copy from store, channel pick, IPAM address, separate "fast roaming for the other AP" card. | Lab: second AP copies; SSIDs and passwords of AP 1 unchanged; no client dropped. |
-| OB3 | Fresh router: first-contact probe and guide, set root password sealed, WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. |
+| OB0b | Prepare helper (6.1 A): address from IPAM, copy block, wizard prefill. Before OB1 so a fresh AP is reachable. | Lab: fresh device prepared, enrolled, no clash. |
+| OB3 | Fresh router: first-contact probe, set root password sealed, WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. |
 | OB4 | SQM offer: app-side speed test (store), CPU check, package install, apply, before/after grade, offload item. | Lab shaping verified with `tc`; grade moves on a loaded link; "Not now" remembered. |
 | OB5 | SQM tuner: `tc` stats op, idle scheduled tests, rules, one card, Ask and Auto modes. | Fixture tests for each rule and bounds; never runs while busy. |
 | OB6 | Wi-Fi link: pre-check scan, plan, 5 minute rollback window, verify, unplug flow, link health card. Needs a lab run with two devices first. | Lab: link up, unplug, survive; forced failure restores wired config. |
 
-Order: OB0, OB1, OB2, OB3, OB4, OB5, OB6. OB4 can start after OB0. UI parts of each slice are listed in [ui.md](ui.md) section 12.
+Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB4 can start after OB0. UI parts of each slice are listed in [ui.md](ui.md) section 12.
 
 Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, batman-adv multi-hop, time-of-day SQM rates.
 
@@ -213,6 +219,6 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 
 1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, decided 2026-11-16.]
 2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
-3. v1 first contact for a router that clashes at 192.168.1.1 is a written guide, helper image later? [Yes.]
+3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), auto link-local path and first-boot image later? [Yes, proposed 2026-11-16.]
 4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16.]
 5. Mesh only on the 5 GHz radio, one hop recommended? [Yes.]
