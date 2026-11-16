@@ -177,7 +177,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [addingSwitch, setAddingSwitch] = useState(false);
   const { confirm, dialog } = useConfirm();
 
-  async function load() {
+  async function load(live = false) {
     if (!isAdmin) return;
     const seq = ++loadSeq.current;
     setLoading(true);
@@ -186,8 +186,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     try {
       const [t, c, u] = await Promise.all([
         apiJSON<NetworkTopology>(
-          "/api/network/topology",
-          "GET",
+          live ? "/api/network/topology/refresh" : "/api/network/topology",
+          live ? "POST" : "GET",
           undefined,
           "Could not read the network topology",
         ),
@@ -378,15 +378,17 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           tone="green"
           subtitle={
             topology
-              ? `Read live from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.`
-              : "Reads each device's ports and network configuration. Nothing is changed."
+              ? topology.source === "live"
+                ? `Read from every enrolled device ${timeAgo(topology.checked_at)}. Nothing was changed.`
+                : "Shown from what the devices last reported. Press Refresh to read them now. Nothing is changed."
+              : "Shows each device's ports and network configuration. Nothing is changed."
           }
           action={
             <Button
               variant="secondary"
               icon={<RefreshCw size={14} />}
               busy={loading}
-              onClick={() => void load()}
+              onClick={() => void load(true)}
             >
               Refresh
             </Button>
@@ -716,6 +718,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                   <span>{w}</span>
                 </Callout>
               ))}
+              {d.offline && d.read_at && <small>Last seen {timeAgo(d.read_at)}.</small>}
               <DataTable
                 columns={[
                   {

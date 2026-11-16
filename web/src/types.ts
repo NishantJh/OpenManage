@@ -1438,6 +1438,8 @@ export type NetworkDevice = {
   role: "router" | "access_point" | "";
   status: "ready" | "unsupported" | "unreadable";
   reason?: string;
+  read_at?: string;
+  offline?: boolean;
   release?: string;
   switch: "dsa" | "swconfig" | "bridge" | "unknown";
   bridge?: string;
@@ -1462,6 +1464,7 @@ export type NetworkLink = {
 };
 export type NetworkTopology = {
   checked_at: string;
+  source?: "store" | "live";
   devices: NetworkDevice[];
   links: NetworkLink[];
   warnings?: string[];

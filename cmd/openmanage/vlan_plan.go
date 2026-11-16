@@ -1241,6 +1241,7 @@ func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlan
 		return in
 	}
 	in.Obs = parseVLANObservation(obs.Output)
+	a.ingestPortObservation(ctx, ingestSourceRefresh, in.ID, in.Obs)
 	in.Cfg = cfg
 	in.Net = parseNetworkConfig(cfg)
 	in.Firewall = parseFirewallConfig(cfg)
