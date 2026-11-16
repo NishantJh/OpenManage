@@ -213,6 +213,8 @@ Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless
 
 Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB4 can start after OB0. UI parts of each slice are listed in [ui.md](ui.md) section 12.
 
+**Test device:** the Archer AX23 (192.168.1.3). Nishant factory-resets it before each test run, so every run starts from a fresh device (also exercises the 6.1 prepare helper). Writes only on his go-ahead; run sessions ask before any device or backup write. Router and mesh slices need the lab router or a second device.
+
 Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, batman-adv multi-hop, time-of-day SQM rates.
 
 ## 10. Questions (defaults in brackets)
