@@ -17,7 +17,9 @@ One button per job, a few plain questions, best settings pre-filled, every write
 | SQM tuner | later, own module | Feasible. Data from speed tests, latency probes and `tc -s qdisc`, all stored. |
 | Wi-Fi link (mesh) | "Link by Wi-Fi", separate | Feasible, riskiest part. 802.11s needs a full `wpad-mesh-*`, a shared 5 GHz channel and a lab run on two devices first. |
 
-**Decision: mesh is a separate button, not part of AP setup.** Why:
+**Wired first, always.** A wired "mesh" (cabled APs, one Wi-Fi network, uniform roaming) is what AP setup builds (sections 4 and 5): same network, 11r/k/v, spread channels, no extra link to create. The Wi-Fi link below is only for an AP that has no cable, never preferred over a cable, and the setup card says "use a cable if you can".
+
+**Decision: the wireless link (802.11s) is a separate button, not part of AP setup.** Why:
 
 1. Wired is best. The existing check C1d already calls mesh on a wired AP wasted airtime. AP setup assumes wired and never creates a mesh.
 2. A wireless link must be tested from the AP's final place (signal to a parent AP), so the AP must be enrolled and configured first, usually by cable at a desk.
