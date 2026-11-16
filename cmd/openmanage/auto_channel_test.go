@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 const acFixture = `@@wireless
@@ -86,46 +88,46 @@ func TestParseACScanRejectsBadNames(t *testing.T) {
 }
 
 func TestCoveredChannels(t *testing.T) {
-	if got := acCovered("5g", 44, 80); len(got) != 4 || got[0] != 36 {
+	if got := autochannel.Covered("5g", 44, 80); len(got) != 4 || got[0] != 36 {
 		t.Fatal(got)
 	}
-	if acCovered("5g", 165, 80) != nil {
+	if autochannel.Covered("5g", 165, 80) != nil {
 		t.Fatal("165 has no 80 MHz block")
 	}
-	if got := acCovered("6g", 37, 160); len(got) != 8 || got[0] != 33 {
+	if got := autochannel.Covered("6g", 37, 160); len(got) != 8 || got[0] != 33 {
 		t.Fatal(got)
 	}
-	if got := acCovered("5g", 100, 20); len(got) != 1 {
+	if got := autochannel.Covered("5g", 100, 20); len(got) != 1 {
 		t.Fatal(got)
 	}
 }
 
-func chans(list ...int) map[int]acChannel {
-	m := map[int]acChannel{}
+func chans(list ...int) map[int]autochannel.Channel {
+	m := map[int]autochannel.Channel{}
 	for _, c := range list {
-		m[c] = acChannel{DFS: c >= 52 && c <= 144}
+		m[c] = autochannel.Channel{DFS: c >= 52 && c <= 144}
 	}
 	return m
 }
 
-func busyRadio(id string, cur int) acRadio {
-	return acRadio{DeviceID: id, Radio: "radio1", Band: "5g", Channel: cur, WidthMHz: 20,
+func busyRadio(id string, cur int) autochannel.Radio {
+	return autochannel.Radio{DeviceID: id, Radio: "radio1", Band: "5g", Channel: cur, WidthMHz: 20,
 		Allowed:    chans(36, 40, 44, 48, 52, 100, 149, 153, 157, 161),
-		Neighbours: []acNeighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: cur, Signal: -45}}}
+		Neighbours: []autochannel.Neighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: cur, Signal: -45}}}
 }
 
 func TestPlanMovesAfterTwoCycles(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	r := busyRadio("d1", 36)
-	d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]
+	d := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0]
 	if d.Action != "waiting" || d.Proposed == 0 || d.Pending != d.Proposed || d.PendingN != 1 {
 		t.Fatalf("%+v", d)
 	}
 	if info := r.Allowed[d.Proposed]; info.DFS {
 		t.Fatal("DFS channel chosen without permission")
 	}
-	h := map[string]acHistory{r.key(): {PendingTarget: d.Proposed, PendingCount: 1}}
-	d2 := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]
+	h := map[string]autochannel.History{r.Key(): {PendingTarget: d.Proposed, PendingCount: 1}}
+	d2 := autochannel.Plan([]autochannel.Radio{r}, h, now, autochannel.Settings{})[0]
 	if d2.Action != "change" || d2.Target != d.Proposed {
 		t.Fatalf("%+v", d2)
 	}
@@ -134,17 +136,17 @@ func TestPlanMovesAfterTwoCycles(t *testing.T) {
 func TestPlanKeepsWhenNotCongestedOrSmallGain(t *testing.T) {
 	now := time.Now()
 	r := busyRadio("d1", 36)
-	r.Neighbours = []acNeighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -92}}
-	if d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]; d.Action != "keep" {
+	r.Neighbours = []autochannel.Neighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -92}}
+	if d := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0]; d.Action != "keep" {
 		t.Fatalf("faint neighbour: %+v", d)
 	}
 	// Everything equally busy: no candidate is 30 % better.
 	r2 := busyRadio("d2", 36)
 	r2.Neighbours = nil
 	for _, c := range []int{36, 40, 44, 48, 149, 153, 157, 161} {
-		r2.Neighbours = append(r2.Neighbours, acNeighbour{BSSID: "bb:bb:bb:bb:bb:" + string(rune('0'+c%10)) + "0", Channel: c, Signal: -50})
+		r2.Neighbours = append(r2.Neighbours, autochannel.Neighbour{BSSID: "bb:bb:bb:bb:bb:" + string(rune('0'+c%10)) + "0", Channel: c, Signal: -50})
 	}
-	if d := planAutoChannels([]acRadio{r2}, nil, now, acSettings{})[0]; d.Action != "keep" {
+	if d := autochannel.Plan([]autochannel.Radio{r2}, nil, now, autochannel.Settings{})[0]; d.Action != "keep" {
 		t.Fatalf("flat: %+v", d)
 	}
 }
@@ -152,23 +154,23 @@ func TestPlanKeepsWhenNotCongestedOrSmallGain(t *testing.T) {
 func TestPlanCooldownAndDefer(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	r := busyRadio("d1", 36)
-	prop := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0].Proposed
-	h := map[string]acHistory{r.key(): {PendingTarget: prop, PendingCount: 1, LastChange: now.Add(-time.Hour)}}
-	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "cooldown" {
+	prop := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0].Proposed
+	h := map[string]autochannel.History{r.Key(): {PendingTarget: prop, PendingCount: 1, LastChange: now.Add(-time.Hour)}}
+	if d := autochannel.Plan([]autochannel.Radio{r}, h, now, autochannel.Settings{})[0]; d.Action != "cooldown" {
 		t.Fatalf("%+v", d)
 	}
-	h[r.key()] = acHistory{PendingTarget: prop, PendingCount: 1, LastFailure: now.Add(-10 * time.Hour)}
-	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "cooldown" {
+	h[r.Key()] = autochannel.History{PendingTarget: prop, PendingCount: 1, LastFailure: now.Add(-10 * time.Hour)}
+	if d := autochannel.Plan([]autochannel.Radio{r}, h, now, autochannel.Settings{})[0]; d.Action != "cooldown" {
 		t.Fatalf("failure cooldown: %+v", d)
 	}
-	h[r.key()] = acHistory{PendingTarget: prop, PendingCount: 1}
+	h[r.Key()] = autochannel.History{PendingTarget: prop, PendingCount: 1}
 	r.Clients = 3
-	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "deferred" {
+	if d := autochannel.Plan([]autochannel.Radio{r}, h, now, autochannel.Settings{})[0]; d.Action != "deferred" {
 		t.Fatalf("moderate congestion with clients: %+v", d)
 	}
-	r.Neighbours = append(r.Neighbours, acNeighbour{BSSID: "cc:cc:cc:cc:cc:01", Channel: 36, Signal: -40})
-	r.Neighbours = append(r.Neighbours, acNeighbour{BSSID: "cc:cc:cc:cc:cc:02", Channel: 36, Signal: -40})
-	if d := planAutoChannels([]acRadio{r}, h, now, acSettings{})[0]; d.Action != "change" {
+	r.Neighbours = append(r.Neighbours, autochannel.Neighbour{BSSID: "cc:cc:cc:cc:cc:01", Channel: 36, Signal: -40})
+	r.Neighbours = append(r.Neighbours, autochannel.Neighbour{BSSID: "cc:cc:cc:cc:cc:02", Channel: 36, Signal: -40})
+	if d := autochannel.Plan([]autochannel.Radio{r}, h, now, autochannel.Settings{})[0]; d.Action != "change" {
 		t.Fatalf("urgent with clients: %+v", d)
 	}
 }
@@ -177,11 +179,11 @@ func TestPlanDFSAndWeather(t *testing.T) {
 	now := time.Now()
 	r := busyRadio("d1", 36)
 	r.Allowed = chans(36, 52, 124)
-	d := planAutoChannels([]acRadio{r}, nil, now, acSettings{})[0]
+	d := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0]
 	if d.Proposed != 0 {
 		t.Fatalf("only DFS/weather alternatives, got %+v", d)
 	}
-	d = planAutoChannels([]acRadio{r}, nil, now, acSettings{AllowDFS: true})[0]
+	d = autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{AllowDFS: true})[0]
 	if d.Proposed != 52 {
 		t.Fatalf("DFS allowed should pick 52, got %+v", d)
 	}
@@ -191,7 +193,7 @@ func TestPlanWidthMustFit(t *testing.T) {
 	r := busyRadio("d1", 36)
 	r.WidthMHz = 80
 	r.Allowed = chans(36, 40, 44, 48, 149, 153) // 149 block incomplete
-	d := planAutoChannels([]acRadio{r}, nil, time.Now(), acSettings{})[0]
+	d := autochannel.Plan([]autochannel.Radio{r}, nil, time.Now(), autochannel.Settings{})[0]
 	if d.Proposed != 0 {
 		t.Fatalf("no full 80 MHz block elsewhere: %+v", d)
 	}
@@ -199,26 +201,26 @@ func TestPlanWidthMustFit(t *testing.T) {
 
 func TestPlanFleetAvoidsEachOther(t *testing.T) {
 	now := time.Now()
-	mk := func(id string, other string) acRadio {
+	mk := func(id string, other string) autochannel.Radio {
 		r := busyRadio(id, 36)
-		r.Neighbours = []acNeighbour{
+		r.Neighbours = []autochannel.Neighbour{
 			{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -45},
 			{BSSID: "dd:dd:dd:dd:dd:" + id, Channel: 36, Signal: -50, Owner: other + "/radio1"},
 		}
 		return r
 	}
 	a, b := mk("1", "2"), mk("2", "1")
-	first := planAutoChannels([]acRadio{a, b}, nil, now, acSettings{})
+	first := autochannel.Plan([]autochannel.Radio{a, b}, nil, now, autochannel.Settings{})
 	if first[0].Proposed == 0 || first[1].Proposed == 0 {
 		t.Fatalf("both are congested: %+v %+v", first[0], first[1])
 	}
 	// Both have already confirmed once, so both are ready to move this cycle. The one decided
 	// first is really written; the other must then avoid it rather than join it.
-	h := map[string]acHistory{
-		a.key(): {PendingTarget: first[0].Proposed, PendingCount: 1},
-		b.key(): {PendingTarget: first[1].Proposed, PendingCount: 1},
+	h := map[string]autochannel.History{
+		a.Key(): {PendingTarget: first[0].Proposed, PendingCount: 1},
+		b.Key(): {PendingTarget: first[1].Proposed, PendingCount: 1},
 	}
-	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	got := autochannel.Plan([]autochannel.Radio{a, b}, h, now, autochannel.Settings{})
 	if got[0].Action == "change" && got[1].Action == "change" && got[0].Target == got[1].Target {
 		t.Fatalf("fleet radios that hear each other were both moved to channel %d", got[0].Target)
 	}
@@ -233,12 +235,12 @@ func TestPlanIgnoresWaitingRadioForCoordination(t *testing.T) {
 	now := time.Now()
 	a := busyRadio("1", 36)
 	b := busyRadio("2", 36)
-	b.Neighbours = append(b.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.key()})
+	b.Neighbours = append(b.Neighbours, autochannel.Neighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.Key()})
 	// a is only proposing this cycle (no history), so it stays on 36 and b must not plan around
 	// a move that is not being written.
-	first := planAutoChannels([]acRadio{a}, nil, now, acSettings{})[0]
-	h := map[string]acHistory{b.key(): {PendingTarget: first.Proposed, PendingCount: 1}}
-	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	first := autochannel.Plan([]autochannel.Radio{a}, nil, now, autochannel.Settings{})[0]
+	h := map[string]autochannel.History{b.Key(): {PendingTarget: first.Proposed, PendingCount: 1}}
+	got := autochannel.Plan([]autochannel.Radio{a, b}, h, now, autochannel.Settings{})
 	for _, d := range got {
 		if d.Radio.DeviceID == "1" && d.Action != "waiting" {
 			t.Fatalf("a should only be waiting: %+v", d)
@@ -265,10 +267,10 @@ func TestDFSNonOccupancyAndUnknownState(t *testing.T) {
 	}
 	r := busyRadio("d1", 36)
 	r.Allowed = d.Phy["phy1"]
-	if _, ok := acUsable(r, 52, acSettings{AllowDFS: true}); ok {
+	if _, ok := autochannel.Usable(r, 52, autochannel.Settings{AllowDFS: true}); ok {
 		t.Fatal("an unavailable DFS channel must never be a candidate")
 	}
-	if _, ok := acUsable(r, 56, acSettings{AllowDFS: true}); !ok {
+	if _, ok := autochannel.Usable(r, 56, autochannel.Settings{AllowDFS: true}); !ok {
 		t.Fatal("a usable DFS channel is allowed when DFS is on")
 	}
 	// No DFS state at all (old iw): fail closed.
@@ -370,13 +372,13 @@ BSS 52:aa:bb:cc:dd:07(on phy1-ap0)
 
 func TestQuietHours(t *testing.T) {
 	at := func(h, m int) time.Time { return time.Date(2026, 11, 5, h, m, 0, 0, time.UTC) }
-	if !inQuietHours(at(23, 30), "22:00", "06:00") || !inQuietHours(at(5, 59), "22:00", "06:00") || inQuietHours(at(6, 0), "22:00", "06:00") {
+	if !autochannel.InQuietHours(at(23, 30), "22:00", "06:00") || !autochannel.InQuietHours(at(5, 59), "22:00", "06:00") || autochannel.InQuietHours(at(6, 0), "22:00", "06:00") {
 		t.Fatal("window across midnight")
 	}
-	if !inQuietHours(at(10, 0), "09:00", "17:00") || inQuietHours(at(8, 0), "09:00", "17:00") {
+	if !autochannel.InQuietHours(at(10, 0), "09:00", "17:00") || autochannel.InQuietHours(at(8, 0), "09:00", "17:00") {
 		t.Fatal("same-day window")
 	}
-	if inQuietHours(at(10, 0), "bad", "17:00") || inQuietHours(at(10, 0), "09:00", "09:00") {
+	if autochannel.InQuietHours(at(10, 0), "bad", "17:00") || autochannel.InQuietHours(at(10, 0), "09:00", "09:00") {
 		t.Fatal("bad windows are off")
 	}
 }
@@ -422,16 +424,16 @@ func TestACPreflight(t *testing.T) {
 
 func TestPlanNeighbourWidthOverlaps(t *testing.T) {
 	r := busyRadio("d1", 36)
-	r.Neighbours = []acNeighbour{
+	r.Neighbours = []autochannel.Neighbour{
 		{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -45},
 		// An 80 MHz network with primary 36 also occupies 40, 44 and 48.
 		{BSSID: "aa:aa:aa:aa:aa:02", Channel: 36, Signal: -45, Width: 80},
 	}
-	d := planAutoChannels([]acRadio{r}, nil, time.Now(), acSettings{})[0]
+	d := autochannel.Plan([]autochannel.Radio{r}, nil, time.Now(), autochannel.Settings{})[0]
 	if d.Proposed == 40 || d.Proposed == 44 || d.Proposed == 48 {
 		t.Fatalf("moved into the neighbour's 80 MHz block: %+v", d)
 	}
-	if c := acCost(r, 40, []int{40}, nil); c < 9 {
+	if c := autochannel.Cost(r, 40, []int{40}, nil); c < 9 {
 		t.Fatalf("channel 40 should count the 80 MHz neighbour, cost %v", c)
 	}
 }
@@ -440,11 +442,11 @@ func TestPlanDoesNotCoordinateAgainstHeldBackRadio(t *testing.T) {
 	now := time.Now()
 	a := busyRadio("1", 36)
 	b := busyRadio("2", 36)
-	b.Neighbours = append(b.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.key()})
-	a.Neighbours = append(a.Neighbours, acNeighbour{BSSID: "dd:dd:dd:dd:dd:02", Channel: 36, Signal: -50, Owner: b.key()})
+	b.Neighbours = append(b.Neighbours, autochannel.Neighbour{BSSID: "dd:dd:dd:dd:dd:01", Channel: 36, Signal: -50, Owner: a.Key()})
+	a.Neighbours = append(a.Neighbours, autochannel.Neighbour{BSSID: "dd:dd:dd:dd:dd:02", Channel: 36, Signal: -50, Owner: b.Key()})
 	a.Clients = 2 // held back: moderate congestion with clients
-	h := map[string]acHistory{a.key(): {PendingTarget: 40, PendingCount: 1}}
-	got := planAutoChannels([]acRadio{a, b}, h, now, acSettings{})
+	h := map[string]autochannel.History{a.Key(): {PendingTarget: 40, PendingCount: 1}}
+	got := autochannel.Plan([]autochannel.Radio{a, b}, h, now, autochannel.Settings{})
 	for _, d := range got {
 		if d.Radio.DeviceID == "1" && d.Action == "change" {
 			t.Fatal("radio 1 should be deferred")
@@ -529,7 +531,7 @@ func TestRouterWithoutUsableWifiIsLeftOutQuietly(t *testing.T) {
 		t.Fatalf("disabled radios must not be listed at all: %+v", rs)
 	}
 	// And the planner given no radios decides nothing, without error.
-	if d := planAutoChannels(rs, nil, time.Now(), acSettings{}); len(d) != 0 {
+	if d := autochannel.Plan(rs, nil, time.Now(), autochannel.Settings{}); len(d) != 0 {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -555,7 +557,7 @@ func TestUnknownClientCountAndFailedScan(t *testing.T) {
 		"wireless.default_radio1": "wifi-iface", "wireless.default_radio1.device": "radio1", "wireless.default_radio1.mode": "ap",
 	}
 	rs := buildACRadios([]acDevice{{ID: "d1", Name: "A", Cfg: cfg, Scan: d}})
-	if len(rs) != 1 || rs[0].Skip == "" || rs[0].Skip == "Not scanned." || rs[0].Clients <= acScanMaxClients {
+	if len(rs) != 1 || rs[0].Skip == "" || rs[0].Skip == "Not scanned." || rs[0].Clients <= autochannel.ScanMaxClients {
 		t.Fatalf("unknown count must keep the radio unscanned and busy: %+v", rs)
 	}
 	// A failed scan prints @@scanfailed and no @@scan section: no neighbour data, so no planning

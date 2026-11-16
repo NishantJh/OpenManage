@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -73,7 +74,7 @@ func acPreflight(s acSettingsRow, now time.Time, ignoreQuiet bool) string {
 		return "Auto channel is off."
 	case s.AcknowledgedBy == nil || s.AcknowledgedAt == nil:
 		return "Auto channel has not been acknowledged."
-	case !ignoreQuiet && s.QuietEnabled && inQuietHours(now, s.QuietStart, s.QuietEnd):
+	case !ignoreQuiet && s.QuietEnabled && autochannel.InQuietHours(now, s.QuietStart, s.QuietEnd):
 		return "Quiet hours: no scans or channel changes now."
 	}
 	return ""
@@ -81,10 +82,10 @@ func acPreflight(s acSettingsRow, now time.Time, ignoreQuiet bool) string {
 
 // acValidate checks a settings update. Turning the feature on needs the drop warning ticked.
 func acValidate(in acSettingsInput, was bool) string {
-	if _, ok := parseClock(in.QuietStart); !ok {
+	if _, ok := autochannel.ParseClock(in.QuietStart); !ok {
 		return "quiet hours start must be HH:MM"
 	}
-	if _, ok := parseClock(in.QuietEnd); !ok {
+	if _, ok := autochannel.ParseClock(in.QuietEnd); !ok {
 		return "quiet hours end must be HH:MM"
 	}
 	if in.Enabled && !was && !in.AcknowledgedDrop {
@@ -108,16 +109,16 @@ func (a *app) loadACSettings(ctx context.Context) (acSettingsRow, error) {
 	return s, err
 }
 
-func (a *app) acHistory(ctx context.Context) (map[string]acHistory, error) {
+func (a *app) acHistory(ctx context.Context) (map[string]autochannel.History, error) {
 	rows, err := a.db.Query(ctx, `SELECT device_id::text, radio, pending_target, pending_count, last_changed_at, last_failed_at FROM wifi_channel_state`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]acHistory{}
+	out := map[string]autochannel.History{}
 	for rows.Next() {
 		var id, radio string
-		var h acHistory
+		var h autochannel.History
 		var changed, failed *time.Time
 		if err := rows.Scan(&id, &radio, &h.PendingTarget, &h.PendingCount, &changed, &failed); err != nil {
 			return nil, err
@@ -260,7 +261,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		return rep, errors.New("could not read channel history")
 	}
 	now := time.Now()
-	decisions := planAutoChannels(buildACRadios(devs), hist, now, acSettings{AllowDFS: set.AllowDFS})
+	decisions := autochannel.Plan(buildACRadios(devs), hist, now, autochannel.Settings{AllowDFS: set.AllowDFS})
 	for _, d := range decisions {
 		rep.Radios = append(rep.Radios, acRadioView{DeviceID: d.Radio.DeviceID, DeviceName: d.Radio.DeviceName, Radio: d.Radio.Radio,
 			Band: d.Radio.Band, Channel: d.Radio.Channel, Action: d.Action, Target: d.Target, CostNow: d.CostNow, CostBest: d.CostBest,
@@ -282,7 +283,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 	for _, d := range devs {
 		cfgs[d.ID] = d.Cfg
 	}
-	byDev := map[string][]acDecision{}
+	byDev := map[string][]autochannel.Decision{}
 	var order []string
 	for _, d := range decisions {
 		if d.Action == "change" {
@@ -320,7 +321,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 	return rep, nil
 }
 
-func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
+func (a *app) saveACState(ctx context.Context, decisions []autochannel.Decision) {
 	live := []string{}
 	for _, d := range decisions {
 		r := d.Radio
@@ -330,7 +331,7 @@ func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
 				WHERE device_id=$1 AND radio=$2`, r.DeviceID, r.Radio, truncate(r.Skip, 390))
 			continue
 		}
-		live = append(live, r.key())
+		live = append(live, r.Key())
 		reason := d.Reason
 		if len(reason) > 390 {
 			reason = reason[:390]
@@ -352,10 +353,10 @@ func (a *app) saveACState(ctx context.Context, decisions []acDecision) {
 // minutes: it re-applies the DFS permission as it is now and re-counts connected devices, so
 // a client that joined since the scan is not disconnected by a non-urgent move. Anything it
 // cannot confirm is held back until the next check.
-func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []acDecision, allowDFS bool) ([]acDecision, string) {
-	var keep []acDecision
+func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []autochannel.Decision, allowDFS bool) ([]autochannel.Decision, string) {
+	var keep []autochannel.Decision
 	for _, d := range ds {
-		if _, ok := acUsable(d.Radio, d.Target, acSettings{AllowDFS: allowDFS}); ok {
+		if _, ok := autochannel.Usable(d.Radio, d.Target, autochannel.Settings{AllowDFS: allowDFS}); ok {
 			keep = append(keep, d)
 		}
 	}
@@ -378,7 +379,7 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 		return nil, d0name(ds) + ": could not re-check connected devices; change skipped."
 	}
 	fresh := parseACScan(res.Output)
-	var out []acDecision
+	var out []autochannel.Decision
 	for _, d := range keep {
 		if len(fresh.RadioIfaces[d.Radio.Radio]) == 0 {
 			continue // cannot tell which interfaces belong to the radio: hold the change back
@@ -393,7 +394,7 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 				}
 			}
 		}
-		if clients > 0 && d.CostNow < acUrgentCost {
+		if clients > 0 && d.CostNow < autochannel.UrgentCost {
 			continue
 		}
 		out = append(out, d)
@@ -401,7 +402,7 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 	return out, ""
 }
 
-func d0name(ds []acDecision) string {
+func d0name(ds []autochannel.Decision) string {
 	if len(ds) == 0 {
 		return "An access point"
 	}
@@ -410,7 +411,7 @@ func d0name(ds []acDecision) string {
 
 // applyACDevice writes the channel of every chosen radio of one access point as one
 // ordinary settings batch (rollback-confirm, read-back, audit), and records the outcome.
-func (a *app) applyACDevice(ctx context.Context, userID, deviceID string, cfg uciConfig, ds []acDecision) bool {
+func (a *app) applyACDevice(ctx context.Context, userID, deviceID string, cfg uciConfig, ds []autochannel.Decision) bool {
 	key, err := encryptionKey()
 	if err != nil || cfg == nil {
 		return false
