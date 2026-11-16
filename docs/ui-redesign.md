@@ -2,7 +2,7 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map) · builds on [ui.md](ui.md)
 
-Status: design review, 2026-11-16. Nothing here is built. No slice starts without Nishant's go.
+Status: design review, 2026-11-16. Decisions answered by Nishant the same day (section 6). Nothing here is built. Build is on hold: no slice starts without his go.
 
 Goal: a fancy, polished, logical interface that welcomes a newbie and does not slow an expert. Icons, pictures and motion where they help. One product look on every page.
 
@@ -155,11 +155,11 @@ It is not two apps. Same pages, same URLs, same safety. Each page has three laye
 | Tabs | The everyday ones | All |
 | Explanations | "Why?" link on every suggestion | Same link; "Don't explain again" per kind |
 | Settings | Seven plain cards (settings-full 3.2), "More settings" link | Full list, search, All settings |
-| Keyboard | Ctrl/⌘ K only | Full shortcuts (below) |
+| Keyboard | All shortcuts, with the `?` sheet and key hints on buttons | Same shortcuts, no hints |
 | First visit | One coach mark per page, dismissed forever | None |
 | Motion | Full | Entrance stagger and count-up off |
 
-Shortcuts (Expert; shown with `?`): `Ctrl/⌘ K` palette · `g` then `h d w a m u s` go to Home, Devices, Wi-Fi, Addresses, Map, Updates, Settings · `/` search this page · `j` `k` move in a list · `Enter` open · `e` edit · `r` refresh · `[` collapse sidebar · `Esc` close. Single-key shortcuts are off in Simple so a stray key does nothing.
+Shortcuts (both modes; shown with `?`): `Ctrl/⌘ K` palette · `g` then `h d w a m u s` go to Home, Devices, Wi-Fi, Addresses, Map, Updates, Settings · `/` search this page · `j` `k` move in a list · `Enter` open · `e` edit · `r` refresh · `[` collapse sidebar · `Esc` close. Single-key shortcuts work for everyone (decision 3): they are an easy win for newbies too. They never fire while the user types in a field, and none of them changes a device by itself.
 
 Command palette (both modes). Sections: Go to (pages, tabs) · Devices · Clients · Settings (labels from the L1 catalog, jumps to the field) · Actions ("Back up Living room", "Run check", "Share guest Wi-Fi", "Switch to dark"). Actions that change a device open their normal preview; the palette never applies anything by itself.
 
@@ -287,13 +287,14 @@ Top to bottom:
 1. **Hero** (one gradient card). Left: greeting, one verdict sentence ("Your network is up. 2 things need you."), one fact line, primary "Fix the first one", secondary "Something's wrong?" (opens the existing troubleshooter in a drawer). Right: the network picture. *Motion:* dots on live links, numbers count up. *All good:* hero turns calm green-blue, verdict "Everything is working", button "See what was checked".
 2. **Needs you**, a `GuidedCard`: one item, plain cause, one primary button, device art. "Next:" line shows what follows; "See both" opens the list. Expert sees the list directly. Sources: the existing attention feed, claim checks, tidy-up cards, later connection ask cards and the SQM offer.
 3. **Four tiles:** Online, Wi-Fi clients, Data today (sparkline), Updates. Each opens its page.
-4. **Your devices:** art, name, model, one fact, status pill. Row opens the device.
-5. **Do something:** Add a device · Share guest Wi-Fi · Make Wi-Fi better · Back up a device.
-6. **Recent activity:** three plain sentences, link to all.
+4. **Network usage chart** stays on Home (decision 6): the existing 24-hour area chart, full width, with a link to Usage. The mockups do not show it.
+5. **Your devices:** art, name, model, one fact, status pill. Row opens the device.
+6. **Do something:** Add a device · Share guest Wi-Fi · Make Wi-Fi better · Back up a device.
+7. **Recent activity:** three plain sentences, link to all.
 
-Phone: hero, guided card, tiles two by two, then the rest. Bottom bar floats.
+Phone: hero, guided card, tiles two by two, chart, then the rest. Bottom bar floats.
 
-Removed from Home: the big usage chart (Usage page; the tile keeps a sparkline) and the always-open troubleshooter (now a hero button). Expert can add the chart back (UX14).
+Moved on Home: the always-open troubleshooter becomes a hero button that opens it in a drawer. Nothing is removed.
 
 ### 4.2 Device page, the main workspace (mockups `device-*`, `settings-*`)
 
@@ -330,8 +331,8 @@ Ids are `UX0` to `UX15` (U and S ids are taken). Each slice: one thread, one PR,
 | UX0 | Foundation | New tokens (3.2) in both themes; motion tokens and `motion.css` helpers (enter, stagger, press, shimmer); reduced-motion rule; `data-density`. No page layout change. | `web/src/theme.css`, `components/ui/ui.css`, new `components/ui/motion.css` | Every page still renders; no literals outside token blocks; with reduced motion on, no transform animation runs (test) |
 | UX1 | Kit parts | `DeviceArt`, `Illustration`, `Sparkline`, `SignalBars`, `GuidedCard`, `Drawer`, `Toast`, `FieldRow`, `BasketBar`, `BottomSheet`. Demo-only gallery page `/kit`. | `components/ui/*` (one file per part, under 200 lines) | Gallery shows every part in every state, both themes; Vitest for pure helpers; nothing used by pages yet |
 | UX2 | Shell | Sidebar groups and labels (1.3), full-height fix (A4), icon rail, glass top bar, `ModeSwitch` in the top bar (same `useUIPrefs`), phone bottom bar with More sheet. People and Addresses move in the nav; old paths keep working. | `nav.ts`, `components/Sidebar.tsx`, `dashboard/AppShell.tsx`, `components/AppSettings.tsx` | `scripts/ui-nav-test.mjs` and click audit pass; every old URL opens the same content; mode switch survives reload |
-| UX3 | Command palette and shortcuts | Replace `GlobalSearch` with `CommandPalette` (pages, tabs, devices, clients, actions); shortcut map and `?` sheet; single keys only in Expert. | `components/GlobalSearch.tsx` → `components/ui/CommandPalette.tsx`, new `shortcuts.ts` | Every page reachable by keyboard only; typing in a field never fires a shortcut (test); actions open their normal preview |
-| UX4 | Home | Hero with `NetworkPicture`, guided Needs you, tiles, devices list, actions, activity (4.1). Troubleshooter moves to a drawer. | `components/Home.tsx`, `components/attention/*`, new `components/NetworkPicture.tsx` | Zero, one and many attention items look right; all-good state; offline device shows a broken link; no fetch added (uses the shared network state) |
+| UX3 | Command palette and shortcuts | Replace `GlobalSearch` with `CommandPalette` (pages, tabs, devices, clients, actions); shortcut map and `?` sheet; single keys in both modes, with key hints in Simple. | `components/GlobalSearch.tsx` → `components/ui/CommandPalette.tsx`, new `shortcuts.ts` | Every page reachable by keyboard only; typing in a field never fires a shortcut (test); actions open their normal preview |
+| UX4 | Home | Hero with `NetworkPicture`, guided Needs you, tiles, usage chart (kept), devices list, actions, activity (4.1). Troubleshooter moves to a drawer. | `components/Home.tsx`, `components/attention/*`, new `components/NetworkPicture.tsx` | Zero, one and many attention items look right; all-good state; offline device shows a broken link; no fetch added (uses the shared network state) |
 | UX5 | Devices and Addresses | Cards or Table switch (in the URL), chips, set-up card; Addresses as its own page with one tab row. | `components/DeviceTable.tsx`, `components/Ipam*.tsx`, `nav.ts` | A5 gone; 100 devices paginate; phone cards |
 | UX6 | Device page | Header with art, tabs by mode, Overview rework (A6, A7, A18), `PortStrip`. | `components/DevicePage.tsx`, `components/ports/*`, `DeviceWiringCard.tsx`, `DeviceRoleCard.tsx` | No fact shown twice; wiring edit reachable from Ports; phone header shows one primary button |
 | UX7 | Wi-Fi | Network cards, one Suggestions `GuidedCard` (display merge of roaming check, learned settings, advisor, best-practice; no backend change), access-point and channel cards. Roaming tab becomes Expert evidence. | `components/WifiPage.tsx`, `WifiNetworks.tsx`, `WifiAdvisor.tsx`, `WifiRoaming.tsx`, `LearnedRoaming.tsx`, `BestPractice.tsx` | Each piece of advice appears once on the page; every old action still reachable; D4 holds (one way to change Wi-Fi in Simple) |
@@ -355,14 +356,14 @@ Fit with other work:
 
 ## 6. Decisions
 
-Defaults apply unless Nishant says otherwise.
+Answered by Nishant, 2026-11-16.
 
-| # | Question | Default |
+| # | Question | Answer |
 |---|---|---|
 | 1 | Rename sidebar labels "Firmware updates" → "Updates" and "Network" → "Connections"? URLs stay. | Yes |
 | 2 | Simple/Expert switch in the top bar, replacing the Settings toggle? | Yes |
-| 3 | Single-key shortcuts only in Expert? | Yes |
+| 3 | Single-key shortcuts only in Expert? | No. Single-key shortcuts are for newbies too: on in both modes |
 | 4 | Device pictures: drawn by type (router, access point, switch), no per-model photos? | Yes |
 | 5 | Guest Wi-Fi stays its own sidebar item (not a Wi-Fi tab)? | Yes |
-| 6 | Home drops the big usage chart for the network picture (chart stays on Usage)? | Yes |
-| 7 | Build order as in section 5, starting UX0-UX3? | Waits for his go |
+| 6 | Home drops the big usage chart for the network picture? | No. Home keeps the usage chart, next to the network picture |
+| 7 | Start building (UX0-UX3)? | Not yet. Plan and docs only |
