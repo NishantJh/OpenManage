@@ -3,7 +3,7 @@ import { GitCompareArrows } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
-import type { DeviceChange, Role } from "../types";
+import type { ConfigCheckProblem, DeviceChange, Role } from "../types";
 import { Button, Callout, Card, EmptyState, ListRow, StatusPill, timeAgo } from "./ui";
 
 // What changed on the devices, newest first, in plain words (docs/device-data.md S8). A change
@@ -20,6 +20,7 @@ export default function ChangesCard({
 }) {
   const { version } = useNetworkState();
   const [changes, setChanges] = useState<DeviceChange[] | null>(null);
+  const [problems, setProblems] = useState<ConfigCheckProblem[]>([]);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
 
@@ -28,7 +29,12 @@ export default function ChangesCard({
       const q = "?limit=" + limit + (deviceId ? "&device_id=" + encodeURIComponent(deviceId) : "");
       const r = await apiFetch("/api/device-changes" + q);
       if (!r.ok) throw Error();
-      setChanges(((await r.json()) as { changes: DeviceChange[] }).changes);
+      const body = (await r.json()) as {
+        changes: DeviceChange[];
+        check_problems?: ConfigCheckProblem[];
+      };
+      setChanges(body.changes);
+      setProblems(body.check_problems ?? []);
       setError("");
     } catch {
       setError("Could not load the list of changes.");
@@ -85,6 +91,15 @@ export default function ChangesCard({
           </div>
         </Callout>
       )}
+      {problems.map((p) => (
+        <Callout
+          key={p.device_id}
+          tone="warn"
+          title={"OpenManage cannot check " + p.device_name + " for outside changes"}
+        >
+          {p.detail} First failed {timeAgo(p.at)}.
+        </Callout>
+      ))}
       {changes && rows.length === 0 && (
         <EmptyState
           title="No changes seen yet."

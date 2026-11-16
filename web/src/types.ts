@@ -1761,6 +1761,15 @@ export type DeviceChange = {
   at: string;
 };
 
+// A device whose check for outside changes did not work on its last status check.
+export type ConfigCheckProblem = {
+  device_id: string;
+  device_name: string;
+  reason: string;
+  detail: string;
+  at: string;
+};
+
 export type ClaimQuestion = {
   device_id: string;
   device_name: string;

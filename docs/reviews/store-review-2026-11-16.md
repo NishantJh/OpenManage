@@ -23,6 +23,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R1. Outside-change check uses `stat`, which stock OpenWrt does not have
 
+- **Fixed** (PR "Outside-change check without stat"): the stamp is now `sha256sum` per file (`md5sum` fallback), shell builtins only. A check that cannot run is stored (`device / config check`) and shown as an attention card and on "What changed". Tests run the real command text in `sh` and BusyBox ash and parse real BusyBox output. Still open: the lab run on a real OpenWrt rootfs and a check on a real device.
+
 - Where: `cmd/openmanage/devicestate_outside.go:14-19` (`stat -c '%n %Y %s' /etc/config/*`), `:44-46` (a failed command returns silently).
 - Problem: OpenWrt's default BusyBox is built without the `stat` applet (`BUSYBOX_DEFAULT_STAT` is `n` in `package/utils/busybox/Config-defaults.in`, checked on OpenWrt main today). On a device without the `coreutils-stat` package the command fails, `readConfigCheck` returns an empty check, and nothing is logged or shown. S3 then never notices an outside change. With scheduled snapshots off by default, the store only learns config from user actions. The tests use a fake session, so CI cannot catch this.
 - Check first: `ssh root@<device> "stat -c '%n %Y %s' /etc/config/*"`. If it prints "not found", this is confirmed.

@@ -1,0 +1,7 @@
+nohash /etc/config/dhcp
+nohash /etc/config/dropbear
+nohash /etc/config/firewall
+nohash /etc/config/network
+nohash /etc/config/system
+nohash /etc/config/ubootenv
+nohash /etc/config/wireless
