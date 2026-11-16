@@ -4,7 +4,7 @@ Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map) · builds on [
 
 Plan only, 2026-11-16. Nothing here is built. Code facts checked against main `b993be7`; nothing was run on a device or in the lab.
 
-Contents: [1. Goal](#1-goal) · [2. Where we are](#2-where-we-are) · [3. Coverage](#3-coverage) · [4. UX](#4-ux) · [5. Safety model](#5-safety-model) · [6. Data model](#6-data-model) · [7. Slices](#7-slices) · [8. Decisions needed](#8-decisions-needed)
+Contents: [1. Goal](#1-goal) · [2. Where we are](#2-where-we-are) · [3. Coverage](#3-coverage) · [4. UX](#4-ux) · [5. Safety model](#5-safety-model) · [6. Data model](#6-data-model) · [7. Slices](#7-slices) · [8. Decisions](#8-decisions-his-answers-2026-11-16)
 
 ## 1. Goal
 
@@ -178,7 +178,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 | Device password | Typed op, value on stdin, never stored. Generated or typed, shown once, "I saved it" tick. | OpenManage logs in by key, so it cannot lock itself out. |
 | SSH keys | Add, remove. | OpenManage's own key cannot be removed. Verified by a fresh login. |
 | Service on at boot / start / stop / restart | Typed op per service name from the device's own list. | Refusal list in 5.2. Stop of a needed service asks the reconnect tick. |
-| Scheduled tasks, startup script, custom firewall include | See decision 1. Whole-file replace through a typed op: old file kept in the encrypted backup, preview shows a text diff, typed device name, audit holds a digest (not the text). | Size limit; admin; Expert only. |
+| Scheduled tasks, startup script, custom firewall include | Decided: build (decision 1). Whole-file replace through a typed op: old file kept in the encrypted backup, preview shows a text diff, typed device name, audit holds a digest (not the text). | Size limit; admin; Expert only. |
 | Diagnostics | Typed ops with one validated argument (hostname or IP; no spaces or shell characters), fixed timeouts, output capped. | Operator role may run; no device write. |
 | Logs, processes, connections | Read-only typed ops, output capped and secret-scrubbed. | – |
 
@@ -186,7 +186,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 
 - Editor batches rise from 12 options / 4 sections to 64 / 16 (one firewall page can be saved at once). Fleet runs keep their own limits.
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
-- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused or use the longer window from decision 4.
+- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused (decision 4).
 
 ## 6. Data model
 
@@ -291,7 +291,7 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 | L17 | Firewall: defaults, zones, forwardings | Lab: analyzer cases; zone edit on a non-management zone applied. |
 | L18 | Firewall: port forwards, traffic rules, NAT rules, IP sets; Simple "Open a port" card | Lab: forward a port to a lab client and reach it from the WAN side; reorder rules. |
 | L19 | Services (on at boot, start, stop, restart), Storage, Lights | Lab: stop and start a harmless service; refusal list enforced. |
-| L20 | Scheduled tasks, startup script, firewall include (per decision 1) | Lab: add a cron line, see it run, undo restores the file. |
+| L20 | Scheduled tasks, startup script, firewall include (decision 1) | Lab: add a cron line, see it run, undo restores the file. |
 | L21 | Installed-service pages. First SQM (used by one-button setup OB4), then DDNS, UPnP, WireGuard; "Install" card when missing | Per package: lab apply; SQM page and OB4 write the same options. |
 | L22 | Status tab: logs, routes, connections, firewall counters, processes | Output capped and scrubbed (test with a planted secret); works for Operator role. |
 | L23 | Tools tab: ping, traceroute, name lookup with a typed target | Argument tests (shell characters refused); lab run. |
@@ -305,9 +305,9 @@ Order notes:
 - D4 (fewer ways to change Wi-Fi) is honoured by L8 and L14: radios are in Advanced only.
 - The fleet fixes from the review (P2-1 to P2-6) are not in this plan; they belong to fleet settings.
 
-## 8. Decisions needed
+## 8. Decisions (his answers, 2026-11-16)
 
-Defaults in brackets; a builder need not wait.
+All nine defaults accepted. The answer is in brackets.
 
 1. **Scheduled tasks, startup script, firewall include.** They are root shell text, so editing them bends "the browser never sends shell commands". Without them LuCI is not fully redundant. [Build them, Expert only, typed device name, diff preview, backup first (L20).]
 2. **Expert writes to any package** (L9), including ones OpenManage does not understand. [Yes, always treated as management class.]
