@@ -1,5 +1,6 @@
 import { ArrowUpRight, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 import { navigate } from "../../nav";
+import { resolvePath } from "../../attentionTarget";
 import type { TriageRun } from "../../types";
 import { Button, Callout, Stepper } from "../ui";
 
@@ -35,7 +36,7 @@ export default function RunbookResult({ run }: { run: TriageRun }) {
               <Button
                 variant={failed ? "primary" : "secondary"}
                 icon={<ArrowUpRight size={14} />}
-                onClick={() => navigate(verdict.action!.path)}
+                onClick={() => navigate(resolvePath(verdict.action!.path))}
               >
                 {verdict.action.label || "Next step"}
               </Button>

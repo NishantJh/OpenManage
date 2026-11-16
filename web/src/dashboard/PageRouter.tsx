@@ -1,3 +1,4 @@
+import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
 import { Plus, RefreshCw, AlertTriangle, Info } from "lucide-react";
 import SupportLinks from "../components/SupportLinks";
@@ -157,6 +158,7 @@ export default function PageRouter({
 }) {
   const page = usePage();
   const deviceRoute = useDeviceRoute();
+  useFocusTarget();
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (

@@ -1,3 +1,5 @@
+import { ipamConflictFocus, ipamPoolFocus } from "../attentionTarget";
+import { focusAttr } from "../focus";
 import {
   Button,
   Callout,
@@ -210,6 +212,7 @@ export default function Ipam({ role }: { role: Role }) {
   const conflictRow = (c: IpamConflict, i: number) => (
     <Callout
       className="ipam-conflict"
+      focusId={ipamConflictFocus(c)}
       tone={c.severity === "problem" ? "error" : c.severity === "warning" ? "warn" : "info"}
       key={c.kind + (c.ip ?? "") + i}
     >
@@ -389,7 +392,11 @@ export default function Ipam({ role }: { role: Role }) {
                 </div>
               );
               return (
-                <div className="table-card ipam-subnet" key={s.device_id + s.interface + s.cidr}>
+                <div
+                  className="table-card ipam-subnet"
+                  key={s.device_id + s.interface + s.cidr}
+                  {...focusAttr(ipamPoolFocus(s.device_id, s.cidr))}
+                >
                   <div className="ipam-subnet-cidr">{s.cidr}</div>
                   <div className="muted ipam-subnet-sub">
                     {s.device_name} · {s.interface}

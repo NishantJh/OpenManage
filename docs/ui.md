@@ -441,3 +441,4 @@ The process for any future UI slice. Do not start a slice without Nishant assign
 - Demo mode renders every page and tab (U0 merged 2026-11-09). The crash came from the desired package set (`/api/devices/{id}/package-set`), not package sources.
 - Nav source: `web/src/nav.ts` (sections) and `components/Sidebar.tsx`. Device tabs: `components/DevicePage.tsx`. Wi-Fi tabs: `components/WifiPage.tsx`.
 - Package details already uses an expandable section with a hint (#273); the kit Disclosure (U3) should reuse that behaviour.
+- Deep links (2026-11-16): a link names page, tab and item as `/page?tab=<tab>&focus=<id>`. Mark the target with `data-focus` (`focusAttr`, or `focusId` on `Card`/`Callout`); `web/src/focus.ts` scrolls to it and flashes it once. `attentionPath()` in `web/src/attentionTarget.ts` maps each attention key to its exact spot and rewrites old server paths. New attention sources must add a case there.

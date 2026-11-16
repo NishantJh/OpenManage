@@ -1,3 +1,4 @@
+import { attentionPath } from "../../attentionTarget";
 import { useState } from "react";
 import { Bell, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { apiJSON } from "../../api";
@@ -99,7 +100,7 @@ export default function AttentionCard({
         return;
       }
     }
-    navigate(item.action.path);
+    navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
   }
 
   async function handleDismiss(item: AttentionItem) {
