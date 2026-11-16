@@ -14,6 +14,7 @@ Contents:
 - [AX23 live run, 2026-11-10](#ax23-live-run-2026-11-10)
 - [Full code review, 2026-11-15](reviews/code-review-2026-11-15.md) (separate file: fix slices for cleanup work)
 - [Device-data store review, 2026-11-16](reviews/store-review-2026-11-16.md) (separate file: findings R1-R30 on slices S0-S13, fix order)
+- [Goal review, 2026-11-16](reviews/goal-review-2026-11-16.md) (separate file: gaps against "replace LuCI" and "newbies and experts", one roadmap order, decisions)
 
 
 ## OpenManage safety audit
