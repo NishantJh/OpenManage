@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 // Combined advisor apply plan (plan.md Section 12, R5). The roaming profile already covers
@@ -310,8 +312,8 @@ func advisorFleetRadios(cfgByID map[string]uciConfig) []advisorFleetRadio {
 			if err != nil || ch <= 0 {
 				continue
 			}
-			width := acWidth(cfg["wireless."+radio+".htmode"])
-			cov := acCovered(band, ch, width)
+			width := autochannel.Width(cfg["wireless."+radio+".htmode"])
+			cov := autochannel.Covered(band, ch, width)
 			if cov == nil {
 				cov = []int{ch}
 			}
@@ -335,8 +337,8 @@ func advisorChannelTarget(r advisorRadio, cfgByID map[string]uciConfig, fleet []
 		return "", "", 0, "Another clash on this radio is already planned."
 	}
 	band := radioBand(cfg, "wireless."+radio)
-	width := acWidth(cfg["wireless."+radio+".htmode"])
-	pr := acRadio{DeviceID: r.DeviceID, Radio: radio, Band: band, Channel: r.Channel, WidthMHz: width,
+	width := autochannel.Width(cfg["wireless."+radio+".htmode"])
+	pr := autochannel.Radio{DeviceID: r.DeviceID, Radio: radio, Band: band, Channel: r.Channel, WidthMHz: width,
 		Allowed: advisorAllowedChannels(cfg, radio, band)}
 	cands := make([]int, 0, len(pr.Allowed))
 	for c := range pr.Allowed {
@@ -347,7 +349,7 @@ func advisorChannelTarget(r advisorRadio, cfgByID map[string]uciConfig, fleet []
 		if c == r.Channel {
 			continue
 		}
-		cov, ok := acUsable(pr, c, acSettings{AllowDFS: false})
+		cov, ok := autochannel.Usable(pr, c, autochannel.Settings{AllowDFS: false})
 		if !ok {
 			continue
 		}
@@ -400,11 +402,11 @@ func channelsIntersect(a, b []int) bool {
 
 // advisorAllowedChannels is the regulatory list the radio advertises, else a conservative
 // per-band default. DFS channels are marked so the planner can avoid them.
-func advisorAllowedChannels(cfg uciConfig, radio, band string) map[int]acChannel {
-	add := func(m map[int]acChannel, ch int) {
-		m[ch] = acChannel{DFS: advisorDFSChannel(band, ch), Unavailable: acWeather(ch)}
+func advisorAllowedChannels(cfg uciConfig, radio, band string) map[int]autochannel.Channel {
+	add := func(m map[int]autochannel.Channel, ch int) {
+		m[ch] = autochannel.Channel{DFS: advisorDFSChannel(band, ch), Unavailable: autochannel.Weather(ch)}
 	}
-	out := map[int]acChannel{}
+	out := map[int]autochannel.Channel{}
 	for _, field := range strings.Fields(cfg["wireless."+radio+".channels"]) {
 		if n, err := strconv.Atoi(field); err == nil && n > 0 {
 			add(out, n)
