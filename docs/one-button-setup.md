@@ -138,7 +138,7 @@ After apply: WAN up read-back, check that the app host still reaches the interne
 
 ### 7.2 Speed test (from the app, not the router)
 
-The OpenManage server measures through the router: multi-stream download and upload to a public speed host (default Cloudflare speed endpoints, user may change), plus latency while loaded. Why not on the router: no package, no CPU spent on the device being tuned, works on any model. Limits: the app host must be wired and behind this router; say so, and refuse if the host is on Wi-Fi or the path does not leave through this WAN. It sends the public address to the speed host; the card says so and asks once. Three runs, take a high-but-stable value; each result is ingested (Probes and tests, `speedtest`: down, up, loaded and idle latency, time).
+The OpenManage server measures through the router: multi-stream download and upload to a public speed host (a list of 4 hosts tried in order, first one that answers wins: Cloudflare, plus three others chosen at build time such as Hetzner, OVH and Tele2 test files; user may edit the list), plus latency while loaded. Why not on the router: no package, no CPU spent on the device being tuned, works on any model. Limits: the app host must be wired and behind this router; say so, and refuse if the host is on Wi-Fi or the path does not leave through this WAN. It sends the public address to the speed host; the card says so and asks once. Three runs, take a high-but-stable value; each result is ingested (Probes and tests, `speedtest`: down, up, loaded and idle latency, time).
 
 ### 7.3 Settings (generic, one table in code)
 
@@ -211,8 +211,8 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 
 ## 10. Questions (defaults in brackets)
 
-1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, for compatibility.]
-2. Speed test to a public host (Cloudflare) from the app host, asked once? [Yes.]
+1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, decided 2026-11-16.]
+2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
 3. v1 first contact for a router that clashes at 192.168.1.1 is a written guide, helper image later? [Yes.]
-4. SQM tuner default mode Ask, Auto opt-in? [Yes.]
+4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16.]
 5. Mesh only on the 5 GHz radio, one hop recommended? [Yes.]
