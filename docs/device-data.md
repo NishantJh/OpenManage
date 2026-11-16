@@ -176,6 +176,8 @@ S9 as built: `userfacts.go` `setUserFact(ctx, tx, kind, key, userID, removed)` u
 
 S10 as built: `claim_checks.go`. `checkClaims` compares claims the user made (role, dhcp_host, wifi_absent, wiring) with stored `device_records` (interfaces, dhcp sections, radios, mesh uplink probe); no device contact. `GET /api/claim-checks` returns the one next question; `POST /api/claim-checks/answer` keeps the claim (`claim_answers` holds the evidence signature, asked again only if it changes) or applies what the devices show, through `setUserFact` and an audit event. `ClaimCheckCard` on Home, Admin only. Left: a claim check for wiring needs more evidence (FDB) from S12.
 
+S11 as built: `tidy_up.go`. `GET /api/tidy-up` returns the one next card; `POST /api/tidy-up/answer` (keep or remove) rechecks it server side, audits, and goes through `setUserFact`. Kinds: roaming exclusion for an SSID no stored device config names (asked only when some Wi-Fi config is stored), client label unseen 90 days, Map placement for a deleted device. "Keep it" is stored in `tidy_keeps` (migration 086) and never asked again. Ledger rows (`user_facts`) for deleted devices are pruned silently; they hold no choice. `TidyUpCard` on Home, Admin only. Left: IP notes and port labels (no safe "gone" signal for a planned address; port labels already cascade with the device), Home Assistant anchors.
+
 S8 as built: `GET /api/device-changes?device_id=&limit=` (config changes only, plain summaries, no values) and `POST /api/devices/{id}/changes/keep` (Admin; marks every unreviewed outside change seen, moves `state_version`, writes nothing to the device). `ChangesCard` on the device page overview and Activity; "Keep it" also on the attention card and beside the first New change of each device.
 
 Order reason: S0 ships his bug fix alone; S1-S3 make the store correct; S4-S5 make features use it; S6-S8 are UI.
@@ -224,7 +226,7 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 |---|---|---|
 | S9 user layer (DONE) | `setUserFact` writer; every user-entered table in 8.1 writes through it; merged value + source in network-state. | Grep: no direct `INSERT/UPDATE` on the 8.1 tables outside their writer; each page shows the source line. |
 | S10 claim checks (DONE) | Rule 2 checks after ingest for role, dhcp_host, wifi_absent, wiring; ask cards. | Fixture tests per claim; one card at a time; answer audited. |
-| S11 tidy-up | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
+| S11 tidy-up (DONE) | Rule 4 cards for exclusions, notes, labels, placements pointing at gone things. | No user row deleted without a click; tests. |
 | S12 topology + VLAN plan from store | Section 8.3. | Topology page opens with no SSH; offline device still drawn; Refresh reads live and stores. |
 
 ## 9. Every fact in a bucket

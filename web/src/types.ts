@@ -1768,3 +1768,11 @@ export type ClaimQuestion = {
   use_label: string;
   signature: string;
 };
+
+export type TidyItem = {
+  kind: string;
+  key: string;
+  title: string;
+  detail: string;
+  remove_label: string;
+};
