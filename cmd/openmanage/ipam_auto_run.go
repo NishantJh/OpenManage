@@ -351,6 +351,7 @@ func (a *app) actOnAutoCandidate(ctx context.Context, key []byte, rule autoRule,
 	}
 	tables := parseSideTables(leaseSection(poll.Output))
 	fresh := buildObservation(tables, true, now)
+	a.ingestObservationsAs(ctx, ingestSourcePoll, deviceID, fresh)
 	for _, l := range fresh.Leases {
 		if l.MAC == c.MAC {
 			a.autoRetryLater(ctx, claimed) // it now holds a lease: not a fixed address any more

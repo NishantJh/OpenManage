@@ -231,6 +231,7 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 			d.Scan.Scan[k] = v
 		}
 	}
+	a.ingestChannelScan(ctx, ingestSourcePoll, d.ID, d.Scan)
 }
 
 // runAutoChannelCycle reads, plans and (unless dry) applies one round. userID is the

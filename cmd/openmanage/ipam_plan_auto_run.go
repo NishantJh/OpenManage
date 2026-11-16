@@ -127,6 +127,7 @@ func (a *app) actOnPlanAutoCandidate(ctx context.Context, key []byte, rule planA
 		return
 	}
 	fresh := buildObservation(parseSideTables(leaseSection(poll.Output)), true, now)
+	a.ingestObservationsAs(ctx, ingestSourcePoll, c.DeviceID, fresh)
 	still := false
 	for _, l := range fresh.Leases {
 		still = still || (l.MAC == c.MAC && l.IP == c.IP)
