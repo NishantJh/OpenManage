@@ -1,8 +1,8 @@
 # One-button setup: first AP, next APs, fresh router, SQM, Wi-Fi link
 
-Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices).
+Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices). Reviewed 2026-11-16 against the store, [settings-full](settings-full.md) and the UI v3 plan (`ui-redesign.md`, PR #617): findings in [section 11](#11-design-review-2026-11-16), already folded into the text.
 
-Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-defaults-in-brackets)
+Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-defaults-in-brackets) · [11. Review](#11-design-review-2026-11-16)
 
 ## 1. Goal and verdict
 
@@ -39,15 +39,23 @@ AP setup still helps: it detects "no cable link" and ends with a card "This acce
 - Reads and answers go through the device-data store ([device-data](device-data.md)): config, facts and observations are read from it; anything learned (speed test, tc stats, scan, mesh signal) is ingested into a bucket (Probes and tests, Traffic, Radio environment); user answers go through `setUserFact`. Reading live is only for "Check again", and it ingests.
 - Firmware is never touched. Packages are installed only after a visible "needs package X" line and a click, via the existing package install path.
 - Nothing runs on its own except the opt-in tuner (7.4), which defaults to Ask.
+- Same safety as the settings editor ([settings-full](settings-full.md) section 5): hold-off and double verify, service health before confirm, the computed management check. So no setup slice writes to a device before L0a-L0e are merged (settings-full decision 6).
+- One owner per fact (settings-full decision 5). Setup is a guided way to fill the owner, never a second copy: Wi-Fi name and password belong to Wi-Fi > Networks, SQM options to the SQM settings page (L21), addresses to Addresses.
+- Every device command uses only what stock OpenWrt has (shell builtins and default BusyBox applets), or names the package it needs. Each new command gets a word-list test like the config stamp's (`TestConfigStampCommandUsesOnlyStockTools`); `stat` taught us this (store review R1).
+- Screens: every flow runs in the guided flow shell (`FlowShell`, UI slice UX8), offers on Home use the guided card. Simple shows one sentence per plan group; Expert opens "More choices" and the item list with tickboxes. Same plan, same safety.
+- A setup run is a stored record (role, answers without secrets, plan items, step results), so a closed tab or a restart resumes at the same step and the run is in the audit trail.
 
 ## 3. Engine: reuse, do not rebuild
 
 | Need | Reuse |
 |---|---|
 | Fresh-device enroll (password once, key installed) | add-AP wizard (`enrollment.go`) |
-| Plan list the user can untick, apply order, pinned backup, sealed passphrase copy | Slice T (`device_template.go`, [settings](settings.md) "Slice T") |
+| Plan list the user can untick, apply order, pinned backup, sealed passphrase copy | Slice T (`device_template.go`, [settings](settings.md) "Slice T"). Limits today: it sends one ordinary batch (12 options, 4 sections: `config_change_batch.go:20-21`) and skips every management-class field (`device_template.go:132`). A first-AP plan is larger, so setup needs the L3 limits (64/16) or must split into ordered batches. |
 | Typed writes with disruption ack and 60 s rollback | settings editor batch engine (`config_change_batch.go`, `staged_apply.go`) |
-| Roaming options (11r, 11k, 11v, mobility domain), consistency | roaming profile ([wifi](wifi.md)) |
+| Roaming options (11r, 11k, 11v, mobility domain), consistency | roaming profile ([wifi](wifi.md)); honours "never add roaming" networks (IoT) |
+| One Wi-Fi network on every AP | shared Wi-Fi (fleet profiles F2-F4, `shared_wifi.go`): the owner of Wi-Fi name and password |
+| Secrets other than Wi-Fi keys (PPPoE login, mesh key) | the general sealed path (settings-full L5). Today's sealed path is Wi-Fi only (`wifi_secret.go`). |
+| Device password | settings-full L11 operation: shown once, never stored |
 | Channels | auto channel and radio plan ([wifi](wifi.md), W10 radio plan) |
 | Management address | IPAM address plan, role `ap` or `router` ([addresses](addresses.md)) |
 | Checks after apply | best-practice checks (read-only) |
@@ -62,7 +70,7 @@ Starts at the end of the add-AP wizard, or "Set up" on an enrolled AP that has n
 
 ### 4.1 Questions (max five, one card at a time)
 
-1. Country (required by law for radio power and channels; pre-filled from the timezone guess).
+1. Country (required by law for radio power and channels; pre-filled from the timezone guess, and the user must confirm it: a guess is never applied silently).
 2. Wi-Fi name (SSID). Skipped in adopt mode.
 3. Wi-Fi password: generated and shown once, or typed. Skipped in adopt mode.
 4. Name of the AP (e.g. "Living room"); pre-filled "AP 1". Becomes hostname and room label.
@@ -74,10 +82,13 @@ Starts at the end of the add-AP wizard, or "Set up" on an enrolled AP that has n
 |---|---|---|
 | Security | WPA2-PSK (`psk2+ccmp`), management frame protection optional (`ieee80211w=1`) | Works on old and new devices. WPA3-only and required PMF break some clients (Echo EM3 case). WPA3 mixed under "More". |
 | 2.4 GHz | channel 1, 6 or 11, 20 MHz | 40 MHz on 2.4 hurts neighbours and speed in busy areas. |
-| 5 GHz | non-DFS channel (36-48 or 149-161), 80 MHz | DFS is opt-in because radar hops drop clients (matches the editor, which refuses DFS). |
+| 5 GHz | non-DFS channel (36-48 or 149-161), 80 MHz. Where the country allows only one non-DFS 80 MHz block (36-48, most of Europe) and another AP is in range: 40 MHz, so two APs do not share one channel. | DFS is opt-in because radar hops drop clients (matches the editor, which refuses DFS until settings-full L0d gives timings). |
+| 6 GHz radio (if any) | left off in v1, one line says so | 6 GHz needs WPA3 only, which breaks the WPA2 default. Later: its own network. |
 | Power | default; `disassoc_low_ack` on | Lowering power is a later multi-AP tweak. |
 | Roaming | 11k and 11v on (if the installed `wpad` supports them); **11r off on a single AP** | 11r does nothing with one AP and breaks some old clients. Turned on across APs in 5. |
-| DHCP and DNS | role AP: DHCP off, DNS to the router | Same as Slice T. |
+| DHCP and DNS | role AP: DHCP off, DNS to the router, **and IPv6 address handout off** (`ra`, `dhcpv6`, `ndp` on `lan`) | Same as Slice T, which today sets only `ignore` (IPv4). An AP that still announces IPv6 breaks clients as badly as a second DHCP server. |
+| Gateway | `lan` gets the router as gateway and DNS | Without it the AP has no time sync and cannot install packages. |
+| Uplink port | pre-check: the cable to the network must be in a LAN port. If it is in the WAN port: "Move the cable to a LAN port" and stop. | In the WAN port the device acts as a second router. Bridging the WAN port is a management change; not in v1. |
 | Address | IPAM plan proposal for role `ap`; reserved lease kept | Never move a connected device. |
 | System | timezone, NTP, hostname | From answers and the store. |
 | Not touched | existing SSIDs, passwords, mesh/sta interfaces, VLANs, firewall | Hard rules. |
@@ -92,7 +103,10 @@ Run best-practice checks, show "All good" or the findings; store the result. The
 
 No questions except the AP name.
 
-1. **Network profile** is derived from the store, not live: the stored configs of the enrolled APs vote on SSIDs, security, passphrase-by-reference, roaming options, country, timezone, NTP, DNS target. If APs disagree, show the existing consistency finding and let the user pick a source AP or fix first.
+1. **Network profile.** If a shared Wi-Fi profile exists (fleet F2-F4), it is the profile: the new AP is added to its scope and the built fleet path applies it. No second source of truth. If none exists, the profile is derived from the store, not live: the stored configs of the enrolled APs vote on SSIDs, security, roaming options, country, timezone, NTP, DNS target; after the copy the flow offers "Keep all access points the same from now on" (saves it as a shared profile). If APs disagree, show the existing consistency finding and let the user pick a source AP or fix first.
+   - Before the plan is shown, the source APs are refreshed once (the store's Refresh; it ingests), so a stale store cannot be copied. Devices with no typed records yet (store review R2) are refreshed the same way.
+   - The store holds only a digest of each password. The password itself is copied AP to AP by the sealed path at apply time: the one live read of a secret, never stored.
+   - Networks marked "never add roaming" keep that mark on the new AP.
 2. **Copy** the profile through Slice T (passphrases over the sealed path). Never copy: hostname, MACs, radio paths, IPs, mesh/sta interfaces, keys, anything secret-shaped.
 3. **Change** what must differ:
    - Channels: pick from the radio plan using stored scans and the other APs' channels (spread 1/6/11; 5 GHz non-DFS, avoid a neighbour AP's channel).
@@ -109,13 +123,15 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 
 | Path | How | Needs |
 |---|---|---|
-| **A. Prepare helper (v1, default)** | "Prepare a new device" asks the role and picks the address from the IPAM plan (reserved). It shows 3 steps with a copy button: connect the device by cable to your PC only, open its page or SSH at 192.168.1.1, paste the short block (LAN set to the planned address and gateway, DHCP server off, SSH on), then plug it into the network. The wizard then enrolls it at that address. Replaces a router: same block, address kept. | Nothing new. A pasted block here only sets the address; the real setup still runs through OpenManage. |
-| **B. Auto, same segment** | The app finds the fresh device by IPv6 link-local (all-nodes ping, unknown MAC with SSH open), connects over it (the IPv4 clash does not matter), sets the planned address and DHCP off, then continues. Safe only if the device is plugged into an isolated port or switch first, because of the rogue DHCP. | Host networking for the app (not default Docker bridge), same L2 segment. Later slice. |
+| **A. Prepare helper (v1 fallback)** | "Prepare a new device" asks the role and picks the address from the IPAM plan (reserved). It shows 3 steps with a copy button: connect the device by cable to your PC only, open its page or SSH at 192.168.1.1, paste the short block (LAN set to the planned address and gateway, DHCP server off, SSH on), then plug it into the network. The wizard then enrolls it at that address. Replaces a router: same block, address kept. | Nothing new. A pasted block here only sets the address; the real setup still runs through OpenManage. |
+| **B. Auto, same segment (proposed v1 default, goal review A1)** | The app finds the fresh device by IPv6 link-local (all-nodes ping, unknown MAC with SSH open), connects over it (the IPv4 clash does not matter), sets the planned address, DHCP and IPv6 handout off, then continues. No login to the device by the user, which is the project goal. The rogue DHCP risk lasts from plug-in until that write (seconds if the flow is already open and waiting), so the flow says "plug it in now" only when it is listening, and a fresh device seen without an open flow raises an attention card at once. | Host networking for the app: `compose.yaml` uses the default bridge with a port mapping today, which cannot see link-local traffic. Same L2 segment. When either is missing the flow falls back to path A and says why. |
 | **C. First-boot image (later)** | OpenManage-built image from self-hosted ASU ([firmware](firmware.md)): LAN is a DHCP client, DHCP server off, SSH key preinstalled, so the device appears by itself and is safe on a live LAN. | ASU mode (planned) and a flash. |
 
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
 
-If the device has no root password, OpenManage sets a generated one stored sealed (shown once, same Reveal rules as other secrets) as part of the first apply, since the wizard needs a password once.
+A fresh OpenWrt device has no root password and accepts an SSH login with an empty one from the LAN. The wizard enrolls with the empty password, installs its key, then sets a generated device password in the first apply. The password is shown once with an "I saved it" tick and never stored (settings-full decision 3; OpenManage logs in by key). **Confirm in lab** that 24.10 and 25.12 still accept the empty-password login.
+
+**Fresh-device fingerprint** (used by OB0 and path B): hostname `OpenWrt`, LAN `192.168.1.1`, no root password, Wi-Fi off or SSID `OpenWrt`, no user-installed packages. Anything else is adopt mode.
 
 ### 6.2 Questions (max five)
 
@@ -123,7 +139,7 @@ If the device has no root password, OpenManage sets a generated one stored seale
 2. ISP VLAN tag (only under "More", with the usual ISP hints).
 3. Network name and password for Wi-Fi if the device has radios; skipped when it has none.
 4. Home network address range: pre-filled from IPAM (keep the current range in a replace); DHCP pool from the IPAM pool suggestion.
-5. Admin password for the device page (generated, shown once).
+5. (Not a question.) The device password is generated and shown once at the end. Nobody needs the device page, so nobody is asked to invent a password for it.
 
 ### 6.3 Best values
 
@@ -131,7 +147,9 @@ LAN and DHCP range from IPAM; DNS: ISP default or the user's choice (e.g. their 
 
 "Replace my router" shortcut: if a stored backup or config of the old router exists, offer "copy settings from the old router" (the planned replace flow, [guided-care](guided-care.md) G9b) instead of rules.
 
-After apply: WAN up read-back, check that the app host still reaches the internet, best-practice checks. Automatic rollback covers a bad WAN setting.
+After apply: WAN up read-back, check that the app host still reaches the internet, best-practice checks. A WAN change does not touch the management path, so the 60 s confirm is about reaching the device, not about the internet. PPPoE can take longer than 60 s to come up: "internet not up yet" is shown as a result with "Check the login" and "Put the old settings back" (Undo), never a silent rollback and never a false "all good".
+
+If the WAN gets a private address (an ISP box in front does the routing), say so in one plain line: port forwards and the speed limit work best on the outer box, or with that box in bridge mode. Read-only; nothing is changed for it.
 
 ## 7. SQM: newbie offer and tuner
 
@@ -143,9 +161,11 @@ After apply: WAN up read-back, check that the app host still reaches the interne
 
 ### 7.2 Speed test (from the app, not the router)
 
-The OpenManage server measures through the router: multi-stream download and upload to a public speed host (a list of 4 hosts tried in order, first one that answers wins: Cloudflare, plus three others chosen at build time such as Hetzner, OVH and Tele2 test files; user may edit the list), plus latency while loaded. Why not on the router: no package, no CPU spent on the device being tuned, works on any model. Limits: the app host must be wired and behind this router; say so, and refuse if the host is on Wi-Fi or the path does not leave through this WAN. It sends the public address to the speed host; the card says so and asks once. Three runs, take a high-but-stable value; each result is ingested (Probes and tests, `speedtest`: down, up, loaded and idle latency, time).
+The OpenManage server measures through the router: multi-stream download and upload to a public speed host (a list of 4 hosts tried in order, first one that answers wins: Cloudflare, plus three others chosen at build time such as Hetzner, OVH and Tele2 test files; user may edit the list), plus latency while loaded. Why not on the router: no package, no CPU spent on the device being tuned, works on any model. Limits: the app host must be wired and behind this router; say so, and refuse if the host is on Wi-Fi or the path does not leave through this WAN. The app cannot see its own cable from inside a container, so it uses the store: its MAC must be seen on a wired port (forwarding table), else the card asks once. **Data use:** the first question is "Is your internet limited by data (mobile, metered)?". If yes: one short run with a byte cap, and no scheduled tests ever. It sends the public address to the speed host; the card says so and asks once. Three runs, take a high-but-stable value; each result is ingested (Probes and tests, `speedtest`: down, up, loaded and idle latency, time).
 
 ### 7.3 Settings (generic, one table in code)
+
+The option table lives in the settings catalog file for `sqm` (settings-full L1, L21), so the SQM settings page and this offer write the same options through the same owner.
 
 | Item | Value | Why |
 |---|---|---|
@@ -162,6 +182,8 @@ Applying restarts SQM (a few seconds of internet pause, Wi-Fi stays connected). 
 ### 7.4 Tuner (own module, later)
 
 Inputs, all from the store: speed-test history (scheduled, opt-in, only when WAN has been idle for 5 minutes, off-peak), loaded-latency probes, WAN byte counters by hour (Traffic bucket), `tc -s qdisc` stats (drops, backlog, peak delay; a new read-only op, ingested), and the time of day.
+
+Never runs on a metered line (7.2). `tc` comes with `sqm-scripts`; the stats operation is offered only when that package is installed.
 
 Rules (suggest only):
 
@@ -180,7 +202,8 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 
 ### 8.2 Facts and limits (plain)
 
-- One shared 5 GHz channel for all mesh members, non-DFS; auto channel already skips radios with a mesh (wifi.md); the link button sets that channel for the group.
+- One shared 5 GHz channel for all mesh members, non-DFS; auto channel already skips radios with a mesh (wifi.md); the link button sets that channel for the group. This undoes the channel spread from section 5 for those APs: the preview says so, and changing the channel of an AP with clients needs the disconnect tick.
+- The link changes how OpenManage reaches the device, so it passes the management check (settings-full L4, which knows Wi-Fi uplinks). Turning on STP on the parent is a write on a live AP with its own tick.
 - Same-radio AP plus mesh halves airtime per hop. Prefer one hop; warn on two or more.
 - 2.4 GHz is never used for the link.
 - Tagged VLANs do not run over Wi-Fi links ([vlans](vlans.md) V10); an AP-local guest zone is the later answer.
@@ -192,26 +215,28 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 
 1. **Pre-check (read-only, ingested):** the AP scans from its final place and reads the signal to each candidate parent. Needs at least -65 dBm, else "too far, move it or add a cable". Also: radios, `wpad` variant, free flash, open guards (existing mesh gate).
 2. **Plan:** parent choice, channel, key, STP; preview with diff.
-3. **Apply with the cable still plugged in**, with the automatic rollback window raised from 60 s to 5 minutes for this step; verify the mesh peer is established and stable and a probe frame crosses it (the cable alone would hide a broken link, so a cable-only pass is not enough).
+3. **Apply with the cable still plugged in**, with the automatic rollback window raised from 60 s to 5 minutes for this step (an exception to settings-full decision 4, which keeps 60 s; the engine gets the window as a parameter in L0d, and only this flow may raise it); verify the mesh peer is established and stable and a probe frame crosses it (the cable alone would hide a broken link, so a cable-only pass is not enough).
 4. Card: "Unplug the cable now." The app waits and reads over the new path. Reachable and stable: confirm, keep. Not reachable: the on-device rollback restores the wired config; plug the cable back and nothing is lost.
 5. Store the link as a typed record (`network_links`, evidence kind `mesh`); "Link health" attention card if the peer drops or the signal falls below -75 dBm.
 
 ## 9. Slices
 
-Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless noted. They use store slices S0-S10 (done); no S11+ dependency.
+Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless noted. They use store slices S0-S10 (done) and need the store fixes R2, R6 and R8 first (records for every device, no double ingest, no secret in records).
 
-| Slice | What | Done when |
-|---|---|---|
-| OB0 | `setup_profiles.go`: rule table, `buildSetupPlan` for roles ap/router, fresh-device fingerprint, network-profile derivation from the store. Pure code and tests; no UI, no writes. | Fixture tests: fresh AX23, adopt mode, two APs disagreeing, no `wpad` support, band missing. A test that no secret reaches a plan. |
-| OB1 | First AP: questions card, apply through Slice T and batch engine, checks, "Set up this AP" in the add-AP wizard end and on the device page. | Lab: fresh AP set up in one run; grep of DB and logs finds no passphrase; rollback test. |
-| OB2 | Next AP: copy from store, channel pick, IPAM address, separate "fast roaming for the other AP" card. | Lab: second AP copies; SSIDs and passwords of AP 1 unchanged; no client dropped. |
-| OB0b | Prepare helper (6.1 A): address from IPAM, copy block, wizard prefill. Before OB1 so a fresh AP is reachable. | Lab: fresh device prepared, enrolled, no clash. |
-| OB3 | Fresh router: first-contact probe, set root password sealed, WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. |
-| OB4 | SQM offer: app-side speed test (store), CPU check, package install, apply, before/after grade, offload item. | Lab shaping verified with `tc`; grade moves on a loaded link; "Not now" remembered. |
-| OB5 | SQM tuner: `tc` stats op, idle scheduled tests, rules, one card, Ask and Auto modes. | Fixture tests for each rule and bounds; never runs while busy. |
-| OB6 | Wi-Fi link: pre-check scan, plan, 5 minute rollback window, verify, unplug flow, link health card. Needs a lab run with two devices first. | Lab: link up, unplug, survive; forced failure restores wired config. |
+| Slice | What | Done when | Needs first |
+|---|---|---|---|
+| OB0 | `setup_profiles.go`: rule table, `buildSetupPlan` for roles ap/router, fresh-device fingerprint, network-profile derivation from the store. Pure code and tests; no UI, no writes. | Fixture tests: fresh AX23, adopt mode, two APs disagreeing, no `wpad` support, band missing. A test that no secret reaches a plan. | R2, R6, R8 |
+| OB0b | First contact (6.1): address from IPAM; path B (find over IPv6 link-local, set address, DHCP off) with path A (copy block) as fallback; wizard prefill. Before OB1 so a fresh AP is reachable. | Lab: fresh device prepared with no user login, enrolled, no clash, no lease handed out by it; fallback shown when the app has no host networking. | OB0; path B needs host networking |
+| OB1 | First AP: questions card, apply through Slice T and batch engine, checks, "Set up this AP" in the add-AP wizard end and on the device page. | Lab: fresh AP set up in one run; grep of DB and logs finds no passphrase; rollback test. | L0a-L0e, L3 limits (or split batches), UX8 |
+| OB2 | Next AP: copy from store, channel pick, IPAM address, separate "fast roaming for the other AP" card. | Lab: second AP copies; SSIDs and passwords of AP 1 unchanged; no client dropped. | OB1 |
+| OB3 | Fresh router: first-contact probe, device password shown once (never stored), WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. | L5 (PPPoE login), L11 (device password), L12 (internet type fields) |
+| OB4 | SQM offer: app-side speed test (store), CPU check, package install, apply, before/after grade, offload item. | Lab shaping verified with `tc`; grade moves on a loaded link; "Not now" remembered. | L1 + `sqm` catalog file (L21) |
+| OB5 | SQM tuner: `tc` stats op, idle scheduled tests, rules, one card, Ask and Auto modes. | Fixture tests for each rule and bounds; never runs while busy. | OB4; store fixes R15, R16 (poll cost) |
+| OB6 | Wi-Fi link: pre-check scan, plan, 5 minute rollback window, verify, unplug flow, link health card. Needs a lab run with two devices first. | Lab: link up, unplug, survive; forced failure restores wired config. | L0d (window parameter), L4, a lab run with two devices |
 
-Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB4 can start after OB0. UI parts of each slice are listed in [ui.md](ui.md) section 12.
+Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB0 is pure code and can start once R2 is in. OB4 can start after OB0 and the `sqm` catalog file. UI parts of each slice are listed in [ui.md](ui.md) section 12 and placed by the UI v3 plan (section 1.4 there): build UX0, UX1 and UX8 before OB1 so the flow is built once. Place in the whole roadmap: [goal review](reviews/goal-review-2026-11-16.md) section 6.
+
+**Tests without a second lab device:** OB2 can run with the AX23 as the "next AP" copying from the store of the live APs; it writes only to the AX23 (the "fast roaming on the other AP" card is skipped). OB6 needs a parent AP that is written to (STP, channel), so it waits for the lab router with a radio or his OK on one live AP.
 
 **Test device:** the Archer AX23 (192.168.1.3). Nishant factory-resets it before each test run, so every run starts from a fresh device (also exercises the 6.1 prepare helper). Writes only on his go-ahead; run sessions ask before any device or backup write. Router and mesh slices need the lab router or a second device.
 
@@ -224,3 +249,36 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), auto link-local path and first-boot image later? [Yes, proposed 2026-11-16.]
 4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16.]
 5. Mesh only on the 5 GHz radio, one hop recommended? [Yes.]
+6. First contact: path B (IPv6 link-local, no login) as the v1 default, path A as fallback? Needs host networking in the install. [Yes, proposed 2026-11-16; same as goal review decision 3.]
+7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, follows settings-full decision 3.]
+8. 6 GHz radios left off in v1? [Yes.]
+9. Metered lines: one capped speed test, no scheduled tests? [Yes.]
+10. The 5 minute window for the Wi-Fi link step as the one exception to the 60 s rule? [Yes, after L0d.]
+11. Uplink in the WAN port: stop and ask to move the cable (v1), no automatic bridging? [Yes.]
+
+## 11. Design review, 2026-11-16
+
+Checked this design against [device-data](device-data.md) and the [store review](reviews/store-review-2026-11-16.md), [settings-full](settings-full.md), the UI v3 plan (PR #617) and the code on main `18a97fc`. Docs only; nothing run on a device. Each finding is already folded into the section named.
+
+| # | Finding | Was | Now | Section |
+|---|---|---|---|---|
+| F1 | Device password clashed with settings-full decision 3 | "stored sealed" | shown once, never stored | 6.1, 6.2 |
+| F2 | Two sources of truth for the Wi-Fi network | profile derived from the store only | shared Wi-Fi profile is the owner when it exists; derived profile offers to become one | 3, 5 |
+| F3 | "Store, not live" could not copy a password (store keeps a digest) and could copy stale data | not said | sealed live copy at apply; one Refresh before the plan | 5 |
+| F4 | Sealed path is Wi-Fi only today | "sealed S4 path" for PPPoE and mesh keys | needs L5; OB3 and OB6 wait for it | 3, 9 |
+| F5 | Slice T cannot carry a full setup plan (12 options, 4 sections, skips management fields) | "Slice T's apply runs it" | needs L3 limits or ordered batches | 3, 9 |
+| F6 | Setup ignored the safety phase | no dependency | no device write before L0a-L0e | 2, 9 |
+| F7 | 5 minute window clashed with "keep 60 s" | silent | named exception, engine parameter from L0d | 8.3, 10 |
+| F8 | First contact needs a device login, against the project goal | path A default | path B proposed default, A fallback; host networking named | 6.1, 9 |
+| F9 | AP still hands out IPv6 | DHCP off (IPv4 only) | `ra`, `dhcpv6`, `ndp` off too | 4.2 |
+| F10 | AP with no gateway, cable in the WAN port, 6 GHz radio, single 80 MHz block in Europe | not covered | four rule rows | 4.2 |
+| F11 | PPPoE slower than 60 s read as failure or as success | "rollback covers a bad WAN setting" | own result state, Undo offered | 6.3 |
+| F12 | ISP box in front (double NAT) | not covered | one plain line, read-only | 6.3 |
+| F13 | Speed tests on a metered line could cost money; "host is wired" could not be known | not covered | asked first, capped, no schedule; wired check from the store | 7.2, 7.4 |
+| F14 | SQM options had two homes | table in setup code | `sqm` catalog file, shared with the settings page | 7.3 |
+| F15 | Mesh needs one channel, AP setup spreads channels | not said | preview says so; disconnect tick; management check | 8.2 |
+| F16 | New device commands could repeat the `stat` mistake | no rule | stock tools only, word-list test per command | 2 |
+| F17 | No resume, no place in the new UI, Simple and Expert not named | "one card at a time" | stored setup run; FlowShell; two depths | 2 |
+| F18 | Slice table out of order; no prerequisites | OB0b listed after OB2 | ordered, "Needs first" column | 9 |
+
+Still open (need a lab): empty-password SSH login on 24.10 and 25.12; whether a staged batch can create the sections a fresh AP lacks; CPU limits for cake per chip; 802.11s forwarding choice.
