@@ -114,7 +114,9 @@ func (a *app) listDeviceMaintenanceOps(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "could not read the device services")
 		return
 	}
-	writeJSON(w, http.StatusOK, maintenanceOpsFor(user.Role, parseMaintenanceServices(res.Output)))
+	services := parseMaintenanceServices(res.Output)
+	a.ingestServices(ctx, ingestSourceRefresh, deviceID, services)
+	writeJSON(w, http.StatusOK, maintenanceOpsFor(user.Role, services))
 }
 
 func findMaintenanceOp(name string) (maintenanceOp, bool) {

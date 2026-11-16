@@ -231,6 +231,8 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 
 S12 as built: `topology_store.go`. The fixed port read (ports, link state, forwarding table, ARP, routes) is stored as `network/port`, `forwarding`, `arp`, `live route`, `port summary` records (domain observations; ports, forwarding and ARP are volatile, so no change rows and no version bump). Every live VLAN read (topology refresh, VLAN plan read) stores it. `GET /api/network/topology` builds from `stateConfigs` + stored observations, no SSH; `POST /api/network/topology/refresh` is "Read the devices now". Offline or unanswered devices stay drawn with "Last seen". VLAN plan/apply/path reads stay live right before writing and now also store what they saw. Left: user wiring in `device_uplinks` is still its own table (not yet `network_links`); the wiring claim check can now use the stored forwarding table (S10 leftover); Home, Map, Usage ports and roaming read their own data (S13 coverage guard).
 
+S13 as built: `ingest_guard_test.go` parses the code and fails when a function calls `session.run(` and never calls an `ingest*`/`capture*`/`store*` helper, unless it is in `ingestReaderNotStored` with a reason (helpers whose caller stores, pre-write safety re-checks, triage text, usage counters). New in `devicestate_probes.go`: `device/health detail`, `device/services` and `wifi/neighbour AP` + `channel survey` records (volatile, no change rows); IPAM auto reads now store the lease table. rDNS answers already land in `wifi_clients.dhcp_name`; only the 1 h lookup cache is memory. Left: probe results for the planned rogue-DHCP check; a typed reader for the new records on the Wi-Fi advisor.
+
 ## 9. Every fact in a bucket
 
 His rule (2026-11-15): every piece of data OpenManage learns, from devices, from the user, from probes and broadcast checks, or any other way, goes into a bucket in the store. Nothing is read and dropped. A feature that learns a fact without storing it is a bug.
@@ -264,7 +266,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 | Slice | What | Done when |
 |---|---|---|
-| S13 coverage guard | Go test from 9.2 rule 1; probes, scans, rDNS, OUI and HA results ingested to their buckets. | Test passes on main with an empty allow-list except the two allowed kinds; restart keeps rDNS names and scan results. |
+| S13 coverage guard (DONE, see below) | Go test from 9.2 rule 1; probes, scans, rDNS, OUI and HA results ingested to their buckets. | Test passes on main with an empty allow-list except the two allowed kinds; restart keeps rDNS names and scan results. |
 
 ## 10. Exact place for every fact
 

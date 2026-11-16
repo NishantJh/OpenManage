@@ -245,6 +245,7 @@ func (a *app) removeStaleReservation(ctx context.Context, key []byte, rule stale
 		return false
 	}
 	fresh := buildObservation(parseSideTables(leaseSection(poll.Output)), true, now)
+	a.ingestObservationsAs(ctx, ingestSourcePoll, deviceID, fresh)
 	for _, m := range c.Res.MACs {
 		for _, l := range fresh.Leases {
 			if l.MAC == m || l.IP == c.Res.IP {

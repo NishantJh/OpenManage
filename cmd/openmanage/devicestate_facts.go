@@ -37,7 +37,8 @@ const (
 // recordDomain says which writer owns a record: "facts", "observations" or "config".
 func recordDomain(category, entity string) string {
 	switch {
-	case category == "device", category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync):
+	case category == "device", category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
+		entity == entityNeighbourAP || entity == entityChanSurvey):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
@@ -50,7 +51,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityResources || entity == entityRadioUp || (isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
+	return entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityNeighbourAP || entity == entityChanSurvey || (isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 
 // recordWrite describes one non-config write into device_records.

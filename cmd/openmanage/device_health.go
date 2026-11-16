@@ -148,6 +148,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.ingestFactsAs(saveCtx, ingestSourceManual, r.PathValue("id"), inv)
+	a.ingestHealthDetail(saveCtx, ingestSourceManual, r.PathValue("id"), detail)
 	a.alertDeviceStatus(ctx, r.PathValue("id"), target.Name, prevStatus, deviceStatus)
 	writeJSON(w, http.StatusOK, healthCheckResponse{
 		DeviceID: r.PathValue("id"), CheckedAt: time.Now().UTC(), Status: deviceStatus, Results: results, Detail: detail,
