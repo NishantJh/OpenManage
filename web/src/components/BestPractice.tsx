@@ -213,6 +213,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
       {f.map((x) => (
         <Callout
           key={x.device_id + x.code}
+          focusId={"best_practice:" + x.device_id + ":" + x.code}
           tone={x.severity === "problem" ? "error" : "info"}
           icon={x.severity === "problem" ? <AlertTriangle size={14} /> : <Info size={14} />}
         >

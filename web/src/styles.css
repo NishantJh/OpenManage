@@ -4458,3 +4458,27 @@ td:nth-child(4) {
     animation: none;
   }
 }
+
+/* A deep link lands on its target and flashes it once. */
+.focus-flash {
+  animation: focus-flash 2.6s ease-out;
+  scroll-margin-top: 80px;
+}
+@keyframes focus-flash {
+  0%,
+  60% {
+    outline: 3px solid var(--accent, #3b82f6);
+    outline-offset: 3px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-flash {
+    animation: none;
+    outline: 3px solid var(--accent, #3b82f6);
+    outline-offset: 3px;
+  }
+}

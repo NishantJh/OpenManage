@@ -1,5 +1,6 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { navigate } from "../../nav";
+import { resolvePath } from "../../attentionTarget";
 import type { ClientDiagnosis, DiagVerdict } from "../../types";
 import {
   Button,
@@ -100,7 +101,7 @@ function DiagnosisBody({ d, onClose }: { d: ClientDiagnosis; onClose: () => void
               variant="primary"
               onClick={() => {
                 onClose();
-                navigate(next.action?.path ?? "/wifi");
+                navigate(resolvePath(next.action?.path ?? "/wifi"));
               }}
             >
               {next.action?.label ?? "Open Wi-Fi advice"}

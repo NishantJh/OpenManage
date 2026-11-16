@@ -73,6 +73,7 @@ export default function ChangesCard({
       icon={<GitCompareArrows size={16} />}
       tone="amber"
       title="What changed"
+      focusId="changes"
       subtitle="Settings changes OpenManage has seen on your devices."
     >
       {error && (

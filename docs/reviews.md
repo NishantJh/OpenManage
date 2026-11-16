@@ -13,6 +13,7 @@ Contents:
 - [UI review against docs/ui.md (2026-11-13)](#ui-review-against-docsuimd-2026-11-13)
 - [AX23 live run, 2026-11-10](#ax23-live-run-2026-11-10)
 - [Full code review, 2026-11-15](reviews/code-review-2026-11-15.md) (separate file: fix slices for cleanup work)
+- [Device-data store review, 2026-11-16](reviews/store-review-2026-11-16.md) (separate file: findings R1-R30 on slices S0-S13, fix order)
 
 
 ## OpenManage safety audit
