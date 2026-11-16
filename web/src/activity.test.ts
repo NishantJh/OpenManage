@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { activityCategoryLabel, activityKind, activityText } from "./activity";
+import type { AuditEvent } from "./types";
+
+function event(action: string, extra: Partial<AuditEvent> = {}): AuditEvent {
+  return {
+    id: 1,
+    username: "ana",
+    action,
+    resource_type: "device",
+    resource_id: "",
+    details: {},
+    created_at: "2026-11-16T09:00:00Z",
+    ...extra,
+  };
+}
+
+const kindCases: [string, string][] = [
+  ["backup.create", "backups"],
+  ["snapshot.capture", "backups"],
+  ["firmware.flash", "firmware"],
+  ["wifi.roaming_profile.apply", "wifi"],
+  ["radius.auth_accept", "wifi"],
+  ["login", "people"],
+  ["logout", "people"],
+  ["user.create", "people"],
+  ["auth.token", "people"],
+  ["people.update", "people"],
+  ["device.remove", "devices"],
+  ["config.apply", "devices"],
+  ["settings.batch.apply", "devices"],
+  ["shared_settings.apply", "devices"],
+  ["something.else", "devices"],
+];
+
+describe("activityKind", () => {
+  for (const [action, want] of kindCases) {
+    it(`puts ${action} in ${want}`, () => {
+      expect(activityKind(action)).toBe(want);
+    });
+  }
+});
+
+describe("activityCategoryLabel", () => {
+  it("labels the tab names", () => {
+    expect(activityCategoryLabel("wifi")).toBe("Wi-Fi");
+    expect(activityCategoryLabel("devices")).toBe("Devices");
+  });
+});
+
+describe("activityText", () => {
+  it("gives a sign-in no subject", () => {
+    expect(
+      activityText(event("login", { resource_id: "d12", details: { name: "Hallway AP" } })),
+    ).toBe("ana signed in");
+  });
+
+  it("uses the known verb for the action", () => {
+    expect(activityText(event("device.enrolled", { details: { name: "Hallway AP" } }))).toBe(
+      "ana enrolled Hallway AP",
+    );
+  });
+
+  it("turns an unknown action into words", () => {
+    expect(activityText(event("a.b_c"))).toBe("ana b c");
+  });
+
+  it("uses a single unknown word as the verb", () => {
+    expect(activityText(event("reboot"))).toBe("ana reboot");
+  });
+
+  it("resolves a bare device id through the names map", () => {
+    expect(
+      activityText(event("device.remove", { resource_id: "d12" }), { d12: "Hallway AP" }),
+    ).toBe("ana removed Hallway AP");
+  });
+
+  it("shows no subject when a bare id is missing from the names map", () => {
+    expect(activityText(event("device.remove", { resource_id: "d12" }))).toBe("ana removed");
+  });
+
+  it("treats a UUID resource id as bare", () => {
+    const id = "3f0f2a1c-1234-5678-9abc-def012345678";
+    expect(activityText(event("device.remove", { resource_id: id }), { [id]: "Attic AP" })).toBe(
+      "ana removed Attic AP",
+    );
+    expect(activityText(event("device.remove", { resource_id: id }))).toBe("ana removed");
+  });
+
+  it("prefers a name in details over the resource id", () => {
+    expect(
+      activityText(event("device.remove", { resource_id: "d12", details: { name: "Kitchen AP" } })),
+    ).toBe("ana removed Kitchen AP");
+  });
+
+  it("falls back to a device name in details", () => {
+    expect(activityText(event("device.remove", { details: { device_name: "Attic AP" } }))).toBe(
+      "ana removed Attic AP",
+    );
+  });
+});
