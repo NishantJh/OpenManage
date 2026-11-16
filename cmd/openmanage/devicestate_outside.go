@@ -21,9 +21,12 @@ import (
 // tool is reported and never looks like "nothing changed".
 const configStampDir = "/etc/config"
 
+// One line is about 85 bytes (digest, path), so this holds some 700 config files.
+const configStampOutputLimit = 64 * 1024
+
 var configStampOperation = operation{
 	Name: "config_stamp", Label: "Configuration stamp", Class: operationRead,
-	Roles: readOnlyRoles, Timeout: healthCheckTimeout, OutputLimit: healthOutputLimit,
+	Roles: readOnlyRoles, Timeout: healthCheckTimeout, OutputLimit: configStampOutputLimit,
 	Audit: auditBestEffort,
 	command: `for f in ` + configStampDir + `/*; do [ -f "$f" ] || continue; ` +
 		`sha256sum "$f" 2>/dev/null || md5sum "$f" 2>/dev/null || echo "nohash $f"; done`,
