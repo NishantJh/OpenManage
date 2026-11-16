@@ -41,6 +41,8 @@ Pillar 12 (plan.md Section 18). One canonical, briefly cached snapshot that page
 - `GET /api/device-changes?device_id=&limit=` - any signed-in role. Returns `{changes:[{id,device_id,device_name,summary,source,outside,reviewed,at}]}`, newest first, configuration changes only (limit 1-100, default 30). `summary` is plain words and never holds a value. `outside` is true for a change made outside OpenManage; `reviewed` turns true after Keep it.
 - `GET /api/claim-checks` - Admin. Returns `{count, next}`: `next` is the one question to ask now (`device_id, device_name, kind, title, mine, seen, use_label, signature`) or null. Compares what you said (role, serves DHCP, no Wi-Fi, wiring) with stored device records; contacts no device.
 - `POST /api/claim-checks/answer` - Admin. Body `{device_id, kind, signature, choice}`; `choice` is `mine` (keep, ask again only if the devices show something else) or `devices` (apply what they show). 204; 409 when the question changed. Audited as `device.claim_check`.
+- `GET /api/tidy-up` - Admin. Returns `{count, next}`: `next` is the one leftover card (`kind, key, title, detail, remove_label`) or null. Kinds: `roaming_skip`, `client_label`, `placement`. Reads the store only.
+- `POST /api/tidy-up/answer` - Admin. Body `{kind, key, choice}`; `choice` is `keep` (never ask again) or `remove` (delete that one choice). 204; 409 when the card changed. Audited as `device.tidy_up`.
 - `POST /api/devices/{id}/changes/keep` - Admin. Marks every unreviewed outside change on the device as seen ("Keep it"), audited as `device.config_drift.acknowledge`. Returns `{acknowledged}`. Writes nothing to the device.
 - `POST /api/devices/{id}/refresh` - Admin. Same read for one device. 404 for an unknown device.
 

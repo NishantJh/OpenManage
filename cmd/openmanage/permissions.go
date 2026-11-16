@@ -80,6 +80,8 @@ var permissions = map[string][]string{
 	"get_device_changes":                        rolesAll,
 	"get_claim_checks":                          rolesAdmin,
 	"answer_claim_check":                        rolesAdmin,
+	"get_tidy_up":                               rolesAdmin,
+	"answer_tidy_up":                            rolesAdmin,
 	"get_firmware_settings":                     rolesAll,
 	"get_firmware_stock_diff":                   rolesOperate,
 	"get_guest_bot":                             rolesAdmin,
