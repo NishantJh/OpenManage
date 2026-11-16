@@ -413,6 +413,15 @@ Design: [one-button-setup](one-button-setup.md). One guided card at a time, reco
 5. **Tuner card:** "Your internet looks faster than the limit we set. Raise it?" with the value filled.
 6. **Link by Wi-Fi:** per AP with no cable; signal check, parent choice, "Unplug the cable now" waiting screen with a clear way back.
 
+### 13. Full device settings screens (planned, not built)
+
+Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, **Status**, **Tools**.
+
+1. **Simple:** plain cards only (Name and time, Internet, Local network, This device's address, Wi-Fi, Open a port, Access), one open at a time.
+2. **Advanced:** left list grouped like LuCI, one search box over every setting, generic section forms and lists.
+3. **One basket:** edits from any sub-page collect in a bottom bar; review in plain words; apply shows steps; Undo on the result.
+4. **Expert > All settings:** raw tree for any package, admin only.
+
 ## Working on the UI
 
 The process for any future UI slice. Do not start a slice without Nishant assigning it.

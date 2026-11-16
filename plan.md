@@ -47,6 +47,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): bot-created guest networks (needs a guest zone, so router-only until VLANs).
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): live connection view.
 - **Central settings** ([settings](docs/settings.md), [reviews](docs/reviews.md)): rework of the settings editor, safety fixes from its review, raw UCI writes, Software page.
+- **Full device settings** ([settings-full](docs/settings-full.md)): make LuCI redundant, so no one logs into a device: every setting, status page and tool, safe first. Slices L0-L24; none built.
 - **Connections** ([connections](docs/connections.md)): one store for what is plugged into what, auto-discovered first, then ask cards and fix-in-place on topology; fixes wrong topology. Slices C0-C9. C0 done: APs no longer shown behind sibling APs; wiring wins. Planned C3p: active port probe (device sends one frame, others' FDB say which port saw it; docs/connections.md section 8).
 - **VLANs** ([vlans](docs/vlans.md)): pick-and-choose firewall editor, access ports, moving an existing SSID, swconfig devices, mDNS reflector, AP-local guest zone, mesh.
 - **Mobile UI** ([ui](docs/ui.md#mobile)): phone-first navigation and optional installable app.
@@ -82,6 +83,6 @@ Documentation flows from the general to the specific. Start at the top and go do
 
 1. **Overview:** [README.md](README.md) (what it is, install) and this plan (what is done, planned, tested).
 2. **Run and build it:** [operations](docs/operations.md) (install, backup, HTTPS, monitoring), [development](docs/development.md) (architecture, CI, test lab), [api](docs/api.md) (every route), [AGENTS.md](AGENTS.md) (rules for contributors and agents), [UI](docs/ui.md).
-3. **One topic per doc** (each opens with a contents list, then goes from design to detail): [firmware](docs/firmware.md), [addresses](docs/addresses.md), [wifi](docs/wifi.md), [guest-wifi](docs/guest-wifi.md), [vlans](docs/vlans.md), [bandwidth](docs/bandwidth.md), [radius](docs/radius.md), [settings](docs/settings.md), [guided-care](docs/guided-care.md), [one-button-setup](docs/one-button-setup.md).
+3. **One topic per doc** (each opens with a contents list, then goes from design to detail): [firmware](docs/firmware.md), [addresses](docs/addresses.md), [wifi](docs/wifi.md), [guest-wifi](docs/guest-wifi.md), [vlans](docs/vlans.md), [bandwidth](docs/bandwidth.md), [radius](docs/radius.md), [settings](docs/settings.md), [settings-full](docs/settings-full.md), [guided-care](docs/guided-care.md), [one-button-setup](docs/one-button-setup.md).
 4. **Working detail:** [roadmap](docs/roadmap.md) (slice lists and test checklists), [reviews](docs/reviews.md) (audits, reviews, live-run results).
 5. **Legal:** [LICENSE](LICENSE), [COMMERCIAL.md](COMMERCIAL.md).
