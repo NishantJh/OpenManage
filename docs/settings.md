@@ -2,7 +2,7 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
-Fleet settings, device settings editor and batch changes.
+Fleet settings, device settings editor and batch changes. Next step for the per-device editor: [full device settings](settings-full.md) (make LuCI redundant).
 
 Contents:
 
