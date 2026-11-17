@@ -154,8 +154,8 @@
   margin-bottom: 12px;
 }
 .ui-controls-row > .ui-field {
-  flex: 1 1 160px;
-  min-width: 160px;
+  flex: 1 1 200px;
+  min-width: min(200px, 100%);
 }
 .ui-controls-row:has(> .ui-field) > :not(.ui-field) {
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - var(--ctl-h)) / 2);
@@ -176,6 +176,7 @@
 }
 .ui-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   min-width: 0;
   color: var(--text-2);
@@ -999,6 +1000,7 @@
 }
 .settings-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .settings-grid {
@@ -1289,13 +1291,8 @@
 .settings-form > .field-help {
   margin: 10px 16px 14px;
 }
-.chat-destinations > label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.chat-destinations > .ui-field {
   margin: 12px 16px 0;
-  color: var(--text-2);
-  font-size: var(--fs-small);
 }
 .chat-destinations > .notice,
 .chat-destinations > .error {

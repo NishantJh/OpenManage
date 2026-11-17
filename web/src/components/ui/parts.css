@@ -370,7 +370,9 @@
   animation: none;
 }
 
-.ui-field {
+/* Settings row (FieldRow): label and help left, control right. Not the same as Field, the
+   label-over-input wrapper in ui.css, so the class names must differ (audit P1). */
+.ui-fieldrow {
   display: flex;
   gap: var(--space-4);
   justify-content: space-between;
@@ -378,54 +380,54 @@
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line-soft);
 }
-.ui-field:last-child {
+.ui-fieldrow:last-child {
   border-bottom: 0;
 }
-.ui-field-text {
+.ui-fieldrow-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
   flex: 1;
 }
-.ui-field-label {
+.ui-fieldrow-label {
   font-weight: 600;
   font-size: var(--fs-body);
 }
-.ui-field-help {
+.ui-fieldrow-help {
   color: var(--muted);
   font-size: var(--fs-small);
 }
-.ui-field-tech {
+.ui-fieldrow-tech {
   color: var(--faint);
   font-family: ui-monospace, monospace;
   font-size: 12.5px;
 }
-.ui-field-err {
+.ui-fieldrow-err {
   color: var(--bad);
   font-size: var(--fs-small);
 }
-.ui-field-mark {
+.ui-fieldrow-mark {
   margin-left: 8px;
   font-size: 11px;
   font-weight: 700;
   color: var(--muted);
 }
-.ui-field-changed {
+.ui-fieldrow-changed {
   color: var(--accent-strong);
 }
-.ui-field-control {
+.ui-fieldrow-control {
   flex: 0 0 auto;
   min-width: 140px;
 }
-.ui-field-error .ui-field-label {
+.ui-fieldrow-error .ui-fieldrow-label {
   color: var(--bad);
 }
 @media (max-width: 760px) {
-  .ui-field {
+  .ui-fieldrow {
     flex-direction: column;
   }
-  .ui-field-control {
+  .ui-fieldrow-control {
     width: 100%;
   }
 }
