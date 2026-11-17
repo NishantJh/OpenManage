@@ -81,6 +81,11 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// Read-merge-write under the per-device ingest lock, so two writers cannot both merge into
+	// the same old fields and the slower one put an old value back (store review R6).
+	if _, err := tx.Exec(ctx, deviceIngestLockSQL, deviceID); err != nil {
+		return err
+	}
 	old, err := loadDeviceRecords(ctx, tx, deviceID, func(c, e string) bool { return !isConfigRecord(c, e) })
 	if err != nil {
 		return err

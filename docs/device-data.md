@@ -276,6 +276,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 
 - Ingest parses each reading once into **typed records**, each with an address: `category / entity / key / field`, e.g. `wifi / network / Garden@hall-ap:radio1 / encryption`.
 - Secrets never land readable: `secretOptionName` decides by option name, a value with a URL password counts as secret, and `other / uci section` records keep option names with digests only. Change lines show old and new values to Admin only.
+- One store write per device at a time (per-device advisory lock in both ingest functions). A config read carries the time it began; one that began before the newest stored read is dropped.
 - Records follow the newest snapshot: `devices.records_snapshot_id` and `records_version` say what they were built from; ingest and a startup pass rebuild them when the snapshot or `recordsVersion` (the parser rules) differs. Bump `recordsVersion` with every parser change. Ingest refuses a partial export (no `network` or `system` package).
 - One typed table (or JSONB-typed rows in one `device_records` table, decided in S1) per entity. Pages and features read typed records only. No feature parses UCI or command output itself.
 - Every record keeps `device_id`, `source`, `read_at`, `first_seen`, `last_seen`, and its user-layer overrides (section 8).

@@ -52,6 +52,9 @@ type captureResult struct {
 	First       bool `json:"first"`
 	Changed     bool `json:"changed"`
 	ChangeCount int  `json:"change_count"`
+	// Stale is true when this read began before the newest stored read and was not stored;
+	// Snapshot is then the newer one already in the store.
+	Stale bool `json:"-"`
 }
 
 func configSnapshotAAD(deviceID string) string {
@@ -145,12 +148,13 @@ func (a *app) captureSnapshotAs(ctx context.Context, source, deviceID, userID st
 	if err != nil {
 		return out, &captureFailure{http.StatusBadGateway, "could not open a verified SSH session to the device", "ssh_failed"}
 	}
+	started := time.Now()
 	result := session.run(configExportOperation)
 	session.Close()
 	if result.Status != "ok" {
 		return out, &captureFailure{http.StatusBadGateway, "configuration export failed: " + result.Error, "export_failed"}
 	}
-	return a.ingestConfigExportAs(ctx, source, deviceID, userID, ownChange, result.Output)
+	return a.ingestConfigRead(ctx, configRead{Source: source, DeviceID: deviceID, UserID: userID, OwnChange: ownChange, Text: result.Output, StartedAt: started})
 }
 
 // configDeltaFromSnapshot reports how many options differ between a stored baseline and the

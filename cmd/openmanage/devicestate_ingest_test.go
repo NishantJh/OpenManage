@@ -4,8 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -425,5 +428,93 @@ func TestIngestSurvivesNonASCIIAndInvalidText(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1 AND summary IN ('one','refused','three')`, deviceID).Scan(&kept)
 	if kept != 2 {
 		t.Errorf("rows kept=%d, want 2", kept)
+	}
+}
+
+// Store review R6: two reads of one device stored at once give one snapshot and one set of
+// change rows, and an older read never replaces a newer one.
+func TestConcurrentAndStaleIngest(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	count := func(q string) (n int) {
+		t.Helper()
+		if err := db.QueryRow(ctx, q, deviceID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	both := func(text string) {
+		t.Helper()
+		var wg sync.WaitGroup
+		fails := make([]*captureFailure, 8)
+		for i := range fails {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, fails[i] = a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, "", false, text)
+			}()
+		}
+		wg.Wait()
+		for _, f := range fails {
+			if f != nil {
+				t.Fatalf("%+v", f)
+			}
+		}
+	}
+	// First-ever read, eight at once: there is no row to lock, the device lock must do it.
+	both(ingestWifiBase)
+	if n := count(`SELECT count(*) FROM config_snapshots WHERE device_id=$1`); n != 1 {
+		t.Fatalf("first read stored %d snapshots", n)
+	}
+	// The same new config, eight at once.
+	both(ingestWifiNew)
+	if snaps, changes := count(`SELECT count(*) FROM config_snapshots WHERE device_id=$1`), count(`SELECT count(*) FROM device_changes WHERE device_id=$1`); snaps != 2 || changes != 1 {
+		t.Fatalf("snapshots=%d changes=%d, want 2 and 1", snaps, changes)
+	}
+	// Facts merged by many writers at once keep every writer's field.
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = a.ingestRecords(ctx, ingestSourcePoll, deviceID, recordWrite{Merge: true,
+				Records: []deviceRecord{{Category: "device", Entity: entityDevice, Key: "device", Fields: map[string]string{"f" + strconv.Itoa(i): "v"}}}})
+		}()
+	}
+	wg.Wait()
+	if n := count(`SELECT count(*) FROM device_records r, jsonb_object_keys(r.fields) k WHERE r.device_id=$1 AND r.entity='device' AND k LIKE 'f%'`); n != 8 {
+		t.Errorf("merged fields=%d, want 8", n)
+	}
+
+	// A read that began before the newest stored read is not stored.
+	before := time.Now().Add(-time.Minute)
+	res, fail := a.ingestConfigRead(ctx, configRead{Source: ingestSourceOutsideChange, DeviceID: deviceID, Text: ingestWifiBase, StartedAt: before})
+	if fail != nil || !res.Stale || res.Changed {
+		t.Fatalf("old read: %+v stale=%v changed=%v", fail, res.Stale, res.Changed)
+	}
+	if snaps, recs := count(`SELECT count(*) FROM config_snapshots WHERE device_id=$1`), count(`SELECT count(*) FROM device_records WHERE device_id=$1 AND category='wifi'`); snaps != 2 || recs != 2 {
+		t.Errorf("old read changed the store: snapshots=%d wifi records=%d", snaps, recs)
+	}
+	// A read that began after it is stored, with its own start time as read_at.
+	started := time.Now()
+	if res, fail = a.ingestConfigRead(ctx, configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: ingestWifiBase, StartedAt: started}); fail != nil || res.Stale || !res.Changed {
+		t.Fatalf("new read: %+v stale=%v changed=%v", fail, res.Stale, res.Changed)
+	}
+	var readAt time.Time
+	_ = db.QueryRow(ctx, `SELECT read_at FROM config_snapshots WHERE id=$1`, res.Snapshot.ID).Scan(&readAt)
+	if d := readAt.Sub(started); d < -time.Millisecond || d > time.Millisecond {
+		t.Errorf("read_at is %v from the read start", d)
+	}
+	// The poll path leaves the stamp alone for a stale export, so the next poll reads again.
+	if !a.ingestOutsideChange(ctx, deviceID, configCheck{Ran: true, Stamp: "new-stamp", Export: ingestWifiNew, ExportAt: before}) {
+		t.Fatal("a stale poll export was reported as a failed store")
+	}
+	var stamp string
+	_ = db.QueryRow(ctx, `SELECT config_stamp FROM devices WHERE id=$1`, deviceID).Scan(&stamp)
+	if stamp == "new-stamp" {
+		t.Error("the stamp of a stale export was saved")
 	}
 }

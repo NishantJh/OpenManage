@@ -22,7 +22,9 @@ const (
 // refreshRead is what one live read of a device returned. Empty fields were not read.
 type refreshRead struct {
 	ConfigText string
-	Inventory  deviceInventory
+	// ReadAt is when the configuration read began (zero: just now).
+	ReadAt    time.Time
+	Inventory deviceInventory
 }
 
 // deviceRefreshResult is one device's outcome. Error is plain words, never device output.
@@ -52,6 +54,7 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 	}
 	defer session.Close()
 	var out refreshRead
+	out.ReadAt = time.Now()
 	cfg := session.run(configExportOperation)
 	if cfg.Status != "ok" {
 		return refreshRead{}, errors.New("could not read the configuration")
@@ -73,7 +76,7 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 		res.Error = err.Error()
 		return res
 	}
-	if _, fail := a.ingestConfigExportAs(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, "", false, got.ConfigText); fail != nil {
+	if _, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt}); fail != nil {
 		res.Error = "the configuration was read but could not be stored"
 		return res
 	}
