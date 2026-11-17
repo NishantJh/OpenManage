@@ -116,7 +116,7 @@ jobs:
               name="${allow%%#*}"
               name="$(printf '%s' "$name" | tr -d '[:space:]')"
               [ -n "$name" ] || continue
-              out="$(printf '%s' "$out" | grep -v "unreachable func: $name$")"
+              out="$(printf '%s' "$out" | grep -v "unreachable func: $name$" || true)"
             done < .deadcode-allow
           fi
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
