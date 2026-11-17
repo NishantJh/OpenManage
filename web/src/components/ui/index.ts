@@ -21,3 +21,5 @@ export * from "./CommandPalette";
 export * from "./ShortcutSheet";
 export { filterItems, groupItems } from "./palette";
 export type { PaletteItem } from "./palette";
+export * from "./FlowShell";
+export * from "./SecretOnceCard";

@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
-import { Button, Checkbox, Field, TextInput, useDialog, shortTime } from "./ui";
+import { Button, Checkbox, Field, FlowShell, TextInput, shortTime } from "./ui";
+import { DeviceArt, artKind } from "./ui/DeviceArt";
 import type { Device, DeviceBackup, DeviceRestore } from "../types";
 
 // Restoring replaces the device's configuration and reboots it. The server enforces the
@@ -19,8 +20,6 @@ export default function RestoreModal({
   onClose: () => void;
   onStarted: (r: DeviceRestore) => void;
 }) {
-  const titleId = useId(),
-    dialogRef = useDialog<HTMLFormElement>(onClose);
   const [confirmName, setConfirmName] = useState(""),
     [password, setPassword] = useState(""),
     [acceptRelease, setAcceptRelease] = useState(false),
@@ -56,103 +55,91 @@ export default function RestoreModal({
   }
   const ready = confirmName === device.name && password !== "" && (!needRelease || acceptRelease);
   return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <FlowShell
+      eyebrow="RESTORE"
+      title="Restore this backup"
+      subtitle={
+        <>
+          {device.name} · backup from {shortTime(backup.captured_at)}
+          {backup.release ? " · " + backup.release : ""}
+        </>
+      }
+      art={<DeviceArt kind={artKind(device.role, device.model)} state="attention" size={72} />}
+      steps={["Read what happens", "Confirm and restore"]}
+      step={confirmName || password ? 2 : 1}
+      dirty={Boolean(confirmName || password)}
+      onClose={onClose}
+      onSubmit={submit}
+      className="restore-modal"
     >
-      <form
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="modal restore-modal"
-        onSubmit={submit}
-      >
-        <div className="modal-head">
-          <div>
-            <div className="eyebrow">RESTORE</div>
-            <h2 id={titleId}>Restore this backup</h2>
-            <p>
-              {device.name} · backup from {shortTime(backup.captured_at)}
-              {backup.release ? " · " + backup.release : ""}
-            </p>
-          </div>
-          <button type="button" className="close" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+      <div className="warning backup-warning">
+        <ul>
+          <li>
+            The device's configuration is replaced by this backup and the device <b>reboots</b>. It
+            is offline for a few minutes.
+          </li>
+          <li>
+            The device's root password, SSH keys and Wi-Fi passphrases go back to what they were at
+            that time. An older backup may still hold a password or key you have since changed.
+          </li>
+          <li>
+            If the backup has a different IP address or SSH port, the device may come back where
+            OpenManage cannot reach it.
+          </li>
+          <li>OpenManage refuses a backup that would lock it out of the device.</li>
+        </ul>
+      </div>
+      {needRelease && (
         <div className="warning backup-warning">
-          <ul>
-            <li>
-              The device's configuration is replaced by this backup and the device <b>reboots</b>.
-              It is offline for a few minutes.
-            </li>
-            <li>
-              The device's root password, SSH keys and Wi-Fi passphrases go back to what they were
-              at that time. An older backup may still hold a password or key you have since changed.
-            </li>
-            <li>
-              If the backup has a different IP address or SSH port, the device may come back where
-              OpenManage cannot reach it.
-            </li>
-            <li>OpenManage refuses a backup that would lock it out of the device.</li>
-          </ul>
+          {releaseMsg ||
+            "This backup was taken on a different OpenWrt release than the device is running."}{" "}
+          Old settings can misbehave on a newer release.
+          <Checkbox
+            checked={acceptRelease}
+            onChange={setAcceptRelease}
+            label="I understand and want to restore anyway"
+          />
         </div>
-        {needRelease && (
-          <div className="warning backup-warning">
-            {releaseMsg ||
-              "This backup was taken on a different OpenWrt release than the device is running."}{" "}
-            Old settings can misbehave on a newer release.
-            <Checkbox
-              checked={acceptRelease}
-              onChange={setAcceptRelease}
-              label="I understand and want to restore anyway"
-            />
-          </div>
-        )}
-        <Field
-          label={
+      )}
+      <Field
+        label={
+          <>
+            Type <code>{device.name}</code> to confirm
+          </>
+        }
+      >
+        <TextInput
+          autoFocus
+          required
+          autoComplete="off"
+          value={confirmName}
+          onChange={setConfirmName}
+        />
+      </Field>
+      <Field label="Your password" help="Restoring is recorded in the audit log.">
+        <TextInput
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={setPassword}
+        />
+      </Field>
+      {error && <div className="error">{error}</div>}
+      <div className="modal-actions">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="danger" type="submit" disabled={busy || !ready}>
+          {busy ? (
+            "Starting…"
+          ) : (
             <>
-              Type <code>{device.name}</code> to confirm
+              <RotateCcw size={15} /> Restore and reboot
             </>
-          }
-        >
-          <TextInput
-            autoFocus
-            required
-            autoComplete="off"
-            value={confirmName}
-            onChange={setConfirmName}
-          />
-        </Field>
-        <Field label="Your password" help="Restoring is recorded in the audit log.">
-          <TextInput
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={setPassword}
-          />
-        </Field>
-        {error && <div className="error">{error}</div>}
-        <div className="modal-actions">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="danger" type="submit" disabled={busy || !ready}>
-            {busy ? (
-              "Starting…"
-            ) : (
-              <>
-                <RotateCcw size={15} /> Restore and reboot
-              </>
-            )}
-          </Button>
-        </div>
-      </form>
-    </div>
+          )}
+        </Button>
+      </div>
+    </FlowShell>
   );
 }
