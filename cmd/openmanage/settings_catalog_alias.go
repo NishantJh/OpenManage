@@ -4,8 +4,6 @@ import "github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 
 // Names the server code already uses for the catalog's types and builders.
 type (
-	settingKind  = settingscatalog.Kind
-	riskClass    = settingscatalog.Risk
 	settingField = settingscatalog.Field
 	settingsPage = settingscatalog.Page
 )
@@ -30,14 +28,12 @@ var (
 	countryCodes          = settingscatalog.CountryCodes
 	validLeaseTime        = settingscatalog.ValidLeaseTime
 	validDNSOption        = settingscatalog.ValidDNSOption
-	validNTPServer        = settingscatalog.ValidNTPServer
 	naturalLess           = settingscatalog.NaturalLess
 	uciBoolValue          = settingscatalog.UCIBool
 	wirelessField         = settingscatalog.WirelessField
 	dhcpField             = settingscatalog.DHCPField
 	networkInterfaceField = settingscatalog.NetworkInterfaceField
 	asChoice              = settingscatalog.AsChoice
-	intPtr                = func(v int) *int { return &v }
 )
 
 var (
