@@ -10,13 +10,13 @@ export const pages = [
   { path: "/usage", key: "usage", label: "Usage" },
   { path: "/preferences", key: "appSettings", label: "Settings" },
   { path: "/floor-plan", key: "floorplan", label: "Map" },
-  { path: "/firmware", key: "firmware", label: "Firmware updates" },
+  { path: "/firmware", key: "firmware", label: "Updates" },
   { path: "/firmware/rollouts", key: "firmwareRollouts", label: "Rollouts" },
   { path: "/firmware/software", key: "firmwareSoftware", label: "Software" },
   { path: "/firmware/packages", key: "firmwarePackages", label: "Extra packages" },
   { path: "/wifi", key: "wifi", label: "Wi-Fi" },
   { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
-  { path: "/network", key: "network", label: "Network" },
+  { path: "/network", key: "network", label: "Connections" },
   { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
   { path: "/network/path-test", key: "networkPathTest", label: "Path test" },
   { path: "/people", key: "people", label: "People" },
@@ -42,11 +42,11 @@ export type SectionKey =
   | "updates"
   | "wifi"
   | "guests"
+  | "addresses"
   | "network"
-  | "people"
   | "activity"
   | "settings";
-export type SectionGroup = "overview" | "manage";
+export type SectionGroup = "overview" | "network" | "care";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections: {
   key: SectionKey;
@@ -60,29 +60,35 @@ export const sections: {
     key: "devices",
     label: "Devices",
     group: "overview",
-    pages: ["devices", "deviceSettings", "backups", "checks", "ipam", "device"],
-    tabs: ["devices", "checks", "ipam"],
+    pages: ["devices", "deviceSettings", "backups", "checks", "device"],
+    tabs: ["devices", "checks"],
   },
   { key: "map", label: "Map", group: "overview", pages: ["floorplan"] },
   { key: "usage", label: "Usage", group: "overview", pages: ["usage"] },
-  {
-    key: "updates",
-    label: "Firmware updates",
-    group: "manage",
-    pages: ["firmware", "firmwareRollouts", "firmwareSoftware", "firmwarePackages"],
-  },
-  { key: "wifi", label: "Wi-Fi", group: "manage", pages: ["wifi"] },
-  { key: "guests", label: "Guest Wi-Fi", group: "manage", pages: ["guestWifi"] },
+  { key: "wifi", label: "Wi-Fi", group: "network", pages: ["wifi"] },
+  { key: "guests", label: "Guest Wi-Fi", group: "network", pages: ["guestWifi"] },
+  { key: "addresses", label: "Addresses", group: "network", pages: ["ipam"] },
   {
     key: "network",
-    label: "Network",
-    group: "manage",
+    label: "Connections",
+    group: "network",
     pages: ["network", "networkPlan", "networkPathTest"],
     tabs: ["network", "networkPlan", "networkPathTest"],
   },
-  { key: "people", label: "People", group: "manage", pages: ["people"] },
-  { key: "activity", label: "Activity", group: "manage", pages: ["activity"] },
-  { key: "settings", label: "Settings", group: "manage", pages: ["appSettings"] },
+  {
+    key: "updates",
+    label: "Updates",
+    group: "care",
+    pages: ["firmware", "firmwareRollouts", "firmwareSoftware", "firmwarePackages"],
+  },
+  { key: "activity", label: "Activity", group: "care", pages: ["activity"] },
+  {
+    key: "settings",
+    label: "Settings",
+    group: "care",
+    pages: ["appSettings", "people"],
+    tabs: ["appSettings", "people"],
+  },
 ];
 export function sectionOf(page: PageKey) {
   return sections.find((s) => s.pages.includes(page))!;

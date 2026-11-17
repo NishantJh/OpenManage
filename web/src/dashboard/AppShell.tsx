@@ -5,7 +5,7 @@ import type { Device } from "../types";
 import { navigate, pathOf, sectionOf, sections, usePage } from "../nav";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
 import GlobalSearch from "../components/GlobalSearch";
-import { Button, Modal } from "../components/ui";
+import { BottomSheet, Button, ModeSwitch } from "../components/ui";
 
 // Top bar, sidebar, phone navigation, theme and account menu. Page content goes in children;
 // modals go in overlays and render after the page.
@@ -15,6 +15,8 @@ export default function AppShell({
   devices,
   needsYou,
   simple,
+  onSimpleChange,
+  simpleBusy = false,
   onLogout,
   onChangePassword,
   children,
@@ -25,6 +27,8 @@ export default function AppShell({
   devices: Device[];
   needsYou: number;
   simple: boolean;
+  onSimpleChange: (simple: boolean) => void;
+  simpleBusy?: boolean;
   onLogout: () => void;
   onChangePassword: () => void;
   children: ReactNode;
@@ -40,6 +44,24 @@ export default function AppShell({
     setSearchOpen(false);
     requestAnimationFrame(() => document.getElementById("mobile-search-toggle")?.focus());
   };
+  // Expert can fold the sidebar to icons; it also folds by itself under 1100 px (CSS).
+  const [railPref, setRailPref] = useState(() => {
+    try {
+      return localStorage.getItem("om_rail") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const rail = railPref && !simple;
+  function toggleRail() {
+    const next = !railPref;
+    setRailPref(next);
+    try {
+      localStorage.setItem("om_rail", next ? "1" : "0");
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
   const accountRef = useRef<HTMLDivElement>(null);
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -75,12 +97,18 @@ export default function AppShell({
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <Sidebar deviceCount={devices.length} simple={simple} />
+      <Sidebar
+        deviceCount={devices.length}
+        simple={simple}
+        rail={rail}
+        onToggleRail={simple ? undefined : toggleRail}
+      />
       <main className="main">
         <header className="topbar">
           <span className="topbar-section">{sectionOf(page).label}</span>
           <GlobalSearch devices={devices} />
           <div className="top-actions">
+            <ModeSwitch simple={simple} onChange={onSimpleChange} busy={simpleBusy} />
             <Button
               id="mobile-search-toggle"
               variant="icon"
@@ -200,7 +228,7 @@ export default function AppShell({
       </main>
       {overlays}
       {moreOpen && (
-        <Modal title="More" onClose={() => setMoreOpen(false)}>
+        <BottomSheet title="More" onClose={() => setMoreOpen(false)}>
           <div className="ui-stack">
             {moreSections.map((x) => (
               <Button
@@ -217,7 +245,7 @@ export default function AppShell({
               </Button>
             ))}
           </div>
-        </Modal>
+        </BottomSheet>
       )}
     </div>
   );

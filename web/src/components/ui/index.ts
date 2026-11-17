@@ -16,3 +16,4 @@ export * from "./BottomSheet";
 export * from "./Toast";
 export * from "./FieldRow";
 export * from "./BasketBar";
+export * from "./ModeSwitch";
