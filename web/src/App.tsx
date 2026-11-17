@@ -3,13 +3,15 @@ import { Router } from "lucide-react";
 import { apiFetch, onUnauthorized } from "./api";
 import Dashboard from "./components/Dashboard";
 import Login from "./components/Login";
+import Setup from "./components/Setup";
 import { setActions } from "./permissions";
 
 export default function App() {
   const [username, setUsername] = useState<string | null>(null),
     [role, setRole] = useState<string | null>(null),
     [checking, setChecking] = useState(true),
-    [authNotice, setAuthNotice] = useState("");
+    [authNotice, setAuthNotice] = useState(""),
+    [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
     let alive = true;
     apiFetch("/api/auth/me")
@@ -26,6 +28,11 @@ export default function App() {
       })
       .catch(() => {
         if (alive) setUsername(null);
+        // A fresh install has no user yet: show first-run setup instead of sign-in.
+        return apiFetch("/api/setup/status")
+          .then((r) => (r.ok ? r.json() : { needs_setup: false }))
+          .then((s) => alive && setNeedsSetup(Boolean(s.needs_setup)))
+          .catch(() => {});
       })
       .finally(() => {
         if (alive) setChecking(false);
@@ -65,6 +72,15 @@ export default function App() {
           <p>Checking your session…</p>
         </div>
       </div>
+    );
+  if (!username && needsSetup)
+    return (
+      <Setup
+        onDone={() => {
+          setAuthNotice("Setup finished. Sign in with the account you just made.");
+          setNeedsSetup(false);
+        }}
+      />
     );
   if (!username)
     return (

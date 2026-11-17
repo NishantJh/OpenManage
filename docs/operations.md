@@ -56,12 +56,10 @@ Then OpenManage:
 ```sh
 git clone https://github.com/NishantJh/OpenManage.git /opt/openmanage && cd /opt/openmanage
 cp .env.example .env
-openssl rand -base64 32   # paste as OPENMANAGE_ENCRYPTION_KEY
 openssl rand -base64 24   # POSTGRES_PASSWORD
-openssl rand -base64 24   # OPENMANAGE_ADMIN_PASSWORD
 ```
 
-Edit `.env` with those values. Uncomment and set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` (the prebuilt image, so nothing is built on the container), and change `OPENMANAGE_PORT=192.168.1.10:8080` so the dashboard is reachable from the LAN. That is plain HTTP: fine for a trusted home LAN, but do not use it from guest or shared networks (see step 5 of the README's Quick install). Store the encryption key in your password manager: without it, the stored SSH keys and RADIUS secrets cannot be recovered ([Backup and recovery](#backup-and-recovery)).
+Edit `.env` with that value. The administrator and the encryption key are made in the browser on first start: the setup screen asks for the one-time setup code printed by `docker compose logs app`, then shows the recovery key once. (Advanced: set `OPENMANAGE_ADMIN_USERNAME`, `OPENMANAGE_ADMIN_PASSWORD` and `OPENMANAGE_ENCRYPTION_KEY` yourself to skip the screen.) Uncomment and set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` (the prebuilt image, so nothing is built on the container), and change `OPENMANAGE_PORT=192.168.1.10:8080` so the dashboard is reachable from the LAN. That is plain HTTP: fine for a trusted home LAN, but do not use it from guest or shared networks (see step 5 of the README's Quick install). Store the recovery key (the encryption key) in your password manager: without it, the stored SSH keys and RADIUS secrets cannot be recovered ([Backup and recovery](#backup-and-recovery)).
 
 ```sh
 docker compose pull app
@@ -123,7 +121,7 @@ Take Proxmox backups of the container (vzdump) and follow [Backup and recovery](
 
 ## Backup and recovery
 
-OpenManage's PostgreSQL database and `OPENMANAGE_ENCRYPTION_KEY` are a coupled recovery set. The database contains SSH private keys encrypted with this key. A database backup without the matching key cannot recover those credentials; a key without the database does not recover inventory or audit history.
+OpenManage's PostgreSQL database and `OPENMANAGE_ENCRYPTION_KEY` are a coupled recovery set. When first-run setup made the key, it lives in the `openmanage_data` volume (`/data/encryption.key`) and the setup screen showed it once as the recovery key; to restore on a new host, set that value as `OPENMANAGE_ENCRYPTION_KEY`. The database contains SSH private keys encrypted with this key. A database backup without the matching key cannot recover those credentials; a key without the database does not recover inventory or audit history.
 
 ### Device configuration backups make dumps more sensitive
 

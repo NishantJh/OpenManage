@@ -142,6 +142,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 
 - Ingest is read-only toward devices. Nothing new writes to a device.
 - Scheduled jobs still skip busy devices (`scheduledJobBusy`, `monitoring.go:360`), so a read inside a rollback window is not stored.
+- No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today).
 - The mtime stamp reads no file content.
 

@@ -15,6 +15,7 @@ func TestWriteRoutesRefuseReadonlyUsers(t *testing.T) {
 	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "1") // feature-flagged routes answer 404 when off
 	openToReadonly := map[string]string{
 		"POST /api/auth/login":                "before sign-in",
+		"POST /api/setup":                     "before sign-in (setup code gates it)",
 		"POST /api/auth/logout":               "own session",
 		"POST /api/auth/password":             "own password",
 		"POST /api/devices/{id}/health-check": "read-only device check (healthOperations allows readonly)",

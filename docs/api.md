@@ -1,10 +1,11 @@
 # HTTP API
 
-All routes are under `/api`. Every route except `GET /api/healthz` and `POST /api/auth/login` needs a signed-in session. Login sets an HttpOnly session cookie that expires after 12 hours, and state-changing requests need the CSRF token. Roles are admin, operator and read-only. Routes marked "Admin" are administrator-only; for the rest, each handler checks which roles it allows. Any other request with an expired or missing session returns `401`; the web UI then returns to the sign-in screen with a session-expired message instead of showing the raw error.
+All routes are under `/api`. Every route except `GET /api/healthz`, `POST /api/auth/login`, `GET /api/setup/status` and `POST /api/setup` needs a signed-in session. Login sets an HttpOnly session cookie that expires after 12 hours, and state-changing requests need the CSRF token. Roles are admin, operator and read-only. Routes marked "Admin" are administrator-only; for the rest, each handler checks which roles it allows. Any other request with an expired or missing session returns `401`; the web UI then returns to the sign-in screen with a session-expired message instead of showing the raw error.
 
 ## Health and sessions
 
 - `GET /api/healthz` — application and database health.
+- `GET /api/setup/status` — `{needs_setup}`; true only on a fresh install whose server printed a setup code. `POST /api/setup` — first-run setup (no session): `{code, username, password}`; creates the first administrator once, rate-limited, and returns `{recovery_key}` once when it made the encryption key (empty when `OPENMANAGE_ENCRYPTION_KEY` was set). Refused with 409 once any user exists.
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` — sign in, sign out, and read the signed-in user. Login and `me` also return `actions`, the sorted list of action names the role may do (the table in `permissions.go`); the web `can(action)` uses it to show or hide controls, the server still checks every request. Login attempts are rate-limited.
 - `POST /api/auth/password` — changes the caller's own password (JSON `current_password`, `new_password`, 12–72 bytes). Other sessions of that user are signed out; wrong current passwords count towards the login rate limit.
 - `GET /api/audit` — the latest 100 audit events. Admin.

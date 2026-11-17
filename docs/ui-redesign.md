@@ -346,7 +346,7 @@ Moved on Home: the always-open troubleshooter becomes a hero button that opens i
 | Guest Wi-Fi | Big QR card with network picker, "Send to chat", guest keys list. | – |
 | Activity | Day groups, icon per kind, filter chips, "What changed" merged in as a filter. | – |
 | Settings | Tabs as in 1.3. Appearance: theme, mode, density, reduce motion. | – |
-| Login, first run | Centered card on the gradient canvas with the network illustration; first run adds "Add your first device". | – |
+| Login, first run | Centered card on the gradient canvas with the network illustration; first run adds "Add your first device". Built (N1a): a fresh server shows `Setup` instead of sign-in: step 1 setup code (from the server log), name, password twice; step 2 recovery key shown once, copy button, tick box before "Continue to sign in". Demo preview: `/?setup`, code `demo-code`. | – |
 
 ## 5. Build slices
 
