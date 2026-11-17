@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -24,6 +25,8 @@ const (
 	ingestSourceRestore       = "restore"
 	ingestSourceFlash         = "flash"
 	ingestSourceOutsideChange = "outside_change"
+	// ingestSourceRebuild marks records rebuilt from a stored snapshot, with no device read.
+	ingestSourceRebuild = "rebuild"
 )
 
 const deviceChangesKeepDays = 90
@@ -51,6 +54,9 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 	cfg, err := parseUCIExport(output)
 	if err != nil {
 		return out, &captureFailure{http.StatusBadGateway, "the device did not return a UCI configuration export", "not_uci"}
+	}
+	if !fullUCIExport(cfg) {
+		return out, &captureFailure{http.StatusBadGateway, "the device returned only part of its configuration", "partial_export"}
 	}
 	key, err := encryptionKey()
 	if err != nil {
@@ -112,13 +118,18 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 	}
 	recordsWritten := false
 	if err == nil {
-		// Records are rewritten when the config changed, and also when none exist yet (a snapshot
-		// taken before records were stored), so the store catches up on the next read.
-		var have bool
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_records WHERE device_id=$1)`, deviceID).Scan(&have)
-		if err == nil && (out.First || out.Changed || !have) {
+		// Records are rewritten when the config changed, and also when the stored ones were built
+		// from another snapshot or by an older parser (store review R2), so the store catches up
+		// on the next read.
+		var builtFrom int64
+		var builtVersion int
+		err = tx.QueryRow(ctx, `SELECT COALESCE(records_snapshot_id,0), records_version FROM devices WHERE id=$1`, deviceID).Scan(&builtFrom, &builtVersion)
+		if err == nil && (out.First || out.Changed || builtFrom != out.Snapshot.ID || builtVersion != recordsVersion) {
 			err = writeDeviceRecords(ctx, tx, deviceID, source, newRecords)
 			recordsWritten = true
+		}
+		if err == nil && recordsWritten {
+			err = markRecordsBuilt(ctx, tx, deviceID, out.Snapshot.ID)
 		}
 	}
 	if err == nil && (recordsWritten || len(changes) > 0) {
@@ -138,6 +149,113 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 	}
 	a.invalidateNetworkState()
 	return out, nil
+}
+
+// fullUCIExport says whether a parsed export looks like a whole device configuration. Every
+// OpenWrt device has the network and system packages; text without them is a partial export,
+// and storing it would delete records and raise false "Removed ..." rows (store review R28).
+func fullUCIExport(cfg uciConfig) bool {
+	var network, system bool
+	for path := range cfg {
+		network = network || strings.HasPrefix(path, "network.")
+		system = system || strings.HasPrefix(path, "system.")
+		if network && system {
+			return true
+		}
+	}
+	return false
+}
+
+// markRecordsBuilt notes which snapshot and parser version a device's config records now match.
+func markRecordsBuilt(ctx context.Context, tx pgx.Tx, deviceID string, snapshotID int64) error {
+	_, err := tx.Exec(ctx, `UPDATE devices SET records_snapshot_id=$2, records_version=$3 WHERE id=$1`, deviceID, snapshotID, recordsVersion)
+	return err
+}
+
+// staleRecordsSQL lists devices whose newest snapshot is not the one their config records were
+// built from, or whose records were built by another parser version.
+const staleRecordsSQL = `SELECT d.id, s.id, s.ciphertext FROM devices d
+	JOIN LATERAL (SELECT id, ciphertext FROM config_snapshots WHERE device_id=d.id
+		ORDER BY captured_at DESC, id DESC LIMIT 1) s ON true
+	WHERE d.records_snapshot_id IS DISTINCT FROM s.id OR d.records_version <> $1`
+
+// rebuildStaleRecords rebuilds typed config records from each device's newest stored snapshot
+// where they are missing or out of date (store review R2). It runs once at startup, reads only
+// the database, never contacts a device, and writes no change rows: the config did not change.
+func (a *app) rebuildStaleRecords(ctx context.Context) {
+	key, err := encryptionKey()
+	if err != nil {
+		return
+	}
+	type stale struct {
+		deviceID   string
+		snapshotID int64
+		ciphertext []byte
+	}
+	rows, err := a.db.Query(ctx, staleRecordsSQL, recordsVersion)
+	if err != nil {
+		log.Printf("device records: could not list devices to rebuild")
+		return
+	}
+	var todo []stale
+	for rows.Next() {
+		var s stale
+		if err := rows.Scan(&s.deviceID, &s.snapshotID, &s.ciphertext); err != nil {
+			rows.Close()
+			log.Printf("device records: could not list devices to rebuild")
+			return
+		}
+		todo = append(todo, s)
+	}
+	rows.Close()
+	rebuilt := 0
+	for _, s := range todo {
+		text, err := openSecret(key, s.ciphertext, configSnapshotAAD(s.deviceID))
+		if err != nil {
+			log.Printf("device records: snapshot of device %s could not be opened; records not rebuilt", s.deviceID)
+			continue
+		}
+		cfg, err := parseUCIExport(string(text))
+		if err != nil || !fullUCIExport(cfg) {
+			log.Printf("device records: snapshot of device %s is not a full configuration; records not rebuilt", s.deviceID)
+			continue
+		}
+		if err := a.rebuildRecordsFromSnapshot(ctx, s.deviceID, s.snapshotID, buildDeviceRecords(cfg, key)); err != nil {
+			log.Printf("device records: could not rebuild records of device %s", s.deviceID)
+			continue
+		}
+		rebuilt++
+	}
+	if rebuilt > 0 {
+		log.Printf("device records: rebuilt for %d device(s) from stored snapshots", rebuilt)
+		a.invalidateNetworkState()
+	}
+}
+
+func (a *app) rebuildRecordsFromSnapshot(ctx context.Context, deviceID string, snapshotID int64, recs []deviceRecord) error {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// Skip when a newer read arrived since the list was taken: that ingest wrote the records.
+	var newest int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&newest); err != nil {
+		return err
+	}
+	if newest != snapshotID {
+		return nil
+	}
+	if err := writeDeviceRecords(ctx, tx, deviceID, ingestSourceRebuild, recs); err != nil {
+		return err
+	}
+	if err := markRecordsBuilt(ctx, tx, deviceID, snapshotID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // invalidateNetworkState drops the cached network snapshot so the next page load sees what was

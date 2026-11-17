@@ -215,3 +215,140 @@ func TestIngestStoresRecordsChangesAndVersion(t *testing.T) {
 }
 
 func recordAddress(r deviceRecord) string { return r.Category + " / " + r.Entity + " / " + r.Key }
+
+// Store review R2: records follow the newest snapshot and the parser version, whatever other
+// rows the device already has.
+func TestRecordsRebuiltForOldSnapshotAndNewParser(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	wifi := func() (n int) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM device_records WHERE device_id=$1 AND category='wifi'`, deviceID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// A device as an older release left it: snapshot stored, a fact stored, no config records.
+	beforeDeploy := func() {
+		t.Helper()
+		if _, err := db.Exec(ctx, `DELETE FROM device_records WHERE device_id=$1 AND category<>'device'`, deviceID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `UPDATE devices SET records_snapshot_id=NULL, records_version=0 WHERE id=$1`, deviceID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiBase); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	if err := a.ingestRecords(ctx, ingestSourcePoll, deviceID, recordWrite{Merge: true,
+		Records: []deviceRecord{{Category: "device", Entity: entityDevice, Key: "device", Fields: map[string]string{"model": "Test AP"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	beforeDeploy()
+	if wifi() != 0 {
+		t.Fatal("setup: config records still there")
+	}
+	// An unchanged re-read rebuilds them, with no change rows.
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceOutsideChange, deviceID, "", false, ingestWifiBase); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	var changes int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
+	if wifi() != 1 || changes != 0 {
+		t.Fatalf("after unchanged re-read: wifi records=%d changes=%d", wifi(), changes)
+	}
+	// A parser version bump rebuilds on the next read.
+	if _, err := db.Exec(ctx, `DELETE FROM device_records WHERE device_id=$1 AND category='wifi'`, deviceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE devices SET records_version=$2 WHERE id=$1`, deviceID, recordsVersion-1); err != nil {
+		t.Fatal(err)
+	}
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceOutsideChange, deviceID, "", false, ingestWifiBase); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	if wifi() != 1 {
+		t.Fatal("records not rebuilt after a parser version change")
+	}
+	// Up to date: an unchanged read leaves the version alone.
+	var v1, v2 int64
+	_ = db.QueryRow(ctx, `SELECT state_version FROM device_state_meta WHERE id=1`).Scan(&v1)
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceOutsideChange, deviceID, "", false, ingestWifiBase); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	_ = db.QueryRow(ctx, `SELECT state_version FROM device_state_meta WHERE id=1`).Scan(&v2)
+	if v1 != v2 {
+		t.Error("version moved on an unchanged, up-to-date read")
+	}
+
+	// The startup pass does the same from the stored snapshot, with no device read; tidy-up
+	// asks nothing about Wi-Fi networks while a device's records lag.
+	if _, err := db.Exec(ctx, `INSERT INTO wifi_roaming_excluded(ssid) VALUES('Home') ON CONFLICT DO NOTHING`); err != nil {
+		t.Fatal(err)
+	}
+	var otherID string
+	if err := db.QueryRow(ctx, `INSERT INTO devices(name,address) VALUES('other-ap','192.168.1.9') RETURNING id`).Scan(&otherID); err != nil {
+		t.Fatal(err)
+	}
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, otherID, "", false, strings.Replace(ingestWifiBase, "'Home'", "'Garden'", 1)); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	beforeDeploy()
+	items, err := a.openTidyItems(ctx)
+	if err != nil || strings.Contains(tidyKinds(items), tidyRoamingSkip) {
+		t.Fatalf("tidy-up asked about an SSID while records lag: %s %v", tidyKinds(items), err)
+	}
+	a.rebuildStaleRecords(ctx)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
+	var builtFrom, newest int64
+	_ = db.QueryRow(ctx, `SELECT COALESCE(records_snapshot_id,0) FROM devices WHERE id=$1`, deviceID).Scan(&builtFrom)
+	_ = db.QueryRow(ctx, `SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&newest)
+	if wifi() != 1 || changes != 0 || builtFrom == 0 || builtFrom != newest {
+		t.Fatalf("startup rebuild: wifi records=%d changes=%d built from %d, newest %d", wifi(), changes, builtFrom, newest)
+	}
+	if items, err = a.openTidyItems(ctx); err != nil || strings.Contains(tidyKinds(items), tidyRoamingSkip) {
+		t.Fatalf("tidy-up called a real SSID gone: %s %v", tidyKinds(items), err)
+	}
+}
+
+// Store review R28: a partial export is refused and changes nothing.
+func TestIngestRefusesPartialExport(t *testing.T) {
+	for text, want := range map[string]bool{
+		uciCoreFixture: true,
+		"package wireless\n\nconfig wifi-iface 'main'\n\toption ssid 'Home'\n":                                    false,
+		"package network\n\nconfig interface 'lan'\n\toption proto 'static'\n":                                    false,
+		"package system\n\nconfig system\n\toption hostname 'x'\n":                                                false,
+		"package systemx\n\nconfig a 'b'\n\toption c 'd'\n\npackage networking\n\nconfig a 'b'\n\toption c 'd'\n": false,
+	} {
+		cfg, err := parseUCIExport(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fullUCIExport(cfg); got != want {
+			t.Errorf("fullUCIExport(%q)=%v, want %v", text, got, want)
+		}
+	}
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, ingestWifiNew); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	_, fail := a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, "", false, "package wireless\n\nconfig wifi-iface 'main'\n\toption device 'radio0'\n\toption ssid 'Home'\n")
+	if fail == nil || fail.reason != "partial_export" {
+		t.Fatalf("partial export accepted: %+v", fail)
+	}
+	var snaps, recs, changes int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM config_snapshots WHERE device_id=$1`, deviceID).Scan(&snaps)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_records WHERE device_id=$1 AND category='wifi'`, deviceID).Scan(&recs)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
+	if snaps != 1 || recs != 2 || changes != 0 {
+		t.Errorf("partial export changed the store: snapshots=%d wifi records=%d changes=%d", snaps, recs, changes)
+	}
+}

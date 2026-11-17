@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+// recordsVersion names the rules that turn a UCI export into typed records. Bump it whenever
+// recordClass, recordKey, buildDeviceRecords or the secret test changes what is stored: every
+// device's records are then rebuilt from its newest snapshot at startup and on the next read.
+const recordsVersion = 1
+
 // deviceRecord is one typed fact read from a device: category / entity / key, plus fields.
 // Design: docs/device-data.md section 10. Secret-looking options are kept only as keyed
 // digests under "<option>_digest", so a record can be shown or stored without leaking them.

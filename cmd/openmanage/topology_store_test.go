@@ -30,6 +30,11 @@ config interface 'lan'
 	option proto 'static'
 	option ipaddr '192.168.1.1'
 	option netmask '255.255.255.0'
+
+package system
+
+config system
+	option hostname 'router'
 `
 
 func TestPortObservationRoundTrip(t *testing.T) {

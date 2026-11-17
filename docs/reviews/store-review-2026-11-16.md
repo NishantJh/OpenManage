@@ -33,6 +33,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R2. Typed config records are never built for devices that already have a snapshot
 
+- **Fixed** (PR "Rebuild typed records"): `devices.records_snapshot_id` and `records_version` say what the records were built from; ingest rewrites when either differs from the newest snapshot or `recordsVersion` (`devicestate_parse.go`). A startup pass rebuilds from stored snapshots with no device contact and no change rows. Tidy-up asks nothing about Wi-Fi networks while any device's records lag. R28 fixed in the same PR: text without the `network` and `system` packages is refused (`partial_export`).
+
 - Where: `cmd/openmanage/devicestate_ingest.go:117-122`.
 - Problem: records are rewritten when the config changed or when the device has no row in `device_records` at all. The status poll writes a `device/device` fact first (`monitoring.go:494`, before `ingestOutsideChange` at `:495`), so `have` is true and the unchanged-config path skips `writeDeviceRecords`. Every device that had a snapshot before this deploy gets no `wifi`, `network`, `addresses`, `firewall` or `system` records until its config next changes. The same check means a later parser change (new category, new key rule) never rebuilds old records.
 - Effect: claim checks stay silent (`claim_checks.go:96`, `HasConfig` false). Tidy-up can show a false card: `tidy_up.go:53-61` treats an SSID as gone when no record names it, and `:91-92` reads only typed records, so an excluded SSID that lives on a not-yet-rebuilt device gets "No device has that Wi-Fi network now". One click on Remove deletes a real roaming exclusion.
@@ -160,7 +162,7 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 | R25 | `maintenance_ops.go:106-118`, `nrsyncd_status.go:44`, `wifi_package_upgrade_api.go:96` | GET handlers still open SSH on page load. They store the answer, but the page does not read the store. | Serve the stored record with its age; Refresh reads live. |
 | R26 | `devicestate_changes.go:64`, `migrations/082:28`, `config_snapshots.go:19` | When a drift snapshot is pruned (100 per device), its change rows count as reviewed. | Keep unreviewed drift snapshots out of the prune. |
 | R27 | `config_snapshots.go:18` | A config over 512 KB is never stored; silent on the poll. | Show it on the device page. |
-| R28 | `devicestate_ingest.go:49-61` | Ingest trusts any UCI text as the full config. A partial export passed by mistake would delete records and raise "Removed ..." rows. | Refuse text without the `network` and `system` packages. |
+| R28 | `devicestate_ingest.go:49-61` | Ingest trusts any UCI text as the full config. A partial export passed by mistake would delete records and raise "Removed ..." rows. | **Fixed with R2.** Refuse text without the `network` and `system` packages. |
 | R29 | `devicestate_outside.go:14-19` | The check covers `/etc/config` only. SSH keys, `rc.local`, crontabs and hand-installed packages are not noticed. | Decide scope; say it in the docs. |
 | R30 | `web/src/components/Dashboard.tsx:67-71` and 26 other `startPoll` users | Dashboard still polls devices and attention every 30 s next to the version poll; M8 is half fixed. | Move them to `ReloadOnStateChange` once R3 is in. |
 
