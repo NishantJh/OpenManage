@@ -67,6 +67,26 @@ let devices: T.Device[] = [
     "access_point",
     { last_seen_at: ago(190) },
   ),
+  // `?aps=5` adds access points with long names, to check the Home network picture with many.
+  ...Array.from(
+    {
+      length: Math.min(
+        3,
+        Math.max(0, Number(new URLSearchParams(location.search).get("aps")) - 4 + 1) || 0,
+      ),
+    },
+    (_, i) =>
+      mk(
+        "x" + i,
+        ["Basement workshop access point", "Garden office", "Guest bedroom upstairs"][i],
+        "192.168.1." + (5 + i),
+        "TP-Link Archer AX23",
+        "OpenWrt 23.05.5",
+        "online",
+        "access_point",
+        {},
+      ),
+  ),
 ];
 const users: T.UserRecord[] = [
   {
