@@ -1274,6 +1274,65 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     ];
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
+  if (/^\/api\/devices\/[^/]+\/setup-plan$/.test(p) && method === "POST")
+    return [
+      200,
+      {
+        plan: {
+          role: "ap",
+          mode: "fresh",
+          items: [
+            {
+              key: "country",
+              group: "Wi-Fi",
+              label: "Country",
+              before: "",
+              after: "GB",
+              reason: "Sets legal channels and power.",
+            },
+            {
+              key: "ch24",
+              group: "Wi-Fi",
+              label: "2.4 GHz channel",
+              before: "auto",
+              after: "1 (20 MHz)",
+              reason: "Channels 1, 6 and 11 do not overlap.",
+            },
+            {
+              key: "ch5",
+              group: "Wi-Fi",
+              label: "5 GHz channel",
+              before: "auto",
+              after: "36 (80 MHz)",
+              reason: "A channel with no radar rules, so no sudden channel changes.",
+            },
+            {
+              key: "dhcp",
+              group: "Network",
+              label: "DHCP server",
+              before: "on",
+              after: "off",
+              reason: "Your router hands out addresses; two servers cause clashes.",
+            },
+            {
+              key: "key",
+              group: "Wi-Fi",
+              label: "Wi-Fi password",
+              before: "",
+              after: "",
+              reason: "Never shown in a plan.",
+              sealed: true,
+            },
+          ],
+          skipped: [],
+          needs: [],
+          blocked: [],
+          notes: ["Nothing is changed until you apply."],
+          kept: [],
+        },
+        conflicts: [],
+      },
+    ];
   if (p === "/api/first-contact/plan" && method === "POST") {
     const lines = [
       "uci set dhcp.lan.ignore='1'",
