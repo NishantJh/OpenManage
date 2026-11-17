@@ -80,7 +80,7 @@ export function pictureLayout(
   return { nodes, links, more: aps.length - shown.length, height };
 }
 
-const short = (s: string) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
+const short = (s: string) => (s.length > 16 ? s.slice(0, 15) + "…" : s);
 const HALF = { internet: 28, router: 34, ap: 28 };
 
 export function NetworkPicture({

@@ -62,3 +62,48 @@ describe("pictureLayout", () => {
     expect(out.links[0].from).toBe("internet");
   });
 });
+
+describe("pictureLayout boxes", () => {
+  // Tile is 56 wide (router 68); an access point label sits to the right, two lines, up to
+  // 18 characters. No two boxes may overlap for 1 to 5 access points.
+  const boxes = (n: number) => {
+    const devs = [
+      d("r", "router", "online"),
+      ...Array.from({ length: n }, (_, i) =>
+        d("a" + i, "access_point", i === 1 ? "offline" : "online"),
+      ),
+    ];
+    const { nodes } = pictureLayout(devs, {});
+    const out: { id: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (const nd of nodes) {
+      const half = nd.role === "router" ? 34 : 28;
+      out.push({
+        id: nd.id + "-tile",
+        x1: nd.x - half,
+        y1: nd.y - half,
+        x2: nd.x + half,
+        y2: nd.y + half,
+      });
+      if (nd.role === "ap")
+        out.push({
+          id: nd.id + "-label",
+          x1: nd.x + half + 12,
+          y1: nd.y - 16,
+          x2: nd.x + half + 12 + 140,
+          y2: nd.y + 18,
+        });
+    }
+    return out;
+  };
+  for (const n of [1, 2, 3, 4, 5]) {
+    it("has no overlapping tiles or labels with " + n + " access points", () => {
+      const b = boxes(n);
+      for (let i = 0; i < b.length; i++)
+        for (let j = i + 1; j < b.length; j++) {
+          const o =
+            b[i].x1 < b[j].x2 && b[j].x1 < b[i].x2 && b[i].y1 < b[j].y2 && b[j].y1 < b[i].y2;
+          expect(o, b[i].id + " vs " + b[j].id).toBe(false);
+        }
+    });
+  }
+});

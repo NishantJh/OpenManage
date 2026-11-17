@@ -4729,10 +4729,10 @@ td:nth-child(4) {
 }
 @media (max-width: 760px) {
   .net-label {
-    font-size: 17px;
+    font-size: 15px;
   }
   .net-sub {
-    font-size: 15px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
