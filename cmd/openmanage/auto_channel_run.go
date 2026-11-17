@@ -234,6 +234,17 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 		}
 	}
 	a.ingestChannelScan(ctx, ingestSourcePoll, d.ID, d.Scan)
+	// Radar events (R12): the same read already holds the DFS state iw reported. Fail closed and
+	// quiet: a device without logread, or a log with no radar lines, stores nothing, no error.
+	dfs := map[int]string{}
+	for _, states := range d.Scan.dfsState {
+		for ch, state := range states {
+			dfs[ch] = state
+		}
+	}
+	if res := session.run(radarLogOperation); res.Status == "ok" {
+		a.ingestRadar(ctx, ingestSourcePoll, d.ID, res.Output, dfs)
+	}
 }
 
 // runAutoChannelCycle reads, plans and (unless dry) applies one round. userID is the

@@ -18,7 +18,10 @@ const (
 	entityServices     = "services"
 	entityNeighbourAP  = "neighbour AP"
 	entityChanSurvey   = "channel survey"
+	entityRadarEvent   = "radar event"
+	entityDFSChannel   = "DFS channel"
 	maxScanRecords     = 200
+	maxRadarEvents     = 200
 )
 
 func healthDetailRecords(d *healthDetail) []deviceRecord {
