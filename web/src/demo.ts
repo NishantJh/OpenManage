@@ -1331,6 +1331,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
           kept: [],
         },
         conflicts: [],
+        profile: { SSIDs: ["Home"], Country: "GB", Encryption: "psk2", Roaming11r: false },
       },
     ];
   if (p === "/api/first-contact/plan" && method === "POST") {

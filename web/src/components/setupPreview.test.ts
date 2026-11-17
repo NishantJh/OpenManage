@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupItems } from "./SetupPreview";
+import { groupItems, nextApProfile } from "./SetupPreview";
 import type { SetupItem } from "./SetupPreview";
 
 const mk = (key: string, group: string): SetupItem => ({
@@ -16,5 +16,16 @@ describe("groupItems", () => {
     const g = groupItems([mk("a", "Wi-Fi"), mk("b", "Network"), mk("c", "Wi-Fi")]);
     expect(g.map(([n]) => n)).toEqual(["Wi-Fi", "Network"]);
     expect(g[0][1].map((i) => i.key)).toEqual(["a", "c"]);
+  });
+});
+
+describe("nextApProfile", () => {
+  it("is null with no other access point", () => {
+    expect(nextApProfile(null)).toBeNull();
+    expect(nextApProfile({ plan: {} as never, conflicts: [] })).toBeNull();
+  });
+  it("gives country and Wi-Fi names from the other access points", () => {
+    const v = { plan: {} as never, conflicts: [], profile: { Country: "GB", SSIDs: ["Home"] } };
+    expect(nextApProfile(v)).toEqual({ country: "GB", ssids: ["Home"] });
   });
 });
