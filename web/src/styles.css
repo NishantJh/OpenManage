@@ -4596,69 +4596,144 @@ td:nth-child(4) {
   margin: 2px 0 0;
 }
 
-/* Home hero (UX4) and network picture */
+/* Home hero (UX4) and network picture: gradient card, glass tiles (mockup designs/ui-v3) */
 .home-hero {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 16px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
   align-items: center;
-  gap: 16px;
-  padding: 20px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surface);
+  gap: 10px;
+  padding: 28px 30px;
+  border-radius: var(--r-hero);
+  color: #fff;
+  background:
+    radial-gradient(520px 300px at 88% 10%, var(--hero-c), transparent 70%),
+    linear-gradient(120deg, var(--hero-a), var(--hero-b));
+  box-shadow: 0 30px 60px -28px var(--hero-a);
 }
 .home-hero.calm {
-  background: var(--ok-soft);
+  background:
+    radial-gradient(520px 300px at 88% 10%, #2bb673, transparent 70%),
+    linear-gradient(120deg, #1d6fd8, #4a4ee0);
+}
+.home-hero-eye {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  opacity: 0.85;
 }
 .home-hero h2 {
-  margin: 0;
-  font: 600 22px var(--font);
+  margin: 8px 0;
+  font: 800 32px/1.12 var(--font);
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.home-hero h2 span {
+  display: block;
 }
 .home-hero p {
-  margin: 6px 0 14px;
-  color: var(--gray-100);
+  margin: 0 0 20px;
+  max-width: 420px;
+  font-size: 15px;
+  opacity: 0.88;
+  color: inherit;
 }
 .home-hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-@media (max-width: 720px) {
+.home-hero .ui-btn {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: none;
+}
+.home-hero .ui-btn-primary {
+  border-color: transparent;
+  background: #fff;
+  color: var(--hero-a);
+}
+.home-hero .ui-btn-primary:hover:not(:disabled) {
+  background: #eef1ff;
+}
+.home-hero .ui-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+@media (max-width: 760px) {
   .home-hero {
     grid-template-columns: 1fr;
+    padding: 22px 20px;
+    border-radius: 22px;
+  }
+  .home-hero h2 {
+    font-size: 25px;
   }
 }
 .net-pic {
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 .net-link {
   fill: none;
-  stroke: var(--line);
+  stroke: rgba(255, 255, 255, 0.5);
   stroke-width: 2;
+  stroke-dasharray: 5 6;
 }
 .net-link.down {
-  stroke: var(--bad);
-  stroke-dasharray: 4 4;
+  stroke: #ffb4a8;
 }
 .net-dot {
-  fill: var(--primary);
+  fill: #fff;
 }
 .net-node rect {
-  fill: var(--surface-3);
-  stroke: var(--line);
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: rgba(255, 255, 255, 0.4);
+}
+.net-node.router rect {
+  fill: rgba(255, 255, 255, 0.22);
 }
 .net-node.down rect {
-  stroke: var(--bad);
+  stroke: #ffb4a8;
+  stroke-dasharray: 4 4;
 }
-.net-glyph {
-  font: 600 11px var(--font);
-  fill: var(--text-2);
+.net-icon {
+  color: #fff;
+  stroke: #fff;
+}
+.net-node.down .net-icon {
+  stroke: #ffc9c0;
+}
+.net-status {
+  fill: #4ade80;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.net-status.down {
+  fill: #ff8a7a;
 }
 .net-label {
-  font: 10px var(--font);
-  fill: var(--muted);
+  font: 700 12.5px var(--font);
+  fill: #fff;
+}
+.net-sub {
+  font: 500 11px var(--font);
+  fill: rgba(255, 255, 255, 0.75);
+}
+.net-node.down .net-sub {
+  fill: #ffc9c0;
+}
+@media (max-width: 760px) {
+  .net-label {
+    font-size: 17px;
+  }
+  .net-sub {
+    font-size: 15px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .net-dot {

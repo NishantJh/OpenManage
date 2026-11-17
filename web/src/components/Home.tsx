@@ -218,7 +218,7 @@ export default function Home({
       <PageHeader
         icon={<Router size={22} />}
         tone="blue"
-        title={greeting() + ", " + username}
+        title="Home"
         subtitle={
           loading || loadError
             ? "Loading your network."
@@ -258,6 +258,7 @@ export default function Home({
         clientsBy={clientsBy}
         items={heroItems}
         loading={loading || attention.state.phase === "loading"}
+        greeting={greeting() + ", " + username}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
