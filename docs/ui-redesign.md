@@ -2,6 +2,8 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map) · builds on [ui.md](ui.md)
 
+No UI change from store review R5/R16/R20/R30 beyond the live data rule in [ui.md](ui.md#live-data-rule). A "could not store the last read" line on the device page is still open (the warning shows on "What changed" and as an attention card).
+
 Status: design review, 2026-11-16. Decisions answered by Nishant the same day (section 6). Nothing here is built. Build is on hold: no slice starts without his go.
 
 Goal: a fancy, polished, logical interface that welcomes a newbie and does not slow an expert. Icons, pictures and motion where they help. One product look on every page.

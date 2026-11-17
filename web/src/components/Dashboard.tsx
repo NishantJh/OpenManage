@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { startPoll } from "../useApi";
 import type { Device } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
@@ -64,11 +63,6 @@ export default function Dashboard({
     void load();
     void loadAudit();
     void loadMonitoring();
-    return startPoll(() => {
-      void load(true);
-      void loadMonitoring();
-      void attention.reload();
-    }, 30000);
   }, []);
   const filtered = devices.filter((d) =>
     [d.name, d.address, d.model, d.firmware].join(" ").toLowerCase().includes(query.toLowerCase()),
@@ -95,6 +89,7 @@ export default function Dashboard({
       <ReloadOnStateChange
         onChange={() => {
           void load(true);
+          void loadMonitoring();
           void attention.reload();
         }}
       />

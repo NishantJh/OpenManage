@@ -126,6 +126,19 @@ func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureRes
 		}
 		return out, nil
 	}
+	// A read that is not OpenManage's own change, taken while a change, restore or flash holds the
+	// device, can see a half-applied state that is then undone. It would store a false "changed
+	// outside OpenManage" row (store review R5). Skip it like a stale read; the next read after
+	// the job stores it.
+	if !ownChange && !out.First && prevDigest != digest {
+		if reason, berr := deviceBusy(ctx, tx, deviceID); berr != nil || reason != "" {
+			out.Stale = true
+			if err := scanConfigSnapshot(tx.QueryRow(ctx, `SELECT `+configSnapshotColumns+` FROM config_snapshots WHERE id=$1`, prevID), &out.Snapshot); err != nil {
+				return out, storeFailed
+			}
+			return out, nil
+		}
+	}
 
 	var changes []deviceChange
 	var devName string
