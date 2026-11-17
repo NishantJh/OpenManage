@@ -48,6 +48,8 @@ type deviceSettings struct {
 	InterfaceFields []settingField `json:"interface_fields"`
 	// DHCPFields are the live dnsmasq and DHCP pool fields.
 	DHCPFields []settingField `json:"dhcp_fields"`
+	// FirewallFields are the policy fields of the live firewall zones, by zone name.
+	FirewallFields []settingField `json:"firewall_fields"`
 }
 
 // getDeviceSettings exports the device's live UCI configuration, groups it by
@@ -107,8 +109,12 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	for i := range dhcp {
 		dhcp[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(dhcp[i])
 	}
+	firewall := firewallFields(cfg)
+	for i := range firewall {
+		firewall[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(firewall[i])
+	}
 	writeJSON(w, http.StatusOK, deviceSettings{
-		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp,
+		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp, FirewallFields: firewall,
 	})
 }
 

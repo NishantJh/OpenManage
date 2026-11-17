@@ -21,6 +21,7 @@ func TestBatchEditableFieldSafetyPolicy(t *testing.T) {
 		{"dropbear.port", false},
 		{"network.lan.ipaddr", false},
 		{"firewall.@zone[0].input", false},
+		{"firewall.@zone[1].forward", true},
 		{"system.ntp.server", true},
 		{"network.lan.dns", false},
 	}

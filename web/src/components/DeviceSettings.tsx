@@ -235,6 +235,7 @@ export default function DeviceSettings({
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
   const [ackDisruption, setAckDisruption] = useState(false),
+    [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null);
   useAutoClear(message?.tone === "notice", () => setMessage(null));
@@ -347,7 +348,9 @@ export default function DeviceSettings({
         ? (settings?.interface_fields ?? [])
         : current?.key === "dhcp"
           ? (settings?.dhcp_fields ?? [])
-          : (current?.fields ?? []);
+          : current?.key === "firewall"
+            ? (settings?.firewall_fields ?? [])
+            : (current?.fields ?? []);
   const fieldsFor = (key: string, fallback?: SettingField[]) =>
     key === "wireless"
       ? (settings?.fields ?? [])
@@ -355,7 +358,9 @@ export default function DeviceSettings({
         ? (settings?.interface_fields ?? [])
         : key === "dhcp"
           ? (settings?.dhcp_fields ?? [])
-          : (fallback ?? []);
+          : key === "firewall"
+            ? (settings?.firewall_fields ?? [])
+            : (fallback ?? []);
   const pendingFor = (key: string, fallback?: SettingField[]) =>
     settings
       ? fieldsFor(key, fallback).filter((f) => {
@@ -372,6 +377,10 @@ export default function DeviceSettings({
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const hasManagementMove = changedFields.some((f) => f.management);
+  // Moving the router (or the device that hands out addresses) cuts every device off until it
+  // reconnects, so it has its own tick box. The server refuses the preview without it.
+  const needsRouterMoveAck =
+    hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
 
   async function refreshSettings() {
     if (!deviceId) return;
@@ -454,6 +463,7 @@ export default function DeviceSettings({
           })),
           acknowledge_disruption: ackDisruption,
           confirm_name: typedName,
+          acknowledge_router_move: needsRouterMoveAck && ackRouterMove,
         },
         "Could not preview the settings changes",
       );
@@ -727,6 +737,7 @@ export default function DeviceSettings({
                                       setPreview(null);
                                       setMessage(null);
                                       setAckDisruption(false);
+                                      setAckRouterMove(false);
                                     }}
                                     label={
                                       "Unlock this existing " + niceLabel(f.label) + " to edit it"
@@ -742,6 +753,7 @@ export default function DeviceSettings({
                                     setPreview(null);
                                     setMessage(null);
                                     setAckDisruption(false);
+                                    setAckRouterMove(false);
                                   }}
                                 />
                               </div>
@@ -780,6 +792,13 @@ export default function DeviceSettings({
                         label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."
                       />
                     )}
+                    {needsRouterMoveAck && (
+                      <Checkbox
+                        checked={ackRouterMove}
+                        onChange={setAckRouterMove}
+                        label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
+                      />
+                    )}
                     {(hasAddressChange || addressChange) && (
                       <label className="settings-risk-ack">
                         Type <code>{selectedDevice?.name || "the device name"}</code> to confirm the
@@ -799,6 +818,7 @@ export default function DeviceSettings({
                         busy ||
                         !changedFields.length ||
                         (hasDisruptiveChange && !ackDisruption) ||
+                        (needsRouterMoveAck && !ackRouterMove) ||
                         (hasAddressChange && typedName !== (selectedDevice?.name ?? ""))
                       }
                     >

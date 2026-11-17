@@ -56,7 +56,7 @@ func vlanApplySectionDigest(cfg uciConfig, pkg, section string) string {
 	for path := range cfg {
 		if path == base || strings.HasPrefix(path, base+".") {
 			parts := strings.Split(path, ".")
-			if len(parts) == 3 && secretOption.MatchString(parts[2]) {
+			if len(parts) == 3 && secretOptionName(parts[2]) {
 				continue
 			}
 			keys = append(keys, path)
@@ -159,7 +159,7 @@ func buildVLANApplyOps(changes []configChange) ([]vlanApplyOp, []vlanApplyOp, st
 		if len(parts) != 2 && len(parts) != 3 {
 			return nil, nil, "the plan contains a configuration path this apply does not support"
 		}
-		if len(parts) == 3 && secretOption.MatchString(parts[2]) {
+		if len(parts) == 3 && secretOptionName(parts[2]) {
 			return nil, nil, "the plan contains a secret option and cannot be applied"
 		}
 		if len(parts) == 2 {
