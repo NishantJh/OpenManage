@@ -36,10 +36,15 @@ type enrollResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// encryptionKey reads a 32-byte base64-encoded key. It is deliberately not
-// generated automatically: losing this key makes stored SSH credentials unrecoverable.
+// encryptionKey reads a 32-byte base64-encoded key from OPENMANAGE_ENCRYPTION_KEY, or
+// from the key file first-run setup wrote (first_run_setup.go). It is never generated
+// silently: the setup screen shows the recovery key once, because losing this key makes
+// stored SSH credentials unrecoverable.
 func encryptionKey() ([]byte, error) {
 	raw := strings.TrimSpace(os.Getenv("OPENMANAGE_ENCRYPTION_KEY"))
+	if raw == "" {
+		raw = readKeyFile()
+	}
 	if raw == "" {
 		return nil, errEncryptionKeyMissing
 	}

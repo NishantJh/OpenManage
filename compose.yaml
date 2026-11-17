@@ -25,6 +25,9 @@ services:
       # Temporary guest passes (E3c) are off unless set to 1. Leave off until the hostapd
       # reload is confirmed on the lab device.
       OPENMANAGE_GUEST_PASS_KEYS: "${OPENMANAGE_GUEST_PASS_KEYS:-}"
+    volumes:
+      # First-run setup keeps the generated encryption key here (outside the database).
+      - openmanage_data:/data
     ports:
       - "${OPENMANAGE_PORT:-127.0.0.1:8080}:8080"
     depends_on:
@@ -62,3 +65,4 @@ services:
 
 volumes:
   openmanage_db:
+  openmanage_data:

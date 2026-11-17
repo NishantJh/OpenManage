@@ -262,6 +262,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	}
 	handle("GET /api/healthz", a.health)
 	handle("POST /api/auth/login", a.login)
+	handle("GET /api/setup/status", a.setupStatus)
+	handle("POST /api/setup", a.setupFirstRun)
 	handle("GET /api/auth/me", a.me)
 	handle("POST /api/auth/logout", a.logout)
 	handle("GET /api/preferences/ui", a.getUIPrefs)
@@ -574,6 +576,9 @@ func main() {
 	if err = bootstrapAdmin(ctx, pool); err != nil {
 		log.Fatalf("admin bootstrap: %v", err)
 	}
+	if err = announceFirstRunSetup(ctx, pool); err != nil {
+		log.Fatalf("first-run setup: %v", err)
+	}
 
 	trustedProxies = parseTrustedProxies(env("OPENMANAGE_TRUSTED_PROXY", ""))
 	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
@@ -669,8 +674,11 @@ func bootstrapAdmin(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	username := strings.TrimSpace(os.Getenv("OPENMANAGE_ADMIN_USERNAME"))
 	password := os.Getenv("OPENMANAGE_ADMIN_PASSWORD")
+	if username == "" && password == "" {
+		return nil // first-run setup in the browser creates the administrator (first_run_setup.go)
+	}
 	if username == "" || len(password) < 12 || strings.Contains(strings.ToLower(password), "replace-with") {
-		return errors.New("no users exist: set OPENMANAGE_ADMIN_USERNAME and OPENMANAGE_ADMIN_PASSWORD (at least 12 characters) for first startup")
+		return errors.New("OPENMANAGE_ADMIN_USERNAME and OPENMANAGE_ADMIN_PASSWORD (at least 12 characters) must both be valid, or both left empty to use first-run setup in the browser")
 	}
 	if len(password) > 72 {
 		return errors.New("OPENMANAGE_ADMIN_PASSWORD must be no more than 72 bytes")
@@ -689,7 +697,7 @@ func bootstrapAdmin(ctx context.Context, db *pgxpool.Pool) error {
 
 func (a *app) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/healthz" || r.URL.Path == "/api/auth/login" {
+		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/healthz" || r.URL.Path == "/api/auth/login" || r.URL.Path == "/api/setup/status" || r.URL.Path == "/api/setup" {
 			next.ServeHTTP(w, r)
 			return
 		}

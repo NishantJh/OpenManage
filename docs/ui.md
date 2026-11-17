@@ -305,7 +305,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
 | **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. |
-| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. |
+| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). |
 
 ### 8. Room for future features
 

@@ -15,7 +15,7 @@ COPY --from=frontend /src/web/dist/ ./cmd/openmanage/web/dist/
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/openmanage ./cmd/openmanage
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-RUN apk add --no-cache ca-certificates tzdata && addgroup -S openmanage && adduser -S -G openmanage openmanage
+RUN apk add --no-cache ca-certificates tzdata && addgroup -S openmanage && adduser -S -G openmanage openmanage && install -d -o openmanage -g openmanage -m 700 /data
 WORKDIR /app
 COPY --from=backend /out/openmanage /app/openmanage
 USER openmanage

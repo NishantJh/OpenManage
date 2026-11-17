@@ -909,6 +909,14 @@ let uiPrefs = { simple_mode: false };
 
 function route(path: string, method: string, body: any): [number, unknown] | null {
   const p = path.split("?")[0];
+  // /?setup in demo mode previews first-run setup (N1a).
+  const demoSetup = typeof location !== "undefined" && location.search.includes("setup");
+  if (p === "/api/setup/status") return [200, { needs_setup: demoSetup }];
+  if (p === "/api/setup")
+    return body?.code === "demo-code"
+      ? [200, { ok: true, recovery_key: "Zm9yLWRlbW8tb25seS1ub3QtYS1yZWFsLWtleS0xMjM=" }]
+      : [403, { error: "that setup code is not right" }];
+  if (p === "/api/auth/me" && demoSetup) return [401, { error: "authentication required" }];
   if (p === "/api/auth/me")
     return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
   if (p === "/api/auth/login")

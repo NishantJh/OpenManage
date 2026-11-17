@@ -542,6 +542,29 @@ footer a {
   font-size: 12px;
   line-height: 1.5;
 }
+.auth-key {
+  display: block;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--gray-60);
+  border-radius: 9px;
+  background: var(--gray-28);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.auth-card .auth-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.auth-card .auth-check input {
+  width: auto;
+  margin: 0;
+}
 .signed-in {
   font-size: 11px;
 }

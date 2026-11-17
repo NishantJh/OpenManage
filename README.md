@@ -36,8 +36,8 @@ Check each project's documentation for current requirements before you choose.
 OpenManage is designed to run in Docker Compose inside a Proxmox LXC. The [home setup guide](docs/operations.md#home-setup-on-proxmox-install-add-devices-get-ready-for-wi-fi-sign-in) covers that path from start to enrolled devices.
 
 1. Clone the repository, enter its directory, and copy `.env.example` to `.env`.
-2. Set `POSTGRES_PASSWORD` and `OPENMANAGE_ADMIN_PASSWORD` to unique random values. The administrator password must be at least 12 characters. The first administrator is created only when the users table is empty.
-3. Set `OPENMANAGE_ENCRYPTION_KEY` to a base64-encoded 32-byte key (`openssl rand -base64 32`). Back it up with the database. Without it, stored device credentials cannot be recovered. See [Backup and recovery](docs/operations.md#backup-and-recovery).
+2. Set `POSTGRES_PASSWORD` to a unique random value.
+3. First start: open the web page. It asks for a one-time setup code printed in the server log (`docker compose logs app`), an administrator name and a password of at least 12 characters, then shows a recovery key once. Save it: it is the encryption key that protects stored device credentials, and without it they cannot be recovered. To skip the screen, set `OPENMANAGE_ADMIN_USERNAME`, `OPENMANAGE_ADMIN_PASSWORD` and your own `OPENMANAGE_ENCRYPTION_KEY` (`openssl rand -base64 32`) in `.env`. See [Backup and recovery](docs/operations.md#backup-and-recovery).
 4. Set `OPENMANAGE_PORT`. The default, `127.0.0.1:8080`, is reachable only from the server itself. For LAN access, use the server's LAN address, such as `192.168.1.10:8080`.
 5. **Choose your transport before logging in from another device.** Default: put OpenManage behind a trusted HTTPS reverse proxy and set `OPENMANAGE_COOKIE_SECURE=true` ([HTTPS guide](docs/operations.md#https-deployment-recommended-default)). Direct HTTP works only on a trusted, isolated LAN, because logins and session cookies are not encrypted in transit. Do not use it on guest Wi-Fi, shared networks, or the internet.
 6. Start the stack:
