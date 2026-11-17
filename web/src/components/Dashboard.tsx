@@ -99,6 +99,8 @@ export default function Dashboard({
         devices={devices}
         needsYou={needsYou}
         simple={uiPrefs.simple}
+        onSimpleChange={(next) => void uiPrefs.setSimple(next)}
+        simpleBusy={uiPrefs.busy}
         onLogout={onLogout}
         onChangePassword={() => setChangingPassword(true)}
         overlays={

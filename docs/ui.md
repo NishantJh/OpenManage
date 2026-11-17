@@ -281,6 +281,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 ### 6. Shell
 
 - Device settings freshness (L2): the page header says "Last read from the device <time> (<source>)". It opens on the stored settings at once and refreshes from the device in the background; an offline device still shows its settings with the old time.
+- v3 shell (UX2): sidebar groups Overview (Home, Devices, Map, Usage) · Network (Wi-Fi, Guest Wi-Fi, Addresses, Connections) · Care (Updates, Activity, Settings). Labels "Updates" and "Connections"; no URL changed. Addresses is its own item (tab of Devices before). People is a tab of Settings (`/people` still works). Top bar: search, `ModeSwitch` (Simple | Expert, same `simple_mode` pref), theme, bell, account; glass background. Sidebar fills the page height; Expert can fold it to a 68 px icon rail (`om_rail` in localStorage) and every user gets the rail from 761 to 1100 px. Phone: bottom bar Home · Devices · Wi-Fi · Map · More; More opens a `BottomSheet`.
 - Sidebar 248px white. Each item: 30px tile in its section hue (soft), label, optional count. Active: soft hue background, tile filled with the hue, white icon.
 - Top bar on the canvas: search pill (devices, clients, pages), theme toggle, red bell when Needs you > 0, account pill with menu.
 - Content max 1400px. Breakpoints: ≤1100 KPI 2 columns, 2:1 rows stack; ≤760 existing phone bottom bar, tables become cards.

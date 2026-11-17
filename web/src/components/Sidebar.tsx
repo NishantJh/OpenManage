@@ -9,13 +9,16 @@ import {
   Wifi,
   QrCode,
   History,
-  Users,
+  Hash,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChartColumn,
   Settings2,
   Network,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import SupportLinks from "./SupportLinks";
+import { Button } from "./ui";
 import type { Tone } from "./ui";
 
 export const sectionIcons: Record<SectionKey, ReactNode> = {
@@ -27,7 +30,7 @@ export const sectionIcons: Record<SectionKey, ReactNode> = {
   wifi: <Wifi size={16} />,
   guests: <QrCode size={16} />,
   network: <Network size={16} />,
-  people: <Users size={16} />,
+  addresses: <Hash size={16} />,
   activity: <History size={16} />,
   settings: <Settings2 size={16} />,
 };
@@ -40,18 +43,22 @@ export const sectionTones: Record<SectionKey, Tone> = {
   wifi: "violet",
   guests: "amber",
   network: "green",
-  people: "pink",
+  addresses: "pink",
   activity: "slate",
   settings: "gray",
 };
-const groupLabel = { overview: "Overview", manage: "Manage" } as const;
+const groupLabel = { overview: "Overview", network: "Network", care: "Care" } as const;
 
 export default function Sidebar({
   deviceCount,
   simple = false,
+  rail = false,
+  onToggleRail,
 }: {
   deviceCount: number;
   simple?: boolean;
+  rail?: boolean;
+  onToggleRail?: () => void;
 }) {
   const section = sectionOf(usePage());
   // A section with only advanced pages would be hidden too; none today, but keep the rule.
@@ -59,7 +66,7 @@ export default function Sidebar({
     (s) => !simple || s.pages.some((p) => !advancedPages.includes(p)),
   );
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${rail ? " sidebar-rail" : ""}`}>
       <div className="brand">
         <a
           className="brand-link"
@@ -81,7 +88,7 @@ export default function Sidebar({
         </a>
       </div>
       <nav aria-label="Main">
-        {(["overview", "manage"] as const).map((group) => (
+        {(["overview", "network", "care"] as const).map((group) => (
           <Fragment key={group}>
             <div className="nav-group">{groupLabel[group]}</div>
             {visible
@@ -112,6 +119,17 @@ export default function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
+        {onToggleRail && (
+          <Button
+            variant="icon"
+            className="rail-toggle"
+            ariaPressed={rail}
+            ariaLabel={rail ? "Expand the sidebar" : "Collapse the sidebar"}
+            title={rail ? "Expand the sidebar" : "Collapse the sidebar"}
+            onClick={onToggleRail}
+            icon={rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          />
+        )}
         <div className="support">
           <small>Free for personal use</small>
           <SupportLinks />
