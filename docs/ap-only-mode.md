@@ -130,7 +130,7 @@ Proposed defaults, for Nishant to confirm:
 
 1. Mode is derived from managed devices, no user switch. [Yes, 2026-11-17.]
 2. Router pages greyed with the "add an OpenWrt router" card, not hidden. [Yes, 2026-11-17.]
-3. Fingerprint "Check my router" only on a click, read-only, no login. **Default yes.**
+3. Fingerprint "Check my router" only on a click, read-only, no login; shown only when no router is added (hidden in router mode). [Yes, 2026-11-17.]
 4. No reading of the foreign router's lease table in v1; optional paste or upload later (AO7). AP-only mode only; router mode reads leases from the OpenWrt router as today. [Yes, 2026-11-17.]
 5. Guest Wi-Fi in AP-only mode: shared guest network (no VLAN, guests can reach home devices, said plainly), also offered in router mode for users who do not want VLANs. [Decided 2026-11-17.]
 6. SQM, firewall, DNS names stay off until an OpenWrt router exists (no AP-side substitute). [Yes, 2026-11-17.]
