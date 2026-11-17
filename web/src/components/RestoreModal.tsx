@@ -65,6 +65,7 @@ export default function RestoreModal({
         </>
       }
       art={<DeviceArt kind={artKind(device.role, device.model)} state="attention" size={72} />}
+      short
       steps={["Read what happens", "Confirm and restore"]}
       step={confirmName || password ? 2 : 1}
       dirty={Boolean(confirmName || password)}
