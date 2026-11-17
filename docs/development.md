@@ -80,6 +80,7 @@ Audit security-sensitive operations with initiator, device, operation type, life
 - Before changing credential schema or encryption format, define a migration and recovery plan. Never silently replace the encryption key or discard existing ciphertext.
 - Keep SSH operations time-bounded and cancellation-aware. Bound command output and concurrency, and ensure cancellations release sessions and connections.
 - Resource budgets in Compose are intentional; any background polling or concurrency feature must have explicit limits.
+- Poll cost on the device is part of "lightweight": measure CPU time, peak memory and bytes per status and client poll on the AX23 (lab run, roadmap 4.2) and record the numbers here. A new read added to a poll states its cost in the PR.
 
 ## CI runners
 

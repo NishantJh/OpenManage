@@ -73,7 +73,7 @@ Three levels. Every option on a device is reachable at one of them.
 | System > Startup: local startup (`rc.local`) | Settings > Services: "Startup script" | Missing | Expert | L20 |
 | System > Scheduled tasks (crontab) | Settings > Services: "Scheduled tasks" | Missing | Expert | L20 |
 | System > Mount points | Settings > Storage | Missing | Advanced | L19 |
-| System > LED configuration | Settings > Lights | Missing | Advanced | L19 |
+| System > LED configuration | Settings > Lights (incl. "Status light" on/off) | Missing | Advanced | L19 |
 | System > Backup / Flash firmware | Backups, Firmware | Built | Simple | – |
 | System > Reboot | Device page | Built | Simple | – |
 | **Network** > Interfaces | Settings > Interfaces | Partly: 8 options, static address move only | Advanced; "Internet" and "Local network" cards in Simple | L12 |
@@ -89,6 +89,7 @@ Three levels. Every option on a device is reachable at one of them.
 | Network > Static routes, rules | Settings > Routes | Missing | Advanced | L16 |
 | Network > Firewall: zones, forwards, rules, NAT, IP sets | Settings > Firewall | 6 options, unsafe (P2-8) | Advanced; "Open a port" card in Simple (router only) | L17, L18 |
 | Network > Diagnostics | Device page **Tools**: ping, traceroute, name lookup with a typed target | Fixed triage checks only | Advanced | L23 |
+| (no LuCI page) Find this device | Device page header menu and Tools: "Find this device" blinks its light | Missing | Simple | L23 |
 | Network > SQM, DDNS, UPnP, WireGuard, others | Settings > Services, shown only when the package is installed; else an "Install" card | Missing | Advanced | L21 |
 | Any other package (adblock, mwan3, statistics …) | Expert > All settings | Read-only | Expert | L9 |
 
@@ -179,6 +180,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 | SSH keys | Add, remove. | OpenManage's own key cannot be removed. Verified by a fresh login. |
 | Service on at boot / start / stop / restart | Typed op per service name from the device's own list. | Refusal list in 5.2. Stop of a needed service asks the reconnect tick. |
 | Scheduled tasks, startup script, custom firewall include | Decided: build (decision 1). Whole-file replace through a typed op: old file kept in the encrypted backup, preview shows a text diff, typed device name, audit holds a digest (not the text). | Size limit; admin; Expert only. |
+| Find this device | Typed op: write the `timer` trigger to the LED picked from board facts (S14) for 30 s, then write back the trigger read just before. Not UCI, no config change, no rollback needed; a reboot also restores it. | Operator may run; refused while the device is busy (flash, restore); a second click stops it early. |
 | Diagnostics | Typed ops with one validated argument (hostname or IP; no spaces or shell characters), fixed timeouts, output capped. | Operator role may run; no device write. |
 | Logs, processes, connections | Read-only typed ops, output capped and secret-scrubbed. | – |
 
@@ -295,20 +297,20 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 | Slice | Scope | Done when (beyond catalog guard tests) |
 |---|---|---|
 | L9 | Expert "All settings" writes: any package, section, option; always management class + pinned backup | Lab: set an option in a package with no catalog entry; undo restores it. Secrets stay locked. |
-| L10 | System: logging, NTP server, description, all `system` options | Lab apply + forced rollback. |
+| L10 | System: logging (incl. "Send logs to another computer": remote syslog address and port, plain field), NTP server, description, all `system` options | Lab apply + forced rollback. |
 | L11 | Access: dropbear instances, device web page (uhttpd), device password, SSH keys | Lab: SSH port change verified at the new port and stored; removing OpenManage's key is refused; password change leaves key login working. |
 | L12 | Interfaces: every protocol LuCI core offers (static, DHCP, PPPoE, DHCPv6, unmanaged), IPv6 fields, add and delete an interface, zone assignment; Simple "Internet" and "Local network" cards | Lab: WAN static ↔ DHCP on the VM; delete of the management interface refused. Router test only with him at his desk. |
 | L13 | Ports and bridges (not VLANs), global options | Lab: MTU and bridge member change on a non-management bridge. |
-| L14 | Wireless: all radio and network options, MAC filter, add and delete a network (password through L5), mesh and client links read-only | Radio: add a second SSID, a client joins, delete it; reconnect tick enforced. |
+| L14 | Wireless: all radio and network options, MAC filter, add and delete a network (password through L5), mesh and client links read-only. Tuning options get plain labels and a recommended mark (multicast to unicast, DTIM, minimum signal, minimum data rate, 802.11v, proxy ARP, isolation, hidden, client limit `maxassoc`, power, width); a field the radio or wpad build cannot do is hidden with the reason (S14). Minimum signal and minimum rate previews list the clients from the store that would likely lose Wi-Fi. MAC deny list doubles as "Block on Wi-Fi" (L18 shortcut) where no router is managed. | Radio: add a second SSID, a client joins, delete it; reconnect tick enforced; a minimum-signal preview names the weak test client. |
 | L15 | DHCP and DNS: all dnsmasq tabs, IPv6 (odhcpd), hostnames and DNS records; static leases link to Addresses | Lab: add a hostname, resolve it from a lab client; bad option rolled back by the health step. |
 | L16 | Routes and rules, IPv4 and IPv6 | Lab: add a route, see it in the stored live routes, undo. |
 | L17 | Firewall: defaults, zones, forwardings | Lab: analyzer cases; zone edit on a non-management zone applied. |
-| L18 | Firewall: port forwards, traffic rules, NAT rules, IP sets; Simple "Open a port" card | Lab: forward a port to a lab client and reach it from the WAN side; reorder rules. |
-| L19 | Services (on at boot, start, stop, restart), Storage, Lights | Lab: stop and start a harmless service; refusal list enforced. |
-| L20 | Scheduled tasks, startup script, firewall include (decision 1) | Lab: add a cron line, see it run, undo restores the file. |
+| L18 | Firewall: port forwards, traffic rules, NAT rules, IP sets; Simple "Open a port" card; "Block this device" shortcut on a client (fills a named, tagged reject rule by MAC on the router; in AP-only mode the MAC deny list on the APs, L14), shown in the basket like any edit, Undo removes it | Lab: forward a port to a lab client and reach it from the WAN side; reorder rules; block and unblock a lab client. |
+| L19 | Services (on at boot, start, stop, restart), Storage, Lights ("Status light" on/off as UCI `system.led`, LED list from S14) | Lab: stop and start a harmless service; refusal list enforced; status light off survives a reboot. |
+| L20 | Scheduled tasks, startup script, firewall include (decision 1). Lines written by Wi-Fi schedules ([wifi](wifi.md) R10) are one tagged block, shown locked with "Managed by Wi-Fi schedule". | Lab: add a cron line, see it run, undo restores the file; the tagged block cannot be edited here. |
 | L21 | Installed-service pages. First SQM (used by one-button setup OB4), then DDNS, UPnP, WireGuard; "Install" card when missing | Per package: lab apply; SQM page and OB4 write the same options. |
 | L22 | Status tab: logs, routes, connections, firewall counters, processes | Output capped and scrubbed (test with a planted secret); works for Operator role. |
-| L23 | Tools tab: ping, traceroute, name lookup with a typed target | Argument tests (shell characters refused); lab run. |
+| L23 | Tools tab: ping, traceroute, name lookup with a typed target; "Find this device" (5.5) | Argument tests (shell characters refused); lab run; on the AX23 the light blinks and its old trigger is back after 30 s. |
 | L24 | Parity checklist `docs/luci-parity.md`: every LuCI menu entry on 24.10 and 25.12 → screen, checked on the AX23 and the main router | Every row ticked or listed as "not copied" with the reason from 3.3. Only then call LuCI redundant. |
 
 Order notes:
