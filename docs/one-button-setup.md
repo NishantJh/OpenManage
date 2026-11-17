@@ -2,7 +2,7 @@
 
 Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices). Reviewed 2026-11-16 against the store, [settings-full](settings-full.md) and the UI v3 plan (`ui-redesign.md`, PR #617): findings in [section 11](#11-design-review-2026-11-16), already folded into the text.
 
-Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-defaults-in-brackets) · [11. Review](#11-design-review-2026-11-16)
+Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16)
 
 ## 1. Goal and verdict
 
@@ -194,7 +194,7 @@ Rules (suggest only):
 - A clear evening slowdown (cable): suggest a time-based rate later (needs a typed cron item; out of v1).
 - Bounds: never below 50% or above 95% of the best measured speed.
 
-One card at a time: "Your internet looks faster than the limit we set. Raise it?" with recommended value filled. Modes: **Ask** (default), **Auto within bounds** (opt-in, audited, undoable, only changes the two rates). Every change is a normal settings batch. Tuner never runs on a device the busy-claim holds.
+One card at a time: "Your internet looks faster than the limit we set. Raise it?" with recommended value filled. Modes: **Ask** (default), **Auto within bounds** (off by default, opt-in, audited, undoable, only changes the two rates). Every change is a normal settings batch. Tuner never runs on a device the busy-claim holds.
 
 ## 8. Wi-Fi link between APs
 
@@ -207,7 +207,7 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 - One shared 5 GHz channel for all mesh members, non-DFS; auto channel already skips radios with a mesh (wifi.md); the link button sets that channel for the group. This undoes the channel spread from section 5 for those APs: the preview says so, and changing the channel of an AP with clients needs the disconnect tick.
 - The link changes how OpenManage reaches the device, so it passes the management check (settings-full L4, which knows Wi-Fi uplinks). Turning on STP on the parent is a write on a live AP with its own tick.
 - Same-radio AP plus mesh halves airtime per hop. Prefer one hop; warn on two or more.
-- 2.4 GHz is never used for the link.
+- **Link radio: 5 GHz first, 2.4 GHz as fallback** (decided 2026-11-17). The pre-check reads the signal to each parent on both radios. 5 GHz at -65 dBm or better: link on 5 GHz. 5 GHz too weak but 2.4 GHz at -70 dBm or better (far APs, thick walls): the card offers "Link on 2.4 GHz (slower)" with a plain warning that speed behind this AP will be low and shared with 2.4 GHz clients, plus "move it closer" and "add a cable" as the better fixes. Both too weak: refuse. One radio per link, never both at once (no gain, double airtime cost). 2.4 GHz link uses channel 1, 6 or 11 at 20 MHz, shared by the group. The 2.4 GHz threshold is a first value; lab sets it. **Client Wi-Fi stays on both radios** of a Wi-Fi-linked AP, so old 2.4 GHz-only devices keep working (his rule 2026-11-17); the link button never removes or turns off a client network, and its done-check reads back that every client network on both radios is still up.
 - Tagged VLANs do not run over Wi-Fi links ([vlans](vlans.md) V10); an AP-local guest zone is the later answer.
 - 802.11r works across mesh-linked APs when `ft_over_ds` is off (over-the-air) and keys are generated locally, which the roaming profile already does.
 - Loops: a mesh-linked AP that later gets a cable creates a loop. STP is enabled on the bridges at both ends as part of the link; the existing C1d check flags "has cable and mesh".
@@ -215,7 +215,7 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 
 ### 8.3 Flow (safe against stranding)
 
-1. **Pre-check (read-only, ingested):** the AP scans from its final place and reads the signal to each candidate parent. Needs at least -65 dBm, else "too far, move it or add a cable". Also: radios, `wpad` variant, free flash, open guards (existing mesh gate).
+1. **Pre-check (read-only, ingested):** the AP scans from its final place and reads the signal to each candidate parent. On 5 GHz it needs at least -65 dBm; below that the 2.4 GHz fallback is offered if its signal allows (8.2), else "too far, move it or add a cable". Also: radios, `wpad` variant, free flash, open guards (existing mesh gate).
 2. **Plan:** parent choice, channel, key, STP; preview with diff.
 3. **Apply with the cable still plugged in**, with the automatic rollback window raised from 60 s to 5 minutes for this step (an exception to settings-full decision 4, which keeps 60 s; the engine gets the window as a parameter in L0d, and only this flow may raise it); verify the mesh peer is established and stable and a probe frame crosses it (the cable alone would hide a broken link, so a cable-only pass is not enough).
 4. Card: "Unplug the cable now." The app waits and reads over the new path. Reachable and stable: confirm, keep. Not reachable: the on-device rollback restores the wired config; plug the cable back and nothing is lost.
@@ -244,19 +244,19 @@ Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB0 is pure code and can start o
 
 Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, batman-adv multi-hop, time-of-day SQM rates.
 
-## 10. Questions (defaults in brackets)
+## 10. Questions (all answered 2026-11-17)
 
 1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, decided 2026-11-16.]
 2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
 3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), first-boot image later? [Yes, decided 2026-11-17; link-local path dropped, see 6.]
-4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16.]
-5. Mesh only on the 5 GHz radio, one hop recommended? [Yes.]
+4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16. Confirmed 2026-11-17: Auto is off until the user turns it on; setup never turns it on.]
+5. Mesh only on the 5 GHz radio, one hop recommended? [His rule 2026-11-17: old devices must not break, so a Wi-Fi-linked AP keeps its client Wi-Fi on both radios (2.4 and 5 GHz). The link uses 5 GHz when reachable and falls back to 2.4 GHz with a "slower" warning when it is not (far APs), see 8.]
 6. First contact: path B (IPv6 link-local, no login) as the v1 default? [No, decided 2026-11-17: no host networking, it breaks a Windows installer. Path A with a one-line SSH command and an exact LuCI click path.]
-7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, follows settings-full decision 3.]
-8. 6 GHz radios left off in v1? [Yes.]
-9. Metered lines: one capped speed test, no scheduled tests? [Yes.]
-10. The 5 minute window for the Wi-Fi link step as the one exception to the 60 s rule? [Yes, after L0d.]
-11. Uplink in the WAN port: stop and ask to move the cable (v1), no automatic bridging? [Yes.]
+7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, decided 2026-11-17.]
+8. 6 GHz radios left off in v1? [Yes, decided 2026-11-17.]
+9. Metered lines: one capped speed test, no scheduled tests? [Yes, decided 2026-11-17.]
+10. The 5 minute window for the Wi-Fi link step as the one exception to the 60 s rule? [Yes, after L0d; decided 2026-11-17.]
+11. Uplink in the WAN port: stop and ask to move the cable (v1), no automatic bridging? [Yes, decided 2026-11-17.]
 
 ## 11. Design review, 2026-11-16
 
