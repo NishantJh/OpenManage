@@ -79,7 +79,7 @@ func undoInputs(cfg uciConfig, fix []configBatchItem) ([]configBatchInput, bool,
 				return nil, false, "the original value cannot be restored here; use the settings editor"
 			}
 			in.Remove = true
-		} else if f.validate(item.OldValue) != "" {
+		} else if f.Validate(item.OldValue) != "" {
 			return nil, false, "the original value is not accepted by the settings editor"
 		}
 		if requiresExistingValueUnlock(f, current) {

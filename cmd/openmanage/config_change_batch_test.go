@@ -307,12 +307,12 @@ func TestEncryptionChangeRequiresUnlockAndRefusesEnterpriseModes(t *testing.T) {
 		t.Fatal("encryption change with unlock_existing was refused")
 	}
 	for _, mode := range []string{"wpa2", "wpa3", "none"} {
-		if enc.validate(mode) == "" {
+		if enc.Validate(mode) == "" {
 			t.Errorf("encryption %q must be refused", mode)
 		}
 	}
 	for _, mode := range []string{"psk2", "sae"} {
-		if enc.validate(mode) != "" {
+		if enc.Validate(mode) != "" {
 			t.Errorf("encryption %q must be accepted", mode)
 		}
 	}

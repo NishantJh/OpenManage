@@ -93,10 +93,10 @@ func TestDHCPFieldsResolve(t *testing.T) {
 		}
 	}
 	server, _ := settingsField("dhcp.@dnsmasq[0].server")
-	if msg := server.validate("/example.com/192.0.2.53"); msg != "" {
+	if msg := server.Validate("/example.com/192.0.2.53"); msg != "" {
 		t.Fatalf("per-domain upstream server rejected: %s", msg)
 	}
-	if msg := server.validate("/bad/"); msg == "" {
+	if msg := server.Validate("/bad/"); msg == "" {
 		t.Fatal("malformed per-domain server accepted")
 	}
 	for _, bad := range []string{"2,1.1.1.1", "6,not-an-ip", "3,2606:4700::1", "15,bad domain"} {
@@ -163,10 +163,10 @@ func TestSettingsFieldValidators(t *testing.T) {
 		if !ok {
 			t.Fatalf("no field with key %q", c.key)
 		}
-		if f.validate == nil {
+		if f.Validate == nil {
 			t.Fatalf("field %q has no validator", c.key)
 		}
-		got := f.validate(c.value) == ""
+		got := f.Validate(c.value) == ""
 		if got != c.wantOK {
 			t.Errorf("validate(%q, %q) ok=%v, want %v", c.key, c.value, got, c.wantOK)
 		}

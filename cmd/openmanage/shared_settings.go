@@ -283,7 +283,7 @@ func (a *app) adoptSharedSetting(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "this device does not have a value for that setting")
 		return
 	}
-	if msg := f.validate(value); msg != "" {
+	if msg := f.Validate(value); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -375,7 +375,7 @@ func validateSharedSetting(s sharedSetting) string {
 			}
 		case "htmode":
 			f, _ := settingsField("wireless.radio0.htmode")
-			if msg := f.validate(s.Value); msg != "" {
+			if msg := f.Validate(s.Value); msg != "" {
 				return msg
 			}
 		case "roaming":
@@ -389,7 +389,7 @@ func validateSharedSetting(s sharedSetting) string {
 	if !ok {
 		return "this setting cannot be shared"
 	}
-	if msg := f.validate(s.Value); msg != "" {
+	if msg := f.Validate(s.Value); msg != "" {
 		return msg
 	}
 	return validateSharedScope(s.ScopeKind, s.ScopeRef)
@@ -511,7 +511,7 @@ func planSharedDeviceWithDomains(d sharedDevice, cfg uciConfig, profile []shared
 		if present && cur == want {
 			continue
 		}
-		if present && f.validate(cur) != "" {
+		if present && f.Validate(cur) != "" {
 			// The undo batch must pass the same validation, so a value it could not put back
 			// is left for the device page instead of being overwritten without a way back.
 			skipped = append(skipped, f.Label+" has a value that cannot be restored by undo; change it on the device page.")
