@@ -169,6 +169,9 @@ export type DeviceSettingsPackage = { version: string; sections: DeviceSettingsS
 export type DeviceSettings = {
   device_id: string;
   captured_at: string;
+  // When a device last returned this configuration, and who read it (poll, backup, refresh...).
+  read_at: string;
+  read_source: string;
   packages: Record<string, DeviceSettingsPackage>;
   fields?: SettingField[];
   interface_fields?: SettingField[];

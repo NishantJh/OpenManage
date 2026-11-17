@@ -51,9 +51,9 @@ config service 'home'
 	option param_enc 'encoded-55'
 	option update_url 'https://me:urlpass99@dyn.example.net/update'
 
-package uhttpd
+package upnpd
 
-config uhttpd 'main'
+config upnpd 'config'
 	option listen_http 'listen-on-wan'
 `
 
@@ -82,9 +82,13 @@ func TestRecordsHoldNoPlantedSecret(t *testing.T) {
 		t.Errorf("wwan fields: %v", wwan.Fields)
 	}
 	// A package with no typed category keeps option names only.
-	web := got["other / uci section / uhttpd.uhttpd.main"]
-	if web.Fields["listen_http_digest"] == "" || web.Fields["listen_http"] != "" || web.Fields["type"] != "uhttpd" {
+	web := got["other / uci section / upnpd.upnpd.config"]
+	if web.Fields["listen_http_digest"] == "" || web.Fields["listen_http"] != "" || web.Fields["type"] != "upnpd" {
 		t.Errorf("other fields: %v", web.Fields)
+	}
+	snmp := got["other / uci section / snmpd.com2sec.public"]
+	if snmp.Fields["community_digest"] == "" || snmp.Fields["community"] != "" || snmp.Fields["type"] != "com2sec" {
+		t.Errorf("other fields: %v", snmp.Fields)
 	}
 }
 

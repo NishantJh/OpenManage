@@ -687,6 +687,8 @@ function deviceSettings(id: string): T.DeviceSettings {
   return {
     device_id: id,
     captured_at: now(),
+    read_at: now(),
+    read_source: "poll",
     packages: {
       system: {
         version: "1",

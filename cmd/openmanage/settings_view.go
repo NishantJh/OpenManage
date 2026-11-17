@@ -2,16 +2,19 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
-// settingsExportOperation reads the full UCI configuration for the settings view.
-// Like the snapshot export it opens a live SSH session, so it is admin-only; the
-// response also redacts secret-looking values before they leave the server.
+// settingsExportOperation names the settings view for role checks: it is admin-only because
+// the stored configuration holds every option. Other writers also use it as the live full
+// export (preview, apply checks). The view itself redacts secret-looking values.
 var settingsExportOperation = operation{
 	Name: "uci_export", Label: "Configuration export", Class: operationRead,
 	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: configExportLimit,
@@ -39,8 +42,12 @@ type settingsPackage struct {
 }
 
 type deviceSettings struct {
-	DeviceID   string                     `json:"device_id"`
-	CapturedAt time.Time                  `json:"captured_at"`
+	DeviceID   string    `json:"device_id"`
+	CapturedAt time.Time `json:"captured_at"`
+	// ReadAt is when a device last returned this configuration; ReadSource is who read it
+	// (poll, backup, refresh, apply, outside_change). The page shows both as a freshness line.
+	ReadAt     time.Time                  `json:"read_at"`
+	ReadSource string                     `json:"read_source"`
 	Packages   map[string]settingsPackage `json:"packages"`
 	// Fields are the per-device Wi-Fi fields that the fixed schema cannot list.
 	Fields []settingField `json:"fields"`
@@ -52,9 +59,10 @@ type deviceSettings struct {
 	FirewallFields []settingField `json:"firewall_fields"`
 }
 
-// getDeviceSettings exports the device's live UCI configuration, groups it by
-// package, and redacts secret-looking option values. The raw export never leaves
-// the server.
+// getDeviceSettings serves the settings view from the store (docs/settings-full.md 6.1): the
+// device's newest stored configuration, grouped by package, secrets redacted. It opens no SSH
+// session, so an offline device still shows its settings. The page calls
+// POST /api/devices/{id}/refresh to bring the store up to date; read_at says how fresh it is.
 func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	if !validUUID(deviceID) {
@@ -66,28 +74,22 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
 	defer cancel()
-	target, err := a.loadDeviceTarget(ctx, deviceID)
-	if err != nil {
-		status, msg := targetError(err)
-		writeError(w, status, msg)
+	var address string
+	if err := a.db.QueryRow(ctx, `SELECT address FROM devices WHERE id=$1`, deviceID).Scan(&address); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "device not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not load the device")
 		return
 	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	sc, found, err := a.stateConfigOf(ctx, deviceID)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "could not open a verified SSH session to the device")
+		writeError(w, http.StatusInternalServerError, "the stored configuration could not be read")
 		return
 	}
-	result := session.run(settingsExportOperation)
-	session.Close()
-	if result.Status != "ok" {
-		writeError(w, http.StatusBadGateway, "configuration export failed: "+result.Error)
-		return
-	}
-	// Keep what the editor read, so every other page shows the same value (docs/device-data.md S4, M3).
-	a.ingestLiveExport(ctx, ingestSourceManual, deviceID, r.Context().Value(userContextKey).(authUser).ID, false, result.Output)
-	cfg, err := parseUCIExport(result.Output)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "the device did not return a UCI configuration export")
+	if !found {
+		writeError(w, http.StatusNotFound, "No configuration has been read from this device yet. Use Refresh, or check that the device is reachable.")
 		return
 	}
 	key, err := encryptionKey()
@@ -96,26 +98,34 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
+	writeJSON(w, http.StatusOK, buildDeviceSettings(deviceID, sc, address, key, canDo(user.Role, "edit_settings_fields")))
+}
+
+// buildDeviceSettings turns a stored configuration into the settings view. It is pure: no
+// network, no database.
+func buildDeviceSettings(deviceID string, sc stateConfig, address string, key []byte, canEdit bool) deviceSettings {
+	cfg := sc.Cfg
 	fields := wirelessFields(cfg)
 	for i := range fields {
-		fields[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(fields[i])
+		fields[i].Editable = canEdit && batchEditableField(fields[i])
 	}
-	interfaces := interfaceFields(cfg, target.Address)
+	interfaces := interfaceFields(cfg, address)
 	for i := range interfaces {
-		interfaces[i].Editable = canDo(user.Role, "edit_settings_fields") &&
+		interfaces[i].Editable = canEdit &&
 			(batchEditableField(interfaces[i]) || (interfaces[i].Management && addressEditableField(interfaces[i])))
 	}
 	dhcp := dhcpFields(cfg)
 	for i := range dhcp {
-		dhcp[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(dhcp[i])
+		dhcp[i].Editable = canEdit && batchEditableField(dhcp[i])
 	}
 	firewall := firewallFields(cfg)
 	for i := range firewall {
-		firewall[i].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(firewall[i])
+		firewall[i].Editable = canEdit && batchEditableField(firewall[i])
 	}
-	writeJSON(w, http.StatusOK, deviceSettings{
-		DeviceID: deviceID, CapturedAt: time.Now().UTC(), Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp, FirewallFields: firewall,
-	})
+	return deviceSettings{
+		DeviceID: deviceID, CapturedAt: sc.ReadAt, ReadAt: sc.ReadAt, ReadSource: sc.Source,
+		Packages: groupSettings(cfg, key), Fields: fields, InterfaceFields: interfaces, DHCPFields: dhcp, FirewallFields: firewall,
+	}
 }
 
 // groupSettings turns a parsed UCI export into per-package sections with secret
