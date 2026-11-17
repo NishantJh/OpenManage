@@ -972,7 +972,200 @@ if (demoStress) {
     });
 }
 
+// P18: one place shapes the demo profiles for every page. ?stress adds the 2 extra access points
+// (30-character names) to clients, usage, map, topology and guest Wi-Fi; ?empty empties every list.
+const demoHas = (k: string) => typeof location !== "undefined" && location.search.includes(k);
+const stressNames = ["Basement workshop access point", "Top floor guest bedroom point"];
+const stressClients = Array.from({ length: 8 }, (_, i) => {
+  const dev = i % 2 ? "d6" : "d5";
+  return {
+    ...clients[0],
+    id: "cs" + i,
+    label: "Kitchen smart speaker with long name " + (i + 1),
+    name: "Kitchen smart speaker with long name " + (i + 1),
+    mac_hint: "…:" + String(i + 10) + ":ef",
+    device_id: dev,
+    estimated_device_id: dev,
+    signal_dbm: -55 - i * 3,
+    signals: [{ device_name: stressNames[i % 2], smoothed_dbm: -55 - i * 3, connected: true }],
+  };
+});
+function shapeDemo(p: string, method: string, res: [number, unknown]): [number, unknown] {
+  if (method !== "GET" || res[0] !== 200) return res;
+  const d: any = res[1];
+  const empty = demoHas("empty");
+  const stress = demoHas("stress");
+  if (empty) {
+    if (Array.isArray(d) && p !== "/api/users") return [200, []];
+    if (p === "/api/network-state") return [200, { ...d, devices: [], clients: [] }];
+    if (p === "/api/usage" && d.interfaces) return [200, { ...d, interfaces: [] }];
+    if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
+    if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
+    if (p === "/api/floor-plan") return [200, { rooms: [], placements: [] }];
+    if (p === "/api/guest-wifi") return [200, { groups: [] }];
+    if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
+    if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
+    if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
+    if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
+    if (/^\/api\/devices\/[^/]+\/guest-wifi$/.test(p))
+      return [200, { networks: [], snapshot_captured_at: null }];
+    return res;
+  }
+  if (!stress) return res;
+  if (p === "/api/wifi-clients") return [200, [...d, ...stressClients]];
+  if (p === "/api/network-state") return [200, { ...d, clients: [...d.clients, ...stressClients] }];
+  if (p === "/api/usage" && d.interfaces) {
+    const ap = d.interfaces.find((x: any) => x.device_id === "d2" && x.kind === "port");
+    return [
+      200,
+      {
+        ...d,
+        interfaces: [
+          ...d.interfaces,
+          ...stressNames.flatMap((n, i) =>
+            ap
+              ? [
+                  {
+                    ...ap,
+                    device_id: "d" + (5 + i),
+                    device_name: n,
+                    label: "Workshop bench desktop computer",
+                    clients: [
+                      {
+                        name: "Kitchen smart speaker with long name " + (i + 1),
+                        mac_hint: "…:1" + i,
+                        ip: "192.168.1." + (60 + i),
+                      },
+                    ],
+                  },
+                ]
+              : [],
+          ),
+        ],
+      },
+    ];
+  }
+  if (p === "/api/usage/devices")
+    return [
+      200,
+      {
+        ...d,
+        devices: [
+          ...d.devices,
+          ...stressClients.map((c, i) => ({
+            id: c.id,
+            name: c.name,
+            mac_hint: c.mac_hint,
+            ip: "192.168.1." + (60 + i),
+            wifi: true,
+            up_bytes: (20 - i) * 1e6,
+            down_bytes: (300 - i * 20) * 1e6,
+          })),
+        ],
+      },
+    ];
+  if (p === "/api/usage/clients")
+    return [
+      200,
+      {
+        ...d,
+        clients: [
+          ...d.clients,
+          ...stressClients.map((c, i) => ({
+            id: c.id,
+            name: c.name,
+            mac_hint: c.mac_hint,
+            up_bytes: (20 - i) * 1e6,
+            down_bytes: (300 - i * 20) * 1e6,
+          })),
+        ],
+      },
+    ];
+  if (p === "/api/wifi/roaming-check" && d.networks?.length) {
+    const n0 = d.networks[0];
+    const more = ["d5", "d6"].map((id, i) => ({
+      ...n0.members[0],
+      device_id: id,
+      device_name: stressNames[i],
+      channel: i ? "149" : "40",
+    }));
+    return [
+      200,
+      {
+        ...d,
+        networks: [
+          { ...n0, members: [...n0.members, ...more] },
+          { ...n0, ssid: "Extended family and friends network", issues: [], members: more },
+          ...d.networks.slice(1),
+        ],
+      },
+    ];
+  }
+  if (p === "/api/floor-plan")
+    // d5 is placed, d6 stays unplaced so the "not placed" list is exercised.
+    return [200, { ...d, placements: [...d.placements, { device_id: "d5", x: 8, y: 2 }] }];
+  if (p === "/api/guest-wifi") {
+    const extra = ["d5", "d6"].map((id, i) => ({
+      device_id: id,
+      device_name: stressNames[i],
+      section: "guest",
+      qr_supported: true,
+      snapshot_captured_at: now(),
+    }));
+    const g0 = d.groups[0];
+    return [
+      200,
+      {
+        groups: [
+          { ...g0, devices: [...g0.devices, ...extra] },
+          {
+            ...g0,
+            key: "Guests of the whole extended family|guest2|psk2",
+            ssid: "Guests of the whole extended family",
+            network: "guest2",
+            devices: extra,
+          },
+        ],
+      },
+    ];
+  }
+  if (p === "/api/network/topology") {
+    const base = d.devices.find((x: any) => x.device_id === "d2");
+    return [
+      200,
+      {
+        ...d,
+        devices: [
+          ...d.devices,
+          ...["d5", "d6"].map((id, i) => ({
+            ...base,
+            device_id: id,
+            device_name: stressNames[i],
+            address: "192.168.1." + (5 + i),
+          })),
+        ],
+        links: [
+          ...d.links,
+          ...["d5", "d6"].map((id, i) => ({
+            device_id: id,
+            device_name: stressNames[i],
+            behind_device_id: "d1",
+            behind_device_name: "Main router",
+            port: "lan" + (i + 2),
+            kind: "wired",
+          })),
+        ],
+      },
+    ];
+  }
+  return res;
+}
 function route(path: string, method: string, body: any): [number, unknown] | null {
+  const res = routeBase(path, method, body);
+  return res ? shapeDemo(path.split("?")[0], method, res) : res;
+}
+
+function routeBase(path: string, method: string, body: any): [number, unknown] | null {
   const p = path.split("?")[0];
   // /?setup in demo mode previews first-run setup (N1a).
   const demoSetup = typeof location !== "undefined" && location.search.includes("setup");
@@ -1886,7 +2079,7 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
             target: "mediatek/filogic",
             arch: "aarch64_cortex-a53",
             board_name: "tplink,archer-ax23",
-            model: "TP-Link Archer AX23",
+            model: devices.find((d) => d.id === m![1])?.model ?? "TP-Link Archer AX23",
             package_manager: "opkg",
             packages: [
               pk("base-files", "1561-r28959"),

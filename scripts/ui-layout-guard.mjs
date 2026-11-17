@@ -55,10 +55,49 @@ const pages = [
   ["addresses", "/addresses"],
   ["settings", "/preferences"],
 ];
+// P18 / 5.3: every other route and in-page tab, and `?empty` on the key pages. To keep CI time
+// flat these run at 390 + 1440, light only, both modes; routes and tabs with stress data only.
+const extraPages = [
+  ["usage", "/usage"],
+  ["guest", "/guest-wifi"],
+  ["activity", "/activity"],
+  ["checks", "/checks"],
+  ["backups", "/backups"],
+  ["devicepicker", "/settings"],
+  ["connections", "/network"],
+  ["vlanplan", "/network/plan"],
+  ["pathtest", "/network/path-test"],
+  ["rollouts", "/firmware/rollouts"],
+  ["software", "/firmware/software"],
+  ["packages", "/firmware/packages"],
+  ["people", "/people"],
+  ["router", "/devices/d1"],
+  ["wifi-clients", "/wifi?tab=clients"],
+  ["wifi-roaming", "/wifi?tab=roaming"],
+  ["wifi-channels", "/wifi?tab=channels"],
+  ["addr-addresses", "/addresses?tab=addresses"],
+  ["addr-reservations", "/addresses?tab=reservations"],
+  ["addr-plan", "/addresses?tab=plan"],
+  ["addr-auto", "/addresses?tab=auto"],
+  ["device-settings", "/devices/d2/settings"],
+  ["device-backups", "/devices/d2/backups"],
+  ["device-firmware", "/devices/d2/updates"],
+  ["settings-schedules", "/preferences?tab=schedules"],
+  ["settings-notifications", "/preferences?tab=notifications"],
+  ["settings-integrations", "/preferences?tab=integrations"],
+];
+const emptyPages = ["home", "devices", "wifi", "addresses", "usage", "map"].map((n) => {
+  const hit = [...pages, ...extraPages].find(([k]) => k === n);
+  return hit ?? ["map", "/floor-plan"];
+});
+// [name, path, data, widths, themes]
+const jobs = [];
+for (const [n, p] of pages) for (const d of ["normal", "stress"]) jobs.push([n, p, d, "full"]);
+for (const [n, p] of extraPages) jobs.push([n, p, "stress", "lite"]);
+for (const [n, p] of emptyPages) jobs.push([n, p, "empty", "lite"]);
 const widths = quick ? [390, 1440] : [390, 1000, 1440];
 const themes = quick ? ["light"] : ["light", "dark"];
 const modes = ["simple", "expert"];
-const datas = ["normal", "stress"];
 
 // Runs inside the page. Returns findings as short strings.
 function inspect() {
@@ -174,31 +213,34 @@ mkdirSync(outDir, { recursive: true });
 const found = new Set();
 let shots = 0;
 try {
-  for (const theme of themes)
-    for (const width of widths) {
+  for (const theme of ["light", "dark"])
+    for (const width of [390, 1000, 1440]) {
+      const fullRun = themes.includes(theme) && widths.includes(width);
+      const liteRun = theme === "light" && (width === 390 || width === 1440);
+      if (!fullRun && !liteRun) continue;
       const ctx = await browser.newContext({ viewport: { width, height: 900 } });
       await ctx.addInitScript((t) => localStorage.setItem("om_theme", t), theme);
       for (const mode of modes)
-        for (const data of datas)
-          for (const [name, path] of pages) {
-            const id = `${name}-${mode}-${data}-${theme}-${width}`;
-            const page = await ctx.newPage();
-            const errs = [];
-            page.on("pageerror", (e) => errs.push(e.message));
-            page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
-            const q = [data === "stress" ? "stress" : "", mode === "expert" ? "expert" : ""].filter(Boolean);
-            await page.goto(baseUrl + path + (q.length ? "?" + q.join("&") : ""));
-            await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
-            await page.waitForTimeout(400);
-            const findings = await page.evaluate(inspect);
-            for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
-            for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
-            if (findings.length || flags.includes("--shots")) {
-              await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });
-              shots++;
-            }
-            await page.close();
+        for (const [name, path, data, scope] of jobs) {
+          if (scope === "full" ? !fullRun : !liteRun) continue;
+          const id = `${name}-${mode}-${data}-${theme}-${width}`;
+          const page = await ctx.newPage();
+          const errs = [];
+          page.on("pageerror", (e) => errs.push(e.message));
+          page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+          const q = [data === "normal" ? "" : data, mode === "expert" ? "expert" : ""].filter(Boolean);
+          await page.goto(baseUrl + path + (q.length ? (path.includes("?") ? "&" : "?") + q.join("&") : ""));
+          await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
+          await page.waitForTimeout(400);
+          const findings = await page.evaluate(inspect);
+          for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
+          for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
+          if (findings.length || flags.includes("--shots")) {
+            await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });
+            shots++;
           }
+          await page.close();
+        }
       await ctx.close();
     }
 } finally {

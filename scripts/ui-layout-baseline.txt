@@ -1,4 +1,6 @@
 # Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.
+connections expert stress light 390: narrow wrap: small"Living room AP · port #, Bas"
+connections simple stress light 390: narrow wrap: small"Living room AP · port #, Bas"
 devices expert stress dark 390: narrow wrap: b"Basement workshop access poi"
 devices expert stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
 devices expert stress light 390: narrow wrap: b"Basement workshop access poi"
@@ -31,3 +33,9 @@ home simple stress dark 390: overlap: span"Your network is up." x span"# things 
 home simple stress light 1000: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 1440: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 390: overlap: span"Your network is up." x span"# things need you."
+usage expert stress light 1440: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage expert stress light 390: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage expert stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
+usage simple stress light 1440: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage simple stress light 390: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage simple stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
