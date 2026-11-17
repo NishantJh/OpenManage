@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { RefreshCw, FileClock, Check, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { CaptureResult, ConfigSnapshot, Device, SnapshotChanges } from "../types";
 import ChangeSettingPanel from "./ChangeSettingPanel";
@@ -31,11 +31,19 @@ export default function ConfigModal({
   async function load() {
     setLoading(true);
     try {
-      const r = await apiFetch("/api/devices/" + device.id + "/config-snapshots");
-      if (!r.ok) throw Error();
-      setSnapshots(await r.json());
-    } catch {
-      setMessage({ text: "Could not load configuration snapshots.", tone: "error" });
+      setSnapshots(
+        await apiJSON<ConfigSnapshot[]>(
+          "/api/devices/" + device.id + "/config-snapshots",
+          "GET",
+          undefined,
+          "Could not load configuration snapshots.",
+        ),
+      );
+    } catch (e) {
+      setMessage({
+        text: e instanceof Error ? e.message : "Could not load configuration snapshots.",
+        tone: "error",
+      });
     } finally {
       setLoading(false);
     }
