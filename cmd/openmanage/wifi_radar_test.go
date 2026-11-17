@@ -120,6 +120,31 @@ func TestRadarRecords(t *testing.T) {
 	})
 }
 
+func TestPreserveRadarLastSeen(t *testing.T) {
+	t1 := "2026-11-17T20:15:00Z"
+	t2 := "2026-11-17T21:15:00Z"
+	prev := []deviceRecord{
+		{Category: "wifi", Entity: entityRadarEvent, Key: "52", Fields: map[string]string{"channel": "52", "count": "2", "last_seen": t1}},
+		{Category: "wifi", Entity: entityRadarEvent, Key: "100", Fields: map[string]string{"channel": "100", "count": "1", "last_seen": t1}},
+	}
+	recs := []deviceRecord{
+		{Category: "wifi", Entity: entityRadarEvent, Key: "52", Fields: map[string]string{"channel": "52", "count": "2", "last_seen": t2}},
+		{Category: "wifi", Entity: entityRadarEvent, Key: "100", Fields: map[string]string{"channel": "100", "count": "2", "last_seen": t2}},
+		{Category: "wifi", Entity: entityRadarEvent, Key: "104", Fields: map[string]string{"channel": "104", "count": "1", "last_seen": t2}},
+		{Category: "wifi", Entity: entityDFSChannel, Key: "52", Fields: map[string]string{"state": "usable"}},
+	}
+	preserveRadarLastSeen(recs, prev)
+	if got := recs[0].Fields["last_seen"]; got != t1 {
+		t.Fatalf("unchanged count moved last_seen to %q, want %q", got, t1)
+	}
+	if got := recs[1].Fields["last_seen"]; got != t2 {
+		t.Fatalf("grown count kept last_seen %q, want %q", got, t2)
+	}
+	if got := recs[2].Fields["last_seen"]; got != t2 {
+		t.Fatalf("new channel last_seen = %q, want %q", got, t2)
+	}
+}
+
 func TestRadarLogCommandUsesOnlyStockTools(t *testing.T) {
 	allowed := map[string]bool{"logread": true, "grep": true, "tail": true, "DFS-RADAR": true,
 		"n": true, "dev": true, "null": true}
@@ -209,11 +234,50 @@ func TestIngestRadarStoresRecordsQuietly(t *testing.T) {
 		t.Fatalf("radar records wrote %d change rows; they must be quiet", changes)
 	}
 
-	// Replaced wholesale: a later read without the DFS state removes its rows.
-	a.ingestRadar(ctx, ingestSourcePoll, deviceID,
-		"daemon.notice hostapd: wlan1: DFS-RADAR-DETECTED freq=5260", nil)
+	// Replaced wholesale: a later read without channel 104 or the DFS state removes their rows,
+	// while channel 52 stays at count 1 and keeps its earlier last_seen.
+	t1 := time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+	t2 := t1.Add(30 * time.Minute)
+	t3 := t2.Add(30 * time.Minute)
+	oneLine := "daemon.notice hostapd: wlan1: DFS-RADAR-DETECTED freq=5260"
+	a.ingestRadarAt(ctx, ingestSourcePoll, deviceID, oneLine, nil, t1)
 	events, dfs = stored()
 	if events != 1 || dfs != 0 {
 		t.Fatalf("after the second read: %d radar events and %d DFS channels, want 1 and 0", events, dfs)
+	}
+	var kept string
+	if err := db.QueryRow(ctx, `SELECT fields->>'last_seen' FROM device_records
+		WHERE device_id=$1 AND entity=$2 AND key='52'`, deviceID, entityRadarEvent).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if kept != lastSeen {
+		t.Fatalf("unchanged count moved last_seen from %q to %q", lastSeen, kept)
+	}
+
+	// Same log read twice, later: last_seen must stay unchanged when the count did not rise.
+	a.ingestRadarAt(ctx, ingestSourcePoll, deviceID, oneLine, nil, t2)
+	if err := db.QueryRow(ctx, `SELECT fields->>'last_seen' FROM device_records
+		WHERE device_id=$1 AND entity=$2 AND key='52'`, deviceID, entityRadarEvent).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if kept != lastSeen {
+		t.Fatalf("same log read twice moved last_seen to %q, want %q", kept, lastSeen)
+	}
+
+	// Once the count grows, last_seen updates to the newer read time.
+	a.ingestRadarAt(ctx, ingestSourcePoll, deviceID, oneLine+"\n"+oneLine, nil, t3)
+	if err := db.QueryRow(ctx, `SELECT fields->>'count', fields->>'last_seen' FROM device_records
+		WHERE device_id=$1 AND entity=$2 AND key='52'`, deviceID, entityRadarEvent).Scan(&count, &lastSeen); err != nil {
+		t.Fatal(err)
+	}
+	if count != "2" || lastSeen != t3.Format(time.RFC3339) {
+		t.Fatalf("grown count gave (%q, %q), want (2, %q)", count, lastSeen, t3.Format(time.RFC3339))
+	}
+
+	// Empty log and no DFS state: rotated-out events are replaced with an empty set so old rows vanish.
+	a.ingestRadarAt(ctx, ingestSourcePoll, deviceID, "", nil, t3.Add(time.Minute))
+	events, dfs = stored()
+	if events != 0 || dfs != 0 {
+		t.Fatalf("empty read left %d radar events and %d DFS channels, want 0 and 0", events, dfs)
 	}
 }

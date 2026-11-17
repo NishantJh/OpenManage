@@ -111,16 +111,60 @@ func radarRecords(events []radarEvent, dfs map[int]string) []deviceRecord {
 }
 
 // ingestRadar stores radar detections and the DFS channel state an auto channel read saw.
-// Both entities are replaced wholesale, so a channel whose events rotated out of the log, or
-// that iw no longer reports, disappears with the next read. Quiet by design: nothing to store
-// is not an error.
+// Both entities are replaced wholesale (even when empty, so rotated-out events disappear).
+// Quiet by design: nothing to store is not an error.
 func (a *app) ingestRadar(ctx context.Context, source, deviceID, logText string, dfs map[int]string) {
-	recs := radarRecords(parseRadarEvents(logText, time.Now()), dfs)
-	if len(recs) == 0 {
-		return
+	a.ingestRadarAt(ctx, source, deviceID, logText, dfs, time.Now())
+}
+
+// preserveRadarLastSeen keeps a channel's stored last_seen while its count has not grown since
+// the previous read, so re-reading the same ring-buffer lines on later polls does not advance
+// last_seen. Once the count rises, the newer read time stands.
+func preserveRadarLastSeen(recs, prev []deviceRecord) {
+	type prior struct {
+		count    int
+		lastSeen string
 	}
+	byKey := map[string]prior{}
+	for _, r := range prev {
+		if r.Category != "wifi" || r.Entity != entityRadarEvent {
+			continue
+		}
+		n, err := strconv.Atoi(r.Fields["count"])
+		if err != nil || r.Fields["last_seen"] == "" {
+			continue
+		}
+		byKey[r.Key] = prior{count: n, lastSeen: r.Fields["last_seen"]}
+	}
+	for i := range recs {
+		if recs[i].Category != "wifi" || recs[i].Entity != entityRadarEvent {
+			continue
+		}
+		p, ok := byKey[recs[i].Key]
+		if !ok {
+			continue
+		}
+		if n, err := strconv.Atoi(recs[i].Fields["count"]); err == nil && n <= p.count {
+			recs[i].Fields["last_seen"] = p.lastSeen
+		}
+	}
+}
+
+func (a *app) ingestRadarAt(ctx context.Context, source, deviceID, logText string, dfs map[int]string, now time.Time) {
+	recs := radarRecords(parseRadarEvents(logText, now), dfs)
 	ictx, cancel := liveIngestCtx(ctx)
 	defer cancel()
+	if len(recs) > 0 {
+		if tx, err := a.db.Begin(ictx); err == nil {
+			prev, lerr := loadDeviceRecords(ictx, tx, deviceID, func(c, e string) bool {
+				return c == "wifi" && e == entityRadarEvent
+			})
+			_ = tx.Rollback(ictx)
+			if lerr == nil {
+				preserveRadarLastSeen(recs, prev)
+			}
+		}
+	}
 	w := recordWrite{Records: recs, Replace: func(c, e string) bool {
 		return c == "wifi" && (e == entityRadarEvent || e == entityDFSChannel)
 	}}
