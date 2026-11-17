@@ -134,15 +134,17 @@ export default function AppSettings({
     );
   return (
     <div className="settings-page">
-      <Tabs
-        items={[
-          ...tabs,
-          { key: "people" as const, label: "People", icon: <Users size={15} />, href: "/people" },
-        ]}
-        value={tab}
-        onChange={(k) => (k === "people" ? navigate("/people") : setTab(k))}
-        label="Settings sections"
-      />
+      <div className="page-tabs">
+        <Tabs
+          items={[
+            ...tabs,
+            { key: "people" as const, label: "People", icon: <Users size={15} />, href: "/people" },
+          ]}
+          value={tab}
+          onChange={(k) => (k === "people" ? navigate("/people") : setTab(k))}
+          label="Settings sections"
+        />
+      </div>
       {tab === "general" && (
         <>
           <PreferencesSection
