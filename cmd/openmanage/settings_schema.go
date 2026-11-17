@@ -125,6 +125,44 @@ func requireUnlock(f settingField) settingField {
 	return f
 }
 
+// leaseTimePattern is a dnsmasq lease time: whole seconds, or a whole number of s, m, h, d or w.
+var leaseTimePattern = regexp.MustCompile(`^[1-9][0-9]{0,8}[smhdw]?$`)
+
+// validLeaseTime refuses text dnsmasq would not start with, and leases under two minutes
+// (dnsmasq's own floor), so a typo cannot stop DHCP for the whole network.
+func validLeaseTime(v string) string {
+	const problem = "lease time must be a whole number followed by m, h, d or w (for example 12h), at least 2 minutes, or 'infinite'"
+	if v == "infinite" {
+		return ""
+	}
+	if !leaseTimePattern.MatchString(v) {
+		return problem
+	}
+	unit := map[byte]int{'s': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 604800}
+	seconds, digits := 1, v
+	if mult, ok := unit[v[len(v)-1]]; ok {
+		seconds, digits = mult, v[:len(v)-1]
+	}
+	n, err := strconv.Atoi(digits)
+	if err != nil || n*seconds < 120 {
+		return problem
+	}
+	return ""
+}
+
+func leaseTimeField(key, config, section string) settingField {
+	return field(key, "Lease time", config, section, "leasetime", kindString, riskDisruptive, "How long a device keeps its address, e.g. 12h.", validLeaseTime)
+}
+
+// countryCodes are the ISO 3166-1 alpha-2 codes, plus "00" (the world regulatory domain).
+var countryCodes = strings.Fields(`00 AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
+	CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR
+	GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP
+	KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ
+	NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW
+	SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ
+	UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`)
+
 func channelField(key, label, config, section, option string, risk riskClass, help string) settingField {
 	return field(key, label, config, section, option, kindString, risk, help, func(v string) string {
 		if v == "auto" {
@@ -254,11 +292,10 @@ var settingsPages = []settingsPage{
 		Fields: []settingField{
 			stringField("dhcp.dnsmasq.domain", "Domain", "dhcp", "dnsmasq", "domain", riskSafe, "DNS search domain handed out by dnsmasq."),
 			removable(listField("dhcp.dnsmasq.server", "Upstream DNS servers", "dhcp", "dnsmasq", "server", riskDisruptive, "One server per line, optionally with /domain/.", validUpstreamDNSServer)),
-			stringField("dhcp.lan.interface", "DHCP interface", "dhcp", "lan", "interface", riskDisruptive, "Interface the LAN DHCP pool serves."),
 			intField("dhcp.lan.start", "Start", "dhcp", "lan", "start", 0, 254, riskDisruptive, "First address of the DHCP pool."),
 			intField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, riskDisruptive, "Number of addresses in the DHCP pool."),
 			removable(boolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", riskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on.")),
-			stringField("dhcp.lan.leasetime", "Lease time", "dhcp", "lan", "leasetime", riskDisruptive, "Lease duration, e.g. 12h."),
+			leaseTimeField("dhcp.lan.leasetime", "dhcp", "lan"),
 		},
 	},
 	{
@@ -437,13 +474,8 @@ func wirelessField(section, option string) (settingField, bool) {
 		f.SectionType = "wifi-device"
 		f.Removable = true
 	case "country":
-		f = field(key, "Country code", "wireless", section, option, kindString, riskDisruptive,
-			"Two-letter ISO country code for the radio.", func(v string) string {
-				if len(v) != 2 || v[0] < 'A' || v[0] > 'Z' || v[1] < 'A' || v[1] > 'Z' {
-					return "country must be a two-letter uppercase code"
-				}
-				return ""
-			})
+		f = enumField(key, "Country code", "wireless", section, option, riskDisruptive,
+			"Two-letter ISO country code for the radio.", countryCodes...)
 		f.SectionType = "wifi-device"
 		f.Removable = true
 	case "ieee80211r", "ieee80211k", "bss_transition", "ft_over_ds", "ft_psk_generate_local":
@@ -604,7 +636,7 @@ func dhcpField(section, option string) (settingField, bool) {
 		case "limit":
 			f = intField(key, "DHCP pool size", "dhcp", section, option, 1, 254, riskDisruptive, "Number of addresses in the DHCP pool.")
 		case "leasetime":
-			f = stringField(key, "Lease time", "dhcp", section, option, riskDisruptive, "Lease duration, e.g. 12h.")
+			f = leaseTimeField(key, "dhcp", section)
 		case "ignore":
 			f = boolField(key, "DHCP server off", "dhcp", section, option, riskDisruptive, "1 stops this device handing out addresses on this pool.")
 			f.Removable = true
@@ -762,7 +794,9 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 			add("ipaddr")
 			add("netmask")
 			add("gateway")
-			add("device")
+			if f, ok := networkInterfaceField(section, "device"); ok {
+				out = append(out, asChoice(f, networkDeviceNames(cfg)))
+			}
 		}
 		add("dns")
 		add("mtu")
@@ -802,11 +836,23 @@ func wirelessFields(cfg uciConfig) []settingField {
 		}
 		for _, option := range []string{"ssid", "encryption", "disabled", "hidden", "isolate", "network", "wmm", "dtim_period", "max_inactivity", "ieee80211r", "ieee80211k", "bss_transition"} {
 			if f, ok := wirelessField(section, option); ok {
+				if option == "network" {
+					f = asChoice(f, networkInterfaceNames(cfg))
+				}
 				out = append(out, f)
 			}
 		}
 	}
 	return out
+}
+
+// asChoice shows a free-text field as a choice of the values that exist on this device. The
+// guards refuse anything else at preview and again at apply.
+func asChoice(f settingField, options []string) settingField {
+	if len(options) > 0 {
+		f.Kind, f.Options = kindEnum, options
+	}
+	return f
 }
 
 // naturalLess orders "@wifi-iface[2]" before "@wifi-iface[10]".

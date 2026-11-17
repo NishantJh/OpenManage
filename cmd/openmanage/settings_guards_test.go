@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestAPDHCPGuard(t *testing.T) {
 	pool := []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "100"}, {Setting: "dhcp.lan.limit", NewValue: "50"}}
@@ -102,5 +105,97 @@ func TestDHCPPoolRangeGuardOtherValueFromDevice(t *testing.T) {
 	delete(cfg, "network.lan.netmask")
 	if msg := dhcpPoolRangeGuard(cfg, []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "250"}}); msg == "" {
 		t.Fatal("start 250 on a CIDR-addressed interface was accepted")
+	}
+}
+
+// Settings safety L0b: free text that can stop a service is checked before any write.
+func TestLeaseTimeAndCountryValidators(t *testing.T) {
+	for v, ok := range map[string]bool{
+		"12h": true, "2m": true, "infinite": true, "120": true, "1d": true, "1w": true, "120s": true, "43200": true,
+		"abc": false, "0": false, "30s": false, "12": false, "12 h": false, "1m": false, "": false, "12H": false, "-1h": false, "1.5h": false, "012h": false,
+	} {
+		if got := validLeaseTime(v) == ""; got != ok {
+			t.Errorf("lease time %q accepted=%v, want %v", v, got, ok)
+		}
+	}
+	for _, key := range []string{"dhcp.lan.leasetime", "dhcp.guest.leasetime"} {
+		f, ok := settingsField(key)
+		if !ok || f.validate("abc") == "" || f.validate("12h") != "" {
+			t.Errorf("%s does not use the lease time check (found=%v)", key, ok)
+		}
+	}
+	f, ok := settingsField("wireless.radio0.country")
+	if !ok || f.validate("XX") == "" || f.validate("de") == "" || f.validate("DE") != "" || f.validate("IN") != "" || f.validate("00") != "" {
+		t.Errorf("country check wrong (found=%v)", ok)
+	}
+	if len(countryCodes) != 250 {
+		t.Errorf("country list has %d codes, want 249 ISO codes plus 00", len(countryCodes))
+	}
+	if _, ok := settingsField("dhcp.lan.interface"); ok {
+		t.Error("dhcp.lan.interface is still editable")
+	}
+}
+
+func TestExistingNamesAndRadioBandGuards(t *testing.T) {
+	cfg := uciConfig{
+		"network.lan": "interface", "network.lan.device": "br-lan", "network.lan.proto": "static", "network.lan.ipaddr": "192.168.1.1",
+		"network.guest": "interface", "network.guest.device": "br-guest",
+		"network.wan": "interface", "network.wan.device": "eth1",
+		"network.@device[0]": "device", "network.@device[0].name": "br-lan", "network.@device[0].ports": "lan1 lan2",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g", "wireless.radio0.channel": "6", "wireless.radio0.htmode": "HT20",
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "36", "wireless.radio1.htmode": "VHT80",
+		"wireless.radio2": "wifi-device", "wireless.radio2.channel": "1",
+		"wireless.w0": "wifi-iface", "wireless.w0.device": "radio0", "wireless.w0.mode": "ap", "wireless.w0.network": "lan",
+	}
+	one := func(setting, value string) []configBatchItem {
+		return []configBatchItem{{Setting: setting, NewValue: value}}
+	}
+	for _, c := range []struct {
+		name  string
+		items []configBatchItem
+		want  string // part of the refusal, "" = allowed
+	}{
+		{"wifi network that exists", one("wireless.w0.network", "guest"), ""},
+		{"two wifi networks", one("wireless.w0.network", "lan guest"), ""},
+		{"wifi network typo", one("wireless.w0.network", "nosuch"), `no network called "nosuch"`},
+		{"wifi network empty", one("wireless.w0.network", ""), "choose the network"},
+		{"interface device that exists", one("network.guest.device", "br-lan"), ""},
+		{"interface device bridge port", one("network.guest.device", "lan2"), ""},
+		{"interface device typo", one("network.guest.device", "br-lna"), `no interface or bridge called "br-lna"`},
+		{"channel 36 on 2.4 GHz", one("wireless.radio0.channel", "36"), "channels 1 to 14"},
+		{"channel 11 on 2.4 GHz", one("wireless.radio0.channel", "11"), ""},
+		{"auto on 2.4 GHz", one("wireless.radio0.channel", "auto"), ""},
+		{"channel 6 on 5 GHz", one("wireless.radio1.channel", "6"), "channels 36 to 177"},
+		{"channel 149 on 5 GHz", one("wireless.radio1.channel", "149"), ""},
+		{"VHT80 on 2.4 GHz", one("wireless.radio0.htmode", "VHT80"), "20 or 40 MHz"},
+		{"HE80 on 2.4 GHz", one("wireless.radio0.htmode", "HE80"), "20 or 40 MHz"},
+		{"HT40 on 2.4 GHz", one("wireless.radio0.htmode", "HT40"), ""},
+		{"VHT80 on 5 GHz", one("wireless.radio1.htmode", "VHT80"), ""},
+		{"unknown band is not judged", one("wireless.radio2.channel", "100"), ""},
+		{"undo restores the old valid values", []configBatchItem{{Setting: "wireless.radio0.channel", NewValue: "6"}, {Setting: "wireless.radio0.htmode", NewValue: "HT20"}, {Setting: "wireless.w0.network", NewValue: "lan"}}, ""},
+		{"removing htmode", []configBatchItem{{Setting: "wireless.radio0.htmode", Remove: true}}, ""},
+	} {
+		got := settingsGuardMessage("router", true, cfg, c.items)
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+	// The settings view offers what exists, so the page shows a choice, not a text box.
+	var network, device settingField
+	for _, f := range wirelessFields(cfg) {
+		if f.Key == "wireless.w0.network" {
+			network = f
+		}
+	}
+	for _, f := range interfaceFields(cfg, "192.168.1.1") {
+		if f.Key == "network.guest.device" {
+			device = f
+		}
+	}
+	if network.Kind != kindEnum || strings.Join(network.Options, ",") != "guest,lan,wan" {
+		t.Errorf("Wi-Fi network field: kind=%s options=%v", network.Kind, network.Options)
+	}
+	if device.Kind != kindEnum || strings.Join(device.Options, ",") != "br-guest,br-lan,eth1,lan1,lan2" {
+		t.Errorf("interface device field: kind=%s options=%v", device.Kind, device.Options)
 	}
 }

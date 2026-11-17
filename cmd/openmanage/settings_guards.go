@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -119,9 +120,159 @@ func dhcpPoolRangeGuard(cfg uciConfig, items []configBatchItem) string {
 	return ""
 }
 
+// networkInterfaceNames lists the device's network interfaces (network sections of type
+// interface), sorted.
+func networkInterfaceNames(cfg uciConfig) []string {
+	var out []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "network" && typ == "interface" {
+			out = append(out, parts[1])
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// networkDeviceNames lists the kernel interfaces and bridges the device's network config
+// already names: every interface's device, every `config device` name and every bridge port,
+// sorted.
+func networkDeviceNames(cfg uciConfig) []string {
+	seen := map[string]bool{}
+	for path, v := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) != 3 || parts[0] != "network" {
+			continue
+		}
+		typ := cfg["network."+parts[1]]
+		if (typ == "interface" && parts[2] == "device") || (typ == "device" && (parts[2] == "name" || parts[2] == "ports" || parts[2] == "ifname")) {
+			for _, name := range strings.Fields(v) {
+				seen[name] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for name := range seen {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// existingNamesGuard keeps two free-text links pointing at something that exists on the
+// device: a Wi-Fi network's `network` must name network interfaces, and an interface's
+// `device` must be a kernel interface or bridge the network config already names. A typo in
+// either takes the network or the interface down.
+func existingNamesGuard(cfg uciConfig, items []configBatchItem) string {
+	for _, item := range items {
+		if item.Remove {
+			continue
+		}
+		f, ok := settingsField(item.Setting)
+		if !ok {
+			continue
+		}
+		switch {
+		case f.Config == "wireless" && f.Option == "network":
+			names := strings.Fields(item.NewValue)
+			if len(names) == 0 {
+				return "choose the network this Wi-Fi network is attached to"
+			}
+			for _, name := range names {
+				if cfg["network."+name] != "interface" {
+					return "this device has no network called \"" + name + "\"; choose one of: " + strings.Join(networkInterfaceNames(cfg), ", ")
+				}
+			}
+		case f.Config == "network" && f.Option == "device":
+			known := networkDeviceNames(cfg)
+			found := false
+			for _, name := range known {
+				found = found || name == item.NewValue
+			}
+			if !found {
+				return "this device has no interface or bridge called \"" + item.NewValue + "\"; choose one of: " + strings.Join(known, ", ")
+			}
+		}
+	}
+	return ""
+}
+
+// radioBandGuard keeps a radio's channel and width inside its band. A batch that changes one
+// is checked against the other's new or live value. An unknown band is not judged.
+func radioBandGuard(cfg uciConfig, items []configBatchItem) string {
+	changed := map[string]string{}
+	radios := map[string]bool{}
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || (f.Option != "channel" && f.Option != "htmode") {
+			continue
+		}
+		radios[f.Section] = true
+		if !item.Remove {
+			changed[f.Section+"."+f.Option] = item.NewValue
+		}
+	}
+	for radio := range radios {
+		band := radioBand(cfg, "wireless."+radio)
+		value := func(option string) string {
+			if v, ok := changed[radio+"."+option]; ok {
+				return v
+			}
+			return cfg["wireless."+radio+"."+option]
+		}
+		if _, ok := changed[radio+".channel"]; ok {
+			if msg := channelFitsBand(band, value("channel")); msg != "" {
+				return msg
+			}
+		}
+		if _, ok := changed[radio+".htmode"]; ok {
+			if width := htmodeWidth(value("htmode")); band == "2g" && width > 40 {
+				return "a 2.4 GHz radio can only use 20 or 40 MHz wide channels"
+			}
+		}
+	}
+	return ""
+}
+
+// channelFitsBand says why a channel number cannot be used on a band, or "".
+func channelFitsBand(band, channel string) string {
+	n, err := strconv.Atoi(channel)
+	if err != nil {
+		return "" // "auto": the radio picks
+	}
+	switch band {
+	case "2g":
+		if n < 1 || n > 14 {
+			return "a 2.4 GHz radio uses channels 1 to 14"
+		}
+	case "5g":
+		if n < 36 || n > 177 {
+			return "a 5 GHz radio uses channels 36 to 177"
+		}
+	case "6g":
+		if n < 1 || n > 233 {
+			return "a 6 GHz radio uses channels 1 to 233"
+		}
+	}
+	return ""
+}
+
+// htmodeWidth reads the channel width in MHz from an htmode such as VHT80 or HE40 (0: unknown).
+func htmodeWidth(htmode string) int {
+	digits := strings.TrimLeft(htmode, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	n, _ := strconv.Atoi(strings.TrimRight(digits, "+-"))
+	return n
+}
+
 // settingsGuardMessage runs every typed guard for a device.
 func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []configBatchItem) string {
 	if msg := apDHCPGuard(role, dhcpHost, items); msg != "" {
+		return msg
+	}
+	if msg := existingNamesGuard(cfg, items); msg != "" {
+		return msg
+	}
+	if msg := radioBandGuard(cfg, items); msg != "" {
 		return msg
 	}
 	return dhcpPoolRangeGuard(cfg, items)
