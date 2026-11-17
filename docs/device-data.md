@@ -299,6 +299,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
 | wifi | DFS channel (device, radio, channel) | state (usable, available, unavailable), until | `iw phy channels` (R12) |
 | wifi | radar event (device, radio, time) | channel, width, moved to | `logread` on the status poll (R12) |
+| services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
 | wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |
 | wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
