@@ -21,12 +21,18 @@ const label: Record<string, string> = {
 };
 const checkTag: Record<string, string> = { ok: "OK", warning: "CHECK", failed: "FAILED" };
 
+// Which of the plain steps the device is at: 2 get ready, 3 update, 4 finished.
+function stepAt(status: string | null, sameVersion: boolean) {
+  const live = status === "ready" || status === "flashing" || status === "verifying",
+    fresh = status === null || status === "stopped" || status === "preparing" || !sameVersion;
+  return fresh && !live ? 2 : live ? 3 : status === "done" ? 4 : 3;
+}
+
 // Where this device is in the three plain steps: choose, get ready, update.
 function Steps({ status, sameVersion }: { status: string | null; sameVersion: boolean }) {
   // Only a clean "done" counts as finished. Anything unclear stays on the current step.
-  const live = status === "ready" || status === "flashing" || status === "verifying",
-    fresh = status === null || status === "stopped" || status === "preparing" || !sameVersion;
-  const at = fresh && !live ? 2 : live ? 3 : status === "done" ? 4 : 3,
+  const fresh = status === null || status === "stopped" || status === "preparing" || !sameVersion;
+  const at = stepAt(status, sameVersion),
     warn = !fresh && (status === "needs_attention" || status === "done_with_warnings");
   const items = [
     { n: 1, t: "Choose", d: "Pick the release above", i: <ListChecks size={16} /> },
@@ -75,6 +81,7 @@ export default function UpgradeJob({
   campaignMode = false,
   campaignActive = true,
   upgradeId,
+  onStep,
 }: {
   deviceId: string;
   deviceName: string;
@@ -85,6 +92,8 @@ export default function UpgradeJob({
   campaignMode?: boolean;
   campaignActive?: boolean;
   upgradeId?: number;
+  // When set, the page shows the steps itself (FlowShell) and this card does not repeat them.
+  onStep?: (step: number) => void;
 }) {
   const [jobs, setJobs] = useState<FirmwareUpgrade[]>([]),
     [busy, setBusy] = useState(false),
@@ -97,6 +106,11 @@ export default function UpgradeJob({
     current = useRef(deviceId),
     job = (upgradeId !== undefined ? jobs.find((j) => j.id === upgradeId) : jobs[0]) ?? null,
     active = job !== null && open(job.status);
+  const jobStatus = job ? job.status : null,
+    jobSame = !job || job.version === version;
+  useEffect(() => {
+    if (!campaignMode) onStep?.(stepAt(jobStatus, jobSame));
+  }, [jobStatus, jobSame, campaignMode, onStep]);
   async function load() {
     const id = deviceId;
     try {
@@ -168,7 +182,7 @@ export default function UpgradeJob({
           </p>
         </div>
       </div>
-      {!campaignMode && (
+      {!campaignMode && !onStep && (
         <Steps status={job ? job.status : null} sameVersion={!job || job.version === version} />
       )}
       {error && (

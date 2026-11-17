@@ -748,3 +748,171 @@
     padding: 5px 8px;
   }
 }
+
+/* ---------- FlowShell (UX8) ---------- */
+.ui-flow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-3, 18px);
+  background: var(--rgba-4-8-13-a0720);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.ui-flow {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  width: min(900px, 100%);
+  max-height: calc(100vh - 36px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-2, var(--shadow-1));
+  overflow: hidden;
+}
+.ui-flow-embedded {
+  width: 100%;
+  max-height: none;
+  box-shadow: var(--shadow-1);
+}
+.ui-flow-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 20px;
+  background: var(--surface-2, var(--surface-3));
+  border-right: 1px solid var(--line-soft);
+}
+.ui-flow-art {
+  display: grid;
+  place-items: center;
+  padding: 10px 0;
+}
+.ui-flow-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.ui-flow-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-body);
+  color: var(--text-soft);
+}
+.ui-flow-step.current {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+.ui-flow-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.ui-flow-step.current .ui-flow-dot {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ui-flow-step.done .ui-flow-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.ui-flow .ui-flow-main {
+  width: auto;
+  max-width: none;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 24px 28px;
+}
+.ui-flow-embedded .ui-flow-main {
+  max-height: none;
+}
+.ui-flow-leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-ctl, 8px);
+  background: var(--surface-3);
+}
+.ui-flow-leave > span {
+  flex: 1 1 200px;
+}
+@media (max-width: 720px) {
+  .ui-flow-overlay {
+    padding: 0;
+    place-items: stretch;
+  }
+  .ui-flow {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+  }
+  .ui-flow-embedded {
+    border-radius: var(--r-card);
+  }
+  .ui-flow-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-soft);
+    overflow-x: auto;
+  }
+  .ui-flow-art {
+    flex: none;
+    padding: 0;
+  }
+  .ui-flow-art svg {
+    width: 40px;
+    height: 40px;
+  }
+  .ui-flow-steps {
+    display: flex;
+    gap: 14px;
+  }
+  .ui-flow-step {
+    flex: none;
+  }
+  .ui-flow .ui-flow-main {
+    padding: 16px;
+    max-height: none;
+  }
+}
+
+/* ---------- SecretOnceCard ---------- */
+.ui-secret-once {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.ui-secret-value {
+  justify-self: stretch;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-3);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

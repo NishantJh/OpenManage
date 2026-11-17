@@ -542,18 +542,6 @@ footer a {
   font-size: 12px;
   line-height: 1.5;
 }
-.auth-key {
-  display: block;
-  margin: 14px 0;
-  padding: 12px;
-  border: 1px solid var(--gray-60);
-  border-radius: 9px;
-  background: var(--gray-28);
-  font-size: 13px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
 .auth-card .ui-check {
   display: flex;
   align-items: center;

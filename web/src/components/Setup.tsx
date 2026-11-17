@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Router, KeyRound, Copy, Check } from "lucide-react";
+import { Router, KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button, Checkbox } from "./ui";
+import { Button, SecretOnceCard } from "./ui";
 
 // First-run setup (N1a): setup code from the server log, then the administrator, then the
 // recovery key shown once. Nothing here touches a device.
@@ -14,8 +14,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [recovery, setRecovery] = useState<string | null>(null),
-    [saved, setSaved] = useState(false),
-    [copied, setCopied] = useState(false);
+    [saved, setSaved] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -44,15 +43,6 @@ export default function Setup({ onDone }: { onDone: () => void }) {
     }
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(recovery ?? "");
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   if (recovery !== null)
     return (
       <div className="auth-screen">
@@ -66,18 +56,12 @@ export default function Setup({ onDone }: { onDone: () => void }) {
             This key protects the device logins OpenManage stores. It is shown once. Keep it in a
             password manager. You need it to restore OpenManage on another computer.
           </p>
-          <code className="auth-key" data-testid="recovery-key">
-            {recovery}
-          </code>
-          <Button
-            type="button"
-            variant="secondary"
-            icon={copied ? <Check size={15} /> : <Copy size={15} />}
-            onClick={copy}
-          >
-            {copied ? "Copied" : "Copy key"}
-          </Button>
-          <Checkbox checked={saved} onChange={setSaved} label="I saved the recovery key" />
+          <SecretOnceCard
+            value={recovery}
+            saved={saved}
+            onSaved={setSaved}
+            savedLabel="I saved the recovery key"
+          />
           <Button type="button" variant="primary" disabled={!saved} onClick={onDone}>
             Continue to sign in
           </Button>
