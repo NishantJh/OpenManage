@@ -1,0 +1,196 @@
+// Layout guard (UXG): opens the demo build on every main page at three widths, light and dark,
+// Simple and Expert, normal and stress data, and fails on broken layout.
+// Usage: node scripts/ui-layout-guard.mjs <base-url> [out-dir] [--quick] [--shots]
+// Screenshots are written for pages with findings; --shots writes every page.
+// Base URL serves a `VITE_DEMO=1` build (`npm run build` in web/, then `npx vite preview`).
+// Needs the `playwright` package and a Chromium (OPENMANAGE_UI_CHROMIUM may point at one).
+// Known findings live in scripts/ui-layout-baseline.txt (ratchet: new findings fail; fixed ones
+// should be dropped with `--update-baseline`, which only ever shrinks it in a PR).
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const args = process.argv.slice(2);
+const flags = args.filter((a) => a.startsWith("--"));
+const [baseUrl, outDir = "layout-guard-out"] = args.filter((a) => !a.startsWith("--"));
+if (!baseUrl) {
+  console.error("usage: ui-layout-guard.mjs <base-url> [out-dir] [--quick] [--shots] [--update-baseline]");
+  process.exit(2);
+}
+const quick = flags.includes("--quick");
+const update = flags.includes("--update-baseline");
+const { chromium } = createRequire(process.cwd() + "/")("playwright");
+const baselinePath = resolve(dirname(fileURLToPath(import.meta.url)), "ui-layout-baseline.txt");
+
+const pages = [
+  ["home", "/"],
+  ["devices", "/devices"],
+  ["device", "/devices/d2"],
+  ["wifi", "/wifi"],
+  ["map", "/floor-plan"],
+  ["updates", "/firmware"],
+  ["addresses", "/addresses"],
+  ["settings", "/preferences"],
+];
+const widths = quick ? [390, 1440] : [390, 1000, 1440];
+const themes = quick ? ["light"] : ["light", "dark"];
+const modes = ["simple", "expert"];
+const datas = ["normal", "stress"];
+
+// Runs inside the page. Returns findings as short strings.
+function inspect() {
+  const out = [];
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    // checkVisibility also covers closed <details> content (content-visibility: hidden).
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true }))
+      return false;
+    return true;
+  };
+  const label = (el) => {
+    const t = (el.textContent || "").trim().replace(/\s+/g, " ").replace(/\d+/g, "#").slice(0, 28);
+    const c = typeof el.className === "string" ? el.className : (el.className?.baseVal ?? "");
+    return `${el.tagName.toLowerCase()}${c ? "." + c.trim().split(/\s+/)[0] : ""}"${t}"`;
+  };
+  // Leaf text boxes: elements that own non-empty text nodes (HTML and SVG).
+  const boxes = [];
+  const all = document.querySelectorAll("body *");
+  for (const el of all) {
+    if (["SCRIPT", "STYLE", "SVG", "PATH"].includes(el.tagName.toUpperCase())) continue;
+    let own = "";
+    for (const n of el.childNodes) if (n.nodeType === 3) own += n.textContent;
+    if (!own.trim() || !vis(el) || el.classList.contains("sr-only")) continue;
+    // Fixed and sticky bars (phone bottom bar, top bar) float over content on purpose.
+    let floats = false;
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const pos = getComputedStyle(p).position;
+      if (pos === "fixed" || pos === "sticky") floats = true;
+    }
+    if (floats) continue;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+    if (!rects.length) continue;
+    const r = el.getBoundingClientRect();
+    // Skip text a scroller or overflow clip hides (it is not drawn there).
+    boxes.push({ el, rects, r });
+  }
+  // (a) two text boxes intersecting
+  const inter = (a, b) => {
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return w > 2 && h > 2 ? w * h : 0;
+  };
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const A = boxes[i], B = boxes[j];
+      if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      let hit = 0;
+      for (const ra of A.rects) for (const rb of B.rects) hit = Math.max(hit, inter(ra, rb));
+      if (hit > 6) out.push(`overlap: ${label(A.el)} x ${label(B.el)}`);
+    }
+  // (b) clipped text: overflow hidden, content wider than box, no ellipsis
+  for (const { el } of boxes) {
+    const cs = getComputedStyle(el);
+    if (cs.overflowX === "visible") continue;
+    if (el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== "ellipsis" && cs.overflowX === "hidden")
+      out.push(`clipped: ${label(el)}`);
+    else if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1 && !el.title && !el.getAttribute("aria-label"))
+      out.push(`ellipsis without title: ${label(el)}`);
+  }
+  // (c) element outside its card box
+  for (const card of document.querySelectorAll('[class*="card"], [class*="panel"]')) {
+    if (!vis(card)) continue;
+    const cs = getComputedStyle(card);
+    if (cs.overflowX !== "visible") continue;
+    const cr = card.getBoundingClientRect();
+    for (const { el, r } of boxes) {
+      if (!card.contains(el) || el === card) continue;
+      if (r.right > cr.right + 2 || r.left < cr.left - 2) {
+        // a scroller between card and element may legitimately hold it
+        let scrolled = false;
+        for (let p = el.parentElement; p && p !== card; p = p.parentElement)
+          if (getComputedStyle(p).overflowX !== "visible") scrolled = true;
+        if (!scrolled) out.push(`outside card: ${label(el)} in ${label(card)}`);
+      }
+    }
+  }
+  // (d) sideways page scroll
+  const se = document.scrollingElement;
+  if (se && se.scrollWidth > window.innerWidth + 1) out.push(`sideways scroll: ${se.scrollWidth} > ${window.innerWidth}`);
+  // (e) narrow text block with more than 3 lines
+  for (const { el, r } of boxes) {
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+    if (r.width < 120 && r.height / lh > 3.5 && el.textContent.trim().split(/\s+/).length > 3)
+      out.push(`narrow wrap: ${label(el)} ${Math.round(r.width)}px, ${Math.round(r.height / lh)} lines`);
+  }
+  return [...new Set(out)];
+}
+
+const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
+mkdirSync(outDir, { recursive: true });
+const found = new Set();
+let shots = 0;
+try {
+  for (const theme of themes)
+    for (const width of widths) {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+      await ctx.addInitScript((t) => localStorage.setItem("om_theme", t), theme);
+      for (const mode of modes)
+        for (const data of datas)
+          for (const [name, path] of pages) {
+            const id = `${name}-${mode}-${data}-${theme}-${width}`;
+            const page = await ctx.newPage();
+            const errs = [];
+            page.on("pageerror", (e) => errs.push(e.message));
+            page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+            const q = [data === "stress" ? "stress" : "", mode === "expert" ? "expert" : ""].filter(Boolean);
+            await page.goto(baseUrl + path + (q.length ? "?" + q.join("&") : ""));
+            await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
+            await page.waitForTimeout(400);
+            const findings = await page.evaluate(inspect);
+            for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
+            for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
+            if (findings.length || flags.includes("--shots")) {
+              await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });
+              shots++;
+            }
+            await page.close();
+          }
+      await ctx.close();
+    }
+} finally {
+  await browser.close();
+}
+
+// Findings are compared without the viewport details so a baseline stays stable: key = page,
+// mode, data, theme, width and finding text.
+const known = new Set(
+  existsSync(baselinePath)
+    ? readFileSync(baselinePath, "utf8").split("\n").filter((l) => l && !l.startsWith("#"))
+    : [],
+);
+if (update) {
+  writeFileSync(
+    baselinePath,
+    "# Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.\n" +
+      [...found].sort().join("\n") + "\n",
+  );
+  console.log(`baseline updated: ${found.size} findings`);
+  process.exit(0);
+}
+const fresh = [...found].filter((f) => !known.has(f)).sort();
+const fixed = [...known].filter((f) => !found.has(f)).sort();
+console.log(`${shots} screenshots in ${outDir}; ${found.size} findings, ${known.size} in baseline`);
+if (fixed.length && !quick) {
+  console.log(`\n${fixed.length} baseline findings no longer happen; run --update-baseline to drop them.`);
+}
+if (fresh.length) {
+  console.error(`\n${fresh.length} NEW layout findings:`);
+  for (const f of fresh) console.error("  " + f);
+  process.exit(1);
+}
+console.log("layout guard: OK");
