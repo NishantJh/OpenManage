@@ -11,13 +11,13 @@ import {
 } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
+import { can } from "../permissions";
 import type {
   ChatDestination,
   IpamAuto,
   IpamAutoChange,
   IpamAutoRule,
   IpamStaleRule,
-  Role,
 } from "../types";
 
 const ruleLabel: Record<string, string> = {
@@ -40,13 +40,11 @@ const ackText = "I understand this can move a connected device to a new address 
 function RuleCard({
   rule,
   destinations,
-  isAdmin,
   dailyCap,
   onSaved,
 }: {
   rule: IpamAutoRule;
   destinations: ChatDestination[];
-  isAdmin: boolean;
   dailyCap: number;
   onSaved: () => void;
 }) {
@@ -88,7 +86,7 @@ function RuleCard({
           <p>{rule.enabled ? "Automatic rule is ON" : "Automatic rule is off"}</p>
         </div>
       </div>
-      {isAdmin ? (
+      {can("put_auto_rule") ? (
         <>
           <Checkbox
             checked={enabled}
@@ -164,14 +162,12 @@ function RuleCard({
 function StaleCard({
   rule,
   destinations,
-  isAdmin,
   dailyCap,
   graceHours,
   onSaved,
 }: {
   rule: IpamStaleRule;
   destinations: ChatDestination[];
-  isAdmin: boolean;
   dailyCap: number;
   graceHours: number;
   onSaved: () => void;
@@ -216,7 +212,7 @@ function StaleCard({
           </p>
         </div>
       </div>
-      {isAdmin ? (
+      {can("put_stale_rule") ? (
         <>
           <Checkbox
             checked={enabled}
@@ -320,12 +316,12 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
   }
   return (
     <>
-      {c.can_undo && (
+      {c.can_undo && can("undo_auto_change") && (
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo(false)}>
           Undo
         </Button>
       )}
-      {c.can_rearm && (
+      {c.can_rearm && can("rearm_auto_change") && (
         <Button
           size="sm"
           variant="secondary"
@@ -363,7 +359,7 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
 // Opt-in automatic conflict rule (plan.md Section 11, I3b): a per-router switch, the action it
 // may take, and the list of what it did or is waiting on. Administrators change settings and
 // undo; operators can read. Read-only users do not see this section.
-export default function IpamAutoRules({ role, onChanged }: { role: Role; onChanged: () => void }) {
+export default function IpamAutoRules({ onChanged }: { onChanged: () => void }) {
   const [data, setData] = useState<IpamAuto | null>(null),
     [stale, setStale] = useState<{
       rules: IpamStaleRule[];
@@ -372,8 +368,9 @@ export default function IpamAutoRules({ role, onChanged }: { role: Role; onChang
     } | null>(null),
     [dests, setDests] = useState<ChatDestination[]>([]),
     [error, setError] = useState("");
-  const isAdmin = role === "admin";
-  const allowed = role === "admin" || role === "operator";
+  // The two reads the section loads: the automatic rule and the stale-removal rule.
+  const allowed = can("list_auto_i_p_a_m") || can("list_stale_rules");
+  const canEditRules = can("put_auto_rule") || can("put_stale_rule");
   async function load() {
     setError("");
     try {
@@ -400,7 +397,7 @@ export default function IpamAutoRules({ role, onChanged }: { role: Role; onChang
     } catch {
       setStale(null);
     }
-    if (isAdmin) {
+    if (canEditRules) {
       try {
         setDests(
           await apiJSON<ChatDestination[]>(
@@ -443,7 +440,6 @@ export default function IpamAutoRules({ role, onChanged }: { role: Role; onChang
           key={r.device_id}
           rule={r}
           destinations={dests}
-          isAdmin={isAdmin}
           dailyCap={data.daily_cap}
           onSaved={changed}
         />
@@ -464,7 +460,6 @@ export default function IpamAutoRules({ role, onChanged }: { role: Role; onChang
               key={r.device_id}
               rule={r}
               destinations={dests}
-              isAdmin={isAdmin}
               dailyCap={stale.daily_cap}
               graceHours={stale.grace_hours}
               onSaved={changed}
@@ -503,7 +498,7 @@ export default function IpamAutoRules({ role, onChanged }: { role: Role; onChang
                 label: "When",
                 render: (c) => <span title={fullTime(c.created_at)}>{timeAgo(c.created_at)}</span>,
               },
-              ...(isAdmin
+              ...(can("undo_auto_change") || can("rearm_auto_change")
                 ? [
                     {
                       key: "actions",

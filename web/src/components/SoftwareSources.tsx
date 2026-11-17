@@ -4,7 +4,7 @@ import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, Trash2 } from "lucide-react";
 import ReloadOnStateChange from "./ReloadOnStateChange";
-import { apiFetch, apiJSON, csrfToken } from "../api";
+import { apiJSON, csrfToken } from "../api";
 import type {
   Device,
   PackageInstall,
@@ -145,27 +145,37 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
       setBusy(false);
     }
   }
-  const register = (r: Promise<Response>) =>
-    r.then(async (res) => {
-      const d = await res.json();
-      if (!res.ok) throw Error(d.error || "Could not register the package");
-      setReview(d as PackageSource);
-      setTypedHash("");
-      await loadSources();
-    });
+  const register = async (p: Promise<PackageSource>) => {
+    setReview(await p);
+    setTypedHash("");
+    await loadSources();
+  };
   const upload = () => {
     const f = file.current?.files?.[0];
     if (!f) return;
     const form = new FormData();
     form.append("file", f);
     void run(async () => {
-      await register(fetchUpload(form));
+      await register(
+        fetchUpload(form).then(async (res) => {
+          const d = await res.json();
+          if (!res.ok) throw Error(d.error || "Could not register the package");
+          return d as PackageSource;
+        }),
+      );
       if (file.current) file.current.value = "";
     }, "Could not register the package");
   };
   const addLink = (url: string) =>
     void run(async () => {
-      await register(apiFetch("/api/package-sources", "POST", { url }));
+      await register(
+        apiJSON<PackageSource>(
+          "/api/package-sources",
+          "POST",
+          { url },
+          "Could not register the package",
+        ),
+      );
       setLink("");
     }, "Could not register the package");
   const confirm = () =>

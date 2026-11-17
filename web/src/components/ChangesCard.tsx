@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { GitCompareArrows } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { ConfigCheckProblem, DeviceChange, Role } from "../types";
@@ -27,17 +27,15 @@ export default function ChangesCard({
   const load = useCallback(async () => {
     try {
       const q = "?limit=" + limit + (deviceId ? "&device_id=" + encodeURIComponent(deviceId) : "");
-      const r = await apiFetch("/api/device-changes" + q);
-      if (!r.ok) throw Error();
-      const body = (await r.json()) as {
+      const body = await apiJSON<{
         changes: DeviceChange[];
         check_problems?: ConfigCheckProblem[];
-      };
+      }>("/api/device-changes" + q, "GET", undefined, "Could not load the list of changes.");
       setChanges(body.changes);
       setProblems(body.check_problems ?? []);
       setError("");
-    } catch {
-      setError("Could not load the list of changes.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the list of changes.");
     }
   }, [deviceId, limit]);
 

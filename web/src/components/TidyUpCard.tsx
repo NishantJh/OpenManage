@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eraser } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { Role, TidyItem } from "../types";
@@ -18,9 +18,12 @@ export default function TidyUpCard({ role }: { role: Role }) {
   const load = useCallback(async () => {
     if (role !== "admin") return;
     try {
-      const r = await apiFetch("/api/tidy-up");
-      if (!r.ok) throw Error();
-      const j = (await r.json()) as { count: number; next: TidyItem | null };
+      const j = await apiJSON<{ count: number; next: TidyItem | null }>(
+        "/api/tidy-up",
+        "GET",
+        undefined,
+        "Could not load the tidy-up list",
+      );
       setNext(j.next);
       setCount(j.count);
     } catch {

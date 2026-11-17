@@ -2,7 +2,7 @@ import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Plus, RefreshCw, KeyRound, UserX, UserCheck, Users } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
 import {
@@ -46,11 +46,14 @@ export default function UsersSection({
   async function load() {
     setLoading(true);
     try {
-      const r = await apiFetch("/api/users");
-      if (!r.ok) throw Error();
-      setUsers(await r.json());
-    } catch {
-      setMessage({ tone: "error", text: "Could not load users." });
+      setUsers(
+        await apiJSON<UserRecord[]>("/api/users", "GET", undefined, "Could not load users."),
+      );
+    } catch (e) {
+      setMessage({
+        tone: "error",
+        text: e instanceof Error ? e.message : "Could not load users.",
+      });
     } finally {
       setLoading(false);
     }
