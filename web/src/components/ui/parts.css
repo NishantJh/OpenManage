@@ -587,3 +587,22 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
+
+/* Narrow phones: the top bar must never push the page sideways. */
+@media (max-width: 520px) {
+  .topbar {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .topbar .account-name,
+  .topbar .topbar-section {
+    display: none;
+  }
+  .top-actions {
+    gap: 6px;
+  }
+  .ui-mode button {
+    padding: 5px 8px;
+  }
+}
