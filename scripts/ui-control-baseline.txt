@@ -1,7 +1,7 @@
 # Raw UI controls outside web/src/components/ui. Lower only; see scripts/ui-control-gate.sh.
 raw_select 0
 raw_checkbox 0
-raw_button 66
+raw_button 65
 raw_table 9
 details_menu 0
 window_confirm 0

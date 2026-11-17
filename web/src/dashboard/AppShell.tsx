@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Search, LogOut, KeyRound, Moon, Sun, Bell, ChevronDown, Menu } from "lucide-react";
 import type { Device } from "../types";
-import { navigate, pathOf, sectionOf, sections, usePage } from "../nav";
+import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
+import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
-import GlobalSearch from "../components/GlobalSearch";
-import { BottomSheet, Button, ModeSwitch } from "../components/ui";
+import { BottomSheet, Button, CommandPalette, ModeSwitch, ShortcutSheet } from "../components/ui";
+import type { PaletteItem } from "../components/ui";
 
 // Top bar, sidebar, phone navigation, theme and account menu. Page content goes in children;
 // modals go in overlays and render after the page.
@@ -19,6 +20,7 @@ export default function AppShell({
   simpleBusy = false,
   onLogout,
   onChangePassword,
+  onAddDevice,
   children,
   overlays,
 }: {
@@ -31,6 +33,7 @@ export default function AppShell({
   simpleBusy?: boolean;
   onLogout: () => void;
   onChangePassword: () => void;
+  onAddDevice: () => void;
   children: ReactNode;
   overlays: ReactNode;
 }) {
@@ -39,11 +42,8 @@ export default function AppShell({
   );
   const [accountOpen, setAccountOpen] = useState(false),
     [moreOpen, setMoreOpen] = useState(false),
-    [searchOpen, setSearchOpen] = useState(false);
-  const closeSearch = () => {
-    setSearchOpen(false);
-    requestAnimationFrame(() => document.getElementById("mobile-search-toggle")?.focus());
-  };
+    [paletteOpen, setPaletteOpen] = useState(false),
+    [helpOpen, setHelpOpen] = useState(false);
   // Expert can fold the sidebar to icons; it also folds by itself under 1100 px (CSS).
   const [railPref, setRailPref] = useState(() => {
     try {
@@ -62,6 +62,28 @@ export default function AppShell({
       /* storage may be unavailable */
     }
   }
+  // Keyboard shortcuts. `g` waits briefly for the second key.
+  const chordRef = useRef(0);
+  const keyState = useRef({ simple, toggleRail });
+  useEffect(() => {
+    keyState.current = { simple, toggleRail };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const action = shortcutFor(e, performance.now() < chordRef.current);
+      chordRef.current = 0;
+      if (!action) return;
+      if (action.type === "chord") chordRef.current = performance.now() + 1500;
+      else if (action.type === "palette") setPaletteOpen(true);
+      else if (action.type === "help") setHelpOpen(true);
+      else if (action.type === "rail") {
+        if (!keyState.current.simple) keyState.current.toggleRail();
+      } else if (action.type === "go") navigate(pathOf(action.page));
+      if (action.type !== "chord") e.preventDefault();
+    };
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, []);
   const accountRef = useRef<HTMLDivElement>(null);
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -86,6 +108,61 @@ export default function AppShell({
     return () => document.removeEventListener("pointerdown", on);
   }, []);
   const page = usePage();
+  const paletteItems: PaletteItem[] = [
+    ...pages
+      .filter((x) => !x.path.includes(":") && (role === "admin" || !adminOnlyPages.includes(x.key)))
+      .map((x) => ({
+        id: "page-" + x.key,
+        group: "Go to" as const,
+        label: x.label,
+        hint: sectionOf(x.key).label === x.label ? undefined : sectionOf(x.key).label,
+        run: () => navigate(x.path),
+      })),
+    ...devices.map((d) => ({
+      id: "dev-" + d.id,
+      group: "Devices" as const,
+      label: d.name,
+      hint: d.address,
+      keywords: [d.model, d.firmware].join(" "),
+      run: () => navigate("/devices/" + d.id),
+    })),
+    ...(role === "readonly"
+      ? []
+      : [{ id: "act-add", group: "Actions" as const, label: "Add a device", run: onAddDevice }]),
+    {
+      id: "act-theme",
+      group: "Actions" as const,
+      label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme",
+      keywords: "appearance mode",
+      run: toggleTheme,
+    },
+    {
+      id: "act-mode",
+      group: "Actions" as const,
+      label: simple ? "Switch to Expert" : "Switch to Simple",
+      keywords: "depth mode",
+      run: () => onSimpleChange(!simple),
+    },
+    {
+      id: "act-guest",
+      group: "Actions" as const,
+      label: "Share guest Wi-Fi",
+      run: () => navigate("/guest-wifi"),
+    },
+    {
+      id: "act-backup",
+      group: "Actions" as const,
+      label: "Back up a device",
+      run: () => navigate("/backups"),
+    },
+    {
+      id: "act-keys",
+      group: "Actions" as const,
+      label: "Keyboard shortcuts",
+      hint: "?",
+      run: () => setHelpOpen(true),
+    },
+  ];
   const initials = username.slice(0, 2).toUpperCase();
   const roleText =
     role === "admin" ? "Administrator" : role === "operator" ? "Operator" : "Read-only";
@@ -106,7 +183,17 @@ export default function AppShell({
       <main className="main">
         <header className="topbar">
           <span className="topbar-section">{sectionOf(page).label}</span>
-          <GlobalSearch devices={devices} />
+          <button
+            type="button"
+            className="global-search global-search-btn"
+            onClick={() => setPaletteOpen(true)}
+          >
+            <Search size={16} />
+            <span>Search devices and pages</span>
+            <kbd className="search-hint" aria-hidden="true">
+              /
+            </kbd>
+          </button>
           <div className="top-actions">
             <ModeSwitch simple={simple} onChange={onSimpleChange} busy={simpleBusy} />
             <Button
@@ -115,7 +202,7 @@ export default function AppShell({
               mobileOnly
               ariaLabel="Search devices and pages"
               icon={<Search size={18} />}
-              onClick={() => setSearchOpen(true)}
+              onClick={() => setPaletteOpen(true)}
             />
             <button
               className="icon-btn theme-toggle"
@@ -179,21 +266,6 @@ export default function AppShell({
             </div>
           </div>
         </header>
-        {searchOpen && (
-          <div
-            className="mobile-search"
-            role="search"
-            aria-label="Search devices and pages"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") closeSearch();
-            }}
-          >
-            <GlobalSearch devices={devices} autoFocus onClose={closeSearch} />
-            <Button variant="ghost" onClick={closeSearch}>
-              Close
-            </Button>
-          </div>
-        )}
         <nav className="mobile-nav" aria-label="Sections">
           {phoneSections.map((x) => (
             <a
@@ -227,6 +299,8 @@ export default function AppShell({
         {children}
       </main>
       {overlays}
+      {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+      {helpOpen && <ShortcutSheet onClose={() => setHelpOpen(false)} />}
       {moreOpen && (
         <BottomSheet title="More" onClose={() => setMoreOpen(false)}>
           <div className="ui-stack">
