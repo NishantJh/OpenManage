@@ -46,11 +46,13 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - R1b apk: swap needs a lab device with a basic wpad build (#470 draft; probe notes in docs/firmware.md).
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
-- Rules: usteer and wpad installs are explicit per-device operations; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days.
+- R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
+- Rules: usteer and wpad installs are explicit per-device operations; no usteer band steering on top of 802.11k/v and nrsyncd; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
 - E5: shared guest network (no VLAN, guests on the home network, said plainly); both modes. Decided 2026-11-17.
 - E4: bot command creates a guest network. Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
+- On-times and "Pause guest Wi-Fi now" come from Wi-Fi R10 (any network).
 - E3c create stays API/bot only; list and remove UI is hidden while the flag is off.
 - Guest passphrase lost on flash (firmware review item 10) blocks E3c/E3d use after a flash: [docs/reviews.md](reviews.md).
 - Rules: bot tokens and chat IDs are secrets; chat connections outbound only.
@@ -67,6 +69,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rework the settings editor after the 2026-11-11 review (Nishant: "buggy and not useful"; first ask what he uses it for). Review fixes: 3 safety items first (confirm before reload, unvalidated free-text fields, stuck passphrase row), then fleet-run and passphrase fixes; safety fix plan has 4 PRs (A-D), not built; editor refuses DFS for now: [docs/reviews.md](reviews.md).
 - Raw UCI writes (read-only view is built).
 - Software page: search, install, remove packages as typed operations; core packages protected.
+- Full settings extras from the [openUF review](ideas/openuf-ideas.md), each inside its L slice ([docs/settings-full.md](settings-full.md) section 7): remote syslog (L10), plain tuning fields with capability gating and a stranded-clients preview (L14), "Block this device" (L18), status light (L19), "Find this device" (L23).
 - Fleet previews that touch more than four Wi-Fi UCI sections need one device batch split into several changes (batch engine caps a change at four sections).
 
 **8. VLANs**
@@ -79,15 +82,15 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **10. RADIUS.** MAC authentication; push AP RADIUS settings via the Section 3 workflow; dynamic VLAN per user (after pillar 8). Parked until pillar 8.
 
-**11. Guided care.** S1a advisor source and S1b Home card are built; S8c, S8d, G2 optimize and G5 coverage merged 2026-11-14 (#509, #510, #513, #519, #512); next G3 trials, G6 guest wizard, G7 client verdict. Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
+**11. Guided care.** S1a advisor source and S1b Home card are built; S8c, S8d, G2 optimize and G5 coverage merged 2026-11-14 (#509, #510, #513, #519, #512); next G3 trials, G6 guest wizard, G7 client verdict (with a good/fair/poor quality word per client). Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
 
-**12. Unified network state.** N3 usage (interfaces with their clients join the snapshot); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
+**12. Unified network state.** S14 board facts (`/etc/board.json` and LEDs as typed facts; capabilities derived; read-only, can go with the lab-proof phase; [docs/device-data.md](device-data.md) 9.3). N3 usage (interfaces with their clients join the snapshot); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
 
-**Idea pool (do not add yet).** Dual WAN, guest network page, traffic monitor, extend Wi-Fi, USB storage, VPN, port forwarding, SQM cake on WAN, per-device speed cap (nft policer). PostgreSQL 18 optional, not scheduled (Dependabot #206); production stays on 17.
+**Idea pool (do not add yet).** Dual WAN, guest network page, traffic monitor, extend Wi-Fi, USB storage, VPN, port forwarding, SQM cake on WAN, per-device speed cap (nft policer; flow offloading skips it, so it is unreliable on most routers), per-client time limits (firewall rule with weekdays and times). PostgreSQL 18 optional, not scheduled (Dependabot #206); production stays on 17.
 
 ### 4. Tests remaining
 
-Rule: do not mark an item verified without device evidence (device model, OpenWrt release, exact steps, observed output or screenshot, recorded in the PR or a note). Run every simulatable step in the lab first. Ask before any device or backup write.
+Rule: do not mark an item verified without device evidence (device model, OpenWrt release, exact steps, observed output or screenshot, recorded in the PR or a note). Each result carries one label with its date and device: **Proven on device**, **Lab only** (VM or container), or **Not run**. Run every simulatable step in the lab first. Ask before any device or backup write.
 
 #### 4.1 Environment and deploy
 
@@ -100,6 +103,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 #### 4.2 Device management
 
 - [ ] Real-device check: health detail and named maintenance operations.
+- [ ] Poll cost on the AX23: CPU time, peak memory and bytes per status poll and client poll; record in [docs/development.md](development.md#operational-cautions).
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
