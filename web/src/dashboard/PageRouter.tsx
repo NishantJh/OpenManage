@@ -333,6 +333,7 @@ export default function PageRouter({
           loadError={error}
           onAdd={onAdd}
           onPrepare={onPrepare}
+          simple={simple}
           attention={attention}
           onReviewChanges={onReviewChanges}
         />

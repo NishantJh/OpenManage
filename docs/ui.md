@@ -305,7 +305,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
 | **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
-| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
+| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): verdict sentence, fact line, network picture, next action; Simple shows one needs-you item at a time. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
 
 ### 8. Room for future features
 

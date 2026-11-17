@@ -16,14 +16,24 @@ import {
 import { apiJSON } from "../api";
 import { activityText } from "../activity";
 import { navigate } from "../nav";
-import type { AuditEvent, Device, MonitoringCheck, Role, UsageView, WifiClient } from "../types";
+import type {
+  AttentionItem,
+  AuditEvent,
+  Device,
+  MonitoringCheck,
+  Role,
+  UsageView,
+  WifiClient,
+} from "../types";
 import { bytesText, wanHours } from "./Usage";
 import {
   ActivityFeed,
   Button,
   Card,
   DataTable,
+  Drawer,
   EmptyState,
+  GuidedCard,
   Illustration,
   KpiTile,
   PageHeader,
@@ -37,6 +47,8 @@ import TidyUpCard from "./TidyUpCard";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
+import HomeHero from "./HomeHero";
+import { attentionPath } from "../attentionTarget";
 
 const statusText: Record<Device["status"], string> = {
   online: "Online",
@@ -73,6 +85,7 @@ export default function Home({
   loadError,
   onAdd,
   onPrepare,
+  simple,
   attention,
   onReviewChanges,
 }: {
@@ -86,11 +99,13 @@ export default function Home({
   loadError?: string;
   onAdd: () => void;
   onPrepare: () => void;
+  simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
 }) {
   const [clients, setClients] = useState<WifiClient[] | null>(null);
   const [usage, setUsage] = useState<UsageView | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const canSeeUsage = role === "admin" || role === "operator";
   useEffect(() => {
     let live = true;
@@ -138,6 +153,19 @@ export default function Home({
       : attentionCount
         ? ` ${attentionCount} ${attentionCount === 1 ? "thing needs" : "things need"} you.`
         : " Nothing needs you.";
+  const heroItems =
+    attention.state.phase === "ready"
+      ? attention.state.data.items.filter((i) => i.source !== "setup")
+      : [];
+  function fixItem(item: AttentionItem) {
+    const dev =
+      item.source === "drift" ? devices.find((d) => d.id === item.devices?.[0]?.id) : undefined;
+    if (dev) onReviewChanges(dev);
+    else navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
+  }
+  const clientsBy: Record<string, number> = {};
+  for (const c of clients ?? [])
+    if (c.connected) clientsBy[c.device_id] = (clientsBy[c.device_id] ?? 0) + 1;
   const wan = usage ? wanHours(usage.interfaces, 24) : [];
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
@@ -223,6 +251,17 @@ export default function Home({
           {loadError}
         </div>
       )}
+
+      <HomeHero
+        devices={devices}
+        clientsNow={clientsNow}
+        clientsBy={clientsBy}
+        items={heroItems}
+        loading={loading || attention.state.phase === "loading"}
+        onFix={fixItem}
+        onChecks={() => navigate("/checks")}
+        onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
+      />
 
       <div className="ui-home-kpis">
         <KpiTile
@@ -337,6 +376,17 @@ export default function Home({
           <TidyUpCard role={role} />
         </WidgetBoundary>
 
+        {simple && heroItems.length > 0 && (
+          <GuidedCard
+            items={heroItems.map((item) => ({
+              id: item.key,
+              title: item.title,
+              body: <p>{item.detail}</p>,
+              primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
+            }))}
+          />
+        )}
+
         <WidgetBoundary name="Needs you">
           <AttentionCard
             state={attention.state}
@@ -350,10 +400,12 @@ export default function Home({
         </WidgetBoundary>
       </div>
 
-      {role === "admin" && (
-        <WidgetBoundary name="Something's wrong">
-          <RunbooksCard />
-        </WidgetBoundary>
+      {helpOpen && (
+        <Drawer title="Something's wrong?" onClose={() => setHelpOpen(false)}>
+          <WidgetBoundary name="Something's wrong">
+            <RunbooksCard />
+          </WidgetBoundary>
+        </Drawer>
       )}
 
       <div className="ui-home-split">
