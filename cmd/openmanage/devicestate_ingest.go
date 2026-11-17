@@ -45,13 +45,36 @@ func defaultIngestSource(userID string, ownChange bool) string {
 	return ingestSourceManual
 }
 
-// ingestConfigExportAs is the one place a `uci export` text becomes stored device state (design:
-// docs/device-data.md, slices S0 and S1). Every path that reads a device's full configuration
-// ends here. In one transaction it stores the snapshot (history, for diffs and restore), rewrites
-// the typed records, adds a plain change row per difference, bumps the state version, and drops
-// the network-state cache. ownChange marks a read taken right after OpenManage applied a change,
-// which is not drift. It never touches a device.
+// deviceIngestLockSQL serialises every store write for one device (store review R6): two reads
+// of the same device stored at once would both diff against the same "previous" and write
+// duplicate snapshots and change rows. An advisory lock, so it never waits on a device row that
+// a long job holds. Held until the transaction ends.
+const deviceIngestLockSQL = `SELECT pg_advisory_xact_lock(hashtextextended('device-ingest:'||$1::text, 0))`
+
+// configRead is one full `uci export` text read from a device, on its way into the store.
+type configRead struct {
+	Source, DeviceID, UserID string
+	// OwnChange marks a read taken right after OpenManage applied a change, which is not drift.
+	OwnChange bool
+	Text      string
+	// StartedAt is when the read of the device began. Zero means "just now". A read that began
+	// before the newest stored read is older news: it is not stored (see captureResult.Stale).
+	StartedAt time.Time
+}
+
+// ingestConfigExportAs stores a read whose start time the caller does not know.
 func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID string, ownChange bool, output string) (captureResult, *captureFailure) {
+	return a.ingestConfigRead(ctx, configRead{Source: source, DeviceID: deviceID, UserID: userID, OwnChange: ownChange, Text: output})
+}
+
+// ingestConfigRead is the one place a `uci export` text becomes stored device state (design:
+// docs/device-data.md, slices S0 and S1). Every path that reads a device's full configuration
+// ends here. In one transaction, under the per-device ingest lock, it stores the snapshot
+// (history, for diffs and restore), rewrites the typed records, adds a plain change row per
+// difference, bumps the state version, and drops the network-state cache. It never touches a
+// device.
+func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureResult, *captureFailure) {
+	source, deviceID, userID, ownChange, output := read.Source, read.DeviceID, read.UserID, read.OwnChange, read.Text
 	var out captureResult
 	cfg, err := parseUCIExport(output)
 	if err != nil {
@@ -73,23 +96,42 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 		return out, storeFailed
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, deviceIngestLockSQL, deviceID); err != nil {
+		return out, storeFailed
+	}
+	// readAt is NULL (the database's NOW()) unless the caller said when the read began.
+	var readAt *time.Time
+	if !read.StartedAt.IsZero() {
+		t := read.StartedAt.Truncate(time.Microsecond)
+		readAt = &t
+	}
 	var prevID int64
 	var prevDigest string
 	var prevCiphertext []byte
-	err = tx.QueryRow(ctx, `SELECT id, digest, ciphertext FROM config_snapshots WHERE device_id=$1
-		ORDER BY captured_at DESC, id DESC LIMIT 1 FOR UPDATE`, deviceID).Scan(&prevID, &prevDigest, &prevCiphertext)
+	var prevReadAt time.Time
+	err = tx.QueryRow(ctx, `SELECT id, digest, ciphertext, read_at FROM config_snapshots WHERE device_id=$1
+		ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&prevID, &prevDigest, &prevCiphertext, &prevReadAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		out.First = true
 	case err != nil:
 		return out, &captureFailure{status: http.StatusInternalServerError, msg: "could not load the previous snapshot"}
 	}
+	if !out.First && readAt != nil && readAt.Before(prevReadAt) {
+		// A newer read is already stored (for example the read taken after an apply, while this
+		// one was taken before it). Storing this one would put old settings back as "newest".
+		out.Stale = true
+		if err := scanConfigSnapshot(tx.QueryRow(ctx, `SELECT `+configSnapshotColumns+` FROM config_snapshots WHERE id=$1`, prevID), &out.Snapshot); err != nil {
+			return out, storeFailed
+		}
+		return out, nil
+	}
 
 	var changes []deviceChange
 	var devName string
 	if !out.First && prevDigest == digest {
-		err = scanConfigSnapshot(tx.QueryRow(ctx, `UPDATE config_snapshots SET last_verified_at=NOW(), read_at=NOW(), source=$2 WHERE id=$1
-			RETURNING `+configSnapshotColumns, prevID, source), &out.Snapshot)
+		err = scanConfigSnapshot(tx.QueryRow(ctx, `UPDATE config_snapshots SET last_verified_at=NOW(), read_at=LEAST(COALESCE($3, NOW()), NOW()), source=$2 WHERE id=$1
+			RETURNING `+configSnapshotColumns, prevID, source, readAt), &out.Snapshot)
 	} else {
 		if !out.First {
 			out.Changed = true
@@ -105,9 +147,9 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 		ciphertext, err = sealSecret(key, []byte(output), configSnapshotAAD(deviceID))
 		if err == nil {
 			err = scanConfigSnapshot(tx.QueryRow(ctx, `INSERT INTO config_snapshots(device_id,captured_by,digest,size_bytes,option_count,ciphertext,drift,source,read_at)
-				VALUES($1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7,$8,NOW())
+				VALUES($1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7,$8,LEAST(COALESCE($9, NOW()), NOW()))
 				RETURNING `+configSnapshotColumns,
-				deviceID, userID, digest, len(output), len(cfg), ciphertext, out.Changed && !ownChange, source), &out.Snapshot)
+				deviceID, userID, digest, len(output), len(cfg), ciphertext, out.Changed && !ownChange, source, readAt), &out.Snapshot)
 		}
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM config_snapshots WHERE device_id=$1 AND id NOT IN (
@@ -241,6 +283,9 @@ func (a *app) rebuildRecordsFromSnapshot(ctx context.Context, deviceID string, s
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, deviceIngestLockSQL, deviceID); err != nil {
+		return err
+	}
 	// Skip when a newer read arrived since the list was taken: that ingest wrote the records.
 	var newest int64
 	if err := tx.QueryRow(ctx, `SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&newest); err != nil {

@@ -51,6 +51,8 @@ type configCheck struct {
 	Problem string
 	Stamp   string
 	Export  string
+	// ExportAt is when the export read began.
+	ExportAt time.Time
 }
 
 // parseConfigStamp reads the stamp command output: lines of "<digest>  <path>" as BusyBox
@@ -121,6 +123,7 @@ func (a *app) readConfigCheck(ctx context.Context, session *deviceSession, devic
 	if a.scheduledJobBusy(ctx, deviceID) {
 		return configCheck{}
 	}
+	exportAt := time.Now()
 	exp := session.run(configExportOperation)
 	if exp.Status != "ok" || strings.TrimSpace(exp.Output) == "" {
 		if ctx.Err() != nil {
@@ -128,7 +131,7 @@ func (a *app) readConfigCheck(ctx context.Context, session *deviceSession, devic
 		}
 		return configCheck{Ran: true, Problem: configCheckExportFailed}
 	}
-	return configCheck{Ran: true, Stamp: stamp, Export: exp.Output}
+	return configCheck{Ran: true, Stamp: stamp, Export: exp.Output, ExportAt: exportAt}
 }
 
 // ingestOutsideChange stores the export taken by the poll and remembers the stamp. The stamp is
@@ -148,9 +151,14 @@ func (a *app) ingestOutsideChange(ctx context.Context, deviceID string, c config
 	if !have {
 		source = ingestSourcePoll // first read is a baseline, not a change
 	}
-	if _, fail := a.ingestConfigExportAs(ctx, source, deviceID, "", false, c.Export); fail != nil {
+	res, fail := a.ingestConfigRead(ctx, configRead{Source: source, DeviceID: deviceID, Text: c.Export, StartedAt: c.ExportAt})
+	if fail != nil {
 		log.Printf("outside-change check: could not store the export")
 		return false
+	}
+	if res.Stale {
+		// A newer read is stored already. Leave the old stamp so the next poll reads again.
+		return true
 	}
 	if _, err := a.db.Exec(ctx, `UPDATE devices SET config_stamp=$2 WHERE id=$1`, deviceID, c.Stamp); err != nil {
 		log.Printf("outside-change check: could not save the stamp")

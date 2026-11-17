@@ -200,6 +200,7 @@ func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backu
 	archive, result := session.runBinary(backupOperation)
 	// The same session also reads the live configuration so the Wi-Fi page and the other
 	// readers of the stored configuration learn from every backup (docs/device-data.md S0).
+	exportAt := time.Now()
 	exportResult := session.run(configExportOperation)
 	session.Close()
 	if result.Status != "ok" {
@@ -276,7 +277,7 @@ func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backu
 	}
 	// Best effort: the backup is already stored, so a failed export never fails it.
 	if exportResult.Status == "ok" {
-		_, _ = a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, userID, false, exportResult.Output)
+		_, _ = a.ingestConfigRead(ctx, configRead{Source: ingestSourceBackup, DeviceID: deviceID, UserID: userID, Text: exportResult.Output, StartedAt: exportAt})
 	}
 	return out, nil
 }
