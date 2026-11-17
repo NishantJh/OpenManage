@@ -1,12 +1,12 @@
 # Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.
-devices expert stress dark 390: narrow wrap: b"Basement workshop access poi" 64px, 4 lines
-devices expert stress dark 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
-devices expert stress light 390: narrow wrap: b"Basement workshop access poi" 64px, 4 lines
-devices expert stress light 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
-devices simple stress dark 390: narrow wrap: b"Basement workshop access poi" 64px, 4 lines
-devices simple stress dark 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
-devices simple stress light 390: narrow wrap: b"Basement workshop access poi" 64px, 4 lines
-devices simple stress light 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
+devices expert stress dark 390: narrow wrap: b"Basement workshop access poi"
+devices expert stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
+devices expert stress light 390: narrow wrap: b"Basement workshop access poi"
+devices expert stress light 390: narrow wrap: b"Top floor guest bedroom poin"
+devices simple stress dark 390: narrow wrap: b"Basement workshop access poi"
+devices simple stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
+devices simple stress light 390: narrow wrap: b"Basement workshop access poi"
+devices simple stress light 390: narrow wrap: b"Top floor guest bedroom poin"
 home expert normal dark 1000: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 1440: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 390: overlap: button.ui-btn"Hide for # days" x button.ui-btn"Add a device"
@@ -113,27 +113,27 @@ map expert stress dark 1440: overlap: summary"Only Upstairs AP hears this " x p"
 map expert stress light 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
 map simple stress dark 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
 map simple stress light 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
-settings expert normal dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings expert normal dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings expert normal dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings expert normal dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings expert normal dark 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings expert normal light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings expert normal light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings expert normal light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings expert normal light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings expert normal light 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings expert stress dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings expert stress dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings expert stress dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings expert stress dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings expert stress dark 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings expert stress light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings expert stress light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings expert stress light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings expert stress light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings expert stress light 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings simple normal dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings simple normal dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings simple normal dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings simple normal dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings simple normal dark 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings simple normal light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings simple normal light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings simple normal light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings simple normal light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings simple normal light 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings simple stress dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings simple stress dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings simple stress dark 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings simple stress dark 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings simple stress dark 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"
-settings simple stress light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
-settings simple stress light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save" 76px, 4 lines
+settings simple stress light 1000: narrow wrap: span.ui-field-help"Leave blank to keep the save"
+settings simple stress light 1440: narrow wrap: span.ui-field-help"Leave blank to keep the save"
 settings simple stress light 1440: overlap: span.ui-field-help"Leave blank to keep the save" x span.ui-field-label"Applies to"

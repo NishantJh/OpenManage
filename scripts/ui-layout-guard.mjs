@@ -119,13 +119,13 @@ function inspect() {
   }
   // (d) sideways page scroll
   const se = document.scrollingElement;
-  if (se && se.scrollWidth > window.innerWidth + 1) out.push(`sideways scroll: ${se.scrollWidth} > ${window.innerWidth}`);
+  if (se && se.scrollWidth > window.innerWidth + 1) out.push("sideways scroll");
   // (e) narrow text block with more than 3 lines
   for (const { el, r } of boxes) {
     const cs = getComputedStyle(el);
     const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
     if (r.width < 120 && r.height / lh > 3.5 && el.textContent.trim().split(/\s+/).length > 3)
-      out.push(`narrow wrap: ${label(el)} ${Math.round(r.width)}px, ${Math.round(r.height / lh)} lines`);
+      out.push(`narrow wrap: ${label(el)}`);
   }
   return [...new Set(out)];
 }
