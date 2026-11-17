@@ -417,6 +417,8 @@ Design: [one-button-setup](one-button-setup.md). One guided card at a time, reco
 
 ### 13. Full device settings screens (planned, not built)
 
+L0b/L0c (built): firewall zone, network and device fields are choices (by name), not free text; secret values stay hidden in the editor; an apply keeps running if the tab closes.
+
 Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, **Status**, **Tools**.
 
 1. **Simple:** plain cards only (Name and time, Internet, Local network, This device's address, Wi-Fi, Open a port, Access), one open at a time.
