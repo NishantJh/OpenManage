@@ -2749,8 +2749,8 @@ td:nth-child(4) {
     border-radius: 8px;
   }
   .mobile-nav a.active {
-    background: var(--gray-38);
-    color: var(--violet-19);
+    background: var(--primary-soft);
+    color: var(--primary-text);
   }
   .support-btn {
     height: auto;
@@ -2813,13 +2813,7 @@ td:nth-child(4) {
   --brand: var(--blue-03);
 }
 .support-mobile {
-  display: none;
-}
-@media (max-width: 760px) {
-  .support-mobile {
-    display: grid;
-    margin: 20px 0 0;
-  }
+  margin: 8px 0 0;
 }
 
 /* Advanced blocks: collapsed by default so casual users can ignore them. */

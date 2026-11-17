@@ -1,3 +1,5 @@
+import { Sparkles, SlidersHorizontal } from "lucide-react";
+
 // Simple | Expert, in the top bar. Same pages, different depth (docs/ui-redesign.md 2.1).
 // Arrow keys move between the two, like any radio group.
 export function ModeSwitch({
@@ -10,8 +12,8 @@ export function ModeSwitch({
   busy?: boolean;
 }) {
   const items = [
-    { simple: true, label: "Simple" },
-    { simple: false, label: "Expert" },
+    { simple: true, label: "Simple", icon: <Sparkles size={14} aria-hidden /> },
+    { simple: false, label: "Expert", icon: <SlidersHorizontal size={14} aria-hidden /> },
   ];
   return (
     <div
@@ -37,7 +39,8 @@ export function ModeSwitch({
           className={simple === it.simple ? "on" : ""}
           onClick={() => simple !== it.simple && onChange(it.simple)}
         >
-          {it.label}
+          {it.icon}
+          <span className="ui-mode-label">{it.label}</span>
         </button>
       ))}
     </div>

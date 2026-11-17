@@ -463,6 +463,9 @@
   border: 1px solid var(--line);
 }
 .ui-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   background: none;
   padding: 5px 12px;
@@ -505,6 +508,12 @@
 }
 .shell:has(.sidebar-rail) {
   --sidebar-w: 68px;
+}
+/* No sidebar on a phone, so no strip behind it. */
+@media (max-width: 760px) {
+  .shell {
+    background: none;
+  }
 }
 .sidebar {
   height: 100dvh;
@@ -737,15 +746,22 @@
     padding-right: 12px;
     gap: 8px;
   }
-  .topbar .account-name,
-  .topbar .topbar-section {
+  .topbar .account-name {
     display: none;
+  }
+  /* The page name sits at the left like the mockup; the mode switch shows icons only. */
+  .topbar .topbar-section {
+    font-weight: 800;
+    font-size: 17px;
   }
   .top-actions {
     gap: 6px;
   }
   .ui-mode button {
-    padding: 5px 8px;
+    padding: 6px 9px;
+  }
+  .ui-mode .ui-mode-label {
+    display: none;
   }
 }
 
