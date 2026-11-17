@@ -177,7 +177,7 @@ func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureRes
 		}
 	}
 	if err == nil && (recordsWritten || len(changes) > 0) {
-		_, err = tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`)
+		err = bumpStateVersion(ctx, tx)
 	}
 	if err == nil && (userID != "" || out.First || out.Changed) {
 		err = insertAuditEvent(ctx, tx, userID, "device.config_snapshot", "device", deviceID, map[string]any{
@@ -300,7 +300,7 @@ func (a *app) rebuildRecordsFromSnapshot(ctx context.Context, deviceID string, s
 	if err := markRecordsBuilt(ctx, tx, deviceID, snapshotID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`); err != nil {
+	if err := bumpStateVersion(ctx, tx); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

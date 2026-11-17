@@ -610,6 +610,8 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// moved: a client connected, left or roamed. Signal alone is not a change pages wait for.
+	moved := false
 	listed := make([][]byte, 0, len(clients))
 	for _, c := range clients {
 		k := clientKey(key, c.MAC)
@@ -642,6 +644,7 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			return err
 		}
 		if kind != "" {
+			moved = true
 			var from *string
 			if prevPtr != nil && kind == "roam" {
 				from = &prev.DeviceID
@@ -681,7 +684,20 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	// Connect, disconnect and roam move the state version, so open pages re-read the client
+	// list; an unchanged poll does not (store review R3).
+	if moved || len(left) > 0 {
+		if err := bumpStateVersion(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if moved || len(left) > 0 {
+		a.invalidateNetworkState()
+	}
+	return nil
 }
 
 // pruneWifiClients enforces the 24 hour rule for the map and the configurable roam history.

@@ -298,6 +298,9 @@ func storeEnrollment(ctx context.Context, db *pgxpool.Pool, deviceID, userID, us
 			"RETURNING updated_at",
 		deviceID, username, ciphertext, fingerprint).Scan(&updated)
 	if err == nil {
+		_, err = bumpIfStatusChanges(ctx, tx, deviceID, "online")
+	}
+	if err == nil {
 		_, err = tx.Exec(ctx, "UPDATE devices SET status='online', last_seen_at=NOW(), updated_at=NOW() WHERE id=$1", deviceID)
 	}
 	if err == nil {

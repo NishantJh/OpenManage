@@ -205,3 +205,26 @@ func (a *app) newestStateRead(ctx context.Context) (*time.Time, string, error) {
 	}
 	return &readAt, source, nil
 }
+
+// bumpStateVersion moves the one counter open pages poll (GET /api/network-state/version). Call
+// it in the transaction that changes anything /api/network-state serves, then drop the cache
+// with invalidateNetworkState after the commit.
+func bumpStateVersion(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`)
+	return err
+}
+
+// bumpIfStatusChanges moves the state version when the device's stored status is about to
+// change to status (store review R3): a device going offline must reach open pages. Call it
+// before the UPDATE, in the same transaction. It reports whether the status changes.
+func bumpIfStatusChanges(ctx context.Context, tx pgx.Tx, deviceID, status string) (bool, error) {
+	var changes bool
+	err := tx.QueryRow(ctx, `SELECT status <> $2 FROM devices WHERE id=$1`, deviceID, status).Scan(&changes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil || !changes {
+		return false, err
+	}
+	return true, bumpStateVersion(ctx, tx)
+}

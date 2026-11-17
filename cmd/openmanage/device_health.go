@@ -129,6 +129,10 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(saveCtx)
+	statusChanged, err := bumpIfStatusChanges(saveCtx, tx, r.PathValue("id"), deviceStatus)
+	if statusChanged {
+		defer a.invalidateNetworkState()
+	}
 	if err == nil {
 		_, err = tx.Exec(saveCtx, `UPDATE devices SET status=$1,last_seen_at=NOW(),updated_at=NOW() WHERE id=$2`,
 			deviceStatus, r.PathValue("id"))

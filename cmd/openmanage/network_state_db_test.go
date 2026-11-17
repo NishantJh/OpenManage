@@ -117,3 +117,64 @@ func TestNetworkStateRequiresSignIn(t *testing.T) {
 		t.Fatalf("anonymous: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// Store review R3: a status change and a client connect, roam or disconnect move the state
+// version, so open pages re-read; an unchanged poll does not.
+func TestStatusAndClientChangesMoveStateVersion(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	version := func() (v int64) {
+		t.Helper()
+		if err := a.db.QueryRow(ctx, `SELECT state_version FROM device_state_meta WHERE id=1`).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	setStatus := func(status string) bool {
+		t.Helper()
+		tx, err := a.db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		changed, err := bumpIfStatusChanges(ctx, tx, ids["AP1"], status)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE devices SET status=$2 WHERE id=$1`, ids["AP1"], status); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return changed
+	}
+	setStatus("online")
+	v := version()
+	if setStatus("online") || version() != v {
+		t.Error("an unchanged status moved the version")
+	}
+	if !setStatus("offline") || version() != v+1 {
+		t.Errorf("status flip: version %d, want %d", version(), v+1)
+	}
+
+	step := func(what string, wantMove bool, deviceID string, clients []polledClient) {
+		t.Helper()
+		before := version()
+		if err := a.applyClientPoll(ctx, deviceID, clients); err != nil {
+			t.Fatal(err)
+		}
+		if moved := version() != before; moved != wantMove {
+			t.Errorf("%s: version moved=%v, want %v", what, moved, wantMove)
+		}
+	}
+	p := phone(1)
+	step("connect", true, ids["AP1"], []polledClient{p})
+	step("unchanged poll", false, ids["AP1"], []polledClient{p})
+	weaker := p
+	weaker.Signal = intp(-80)
+	step("signal only", false, ids["AP1"], []polledClient{weaker})
+	step("roam", true, ids["AP2"], []polledClient{p})
+	step("disconnect", true, ids["AP2"], nil)
+	step("empty poll again", false, ids["AP2"], nil)
+}
