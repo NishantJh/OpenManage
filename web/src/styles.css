@@ -4595,3 +4595,73 @@ td:nth-child(4) {
   height: 16px;
   margin: 2px 0 0;
 }
+
+/* Home hero (UX4) and network picture */
+.home-hero {
+  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.home-hero.calm {
+  background: var(--ok-soft);
+}
+.home-hero h2 {
+  margin: 0;
+  font: 600 22px var(--font);
+}
+.home-hero p {
+  margin: 6px 0 14px;
+  color: var(--gray-100);
+}
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+  }
+}
+.net-pic {
+  width: 100%;
+  height: auto;
+}
+.net-link {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.net-link.down {
+  stroke: var(--bad);
+  stroke-dasharray: 4 4;
+}
+.net-dot {
+  fill: var(--primary);
+}
+.net-node rect {
+  fill: var(--surface-3);
+  stroke: var(--line);
+}
+.net-node.down rect {
+  stroke: var(--bad);
+}
+.net-glyph {
+  font: 600 11px var(--font);
+  fill: var(--text-2);
+}
+.net-label {
+  font: 10px var(--font);
+  fill: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .net-dot {
+    display: none;
+  }
+}
