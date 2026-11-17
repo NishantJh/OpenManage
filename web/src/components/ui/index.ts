@@ -17,3 +17,7 @@ export * from "./Toast";
 export * from "./FieldRow";
 export * from "./BasketBar";
 export * from "./ModeSwitch";
+export * from "./CommandPalette";
+export * from "./ShortcutSheet";
+export { filterItems, groupItems } from "./palette";
+export type { PaletteItem } from "./palette";

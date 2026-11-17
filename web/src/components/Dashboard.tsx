@@ -103,6 +103,7 @@ export default function Dashboard({
         simpleBusy={uiPrefs.busy}
         onLogout={onLogout}
         onChangePassword={() => setChangingPassword(true)}
+        onAddDevice={() => openWizard(null)}
         overlays={
           <>
             {healthDevice && (

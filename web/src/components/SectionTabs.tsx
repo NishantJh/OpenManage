@@ -1,8 +1,14 @@
-import { navigate, pages, pathOf, sectionOf, useDeviceRoute, usePage, advancedPages } from "../nav";
-import type { PageKey } from "../nav";
+import {
+  adminOnlyPages,
+  navigate,
+  pages,
+  pathOf,
+  sectionOf,
+  useDeviceRoute,
+  usePage,
+  advancedPages,
+} from "../nav";
 import { Tabs } from "./ui";
-
-const adminOnly: PageKey[] = ["deviceSettings", "appSettings", "people"];
 
 // Tabs for the pages inside one sidebar section. Pages only administrators can use are hidden
 // for everyone else, and simple mode hides the expert pages. Deep links still open them.
@@ -13,7 +19,7 @@ export default function SectionTabs({ role, simple = false }: { role: string; si
   const keys = (section.tabs ?? section.pages).filter(
     (k) =>
       k !== "device" &&
-      (role === "admin" || !adminOnly.includes(k)) &&
+      (role === "admin" || !adminOnlyPages.includes(k)) &&
       (!simple || !advancedPages.includes(k)),
   );
   if (route) return null;

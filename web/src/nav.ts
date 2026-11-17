@@ -34,6 +34,9 @@ export const advancedPages: PageKey[] = [
   "firmwareRollouts",
 ];
 
+// Pages only administrators can use (hidden from tabs and the palette for others).
+export const adminOnlyPages: PageKey[] = ["deviceSettings", "appSettings", "people"];
+
 export type SectionKey =
   | "home"
   | "devices"
