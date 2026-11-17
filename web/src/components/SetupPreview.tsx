@@ -137,6 +137,7 @@ export default function SetupPreview({ device }: { device: Device }) {
           subtitle={device.name}
           art={<DeviceArt kind={artKind(device.role, device.model)} size={72} />}
           steps={["A few questions", "The plan"]}
+          footer="Nothing changes on the device. This only shows the plan."
           step={step}
           dirty={step > 1 || Boolean(country || ssid)}
           onClose={() => setOpen(false)}

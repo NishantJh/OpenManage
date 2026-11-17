@@ -870,6 +870,156 @@
 .ui-flow-leave > span {
   flex: 1 1 200px;
 }
+/* Full-screen flow (G9): gradient left panel, progress on the right, like the setup mockup. */
+.ui-flow-overlay-full {
+  padding: 0;
+  place-items: stretch;
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ui-flow-full {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  width: 100%;
+  max-height: none;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ui-flow-full .ui-flow-rail {
+  gap: 20px;
+  padding: 36px 48px;
+  color: #fff;
+  border: 0;
+  background:
+    radial-gradient(520px 300px at 88% 10%, var(--hero-c), transparent 70%),
+    linear-gradient(150deg, var(--hero-a), var(--hero-b));
+}
+.ui-flow-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+.ui-flow-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.ui-flow-full .ui-flow-art {
+  width: 150px;
+  height: 120px;
+  margin: auto auto 0;
+  padding: 0;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.45);
+}
+.ui-flow-ident {
+  text-align: center;
+  margin-bottom: auto;
+}
+.ui-flow-ident h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+.ui-flow-ident p {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  overflow-wrap: anywhere;
+}
+.ui-flow-full .ui-flow-step {
+  color: rgba(255, 255, 255, 0.62);
+}
+.ui-flow-full .ui-flow-step.current,
+.ui-flow-full .ui-flow-step.done {
+  color: #fff;
+}
+.ui-flow-full .ui-flow-dot {
+  width: 26px;
+  height: 26px;
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+.ui-flow-full .ui-flow-step.current .ui-flow-dot {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.ui-flow-full .ui-flow-step.done .ui-flow-dot {
+  background: #fff;
+  border-color: #fff;
+  color: var(--hero-a);
+}
+.ui-flow-full .ui-flow-main {
+  display: flex;
+  flex-direction: column;
+  max-height: 100vh;
+  padding: 36px 56px;
+  background: var(--bg);
+}
+.ui-flow-full .ui-flow-main > :not(.ui-flow-top) {
+  width: min(560px, 100%);
+}
+.ui-flow-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 24px;
+  color: var(--muted);
+  font-size: var(--fs-small, 13px);
+}
+.ui-flow-top {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+.ui-flow-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ui-flow-count {
+  font-weight: var(--fw-semibold);
+  color: var(--text-soft);
+}
+.ui-flow-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.ui-flow-bar {
+  height: 8px;
+  border-radius: 9px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.ui-flow-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--primary), var(--hero-b));
+  transition: width var(--dur-2, 240ms) ease;
+}
 @media (max-width: 720px) {
   .ui-flow-overlay {
     padding: 0;
@@ -884,6 +1034,42 @@
   }
   .ui-flow-embedded {
     border-radius: var(--r-card);
+  }
+  .ui-flow-full .ui-flow-rail {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 20px;
+    overflow: visible;
+  }
+  .ui-flow-full .ui-flow-brand,
+  .ui-flow-full .ui-flow-steps {
+    display: none;
+  }
+  .ui-flow-full .ui-flow-art {
+    width: 66px;
+    height: 56px;
+    margin: 0;
+    border-radius: 16px;
+  }
+  .ui-flow-full .ui-flow-art svg {
+    width: 44px;
+    height: 44px;
+  }
+  .ui-flow-ident {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: left;
+    margin: 0;
+  }
+  .ui-flow-ident h2 {
+    font-size: 17px;
+  }
+  .ui-flow-full .ui-flow-main {
+    padding: 18px 20px 26px;
+    max-height: none;
+  }
+  .ui-flow-top {
+    margin-bottom: 20px;
   }
   .ui-flow-rail {
     flex-direction: row;
