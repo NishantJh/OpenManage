@@ -255,6 +255,7 @@ var readOperationBucket = map[string]string{
 	"usageOperation":              "usage_* tables (Traffic bucket)",
 	"nlbwOperation":               "usage_* tables (Traffic bucket)",
 	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
+	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
 	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",
 	"nrsyncdStatusOperation":      "wifi / neighbour sync (ingestNeighSync)",
 	"nrsyncdVerifyOperation":      "wifi / neighbour sync (ingestNeighSync)",

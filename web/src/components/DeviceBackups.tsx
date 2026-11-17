@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
 import { Download, HardDriveDownload, Pin, RotateCcw, Trash2 } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import type {
   BackupResult,
   Device,
@@ -161,11 +161,12 @@ export default function DeviceBackups({
     setBusy(true);
     setMessage(null);
     try {
-      const r = await apiFetch("/api/devices/" + id + "/backups/" + b.id, "DELETE");
-      if (!r.ok) {
-        const data = await r.json().catch(() => ({}));
-        throw Error(data.error || "Could not delete the backup");
-      }
+      await apiJSON<void>(
+        "/api/devices/" + id + "/backups/" + b.id,
+        "DELETE",
+        undefined,
+        "Could not delete the backup",
+      );
       if (current.current !== id) return;
       setMessage({ tone: "notice", text: "Backup deleted." });
       await load(true);
