@@ -4740,3 +4740,33 @@ td:nth-child(4) {
     display: none;
   }
 }
+
+/* Home: needs-you row and actions (G3-G5) */
+.home-needs {
+  margin-bottom: 20px;
+}
+.home-needs-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.home-actions {
+  display: grid;
+  gap: 8px;
+}
+.home-actions .ui-btn {
+  justify-content: flex-start;
+}
+.attn-title {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .home-needs .ui-list-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .home-needs .ui-list-grow {
+    flex: 1 1 100%;
+  }
+}
