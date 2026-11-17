@@ -241,7 +241,7 @@ export default function AttentionCard({
                     <StatusPill tone={severityPill[item.severity]}>
                       {severityLabel[item.severity]}
                     </StatusPill>
-                    <span>{item.title}</span>
+                    <span className="attn-title">{item.title}</span>
                   </span>
                 }
                 subtitle={item.detail}

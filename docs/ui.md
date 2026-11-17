@@ -160,7 +160,8 @@ Every button, link, field, dropdown, toggle, tab, chip, card, table, pill, menu,
 11. **Looks like what it does (P9, P12):** clickable things look clickable; read-only text does not look like a field; familiar icons.
 12. **Fast (P11):** remembers last choices where useful; no extra steps.
 13. **Ends clearly (P13):** a finished action says it is done and what is next.
-14. **Four states:** loading, empty (with next step), error (with Retry) and populated (long text, many rows) are handled.
+14. **Four states:** loading, empty (with next step), error (with Retry) and populated (long text, many rows) are handled, and shown in the stress demo screenshots.
+15. **Matches the mockup:** side by side with its v3 mockup at 1440 and 390; no text overlaps, clips or wraps one word per line.
 
 A PR that touches web/ includes this checklist in its body with each item ticked or an exception noted.
 
@@ -305,7 +306,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
 | **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
-| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): verdict sentence, fact line, network picture, next action; Simple shows one needs-you item at a time. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
+| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): blue gradient card with greeting, two-line verdict, fact line, white primary button and glass tiles for internet, router and access points (name, connected count, status dot; offline dimmed with dashed link); Simple shows one needs-you item at a time with "See all"; no page header on Home; a small "Do something" card holds Add a device. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
 
 ### 8. Room for future features
 
@@ -467,7 +468,7 @@ Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their ow
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
 - Each slice assumes earlier ones are merged.
 - Branch from latest main. Run `cd web && npm ci && npm run build`.
-- Before/after screenshots at 1440 and 390 px wide with `VITE_DEMO=1 npm run dev`; attach to the PR.
+- Side-by-side images, mockup left and build right, at 1440 and 390 px, light and dark, Simple and Expert where they differ, normal and stress demo (`VITE_DEMO=1 npm run dev`); save in Library `designs/ui-v3/<slice>/`, link in the PR, and list every "Differs from mockup" item in the PR body. The thread checks the match before merge; a non-empty list needs Nishant's OK. A list or picture that draws N items gets a unit test for 1..max items with long names. Rules and the CI layout guard: [UI v3 audit](reviews/ui-v3-audit-2026-11-17.md) section 3.
 - No feature removed. Moving is fine; old URLs must keep working.
 - Update plan.md in the same PR.
 - Ask Nishant before merging (not docs-only).
