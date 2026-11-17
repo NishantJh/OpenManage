@@ -250,6 +250,8 @@ Rules:
 - The web has **one** generic renderer (`SectionForm`, `SectionList`); adding a LuCI page is a catalog file, fixtures and demo data, not a new screen.
 - Guard tests: every option has a label, help, kind and restart class; every exported option in the AX23, R5S and stock-VM fixtures for a covered package is either in the catalog or on a short "Expert only" list with a reason. That list is the honest coverage report.
 
+**L1 as built:** `cmd/openmanage/settingscatalog/` holds today's `Field` model (kinds, risk, validators, fixed pages, and the per-device builders for Wi-Fi, interfaces, firewall zones and DHCP) with `Lookup(key)`. It has no database, SSH or live-config code. `settings_schema.go` is the adapter (live configuration to fields, schema API, batch-edit rule); `settings_catalog_alias.go` keeps the old names. Behaviour and API output are unchanged. The richer `Section`/`Option` shape above arrives with L3, when the first new LuCI page needs sections and `Depends`. Guard tests in `catalog_test.go`: every field has label, help, kind, risk, validator and a key under its package; `Lookup` finds fixed and built fields.
+
 ### 6.3 Changes
 
 - `config_changes.batch_changes` items gain `op`: `set`, `unset`, `add_section`, `delete_section`, `reorder`. JSON only; no migration. Undo stores the inverse of each.
@@ -276,7 +278,7 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 
 | Slice | Scope | Files | Done when |
 |---|---|---|---|
-| L1 | Catalog package; today's fields moved into it with no behaviour change; schema API serves it | new `settingscatalog/*.go`, `settings_schema.go` (thin adapter), `settings_view.go` | Existing schema and batch tests pass unchanged; guard tests of 6.2 run in CI. |
+| L1 **done** | Catalog package; today's fields moved into it with no behaviour change; schema API serves it | new `settingscatalog/*.go`, `settings_schema.go` (thin adapter), `settings_view.go` | Existing schema and batch tests pass unchanged; guard tests of 6.2 run in CI. |
 | L2 | Settings read from the store; freshness line; typed records of 6.1 | `settings_view.go`, `devicestate_parse.go`, `devicestate.go` | Settings GET opens no SSH (test with a failing dialer); offline device still shows settings; `ingest_guard_test.go` passes. |
 | L3 | Batch ops `add_section`, `delete_section`, `reorder`; sections addressed by real id; limits 64/16; undo for each op | `config_change_batch.go`, `settings_undo.go`, `web/src/types.ts` | Unit: plan and inverse for each op. Lab: add then undo a firewall rule; delete the middle of three anonymous rules and the right one is gone. |
 | L4 | `managementImpact` analyzer, hard refusals, computed reconnect tick; replaces the per-field `riskManagement` gate in `batchEditableField` | new `management_impact.go`, `settings_guards.go`, `settings_schema.go` | Table tests from AX23, R5S, VM fixtures (bridge, VLAN, PPPoE, Wi-Fi uplink). Lab: firewall batch that would reject SSH is refused at preview; one that passes the analyzer but breaks SSH is rolled back. Opus review. |

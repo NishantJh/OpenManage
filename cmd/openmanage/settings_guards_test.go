@@ -120,12 +120,12 @@ func TestLeaseTimeAndCountryValidators(t *testing.T) {
 	}
 	for _, key := range []string{"dhcp.lan.leasetime", "dhcp.guest.leasetime"} {
 		f, ok := settingsField(key)
-		if !ok || f.validate("abc") == "" || f.validate("12h") != "" {
+		if !ok || f.Validate("abc") == "" || f.Validate("12h") != "" {
 			t.Errorf("%s does not use the lease time check (found=%v)", key, ok)
 		}
 	}
 	f, ok := settingsField("wireless.radio0.country")
-	if !ok || f.validate("XX") == "" || f.validate("de") == "" || f.validate("DE") != "" || f.validate("IN") != "" || f.validate("00") != "" {
+	if !ok || f.Validate("XX") == "" || f.Validate("de") == "" || f.Validate("DE") != "" || f.Validate("IN") != "" || f.Validate("00") != "" {
 		t.Errorf("country check wrong (found=%v)", ok)
 	}
 	if len(countryCodes) != 250 {

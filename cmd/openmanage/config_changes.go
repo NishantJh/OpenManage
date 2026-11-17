@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"time"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -52,7 +52,7 @@ type writableSetting struct {
 	Help     string
 }
 
-var hostnamePattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+var hostnamePattern = settingscatalog.HostnamePattern
 
 // writableSettings is the complete list of what OpenManage may change.
 var writableSettings = map[string]writableSetting{

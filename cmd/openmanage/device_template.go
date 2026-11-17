@@ -125,8 +125,8 @@ func (p *templatePlan) addSetting(group, label string, srcField, tgtField settin
 		p.addSkip(label, "Not set on the source device.")
 		return
 	}
-	if tgtField.validate != nil && tgtField.validate(want) != "" {
-		p.addSkip(label, tgtField.validate(want))
+	if tgtField.Validate != nil && tgtField.Validate(want) != "" {
+		p.addSkip(label, tgtField.Validate(want))
 		return
 	}
 	if !batchEditableField(tgtField) {
@@ -141,8 +141,8 @@ func (p *templatePlan) addSetting(group, label string, srcField, tgtField settin
 	if cur == want {
 		return
 	}
-	if _, present := tgtCfg[tgtField.Config+"."+tgtField.Section+"."+tgtField.Option]; present && tgtField.validate != nil {
-		if tgtField.validate(cur) != "" {
+	if _, present := tgtCfg[tgtField.Config+"."+tgtField.Section+"."+tgtField.Option]; present && tgtField.Validate != nil {
+		if tgtField.Validate(cur) != "" {
 			p.addSkip(label, "The target value could not be replaced safely; change it on the device page.")
 			return
 		}
@@ -730,7 +730,7 @@ func (a *app) runTemplateBatch(ctx context.Context, targetID, userID string, set
 			mark(item.Key, "unchanged", "already matched the source")
 			continue
 		}
-		if _, present := cfg[f.Config+"."+f.Section+"."+f.Option]; present && f.validate != nil && f.validate(cur) != "" {
+		if _, present := cfg[f.Config+"."+f.Section+"."+f.Option]; present && f.Validate != nil && f.Validate(cur) != "" {
 			mark(item.Key, "failed", "the target value cannot be replaced safely")
 			return results, "failed", "a target value cannot be replaced safely"
 		}

@@ -180,7 +180,7 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 				continue
 			}
 			f, ok := wirelessField(radio, "txpower")
-			if !ok || f.validate(strconv.Itoa(target)) != "" {
+			if !ok || f.Validate(strconv.Itoa(target)) != "" {
 				skip(name, "Transmit power ("+radio+")", "The lower value is not accepted by the field validator.")
 				continue
 			}
@@ -210,7 +210,7 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		}
 		cfg := cfgByID[id]
 		f, ok := wirelessField(radio, "channel")
-		if !ok || f.validate(strconv.Itoa(target)) != "" {
+		if !ok || f.Validate(strconv.Itoa(target)) != "" {
 			skip(nameByID[id], "Channel ("+bandName(pair.B.Band)+")", "The new channel is not accepted by the field validator.")
 			continue
 		}
