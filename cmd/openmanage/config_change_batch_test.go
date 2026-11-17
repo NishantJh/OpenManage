@@ -82,7 +82,7 @@ func TestValidateConfigBatchBoundsItemCountAndUCISections(t *testing.T) {
 	changes := []configBatchInput{
 		{Setting: "system.hostname", Value: "router-2"},
 		{Setting: "system.ntp.enabled", Value: "1"},
-		{Setting: "dhcp.lan.interface", Value: "lan"},
+		{Setting: "dhcp.lan.start", Value: "100"},
 		{Setting: "firewall.@zone[0].forward", Value: "ACCEPT"},
 		{Setting: "wireless.radio0.channel", Value: "auto"},
 	}
