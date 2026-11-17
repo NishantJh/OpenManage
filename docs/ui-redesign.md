@@ -127,8 +127,12 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | USB storage | Device > Settings > Storage |
 | Guest network creation (E4) | Guest Wi-Fi page, guided flow |
 | Phone app (PWA) | Same shell; nothing new to place |
+| AP-only mode ([ap-only-mode](ap-only-mode.md), AO1) | No new page. Router-only items stay in place, greyed with the "Needs an OpenWrt router" card (`GuidedCard` variant, "Why?" in Simple, reason list in Expert); a page Simple already hides stays hidden. Devices: "Main router, not managed" card with greyed router `DeviceArt` (no LEDs, no actions). Home: one calm card with "Check my router" (only when no router is added) and "Add an OpenWrt router". Palette: router actions open the grey card. |
+| AP-only Addresses (AO3) | Addresses page: source line "seen on the network", Reservations tab becomes "Reserved on my router" with the copy list, "Find everything on my network" button + schedule (Expert shows the interval) |
+| Shared guest network (E5) | Guest Wi-Fi page, guided flow next to E4, with the plain "guests share your home network" line on the card |
+| Foreign router node (AO5) | Connections > Picture and Map, same node style as an unmanaged switch |
 
-Nothing above needs a new sidebar item.
+Nothing above needs a new sidebar item. AP-only mode greys items, it never removes or adds one, so the layout does not jump when a router is added.
 
 ## 2. Simple and Expert: progressive disclosure
 
