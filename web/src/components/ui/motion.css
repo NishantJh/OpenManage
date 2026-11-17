@@ -1,0 +1,119 @@
+/* Motion helpers (docs/ui-redesign.md 3.5). Tokens only; only transform and opacity animate.
+   m-enter    content fades in and rises
+   m-stagger  children appear one after another, six at most
+   m-press    a control scales down while pressed
+   m-lift     a card you can click lifts on hover
+   m-shimmer  a loading placeholder with a moving sheen
+   With reduced motion (the system setting, or data-motion="reduce" on the root) only fades
+   are left and loops stop. */
+
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-rise));
+  }
+}
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes m-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.m-enter,
+.m-stagger > * {
+  animation: m-rise var(--dur-2) var(--ease-out) both;
+}
+.m-stagger > :nth-child(2) {
+  animation-delay: calc(var(--stagger-step) * 1);
+}
+.m-stagger > :nth-child(3) {
+  animation-delay: calc(var(--stagger-step) * 2);
+}
+.m-stagger > :nth-child(4) {
+  animation-delay: calc(var(--stagger-step) * 3);
+}
+.m-stagger > :nth-child(5) {
+  animation-delay: calc(var(--stagger-step) * 4);
+}
+.m-stagger > :nth-child(n + 6) {
+  animation-delay: calc(var(--stagger-step) * 5);
+}
+
+.m-press {
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.m-press:active {
+  transform: scale(var(--press-scale));
+}
+
+.m-lift {
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+@media (hover: hover) {
+  .m-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+  }
+}
+
+.m-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.m-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--surface) 60%, transparent),
+    transparent
+  );
+  animation: m-sheen 1.2s linear infinite;
+}
+
+/* Reduced motion: fades only, loops off. The two blocks must stay the same. */
+@media (prefers-reduced-motion: reduce) {
+  .m-enter,
+  .m-stagger > * {
+    animation: m-fade var(--dur-2) var(--ease-out) both !important;
+    animation-delay: 0s !important;
+  }
+  .m-shimmer::after {
+    animation: none !important;
+  }
+  .m-press,
+  .m-lift {
+    transition: none !important;
+  }
+  .m-press:active,
+  .m-lift:hover {
+    transform: none !important;
+  }
+}
+:root[data-motion="reduce"] * {
+  transition: none !important;
+  animation: none !important;
+}
+:root[data-motion="reduce"] .m-enter,
+:root[data-motion="reduce"] .m-stagger > * {
+  animation: m-fade var(--dur-2) var(--ease-out) both !important;
+  animation-delay: 0s !important;
+}
+:root[data-motion="reduce"] .m-shimmer::after {
+  animation: none !important;
+}
+:root[data-motion="reduce"] .m-press:active,
+:root[data-motion="reduce"] .m-lift:hover {
+  transform: none !important;
+}

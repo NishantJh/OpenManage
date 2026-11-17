@@ -5,7 +5,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   font-size: 14px;
-  --bg: #f4f6fb;
+  --bg: #f2f4fb;
   --bg-elevated: #f8fafc;
   --surface: #ffffff;
   --surface-2: #f8fafc;
@@ -25,8 +25,8 @@
   --warn: #f79009;
   --bad: #f04438;
   --info: #2e90fa;
-  --r-card: 14px;
-  --r-ctl: 10px;
+  --r-card: 18px;
+  --r-ctl: 11px;
   --r-pill: 999px;
   --ctl-h: 38px;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px -8px rgba(16, 24, 40, 0.08);
@@ -74,6 +74,28 @@
   --gutter: 14px;
   --z-search: 40;
   --z-popover: 40;
+  /* v3 foundation (docs/ui-redesign.md 3.2, 3.5): hero, glass, depth, device art, density, motion. */
+  --hero-a: #2f48e8;
+  --hero-b: #6a4cf5;
+  --hero-c: #3aa0ff;
+  --glass: color-mix(in srgb, var(--surface) 92%, transparent);
+  --glass-blur: blur(14px);
+  --r-hero: 24px;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.1);
+  --shadow-2: 0 24px 56px -16px rgba(15, 23, 42, 0.28);
+  --art-body: #ffffff;
+  --art-body2: #e6eaf5;
+  --art-line: #c4cce0;
+  --row-h: 44px;
+  --card-pad: 20px;
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 600ms;
+  --ease-spring: var(--ease-out);
+  --enter-rise: 8px;
+  --stagger-step: 40ms;
+  --press-scale: 0.98;
   color-scheme: light;
 
   /* Design tokens: the v2 light palette. The dark palette is in the block below. */
@@ -423,12 +445,12 @@
 
 /* Dark theme: today's palette. Set by the top-bar toggle, saved in localStorage. */
 [data-theme="dark"] {
-  --bg: #080c12;
+  --bg: #0a0f1e;
   --bg-elevated: #0c121b;
-  --surface: #111925;
-  --surface-2: #162130;
-  --surface-3: #1c2a3c;
-  --line: #223246;
+  --surface: #121930;
+  --surface-2: #172040;
+  --surface-3: #1c274a;
+  --line: #232e52;
   --line-soft: #1a283a;
   --text: #e9f0f8;
   --text-soft: #c2cedc;
@@ -443,8 +465,8 @@
   --warn: #f2b84b;
   --bad: #ff7373;
   --info: #6ba8ff;
-  --r-card: 14px;
-  --r-ctl: 10px;
+  --r-card: 18px;
+  --r-ctl: 11px;
   --r-pill: 999px;
   --ctl-h: 38px;
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.02), 0 18px 40px rgba(0, 0, 0, 0.22);
@@ -473,6 +495,15 @@
   --elev-2: 0 30px 80px rgba(0, 0, 0, 0.55);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
   --focus-outline: 2px solid var(--accent);
+  /* v3 foundation: deep navy, so shadows and glows still read. */
+  --hero-a: #1c2c9c;
+  --hero-b: #4a2fb8;
+  --hero-c: #1668c4;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 30px 60px -16px rgba(0, 0, 0, 0.75);
+  --art-body: #26325c;
+  --art-body2: #1a2345;
+  --art-line: #40508a;
   color-scheme: dark;
 
   /* Dark palette: today's colours. */
@@ -817,8 +848,17 @@ body {
 
 body {
   background:
-    radial-gradient(1200px 620px at 78% -12%, var(--primary-a0100), transparent 60%),
-    radial-gradient(900px 520px at -8% 4%, var(--info-a0070), transparent 55%), var(--bg);
+    radial-gradient(
+      900px 420px at 78% -8%,
+      color-mix(in srgb, var(--violet) 14%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      700px 380px at 20% -10%,
+      color-mix(in srgb, var(--cyan) 10%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
   background-attachment: fixed;
   font-size: var(--fs-body);
   line-height: 1.55;
@@ -2209,4 +2249,41 @@ nav a .count {
 }
 .support-license:hover {
   color: var(--primary);
+}
+
+/* v3 foundation: compact density (Expert) and the spring curve where the browser has linear(). */
+[data-density="compact"] {
+  --row-h: 32px;
+  --card-pad: 14px;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.009,
+      0.035 2.1%,
+      0.141 4.4%,
+      0.723 12.9%,
+      0.938 16.7%,
+      1.017,
+      1.077,
+      1.121,
+      1.149 24.3%,
+      1.159,
+      1.163,
+      1.161,
+      1.154 29.9%,
+      1.129 32.8%,
+      1.051 39.6%,
+      1.017 43.1%,
+      0.991,
+      0.977 51%,
+      0.974 53.8%,
+      0.975 57.1%,
+      0.997 69.8%,
+      1.003 76.9%,
+      1.004 83.8%,
+      1
+    );
+  }
 }
