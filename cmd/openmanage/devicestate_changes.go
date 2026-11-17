@@ -10,7 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// deviceChangeView is one "what changed" line: plain words, never a value.
+// deviceChangeView is one "what changed" line in plain words. Only an Admin's lines carry
+// setting values; never a secret.
 type deviceChangeView struct {
 	ID         int64     `json:"id"`
 	DeviceID   string    `json:"device_id"`
@@ -27,8 +28,8 @@ const (
 	deviceChangesMax     = 100
 )
 
-// listDeviceChanges serves GET /api/device-changes?device_id=&limit=. Read-only, every role:
-// summaries carry no values. Only configuration changes are listed (facts and observations are
+// listDeviceChanges serves GET /api/device-changes?device_id=&limit=. Read-only, every role;
+// only an Admin sees old and new values in a line (store review R8). Only configuration changes are listed (facts and observations are
 // not something a person changed). Outside changes are "reviewed" once someone chose Keep it.
 func (a *app) listDeviceChanges(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "get_device_changes") {
@@ -49,7 +50,8 @@ func (a *app) listDeviceChanges(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	out, err := a.deviceChanges(r.Context(), deviceID, limit)
+	user, _ := r.Context().Value(userContextKey).(authUser)
+	out, err := a.deviceChanges(r.Context(), deviceID, limit, user.Role == roleAdmin)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not list changes")
 		return
@@ -63,8 +65,8 @@ func (a *app) listDeviceChanges(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"changes": out, "check_problems": problems})
 }
 
-func (a *app) deviceChanges(ctx context.Context, deviceID string, limit int) ([]deviceChangeView, error) {
-	rows, err := a.db.Query(ctx, `SELECT dc.id, dc.device_id::text, d.name, dc.category, dc.entity, dc.summary, dc.source,
+func (a *app) deviceChanges(ctx context.Context, deviceID string, limit int, withValues bool) ([]deviceChangeView, error) {
+	rows, err := a.db.Query(ctx, `SELECT dc.id, dc.device_id::text, d.name, dc.category, dc.entity, dc.key, dc.field, dc.kind, dc.summary, dc.source,
 			NOT dc.own_change, NOT (dc.own_change OR COALESCE(cs.drift AND cs.acknowledged_at IS NULL, false)), dc.created_at
 		FROM device_changes dc JOIN devices d ON d.id=dc.device_id
 		LEFT JOIN config_snapshots cs ON cs.id=dc.snapshot_id
@@ -77,12 +79,15 @@ func (a *app) deviceChanges(ctx context.Context, deviceID string, limit int) ([]
 	out := []deviceChangeView{}
 	for rows.Next() {
 		var v deviceChangeView
-		var category, entity string
-		if err := rows.Scan(&v.ID, &v.DeviceID, &v.DeviceName, &category, &entity, &v.Summary, &v.Source, &v.Outside, &v.Reviewed, &v.At); err != nil {
+		var category, entity, key, field, kind string
+		if err := rows.Scan(&v.ID, &v.DeviceID, &v.DeviceName, &category, &entity, &key, &field, &kind, &v.Summary, &v.Source, &v.Outside, &v.Reviewed, &v.At); err != nil {
 			return nil, err
 		}
 		if !isConfigRecord(category, entity) || volatileRecord(category, entity) {
 			continue
+		}
+		if !withValues {
+			v.Summary = changeLineWithoutValues(v.DeviceName, category, entity, key, field, kind, v.Summary)
 		}
 		if len(out) < limit {
 			out = append(out, v)

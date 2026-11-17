@@ -60,6 +60,8 @@ New since then and sound:
 
 ### N1. Settings in plain text in `device_records` (High)
 
+- **Fixed** with store review R8 (PR "Store secrets"): fix steps 1-4 done. Typed categories that pages read stay readable, as decided in step 3.
+
 - Where: `devicestate_parse.go:77-81`, `uci.go:140` (`secretOption`), table `device_records.fields` (JSONB).
 - Now: config snapshots are encrypted. The typed records built from them are not. Every option whose name does not match `key|pass|secret|psk|token|private|auth|cred` is stored readable: PPPoE user name, firewall rules, MAC lists, DNS names. The name test also misses real secrets: `pincode` (SIM PIN), SNMP `community`, DDNS `param_opt` and `param_enc`, any `url` with `user:pass@`. They land in `device_records` and in `device_changes.old_value/new_value/summary`.
 - Why it matters: a database dump, a backup file or read-only SQL access now gives an attacker the network's layout and some credentials. Before the store, the same dump gave ciphertext.
@@ -71,6 +73,8 @@ New since then and sound:
 - Done when: fixture test with `pincode`, `community` and a URL password finds no plain copy in records or change rows; a dump of a test database holds none of the planted values.
 
 ### N2. Change lines show values to every role (Medium)
+
+- **Fixed** in the same PR: only Admin gets values, in the change list and on the outside-change card.
 
 - Where: `devicestate_changes.go:33-36` (`get_device_changes: rolesAll`), `devicestate_ingest.go:313-316` (default summary prints old and new value).
 - Now: a read-only user sees "…: username a → b" for any non-secret-looking option.

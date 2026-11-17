@@ -61,6 +61,8 @@ type attentionItem struct {
 	// severe items are ordered by it.
 	Since       time.Time `json:"since"`
 	Dismissible bool      `json:"dismissible"`
+	// detailNoValues replaces Detail for every role but Admin when Detail quotes setting values.
+	detailNoValues string
 }
 
 type attentionDismissed struct {
@@ -126,6 +128,10 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		// admin-only (the config-export role). Only admins see them in the feed.
 		if item.Source == "best_practice" && !configExportOperation.allows(user.Role) {
 			continue
+		}
+		// Setting values in outside-change lines are for Admin only (store review R8).
+		if item.detailNoValues != "" && user.Role != roleAdmin {
+			item.Detail = item.detailNoValues
 		}
 		// Read-only users cannot write a dismissal, so do not advertise one.
 		if user.Role == "readonly" {

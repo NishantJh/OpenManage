@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -9,11 +10,12 @@ import (
 // recordsVersion names the rules that turn a UCI export into typed records. Bump it whenever
 // recordClass, recordKey, buildDeviceRecords or the secret test changes what is stored: every
 // device's records are then rebuilt from its newest snapshot at startup and on the next read.
-const recordsVersion = 1
+const recordsVersion = 2
 
 // deviceRecord is one typed fact read from a device: category / entity / key, plus fields.
-// Design: docs/device-data.md section 10. Secret-looking options are kept only as keyed
-// digests under "<option>_digest", so a record can be shown or stored without leaking them.
+// Design: docs/device-data.md section 10. Secret options, and all options of "other / uci
+// section" records, are kept only as keyed digests under "<option>_digest", so a record can be
+// shown or stored without leaking them.
 type deviceRecord struct {
 	Category string
 	Entity   string
@@ -22,6 +24,36 @@ type deviceRecord struct {
 }
 
 func (r deviceRecord) id() string { return r.Category + "\x00" + r.Entity + "\x00" + r.Key }
+
+// secretExactOptions are secret options the name test misses: SIM PIN, SNMP community, and the
+// DDNS fields that carry a token or password (store review R8).
+var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "community": true, "param_opt": true, "param_enc": true}
+
+// plainOptions look secret to the name test but are not: readers need them (RADIUS server and
+// port, DHCP authoritative, rekey and keepalive timers).
+var plainOptions = map[string]bool{
+	"auth_server": true, "auth_port": true, "acct_server": true, "acct_port": true, "auth_cache": true,
+	"authoritative": true, "keepalive": true, "persistent_keepalive": true, "rsn_preauth": true,
+	"wpa_group_rekey": true, "wpa_pair_rekey": true, "wpa_master_rekey": true,
+}
+
+// secretOptionName says whether an option's value must never be stored or shown readable.
+func secretOptionName(opt string) bool {
+	o := strings.ToLower(opt)
+	switch {
+	case secretExactOptions[o] || strings.HasSuffix(o, "_pin"):
+		return true
+	case plainOptions[o]:
+		return false
+	}
+	return secretOption.MatchString(o)
+}
+
+// urlCredentials matches a password inside a URL (scheme://user:password@host).
+var urlCredentials = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
+
+// hasURLCredentials says whether a value of any option carries a URL password.
+func hasURLCredentials(v string) bool { return urlCredentials.MatchString(v) }
 
 // recordClass says where one UCI section type lives in the category tree.
 func recordClass(pkg, typ string) (category, entity string) {
@@ -70,6 +102,7 @@ func buildDeviceRecords(cfg uciConfig, digestKey []byte) []deviceRecord {
 	var out []deviceRecord
 	for _, s := range secs {
 		base := s.pkg + "." + s.name + "."
+		category, entity := recordClass(s.pkg, s.typ)
 		fields := map[string]string{"section": s.name, "type": s.typ}
 		for path, v := range cfg {
 			if !strings.HasPrefix(path, base) {
@@ -79,13 +112,15 @@ func buildDeviceRecords(cfg uciConfig, digestKey []byte) []deviceRecord {
 			if strings.Contains(opt, ".") {
 				continue
 			}
-			if secretOption.MatchString(opt) {
+			// Readable values are kept only where a page or check reads them. Secrets, values
+			// with a URL password, and every option of a package with no typed category yet
+			// are stored as digests: enough to tell that they changed (store review R8).
+			if category == "other" || secretOptionName(opt) || hasURLCredentials(v) {
 				fields[opt+"_digest"] = keyedDigest(digestKey, "openmanage:record-secret:v1", v)[:16]
 			} else {
 				fields[opt] = v
 			}
 		}
-		category, entity := recordClass(s.pkg, s.typ)
 		if category == "wifi" && entity == "radio" {
 			if band := radioBand(cfg, s.pkg+"."+s.name); band != "" {
 				fields["band"] = band

@@ -136,7 +136,8 @@ type configChange struct {
 }
 
 // secretOption matches option names whose values must never leave the server in a
-// diff: Wi-Fi keys, passwords, RADIUS secrets, private keys, tokens.
+// diff: Wi-Fi keys, passwords, RADIUS secrets, private keys, tokens. It is the broad name test;
+// secretOptionName (devicestate_parse.go) adds the names it misses and the ones it over-matches.
 var secretOption = regexp.MustCompile(`(?i)(key|pass|secret|psk|token|private|auth|cred)`)
 
 // diffUCI lists every path that differs, sorted, with secret-looking values redacted.
@@ -144,7 +145,7 @@ func diffUCI(before, after uciConfig) []configChange {
 	changes := []configChange{}
 	add := func(path, kind, old, new string) {
 		c := configChange{Path: path, Kind: kind, Old: old, New: new}
-		if parts := strings.Split(path, "."); len(parts) == 3 && secretOption.MatchString(parts[2]) {
+		if parts := strings.Split(path, "."); len(parts) == 3 && (secretOptionName(parts[2]) || hasURLCredentials(old) || hasURLCredentials(new)) {
 			c.Old, c.New, c.Redacted = "", "", true
 		}
 		changes = append(changes, c)

@@ -154,7 +154,7 @@ func groupSettings(cfg uciConfig, key []byte) map[string]settingsPackage {
 			sort.Strings(optNames)
 			for _, o := range optNames {
 				so := settingsOption{Name: o}
-				if secretOption.MatchString(o) {
+				if secretOptionName(o) || hasURLCredentials(opts[o]) {
 					so.Secret = true
 				} else {
 					so.Value = opts[o]
