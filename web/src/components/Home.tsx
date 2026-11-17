@@ -24,6 +24,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  Illustration,
   KpiTile,
   PageHeader,
   StatusPill,
@@ -31,6 +32,7 @@ import {
   timeAgo,
 } from "./ui";
 import ClaimCheckCard from "./ClaimCheckCard";
+import FinishSetupCard from "./FinishSetupCard";
 import TidyUpCard from "./TidyUpCard";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
@@ -158,14 +160,17 @@ export default function Home({
           }
         />
         <div className="home-empty">
-          <span className="ui-tile ui-tile-lg ui-tile-blue">
-            <Router size={26} />
-          </span>
+          <Illustration name="setup" size={132} />
           <h2>Add your first device</h2>
           <p>
             OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what
-            needs your attention. Adding a device takes one step.
+            needs your attention. Nothing on a device changes until you say so.
           </p>
+          <ol className="home-empty-steps">
+            <li>Add a device. OpenManage only reads from it.</li>
+            <li>See its health, Wi-Fi and backups in one place.</li>
+            <li>Change settings later, one guided step at a time.</li>
+          </ol>
           <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
             Add device
           </Button>
@@ -312,6 +317,10 @@ export default function Home({
             />
           )}
         </Card>
+
+        <WidgetBoundary name="Finish setting up">
+          <FinishSetupCard role={role} />
+        </WidgetBoundary>
 
         <WidgetBoundary name="A question">
           <ClaimCheckCard role={role} />

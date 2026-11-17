@@ -2569,6 +2569,47 @@ td:nth-child(4) {
   max-width: 460px;
   color: var(--gray-100);
 }
+.home-empty-steps {
+  margin: 0;
+  padding: 0 0 0 20px;
+  max-width: 460px;
+  text-align: left;
+  color: var(--gray-100);
+}
+.finish-setup {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.finish-setup li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.finish-setup-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  border: 1px solid var(--gray-65);
+}
+.finish-setup li.done .finish-setup-tick {
+  background: var(--ok-soft);
+  border-color: var(--ok-ink);
+  color: var(--ok-ink);
+}
+.finish-setup-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.finish-setup-text span {
+  color: var(--gray-100);
+}
 
 /* Section tabs (pages inside one sidebar section) */
 .sidebar nav a svg {
