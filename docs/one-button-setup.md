@@ -123,15 +123,17 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 
 | Path | How | Needs |
 |---|---|---|
-| **A. Prepare helper (v1 fallback)** | "Prepare a new device" asks the role and picks the address from the IPAM plan (reserved). It shows 3 steps with a copy button: connect the device by cable to your PC only, open its page or SSH at 192.168.1.1, paste the short block (LAN set to the planned address and gateway, DHCP server off, SSH on), then plug it into the network. The wizard then enrolls it at that address. Replaces a router: same block, address kept. | Nothing new. A pasted block here only sets the address; the real setup still runs through OpenManage. |
-| **B. Auto, same segment (proposed v1 default, goal review A1)** | The app finds the fresh device by IPv6 link-local (all-nodes ping, unknown MAC with SSH open), connects over it (the IPv4 clash does not matter), sets the planned address, DHCP and IPv6 handout off, then continues. No login to the device by the user, which is the project goal. The rogue DHCP risk lasts from plug-in until that write (seconds if the flow is already open and waiting), so the flow says "plug it in now" only when it is listening, and a fresh device seen without an open flow raises an attention card at once. | Host networking for the app: `compose.yaml` uses the default bridge with a port mapping today, which cannot see link-local traffic. Same L2 segment. When either is missing the flow falls back to path A and says why. |
+| **A. Prepare helper (v1, decided 2026-11-17)** | "Prepare a new device" asks the role and picks the address from the IPAM plan (reserved). Connect the device by cable to your PC only, then one of two ways, each with a copy button: **(1) SSH command:** one line, pasted into a terminal (Windows, macOS and Linux all ship `ssh`); it sets the LAN to the planned address and gateway, turns the DHCP server off and keeps SSH on. The user types nothing but the device password when asked; a fresh device has none. **(2) Paste in LuCI:** for users with no terminal; the wizard shows the full exact click path and the block to paste. The path is kept in a table per OpenWrt version and updated when a new version moves it. Then plug the device into the network; the wizard enrolls it at that address. Replaces a router: same block, address kept. | Nothing new. The pasted line only sets the address; the real setup still runs through OpenManage. |
+| **B. Auto, same segment (not built, decided 2026-11-17)** | Find the fresh device by IPv6 link-local and prepare it with no user step. Needs host networking for the app, which breaks a Windows installer, so it is dropped. Revisit only if a way without host networking is found. | Host networking: refused. |
 | **C. First-boot image (later)** | OpenManage-built image from self-hosted ASU ([firmware](firmware.md)): LAN is a DHCP client, DHCP server off, SSH key preinstalled, so the device appears by itself and is safe on a live LAN. | ASU mode (planned) and a flash. |
 
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
 
 A fresh OpenWrt device has no root password and accepts an SSH login with an empty one from the LAN. The wizard enrolls with the empty password, installs its key, then sets a generated device password in the first apply. The password is shown once with an "I saved it" tick and never stored (settings-full decision 3; OpenManage logs in by key). **Confirm in lab** that 24.10 and 25.12 still accept the empty-password login.
 
-**Fresh-device fingerprint** (used by OB0 and path B): hostname `OpenWrt`, LAN `192.168.1.1`, no root password, Wi-Fi off or SSID `OpenWrt`, no user-installed packages. Anything else is adopt mode.
+**Checks for path A.** (1) A test fails when a supported OpenWrt version has no entry in the LuCI click-path table, and adding a version to the support list means checking the path on that version (lab, with a screenshot). (2) The wizard checks the result before it enrolls: device answers at the planned address, its DHCP server is off, SSH is on; if not, it says which step failed. Lab decides the exact SSH line (host-key prompt for a device at `192.168.1.1` the PC has seen before) and the LuCI page used.
+
+**Fresh-device fingerprint** (used by OB0): hostname `OpenWrt`, LAN `192.168.1.1`, no root password, Wi-Fi off or SSID `OpenWrt`, no user-installed packages. Anything else is adopt mode.
 
 ### 6.2 Questions (max five)
 
@@ -226,7 +228,7 @@ Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless
 | Slice | What | Done when | Needs first |
 |---|---|---|---|
 | OB0 | `setup_profiles.go`: rule table, `buildSetupPlan` for roles ap/router, fresh-device fingerprint, network-profile derivation from the store. Pure code and tests; no UI, no writes. | Fixture tests: fresh AX23, adopt mode, two APs disagreeing, no `wpad` support, band missing. A test that no secret reaches a plan. | R2, R6, R8 |
-| OB0b | First contact (6.1): address from IPAM; path B (find over IPv6 link-local, set address, DHCP off) with path A (copy block) as fallback; wizard prefill. Before OB1 so a fresh AP is reachable. | Lab: fresh device prepared with no user login, enrolled, no clash, no lease handed out by it; fallback shown when the app has no host networking. | OB0; path B needs host networking |
+| OB0b | First contact (6.1 path A): address from IPAM; one-line SSH command and LuCI paste with exact click path per OpenWrt version; result check; wizard prefill. Before OB1 so a fresh AP is reachable. | Lab: fresh device prepared by each way on 23.05, 24.10 and 25.12, enrolled, no clash, no lease handed out by it; click-path table test in CI; a failed step is named. | OB0 |
 | OB1 | First AP: questions card, apply through Slice T and batch engine, checks, "Set up this AP" in the add-AP wizard end and on the device page. | Lab: fresh AP set up in one run; grep of DB and logs finds no passphrase; rollback test. | L0a-L0e, L3 limits (or split batches), UX8 |
 | OB2 | Next AP: copy from store, channel pick, IPAM address, separate "fast roaming for the other AP" card. | Lab: second AP copies; SSIDs and passwords of AP 1 unchanged; no client dropped. | OB1 |
 | OB3 | Fresh router: first-contact probe, device password shown once (never stored), WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. | L5 (PPPoE login), L11 (device password), L12 (internet type fields) |
@@ -246,10 +248,10 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 
 1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, decided 2026-11-16.]
 2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
-3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), auto link-local path and first-boot image later? [Yes, proposed 2026-11-16.]
+3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), first-boot image later? [Yes, decided 2026-11-17; link-local path dropped, see 6.]
 4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16.]
 5. Mesh only on the 5 GHz radio, one hop recommended? [Yes.]
-6. First contact: path B (IPv6 link-local, no login) as the v1 default, path A as fallback? Needs host networking in the install. [Yes, proposed 2026-11-16; same as goal review decision 3.]
+6. First contact: path B (IPv6 link-local, no login) as the v1 default? [No, decided 2026-11-17: no host networking, it breaks a Windows installer. Path A with a one-line SSH command and an exact LuCI click path.]
 7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, follows settings-full decision 3.]
 8. 6 GHz radios left off in v1? [Yes.]
 9. Metered lines: one capped speed test, no scheduled tests? [Yes.]
@@ -269,7 +271,7 @@ Checked this design against [device-data](device-data.md) and the [store review]
 | F5 | Slice T cannot carry a full setup plan (12 options, 4 sections, skips management fields) | "Slice T's apply runs it" | needs L3 limits or ordered batches | 3, 9 |
 | F6 | Setup ignored the safety phase | no dependency | no device write before L0a-L0e | 2, 9 |
 | F7 | 5 minute window clashed with "keep 60 s" | silent | named exception, engine parameter from L0d | 8.3, 10 |
-| F8 | First contact needs a device login, against the project goal | path A default | path B proposed default, A fallback; host networking named | 6.1, 9 |
+| F8 | First contact needs a device login, against the project goal | path A default | path B proposed, then dropped 2026-11-17 (no host networking); path A made one pasted line | 6.1, 9 |
 | F9 | AP still hands out IPv6 | DHCP off (IPv4 only) | `ra`, `dhcpv6`, `ndp` off too | 4.2 |
 | F10 | AP with no gateway, cable in the WAN port, 6 GHz radio, single 80 MHz block in Europe | not covered | four rule rows | 4.2 |
 | F11 | PPPoE slower than 60 s read as failure or as success | "rollback covers a bad WAN setting" | own result state, Undo offered | 6.3 |

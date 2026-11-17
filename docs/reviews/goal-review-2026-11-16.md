@@ -30,7 +30,7 @@ The two goals (his words):
 
 | # | Hole | Why it breaks goal A | Fix |
 |---|---|---|---|
-| A1 | **First contact needs a device login.** OB0b path A tells the user to open the device at 192.168.1.1 and paste a block ([one-button-setup](../one-button-setup.md) 6.1). | That is logging into a device, on day one, for the least skilled user. | Make path B (find by IPv6 link-local, set address, DHCP off) the v1 default. Keep the paste block as fallback. Needs host networking for the app; say so in install. |
+| A1 | **First contact needs a device login.** OB0b path A tells the user to open the device at 192.168.1.1 and paste a block ([one-button-setup](../one-button-setup.md) 6.1). | That is logging into a device, on day one, for the least skilled user. | ~~Path B (IPv6 link-local) as v1 default.~~ Decided 2026-11-17: no host networking (breaks a Windows installer). Keep the prepare helper: one-line SSH command, or paste in LuCI with the exact click path (decision 3). |
 | A2 | **DFS channels refused for good** (settings-full 5.2, decision 4). | Many 5 GHz setups sit on DFS channels (all of 52-144). Those users must keep LuCI for any radio change. | L0d measures timings. Then allow DFS with a longer window for radio-only changes (channel check takes 60 s, up to 10 min on weather channels). Refuse only until that is built, and list it as open in L24. |
 | A3 | **Outside changes beyond `/etc/config` are unseen** (store review R29): SSH keys, `rc.local`, crontab, hand-installed packages. | If nobody logs in, anything changed by login must be noticed. L20 edits these files but nothing watches them. | Add digests of the L20 files and the package list to the poll stamp (same command shape as the R1 fix). |
 | A4 | **Factory reset and "keep settings" choices** are not in the LuCI table (LuCI: Backup / Flash > Reset to defaults). | A user who wants a clean device must use LuCI or the reset button. | Add "Reset this device" to L19 or Firmware: typed name, pinned backup first, then guided re-setup (OB1/OB3). |
@@ -92,7 +92,7 @@ One slice at a time. "Lab" = needs the lab router or AX23.
 | **1. Make the base true** (no device) | R2+R28, R7+R20, R6, R3+R16+R30, R8, R4, R5 · L0a, L0b, L0c | Every later plan reads the store and uses the apply path. |
 | **2. Prove it** (lab) | AX23 full run · L0d, L0e (with the DFS and PPPoE window answer) · VLAN live test · IPAM on a real router | Pays the proof debt once. Gate for all new writers. |
 | **3. New shell** | UX0, UX1, UX2, UX3 · L1, L2 | Shell first so nothing is built twice. L1, L2 need no device. |
-| **4. First newbie journey, end to end** | N1(a) first-run setup · UX8, UX13 · OB0, OB0b with link-local first contact (A1) · OB1, OB2 · UX4 Home | Install to "my access point works" with no device login. This is the demo of goal B. |
+| **4. First newbie journey, end to end** | N1(a) first-run setup · UX8, UX13 · OB0, OB0b prepare helper (decision 3) · OB1, OB2 · UX4 Home | Install to "my access point works" with one pasted line on the new device. This is the demo of goal B. |
 | **5. LuCI core** | L3, L4, L5 · L6-L8 (with UX9) · L9 · L22, L23 · L12, L14, L18, L15 · L11 | The jobs people open LuCI for. After this, goal A is true for most homes. |
 | **6. Router and picture** | OB3 · L21 SQM then OB4 · C1-C5 with UX11 · UX6, UX7 | Router setup needs L12 and L5. |
 | **7. Finish parity** | L10, L13, L16, L17, L19 (+ reset, A4), L20 (+ watch, A3) · rest of UX · L24 | Then call LuCI redundant. |
@@ -100,17 +100,19 @@ One slice at a time. "Lab" = needs the lab router or AX23.
 
 Phases 1, 3 and most of 4 need no hardware and can run while the lab is set up.
 
-## 7. Decisions
+## 7. Decisions (his answers, 2026-11-17)
 
-Defaults in brackets.
+All defaults accepted except decision 3.
 
-1. Use the order in section 6 as the one queue across all plans? [Yes]
-2. Gate: no new device-writing slice beyond L0 until the AX23 full run passes? [Yes]
-3. Fresh device: find and prepare it over IPv6 link-local as the v1 default, paste block as fallback (A1)? Needs host networking in the install. [Yes]
-4. DFS: solve in L0d with a longer window for radio-only changes, not refuse for good (A2)? [Yes]
-5. Add to the LuCI plan: watch non-UCI files (A3), reset device (A4), "If OpenManage is down" sheet and "LuCI stays installed" rule (A6)? [Yes] Wi-Fi client link (A5): [after OB6]
-6. Newbie install: build first-run web setup with a generated key (N1a) in phase 4? [Yes] Packaged path after that: Home Assistant add-on or Windows installer first? [Home Assistant add-on: one click for people who already run a home server, and the Home Assistant link is built]
-7. Experts: add TOTP (E1) and read-only API tokens (E2) to "Planned"? [Yes; TOTP before the first public release]
-8. Promote from the idea pool: "Pause this device" and "Internet health" (N7)? [Yes, after phase 5]
-9. Write a "Not planned" list in plan.md: multi-site, non-OpenWrt devices, switch configuration, flashing stock firmware, a terminal in the browser? [Yes]
-10. Label writers that have no real-device proof as "Beta" in the UI (N8)? [Yes]
+1. **One queue:** the order in section 6 is the one queue across all plans.
+2. **Gate:** no new device-writing slice beyond L0 until the AX23 full run passes.
+3. **Fresh device: no host networking.** It would break a Windows installer, so the IPv6 link-local path (A1) is not built. First contact stays the prepare helper, made as easy as it can be ([one-button-setup](../one-button-setup.md) 6.1):
+   - **SSH command:** one line to copy and paste; the user types nothing but the device password when asked (a fresh device has none).
+   - **Paste in LuCI:** the full exact click path is shown, kept per OpenWrt version and updated when a new version moves it, with a check.
+4. **DFS:** solved in L0d with a longer window for radio-only changes, not refused for good (A2).
+5. **LuCI plan additions:** watch non-UCI files (A3), reset device (A4), "If OpenManage is down" sheet and "LuCI stays installed" rule (A6). Wi-Fi client link (A5) after OB6.
+6. **Newbie install:** first-run web setup with a generated key (N1a) in phase 4. Packaged path after that: Home Assistant add-on first, then the Windows installer.
+7. **Experts:** TOTP (E1) and read-only API tokens (E2) are planned; TOTP before the first public release.
+8. **Idea pool:** "Pause this device" and "Internet health" (N7) promoted, after phase 5.
+9. **"Not planned" list** in plan.md: multi-site, non-OpenWrt devices, switch configuration, flashing stock firmware, a terminal in the browser.
+10. **Beta label** in the UI on writers with no real-device proof (N8).
