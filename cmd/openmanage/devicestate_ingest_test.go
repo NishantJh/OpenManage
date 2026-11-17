@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -516,5 +517,68 @@ func TestConcurrentAndStaleIngest(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT config_stamp FROM devices WHERE id=$1`, deviceID).Scan(&stamp)
 	if stamp == "new-stamp" {
 		t.Error("the stamp of a stale export was saved")
+	}
+}
+
+// Store review R5: a read that is not our own change, taken while a change holds the device,
+// is not stored; the same read after the job is.
+func TestReadDuringApplyIsNotStored(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourcePoll, deviceID, "", false, ingestWifiBase); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	var changeID int64
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes (device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,applied_at)
+		VALUES($1,'batch','','','applying',$2,'[]','{}',NOW()) RETURNING id`, deviceID, userID).Scan(&changeID); err != nil {
+		t.Fatal(err)
+	}
+	res, fail := a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, "", false, ingestWifiNew)
+	if fail != nil || !res.Stale || res.Changed {
+		t.Fatalf("read during apply: %+v stale=%v changed=%v", fail, res.Stale, res.Changed)
+	}
+	var snaps, changes int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM config_snapshots WHERE device_id=$1`, deviceID).Scan(&snaps)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
+	if snaps != 1 || changes != 0 {
+		t.Errorf("snapshots=%d changes=%d, want 1 and 0", snaps, changes)
+	}
+	// The apply's own read is stored.
+	if res, fail = a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, userID, true, ingestWifiNew); fail != nil || res.Stale || !res.Changed {
+		t.Fatalf("own read: %+v stale=%v changed=%v", fail, res.Stale, res.Changed)
+	}
+}
+
+// Store review R20: a read that cannot be stored shows as a failed config check; a later good
+// store clears it, and other failure reasons are left alone.
+func TestNoteReadStored(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	state := func() (s, r string) {
+		_ = db.QueryRow(ctx, `SELECT COALESCE(fields->>'state',''), COALESCE(fields->>'reason','') FROM device_records
+			WHERE device_id=$1 AND category='device' AND entity=$2 AND key='check'`, deviceID, entityConfigCheck).Scan(&s, &r)
+		return
+	}
+	a.noteReadStored(ctx, deviceID, &captureFailure{status: http.StatusBadGateway})
+	if s, _ := state(); s != "" {
+		t.Fatalf("a device error wrote state %q", s)
+	}
+	a.noteReadStored(ctx, deviceID, &captureFailure{status: http.StatusInternalServerError})
+	if s, r := state(); s != "failed" || r != configCheckStoreFailed {
+		t.Fatalf("state=%q reason=%q", s, r)
+	}
+	a.noteReadStored(ctx, deviceID, nil)
+	if s, _ := state(); s != "ok" {
+		t.Fatalf("good store left state %q", s)
+	}
+	a.storeConfigCheckState(ctx, deviceID, configCheck{Ran: true, Problem: "ssh_failed"}, true)
+	a.noteReadStored(ctx, deviceID, nil)
+	if s, r := state(); s != "failed" || r != "ssh_failed" {
+		t.Fatalf("other failure cleared: %q %q", s, r)
 	}
 }

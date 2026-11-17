@@ -3,6 +3,7 @@ import { startPoll } from "../useApi";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import { Download, PackagePlus, Trash2 } from "lucide-react";
+import ReloadOnStateChange from "./ReloadOnStateChange";
 import { apiFetch, apiJSON, csrfToken } from "../api";
 import type {
   Device,
@@ -126,9 +127,11 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     setScriptsOk(false);
     void loadDevice();
   }, [deviceId]);
-  // A flash finishing elsewhere on the page changes the reinstall list, so it is read again every 15 seconds.
+  // While a job runs it is read every 3 seconds. Otherwise the list is read when the stored
+  // device state moves (a flash finishing elsewhere changes the reinstall list).
   useEffect(() => {
-    return startPoll(() => void loadDevice(), running ? 3000 : 15000);
+    if (!running) return;
+    return startPoll(() => void loadDevice(), 3000);
   }, [running, deviceId]);
   async function run(fn: () => Promise<void>, fail: string) {
     setBusy(true);
@@ -265,6 +268,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     }, "Could not start the reinstall");
   return (
     <div className="package-sources">
+      <ReloadOnStateChange onChange={() => void loadDevice()} />
       <p className="muted">
         Packages that are not in the official feeds, such as LuCI themes. Nothing is installed until
         an administrator confirms the file and types the device name.

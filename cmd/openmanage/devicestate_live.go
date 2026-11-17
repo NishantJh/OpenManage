@@ -35,9 +35,11 @@ func (a *app) ingestLiveExport(ctx context.Context, source, deviceID, userID str
 	}
 	ictx, cancel := liveIngestCtx(ctx)
 	defer cancel()
-	if _, fail := a.ingestConfigExportAs(ictx, source, deviceID, userID, ownChange, text); fail != nil {
+	_, fail := a.ingestConfigExportAs(ictx, source, deviceID, userID, ownChange, text)
+	if fail != nil {
 		log.Printf("a live configuration read could not be stored for device %s", deviceID)
 	}
+	a.noteReadStored(ctx, deviceID, fail)
 }
 
 // ingestInventoryOutput stores the facts in a live firmware-inventory text (packages, release,

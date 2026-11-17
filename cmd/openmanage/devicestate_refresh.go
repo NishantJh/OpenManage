@@ -76,7 +76,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 		res.Error = err.Error()
 		return res
 	}
-	if _, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt}); fail != nil {
+	_, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt})
+	a.noteReadStored(ctx, deviceID, fail)
+	if fail != nil {
 		res.Error = "the configuration was read but could not be stored"
 		return res
 	}

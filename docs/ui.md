@@ -444,6 +444,9 @@ Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, *
 
 The process for any future UI slice. Do not start a slice without Nishant assigning it.
 
+### Live data rule
+Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their own 30 s timers. Only a running job polls (2-4 s). Dashboard and Software sources follow this since store review R30; Map, access-point poll status and ports keep a timer for values the version does not carry.
+
 ### Read first
 1. The Design system above: decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes.
 2. The running demo (`VITE_DEMO=1 npm run dev`) and the screenshots in project files `designs/ui-v2/*.png` (2x).

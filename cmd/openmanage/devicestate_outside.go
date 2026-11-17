@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -243,4 +244,24 @@ func configCheckDetail(reason string) string {
 		return "The settings on this device changed, but OpenManage could not save what it read. It tries again at the next check."
 	}
 	return "The check for settings changed outside OpenManage did not work on the last try. It tries again at the next check."
+}
+
+// noteReadStored records the outcome of storing a read that is not the poll (Refresh, backup,
+// editor and Wi-Fi reads) in the same device / config check record, so a device whose reads
+// cannot be stored shows the card instead of failing in the log only (store review R20). A good
+// store clears only a failure of this kind.
+func (a *app) noteReadStored(ctx context.Context, deviceID string, fail *captureFailure) {
+	ctx = context.WithoutCancel(ctx)
+	if fail != nil {
+		if fail.status == http.StatusInternalServerError {
+			a.storeConfigCheckState(ctx, deviceID, configCheck{Ran: true}, false)
+		}
+		return
+	}
+	var reason string
+	err := a.db.QueryRow(ctx, `SELECT COALESCE(fields->>'reason','') FROM device_records
+		WHERE device_id=$1 AND category='device' AND entity=$2 AND key='check' AND fields->>'state'='failed'`, deviceID, entityConfigCheck).Scan(&reason)
+	if err == nil && reason == configCheckStoreFailed {
+		a.storeConfigCheckState(ctx, deviceID, configCheck{Ran: true}, true)
+	}
 }

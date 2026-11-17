@@ -54,6 +54,14 @@ func volatileRecord(category, entity string) bool {
 	return entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityNeighbourAP || entity == entityChanSurvey || (isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 
+// quietRecord marks records that are stored and change-tracked but whose coming and going does
+// not move the state version: ARP entries appear and expire as clients idle, so counting them
+// made every open page re-read the whole snapshot most minutes (store review R16). Lease changes
+// still move it.
+func quietRecord(category, entity string) bool {
+	return category == "addresses" && entity == entityNeigh
+}
+
 // recordWrite describes one non-config write into device_records.
 type recordWrite struct {
 	Records []deviceRecord
@@ -117,7 +125,7 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 	nextIDs := map[string]bool{}
 	for _, r := range next {
 		nextIDs[r.id()] = true
-		if volatileRecord(r.Category, r.Entity) {
+		if volatileRecord(r.Category, r.Entity) || quietRecord(r.Category, r.Entity) {
 			continue
 		}
 		if o, ok := oldByID[r.id()]; !ok || len(changedFields(o.Fields, r.Fields)) > 0 {
@@ -130,7 +138,7 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 			continue
 		}
 		gone := w.Replace != nil && w.Replace(o.Category, o.Entity) && !nextIDs[o.id()]
-		if gone {
+		if gone && !quietRecord(o.Category, o.Entity) {
 			dirty = true
 		}
 		if nextIDs[o.id()] || gone {

@@ -43,7 +43,7 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R3. Status and client changes do not move `state_version`; pages show old data
 
-- **Fixed** (PR "Status and client changes move the version"): one helper `bumpStateVersion`; `bumpIfStatusChanges` runs in the transaction of every status write (poll, health check, enrollment); the client poll bumps on connect, disconnect and roam, not on signal. R16 (lease churn) and R30 (leftover 30 s polls in pages) are still open.
+- **Fixed** (PR "Status and client changes move the version"): one helper `bumpStateVersion`; `bumpIfStatusChanges` runs in the transaction of every status write (poll, health check, enrollment); the client poll bumps on connect, disconnect and roam, not on signal. R16 fixed (PR "Store leftovers"): ARP entries appearing or expiring no longer move the version; lease changes still do. R30 part: Dashboard and Software sources use the version instead of timers; Map, AP poll status and the ports card keep timers for values the version does not carry.
 
 - Where: `cmd/openmanage/monitoring.go:475-481` (status update, no version bump), `wifi_clients.go` client poll writes (`applyClientPoll`, no bump), `web/src/networkState.tsx:49-62`.
 - Problem: before S7 the provider re-read `/api/network-state` every 30 s. Now it re-reads only when `state_version` moves, on window focus, or after Refresh. The version moves on config, fact, observation and user-layer writes only. A device going offline, or a client roaming from one AP to another with no ARP or lease change, moves nothing. `Devices` and `Clients` in the snapshot stay old until something unrelated bumps the version. Design 3.1 lists Status and Clients as store domains.
@@ -64,6 +64,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R5. False "changed outside OpenManage" from reads during an apply
 
+- **Fixed** (PR "Store leftovers"): a read that is not our own change and differs from the stored one is not stored while a change, restore or flash holds the device (`ingestConfigRead`, same result as a stale read). The clear-drift-after-confirm part was not needed, since the false row is never written.
+
 - Where: `devicestate_refresh.go:49-81`, `devicestate_live.go:32-41`, `roaming_profile_runs.go:147`, `wifi_consistency.go:487`, `settings_view.go:85`; compare `devicestate_outside.go:56`.
 - Problem: only the poll checks `scheduledJobBusy`. A Refresh, settings editor load, topology refresh or roaming read during the 60 s rollback window ingests the half-applied config with `ownChange=false`. That stores a drift snapshot and outside-change rows. The apply's own read afterwards sees the same digest, so nothing corrects it. If the apply rolls back, a second false change is stored. Design section 4 says a read inside a rollback window is not stored. Same result when the follow-up snapshot fails (`config_change_batch.go:813-815`).
 - Fix: in `ingestConfigExportAs`, when `ownChange` is false and `deviceBusy` reports a job, skip the store (return a "busy" result). After an apply confirms, if the newest snapshot is an unreviewed drift row with the same digest, clear its drift flag and mark its change rows own.
@@ -80,7 +82,7 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R7. A long value with non-ASCII text makes ingest fail for that device every time
 
-- **Fixed** (PR "Ingest survives odd text"): `clipValue` cuts between characters; `cleanText` replaces invalid UTF-8 and NUL bytes in record keys, field values and change rows; each change row is written under its own savepoint, so a refused row is logged and skipped. R20 in part: every failed config or fact store is logged with the device id and the error class (database error code, timed out, other), no values. Still open from R20: a per-device "could not store the last read" line for reads other than the poll.
+- **Fixed** (PR "Ingest survives odd text"): `clipValue` cuts between characters; `cleanText` replaces invalid UTF-8 and NUL bytes in record keys, field values and change rows; each change row is written under its own savepoint, so a refused row is logged and skipped. R20 in part: every failed config or fact store is logged with the device id and the error class (database error code, timed out, other), no values. R20 rest (PR "Store leftovers"): Refresh, backup, editor, Wi-Fi and roaming reads that cannot be stored write the `config check` failure, shown as the existing attention card and warning; a line on the device page is still open.
 
 - Where: `devicestate_ingest.go:327-333` (`clipValue` cuts at byte 57), used by `:314-315`.
 - Problem: a cut inside a multi-byte character gives invalid UTF-8. PostgreSQL rejects the `device_changes` insert, the transaction rolls back, and the caller only logs "could not store". The previous snapshot stays, so every later read fails the same way. Triggers: a changed option over 60 bytes with accents, CJK, Hindi or emoji (rule names, descriptions, list values). An SSID with bytes that are not UTF-8 breaks the summary the same way (`:254-255`, `recordLabel`).

@@ -277,7 +277,8 @@ func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backu
 	}
 	// Best effort: the backup is already stored, so a failed export never fails it.
 	if exportResult.Status == "ok" {
-		_, _ = a.ingestConfigRead(ctx, configRead{Source: ingestSourceBackup, DeviceID: deviceID, UserID: userID, Text: exportResult.Output, StartedAt: exportAt})
+		_, fail := a.ingestConfigRead(ctx, configRead{Source: ingestSourceBackup, DeviceID: deviceID, UserID: userID, Text: exportResult.Output, StartedAt: exportAt})
+		a.noteReadStored(ctx, deviceID, fail)
 	}
 	return out, nil
 }
