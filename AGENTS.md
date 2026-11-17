@@ -66,6 +66,7 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 - PostgreSQL tests run only when `OPENMANAGE_TEST_DATABASE_URL` is set (PR validation sets it).
 - Format: `gofmt -w cmd/openmanage/*.go; gofmt -l cmd/openmanage/*.go`
 - Container: `docker build -t openmanage:local .`
+- Layout guard: `scripts/ui-layout-guard.mjs <base-url>` against a `VITE_DEMO=1` build (PR CI runs it; known findings in `scripts/ui-layout-baseline.txt`, new ones fail; demo `/?stress` and `/?expert`).
 - Browser navigation: `scripts/ui-nav-test.mjs` (run by `scripts/smoke-test.sh`; needs Node and Chromium).
 - Scripted click audit: `node scripts/ui-click-audit.mjs <base-url> [username] [password]` walks every page, internal link and tab, and fails when a URL changes but the content does not. Needs Playwright and Chromium.
 - Restore drill: `scripts/restore-drill.sh`. Lab UI checks: `scripts/ui-add-ap-test.mjs`, `scripts/ui-backups-test.mjs`, run by `scripts/openwrt-lab-test.sh` against a disposable OpenWrt container with throwaway credentials.
