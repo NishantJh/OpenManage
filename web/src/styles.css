@@ -3395,13 +3395,6 @@ td:nth-child(4) {
     transform: rotate(360deg);
   }
 }
-.adv-tag {
-  color: var(--violet);
-  background: rgba(167, 139, 250, 0.12);
-  border: 1px solid rgba(167, 139, 250, 0.25);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
 
 /* UI polish: settings, notifications, integrations, activity, remove confirm */
 .settings-page .audit-section {
@@ -3568,14 +3561,6 @@ td:nth-child(4) {
 .network-switch-row .ui-pill {
   margin-left: auto;
   flex: none;
-}
-.advisor-item.adv-warn {
-  border-left: 3px solid var(--warn);
-  padding-left: 12px;
-}
-.advisor-item.adv-note {
-  border-left: 3px solid var(--primary);
-  padding-left: 12px;
 }
 .advisor-item .tools {
   flex-wrap: wrap;

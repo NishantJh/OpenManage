@@ -197,16 +197,18 @@ export default function DeviceFirmware({
   const added = new Set(stock?.added ?? []);
   const controls = (
     <div className="ui-controls-row">
-      <Select
-        label="Device"
-        value={deviceId}
-        onChange={(v) => {
-          rememberDevice(v);
-          setDeviceId(v);
-        }}
-        disabled={!enrolled.length}
-        options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
-      />
+      {devices.length > 1 && (
+        <Select
+          label="Device"
+          value={deviceId}
+          onChange={(v) => {
+            rememberDevice(v);
+            setDeviceId(v);
+          }}
+          disabled={!enrolled.length}
+          options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
+        />
+      )}
       {canRead && (
         <Button variant="primary" onClick={() => void read()} disabled={busy || !deviceId}>
           {busy ? (

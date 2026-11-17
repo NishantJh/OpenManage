@@ -433,7 +433,10 @@ export default function IpamAutoRules({ onChanged }: { onChanged: () => void }) 
       </div>
       {error && <Callout tone="error">{error}</Callout>}
       {data && data.rules.length === 0 && (
-        <div className="muted">No router is marked as the DHCP host.</div>
+        <div className="muted">
+          Nothing to automate yet. Open the device that hands out addresses, then set it as the DHCP
+          host in its Role card.
+        </div>
       )}
       {data?.rules.map((r) => (
         <RuleCard
