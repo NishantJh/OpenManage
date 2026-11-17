@@ -186,7 +186,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 
 - Editor batches rise from 12 options / 4 sections to 64 / 16 (one firewall page can be saved at once). Fleet runs keep their own limits.
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
-- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused (decision 4).
+- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused for now; L0d adds a longer window for radio-only changes so DFS is not refused for good (goal review decision 4, 2026-11-17).
 
 ## 6. Data model
 
