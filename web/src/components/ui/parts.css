@@ -723,4 +723,10 @@
   outline: var(--focus-outline);
   outline-offset: 2px;
 }
-.ui-palette-box input:focus, .ui-palette-box input:focus-visible { box-shadow: none; border: 0; outline: none; background: none; }
+.ui-palette-box input:focus,
+.ui-palette-box input:focus-visible {
+  box-shadow: none;
+  border: 0;
+  outline: none;
+  background: none;
+}
