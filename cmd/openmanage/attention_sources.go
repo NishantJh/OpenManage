@@ -129,11 +129,12 @@ func (a *app) attentionDriftItems(ctx context.Context, now time.Time) ([]attenti
 		return nil, err
 	}
 	for i := range out {
-		sums, err := a.outsideChangeSummaries(ctx, out[i].Devices[0].ID)
+		sums, noValues, err := a.outsideChangeSummaries(ctx, out[i].Devices[0].Name, out[i].Devices[0].ID)
 		if err != nil {
 			return nil, err
 		}
 		if len(sums) > 0 {
+			out[i].detailNoValues = outsideChangeDetail(noValues) + " " + out[i].Detail
 			out[i].Detail = outsideChangeDetail(sums) + " " + out[i].Detail
 		}
 	}
@@ -143,28 +144,29 @@ func (a *app) attentionDriftItems(ctx context.Context, now time.Time) ([]attenti
 const attentionChangeLines = 5
 
 // outsideChangeSummaries lists the plain change lines for a device's unreviewed drift, newest
-// first. Only configuration changes count: facts (release, packages) and observations are not
-// something a person edited outside OpenManage.
-func (a *app) outsideChangeSummaries(ctx context.Context, deviceID string) ([]string, error) {
-	rows, err := a.db.Query(ctx, `SELECT dc.category, dc.entity, dc.summary
+// first, twice: with setting values (Admin) and without (other roles). Only configuration
+// changes count: facts (release, packages) and observations are not something a person edited
+// outside OpenManage.
+func (a *app) outsideChangeSummaries(ctx context.Context, devName, deviceID string) (withValues, noValues []string, err error) {
+	rows, err := a.db.Query(ctx, `SELECT dc.category, dc.entity, dc.key, dc.field, dc.kind, dc.summary
 		FROM device_changes dc JOIN config_snapshots cs ON cs.id=dc.snapshot_id
 		WHERE dc.device_id=$1 AND NOT dc.own_change AND cs.drift AND cs.acknowledged_at IS NULL
 		ORDER BY dc.created_at DESC, dc.id DESC LIMIT 200`, deviceID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	var out []string
 	for rows.Next() {
-		var category, entity, summary string
-		if err := rows.Scan(&category, &entity, &summary); err != nil {
-			return nil, err
+		var category, entity, key, field, kind, summary string
+		if err := rows.Scan(&category, &entity, &key, &field, &kind, &summary); err != nil {
+			return nil, nil, err
 		}
 		if isConfigRecord(category, entity) && !volatileRecord(category, entity) {
-			out = append(out, summary)
+			withValues = append(withValues, summary)
+			noValues = append(noValues, changeLineWithoutValues(devName, category, entity, key, field, kind, summary))
 		}
 	}
-	return out, rows.Err()
+	return withValues, noValues, rows.Err()
 }
 
 func outsideChangeDetail(sums []string) string {

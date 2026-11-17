@@ -129,7 +129,7 @@ OpenManage's PostgreSQL database and `OPENMANAGE_ENCRYPTION_KEY` are a coupled r
 
 OpenManage can store a `sysupgrade -b` archive for every enrolled OpenWrt device, router or access point. The archive holds the device's Wi-Fi keys, RADIUS secrets, SSH host key and root password hash. It is stored encrypted with `OPENMANAGE_ENCRYPTION_KEY`, so a database dump plus that key (or a Proxmox backup of the container, which includes `.env`) is root-equivalent for every managed device. Store dumps and container backups encrypted and off the host, and keep the key apart from them.
 
-Since the device-data store, a dump is sensitive even without the key: device settings that do not look like secrets (internet login name, firewall rules, address lists) are stored readable in `device_records` and `device_changes` ([security re-review N1](reviews/security-review-2026-11-16.md#n1-settings-in-plain-text-in-device_records-high)). Treat every dump as private.
+A dump is sensitive even without the key: settings that pages read (internet login name, firewall rules, address lists) are stored readable in `device_records` and `device_changes`. Secrets (passwords, keys, SIM PIN, SNMP community, DDNS tokens, URL passwords) and every setting of packages OpenManage has no page for are stored only as keyed digests ([security re-review N1](reviews/security-review-2026-11-16.md#n1-settings-in-plain-text-in-device_records-high), fixed). Treat every dump as private.
 
 Two things to know:
 

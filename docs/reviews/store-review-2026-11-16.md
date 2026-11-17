@@ -81,6 +81,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R8. Secrets and privacy in typed records and change lines
 
+- **Fixed** (PR "Store secrets"): one test `secretOptionName` (name test plus `pincode`, `pin`, `*_pin`, `community`, `param_opt`, `param_enc`, minus an allow-list: `auth_server`, `auth_port`, `acct_*`, `authoritative`, rekey and keepalive timers); any value with `user:pass@` is a digest; every option of `other / uci section` is a digest (names only). Change lines carry values for Admin only (list and attention card). `recordsVersion` 2 rewrites stored records at startup; migration 088 blanks old change rows. Still readable by design: typed categories that pages read (internet login name, firewall rules, address lists).
+
 - Where: `uci.go:140` (`secretOption`), `devicestate_parse.go:77-81`, `devicestate_ingest.go:313-316`, `devicestate_changes.go:33-36`, `permissions.go:80`.
 - Problems:
   1. The secret test is by option name: `key|pass|secret|psk|token|private|auth|cred`. It misses `pincode` (SIM PIN on qmi/mbim/ncm/3g), SNMP `community`, DDNS `param_opt` / `param_enc`, and any URL with a password inside (`url`, `update_url`). These land as plain text in `device_records.fields` and in `device_changes.old_value/new_value/summary`.

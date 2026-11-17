@@ -435,6 +435,24 @@ func fieldChange(dev string, o, n deviceRecord, field string) deviceChange {
 	return c
 }
 
+// changeLineWithoutValues is the change line for roles that may not see setting values (every
+// role but Admin): what changed and where, never from what to what. Added and removed lines
+// name only the record; secret changes already say "value not shown".
+func changeLineWithoutValues(dev, category, entity, key, field, kind, summary string) string {
+	if kind != "changed" || field == "" || strings.HasSuffix(field, "_digest") {
+		return summary
+	}
+	if dev == "" {
+		dev = "the device"
+	}
+	r := deviceRecord{Category: category, Entity: entity, Key: key}
+	label := recordLabel(r)
+	if ssid, _, ok := strings.Cut(key, "@"); ok && category == "wifi" && entity == "network on AP" {
+		label = "Wi-Fi network " + ssid
+	}
+	return fmt.Sprintf("Setting %s changed for %s on %s", field, label, dev)
+}
+
 func showVal(v string) string {
 	if v == "" {
 		return "(none)"
