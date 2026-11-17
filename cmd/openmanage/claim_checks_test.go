@@ -53,7 +53,7 @@ func TestCheckClaims(t *testing.T) {
 	}
 }
 
-const claimAPExport = "package network\n\nconfig interface 'lan'\n\toption proto 'dhcp'\n\npackage dhcp\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\toption ignore '1'\n\npackage wireless\n\nconfig wifi-device 'radio0'\n\toption type 'mac80211'\n\toption band '5g'\n"
+const claimAPExport = "package network\n\nconfig interface 'lan'\n\toption proto 'dhcp'\n\npackage dhcp\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\toption ignore '1'\n\npackage wireless\n\nconfig wifi-device 'radio0'\n\toption type 'mac80211'\n\toption band '5g'\n\npackage system\n\nconfig system\n\toption hostname 'ap'\n"
 
 func TestClaimCheckAnswers(t *testing.T) {
 	db := newEnrollmentTestDB(t)

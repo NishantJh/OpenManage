@@ -40,7 +40,7 @@ func TestTidyUpAnswers(t *testing.T) {
 	ctx := context.Background()
 	a := &app{db: db}
 	if _, fail := a.ingestConfigExportAs(ctx, ingestSourcePoll, deviceID, "", false,
-		"package wireless\n\nconfig wifi-device 'radio0'\n\toption band '5g'\n\nconfig wifi-iface 'main'\n\toption device 'radio0'\n\toption ssid 'Home'\n"); fail != nil {
+		uciCoreFixture+"package wireless\n\nconfig wifi-device 'radio0'\n\toption band '5g'\n\nconfig wifi-iface 'main'\n\toption device 'radio0'\n\toption ssid 'Home'\n"); fail != nil {
 		t.Fatalf("ingest: %v", fail)
 	}
 	for _, s := range []string{"Home", "Gone"} {

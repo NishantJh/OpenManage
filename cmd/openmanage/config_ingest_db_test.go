@@ -6,7 +6,10 @@ import (
 	"testing"
 )
 
-const ingestWifiBase = "package wireless\n\nconfig wifi-iface 'main'\n\toption device 'radio0'\n\toption mode 'ap'\n\toption ssid 'Home'\n"
+// uciCoreFixture is the part every real export has; ingest refuses text without it (R28).
+const uciCoreFixture = "package network\n\nconfig interface 'lan'\n\toption proto 'static'\n\npackage system\n\nconfig system\n\toption hostname 'test'\n\n"
+
+const ingestWifiBase = uciCoreFixture + "package wireless\n\nconfig wifi-iface 'main'\n\toption device 'radio0'\n\toption mode 'ap'\n\toption ssid 'Home'\n"
 const ingestWifiNew = ingestWifiBase + "\nconfig wifi-iface 'iot'\n\toption device 'radio0'\n\toption mode 'ap'\n\toption ssid 'NewIoT'\n"
 
 func ingestSSIDs(t *testing.T, a *app, deviceID string) map[string]bool {

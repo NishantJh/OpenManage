@@ -603,6 +603,7 @@ func main() {
 	} else {
 		close(radiusDone)
 	}
+	a.rebuildStaleRecords(ctx)
 	a.loadObservationsAtStartup(ctx)
 	monitorDone := make(chan struct{})
 	go func() {

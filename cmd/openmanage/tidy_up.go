@@ -105,6 +105,15 @@ func (a *app) loadTidyFacts(ctx context.Context) (tidyFacts, map[string]bool, er
 	if err := rows.Err(); err != nil {
 		return f, nil, err
 	}
+	// While any device's records lag its newest snapshot, the SSID list is incomplete: ask
+	// nothing about Wi-Fi networks rather than call a real one gone (store review R2).
+	var stale bool
+	if err := a.db.QueryRow(ctx, `SELECT EXISTS(`+staleRecordsSQL+`)`, recordsVersion).Scan(&stale); err != nil {
+		return f, nil, err
+	}
+	if stale {
+		f.KnownSSIDs = map[string]bool{}
+	}
 	if rows, err = a.db.Query(ctx, `SELECT ssid FROM wifi_roaming_excluded`); err != nil {
 		return f, nil, err
 	}
