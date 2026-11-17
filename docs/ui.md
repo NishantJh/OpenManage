@@ -280,6 +280,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 
 ### 6. Shell
 
+- Device settings freshness (L2): the page header says "Last read from the device <time> (<source>)". It opens on the stored settings at once and refreshes from the device in the background; an offline device still shows its settings with the old time.
 - Sidebar 248px white. Each item: 30px tile in its section hue (soft), label, optional count. Active: soft hue background, tile filled with the hue, white icon.
 - Top bar on the canvas: search pill (devices, clients, pages), theme toggle, red bell when Needs you > 0, account pill with menu.
 - Content max 1400px. Breakpoints: ≤1100 KPI 2 columns, 2:1 rows stack; ≤760 existing phone bottom bar, tables become cards.

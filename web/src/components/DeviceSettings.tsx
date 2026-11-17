@@ -299,7 +299,33 @@ export default function DeviceSettings({
       "Could not read device settings",
       { signal: controller.signal },
     )
-      .then((data) => setSettings(data))
+      .then((data) => {
+        setSettings(data);
+        // The page shows the stored read at once, then asks the device for a fresh one. The
+        // fresh read replaces the settings only; edits already typed stay.
+        void apiJSON(
+          "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
+          "POST",
+          undefined,
+          "Could not read the device",
+          { signal: controller.signal },
+        )
+          .then(() =>
+            apiJSON<DeviceSettings>(
+              "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
+              "GET",
+              undefined,
+              "Could not read device settings",
+              { signal: controller.signal },
+            ),
+          )
+          .then((fresh) =>
+            setSettings((cur) => (cur && cur.read_at === fresh.read_at ? cur : fresh)),
+          )
+          .catch(() => {
+            /* offline or unreachable: the stored settings stay, and the freshness line says how old they are */
+          });
+      })
       .catch((e) => {
         if (!controller.signal.aborted)
           setError(e instanceof Error ? e.message : "Could not read device settings");
@@ -387,6 +413,13 @@ export default function DeviceSettings({
     setLoadingSettings(true);
     setError("");
     try {
+      // Ask the device for a fresh read first; if it cannot be reached the stored one is shown.
+      await apiJSON(
+        "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
+        "POST",
+        undefined,
+        "Could not read the device",
+      ).catch(() => undefined);
       const data = await apiJSON<DeviceSettings>(
         "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
         "GET",
@@ -682,7 +715,12 @@ export default function DeviceSettings({
                       : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
                 </p>
               </div>
-              {settings && <small>Last read {shortTime(settings.captured_at)}</small>}
+              {settings && (
+                <small>
+                  Last read from the device {shortTime(settings.read_at)}
+                  {settings.read_source ? ` (${settings.read_source})` : ""}
+                </small>
+              )}
             </div>
             {!deviceId ? (
               <div className="settings-empty">

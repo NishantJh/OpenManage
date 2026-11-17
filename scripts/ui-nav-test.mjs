@@ -147,7 +147,7 @@ try {
   ] };
   const settingsJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   let ssidValue = "old-network", settingsVersion = "version-one", previewRequest;
-  const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), fields: [
+  const settingsResponse = () => ({ device_id: settingsDeviceId, captured_at: new Date().toISOString(), read_at: new Date().toISOString(), read_source: "poll", fields: [
     { key: "wireless.@wifi-iface[0].ssid", label: "SSID", kind: "string", editable: true, unlock_required: true, secret: false, risk: "disruptive", help: "Network name", config: "wireless", section: "@wifi-iface[0]", option: "ssid", group: "@wifi-iface[0]" },
   ], packages: { system: { version: "tz-one", sections: [
     { name: "@system[0]", type: "system", options: [{ name: "timezone", value: "UTC-5:30", secret: false }] },

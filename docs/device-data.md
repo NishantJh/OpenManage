@@ -315,7 +315,9 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | home | room, placement, anchor | name, shape, position | user, Home Assistant |
 | history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
 
-UCI packages with no category yet (e.g. `uhttpd`, `dropbear`) are stored as raw sections under `other / uci section (device, package, section)` so nothing is dropped; a new category is added when a feature needs it.
+L2 added typed records for the settings catalog (`recordsVersion` 3): `system / ssh access` (dropbear), `system / web access` (uhttpd), `system / time` (timeserver), `system / led`, `system / mount` (fstab), `addresses / dns service` (dnsmasq), `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`. The settings GET (`/api/devices/{id}/settings`) reads the newest stored configuration through `stateConfigOf`, opens no SSH session, and returns `read_at` and `read_source`; the page asks `POST /api/devices/{id}/refresh` for a fresh read in the background. Still to come: `system / ssh key`, `system / scheduled task`, `system / startup script`, `services / <package>` and the Status volatile records (L11, L19, L20, L22).
+
+UCI packages with no category yet (e.g. `snmpd`, `ddns`) are stored as raw sections under `other / uci section (device, package, section)` so nothing is dropped; a new category is added when a feature needs it.
 
 ### 10.3 Slice
 

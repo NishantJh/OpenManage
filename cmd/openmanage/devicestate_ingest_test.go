@@ -84,7 +84,7 @@ func TestBuildDeviceRecordsPlacesEveryFact(t *testing.T) {
 	for _, addr := range []string{
 		"wifi / radio / radio1", "wifi / network on AP / Home@radio1", "network / interface / lan",
 		"addresses / reservation / aa:bb:cc:00:11:22", "firewall / zone / lan",
-		"system / settings / system", "other / uci section / uhttpd.uhttpd.main",
+		"system / settings / system", "system / web access / main",
 	} {
 		if _, ok := got[addr]; !ok {
 			t.Errorf("missing record %q in %v", addr, got)
