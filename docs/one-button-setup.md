@@ -2,7 +2,7 @@
 
 Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices). Reviewed 2026-11-16 against the store, [settings-full](settings-full.md) and the UI v3 plan (`ui-redesign.md`, PR #617): findings in [section 11](#11-design-review-2026-11-16), already folded into the text.
 
-Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-defaults-in-brackets) · [11. Review](#11-design-review-2026-11-16)
+Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16)
 
 ## 1. Goal and verdict
 
@@ -244,7 +244,7 @@ Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB0 is pure code and can start o
 
 Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, batman-adv multi-hop, time-of-day SQM rates.
 
-## 10. Questions (defaults in brackets)
+## 10. Questions (all answered 2026-11-17)
 
 1. Default Wi-Fi security WPA2 with optional PMF, WPA3 under "More"? [Yes, decided 2026-11-16.]
 2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
@@ -252,11 +252,11 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16. Confirmed 2026-11-17: Auto is off until the user turns it on; setup never turns it on.]
 5. Mesh only on the 5 GHz radio, one hop recommended? [His rule 2026-11-17: old devices must not break, so a Wi-Fi-linked AP keeps its client Wi-Fi on both radios (2.4 and 5 GHz). The link uses 5 GHz when reachable and falls back to 2.4 GHz with a "slower" warning when it is not (far APs), see 8.]
 6. First contact: path B (IPv6 link-local, no login) as the v1 default? [No, decided 2026-11-17: no host networking, it breaks a Windows installer. Path A with a one-line SSH command and an exact LuCI click path.]
-7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, follows settings-full decision 3.]
-8. 6 GHz radios left off in v1? [Yes.]
-9. Metered lines: one capped speed test, no scheduled tests? [Yes.]
-10. The 5 minute window for the Wi-Fi link step as the one exception to the 60 s rule? [Yes, after L0d.]
-11. Uplink in the WAN port: stop and ask to move the cable (v1), no automatic bridging? [Yes.]
+7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, decided 2026-11-17.]
+8. 6 GHz radios left off in v1? [Yes, decided 2026-11-17.]
+9. Metered lines: one capped speed test, no scheduled tests? [Yes, decided 2026-11-17.]
+10. The 5 minute window for the Wi-Fi link step as the one exception to the 60 s rule? [Yes, after L0d; decided 2026-11-17.]
+11. Uplink in the WAN port: stop and ask to move the cable (v1), no automatic bridging? [Yes, decided 2026-11-17.]
 
 ## 11. Design review, 2026-11-16
 
