@@ -189,11 +189,12 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 		return
 	}
 	defer session.Close()
-	cfg, err := exportDeviceConfig(session)
+	cfg, text, err := exportDeviceConfigText(session)
 	if err != nil {
 		d.Err = "configuration could not be read"
 		return
 	}
+	a.ingestLiveExport(ctx, ingestSourceRefresh, d.ID, "", false, text)
 	d.Cfg = cfg
 	if !acHasWifi(cfg) {
 		return // no Wi-Fi radios (a router without Wi-Fi, say): nothing to scan, nothing to report

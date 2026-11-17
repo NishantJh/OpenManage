@@ -14,7 +14,7 @@ import (
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
-	"exportDeviceConfigText": "helper: every caller stores the text through ingestLiveExport",
+	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
 	"collectHealthDetail":    "helper: the health handler stores it through ingestHealthDetail",
 	"restoreDeviceBackup":    "restore: the run ends in ingestConfigExportAs source restore",
 	"restoreOnDevice":        "restore helper: reads board and boot id around the write; result ingested by restoreDeviceBackup",
@@ -114,6 +114,246 @@ func TestIngestReaderAllowListEntriesExist(t *testing.T) {
 	for name := range ingestReaderNotStored {
 		if !all[name] {
 			t.Errorf("ingestReaderNotStored lists %s, which no longer exists", name)
+		}
+	}
+}
+
+// exportReadNotStoredHere lists functions that read the full configuration more often than
+// they store it, with the true reason (store review R4). Everything else must store every full
+// read it takes: a function with three export reads and one ingest call fails.
+var exportReadNotStoredHere = map[string]unstoredRead{
+	"exportDeviceConfigText":   {1, "helper: returns the text to its caller, which is counted as a read itself"},
+	"readInsideRollbackWindow": {1, "read between apply and confirm: the device may still roll back (design section 4); the apply stores its own read after confirm (captureSnapshot)"},
+	"applyVLANOps":             {1, "Verify read between apply and confirm (design section 4); the run stores its own read after confirm (captureSnapshot)"},
+	"runWifiSecretChange":      {1, "Verify read between apply and confirm (design section 4); the run stores its own read after confirm (captureSnapshot)"},
+	"readConfigCheck":          {1, "poll: returns the export in configCheck; ingestOutsideChange stores it (ingestConfigRead)"},
+	"readDeviceNow":            {1, "refresh: returns the text in refreshRead; refreshDeviceWith stores it (ingestConfigRead)"},
+}
+
+// unstoredRead is how many full reads a function may take without storing them itself, and why.
+type unstoredRead struct {
+	n      int
+	reason string
+}
+
+// exportOps are the operations that return the full configuration.
+var exportOps = map[string]bool{"settingsExportOperation": true, "configExportOperation": true}
+
+// configStoreCalls are the calls that put a full configuration text into the store.
+var configStoreCalls = map[string]bool{"ingestLiveExport": true, "ingestConfigRead": true, "ingestConfigExportAs": true}
+
+// sessionReadMethods are the deviceSession methods that can carry a read.
+var sessionReadMethods = map[string]bool{"run": true, "runReadInput": true, "runBinary": true, "runWrite": true}
+
+func mentionsExportOp(e ast.Expr) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && exportOps[id.Name] {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+// exportReadCounts returns, per function, how many full-configuration reads it takes and how
+// many times it stores one. Any receiver counts, and so does a call to the export helper.
+func exportReadCounts(t *testing.T) map[string][2]int {
+	out := map[string][2]int{}
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			reads, stores := 0, 0
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				c, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				callee := ""
+				switch fun := c.Fun.(type) {
+				case *ast.SelectorExpr:
+					callee = fun.Sel.Name
+					if sessionReadMethods[callee] && len(c.Args) > 0 && mentionsExportOp(c.Args[0]) {
+						reads++
+					}
+				case *ast.Ident:
+					callee = fun.Name
+				}
+				if callee == "exportDeviceConfigText" {
+					reads++
+				}
+				if configStoreCalls[callee] {
+					stores++
+				}
+				return true
+			})
+			if reads > 0 {
+				out[fn.Name.Name] = [2]int{reads, stores}
+			}
+		}
+	}
+	return out
+}
+
+func TestEveryFullConfigReadIsStored(t *testing.T) {
+	counts := exportReadCounts(t)
+	var names []string
+	for k := range counts {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, fn := range names {
+		reads, stores := counts[fn][0], counts[fn][1]
+		allowed := exportReadNotStoredHere[fn]
+		switch unstored := reads - stores; {
+		case unstored > allowed.n:
+			t.Errorf("%s reads the full configuration %d time(s) and stores it %d time(s); %d unstored read(s) allowed (docs/device-data.md 9.2 rule 1). Store every read through ingestLiveExport, or list the function in exportReadNotStoredHere with the true reason", fn, reads, stores, allowed.n)
+		case unstored < allowed.n:
+			t.Errorf("%s is allowed %d unstored read(s) in exportReadNotStoredHere but has %d; lower or remove the entry", fn, allowed.n, max(unstored, 0))
+		}
+	}
+	for fn := range exportReadNotStoredHere {
+		if _, ok := counts[fn]; !ok {
+			t.Errorf("exportReadNotStoredHere lists %s, which takes no full-configuration read", fn)
+		}
+	}
+}
+
+// readOperationBucket says, for every named read operation sent to a device, which store
+// bucket its answer lands in, or why it is not stored (store review R4). A new read operation
+// fails TestEveryReadOperationHasABucket until it is listed here, so "where does this fact
+// go?" is answered when the read is written. Writes (opUCISet, opUCIApply, ...) are not reads.
+var readOperationBucket = map[string]string{
+	"settingsExportOperation":     "config: full export, ingestLiveExport (checked per read by TestEveryFullConfigReadIsStored)",
+	"configExportOperation":       "config: full export, ingestConfigRead (checked per read by TestEveryFullConfigReadIsStored)",
+	"configStampOperation":        "devices.config_stamp: digests of /etc/config files; a changed stamp triggers a full export",
+	"healthOperations":            "device / device (ingestFactsAs); uptime, memory and storage lines are shown once (review R14: not stored yet)",
+	"readOperation:system_board":  "device / device: backup and restore compare the board; stored with the backup row",
+	"backupHardwareOperation":     "device_backups.hardware_id: stored with the backup, compared at restore",
+	"backupOperation":             "device_backups: the encrypted archive",
+	"opBootID":                    "not stored: boot id compared before and after a reboot inside one job",
+	"firmwareInventoryOperation":  "device / device, device / package (ingestInventoryOutput, ingestManifest) and firmware_inventories",
+	"healthDetailOperation":       "device / health detail, device / resources (ingestHealthDetail)",
+	"maintenanceServiceOperation": "device / services (ingestServices)",
+	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",
+	"usageOperation":              "usage_* tables (Traffic bucket)",
+	"nlbwOperation":               "usage_* tables (Traffic bucket)",
+	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
+	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",
+	"nrsyncdStatusOperation":      "wifi / neighbour sync (ingestNeighSync)",
+	"nrsyncdVerifyOperation":      "wifi / neighbour sync (ingestNeighSync)",
+	"nrsyncdNeighborsOperation":   "wifi / neighbour sync (ingestNeighSync)",
+	"vlanObservationOperation":    "network / port, forwarding, arp, live route, port summary (ingestPortObservation)",
+	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
+	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
+	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",
+	"opTriageRouteDump":           "not stored: triage text shown once (allowed kind)",
+	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
+	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
+	"wifiProbeOperation":          "not stored as a record: preflight check of the Wi-Fi package swap; its outcome is kept as a check line on the wifi_package_upgrades run",
+	"wifiStagedListOperation":     "not stored as a record: safety check of the staged files; its outcome is kept as a step on the wifi_package_upgrades run",
+	"wifiReadbackOperation":       "not stored as a record: read-back after the swap; its outcome is kept on the wifi_package_upgrades run",
+	"wifiStatusOperation":         "not stored as a record: Wi-Fi up/down after the swap; its outcome is kept on the wifi_package_upgrades run",
+	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",
+	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
+	"opUCIGetInterfaces":          "not stored: a slice of the network config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
+}
+
+// writeOperations are sent through runWrite and change the device or its rpcd session.
+var writeOperations = map[string]bool{
+	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
+	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
+}
+
+// operationName names the operation an argument stands for: an identifier (unwrapped from
+// withTimeout), healthOperations[i], or readOperation("id", ...). "" for a local variable.
+func operationName(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.Ident:
+		if strings.HasSuffix(x.Name, "Operation") || (strings.HasPrefix(x.Name, "op") && len(x.Name) > 2 && x.Name[2] >= 'A' && x.Name[2] <= 'Z') {
+			return x.Name
+		}
+	case *ast.IndexExpr:
+		if id, ok := x.X.(*ast.Ident); ok && strings.HasSuffix(id.Name, "Operations") {
+			return id.Name
+		}
+	case *ast.CallExpr:
+		id, ok := x.Fun.(*ast.Ident)
+		if !ok {
+			return ""
+		}
+		if id.Name == "withTimeout" && len(x.Args) == 2 {
+			return operationName(x.Args[1])
+		}
+		if id.Name == "readOperation" && len(x.Args) > 0 {
+			if lit, ok := x.Args[0].(*ast.BasicLit); ok {
+				return "readOperation:" + strings.Trim(lit.Value, `"`)
+			}
+		}
+	}
+	return ""
+}
+
+func TestEveryReadOperationHasABucket(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			c, ok := n.(*ast.CallExpr)
+			if !ok || len(c.Args) == 0 {
+				return true
+			}
+			sel, ok := c.Fun.(*ast.SelectorExpr)
+			if !ok || !sessionReadMethods[sel.Sel.Name] {
+				return true
+			}
+			if op := operationName(c.Args[0]); op != "" && !writeOperations[op] {
+				seen[op] = fset.Position(c.Pos()).String()
+			}
+			return true
+		})
+	}
+	var names []string
+	for op := range seen {
+		names = append(names, op)
+	}
+	sort.Strings(names)
+	for _, op := range names {
+		if readOperationBucket[op] == "" {
+			t.Errorf("%s (%s) is read from a device but has no entry in readOperationBucket: name the store bucket its answer goes to, or why it is not stored (docs/device-data.md 9.2)", op, seen[op])
+		}
+	}
+	for op := range readOperationBucket {
+		if seen[op] == "" {
+			t.Errorf("readOperationBucket lists %s, which is no longer read from a device", op)
 		}
 	}
 }

@@ -457,11 +457,12 @@ func (a *app) runWifiSecretChange(changeID int64, userID string) {
 			if err != nil {
 				return recheckFailed
 			}
-			preCfg, err := exportDeviceConfig(preapply)
+			preCfg, preText, err := exportDeviceConfigText(preapply)
 			preapply.Close()
 			if err != nil {
 				return recheckFailed
 			}
+			a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, preText)
 			preSSID, preOptions, preValues, preReason := wifiSecretOptions(preCfg, section)
 			changed := preReason != "" || preSSID != ssid || strings.Join(preOptions, ",") != strings.Join(options, ",")
 			if !changed {

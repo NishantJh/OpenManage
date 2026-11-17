@@ -215,17 +215,25 @@ func readDeviceUCIExport(ctx context.Context, a *app, deviceID string) (deviceTa
 		return target, nil, errors.New("could not open a verified SSH session to the device")
 	}
 	defer session.Close()
-	cfg, err := exportDeviceConfig(session)
+	cfg, text, err := exportDeviceConfigText(session)
+	if err == nil {
+		// Every full read is stored, also a pre-write safety read (docs/device-data.md 9.2 rule 1).
+		a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, text)
+	}
 	return target, cfg, err
 }
 
-func exportDeviceConfig(session *deviceSession) (uciConfig, error) {
+// readInsideRollbackWindow reads the configuration between apply and confirm. This one read is
+// not stored (docs/device-data.md section 4): the device may still roll back, and the apply
+// stores its own read once the change is confirmed.
+func readInsideRollbackWindow(session *deviceSession) (uciConfig, error) {
 	cfg, _, err := exportDeviceConfigText(session)
 	return cfg, err
 }
 
-// exportDeviceConfigText is exportDeviceConfig that also returns the raw export, for callers
-// that must store what they read (docs/device-data.md S0). Never return the text to a client.
+// exportDeviceConfigText reads the full configuration and returns it parsed and as raw text.
+// The caller must store the text through ingestLiveExport (docs/device-data.md S0); the guard
+// test lists the one read that may not. Never return the text to a client.
 func exportDeviceConfigText(session *deviceSession) (uciConfig, string, error) {
 	result := session.run(settingsExportOperation)
 	if result.Status != "ok" {
@@ -749,8 +757,12 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 			if err != nil {
 				return "could not recheck settings before applying; nothing was applied"
 			}
-			preapplyConfig, err := exportDeviceConfig(preapply)
+			preapplyConfig, preapplyText, err := exportDeviceConfigText(preapply)
 			preapply.Close()
+			if err == nil {
+				// Staged changes live in the rpcd session: this is still the running config.
+				a.ingestLiveExport(ctx, ingestSourceRefresh, batch.DeviceID, "", false, preapplyText)
+			}
 			if err != nil || !settingsVersionsMatch(preapplyConfig, key, versions) || !configBatchOldValuesMatch(preapplyConfig, fields, batch.Changes) {
 				return "device settings changed while preparing; nothing was applied"
 			}
@@ -779,7 +791,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 			return openDeviceSession(ctx, target, changeStepTimeout)
 		},
 		Verify: func(verify *deviceSession, appliedAt time.Time) string {
-			verifiedConfig, err := exportDeviceConfig(verify)
+			verifiedConfig, err := readInsideRollbackWindow(verify)
 			if err != nil {
 				return "OpenManage could not read settings after applying"
 			}
