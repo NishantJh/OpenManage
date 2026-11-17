@@ -81,7 +81,7 @@ Advice only. `GET /api/wifi/roaming-learned` (admin, operator) reads the hourly 
 - **Collecting data:** no suggestion until there are at least 3 days of signal history, 10 roams and 3 devices that roamed. The panel shows the progress.
 - **Suggestion:** once ready, if there are back-and-forth roams or client-hours stuck on a weak access point, it suggests the R1 roaming profile (802.11r/k/v) for each network (personal security, 2 or more access points) that has no applied profile. Evidence is shown. Applying goes through the Roaming profile panel: preview, one confirmation, backup, undo.
 - **Before/after:** for the newest applied, not undone, profile run per network: trouble per day (back-and-forth roams plus stuck client-hours) in the 7 days before versus since. A verdict (better, worse, similar, at 20 %) needs 3 days of history after the change. Signal history is not stored per network, so the figures cover all networks.
-- **Not included:** usteer thresholds and transmit power (no managed write path yet).
+- **Not included yet:** usteer thresholds and transmit power (no managed write path; planned, see section on steering below).
 
 Not yet checked against real APs (Saturday AX23 validation).
 
@@ -187,7 +187,7 @@ Status: planned, not built. From the [openUF review](ideas/openuf-ideas.md) (ide
 
 - **Preset.** "Make a network for smart-home devices": 2.4 GHz only, WPA2 (PMF optional), fast roaming off (same as "never add roaming", #582), 802.11v off, DTIM 3. Default: creates a **new** network with a generated password (L14 add network, L5 sealed password); the main network keeps its security. Editing an existing network with the preset is offered only when it is not the main one, with the diff and the reconnect tick. When VLANs exist, the VLAN IoT preset offers the same Wi-Fi values. Guided test for clients that cannot join (802.11r, WPA3-only or PMF required as suspects).
 - **Tuning advice.** The advisor reads stored values of the L14 tuning fields and raises one card when a value is risky for the clients the store has seen (for example minimum rate too high for 2.4 GHz-only clients). Simple shows the card only; Expert shows the fields.
-- **Not added:** usteer band steering (802.11k/v and nrsyncd already steer; two systems fight).
+- **Planned (decision 7, after L14):** usteer steering settings. usteer is the decision engine, 802.11k/v and nrsyncd feed it (they do not conflict). Default observe only plus soft 802.11v requests; band steering and "ask to move" are opt-in per network; hard kick (disassociate or deny) is a separate opt-in with a warning. Never on by default (hard rule: no client dropped without opt-in).
 - **Done when.** Radio: preset network created, a 2.4 GHz-only test device joins, main network unchanged; advisor card fixtures.
 - **Needs first.** L14, L5.
 
