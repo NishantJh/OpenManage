@@ -294,7 +294,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 
 | Page | v2 |
 |---|---|
-| **Home** | Greeting + "N things need you". KPIs: Devices (hero), Online x/y, Wi-Fi clients, Data today (hidden until B1c data). Network usage chart · Needs you (one button each). Your devices table · Recent activity. |
+| **Home** | Greeting + "N things need you". Left: Needs you (one button each), Your devices list (art, model, clients, status pill), Network usage chart. Right: tiles Online x/y, Wi-Fi clients, Data today with sparkline (hidden until usage data), Updates N ready; Do something; Recent activity with kind icons. |
 | **Devices** | Tabs Devices · Checks · Addresses. Compact KPIs (Total, Online, Changed outside, Firmware update). Chips + search + role filter; row opens device (F4). |
 | **Checks** | KPI uptime %, history as bar strip per device, table with plain results. Interval moves to Settings. |
 | **Addresses** | KPIs per subnet (used/free bar), conflicts as Callouts with a button, plan and reservations as tables; empty states with actions. |

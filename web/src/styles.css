@@ -2749,8 +2749,8 @@ td:nth-child(4) {
     border-radius: 8px;
   }
   .mobile-nav a.active {
-    background: var(--gray-38);
-    color: var(--violet-19);
+    background: var(--primary-soft);
+    color: var(--primary-text);
   }
   .support-btn {
     height: auto;
@@ -2813,13 +2813,7 @@ td:nth-child(4) {
   --brand: var(--blue-03);
 }
 .support-mobile {
-  display: none;
-}
-@media (max-width: 760px) {
-  .support-mobile {
-    display: grid;
-    margin: 20px 0 0;
-  }
+  margin: 8px 0 0;
 }
 
 /* Advanced blocks: collapsed by default so casual users can ignore them. */
@@ -4768,5 +4762,108 @@ td:nth-child(4) {
   }
   .home-needs .ui-list-grow {
     flex: 1 1 100%;
+  }
+}
+
+/* Home layout (G6-G8): main column and side column like the v3 mockup. */
+.home-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.home-col {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.home-col .ui-home-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 0;
+}
+.home-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.home-devlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-devlist li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.home-devlist a {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto 16px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--r-ctl);
+}
+.home-devlist a:hover {
+  background: var(--surface-3);
+}
+.home-dev-name {
+  min-width: 0;
+}
+.home-dev-name b,
+.home-dev-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-dev-name small,
+.home-dev-meta {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.home-spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+}
+.ui-feed-avatar svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .home-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .home-col {
+    display: contents;
+  }
+  .home-col > * {
+    order: 7;
+  }
+  .home-o-needs {
+    order: 1;
+  }
+  .home-o-tiles {
+    order: 2;
+  }
+  .home-o-devices {
+    order: 3;
+  }
+  .home-o-do {
+    order: 4;
+  }
+  .home-o-chart {
+    order: 5;
+  }
+  .home-o-activity {
+    order: 6;
+  }
+}
+@media (max-width: 760px) {
+  .home-devlist a {
+    grid-template-columns: 44px minmax(0, 1fr) auto 16px;
+  }
+  .home-dev-meta {
+    display: none;
   }
 }

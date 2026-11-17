@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  ArrowUpDown,
   ArrowUpRight,
   ChartColumn,
   ChevronRight,
   Download,
   History,
   Plus,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
   Zap,
-  RefreshCw,
   Router,
   TriangleAlert,
   Users,
   Wifi,
 } from "lucide-react";
 import { apiJSON } from "../api";
-import { activityText } from "../activity";
+import { activityKind, activityText } from "../activity";
 import { navigate } from "../nav";
 import type {
   AttentionItem,
@@ -31,7 +34,6 @@ import {
   ActivityFeed,
   Button,
   Card,
-  DataTable,
   Drawer,
   EmptyState,
   GuidedCard,
@@ -49,6 +51,7 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { attentionPath } from "../attentionTarget";
 
 const statusText: Record<Device["status"], string> = {
@@ -143,7 +146,6 @@ export default function Home({
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;
-  const routers = devices.filter((d) => d.role === "router").length;
   const clientsNow = clients?.filter((c) => c.connected).length ?? null;
   const heroItems =
     attention.state.phase === "ready"
@@ -166,6 +168,7 @@ export default function Home({
     todayTx = today.reduce((s, d) => s + d.tx, 0);
   const hasUsage = Boolean(usage?.enabled && wan.some((d) => d.rx > 0 || d.tx > 0));
   const last = history[0];
+  const updatesReady = heroItems.filter((i) => i.source === "firmware");
 
   if (!loading && devices.length === 0)
     return (
@@ -226,167 +229,274 @@ export default function Home({
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
       />
 
-      <div className="ui-home-split home-needs">
-        <div className="home-needs-main">
-          {simple && !showAll && heroItems.length > 0 ? (
-            <>
-              <GuidedCard
-                items={heroItems.map((item) => ({
-                  id: item.key,
-                  title: item.title,
-                  body: <p>{item.detail}</p>,
-                  primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
-                }))}
-              />
-              {heroItems.length > 1 && (
-                <Button variant="link" onClick={() => setShowAll(true)}>
-                  See all {heroItems.length}
-                </Button>
+      <div className="home-cols">
+        <div className="home-col home-col-main">
+          <div className="home-needs home-o-needs">
+            <div className="home-needs-main">
+              {simple && !showAll && heroItems.length > 0 ? (
+                <>
+                  <GuidedCard
+                    items={heroItems.map((item) => ({
+                      id: item.key,
+                      title: item.title,
+                      body: <p>{item.detail}</p>,
+                      primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
+                    }))}
+                  />
+                  {heroItems.length > 1 && (
+                    <Button variant="link" onClick={() => setShowAll(true)}>
+                      See all {heroItems.length}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <WidgetBoundary name="Needs you">
+                  <AttentionCard
+                    state={attention.state}
+                    role={role}
+                    devices={devices}
+                    onReload={() => void attention.reload()}
+                    onDismiss={attention.dismiss}
+                    onRestore={attention.restore}
+                    onReviewChanges={onReviewChanges}
+                  />
+                </WidgetBoundary>
               )}
-            </>
-          ) : (
-            <WidgetBoundary name="Needs you">
-              <AttentionCard
-                state={attention.state}
-                role={role}
-                devices={devices}
-                onReload={() => void attention.reload()}
-                onDismiss={attention.dismiss}
-                onRestore={attention.restore}
-                onReviewChanges={onReviewChanges}
-              />
-            </WidgetBoundary>
-          )}
-        </div>
-        <Card icon={<Zap size={16} />} tone="indigo" title="Do something">
-          <div className="home-actions">
-            <Button icon={<Plus size={16} />} onClick={onAdd}>
-              Add a device
-            </Button>
-            {(role === "admin" || role === "operator") && (
-              <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
-                Make Wi-Fi better
-              </Button>
-            )}
-            <Button icon={<RefreshCw size={16} />} onClick={() => navigate("/checks")}>
-              Run checks
-            </Button>
+            </div>
           </div>
-        </Card>
-      </div>
 
-      <div className="ui-home-kpis">
-        <KpiTile
-          hero
-          label="Devices"
-          value={loading || loadError ? "-" : devices.length}
-          icon={<Router size={18} />}
-          footer={
-            <span>
-              {routers} main, {Math.max(0, devices.length - routers)} access points
-            </span>
-          }
-        />
-        <KpiTile
-          label="Online"
-          value={
-            <>
-              {loading || loadError ? "-" : online}
-              <span className="ui-kpi-sub"> / {devices.length}</span>
-            </>
-          }
-          icon={<Wifi size={18} />}
-          tone="green"
-          footer={
-            offline ? (
-              <StatusPill tone="bad">
-                {devices.find((d) => d.status === "offline")?.name ?? offline + " offline"}
-              </StatusPill>
-            ) : (
-              <StatusPill tone="ok">All reachable</StatusPill>
-            )
-          }
-        />
-        <KpiTile
-          label="Wi-Fi clients"
-          value={clientsNow === null ? "-" : clientsNow}
-          icon={<Users size={18} />}
-          tone="violet"
-          footer={
-            <span>
-              {clientsNow === null ? "Client tracking is off" : "Connected to your access points"}
-            </span>
-          }
-        />
-        {hasUsage && (
-          <KpiTile
-            label="Data today"
-            value={<>{bytesText(todayRx + todayTx)}</>}
-            icon={<ChartColumn size={18} />}
-            tone="teal"
-            footer={
-              <span>
-                <Download size={11} /> {bytesText(todayRx)} · {bytesText(todayTx)} up
-              </span>
+          <Card
+            className="home-o-devices"
+            icon={<Router size={16} />}
+            tone="indigo"
+            title="Your devices"
+            action={
+              <a href="/devices" className="ui-card-link" onClick={go("/devices")}>
+                All devices <ArrowUpRight size={14} />
+              </a>
             }
-          />
-        )}
-      </div>
+          >
+            {devices.length === 0 ? (
+              <p className="muted">{loading ? "Loading..." : "No devices yet."}</p>
+            ) : (
+              <ul className="home-devlist">
+                {devices.map((d) => (
+                  <li key={d.id}>
+                    <a href={"/devices/" + d.id} onClick={go("/devices/" + d.id)}>
+                      <span className="home-dev-art">
+                        <DeviceArt
+                          kind={artKind(d.role, d.model)}
+                          state={
+                            d.status === "offline"
+                              ? "offline"
+                              : d.status === "online" && !d.config_drift
+                                ? "online"
+                                : "attention"
+                          }
+                          size={40}
+                        />
+                      </span>
+                      <span className="home-dev-name">
+                        <b title={d.name}>{d.name}</b>
+                        <small title={d.model || undefined}>
+                          {d.model || (d.role === "router" ? "Router" : "Access point")}
+                        </small>
+                      </span>
+                      <span className="home-dev-meta">
+                        {d.status === "offline"
+                          ? "Last seen " + timeAgo(d.last_seen_at)
+                          : clients
+                            ? (clientsBy[d.id] ?? 0) + " clients"
+                            : ""}
+                      </span>
+                      {d.config_drift ? (
+                        <StatusPill tone="warn">Changed outside</StatusPill>
+                      ) : (
+                        <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
+                      )}
+                      <ChevronRight size={16} aria-hidden />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
-      <div className="ui-home-split">
-        <Card
-          icon={<ChartColumn size={16} />}
-          tone="cyan"
-          title="Network usage"
-          subtitle="All devices, last 24 hours"
-          action={
-            <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
-              Open Usage <ArrowUpRight size={14} />
-            </Button>
-          }
-        >
-          {hasUsage ? (
-            <>
-              <div className="ui-home-chart">
-                <AreaLine values={wan.map((d) => d.rx + d.tx)} />
-              </div>
-              <div className="ui-home-legend">
-                <StatusPill tone="info">Download</StatusPill>
-                <StatusPill tone="ok">Upload</StatusPill>
-                <span>
-                  Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour
-                </span>
-              </div>
-            </>
-          ) : (
-            <EmptyState
-              icon={<ChartColumn size={20} />}
-              tone="cyan"
-              title={
-                canSeeUsage
-                  ? "Usage tracking is off. Turn it on to see traffic for your network."
-                  : "An administrator can turn on usage tracking."
+          <Card
+            className="home-o-chart"
+            icon={<ChartColumn size={16} />}
+            tone="cyan"
+            title="Network usage"
+            subtitle="All devices, last 24 hours"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
+                Open Usage <ArrowUpRight size={14} />
+              </Button>
+            }
+          >
+            {hasUsage ? (
+              <>
+                <div className="ui-home-chart">
+                  <AreaLine values={wan.map((d) => d.rx + d.tx)} />
+                </div>
+                <div className="ui-home-legend">
+                  <StatusPill tone="info">Download</StatusPill>
+                  <StatusPill tone="ok">Upload</StatusPill>
+                  <span>
+                    Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour
+                  </span>
+                </div>
+              </>
+            ) : (
+              <EmptyState
+                icon={<ChartColumn size={20} />}
+                tone="cyan"
+                title={
+                  canSeeUsage
+                    ? "Usage tracking is off. Turn it on to see traffic for your network."
+                    : "An administrator can turn on usage tracking."
+                }
+                action={
+                  canSeeUsage ? (
+                    <Button onClick={() => navigate("/usage")}>Open Usage</Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </Card>
+
+          <WidgetBoundary name="Finish setting up">
+            <FinishSetupCard role={role} />
+          </WidgetBoundary>
+
+          <WidgetBoundary name="A question">
+            <ClaimCheckCard role={role} />
+          </WidgetBoundary>
+
+          <WidgetBoundary name="A leftover">
+            <TidyUpCard role={role} />
+          </WidgetBoundary>
+        </div>
+
+        <div className="home-col home-col-side">
+          <div className="ui-home-kpis home-o-tiles">
+            <KpiTile
+              label="Online"
+              value={
+                <>
+                  {loading || loadError ? "-" : online}
+                  <span className="ui-kpi-sub"> / {devices.length}</span>
+                </>
               }
-              action={
-                canSeeUsage ? (
-                  <Button onClick={() => navigate("/usage")}>Open Usage</Button>
-                ) : undefined
+              icon={<Router size={18} />}
+              tone="green"
+              footer={
+                offline ? (
+                  <StatusPill tone="bad">
+                    {devices.find((d) => d.status === "offline")?.name ?? offline + " offline"}
+                  </StatusPill>
+                ) : (
+                  <StatusPill tone="ok">All reachable</StatusPill>
+                )
               }
             />
-          )}
-        </Card>
+            <KpiTile
+              label="Wi-Fi clients"
+              value={clientsNow === null ? "-" : clientsNow}
+              icon={<Smartphone size={18} />}
+              tone="violet"
+              footer={
+                <span>
+                  {clientsNow === null
+                    ? "Client tracking is off"
+                    : "Connected to your access points"}
+                </span>
+              }
+            />
+            {hasUsage && (
+              <KpiTile
+                label="Data today"
+                value={<>{bytesText(todayRx + todayTx)}</>}
+                icon={<ArrowUpDown size={18} />}
+                tone="teal"
+                footer={<Spark values={wan.map((d) => d.rx + d.tx)} />}
+              />
+            )}
+            <KpiTile
+              label="Updates"
+              value={
+                loading || attention.state.phase !== "ready"
+                  ? "-"
+                  : updatesReady.length
+                    ? updatesReady.length + " ready"
+                    : "None"
+              }
+              icon={<Download size={18} />}
+              tone="orange"
+              footer={
+                <span>
+                  {updatesReady[0]?.devices?.[0]?.name
+                    ? updatesReady[0].devices[0].name
+                    : "Everything is up to date"}
+                </span>
+              }
+            />
+          </div>
 
-        <WidgetBoundary name="Finish setting up">
-          <FinishSetupCard role={role} />
-        </WidgetBoundary>
+          <Card className="home-o-do" icon={<Zap size={16} />} tone="indigo" title="Do something">
+            <div className="home-actions">
+              <Button icon={<Plus size={16} />} onClick={onAdd}>
+                Add a device
+              </Button>
+              <Button icon={<QrCode size={16} />} onClick={() => navigate("/guest-wifi")}>
+                Share guest Wi-Fi
+              </Button>
+              {(role === "admin" || role === "operator") && (
+                <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
+                  Make Wi-Fi better
+                </Button>
+              )}
+              <Button icon={<ShieldCheck size={16} />} onClick={() => navigate("/backups")}>
+                Back up a device
+              </Button>
+            </div>
+          </Card>
 
-        <WidgetBoundary name="A question">
-          <ClaimCheckCard role={role} />
-        </WidgetBoundary>
-
-        <WidgetBoundary name="A leftover">
-          <TidyUpCard role={role} />
-        </WidgetBoundary>
+          <Card
+            className="home-o-activity"
+            icon={<History size={16} />}
+            tone="violet"
+            title="Recent activity"
+            action={
+              <a href="/activity" className="ui-card-link" onClick={go("/activity")}>
+                All
+              </a>
+            }
+          >
+            {audit.length === 0 ? (
+              <EmptyState
+                icon={<History size={20} />}
+                tone="violet"
+                title="Nothing has happened yet."
+              />
+            ) : (
+              <ActivityFeed
+                items={audit.slice(0, 5).map((e) => ({
+                  id: e.id,
+                  icon: activityIcon(e.action),
+                  text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
+                  time: timeAgo(e.created_at),
+                }))}
+              />
+            )}
+            {last && monitoring && (
+              <p className="ui-home-note">
+                <Activity size={13} /> Last check: {last.device_name} was {last.status}{" "}
+                {timeAgo(last.finished_at)}.
+              </p>
+            )}
+          </Card>
+        </div>
       </div>
 
       {helpOpen && (
@@ -396,108 +506,36 @@ export default function Home({
           </WidgetBoundary>
         </Drawer>
       )}
-
-      <div className="ui-home-split">
-        <Card
-          icon={<Router size={16} />}
-          tone="indigo"
-          title="Your devices"
-          subtitle="Click a device to manage it"
-          action={
-            <a href="/devices" className="ui-card-link" onClick={go("/devices")}>
-              All devices <ArrowUpRight size={14} />
-            </a>
-          }
-        >
-          <DataTable
-            rows={devices}
-            rowKey={(d) => d.id}
-            onRowClick={(d) => navigate("/devices/" + d.id)}
-            empty={loading ? "Loading..." : "No devices yet."}
-            columns={[
-              {
-                key: "device",
-                label: "Device",
-                render: (d) => (
-                  <div className="ui-home-device">
-                    <span
-                      className={
-                        "ui-tile " + (d.role === "router" ? "ui-tile-blue" : "ui-tile-violet")
-                      }
-                    >
-                      {d.role === "router" ? <Router size={16} /> : <Wifi size={16} />}
-                    </span>
-                    <span>
-                      <b>{d.name}</b>
-                      <small>{d.model || (d.role === "router" ? "Router" : "Access point")}</small>
-                    </span>
-                  </div>
-                ),
-              },
-              {
-                key: "status",
-                label: "Status",
-                render: (d) =>
-                  d.config_drift ? (
-                    <StatusPill tone="warn">Changed</StatusPill>
-                  ) : (
-                    <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
-                  ),
-              },
-              {
-                key: "clients",
-                label: "Clients",
-                className: "num",
-                render: (d) =>
-                  clients ? clients.filter((c) => c.device_id === d.id && c.connected).length : "-",
-              },
-              {
-                key: "firmware",
-                label: "Firmware",
-                className: "mono",
-                render: (d) => d.firmware || "-",
-              },
-              { key: "open", label: "", render: () => <ChevronRight size={16} /> },
-            ]}
-          />
-        </Card>
-
-        <Card
-          icon={<History size={16} />}
-          tone="violet"
-          title="Recent activity"
-          subtitle="Who did what"
-          action={
-            <a href="/activity" className="ui-card-link" onClick={go("/activity")}>
-              All
-            </a>
-          }
-        >
-          {audit.length === 0 ? (
-            <EmptyState
-              icon={<History size={20} />}
-              tone="violet"
-              title="Nothing has happened yet."
-            />
-          ) : (
-            <ActivityFeed
-              items={audit.slice(0, 5).map((e) => ({
-                id: e.id,
-                avatar: e.username.slice(0, 2).toUpperCase(),
-                text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
-                time: timeAgo(e.created_at),
-              }))}
-            />
-          )}
-          {last && monitoring && (
-            <p className="ui-home-note">
-              <Activity size={13} /> Last check: {last.device_name} was {last.status}{" "}
-              {timeAgo(last.finished_at)}.
-            </p>
-          )}
-        </Card>
-      </div>
     </div>
+  );
+}
+
+const kindIcon = {
+  backups: <ShieldCheck size={15} />,
+  firmware: <Download size={15} />,
+  wifi: <Wifi size={15} />,
+  people: <Users size={15} />,
+  devices: <Router size={15} />,
+};
+function activityIcon(action: string) {
+  return kindIcon[activityKind(action)];
+}
+
+function Spark({ values }: { values: number[] }) {
+  const w = 120,
+    h = 28,
+    max = Math.max(1, ...values),
+    pts = values.length > 1 ? values : [0, 0],
+    line = pts
+      .map(
+        (v, i) =>
+          `${i ? "L" : "M"}${((i / (pts.length - 1)) * w).toFixed(1)} ${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`,
+      )
+      .join(" ");
+  return (
+    <svg className="home-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+      <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" />
+    </svg>
   );
 }
 

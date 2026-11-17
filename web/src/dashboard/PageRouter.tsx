@@ -1,7 +1,6 @@
 import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
 import { Plus, RefreshCw, AlertTriangle, Info } from "lucide-react";
-import SupportLinks from "../components/SupportLinks";
 import type { Device, AuditEvent, MonitoringCheck, MonitoringSettings, Role } from "../types";
 import { advancedPages, sectionOf, usePage, useDeviceRoute } from "../nav";
 import type { PageKey } from "../nav";
@@ -360,18 +359,6 @@ export default function PageRouter({
       {page === "wifi" && role !== "admin" && (
         <div className="notice">Only administrators can change network configuration.</div>
       )}
-      <div className="support support-mobile">
-        <small>Free for personal use</small>
-        <SupportLinks />
-        <a
-          className="support-license"
-          href="https://github.com/NishantJh/OpenManage/blob/main/COMMERCIAL.md"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Commercial license
-        </a>
-      </div>
       <footer>
         OpenManage{" "}
         <span>
