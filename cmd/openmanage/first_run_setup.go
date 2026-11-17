@@ -61,6 +61,7 @@ func createKeyFile() (string, error) {
 		return "", err
 	}
 	encoded := base64.StdEncoding.EncodeToString(raw)
+	// nosemgrep: a directory needs the owner execute bit; 0700 is owner-only.
 	if err := os.MkdirAll(dataDir(), 0o700); err != nil {
 		return "", err
 	}
