@@ -112,14 +112,14 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C1 store | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
 | C2 resolver | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
 | C3 feed + API | Polls write evidence; adds the new reads from section 7 (own bridge MAC, default-route port, wireless backhaul BSSID) to the existing topology read; resolver runs after polls; `/api/network/links`; `links` in network-state. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
-| C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
+| C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
 | C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
 | C8 wired clients | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
 | C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
-| Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP. | – |
+| Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 
 Test on device: after C3 and C3p, compare `/api/network/links` with the real wiring before C4 ships.
 
@@ -153,7 +153,8 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Mesh and WDS peers | `iw dev <if> station dump` | Read today in the mesh probe only | mesh topology |
 | DHCP leases, static hosts | `/tmp/dhcp.leases`, `uci show dhcp` | Read today | IP, name, which device runs DHCP |
 | Bridge and VLAN layout | `uci export network` | Read today | ports in bridge, VLANs |
-| Link-layer neighbours (switch name and port) | LLDP, needs `lldpd` on the device (`lldpcli show neighbors`) | **New, optional**; unmanaged switches that send LLDP only show up this way | switch to port on both ends |
+| Link-layer neighbours (switch name and port) | LLDP, needs `lldpd` on the device (`lldpcli show neighbors`) | **New, optional**; unmanaged switches that send LLDP only show up this way. `lldpd` can take its chassis ID from the wrong interface, so a peer is matched by any MAC we know for that device (bridge, port, radio), never by chassis ID alone | switch to port on both ends |
+| Which socket a wired host is on, on swconfig devices | `swconfig dev <switch> get arl_table` where the driver lists it (`swconfig dev <switch> help`); swconfig is stock on those targets | **New read** (C3p); drivers without it stay Best guess | port number where the bridge FDB only sees `eth0.x` |
 | Switch's own table | switch web page or SNMP | **Not possible** (web-login switches; read-only rule) | – |
 
 The first six rows let OpenManage place every enrolled device and every client behind the right port with no input. Wireless backhaul and the uplink port are the two reads still missing for full auto discovery.
@@ -199,7 +200,7 @@ Slice C3p. Passive FDB reads only show what the network happened to say lately; 
 
 - **OpenWrt 23.05, 24.10 and 25.12 (apk).** `arping` and `ping` are busybox applets in the stock image on all three; the package manager change (opkg to apk) does not touch them. Detect with `command -v`, never assume. `ip` and `bridge fdb` are the same on all three; `brctl showmacs` is the fallback the code already uses. Verify on one device per release before C3p ships.
 - **DSA (bridge ports are real netdevs, e.g. `lan1`).** `bridge fdb show br br-lan` gives the exact port. Best case.
-- **swconfig (older targets).** The software bridge sees one `eth0.x` port for the whole switch chip, so the FDB cannot name a physical port. The probe only proves "behind this device's LAN switch": mark Best guess, ask for the port, and skip claiming a port number. Wi-Fi ports (`phy0-ap0` etc.) are separate netdevs and stay exact on both.
+- **swconfig (older targets).** The software bridge sees one `eth0.x` port for the whole switch chip, so the FDB cannot name a physical port. Where the switch driver offers an ARL table (section 7), read it after the probe frame and claim the port from it. Otherwise the probe only proves "behind this device's LAN switch": mark Best guess, ask for the port, and skip claiming a port number. Switch kind comes from board facts (device-data S14). Wi-Fi ports (`phy0-ap0` etc.) are separate netdevs and stay exact on both.
 - Devices with several bridges or VLANs: probe on the main LAN bridge only (the one holding the default route); other bridges are not probed in this slice.
 
 ### Safety

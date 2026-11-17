@@ -98,7 +98,7 @@ If `wpad` is `mini` or `basic`, the plan says what it unlocks and offers the Wi-
 
 ### 4.3 After apply
 
-Run best-practice checks, show "All good" or the findings; store the result. The AP's config and a "network profile" (section 5) are in the store.
+Run best-practice checks, show "All good" or the findings; store the result. The AP's config and a "network profile" (section 5) are in the store. The result card offers "Find this device" (blinks its light, [settings-full](settings-full.md) 5.5) so the user can tell which box on the shelf was just set up.
 
 ## 5. Next AP: copy the network
 
@@ -135,6 +135,8 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
 
 A fresh OpenWrt device has no root password and accepts an SSH login with an empty one from the LAN. The wizard enrolls with the empty password, installs its key, then sets a generated device password in the first apply. The password is shown once with an "I saved it" tick and never stored (settings-full decision 3; OpenManage logs in by key). **Confirm in lab** that 24.10 and 25.12 still accept the empty-password login.
+
+**Order of the prepare helper** (shape checked against openUF's installer, [review](ideas/openuf-ideas.md) idea 10): every question first, then the plan in plain words, then the command; the command changes things in an order that keeps the device reachable on the PC cable to the end (address last); the wizard also shows a one-line undo (DHCP server back on, address back to `192.168.1.1`) for a device that was prepared but never enrolled. Exact commands are shown before they run; nothing is downloaded and piped to a shell (P6).
 
 **Checks for path A.** (1) A test fails when a supported OpenWrt version has no entry in the LuCI click-path table, and adding a version to the support list means checking the path on that version (lab, with a screenshot). (2) The wizard checks the result before it enrolls: device answers at the planned address, its DHCP server is off, SSH is on; if not, it says which step failed. Lab decides the exact SSH line (host-key prompt for a device at `192.168.1.1` the PC has seen before) and the LuCI page used.
 

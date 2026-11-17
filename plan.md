@@ -40,10 +40,10 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 
 ## 3. Planned, not built
 
-- **Device management** ([reviews](docs/reviews.md)): remaining security hardening, SSH key and encryption-key rotation.
+- **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): remaining security hardening, SSH key and encryption-key rotation, "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights).
 - **Firmware** ([firmware](docs/firmware.md)): self-hosted ASU mode. Fleet flashing stays off on purpose; hardware recovery is not part of OpenManage.
 - **Addresses** ([addresses](docs/addresses.md)): improvements to the built features, then new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
-- **Wi-Fi** ([wifi](docs/wifi.md)): automatic roaming fix button, Zigbee presence hints.
+- **Wi-Fi** ([wifi](docs/wifi.md)): automatic roaming fix button, Zigbee presence hints, on-times per network with "Pause now", smart-home network preset, radar events on DFS channels.
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): shared guest network with no VLAN (E5, both modes, said plainly that guests share the home network); bot-created guest networks.
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): live connection view.
 - **Central settings** ([settings](docs/settings.md), [reviews](docs/reviews.md)): rework of the settings editor, safety fixes from its review, raw UCI writes, Software page.
@@ -60,15 +60,16 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Security re-review** ([security review 2026-11-16](docs/reviews/security-review-2026-11-16.md)): earlier fixes hold; one new High (device settings stored readable, store review R8), rules P1-P12 now in the full settings and one-button setup docs. Decided 2026-11-17: store secrets fix right after R2; two-step login optional, before the first public release.
 - **Goal review** ([goal review 2026-11-16](docs/reviews/goal-review-2026-11-16.md)): gaps against "replace LuCI" and "newbies and experts". Decided 2026-11-17: its section 6 is the one build order; no new device-writing work until the AX23 full run passes; first-run web setup, two-step login (TOTP), read-only API tokens, device reset, Home Assistant add-on then Windows installer are planned.
 - **AP-only mode** ([ap-only-mode](docs/ap-only-mode.md)): main router not OpenWrt. Mode derived from managed devices; router pages greyed with "add an OpenWrt router", IPAM read-only from scans, reservation copy list, router fingerprint on a click, fresh-device first contact under a foreign router. Slices AO0-AO7; none built. Reviewed 2026-11-17 (doc section 10).
+- **openUF review** ([openuf-ideas](docs/ideas/openuf-ideas.md)): 13 ideas checked 2026-11-17; kept ones are in the topic docs and lines above; 8 decisions answered (defaults).
 - **Not planned:** multi-site, non-OpenWrt devices (a foreign router is only recognised), switch configuration, flashing stock firmware, a terminal in the browser, host networking for the app.
 - **Release** ([operations](docs/operations.md)): public copy of the commercial licence page, public container image.
 
 ## 4. Tests remaining
 
-Nothing is marked verified without device evidence. Checklists: [docs/roadmap.md](docs/roadmap.md#4-tests-remaining).
+Nothing is marked verified without device evidence; each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [docs/roadmap.md](docs/roadmap.md#4-tests-remaining).
 
 - **Deploy** ([operations](docs/operations.md)): production rollout of recent releases; signed-image verification.
-- **Device management** ([operations](docs/operations.md)): health detail and maintenance operations on real devices.
+- **Device management** ([operations](docs/operations.md)): health detail and maintenance operations on real devices; poll cost measured on the AX23.
 - **Addresses** ([addresses](docs/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first).
 - **Wi-Fi** ([wifi](docs/wifi.md), [firmware](docs/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints; apk Wi-Fi package swap on a lab device.
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.

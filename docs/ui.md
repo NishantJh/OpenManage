@@ -317,6 +317,7 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 | Section 9 secret writes (SSID/passphrase change) | Wi-Fi > Networks SSID card **Settings** button → edit drawer with the encrypted change path. |
 | Per-device pages, raw UCI editor, Software page | Device page tabs: Settings (with "Raw" toggle for admins), **Software** tab next to Firmware. |
 | Guest Wi-Fi E4 (guest network) | **Guest Wi-Fi** page: "Create guest network" card (refused on APs until VLANs). |
+| Wi-Fi on-times, Pause now, smart-home network (wifi R10, R11) | Wi-Fi > Networks card line and drawer; "Pause guest Wi-Fi" on the Guest Wi-Fi page. Placement detail: [ui-redesign](ui-redesign.md) 1.4. |
 | Pillar 8 VLANs | New **Network** sidebar item (Manage group), tabs Topology · VLANs · Ports guide; device page gets a "Ports" card. |
 | Pillar 9 Mobile UI | Built on this system: bottom bar = Home, Devices, Wi-Fi, Firmware, More; tables already become cards. |
 | Pillar 10 RADIUS | Wi-Fi > Networks "Wi-Fi sign-in" card; users on People (tab Wi-Fi users). |
@@ -443,6 +444,8 @@ Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, *
 2. **Advanced:** left list grouped like LuCI, one search box over every setting, generic section forms and lists.
 3. **One basket:** edits from any sub-page collect in a bottom bar; review in plain words; apply shows steps; Undo on the result.
 4. **Expert > All settings:** raw tree for any package, admin only.
+5. **Find this device** (L23): header menu item and Tools button; shows "Blinking for 30 s" with Stop. **Status light** on/off in Settings > Lights (L19).
+6. **Block this device** (L18): client row menu item; the basket line reads "Block Living-room TV from the internet"; Undo unblocks.
 
 ## Working on the UI
 

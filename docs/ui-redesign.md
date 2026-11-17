@@ -118,12 +118,19 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | Full settings L6-L8 | Device > Settings: Simple cards, search, basket bar (UX9 gives the kit parts) |
 | L9-L21 coverage | Settings list groups: System · Network · Services · Expert |
 | L22 Status, L23 Tools | Device tabs Status and Tools (Expert) |
+| Find this device (L23), status light (L19) | "Find this device" in the device header menu (both modes), on the setup result card and as a palette action; status light in Settings > Lights |
+| Block this device (L18, L14) | Client row menu (Wi-Fi clients, Addresses, device "Connected now"); lands in the basket like any edit |
+| Board facts (S14) | No screen; a field the device cannot do is hidden with a "Why?" reason |
 | Connections C1-C9, C3p probe | Connections > Picture; ask cards also appear on Home as guided cards |
 | B3 live connections | Usage > Live; a "Live" pill on the Home data tile |
 | VLAN work, firewall editor | Connections > VLANs |
 | RADIUS | Wi-Fi > Networks "Wi-Fi sign-in" card; users in Settings > People |
 | Wall types, coverage arcs | Map: Walls tab and "Wi-Fi reach" toggle (UX10) |
 | "Fix roaming automatically", guided-care trials | The one Suggestions card on Wi-Fi and Home |
+| Wi-Fi on-times and Pause (R10) | Wi-Fi > Networks card: "On-times" line, edit in a drawer; Guest Wi-Fi page: "Pause guest Wi-Fi" button and the schedule line |
+| Smart-home network (R11), tuning advice | Wi-Fi > Networks "Add a network for smart-home devices" (guided flow); advice in the one Suggestions card |
+| Radar events (R12) | Wi-Fi access point card: one line "Radar seen N times this week"; advice in Suggestions |
+| Client quality word (G7a) | Word pill in "Connected now" and Wi-Fi clients; reason in the "Why?" drawer |
 | New-device alerts, rogue DHCP, wake-on-LAN | Home guided cards; Addresses row actions |
 | Port forwarding, VPN, dual WAN, DDNS | Device > Settings (router only): Simple "Open a port" card; rest under Services |
 | USB storage | Device > Settings > Storage |

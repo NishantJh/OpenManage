@@ -2,13 +2,14 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
-Roaming profile, learned roaming, auto channel, floor plan and Home Assistant.
+Roaming profile, learned roaming, auto channel, schedules and smart-home preset (planned), floor plan and Home Assistant.
 
 Contents:
 
 - [Wi-Fi roaming profile](#wi-fi-roaming-profile)
 - [Learned roaming settings (R8)](#learned-roaming-settings-r8)
 - [Auto channel by congestion (design)](#auto-channel-by-congestion-design)
+- [Wi-Fi schedules and smart-home preset (R10, R11)](#wi-fi-schedules-and-smart-home-preset-r10-r11) (planned)
 - [Device location map: design](#device-location-map-design)
 - [Home Assistant room presence (plan.md Section 12, R4)](#home-assistant-room-presence-planmd-section-12-r4)
 - [Design notes: 4. Roaming: R7 and R8 detail](#design-notes-4-roaming-r7-and-r8-detail)
@@ -128,6 +129,7 @@ So the hourly check mostly does nothing. The thresholds are constants in one pla
 - Default: DFS channels are excluded. An admin tickbox "Allow DFS channels" (off) adds them.
 - When allowed: weather-radar channels (120 to 128) stay excluded; DFS channels flagged by the device as unavailable (recent radar, non-occupancy period) are never candidates; the preview and text warn that a move to a DFS channel makes the radio silent for the channel availability check (about 1 minute), longer than a normal change. A radio already on a DFS channel is never moved because of radar events, since hostapd handles those itself; we only re-evaluate it on the next normal cycle.
 - DFS state is read from `iw phy <phy> channels`: a channel the device reports as `unavailable` (radar non-occupancy period) is never a candidate, and when the state cannot be read at all every DFS channel is treated as unavailable (fail closed).
+- **Radar events (R12, planned, read-only).** The status poll reads radar lines from the device log (`logread`, stock) and the DFS state per channel (`iw phy <phy> channels`), and stores both in the Radio environment bucket ([device-data](device-data.md) 10.2: `wifi / radar event`, `wifi / DFS channel`). The log is a ring buffer, so the count reads "at least". The Wi-Fi page shows "Radar seen 3 times this week on channel 52" on the access point card; after repeated hits the advisor suggests a non-DFS channel as a normal user-started change. Nothing moves by itself: no nightly reset to a pinned channel (dropped in the [openUF review](ideas/openuf-ideas.md), decision 4); hostapd already leaves a channel on radar. The settings editor keeps refusing DFS channels until the L0d/L0e lab timings ([settings-full](settings-full.md) 5.6).
 - 6 GHz has no DFS. Preferred scanning channels (PSC) are favoured as tie-breakers because clients find them faster. Radios without a 6 GHz channel list from `iw phy info` are skipped.
 
 ### Client protection
@@ -166,6 +168,28 @@ Slices 1 to 3 can be one backend PR, slice 4 a second.
 ### Non-goals
 
 2.4 GHz, channel width changes, transmit power, per-client steering, any change on devices that are not enrolled access points.
+
+## Wi-Fi schedules and smart-home preset (R10, R11)
+
+Status: planned, not built. From the [openUF review](ideas/openuf-ideas.md) (ideas 3, 4, 5). Owner of both is **Wi-Fi > Networks** (one place per Wi-Fi network, every AP the same).
+
+### R10: on-times per network and "Pause now"
+
+- **What.** A Wi-Fi network (mostly guest or kids) has on-times per weekday; outside them it is off on every AP that carries it. "Pause guest Wi-Fi now" turns it off until a chosen time.
+- **Opt-in.** Off for every network until the user sets times. The card says plainly: "Devices on this network lose Wi-Fi at the off time." Saving is the consent; the same line stays under the schedule. SSID and password never change.
+- **Where it runs.** On the device, as one tagged block in the root crontab, so it keeps working when OpenManage is down (goal review A6). Written through the L20 typed file op (diff preview, backup, undo); L20 shows the block locked. The schedule itself is a user-layer fact (`wifi / schedule`), written to each AP carrying the SSID with the batch engine order (APs, then router).
+- **How it toggles.** Lab decides, in this order: a runtime switch that leaves UCI unchanged; else `wireless.<iface>.disabled` with ingest marking a change that matches the stored schedule as "by schedule" (not an outside change, no attention card). Every command stock BusyBox, word-list test.
+- **Checks.** Device clock must be synced (NTP check) and in the right zone, else the card warns before saving. A device added later to the SSID gets the block in its next apply. Removing the schedule removes the block.
+- **Done when.** Lab: off and on at the set times on the AX23; no outside-change card; OpenManage stopped and the schedule still runs; undo removes the block.
+- **Needs first.** L20 (crontab typed op), L14 (network fields).
+
+### R11: smart-home preset and plain tuning advice
+
+- **Preset.** "Make a network for smart-home devices": 2.4 GHz only, WPA2 (PMF optional), fast roaming off (same as "never add roaming", #582), 802.11v off, DTIM 3. Default: creates a **new** network with a generated password (L14 add network, L5 sealed password); the main network keeps its security. Editing an existing network with the preset is offered only when it is not the main one, with the diff and the reconnect tick. When VLANs exist, the VLAN IoT preset offers the same Wi-Fi values. Guided test for clients that cannot join (802.11r, WPA3-only or PMF required as suspects).
+- **Tuning advice.** The advisor reads stored values of the L14 tuning fields and raises one card when a value is risky for the clients the store has seen (for example minimum rate too high for 2.4 GHz-only clients). Simple shows the card only; Expert shows the fields.
+- **Not added:** usteer band steering (802.11k/v and nrsyncd already steer; two systems fight).
+- **Done when.** Radio: preset network created, a 2.4 GHz-only test device joins, main network unchanged; advisor card fixtures.
+- **Needs first.** L14, L5.
 
 ## Device location map: design
 
