@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 var testDigestKey = []byte("0123456789abcdef0123456789abcdef")
@@ -350,5 +351,79 @@ func TestIngestRefusesPartialExport(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
 	if snaps != 1 || recs != 2 || changes != 0 {
 		t.Errorf("partial export changed the store: snapshots=%d wifi records=%d changes=%d", snaps, recs, changes)
+	}
+}
+
+// Store review R7: a value PostgreSQL would refuse never fails the read.
+func TestClipValueCutsBetweenCharacters(t *testing.T) {
+	for _, v := range []string{
+		strings.Repeat("a", 56) + "éééééé",                                 // 2-byte rune across byte 57
+		strings.Repeat("a", 55) + "日本語日本語",                                 // 3-byte
+		strings.Repeat("a", 54) + "😀😀😀😀",                                   // 4-byte
+		strings.Repeat("हिंदी ", 12),                                       // combining marks
+		strings.Repeat("a", 50) + "\xff\xfe\x00" + strings.Repeat("b", 20), // not UTF-8, NUL
+	} {
+		got := clipValue(v)
+		if !utf8.ValidString(got) || strings.ContainsRune(got, 0) || len(got) > 60 || !strings.HasSuffix(got, "...") {
+			t.Errorf("clipValue(%q)=%q (valid=%v len=%d)", v, got, utf8.ValidString(got), len(got))
+		}
+	}
+	if got := clipValue("short é"); got != "short é" {
+		t.Errorf("short value changed: %q", got)
+	}
+	if got := cleanText("ok\xffbad\x00"); !utf8.ValidString(got) || strings.ContainsRune(got, 0) || !strings.HasPrefix(got, "ok") {
+		t.Errorf("cleanText=%q", got)
+	}
+}
+
+func TestIngestSurvivesNonASCIIAndInvalidText(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	base := ingestWifiBase + "\tlist note 'plain'\n"
+	if _, fail := a.ingestConfigExportAs(ctx, ingestSourceBackup, deviceID, "", false, base); fail != nil {
+		t.Fatalf("%+v", fail)
+	}
+	// A 100-byte emoji value, an SSID that is not UTF-8, and a NUL byte, all changed at once.
+	odd := strings.Replace(base, "'plain'", "'"+strings.Repeat("😀", 25)+"'", 1)
+	odd = strings.Replace(odd, "option ssid 'Home'", "option ssid 'Caf\xe9\xff'\n\toption hidden 'a\x00b'", 1)
+	res, fail := a.ingestConfigExportAs(ctx, ingestSourceOutsideChange, deviceID, "", false, odd)
+	if fail != nil || !res.Changed {
+		t.Fatalf("ingest failed on odd text: %+v changed=%v", fail, res.Changed)
+	}
+	var snaps, changes, recs int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM config_snapshots WHERE device_id=$1`, deviceID).Scan(&snaps)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1`, deviceID).Scan(&changes)
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_records WHERE device_id=$1 AND category='wifi' AND key LIKE 'Caf%'`, deviceID).Scan(&recs)
+	if snaps != 2 || changes < 2 || recs != 1 {
+		t.Errorf("snapshots=%d changes=%d odd-SSID records=%d", snaps, changes, recs)
+	}
+	// The same read again is unchanged: the device is not stuck failing.
+	if res, fail = a.ingestConfigExportAs(ctx, ingestSourceOutsideChange, deviceID, "", false, odd); fail != nil || res.Changed {
+		t.Fatalf("second read: %+v changed=%v", fail, res.Changed)
+	}
+	// A change row the database refuses is skipped; the rows around it and the transaction live.
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	rows := []deviceChange{
+		{Category: "wifi", Entity: "radio", Key: "r0", Field: "channel", Kind: "changed", Summary: "one"},
+		{Category: "wifi", Entity: "radio", Key: "r0", Field: "channel", Kind: "no-such-kind", Summary: "refused"},
+		{Category: "wifi", Entity: "radio", Key: "r0", Field: "channel", Kind: "changed", Summary: "three"},
+	}
+	if err := writeDeviceChanges(ctx, tx, deviceID, 0, ingestSourcePoll, false, rows); err != nil {
+		t.Fatalf("a refused row failed the write: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var kept int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM device_changes WHERE device_id=$1 AND summary IN ('one','refused','three')`, deviceID).Scan(&kept)
+	if kept != 2 {
+		t.Errorf("rows kept=%d, want 2", kept)
 	}
 }

@@ -74,6 +74,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R7. A long value with non-ASCII text makes ingest fail for that device every time
 
+- **Fixed** (PR "Ingest survives odd text"): `clipValue` cuts between characters; `cleanText` replaces invalid UTF-8 and NUL bytes in record keys, field values and change rows; each change row is written under its own savepoint, so a refused row is logged and skipped. R20 in part: every failed config or fact store is logged with the device id and the error class (database error code, timed out, other), no values. Still open from R20: a per-device "could not store the last read" line for reads other than the poll.
+
 - Where: `devicestate_ingest.go:327-333` (`clipValue` cuts at byte 57), used by `:314-315`.
 - Problem: a cut inside a multi-byte character gives invalid UTF-8. PostgreSQL rejects the `device_changes` insert, the transaction rolls back, and the caller only logs "could not store". The previous snapshot stays, so every later read fails the same way. Triggers: a changed option over 60 bytes with accents, CJK, Hindi or emoji (rule names, descriptions, list values). An SSID with bytes that are not UTF-8 breaks the summary the same way (`:254-255`, `recordLabel`).
 - Fix: clip on rune boundaries; pass every summary, old and new value through `strings.ToValidUTF8`. A change row that cannot be written must not fail the snapshot: store the snapshot and records, log the row.

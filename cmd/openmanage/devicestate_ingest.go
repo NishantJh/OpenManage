@@ -10,8 +10,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Sources: where a read of a device came from (docs/device-data.md section 3.1).
@@ -145,6 +147,7 @@ func (a *app) ingestConfigExportAs(ctx context.Context, source, deviceID, userID
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
+		log.Printf("config ingest: the read of device %s (source %s) could not be stored: %s", deviceID, source, storeErrClass(err))
 		return out, storeFailed
 	}
 	a.invalidateNetworkState()
@@ -333,16 +336,53 @@ func deleteMissingRecords(ctx context.Context, tx pgx.Tx, deviceID string, recs 
 	return err
 }
 
+// writeDeviceChanges adds one row per change. Each row is written under its own savepoint: a row
+// PostgreSQL will not take is logged and skipped, so it can never fail the snapshot and records
+// stored in the same transaction (store review R7).
 func writeDeviceChanges(ctx context.Context, tx pgx.Tx, deviceID string, snapshotID int64, source string, ownChange bool, changes []deviceChange) error {
 	for _, c := range changes {
-		if _, err := tx.Exec(ctx, `INSERT INTO device_changes(device_id,snapshot_id,category,entity,key,field,kind,summary,old_value,new_value,source,own_change)
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := sp.Exec(ctx, `INSERT INTO device_changes(device_id,snapshot_id,category,entity,key,field,kind,summary,old_value,new_value,source,own_change)
 			VALUES($1,NULLIF($2::bigint,0),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-			deviceID, snapshotID, c.Category, c.Entity, c.Key, c.Field, c.Kind, c.Summary, c.Old, c.New, source, ownChange); err != nil {
+			deviceID, snapshotID, c.Category, c.Entity, cleanText(c.Key), cleanText(c.Field), c.Kind,
+			cleanText(c.Summary), cleanText(c.Old), cleanText(c.New), source, ownChange); err != nil {
+			if rerr := sp.Rollback(ctx); rerr != nil {
+				return rerr
+			}
+			log.Printf("device changes: one change row for device %s could not be stored (%s); the read is kept", deviceID, storeErrClass(err))
+			continue
+		}
+		if err := sp.Commit(ctx); err != nil {
 			return err
 		}
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM device_changes WHERE device_id=$1 AND created_at < NOW() - make_interval(days => $2)`, deviceID, deviceChangesKeepDays)
 	return err
+}
+
+// cleanText makes any device text safe to store: PostgreSQL refuses invalid UTF-8 and NUL bytes
+// in text and JSON, and one refused value would fail the whole read (store review R7).
+func cleanText(v string) string {
+	if utf8.ValidString(v) && !strings.ContainsRune(v, 0) {
+		return v
+	}
+	return strings.ReplaceAll(strings.ToValidUTF8(v, "\uFFFD"), "\x00", "\uFFFD")
+}
+
+// storeErrClass names a store failure for the log without quoting any value: the PostgreSQL
+// error code, a timeout, or "other".
+func storeErrClass(err error) string {
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr):
+		return "database error " + pgErr.Code
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return "timed out"
+	}
+	return "other error"
 }
 
 // deviceChange is one difference between two reads, in plain words. Old and New never hold a
@@ -460,10 +500,15 @@ func showVal(v string) string {
 	return clipValue(v)
 }
 
+// clipValue shortens a value for a change line. It cuts between characters, never inside one.
 func clipValue(v string) string {
-	v = strings.ReplaceAll(v, "\n", ", ")
+	v = strings.ReplaceAll(cleanText(v), "\n", ", ")
 	if len(v) > 60 {
-		return v[:57] + "..."
+		cut := 57
+		for cut > 0 && !utf8.RuneStart(v[cut]) {
+			cut--
+		}
+		return v[:cut] + "..."
 	}
 	return v
 }
