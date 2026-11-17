@@ -340,7 +340,7 @@ func (a *app) acknowledgeDriftUpTo(ctx context.Context, userID, deviceID string,
 			return 0, err
 		}
 		// Pages polling the state version re-read the device list and the attention feed.
-		if _, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`); err != nil {
+		if err := bumpStateVersion(ctx, tx); err != nil {
 			return 0, err
 		}
 	}

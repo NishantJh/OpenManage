@@ -49,7 +49,7 @@ func setUserFact(ctx context.Context, tx pgx.Tx, kind, key, userID string, remov
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`)
+	err = bumpStateVersion(ctx, tx)
 	return err
 }
 

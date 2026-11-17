@@ -471,7 +471,11 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 		return
 	}
 	defer tx.Rollback(ctx)
+	statusChanged := false
 	if status != "error" {
+		statusChanged, err = bumpIfStatusChanges(ctx, tx, deviceID, status)
+	}
+	if err == nil && status != "error" {
 		if status == "online" || status == "degraded" {
 			_, err = tx.Exec(ctx, `UPDATE devices SET status=$1,last_seen_at=$2,updated_at=NOW() WHERE id=$3`,
 				status, finished, deviceID)
@@ -489,6 +493,9 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	if err != nil {
 		log.Printf("monitoring result persistence failed")
 		return
+	}
+	if statusChanged {
+		a.invalidateNetworkState()
 	}
 	if status == "online" || status == "degraded" {
 		a.ingestFactsAs(ctx, ingestSourcePoll, deviceID, inv) // model and release: devices.model/firmware follow the stored facts

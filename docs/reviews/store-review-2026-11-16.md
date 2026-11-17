@@ -43,6 +43,8 @@ Severity: **High** = wrong data, lost data, or a rule broken for all users. **Me
 
 ### R3. Status and client changes do not move `state_version`; pages show old data
 
+- **Fixed** (PR "Status and client changes move the version"): one helper `bumpStateVersion`; `bumpIfStatusChanges` runs in the transaction of every status write (poll, health check, enrollment); the client poll bumps on connect, disconnect and roam, not on signal. R16 (lease churn) and R30 (leftover 30 s polls in pages) are still open.
+
 - Where: `cmd/openmanage/monitoring.go:475-481` (status update, no version bump), `wifi_clients.go` client poll writes (`applyClientPoll`, no bump), `web/src/networkState.tsx:49-62`.
 - Problem: before S7 the provider re-read `/api/network-state` every 30 s. Now it re-reads only when `state_version` moves, on window focus, or after Refresh. The version moves on config, fact, observation and user-layer writes only. A device going offline, or a client roaming from one AP to another with no ARP or lease change, moves nothing. `Devices` and `Clients` in the snapshot stay old until something unrelated bumps the version. Design 3.1 lists Status and Clients as store domains.
 - Fix: bump `state_version` in the same transaction when `devices.status` changes and when a client poll changes `wifi_client_state` (connect, disconnect, roam; not signal). One helper `bumpStateVersion(ctx, tx)`; replace the five copies of the `UPDATE device_state_meta` text.

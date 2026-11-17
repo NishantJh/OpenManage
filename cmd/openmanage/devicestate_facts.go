@@ -172,7 +172,7 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 		return err
 	}
 	if dirty || len(changes) > 0 {
-		if _, err := tx.Exec(ctx, `UPDATE device_state_meta SET state_version = state_version + 1 WHERE id=1`); err != nil {
+		if err := bumpStateVersion(ctx, tx); err != nil {
 			return err
 		}
 	}
