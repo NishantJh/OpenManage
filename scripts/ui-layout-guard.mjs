@@ -93,7 +93,24 @@ function inspect() {
     if (floats) continue;
     const range = document.createRange();
     range.selectNodeContents(el);
-    const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
+    // Text an ellipsis, overflow clip or scroller hides is not drawn: keep only the visible part,
+    // clipped by the element itself and by every ancestor that clips (overflow not visible).
+    const clips = [];
+    for (let q = el; q && q !== document.body; q = q.parentElement) {
+      const c = getComputedStyle(q);
+      if (c.overflowX !== "visible" || c.overflowY !== "visible") clips.push(q.getBoundingClientRect());
+    }
+    const rects = [];
+    for (const r of range.getClientRects()) {
+      let l = r.left, rt = r.right, t = r.top, bt = r.bottom;
+      for (const c of clips) {
+        l = Math.max(l, c.left);
+        rt = Math.min(rt, c.right);
+        t = Math.max(t, c.top);
+        bt = Math.min(bt, c.bottom);
+      }
+      if (rt - l > 1 && bt - t > 1) rects.push({ left: l, right: rt, top: t, bottom: bt, width: rt - l, height: bt - t });
+    }
     if (!rects.length) continue;
     const r = el.getBoundingClientRect();
     // Skip text a scroller or overflow clip hides (it is not drawn there).
