@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, KeyRound, Copy, Check } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button } from "./ui";
+import { Button, Checkbox } from "./ui";
 
 // First-run setup (N1a): setup code from the server log, then the administrator, then the
 // recovery key shown once. Nothing here touches a device.
@@ -77,10 +77,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           >
             {copied ? "Copied" : "Copy key"}
           </Button>
-          <label className="auth-check">
-            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />I
-            saved the recovery key
-          </label>
+          <Checkbox checked={saved} onChange={setSaved} label="I saved the recovery key" />
           <Button type="button" variant="primary" disabled={!saved} onClick={onDone}>
             Continue to sign in
           </Button>

@@ -554,15 +554,15 @@ footer a {
   overflow-wrap: anywhere;
   user-select: all;
 }
-.auth-card .auth-check {
+.auth-card .ui-check {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 16px 0;
-  font-size: 13px;
 }
-.auth-card .auth-check input {
+.auth-card .ui-check input {
   width: auto;
+  height: auto;
   margin: 0;
 }
 .signed-in {
