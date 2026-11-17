@@ -188,6 +188,20 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
 - Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused for now; L0d adds a longer window for radio-only changes so DFS is not refused for good (goal review decision 4, 2026-11-17).
 
+### 5.7 Security rules for these slices (security review 2026-11-16, P1-P12)
+
+Each rule is part of the slice's "Done when". Full reasons: [security review](reviews/security-review-2026-11-16.md) section 4.
+
+- **L20** scheduled tasks, startup script, firewall include (P1): password re-check on every save (and two-step code when the user has it on), typed device name, text kept in history, attention card on every change.
+- **L11** SSH keys and device password (P2, P9): password re-check on add; every key that is not OpenManage's is listed on the device page; the device password is shown once and never stored, logged or cached.
+- **L9** raw writes (P3): changes that open SSH or the device web page to the internet side are on the hard-refusal or typed-name list.
+- **L22** logs (P4): Admin only by default, a setting opens them to Operator; scrubbed on the way in, best effort.
+- **L23** ping, traceroute, name lookup (P5): Operator allowed, rate-limited per user, target audited, arguments checked, never a shell string.
+- **API tokens** (P10): stored hashed, shown once, scoped, expiry required, read-only first; no token reaches an endpoint that reveals a secret.
+- **Install paths** (P11): first-run setup works only while no admin exists; the generated key is shown once with "save this" and backed-up guidance.
+- **UI prefs** (P12): allow-list of keys; unknown keys refused.
+- **Two-step login (TOTP)** is optional: off by default, turned on per user (decided 2026-11-17).
+
 ## 6. Data model
 
 ### 6.1 Reads come from the store
@@ -317,4 +331,4 @@ All nine defaults accepted. The answer is in brackets.
 6. **Safety phase first:** no new coverage until L0a-L0e are merged. [Yes.]
 7. **IPv6:** in Advanced only, no Simple card. [Yes.]
 8. **First service pages:** SQM, then DDNS, UPnP, WireGuard. [Yes.]
-9. **Status and Tools for the Operator role** (read-only and diagnostics), settings for Admin only. [Yes.]
+9. **Status and Tools for the Operator role** (read-only and diagnostics), settings for Admin only. [Yes. Changed 2026-11-17 for logs only: Admin by default, a setting opens them to Operator.]

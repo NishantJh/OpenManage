@@ -144,13 +144,13 @@ C3 (shared job runner) is largely done by the code cleanup (`device_gate.go`, `s
 4. N4, N5, N6 when the files are touched.
 5. P1-P12: written into the L and OB slices now (docs), enforced when each slice is built. P6 is the one that needs care.
 
-## 7. Decisions
+## 7. Decisions (his answers, 2026-11-17)
 
-Defaults in brackets.
+All six defaults accepted.
 
-1. Move the store secrets fix (N1, N2) up to right after R2? [Yes]
-2. Device logs (L22): Admin only by default, a setting opens them to Operator? This changes settings-full decision 9 for logs only. [Yes]
-3. TOTP for Admin before the first public release? [Yes]
-4. Password re-check before a reboot? [No: Operator action, device name shown, low harm. Re-check stays for the Wi-Fi package swap.]
-5. Automatic first contact (P6) only inside an open setup flow and only after the user confirms the device? [Yes]
-6. Copy rules P1-P12 into `settings-full.md` and `one-button-setup.md` in a follow-up docs PR? [Yes]
+1. **Store secrets fix (N1, N2)** moves up to right after R2.
+2. **Device logs (L22):** Admin only by default; a setting opens them to Operator. Changes settings-full decision 9 for logs only.
+3. **TOTP before the first public release, and optional:** off by default, each user turns it on for their own account; nobody is forced. An Admin without it sees a plain "Turn on two-step login" suggestion, never a block.
+4. **No password re-check before a reboot** (Operator action, device name shown, low harm). Re-check stays for the Wi-Fi package swap.
+5. **First contact (P6):** the automatic path is dropped (goal review decision 3: no host networking), so P7 no longer applies. The confirm rule stays for the prepare helper: enroll only inside an open setup flow, after the user confirms the device.
+6. **Rules P1-P12** are copied into [settings-full](../settings-full.md) section 5.7 and [one-button-setup](../one-button-setup.md) section 2.
