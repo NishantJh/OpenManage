@@ -936,6 +936,8 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
       devices = [d, ...devices];
       return [201, d];
     }
+    // /?empty in demo mode previews the first-run Home (UX13, OB0b).
+    if (typeof location !== "undefined" && location.search.includes("empty")) return [200, []];
     return [200, devices];
   }
   let m = p.match(/^\/api\/devices\/([^/]+)$/);
@@ -1272,6 +1274,48 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
     ];
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
+  if (p === "/api/first-contact/plan" && method === "POST") {
+    const lines = [
+      "uci set dhcp.lan.ignore='1'",
+      "uci set network.lan.gateway='192.168.1.1'",
+      "uci set network.lan.ipaddr='192.168.1.20'",
+      "uci commit network",
+    ];
+    return [
+      200,
+      {
+        role: "ap",
+        address: "192.168.1.20",
+        netmask: "255.255.255.0",
+        gateway: "192.168.1.1",
+        subnet: "192.168.1.0/24",
+        subnets: ["192.168.1.0/24"],
+        needs_command: true,
+        ssh_command: "ssh root@192.168.1.1 '" + lines.join("; ") + "'",
+        block: lines.join("\n"),
+        undo_command:
+          "ssh root@192.168.1.1 'uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
+        luci_paths: ["23.05", "24.10", "25.12"].map((version) => ({
+          version,
+          verified: false,
+          steps: [
+            "Open http://192.168.1.1 in a browser.",
+            "Click System, then Startup, then Local Startup.",
+          ],
+        })),
+        pc_warning: true,
+        notes: [],
+      },
+    ];
+  }
+  if (p === "/api/first-contact/check" && method === "POST")
+    return [
+      200,
+      {
+        ok: true,
+        steps: [{ key: "ssh", label: "The device answers at 192.168.1.20 (SSH)", ok: true }],
+      },
+    ];
   if (p === "/api/ipam/plan/auto") return [200, { rules: [], changes: [], daily_cap: 5 }];
   if (p === "/api/monitoring/settings") {
     if (method === "PUT") {

@@ -428,6 +428,8 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 
 Design: [one-button-setup](one-button-setup.md). One guided card at a time, recommended answer pre-filled, plain words.
 
+0. **Prepare a new device (OB0b, built):** link under the Home empty state ("Brand-new device out of the box? Prepare it first"). Three steps in a `FlowShell`: kind and address (filled from the address plan), run it (tabs "Command" and "In the device web page" with copy blocks, numbered sub-steps, a warning when this PC must leave a 192.168.1.x home network, and "Prepared it but changed your mind?" with the undo line), then Check (names the step that failed). Ends in the add-device form with the address filled in.
+
 1. **Set up this access point:** end of the add-AP wizard and a button on the device page. Up to five questions (country, name, Wi-Fi name, password, AP name), then a preview list the user can untick, then "Apply". Result: "All good" or findings.
 2. **Next AP:** same button; only the AP name is asked; a second card offers fast roaming for the earlier AP.
 3. **Set up this router:** internet type, optional ISP tag under More, Wi-Fi if it has radios, address range, admin password shown once.

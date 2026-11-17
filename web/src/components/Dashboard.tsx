@@ -15,6 +15,7 @@ import EnrollModal from "./EnrollModal";
 import AddApWizard from "./AddApWizard";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
 import AddDeviceModal from "./AddDeviceModal";
+import PrepareDevice from "./PrepareDevice";
 import ConfigModal from "./ConfigModal";
 import PasswordModal from "./PasswordModal";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
@@ -83,6 +84,7 @@ export default function Dashboard({
   const { healthDevice, healthResult, healthBusy, runHealthCheck } = health;
   const { enrollingDevice, openEnrollment } = enrollment;
   const { radiusShown, setRadiusShown, showAdd, setShowAdd } = addDevice;
+  const [showPrepare, setShowPrepare] = useState(false);
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
     <NetworkStateProvider>
@@ -217,6 +219,16 @@ export default function Dashboard({
                 </div>
               </div>
             )}
+            {showPrepare && (
+              <PrepareDevice
+                onClose={() => setShowPrepare(false)}
+                onReady={(address, role) => {
+                  setShowPrepare(false);
+                  addDevice.setForm({ ...addDevice.form, address, role });
+                  setShowAdd(true);
+                }}
+              />
+            )}
             {showAdd && (
               <AddDeviceModal
                 form={addDevice.form}
@@ -250,6 +262,7 @@ export default function Dashboard({
             return load();
           }}
           onAdd={() => openWizard(null)}
+          onPrepare={() => setShowPrepare(true)}
           onEnroll={(d) => {
             if (d.has_key) {
               openEnrollment(d);

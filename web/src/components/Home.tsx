@@ -72,6 +72,7 @@ export default function Home({
   loading,
   loadError,
   onAdd,
+  onPrepare,
   attention,
   onReviewChanges,
 }: {
@@ -84,6 +85,7 @@ export default function Home({
   loading: boolean;
   loadError?: string;
   onAdd: () => void;
+  onPrepare: () => void;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
 }) {
@@ -174,6 +176,11 @@ export default function Home({
           <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
             Add device
           </Button>
+          {role === "admin" && (
+            <Button variant="link" onClick={onPrepare}>
+              Brand-new device out of the box? Prepare it first
+            </Button>
+          )}
         </div>
       </div>
     );

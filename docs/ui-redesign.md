@@ -112,7 +112,7 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | Planned | Place |
 |---|---|
 | One-button setup OB1-OB3 | Guided flow shell (UX8). Entry: Home "Add a device", Devices "Set up a new device" card, device page button |
-| OB0b first contact (prepare helper, 6.1 path A) | One `FlowShell` step: two tabs "Command" and "In the device web page" (LuCI click path for the device's version), each a copy block; numbered sub-steps (copy, disconnect this PC when computed, cable, run, reconnect, Check); "Check" names the failed step; one-line undo block under "Prepared it but changed your mind?" |
+| OB0b first contact (prepare helper, 6.1 path A) **built** (`PrepareDevice.tsx`; reached from the Home empty state; the DHCP-off check waits for enrolment) | One `FlowShell` step: two tabs "Command" and "In the device web page" (LuCI click path for the device's version), each a copy block; numbered sub-steps (copy, disconnect this PC when computed, cable, run, reconnect, Check); "Check" names the failed step; one-line undo block under "Prepared it but changed your mind?" |
 | Shown-once secrets (N1a recovery key, OB1/OB3 device password, API token) | One kit part: value in mono, Copy, "I saved it" tick that unlocks Continue; never shown again |
 | OB4 smooth internet (SQM), OB5 tuner | Guided card on Home and on the router's Overview; details in Settings > Services |
 | OB6 link by Wi-Fi | Guided flow from Connections and the AP's Overview |

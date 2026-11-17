@@ -4534,3 +4534,45 @@ td:nth-child(4) {
     outline-offset: 3px;
   }
 }
+
+/* Prepare a new device (OB0b) */
+.copy-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.copy-block pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+}
+.prep-steps {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}
+.prep-check {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.prep-check li.ok b {
+  color: var(--ok-ink);
+}
+.prep-check li.bad b {
+  color: var(--bad-ink);
+}
