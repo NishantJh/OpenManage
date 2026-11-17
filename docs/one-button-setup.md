@@ -207,7 +207,7 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 - One shared 5 GHz channel for all mesh members, non-DFS; auto channel already skips radios with a mesh (wifi.md); the link button sets that channel for the group. This undoes the channel spread from section 5 for those APs: the preview says so, and changing the channel of an AP with clients needs the disconnect tick.
 - The link changes how OpenManage reaches the device, so it passes the management check (settings-full L4, which knows Wi-Fi uplinks). Turning on STP on the parent is a write on a live AP with its own tick.
 - Same-radio AP plus mesh halves airtime per hop. Prefer one hop; warn on two or more.
-- 2.4 GHz is never used for the link (proposed; open, question 5). **Client Wi-Fi stays on both radios** of a Wi-Fi-linked AP, so old 2.4 GHz-only devices keep working (his rule 2026-11-17); the link button never removes or turns off a client network, and its done-check reads back that every client network on both radios is still up.
+- **Link radio: 5 GHz first, 2.4 GHz as fallback** (decided 2026-11-17). The pre-check reads the signal to each parent on both radios. 5 GHz at -65 dBm or better: link on 5 GHz. 5 GHz too weak but 2.4 GHz at -70 dBm or better (far APs, thick walls): the card offers "Link on 2.4 GHz (slower)" with a plain warning that speed behind this AP will be low and shared with 2.4 GHz clients, plus "move it closer" and "add a cable" as the better fixes. Both too weak: refuse. One radio per link, never both at once (no gain, double airtime cost). 2.4 GHz link uses channel 1, 6 or 11 at 20 MHz, shared by the group. The 2.4 GHz threshold is a first value; lab sets it. **Client Wi-Fi stays on both radios** of a Wi-Fi-linked AP, so old 2.4 GHz-only devices keep working (his rule 2026-11-17); the link button never removes or turns off a client network, and its done-check reads back that every client network on both radios is still up.
 - Tagged VLANs do not run over Wi-Fi links ([vlans](vlans.md) V10); an AP-local guest zone is the later answer.
 - 802.11r works across mesh-linked APs when `ft_over_ds` is off (over-the-air) and keys are generated locally, which the roaming profile already does.
 - Loops: a mesh-linked AP that later gets a cable creates a loop. STP is enabled on the bridges at both ends as part of the link; the existing C1d check flags "has cable and mesh".
@@ -215,7 +215,7 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 
 ### 8.3 Flow (safe against stranding)
 
-1. **Pre-check (read-only, ingested):** the AP scans from its final place and reads the signal to each candidate parent. Needs at least -65 dBm, else "too far, move it or add a cable". Also: radios, `wpad` variant, free flash, open guards (existing mesh gate).
+1. **Pre-check (read-only, ingested):** the AP scans from its final place and reads the signal to each candidate parent. On 5 GHz it needs at least -65 dBm; below that the 2.4 GHz fallback is offered if its signal allows (8.2), else "too far, move it or add a cable". Also: radios, `wpad` variant, free flash, open guards (existing mesh gate).
 2. **Plan:** parent choice, channel, key, STP; preview with diff.
 3. **Apply with the cable still plugged in**, with the automatic rollback window raised from 60 s to 5 minutes for this step (an exception to settings-full decision 4, which keeps 60 s; the engine gets the window as a parameter in L0d, and only this flow may raise it); verify the mesh peer is established and stable and a probe frame crosses it (the cable alone would hide a broken link, so a cable-only pass is not enough).
 4. Card: "Unplug the cable now." The app waits and reads over the new path. Reachable and stable: confirm, keep. Not reachable: the on-device rollback restores the wired config; plug the cable back and nothing is lost.
@@ -250,7 +250,7 @@ Not built here: switch setup, RADIUS, VLAN-carrying links, guest zone on APs, ba
 2. Speed test from the app host with a 4-host fallback list, asked once? [Yes, decided 2026-11-16.]
 3. First contact for a clashing 192.168.1.1: v1 = prepare helper (6.1 A), first-boot image later? [Yes, decided 2026-11-17; link-local path dropped, see 6.]
 4. SQM tuner default mode Ask, Auto opt-in? [Yes, decided 2026-11-16. Confirmed 2026-11-17: Auto is off until the user turns it on; setup never turns it on.]
-5. Mesh only on the 5 GHz radio, one hop recommended? [His rule 2026-11-17: old devices must not break, so a Wi-Fi-linked AP keeps its client Wi-Fi on both radios (2.4 and 5 GHz). Open: whether the link itself also runs on 2.4 GHz; proposed no, see 8.]
+5. Mesh only on the 5 GHz radio, one hop recommended? [His rule 2026-11-17: old devices must not break, so a Wi-Fi-linked AP keeps its client Wi-Fi on both radios (2.4 and 5 GHz). The link uses 5 GHz when reachable and falls back to 2.4 GHz with a "slower" warning when it is not (far APs), see 8.]
 6. First contact: path B (IPv6 link-local, no login) as the v1 default? [No, decided 2026-11-17: no host networking, it breaks a Windows installer. Path A with a one-line SSH command and an exact LuCI click path.]
 7. Device password: shown once, never stored (replaces "stored sealed")? [Yes, follows settings-full decision 3.]
 8. 6 GHz radios left off in v1? [Yes.]
