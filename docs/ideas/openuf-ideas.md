@@ -2,7 +2,7 @@
 
 Part of the [plan](../../plan.md) · [all docs](../../plan.md#docs-map) · listed in [reviews](../reviews.md)
 
-Status: reviewed 2026-11-17 (Opus). Kept ideas now live in their topic docs (links below); this file only keeps the verdicts, the reasons and the open decisions. Source read 2026-11-17: public repo `yesrab/openUF` (README, REFERENCE, USAGE, PLUGINS).
+Status: reviewed 2026-11-17 (Opus); all 8 decisions answered the same day. Kept ideas now live in their topic docs (links below); this file only keeps the verdicts, the reasons and the open decisions. Source read 2026-11-17: public repo `yesrab/openUF` (README, REFERENCE, USAGE, PLUGINS).
 
 **What openUF is:** a Lua daemon that makes an OpenWrt AP speak Ubiquiti's inform protocol so a UniFi controller adopts it. Opposite direction from OpenManage (we manage OpenWrt directly), but its feature list, proven on four real boards, is a good check of what an AP manager should expose.
 
@@ -41,13 +41,13 @@ Checked against: OpenWrt 23.05, 24.10, 25.12 (opkg and apk; DSA and swconfig), s
 5. **AP-only mode.** Block on APs is the MAC deny list only (wired clients cannot be blocked without a router); schedules and the smart-home preset work in both modes.
 6. **Build order unchanged.** All of this joins the agreed order (goal review section 6): S14 is read-only and can go with phase 2 lab proof; R12 read-only after it; L-slice items ride their L slice; R10 and R11 after L14 and L20.
 
-## 3. Open decisions (defaults proposed)
+## 3. Decisions (all defaults accepted by Nishant, 2026-11-17)
 
-1. Who may press "Find this device": Operator and Admin. **Default yes.**
-2. Wi-Fi schedule lives on the device (cron), not driven by OpenManage. **Default yes.**
-3. Smart-home preset creates a new network by default; editing an existing network only if it is not the main one. **Default yes.**
-4. DFS: radar events read-only first; no nightly reset; editor stays refusing DFS until L0d/L0e. **Default yes.**
-5. Client block yes (router rule or AP deny list); speed limit stays in the idea pool. **Default yes.**
-6. Per-client time limits ("parental", firewall rule with weekdays and times): idea pool, not now. **Default yes.**
-7. No usteer install for band steering. **Default yes.**
-8. No board override table until a board's `board.json` is proven wrong. **Default yes.**
+1. Who may press "Find this device": Operator and Admin. [Yes.]
+2. Wi-Fi schedule lives on the device (cron), not driven by OpenManage. [Yes.]
+3. Smart-home preset creates a new network by default; editing an existing network only if it is not the main one. [Yes.]
+4. DFS: radar events read-only first; no nightly reset; editor stays refusing DFS until L0d/L0e. [Yes.]
+5. Client block yes (router rule or AP deny list); speed limit stays in the idea pool. [Yes.]
+6. Per-client time limits ("parental", firewall rule with weekdays and times): idea pool, not now. [Yes.]
+7. No usteer install for band steering. [Yes.]
+8. No board override table until a board's `board.json` is proven wrong. [Yes.]
