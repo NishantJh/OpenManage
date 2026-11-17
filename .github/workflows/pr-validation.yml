@@ -107,6 +107,18 @@ jobs:
           export GOBIN="$RUNNER_TEMP/gobin"
           go install golang.org/x/tools/cmd/deadcode@v0.52.0
           out="$("$GOBIN/deadcode" ./...)"
+          # .deadcode-allow lists built-but-unwired functions (name # task, why). Only those
+          # exact names are dropped; anything else still fails. Delete a line in the same PR
+          # that wires the function (owner decision 2026-11-17).
+          if [ -f .deadcode-allow ]; then
+            while IFS= read -r allow || [ -n "$allow" ]; do
+              case "$allow" in ''|'#'*) continue ;; esac
+              name="${allow%%#*}"
+              name="$(printf '%s' "$name" | tr -d '[:space:]')"
+              [ -n "$name" ] || continue
+              out="$(printf '%s' "$out" | grep -v "unreachable func: $name$")"
+            done < .deadcode-allow
+          fi
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
       - name: Verify dependency metadata
         if: steps.scope.outputs.docs_only != 'true'
