@@ -173,6 +173,7 @@ export type DeviceSettings = {
   fields?: SettingField[];
   interface_fields?: SettingField[];
   dhcp_fields?: SettingField[];
+  firewall_fields?: SettingField[];
 };
 export type NetworkUser = {
   id: string;

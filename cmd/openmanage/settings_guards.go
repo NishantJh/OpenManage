@@ -68,6 +68,24 @@ func dhcpPoolRangeGuard(cfg uciConfig, items []configBatchItem) string {
 			p.limit, p.hasLimit = value, true
 		}
 	}
+	// An address or mask change is checked against every active pool on that interface, even
+	// when the pool itself is not in the batch: the new address must not land inside it.
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "network" || (f.Option != "ipaddr" && f.Option != "netmask") {
+			continue
+		}
+		for path, typ := range cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "dhcp" || typ != "dhcp" || pools[parts[1]] != nil {
+				continue
+			}
+			if cfg[path+".interface"] != f.Section || cfg[path+".ignore"] == "1" {
+				continue
+			}
+			pools[parts[1]] = &pool{section: parts[1], iface: f.Section}
+		}
+	}
 	for _, p := range pools {
 		if p.iface == "" {
 			continue

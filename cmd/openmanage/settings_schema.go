@@ -316,15 +316,9 @@ var settingsPages = []settingsPage{
 		},
 	},
 	{
+		// Zone fields are built from the live zones by name (firewallFields).
 		Key: "firewall", Label: "Firewall", Group: "Network", Packages: []string{"firewall"},
-		Fields: []settingField{
-			enumField("firewall.@zone[0].input", "LAN zone input", "firewall", "@zone[0]", "input", riskManagement, "Default policy for traffic entering the LAN zone.", "ACCEPT", "REJECT", "DROP"),
-			enumField("firewall.@zone[0].output", "LAN zone output", "firewall", "@zone[0]", "output", riskManagement, "Default policy for traffic leaving the LAN zone.", "ACCEPT", "REJECT", "DROP"),
-			enumField("firewall.@zone[0].forward", "LAN zone forward", "firewall", "@zone[0]", "forward", riskDisruptive, "Default policy for traffic forwarded through the LAN zone.", "ACCEPT", "REJECT", "DROP"),
-			enumField("firewall.@zone[1].input", "WAN zone input", "firewall", "@zone[1]", "input", riskManagement, "Default policy for traffic entering the WAN zone.", "ACCEPT", "REJECT", "DROP"),
-			enumField("firewall.@zone[1].output", "WAN zone output", "firewall", "@zone[1]", "output", riskManagement, "Default policy for traffic leaving the WAN zone.", "ACCEPT", "REJECT", "DROP"),
-			enumField("firewall.@zone[1].forward", "WAN zone forward", "firewall", "@zone[1]", "forward", riskDisruptive, "Default policy for traffic forwarded through the WAN zone.", "ACCEPT", "REJECT", "DROP"),
-		},
+		Fields: []settingField{},
 	},
 	{
 		Key: "software", Label: "Software", Group: "Software", Packages: []string{},
@@ -402,7 +396,65 @@ func settingsField(key string) (settingField, bool) {
 	if f, ok := networkInterfaceFieldByKey(key); ok {
 		return f, true
 	}
+	if f, ok := firewallFieldByKey(key); ok {
+		return f, true
+	}
 	return dhcpFieldByKey(key)
+}
+
+// Firewall zones are found by their type and shown by their name, never by position: the
+// order of zones differs between devices and changes when a zone is added.
+var firewallKeyPattern = regexp.MustCompile(`^firewall\.(@zone\[[0-9]{1,3}\]|[A-Za-z0-9_-]{1,48})\.(input|output|forward)$`)
+
+func firewallFieldByKey(key string) (settingField, bool) {
+	m := firewallKeyPattern.FindStringSubmatch(key)
+	if m == nil {
+		return settingField{}, false
+	}
+	return firewallZoneField(m[1], m[2], ""), true
+}
+
+// firewallZoneField builds one policy field of a zone. The section must be a zone on the
+// device before the field is read or written.
+func firewallZoneField(section, option, zoneName string) settingField {
+	label, risk := "Zone "+option, riskManagement
+	if zoneName != "" {
+		label = zoneName + " zone " + option
+	}
+	help := map[string]string{
+		"input":   "Default policy for traffic entering this zone.",
+		"output":  "Default policy for traffic leaving this zone.",
+		"forward": "Default policy for traffic forwarded through this zone.",
+	}[option]
+	if option == "forward" {
+		risk = riskDisruptive
+	}
+	f := enumField("firewall."+section+"."+option, label, "firewall", section, option, risk, help, "ACCEPT", "REJECT", "DROP")
+	f.SectionType = "zone"
+	return f
+}
+
+// firewallFields lists the policy fields of every live zone, labelled with the zone's name.
+func firewallFields(cfg uciConfig) []settingField {
+	var zones []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "firewall" && typ == "zone" {
+			zones = append(zones, parts[1])
+		}
+	}
+	sort.Slice(zones, func(i, j int) bool { return naturalLess(zones[i], zones[j]) })
+	var out []settingField
+	for _, zone := range zones {
+		name := cfg["firewall."+zone+".name"]
+		if name == "" {
+			name = zone
+		}
+		for _, option := range []string{"input", "output", "forward"} {
+			out = append(out, firewallZoneField(zone, option, name))
+		}
+	}
+	return out
 }
 
 // Wi-Fi settings belong to named or anonymous sections that differ per device, so the

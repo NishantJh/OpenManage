@@ -25,9 +25,11 @@ type deviceRecord struct {
 
 func (r deviceRecord) id() string { return r.Category + "\x00" + r.Entity + "\x00" + r.Key }
 
-// secretExactOptions are secret options the name test misses: SIM PIN, SNMP community, and the
-// DDNS fields that carry a token or password (store review R8).
-var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "community": true, "param_opt": true, "param_enc": true}
+// secretExactOptions are secret options the name test misses: SIM PIN, SNMP community, the
+// DDNS fields that carry a token or password (store review R8), and the 802.11r key holder
+// lists, which carry the roaming keys.
+var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "community": true, "param_opt": true, "param_enc": true,
+	"r0kh": true, "r1kh": true}
 
 // plainOptions look secret to the name test but are not: readers need them (RADIUS server and
 // port, DHCP authoritative, rekey and keepalive timers).

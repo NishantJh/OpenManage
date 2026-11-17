@@ -45,6 +45,9 @@ type configBatchRequest struct {
 	// ConfirmName is the typed device name, required when a change touches the
 	// management address. It is checked again on apply.
 	ConfirmName string `json:"confirm_name,omitempty"`
+	// AcknowledgeRouterMove is the extra tick for moving the address of the router or the
+	// DHCP host: every device on the network loses its gateway until it reconnects.
+	AcknowledgeRouterMove bool `json:"acknowledge_router_move,omitempty"`
 }
 
 type configBatchItem struct {
@@ -124,6 +127,16 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 		}
 	}
 	return needsDisruptionAck, ""
+}
+
+// routerMoveMessage is the refusal for an address move on the router or DHCP host without its
+// own acknowledgement.
+const routerMoveMessage = "this device is the router or hands out addresses: every device on the network loses internet until it reconnects; confirm that you understand"
+
+// routerMoveNeedsAck says whether an address move needs the extra acknowledgement: the device
+// is the gateway or hands out the leases that point at it.
+func routerMoveNeedsAck(role string, dhcpHost, addressMove bool) bool {
+	return addressMove && (role == "router" || dhcpHost)
 }
 
 // anyAddressChange reports whether the batch needs the typed device name.
@@ -344,6 +357,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if routerMoveNeedsAck(role, dhcpHost, needsName) && !in.AcknowledgeRouterMove {
+		writeError(w, http.StatusBadRequest, routerMoveMessage)
+		return
+	}
 	if needsName && in.ConfirmName != target.Name {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
 		return
@@ -557,7 +574,9 @@ func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, cha
 	if status != 0 {
 		return batch, status, msg
 	}
-	outcome, detail := a.runConfigChangeBatch(ctx, batch, versions, userID)
+	runCtx, cancelRun := detachedApplyContext(ctx)
+	outcome, detail := a.runConfigChangeBatch(runCtx, batch, versions, userID)
+	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(saveCtx)
@@ -592,6 +611,13 @@ func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, cha
 		return batch, http.StatusInternalServerError, "the settings batch finished as " + outcome + " but could not be recorded"
 	}
 	return batch, 0, ""
+}
+
+// detachedApplyContext is the context a claimed batch runs on. It no longer ends when the
+// caller goes away (a closed browser tab), because stopping half way leaves the device to roll
+// back a change that was fine. It keeps the caller's values and its own time limit.
+func detachedApplyContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), configBatchApplyTimeout)
 }
 
 func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, map[string]string, int, string) {
