@@ -107,7 +107,7 @@ The user picks a preset and an optional name. VLAN id and subnet are suggested (
 
 | Preset | Internet | Reaches LAN | LAN reaches it | Extras |
 |---|---|---|---|---|
-| Guest | Yes | No | No | Client isolation on; router only gives DHCP and DNS. Network named `guest...` so pillar 5 QR, temporary keys and E4 work. |
+| Guest | Yes | No | No | Client isolation on; router only gives DHCP and DNS. Network named `guest...` so pillar 5 QR, temporary keys and E4 work. No VLAN wanted: shared guest network ([guest-wifi](guest-wifi.md) E5). |
 | IoT | Yes | Only established replies + pinholes to Home Assistant (MQTT 1883, ESPHome 6053, HA 8123 webhooks) | Yes | Optional mDNS reflector (opt-in, warns about casting and printers). |
 | Cameras | No (optional) | No | Yes (NVR, HA) | NTP and DNS from router only. |
 | Custom | User choice | User choice | User choice | Advanced. |

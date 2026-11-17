@@ -150,7 +150,7 @@ Built behaviour: the request carries the expected file hash from the preview, an
 - A per-device setting "Guest pass keys" is off by default. Turning it on shows exactly what changes: guest AP encryption to WPA2-PSK (`psk2`), PMF off, `wpa_psk_file` set, and a note that this reloads the guest radios and can drop guest clients once.
 - SSID and passphrase never change. Devices that lack a guest network (E1 detection), or have no psk file support, show the feature as unavailable with the reason.
 - The change goes through the Section 3 workflow (preview, backup, `uci apply` with rollback, read-back, confirm), with the opt-in tickbox. Turning it off reverses the three options and removes the file after a second preview.
-- Router only until VLANs exist is an E4 rule. E3 adds a key to an existing guest network and does not create one, so it also works on an AP that already has one.
+- Separate (zoned) guest networks are router only until VLANs exist (E4 rule); a shared guest network (E5) works anywhere. E3 adds a key to an existing guest network and does not create one, so it also works on an AP that already has one.
 
 ### 3. Create and expire (E3c)
 
@@ -194,5 +194,6 @@ Built behaviour (2026-11-09): `chat_destinations.accept_commands` is the per-des
 - E1: QR for an existing guest network (a UCI network named `guest...`), from the latest snapshot.
 - E2: encrypted destinations, rate-limited, passphrase warning.
 - E3: bot command `/guestqr <lifetime>` for allowlisted chat IDs. Adds a temporary key to the guest `wpa_psk_file` (WPA2-PSK), removes it at expiry (max 30 days). The existing passphrase never changes.
+- E5: **shared guest network** (decided 2026-11-17). A guest SSID on the home network: no VLAN, no zone, no new subnet, Wi-Fi client isolation on (guests cannot see each other). Offered in both modes (router and [AP-only](ap-only-mode.md)) for users who do not want VLANs. The card says plainly: "Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs." The SSID is tagged as guest by an OpenManage label (user fact), since its network is `lan`, so E1 QR, E3 keys and E4 find it. Section 3 workflow; SSIDs and passwords of other networks never change.
 - E4: bot command that creates a guest network. Standing per-device opt-in (off by default; covers the brief radio reload), create-only, cap of 2 per device, expiry after 4 h unused or 24 h at most, Section 3 workflow, roles per chat ID (QR only, or QR and create; admin and operator), 5 commands per hour per chat ID, audit, and a kill switch that stops commands and removes created networks.
 - Handoff: guest-qr-e1-handoff.md in the project files.

@@ -249,9 +249,9 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Clients | Wi-Fi clients, signal, roams, rooms | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, noise | `wifi_channel_state` (+ scan results, new) | auto channel scan, advisor |
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
-| Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
+| Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
-| User layer | Everything in section 8.1 | as listed in 8.1 | every page |
+| User layer | Everything in section 8.1; planned: `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
 ### 9.2 Rules
@@ -260,7 +260,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 2. **Each fact has one bucket and one owner table.** A second copy is a bug (e.g. `devices.model` vs `firmware_inventories`).
 3. **Every row has `source` and `read_at`**, so a page can say where and when.
 4. **Raw history stays bounded** (evidence 7 days, changes 90 days, time series as today); the current value never expires, it only goes "last seen".
-5. **Derived results** (advisor findings, scores, plans) are not buckets. They are recomputed from buckets, so they can never disagree with them.
+5. **Derived results** (advisor findings, scores, plans, AP-only `network_mode`) are not buckets. They are recomputed from buckets, so they can never disagree with them.
 
 ### 9.3 Slice
 
