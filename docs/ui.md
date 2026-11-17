@@ -230,6 +230,20 @@ Light values (dark: today's `theme.css` palette mapped to the same names).
 | Shadow | `--shadow-card 0 1px 2px rgba(16,24,40,.04), 0 6px 20px -8px rgba(16,24,40,.08)` · `--shadow-pop 0 20px 48px -12px rgba(16,24,40,.22)` |
 | Spacing | 4 8 12 16 20 24 32. Card padding 20, grid gap 20, page padding 32 (16 phone). |
 
+v3 foundation (UX0, [ui-redesign.md](ui-redesign.md) 3.2 and 3.5), in `theme.css` for both themes:
+
+| Group | Tokens |
+|---|---|
+| Changed | `--bg` light `#f2f4fb`, dark `#0a0f1e` · dark `--surface #121930`, `--surface-2 #172040`, `--surface-3 #1c274a`, `--line #232e52` · `--r-card 18px` · `--r-ctl 11px` |
+| Hero | `--hero-a` `--hero-b` `--hero-c` · `--r-hero 24px` (one hero per page at most) |
+| Glass | `--glass` with `backdrop-filter: var(--glass-blur)`; floating things only, never cards |
+| Depth | `--shadow-1` card · `--shadow-2` floating |
+| Device art | `--art-body` `--art-body2` `--art-line` |
+| Density | `--row-h 44px` · `--card-pad 20px`; `data-density="compact"` on a parent gives 32 and 14 |
+| Motion | `--dur-1 120ms` · `--dur-2 200ms` · `--dur-3 320ms` · `--dur-4 600ms` · `--ease-out` · `--ease-spring` |
+
+Motion helpers are classes in `components/ui/motion.css`: `m-enter` (fade in and rise), `m-stagger` (children one after another, six at most), `m-press`, `m-lift`, `m-shimmer`. Only `transform` and `opacity` animate. With the system "reduce motion" setting, or `data-motion="reduce"` on the root, only fades are left and loops stop (`motion.test.ts`). Do not write new keyframes on a page; add a helper.
+
 Pill text uses darker shades for AA contrast: ok `#067647`, warn `#b54708`, bad `#b42318`, info `#175cd3`. Check contrast in each PR.
 
 ### 4. Type
