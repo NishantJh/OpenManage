@@ -89,6 +89,27 @@ jobs:
           npm run lint
           npm test
           npm run build
+      - name: UI layout guard
+        if: steps.scope.outputs.docs_only != 'true'
+        # Demo build at 390/1000/1440, light/dark, Simple/Expert, normal/stress data: fails on
+        # overlapping or clipped text, sideways scroll, one-word wrap, console errors.
+        run: |
+          cd web
+          VITE_DEMO=1 npx vite build --outDir "$RUNNER_TEMP/demo-dist" --emptyOutDir
+          npx vite preview --outDir "$RUNNER_TEMP/demo-dist" --port 4173 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          cd ..
+          mkdir -p "$RUNNER_TEMP/pw"
+          (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install chromium >/dev/null)
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-layout-guard.mjs http://localhost:4173 "$RUNNER_TEMP/layout-guard"
+      - name: Upload layout guard screenshots
+        if: always() && steps.scope.outputs.docs_only != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: layout-guard
+          path: ${{ runner.temp }}/layout-guard
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Prepare embedded assets
         if: steps.scope.outputs.docs_only != 'true'
         run: mkdir -p cmd/openmanage/web/dist && cp -a web/dist/. cmd/openmanage/web/dist/
@@ -107,6 +128,18 @@ jobs:
           export GOBIN="$RUNNER_TEMP/gobin"
           go install golang.org/x/tools/cmd/deadcode@v0.52.0
           out="$("$GOBIN/deadcode" ./...)"
+          # .deadcode-allow lists built-but-unwired functions (name # task, why). Only those
+          # exact names are dropped; anything else still fails. Delete a line in the same PR
+          # that wires the function (owner decision 2026-11-17).
+          if [ -f .deadcode-allow ]; then
+            while IFS= read -r allow || [ -n "$allow" ]; do
+              case "$allow" in ''|'#'*) continue ;; esac
+              name="${allow%%#*}"
+              name="$(printf '%s' "$name" | tr -d '[:space:]')"
+              [ -n "$name" ] || continue
+              out="$(printf '%s' "$out" | grep -v "unreachable func: $name$" || true)"
+            done < .deadcode-allow
+          fi
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
       - name: Verify dependency metadata
         if: steps.scope.outputs.docs_only != 'true'
