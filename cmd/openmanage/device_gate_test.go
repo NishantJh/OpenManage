@@ -74,3 +74,94 @@ func TestDeviceGateSkipsOwnKind(t *testing.T) {
 		t.Fatal("skipping another kind must not hide the batch")
 	}
 }
+
+// Settings safety L0a: "busy" and "stale" are judged from the claim time with one age limit.
+func TestStuckApplyingRowsStopBlockingAfterFiveMinutes(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	dev := ids["AP1"]
+	busy := func() string {
+		t.Helper()
+		tx, err := a.db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		msg, err := deviceBusy(ctx, tx, dev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return msg
+	}
+	for _, c := range []struct{ table, insert string }{
+		{"config_changes", `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_at,applied_at)
+			VALUES($1,'s','a','b','applying',NOW()-INTERVAL '20 minutes',NOW()-make_interval(mins => $2))`},
+		{"wifi_secret_changes", `INSERT INTO wifi_secret_changes(device_id,section,ssid,options,generated,status,created_at,applied_at)
+			VALUES($1,'default_radio0','Home',ARRAY['key']::text[],false,'applying',NOW()-INTERVAL '20 minutes',NOW()-make_interval(mins => $2))`},
+	} {
+		for minutes, wantBusy := range map[int]bool{1: true, 6: false} {
+			if _, err := a.db.Exec(ctx, c.insert, dev, minutes); err != nil {
+				t.Fatal(err)
+			}
+			if got := busy() != ""; got != wantBusy {
+				t.Errorf("%s claimed %d min ago: busy=%v, want %v", c.table, minutes, got, wantBusy)
+			}
+			if _, err := a.db.Exec(ctx, `DELETE FROM `+c.table+` WHERE device_id=$1`, dev); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// An old row with no claim time falls back to its preview time.
+	if _, err := a.db.Exec(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_at) VALUES($1,'s','a','b','applying',NOW()-INTERVAL '6 minutes')`, dev); err != nil {
+		t.Fatal(err)
+	}
+	if busy() != "" {
+		t.Error("an old applying row with no claim time still blocks the device")
+	}
+	if _, err := a.db.Exec(ctx, `DELETE FROM config_changes WHERE device_id=$1`, dev); err != nil {
+		t.Fatal(err)
+	}
+
+	// A change claimed from a nine-minute-old preview is not swept by a second claim.
+	var first, second int64
+	for _, id := range []*int64{&first, &second} {
+		if err := a.db.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_at)
+			VALUES($1,'system.hostname','a','b','previewed',NOW()-INTERVAL '9 minutes') RETURNING id`, dev).Scan(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var userID string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('claimer','x','admin') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, status, msg := a.claimConfigChange(ctx, dev, first, userID); status != 0 {
+		t.Fatalf("first claim: %d %s", status, msg)
+	}
+	if _, status, _ := a.claimConfigChange(ctx, dev, second, userID); status != 409 {
+		t.Fatalf("second claim: status %d, want 409", status)
+	}
+	var st string
+	var claimed bool
+	if err := a.db.QueryRow(ctx, `SELECT status, applied_at IS NOT NULL FROM config_changes WHERE id=$1`, first).Scan(&st, &claimed); err != nil {
+		t.Fatal(err)
+	}
+	if st != "applying" || !claimed {
+		t.Errorf("first change: status=%s claim time set=%v, want applying with a claim time", st, claimed)
+	}
+
+	// A restart ends every applying row and wipes the sealed passphrases.
+	if _, err := a.db.Exec(ctx, `INSERT INTO wifi_secret_changes(device_id,section,ssid,options,generated,status,applied_at,new_ciphertext,old_ciphertext)
+		VALUES($1,'default_radio0','Home',ARRAY['key']::text[],false,'applying',NOW(),'\x01','\x02')`, ids["AP2"]); err != nil {
+		t.Fatal(err)
+	}
+	a.recoverInterruptedRuns(ctx)
+	var left, sealed int
+	_ = a.db.QueryRow(ctx, `SELECT (SELECT count(*) FROM config_changes WHERE status='applying') + (SELECT count(*) FROM wifi_secret_changes WHERE status='applying')`).Scan(&left)
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM wifi_secret_changes WHERE new_ciphertext IS NOT NULL OR old_ciphertext IS NOT NULL`).Scan(&sealed)
+	if left != 0 || sealed != 0 {
+		t.Errorf("after recovery: applying rows=%d, sealed passphrases=%d", left, sealed)
+	}
+	if busy() != "" {
+		t.Error("device still busy after recovery")
+	}
+}

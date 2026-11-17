@@ -611,8 +611,8 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}
 	if _, err = tx.Exec(ctx, `UPDATE config_changes SET status='failed',finished_at=NOW(),
-		detail='interrupted while applying; the device rolled back on its own timer'
-		WHERE device_id=$1 AND status='applying' AND created_at < NOW() - ($2 * INTERVAL '1 second')`, deviceID, int(staleApplyAfter.Seconds())); err != nil {
+		detail='interrupted while applying; check the device'
+		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`, deviceID, int(staleApplyAfter.Seconds())); err != nil {
 		return batch, nil, http.StatusInternalServerError, "could not start the settings batch"
 	}
 	if _, err = tx.Exec(ctx, `UPDATE config_changes SET status='expired',finished_at=NOW()
@@ -628,7 +628,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	}
 	var rawChanges, rawVersions []byte
 	var pgErr *pgconn.PgError
-	err = tx.QueryRow(ctx, `UPDATE config_changes SET status='applying',applied_by=$3
+	err = tx.QueryRow(ctx, `UPDATE config_changes SET status='applying',applied_at=NOW(),applied_by=$3
 		WHERE id=$1 AND device_id=$2 AND status='previewed' AND batch_changes IS NOT NULL
 		RETURNING `+configChangeColumns+`,batch_changes,base_versions,disruption_acknowledged`, changeID, deviceID, userID).
 		Scan(&batch.ID, &batch.DeviceID, &batch.Setting, &batch.OldValue, &batch.NewValue, &batch.Status, &batch.Detail,

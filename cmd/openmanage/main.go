@@ -603,6 +603,9 @@ func main() {
 	} else {
 		close(radiusDone)
 	}
+	// Before any handler or background job runs: a row a restart left "applying" must never
+	// block the first request (settings safety L0a). Bounded by its own 30 s timeout.
+	a.recoverInterruptedRuns(ctx)
 	a.rebuildStaleRecords(ctx)
 	a.loadObservationsAtStartup(ctx)
 	monitorDone := make(chan struct{})
@@ -615,7 +618,6 @@ func main() {
 	go a.recoverPackageRemovalsAtStartup(ctx)
 	go a.recoverWifiPackageUpgradesAtStartup(ctx)
 	go a.recoverPackageReinstallBatchesAtStartup(ctx)
-	go a.recoverInterruptedRuns(ctx)
 	go a.previewCleanupLoop(ctx)
 	go a.reconcileAddressMovesAtStartup(ctx)
 	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.

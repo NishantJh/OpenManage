@@ -277,7 +277,7 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
-		detail='interrupted while applying; the device rolled back on its own timer', new_ciphertext=NULL, old_ciphertext=NULL
+		detail='interrupted while applying; check the device', new_ciphertext=NULL, old_ciphertext=NULL
 		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
 		deviceID, int(staleApplyAfter.Seconds())); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
