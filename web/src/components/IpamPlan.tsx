@@ -12,6 +12,7 @@ import {
 } from "./ui";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
+import { can } from "../permissions";
 import type {
   ChatDestination,
   IpamAddress,
@@ -120,7 +121,7 @@ export default function IpamPlanPanel({
             ),
           },
           { key: "clients", label: "Tagged now", render: (r) => r.clients },
-          ...(isAdmin
+          ...(can("delete_plan_role")
             ? [
                 {
                   key: "actions",
@@ -159,7 +160,7 @@ export default function IpamPlanPanel({
             : []),
         ]}
       />
-      {isAdmin && routers.length > 0 && (
+      {can("put_plan_role") && routers.length > 0 && (
         <div className="ui-controls-row">
           {routers.length > 1 && (
             <Select

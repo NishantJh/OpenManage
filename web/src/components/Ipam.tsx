@@ -22,6 +22,7 @@ import UserFactLine from "./UserFactLine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
+import { can } from "../permissions";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
 import IpamReservationHistory from "./IpamReservationHistory";
@@ -49,13 +50,14 @@ const severityLabel: Record<string, string> = {
 // Address list (writes are administrators only, see IpamReservations) built from each DHCP host's latest snapshot plus the lease and
 // neighbour tables seen by the last client poll. Nothing here changes a device.
 type Tab = "overview" | "addresses" | "reservations" | "plan" | "auto";
-const tabs: { key: Tab; label: string; admin?: boolean }[] = [
+const tabs: { key: Tab; label: string; action?: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "addresses", label: "Addresses" },
   { key: "reservations", label: "Reservations" },
-  { key: "plan", label: "Address plan", admin: true },
-  { key: "auto", label: "Automatic", admin: true },
+  { key: "plan", label: "Address plan", action: "put_plan_role" },
+  { key: "auto", label: "Automatic", action: "put_auto_rule" },
 ];
+const tabShown = (t: (typeof tabs)[number]) => !t.action || can(t.action);
 const tabKeys = tabs.map((t) => t.key as string);
 
 export default function Ipam({ role }: { role: Role }) {
@@ -79,10 +81,16 @@ export default function Ipam({ role }: { role: Role }) {
     if (draft) formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   }, [draft?.op, draft?.fromIP, draft?.targetIP]);
   const isAdmin = role === "admin";
+  // Reservation writes have no action in permissions.go: their handlers gate on admin-only
+  // operation roles, so these controls keep the admin check and are listed in the PR.
+  const canNote = can("put_i_p_a_m_note");
+  const canTag = can("put_plan_tag");
+  const showRowActions = canNote || canTag || isAdmin;
   const [tab, setTab] = useState<Tab>(() => {
     const t = new URLSearchParams(window.location.search).get("tab") ?? "";
     const k = (tabKeys.includes(t) ? t : "overview") as Tab;
-    return tabs.find((x) => x.key === k)?.admin && !isAdmin ? "overview" : k;
+    const found = tabs.find((x) => x.key === k);
+    return found && tabShown(found) ? k : "overview";
   });
   const changeTab = (t: Tab) => {
     setTab(t);
@@ -327,7 +335,7 @@ export default function Ipam({ role }: { role: Role }) {
     const p = Number(cidr.split("/")[1]);
     return p >= 0 && p <= 30 ? Math.max(1, 2 ** (32 - p) - 2) : 0;
   };
-  const shown = tabs.filter((t) => isAdmin || !t.admin);
+  const shown = tabs.filter(tabShown);
   const attention =
     (view?.notes.length ?? 0) + (view?.conflicts.filter((c) => c.severity !== "note").length ?? 0);
   const [subnetFilter, setSubnetFilter] = useState("");
@@ -465,7 +473,7 @@ export default function Ipam({ role }: { role: Role }) {
             )}
           </div>
           <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={() => void load()} />
-          {isAdmin && routers.length > 0 && (
+          {can("get_d_h_c_p_check") && routers.length > 0 && (
             <DhcpCheck routers={routers} onDone={() => void load()} />
           )}
           {view && !loading && attention === 0 && (
@@ -500,7 +508,7 @@ export default function Ipam({ role }: { role: Role }) {
               />
             </div>
           )}
-          {isAdmin && (
+          {canNote && (
             <div className="ipam-gap-3">
               {noteEdit?.isNew ? (
                 noteEditor
@@ -601,7 +609,7 @@ export default function Ipam({ role }: { role: Role }) {
                   </span>
                 ),
               },
-              ...(isAdmin
+              ...(showRowActions
                 ? [
                     {
                       key: "actions",
@@ -612,15 +620,23 @@ export default function Ipam({ role }: { role: Role }) {
                           label=""
                           icon={<MoreHorizontal size={16} />}
                           items={[
-                            {
-                              label: a.label || a.note ? "Edit note" : "Add note",
-                              disabled: noteBusy,
-                              onSelect: () => {
-                                setNoteError("");
-                                setNoteEdit({ ip: a.ip, label: a.label ?? "", note: a.note ?? "" });
-                              },
-                            },
-                            ...(reservable(a)
+                            ...(canNote
+                              ? [
+                                  {
+                                    label: a.label || a.note ? "Edit note" : "Add note",
+                                    disabled: noteBusy,
+                                    onSelect: () => {
+                                      setNoteError("");
+                                      setNoteEdit({
+                                        ip: a.ip,
+                                        label: a.label ?? "",
+                                        note: a.note ?? "",
+                                      });
+                                    },
+                                  },
+                                ]
+                              : []),
+                            ...(isAdmin && reservable(a)
                               ? [
                                   {
                                     label: "Reserve this address",
@@ -636,7 +652,7 @@ export default function Ipam({ role }: { role: Role }) {
                                   },
                                 ]
                               : []),
-                            ...(a.reservation_device_id
+                            ...(isAdmin && a.reservation_device_id
                               ? [
                                   {
                                     label: "Edit reservation",
@@ -664,7 +680,7 @@ export default function Ipam({ role }: { role: Role }) {
                                   },
                                 ]
                               : []),
-                            ...(!roleOf(a.ip) && suggestionByIP[a.ip]
+                            ...(canTag && !roleOf(a.ip) && suggestionByIP[a.ip]
                               ? [
                                   {
                                     label: "Use " + suggestionByIP[a.ip],
@@ -674,6 +690,7 @@ export default function Ipam({ role }: { role: Role }) {
                               : []),
                           ]}
                           footer={
+                            canTag &&
                             (reservable(a) || roleOf(a.ip) !== "") &&
                             (roleNames(routerFor(a)).length > 0 || roleOf(a.ip) !== "") ? (
                               <Select
@@ -697,7 +714,7 @@ export default function Ipam({ role }: { role: Role }) {
               <>
                 {openRow === a.ip && (
                   <tr>
-                    <td colSpan={isAdmin ? 5 : 4} className="muted">
+                    <td colSpan={showRowActions ? 5 : 4} className="muted">
                       <div>
                         MAC:{" "}
                         {(a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : [])).map((h, i) => (
@@ -727,7 +744,7 @@ export default function Ipam({ role }: { role: Role }) {
                 )}
                 {noteEdit && !noteEdit.isNew && noteEdit.ip === a.ip && (
                   <tr>
-                    <td colSpan={isAdmin ? 5 : 4}>{noteEditor}</td>
+                    <td colSpan={showRowActions ? 5 : 4}>{noteEditor}</td>
                   </tr>
                 )}
               </>
@@ -841,7 +858,7 @@ export default function Ipam({ role }: { role: Role }) {
         </>
       )}
 
-      {tab === "plan" && isAdmin && (
+      {tab === "plan" && can("put_plan_role") && (
         <>
           <IpamPlanPanel
             plan={plan}
@@ -888,7 +905,7 @@ export default function Ipam({ role }: { role: Role }) {
         </>
       )}
 
-      {tab === "auto" && isAdmin && (
+      {tab === "auto" && can("put_auto_rule") && (
         <>
           <Callout tone="info">All automatic helpers are off until you turn them on.</Callout>
           <PlanAutoRules
@@ -897,7 +914,7 @@ export default function Ipam({ role }: { role: Role }) {
             onDraft={reserve}
             onChanged={() => void load()}
           />
-          <IpamAutoRules role={role} onChanged={() => void load()} />
+          <IpamAutoRules onChanged={() => void load()} />
         </>
       )}
     </div>
