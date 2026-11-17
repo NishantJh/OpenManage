@@ -81,7 +81,7 @@ Advice only. `GET /api/wifi/roaming-learned` (admin, operator) reads the hourly 
 - **Collecting data:** no suggestion until there are at least 3 days of signal history, 10 roams and 3 devices that roamed. The panel shows the progress.
 - **Suggestion:** once ready, if there are back-and-forth roams or client-hours stuck on a weak access point, it suggests the R1 roaming profile (802.11r/k/v) for each network (personal security, 2 or more access points) that has no applied profile. Evidence is shown. Applying goes through the Roaming profile panel: preview, one confirmation, backup, undo.
 - **Before/after:** for the newest applied, not undone, profile run per network: trouble per day (back-and-forth roams plus stuck client-hours) in the 7 days before versus since. A verdict (better, worse, similar, at 20 %) needs 3 days of history after the change. Signal history is not stored per network, so the figures cover all networks.
-- **Not included:** usteer thresholds and transmit power (no managed write path yet).
+- **Not included yet:** usteer thresholds and transmit power (no managed write path; planned, see section on steering below).
 
 Not yet checked against real APs (Saturday AX23 validation).
 
@@ -187,7 +187,8 @@ Status: planned, not built. From the [openUF review](ideas/openuf-ideas.md) (ide
 
 - **Preset.** "Make a network for smart-home devices": 2.4 GHz only, WPA2 (PMF optional), fast roaming off (same as "never add roaming", #582), 802.11v off, DTIM 3. Default: creates a **new** network with a generated password (L14 add network, L5 sealed password); the main network keeps its security. Editing an existing network with the preset is offered only when it is not the main one, with the diff and the reconnect tick. When VLANs exist, the VLAN IoT preset offers the same Wi-Fi values. Guided test for clients that cannot join (802.11r, WPA3-only or PMF required as suspects).
 - **Tuning advice.** The advisor reads stored values of the L14 tuning fields and raises one card when a value is risky for the clients the store has seen (for example minimum rate too high for 2.4 GHz-only clients). Simple shows the card only; Expert shows the fields.
-- **Not added:** usteer band steering (802.11k/v and nrsyncd already steer; two systems fight).
+- **Planned (decision 7, after L14):** usteer steering settings. usteer is the decision engine, 802.11k/v and nrsyncd feed it (they do not conflict). Default observe only plus soft 802.11v requests; band steering and "ask to move" are opt-in per network; hard kick (disassociate or deny) is a separate opt-in with a warning. Never on by default (hard rule: no client dropped without opt-in).
+- **Tuning (decision 7b, same slice):** the learned-roaming module (R8, `roaming_learned.go`) also suggests usteer values (signal thresholds, band-steer delays) from the same signal and roam history. Default: a guided card with the recommended values pre-filled, applied with one click through the normal preview, backup and undo. Opt-in "Auto-tune" per network, off by default: makes only small steps (one step per day, inside fixed bounds), each change written to the tuning history and undoable with one click; it stops and raises an attention card if roaming trouble gets worse after a step. Auto-tune never turns on hard kick; that stays its own opt-in.
 - **Done when.** Radio: preset network created, a 2.4 GHz-only test device joins, main network unchanged; advisor card fixtures.
 - **Needs first.** L14, L5.
 
@@ -274,10 +275,10 @@ Start with room-of-connected-AP; more precise location (fingerprinting) is a rea
 ### Multi-AP placement (plan.md Section 12, R2 and R3; implemented, awaiting review)
 Replaces "room of the connected AP" with "room of the AP that hears the client best" where the data exists. Read-only; no device is changed.
 
-**Why usteer.** hostapd `get_clients` lists only clients associated to that AP, so it gives one signal per client. usteer (`openwrt/usteer`) keeps a table of every client any AP hears (probe requests and associations) and shares it between its nodes over UDP 16720 (broadcast/multicast), so each AP can report what the others hear. It is not in the default image and OpenManage never installs it automatically.
+**Why usteer.** hostapd `get_clients` lists only clients associated to that AP, so it gives one signal per client. usteer (`openwrt/usteer`) keeps a table of every client any AP hears (probe requests and associations) and shares it between its nodes over UDP 16720 (broadcast/multicast), so each AP can report what the others hear. It is not in the default image. OpenManage installs it only after the opt-in switch (decision 7c), never otherwise.
 
 **Requirements.**
-- Install it on every access point, by hand: `apk add usteer` on OpenWrt 25.12, `opkg install usteer` on 24.10; then `service usteer enable && service usteer start`. Installing through OpenManage's package operations is a possible follow-up.
+- usteer must run on every device with Wi-Fi radios. Today it is installed by hand (`apk add usteer` on 25.12, `opkg install usteer` on 24.10, then `service usteer enable && service usteer start`). Planned (decision 7c): one opt-in switch, "Let OpenManage manage steering", and OpenManage then installs and sets up usteer itself on every device with Wi-Fi radios, through the package operations (apk or opkg by release), pushes a base config (network, thresholds off or soft), enables and starts the service, and verifies it with `ubus call usteer get_clients`. Access points added later get it automatically while the switch is on. Per-device result is stored; partial or failed devices show one attention card ("usteer not set up on AP2: reason, retry") and the rest keep working. Turning the switch off stops steering and offers (never forces) removal. Install and config go through preview, backup and undo like other changes.
 - All APs must be on the same layer-2 network, so the UDP 16720 broadcast reaches them.
 - Each AP must be polled by OpenManage (SSH key stored). Each AP reports only its own radios' measurements; a client's reading from AP B comes from B's own poll.
 - Without usteer on an AP, its clients are placed as before (room of the connected AP, confidence `associated-only`). The Devices panel says which APs return usteer data.

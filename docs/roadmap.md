@@ -47,7 +47,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
 - R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
-- Rules: usteer and wpad installs are explicit per-device operations; no usteer band steering on top of 802.11k/v and nrsyncd; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days.
+- Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
 - E5: shared guest network (no VLAN, guests on the home network, said plainly); both modes. Decided 2026-11-17.
