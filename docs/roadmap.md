@@ -49,7 +49,8 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: usteer and wpad installs are explicit per-device operations; no AP-side signal kicks; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
-- E4: bot command creates a guest network. Needs Section 9 secret writes and a guest zone (router only until VLANs). Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
+- E5: shared guest network (no VLAN, guests on the home network, said plainly); both modes. Decided 2026-11-17.
+- E4: bot command creates a guest network. Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
 - E3c create stays API/bot only; list and remove UI is hidden while the flag is off.
 - Guest passphrase lost on flash (firmware review item 10) blocks E3c/E3d use after a flash: [docs/reviews.md](reviews.md).
 - Rules: bot tokens and chat IDs are secrets; chat connections outbound only.

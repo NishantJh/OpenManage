@@ -44,7 +44,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Firmware** ([firmware](docs/firmware.md)): self-hosted ASU mode. Fleet flashing stays off on purpose; hardware recovery is not part of OpenManage.
 - **Addresses** ([addresses](docs/addresses.md)): improvements to the built features, then new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
 - **Wi-Fi** ([wifi](docs/wifi.md)): automatic roaming fix button, Zigbee presence hints.
-- **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): bot-created guest networks (needs a guest zone, so router-only until VLANs).
+- **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): shared guest network with no VLAN (E5, both modes, said plainly that guests share the home network); bot-created guest networks.
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): live connection view.
 - **Central settings** ([settings](docs/settings.md), [reviews](docs/reviews.md)): rework of the settings editor, safety fixes from its review, raw UCI writes, Software page.
 - **Full device settings** ([settings-full](docs/settings-full.md)): make LuCI redundant, so no one logs into a device: every setting, status page and tool, safe first. Slices L0-L24; none built.
