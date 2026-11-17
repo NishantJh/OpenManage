@@ -1,4 +1,4 @@
-import { LifeBuoy } from "lucide-react";
+import { LifeBuoy, Sun } from "lucide-react";
 import type { AttentionItem, Device } from "../types";
 import { Button } from "./ui";
 import { NetworkPicture } from "./NetworkPicture";
@@ -35,6 +35,7 @@ export default function HomeHero({
   clientsBy,
   items,
   loading,
+  greeting,
   onFix,
   onChecks,
   onTroubleshoot,
@@ -44,6 +45,7 @@ export default function HomeHero({
   clientsBy: Record<string, number>;
   items: AttentionItem[];
   loading: boolean;
+  greeting?: string;
   onFix: (first: AttentionItem) => void;
   onChecks: () => void;
   onTroubleshoot?: () => void;
@@ -56,10 +58,19 @@ export default function HomeHero({
       aria-label="Network summary"
     >
       <div className="home-hero-text">
-        <h2>{loading ? "Checking your network." : v.text}</h2>
+        {greeting && (
+          <div className="home-hero-eye">
+            <Sun size={16} /> {greeting}
+          </div>
+        )}
+        <h2>
+          {loading
+            ? "Checking your network."
+            : v.text.split(/(?<=\.) /).map((part) => <span key={part}>{part}</span>)}
+        </h2>
         <p>
           {online} of {devices.length} devices online
-          {clientsNow !== null && " · " + clientsNow + " Wi-Fi clients"}
+          {clientsNow !== null && ", " + clientsNow + " phones and laptops connected"}
         </p>
         <div className="home-hero-actions">
           {items.length > 0 ? (

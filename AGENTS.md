@@ -1,6 +1,6 @@
 # Instructions for coding agents and contributors
 
-Read [plan.md](plan.md) before planning work and the quality standard below before any change. Any change under `web/` must follow [docs/ui.md](docs/ui.md) (14 principles, development rules, element checklist); list any exception with a reason in the PR body. Topic designs live in `docs/` (map in [README.md](README.md)). This file is the repository guide; where they overlap, this file wins.
+Read [plan.md](plan.md) before planning work and the quality standard below before any change. Any change under `web/` must follow [docs/ui.md](docs/ui.md) (14 principles, development rules, element checklist); list any exception with a reason in the PR body. Every UI PR also attaches side-by-side images (mockup left, build right) at 1440 and 390, light and dark, including the stress demo, lists every "Differs from mockup" item in the PR body, and may auto-merge only when that list is empty and the layout guard is green ([UI v3 audit](docs/reviews/ui-v3-audit-2026-11-17.md) section 3). Topic designs live in `docs/` (map in [README.md](README.md)). This file is the repository guide; where they overlap, this file wins.
 
 ## Workflow
 
@@ -48,6 +48,7 @@ Plan Section 11 reservations are typed Section 3 writes to `dhcp` host sections 
 - The repo is private (PRs from the owner only), so PR jobs follow `CI_RUNNER`. If it turns public, move PR jobs back to GitHub-hosted. Every `workflow_dispatch` job targeting the runner gates `github.ref == 'refs/heads/main'`. Never use `pull_request_target` to execute PR code.
 - Never run PR workflow definitions or PR code on the persistent runner; every `workflow_dispatch` job targeting it gates `github.ref == 'refs/heads/main'`; never `pull_request_target` to execute PR code.
 - Runner accounts stay unprivileged: no blanket passwordless sudo. The QEMU VM test may use only root-owned `scripts/openwrt-vm-net-helper.sh` at `/usr/local/sbin/openmanage-vm-net` with exact-command sudoers entries for `setup` and `cleanup` (docs/development.md). Never make `/dev/kvm` world-writable.
+- `frontend-dependency-audit` fails on any high advisory except IDs in `scripts/npm-audit-gate.mjs` (each with reason and removal condition; picomatch GHSA-fc5q-39xc-vjpf until patched).
 - Minimal workflow permissions; pin third-party actions to full SHAs when practical.
 - A failed or cancelled check means find the cause in the run logs/annotations and fix it. Never just re-run. A "cancelled" check is usually fail-fast from a sibling job that really failed: open that job. Re-run only for a proven infra flake (runner offline, network), and say so in the PR. Install CI tools with a per-job `GOBIN="$RUNNER_TEMP/gobin"`, never the shared `~/go/bin`.
 - Check post-merge CI for important changes. Workflow details: this file and docs/development.md.
