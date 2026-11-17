@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -27,6 +28,12 @@ type busyCheck struct {
 	msg  string
 }
 
+// applyingNotStaleSQL is "busy" for config_changes and wifi_secret_changes: applying, and
+// claimed less than staleApplyAfter ago. The claim sweeps mark older rows failed with the same
+// age test, so a row is never both stale and busy, and a row stuck applying (a crash between
+// claim and finish) stops blocking the device after five minutes without a restart.
+var applyingNotStaleSQL = fmt.Sprintf("status='applying' AND COALESCE(applied_at,created_at) >= NOW() - INTERVAL '%d seconds'", int(staleApplyAfter.Seconds()))
+
 // deviceBusyChecks is the one list of jobs that must not overlap on a device. Every claim
 // of a device for a long job calls deviceBusy after taking lockDeviceSQL, so two claims
 // cannot both see the device as idle. Add a new job table here and nowhere else.
@@ -38,8 +45,8 @@ var deviceBusyChecks = []busyCheck{
 		OR EXISTS(SELECT 1 FROM package_removals WHERE device_id=$1 AND status='running')
 		OR EXISTS(SELECT 1 FROM wifi_package_upgrades WHERE device_id=$1 AND status='running')`, packageInstallBusyMessage},
 	{busyPackageBatch, `SELECT EXISTS(SELECT 1 FROM package_reinstall_batches WHERE device_id=$1 AND status='running')`, packageInstallBusyMessage},
-	{busyWifiChange, `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND status='applying')`, wifiChangeBusyMessage},
-	{busyConfigChange, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND status='applying')`, "another configuration change is running on this device"},
+	{busyWifiChange, `SELECT EXISTS(SELECT 1 FROM wifi_secret_changes WHERE device_id=$1 AND ` + applyingNotStaleSQL + `)`, wifiChangeBusyMessage},
+	{busyConfigChange, `SELECT EXISTS(SELECT 1 FROM config_changes WHERE device_id=$1 AND ` + applyingNotStaleSQL + `)`, "another configuration change is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))`, "a router VLAN apply is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "an access-point VLAN apply is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "a Wi-Fi mapping change is running on this device"},

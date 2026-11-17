@@ -266,7 +266,7 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 
 | Slice | Scope | Files | Done when |
 |---|---|---|---|
-| L0a | PR A: stuck `applying` rows; recovery before the listener starts; `applied_at`; one age-bounded busy check per table | `shared_wifi.go`, `wifi_secret.go`, `config_change_batch.go`, `config_changes.go`, `dhcp_reservation_changes.go`, new migration | DB tests in the safety plan pass; no row is `applying` after a restart. No device needed. |
+| L0a **done** | PR A: stuck `applying` rows; recovery before the listener starts; `applied_at`; one age-bounded busy check per table | `shared_wifi.go`, `wifi_secret.go`, `config_change_batch.go`, `config_changes.go`, `dhcp_reservation_changes.go`, new migration | DB tests in the safety plan pass; no row is `applying` after a restart. No device needed. |
 | L0b | PR C: lease-time, country, channel/width-vs-band validators; Wi-Fi `network` and interface `device` become choices; drop `dhcp.lan.interface` | `settings_schema.go`, `settings_guards.go` | Unit tests in the safety plan. No device needed. |
 | L0c | P2-8 firewall fields by zone name; P2-9 redaction; P2-7 router move guard; P3-2 apply detached from the request | `settings_schema.go`, `uci.go`, `settings_guards.go`, `config_change_batch.go` | Fixture with zones in another order shows right names; redaction tests; closing the tab mid-apply still ends `applied`. |
 | L0d | PR B: hold-off and double verify inside `runStagedApply` (all callers get it) | `staged_apply.go`, `config_changes.go` (constants), lab script | Lab first: timings recorded. Lab: wrong netmask on the management interface ends `rolled_back`; hostname batch `applied` under 30 s. |

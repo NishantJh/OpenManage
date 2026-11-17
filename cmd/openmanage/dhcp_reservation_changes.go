@@ -506,8 +506,8 @@ func (a *app) claimDHCPReservation(ctx context.Context, key []byte, changeID int
 	}
 	if err == nil {
 		_, err = tx.Exec(ctx, `UPDATE config_changes SET status='failed', finished_at=NOW(),
-			detail='interrupted while applying; the device rolled back on its own timer'
-			WHERE device_id=$1 AND status='applying' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
+			detail='interrupted while applying; check the device'
+			WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
 			deviceID, int(staleApplyAfter.Seconds()))
 	}
 	if err == nil {
@@ -530,7 +530,7 @@ func (a *app) claimDHCPReservation(ctx context.Context, key []byte, changeID int
 		return fail(http.StatusUnprocessableEntity, "reservations can only be changed on the router marked as the DHCP host")
 	}
 	if err == nil {
-		st, sec, err = scanReservationRecord(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_by=NULLIF($3,'')::uuid
+		st, sec, err = scanReservationRecord(tx.QueryRow(ctx, `UPDATE config_changes SET status='applying', applied_at=NOW(), applied_by=NULLIF($3,'')::uuid
 			WHERE id=$1 AND device_id=$2 AND status='previewed' AND reservation_change IS NOT NULL RETURNING `+reservationColumns,
 			changeID, deviceID, userID), key, &rec)
 	}

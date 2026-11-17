@@ -56,9 +56,9 @@ func (a *app) recoverInterruptedRuns(ctx context.Context) {
 			WHERE status IN ('previewing','applying','undoing')`},
 		// Per-device changes.
 		{"configuration changes", `UPDATE config_changes SET status='failed', finished_at=NOW(),
-			detail='interrupted while applying; the device rolled back on its own timer' WHERE status='applying'`},
+			detail='interrupted by a server restart; check the device' WHERE status='applying'`},
 		{"passphrase changes", `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
-			detail='interrupted while applying; the device rolled back on its own timer',
+			detail='interrupted by a server restart; check the device',
 			new_ciphertext=NULL, old_ciphertext=NULL WHERE status='applying'`},
 		{"backup restores", `UPDATE device_restores SET status='interrupted', finished_at=NOW(),
 			detail='the server stopped before this restore finished' WHERE status='running'`},
