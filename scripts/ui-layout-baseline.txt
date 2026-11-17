@@ -7,6 +7,7 @@ devices simple stress dark 390: narrow wrap: b"Basement workshop access poi" 64p
 devices simple stress dark 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
 devices simple stress light 390: narrow wrap: b"Basement workshop access poi" 64px, 4 lines
 devices simple stress light 390: narrow wrap: b"Top floor guest bedroom poin" 64px, 4 lines
+home expert normal dark 1000: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 17 lines
 home expert normal dark 1440: narrow wrap: span"Firmware update available fo" 59px, 5 lines
 home expert normal dark 1440: overlap: button.ui-btn"Hide for # days" x p"demo signed in"
@@ -14,6 +15,7 @@ home expert normal dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x but
 home expert normal dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x p"demo signed in"
 home expert normal dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x span.ui-feed-avatar"DE"
 home expert normal dark 1440: overlap: span"Devices cling to Upstairs AP" x p.ui-home-note"Last check: Main router was "
+home expert normal dark 1440: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 1440: overlap: span.ui-pill"Warning" x small"# h ago"
 home expert normal dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home expert normal dark 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -24,6 +26,8 @@ home expert normal dark 390: overlap: small"It runs #.#.#; #.#.# is avai" x butt
 home expert normal dark 390: overlap: small"It runs #.#.#; #.#.# is avai" x th"Device"
 home expert normal dark 390: overlap: span"Devices cling to Upstairs AP" x b"Garage AP"
 home expert normal dark 390: overlap: span"Devices cling to Upstairs AP" x small"Netgear WAX#"
+home expert normal dark 390: overlap: span"Your network is up." x span"# things need you."
+home expert normal light 1000: overlap: span"Your network is up." x span"# things need you."
 home expert normal light 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 17 lines
 home expert normal light 1440: narrow wrap: span"Firmware update available fo" 59px, 5 lines
 home expert normal light 1440: overlap: button.ui-btn"Hide for # days" x p"demo signed in"
@@ -31,6 +35,7 @@ home expert normal light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x bu
 home expert normal light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x p"demo signed in"
 home expert normal light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x span.ui-feed-avatar"DE"
 home expert normal light 1440: overlap: span"Devices cling to Upstairs AP" x p.ui-home-note"Last check: Main router was "
+home expert normal light 1440: overlap: span"Your network is up." x span"# things need you."
 home expert normal light 1440: overlap: span.ui-pill"Warning" x small"# h ago"
 home expert normal light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home expert normal light 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -41,15 +46,13 @@ home expert normal light 390: overlap: small"It runs #.#.#; #.#.# is avai" x but
 home expert normal light 390: overlap: small"It runs #.#.#; #.#.# is avai" x th"Device"
 home expert normal light 390: overlap: span"Devices cling to Upstairs AP" x b"Garage AP"
 home expert normal light 390: overlap: span"Devices cling to Upstairs AP" x small"Netgear WAX#"
+home expert normal light 390: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 1000: overlap: small"It runs #.#.#; #.#.# is avai" x p"Click a device to manage it"
 home expert stress dark 1000: overlap: span"Firmware update available fo" x h2"Your devices"
 home expert stress dark 1000: overlap: span"Firmware update available fo" x th"Status"
+home expert stress dark 1000: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 1000: overlap: span.ui-pill"Note" x h2"Your devices"
 home expert stress dark 1000: overlap: span.ui-pill"Note" x th"Device"
-home expert stress dark 1000: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress dark 1000: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress dark 1000: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress dark 1000: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home expert stress dark 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 11 lines
 home expert stress dark 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 17 lines
 home expert stress dark 1440: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -59,11 +62,8 @@ home expert stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x but
 home expert stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x p"demo signed in"
 home expert stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x span.ui-feed-avatar"DE"
 home expert stress dark 1440: overlap: span"Devices cling to Upstairs AP" x p.ui-home-note"Last check: Main router was "
+home expert stress dark 1440: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 1440: overlap: span.ui-pill"Warning" x small"# h ago"
-home expert stress dark 1440: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress dark 1440: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress dark 1440: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress dark 1440: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home expert stress dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 11 lines
 home expert stress dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home expert stress dark 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -87,20 +87,14 @@ home expert stress dark 390: overlap: span"Firmware update available fo" x a.ui-
 home expert stress dark 390: overlap: span"Firmware update available fo" x h2"Recent activity"
 home expert stress dark 390: overlap: span"Firmware update available fo" x small"Free for personal use"
 home expert stress dark 390: overlap: span"Firmware update available fo" x span.ui-feed-avatar"DE"
+home expert stress dark 390: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 390: overlap: span.ui-pill"Note" x p.ui-home-note"Last check: Main router was "
-home expert stress dark 390: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress dark 390: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress dark 390: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress dark 390: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home expert stress light 1000: overlap: small"It runs #.#.#; #.#.# is avai" x p"Click a device to manage it"
 home expert stress light 1000: overlap: span"Firmware update available fo" x h2"Your devices"
 home expert stress light 1000: overlap: span"Firmware update available fo" x th"Status"
+home expert stress light 1000: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 1000: overlap: span.ui-pill"Note" x h2"Your devices"
 home expert stress light 1000: overlap: span.ui-pill"Note" x th"Device"
-home expert stress light 1000: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress light 1000: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress light 1000: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress light 1000: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home expert stress light 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 11 lines
 home expert stress light 1440: narrow wrap: small"It runs #.#.#; #.#.# is avai" 19px, 17 lines
 home expert stress light 1440: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -110,11 +104,8 @@ home expert stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x bu
 home expert stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x p"demo signed in"
 home expert stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x span.ui-feed-avatar"DE"
 home expert stress light 1440: overlap: span"Devices cling to Upstairs AP" x p.ui-home-note"Last check: Main router was "
+home expert stress light 1440: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 1440: overlap: span.ui-pill"Warning" x small"# h ago"
-home expert stress light 1440: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress light 1440: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress light 1440: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress light 1440: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home expert stress light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 11 lines
 home expert stress light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home expert stress light 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -138,11 +129,10 @@ home expert stress light 390: overlap: span"Firmware update available fo" x a.ui
 home expert stress light 390: overlap: span"Firmware update available fo" x h2"Recent activity"
 home expert stress light 390: overlap: span"Firmware update available fo" x small"Free for personal use"
 home expert stress light 390: overlap: span"Firmware update available fo" x span.ui-feed-avatar"DE"
+home expert stress light 390: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 390: overlap: span.ui-pill"Note" x p.ui-home-note"Last check: Main router was "
-home expert stress light 390: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home expert stress light 390: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home expert stress light 390: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home expert stress light 390: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
+home simple normal dark 1000: overlap: span"Your network is up." x span"# things need you."
+home simple normal dark 1440: overlap: span"Your network is up." x span"# things need you."
 home simple normal dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home simple normal dark 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
 home simple normal dark 390: overlap: button.ui-btn"Hide for # days" x a.ui-card-link"All devices"
@@ -152,6 +142,9 @@ home simple normal dark 390: overlap: small"It runs #.#.#; #.#.# is avai" x butt
 home simple normal dark 390: overlap: small"It runs #.#.#; #.#.# is avai" x th"Device"
 home simple normal dark 390: overlap: span"Devices cling to Upstairs AP" x b"Garage AP"
 home simple normal dark 390: overlap: span"Devices cling to Upstairs AP" x small"Netgear WAX#"
+home simple normal dark 390: overlap: span"Your network is up." x span"# things need you."
+home simple normal light 1000: overlap: span"Your network is up." x span"# things need you."
+home simple normal light 1440: overlap: span"Your network is up." x span"# things need you."
 home simple normal light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home simple normal light 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
 home simple normal light 390: overlap: button.ui-btn"Hide for # days" x a.ui-card-link"All devices"
@@ -161,15 +154,13 @@ home simple normal light 390: overlap: small"It runs #.#.#; #.#.# is avai" x but
 home simple normal light 390: overlap: small"It runs #.#.#; #.#.# is avai" x th"Device"
 home simple normal light 390: overlap: span"Devices cling to Upstairs AP" x b"Garage AP"
 home simple normal light 390: overlap: span"Devices cling to Upstairs AP" x small"Netgear WAX#"
+home simple normal light 390: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 1000: overlap: small"It runs #.#.#; #.#.# is avai" x p"Click a device to manage it"
 home simple stress dark 1000: overlap: span"Firmware update available fo" x h2"Your devices"
 home simple stress dark 1000: overlap: span"Firmware update available fo" x th"Status"
+home simple stress dark 1000: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 1000: overlap: span.ui-pill"Note" x h2"Your devices"
 home simple stress dark 1000: overlap: span.ui-pill"Note" x th"Device"
-home simple stress dark 1000: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress dark 1000: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress dark 1000: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress dark 1000: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home simple stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x b"Basement workshop access poi"
 home simple stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x b"Living room AP"
 home simple stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x small"TP-Link Archer AX#"
@@ -179,11 +170,8 @@ home simple stress dark 1440: overlap: small"It runs #.#.#; #.#.# is avai" x th"
 home simple stress dark 1440: overlap: span"Firmware update available fo" x p"Click a device to manage it"
 home simple stress dark 1440: overlap: span"Firmware update available fo" x small"TP-Link Archer AX#"
 home simple stress dark 1440: overlap: span"Firmware update available fo" x span.ui-pill"Changed"
+home simple stress dark 1440: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 1440: overlap: span.ui-pill"Note" x h2"Your devices"
-home simple stress dark 1440: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress dark 1440: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress dark 1440: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress dark 1440: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home simple stress dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 11 lines
 home simple stress dark 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home simple stress dark 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -207,20 +195,14 @@ home simple stress dark 390: overlap: span"Firmware update available fo" x a.ui-
 home simple stress dark 390: overlap: span"Firmware update available fo" x h2"Recent activity"
 home simple stress dark 390: overlap: span"Firmware update available fo" x small"Free for personal use"
 home simple stress dark 390: overlap: span"Firmware update available fo" x span.ui-feed-avatar"DE"
+home simple stress dark 390: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 390: overlap: span.ui-pill"Note" x p.ui-home-note"Last check: Main router was "
-home simple stress dark 390: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress dark 390: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress dark 390: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress dark 390: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home simple stress light 1000: overlap: small"It runs #.#.#; #.#.# is avai" x p"Click a device to manage it"
 home simple stress light 1000: overlap: span"Firmware update available fo" x h2"Your devices"
 home simple stress light 1000: overlap: span"Firmware update available fo" x th"Status"
+home simple stress light 1000: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 1000: overlap: span.ui-pill"Note" x h2"Your devices"
 home simple stress light 1000: overlap: span.ui-pill"Note" x th"Device"
-home simple stress light 1000: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress light 1000: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress light 1000: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress light 1000: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home simple stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x b"Basement workshop access poi"
 home simple stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x b"Living room AP"
 home simple stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x small"TP-Link Archer AX#"
@@ -230,11 +212,8 @@ home simple stress light 1440: overlap: small"It runs #.#.#; #.#.# is avai" x th
 home simple stress light 1440: overlap: span"Firmware update available fo" x p"Click a device to manage it"
 home simple stress light 1440: overlap: span"Firmware update available fo" x small"TP-Link Archer AX#"
 home simple stress light 1440: overlap: span"Firmware update available fo" x span.ui-pill"Changed"
+home simple stress light 1440: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 1440: overlap: span.ui-pill"Note" x h2"Your devices"
-home simple stress light 1440: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress light 1440: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress light 1440: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress light 1440: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 home simple stress light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 11 lines
 home simple stress light 390: narrow wrap: small"It runs #.#.#; #.#.# is avai" 17px, 17 lines
 home simple stress light 390: narrow wrap: span"Firmware update available fo" 59px, 5 lines
@@ -258,11 +237,8 @@ home simple stress light 390: overlap: span"Firmware update available fo" x a.ui
 home simple stress light 390: overlap: span"Firmware update available fo" x h2"Recent activity"
 home simple stress light 390: overlap: span"Firmware update available fo" x small"Free for personal use"
 home simple stress light 390: overlap: span"Firmware update available fo" x span.ui-feed-avatar"DE"
+home simple stress light 390: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 390: overlap: span.ui-pill"Note" x p.ui-home-note"Last check: Main router was "
-home simple stress light 390: overlap: text.net-label"Basement work…" x text.net-glyph"#"
-home simple stress light 390: overlap: text.net-label"Living room AP" x text.net-glyph"#"
-home simple stress light 390: overlap: text.net-label"Top floor gue…" x text.net-glyph"#"
-home simple stress light 390: overlap: text.net-label"Upstairs AP" x text.net-glyph"#"
 map expert stress dark 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
 map expert stress light 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
 map simple stress dark 1440: overlap: summary"Only Upstairs AP hears this " x p"How long each tracked device"
