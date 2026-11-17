@@ -115,6 +115,33 @@ const settings: T.MonitoringSettings = {
   digest_hour: 9,
   server_time: "Mon 9 Nov 09:00 UTC",
 };
+// Stress profile (?stress): 5 access points with 30-character names, many attention items, so
+// layout checks see the largest case a real network can produce. See scripts/ui-layout-guard.mjs.
+const demoStress = typeof location !== "undefined" && location.search.includes("stress");
+if (demoStress) {
+  devices = [
+    ...devices.slice(0, 3),
+    mk(
+      "d5",
+      "Basement workshop access point",
+      "192.168.1.5",
+      "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    ),
+    mk(
+      "d6",
+      "Top floor guest bedroom point",
+      "192.168.1.6",
+      "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    ),
+    devices[3],
+  ];
+}
 const history = (): T.MonitoringCheck[] =>
   devices.map((d, i) => ({
     id: i + 1,
@@ -925,7 +952,25 @@ const attentionDemoItems: T.AttentionItem[] = [
   },
 ];
 let attentionDismissed: Record<string, string> = {};
-let uiPrefs = { simple_mode: false };
+// New users start in Simple mode; ?expert opens the demo in Expert mode.
+let uiPrefs = {
+  simple_mode: !(typeof location !== "undefined" && location.search.includes("expert")),
+};
+if (demoStress) {
+  for (let i = 0; i < 4; i++)
+    attentionDemoItems.push({
+      key: "firmware:stress" + i,
+      severity: "note",
+      source: "firmware",
+      title: "Firmware update available for Basement workshop access point " + (i + 1),
+      detail: "It runs 24.10.4; 24.10.5 is available on the same release branch.",
+      devices: [{ id: "d5", name: "Basement workshop access point" }],
+      evidence: { from: ago(1440), to: now() },
+      action: { kind: "navigate", path: "/firmware", label: "Open firmware updates" },
+      since: ago(1440),
+      dismissible: true,
+    });
+}
 
 function route(path: string, method: string, body: any): [number, unknown] | null {
   const p = path.split("?")[0];

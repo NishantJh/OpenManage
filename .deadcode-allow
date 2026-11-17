@@ -1,0 +1,5 @@
+# Functions built and tested but not wired yet. One per line: name # task, wired later.
+# The CI deadcode step drops only these exact names; anything else still fails.
+# Delete a function's line in the same PR that wires it (owner decision 2026-11-17).
+scanFromRecords # G10, wired later (Wi-Fi advisor)
+app.loadStoredScan # G10, wired later (Wi-Fi advisor)
