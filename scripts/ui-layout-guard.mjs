@@ -1,6 +1,8 @@
 // Layout guard (UXG): opens the demo build on every main page at three widths, light and dark,
 // Simple and Expert, normal and stress data, and fails on broken layout.
-// Usage: node scripts/ui-layout-guard.mjs <base-url> [out-dir] [--quick] [--shots]
+// Usage: node scripts/ui-layout-guard.mjs <base-url | --serve dist-dir> [out-dir] [--quick] [--shots]
+// `--serve <dir>` serves a built `dist` itself on a free port (single-page fallback), so CI needs no
+// background server and parallel jobs on one host cannot collide on a port.
 // Screenshots are written for pages with findings; --shots writes every page.
 // Base URL serves a `VITE_DEMO=1` build (`npm run build` in web/, then `npx vite preview`).
 // Needs the `playwright` package and a Chromium (OPENMANAGE_UI_CHROMIUM may point at one).
@@ -12,10 +14,30 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const args = process.argv.slice(2);
+const serveAt = args.indexOf("--serve");
+const serveDir = serveAt >= 0 ? args.splice(serveAt, 2)[1] : "";
 const flags = args.filter((a) => a.startsWith("--"));
-const [baseUrl, outDir = "layout-guard-out"] = args.filter((a) => !a.startsWith("--"));
+let [baseUrl, outDir = "layout-guard-out"] = args.filter((a) => !a.startsWith("--"));
+if (serveDir) {
+  // With --serve the first positional is the out dir.
+  outDir = baseUrl ?? "layout-guard-out";
+  const { createServer } = await import("node:http");
+  const { extname, join, normalize } = await import("node:path");
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
+  const root = resolve(serveDir);
+  const server = createServer((req, res) => {
+    const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0])).replace(/^(\.\.[/\\])+/, "");
+    let file = join(root, path);
+    if (!file.startsWith(root) || !existsSync(file) || !extname(file)) file = join(root, "index.html");
+    res.setHeader("Content-Type", types[extname(file)] ?? "application/octet-stream");
+    res.end(readFileSync(file));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  process.on("exit", () => server.close());
+}
 if (!baseUrl) {
-  console.error("usage: ui-layout-guard.mjs <base-url> [out-dir] [--quick] [--shots] [--update-baseline]");
+  console.error("usage: ui-layout-guard.mjs <base-url | --serve dist-dir> [out-dir] [--quick] [--shots] [--update-baseline]");
   process.exit(2);
 }
 const quick = flags.includes("--quick");
@@ -194,3 +216,4 @@ if (fresh.length) {
   process.exit(1);
 }
 console.log("layout guard: OK");
+process.exit(0);
