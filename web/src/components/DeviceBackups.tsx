@@ -196,16 +196,18 @@ export default function DeviceBackups({
           </p>
         </div>
         <div className="ui-controls-row">
-          <Select
-            label="Device"
-            value={deviceId}
-            onChange={(v) => {
-              rememberDevice(v);
-              setDeviceId(v);
-            }}
-            disabled={!enrolled.length}
-            options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
-          />
+          {devices.length > 1 && (
+            <Select
+              label="Device"
+              value={deviceId}
+              onChange={(v) => {
+                rememberDevice(v);
+                setDeviceId(v);
+              }}
+              disabled={!enrolled.length}
+              options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
+            />
+          )}
           <RefreshButton
             onRefresh={() => {
               setMessage(null);
@@ -251,17 +253,6 @@ export default function DeviceBackups({
             enrolled.length
               ? "No backups yet. Back up this device to keep a copy of its configuration."
               : "Enroll a device to back it up."
-          }
-          action={
-            enrolled.length && canBackUp ? (
-              <Button
-                variant="primary"
-                onClick={() => void backUp()}
-                disabled={busy || !deviceId || running}
-              >
-                <HardDriveDownload size={15} /> Back up this device
-              </Button>
-            ) : undefined
           }
         />
       ) : (

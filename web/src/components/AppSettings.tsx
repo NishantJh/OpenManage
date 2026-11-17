@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Plug, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Bell, Clock, Plug, SlidersHorizontal, TriangleAlert, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { advancedPages, navigate, pages, pathOf } from "../nav";
@@ -134,7 +134,15 @@ export default function AppSettings({
     );
   return (
     <div className="settings-page">
-      <Tabs items={tabs} value={tab} onChange={setTab} label="Settings sections" />
+      <Tabs
+        items={[
+          ...tabs,
+          { key: "people" as const, label: "People", icon: <Users size={15} />, href: "/people" },
+        ]}
+        value={tab}
+        onChange={(k) => (k === "people" ? navigate("/people") : setTab(k))}
+        label="Settings sections"
+      />
       {tab === "general" && (
         <>
           <PreferencesSection

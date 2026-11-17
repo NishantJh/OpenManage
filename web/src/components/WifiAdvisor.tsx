@@ -1,7 +1,7 @@
 import { focusAttr } from "../focus";
-import { DataTable, Button, Callout, shortTime } from "./ui";
+import { DataTable, Button, Callout, StatusPill, shortTime } from "./ui";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Info, RefreshCw, Wrench, Ruler } from "lucide-react";
+import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AdvisorTypeStat, AdvisorReport, AdvisorSuggestion, Role } from "../types";
 import OptimizePanel from "./optimize/OptimizePanel";
@@ -132,30 +132,18 @@ function Suggestion({ s }: { s: AdvisorSuggestion }) {
     >
       <div className="roaming-head">
         <b>{s.title}</b>
-        {s.severity === "warning" ? (
-          <span className="status degraded">
-            <AlertTriangle size={14} /> Worth fixing
-          </span>
-        ) : (
-          <span className="status online">
-            <Info size={14} /> Worth a look
-          </span>
-        )}
-        {s.kind === "physical" ? (
-          <span className="adv-tag">
-            <Ruler size={12} /> PHYSICAL
-          </span>
-        ) : (
-          <span className="adv-tag">
-            <Wrench size={12} /> SETTING
-          </span>
-        )}
+        <StatusPill tone={s.severity === "warning" ? "warn" : "info"} dot={false}>
+          {s.severity === "warning" ? "Worth fixing" : "Worth a look"}
+        </StatusPill>
+        <StatusPill tone="mute" dot={false}>
+          {s.kind === "physical" ? "Physical" : "Setting"}
+        </StatusPill>
       </div>
       <p>{s.detail}</p>
       {s.kind === "setting" && s.setting && (
-        <Callout tone="info">
+        <p>
           <b>Suggested setting:</b> {s.setting}
-        </Callout>
+        </p>
       )}
       {s.kind === "physical" && (
         <small>

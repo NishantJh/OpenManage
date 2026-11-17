@@ -7,6 +7,7 @@ import {
   useDeviceRoute,
   usePage,
   advancedPages,
+  type PageKey,
 } from "../nav";
 import { Tabs } from "./ui";
 
@@ -23,12 +24,14 @@ export default function SectionTabs({ role, simple = false }: { role: string; si
       (!simple || !advancedPages.includes(k)),
   );
   if (route) return null;
+  // Settings carries its own tab row and adds People to it, so the page shows one row (P3).
+  if (page === "appSettings" && role === "admin") return null;
   if (keys.length < 2) return null;
   return (
     <div className="page-tabs">
       <Tabs
         label={section.label + " pages"}
-        value={keys.includes(page) ? page : keys[0]}
+        value={(keys.includes(page) ? page : "") as PageKey}
         onChange={(k) => navigate(pathOf(k))}
         items={keys.map((k) => ({
           key: k,
