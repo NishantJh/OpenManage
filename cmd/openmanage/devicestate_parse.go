@@ -118,7 +118,7 @@ func buildDeviceRecords(cfg uciConfig, digestKey []byte) []deviceRecord {
 			if category == "other" || secretOptionName(opt) || hasURLCredentials(v) {
 				fields[opt+"_digest"] = keyedDigest(digestKey, "openmanage:record-secret:v1", v)[:16]
 			} else {
-				fields[opt] = v
+				fields[opt] = cleanText(v)
 			}
 		}
 		if category == "wifi" && entity == "radio" {
@@ -131,7 +131,7 @@ func buildDeviceRecords(cfg uciConfig, digestKey []byte) []deviceRecord {
 				fields["band"] = band
 			}
 		}
-		key := recordKey(s.pkg, s.name, s.typ, fields)
+		key := cleanText(recordKey(s.pkg, s.name, s.typ, fields))
 		id := category + "\x00" + entity + "\x00" + key
 		seen[id]++
 		if seen[id] > 1 {
@@ -176,4 +176,16 @@ func recordKey(pkg, name, typ string, f map[string]string) string {
 		return pkg + "." + typ + "." + name
 	}
 	return name
+}
+
+// cleanRecords makes record keys and field values safe to store (see cleanText), in place.
+func cleanRecords(recs []deviceRecord) {
+	for i := range recs {
+		recs[i].Key = cleanText(recs[i].Key)
+		for f, v := range recs[i].Fields {
+			if c := cleanText(v); c != v {
+				recs[i].Fields[f] = c
+			}
+		}
+	}
 }

@@ -75,6 +75,7 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 	if len(w.Records) == 0 && w.Replace == nil {
 		return nil
 	}
+	cleanRecords(w.Records)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -235,7 +236,7 @@ func (a *app) ingestFactsAs(ctx context.Context, source, deviceID string, inv de
 		return
 	}
 	if err := a.ingestRecords(ctx, source, deviceID, recordWrite{Records: recs, Merge: true, Changes: true}); err != nil {
-		log.Printf("device facts could not be stored for device %s", deviceID)
+		log.Printf("device facts could not be stored for device %s: %s", deviceID, storeErrClass(err))
 	}
 }
 
