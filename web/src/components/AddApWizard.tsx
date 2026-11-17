@@ -1,11 +1,12 @@
 import { AlertTriangle, Copy, ShieldCheck, Wifi } from "lucide-react";
-import { Checkbox, Field, Segmented, TextInput } from "./ui";
+import { Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
+import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
 import type { Device, RadiusStatus } from "../types";
 import { enrollGuidance } from "../guidance";
-import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
+import RadiusSetupSteps from "./RadiusSetupSteps";
 
 type Err = { message: string; code?: string };
 const insecurePage =
@@ -128,223 +129,213 @@ export default function AddApWizard({
     }
   }
   return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <FlowShell
+      eyebrow={"ADD ACCESS POINT · STEP " + step + " OF " + (alsoRadius && radiusOn ? 3 : 2)}
+      title={existing ? "Set up " + existing.name : "Add an access point"}
+      subtitle={
+        step === 1
+          ? "Enter the device's IP address. OpenManage will look up its identity first."
+          : step === 2
+            ? "Confirm the identity, then give the root password once."
+            : "The device is added. Set up RADIUS on it with the steps below."
+      }
+      art={<DeviceArt kind="ap-disc" size={72} />}
+      steps={
+        alsoRadius && radiusOn
+          ? ["Find the device", "Confirm and sign in", "RADIUS"]
+          : ["Find the device", "Confirm and sign in"]
+      }
+      step={step}
+      dirty={step === 2 || (step === 1 && Boolean(address) && !existing)}
+      onClose={onClose}
+      onSubmit={
+        step === 1
+          ? find
+          : step === 2
+            ? add
+            : (e) => {
+                e.preventDefault();
+                if (added) onAdded(added);
+              }
+      }
+      className="enroll-modal"
     >
-      <form
-        className="modal enroll-modal"
-        style={step === 3 ? wideModal : undefined}
-        onSubmit={
-          step === 1
-            ? find
-            : step === 2
-              ? add
-              : (e) => {
-                  e.preventDefault();
-                  if (added) onAdded(added);
-                }
-        }
-      >
-        <div className="modal-head">
-          <div>
-            <div className="eyebrow">
-              ADD ACCESS POINT · STEP {step} OF {alsoRadius && radiusOn ? 3 : 2}
-            </div>
-            <h2>{existing ? "Set up " + existing.name : "Add an access point"}</h2>
-            <p>
-              {step === 1
-                ? "Enter the device's IP address. OpenManage will look up its identity first."
-                : step === 2
-                  ? "Confirm the identity, then give the root password once."
-                  : "The device is added. Set up RADIUS on it with the steps below."}
-            </p>
+      {step !== 3 && (
+        <div
+          className="warning"
+          style={{
+            marginBottom: 15,
+            borderColor: "var(--green-00)",
+            background: "var(--gray-30)",
+            color: "var(--green-10)",
+          }}
+        >
+          <ShieldCheck size={15} />
+          <span>
+            <b>Your root password is used once and never stored.</b> OpenManage signs in one time to
+            install its own key, then forgets the password. It is not saved, logged or written to
+            the audit trail. The password stays valid on the router, so you can turn off SSH
+            password login there afterwards.
+          </span>
+        </div>
+      )}
+      {step === 1 && (
+        <>
+          <Field
+            label="Device IP address"
+            help="Only private IP addresses are accepted (10.x, 172.16–31.x, 192.168.x)."
+          >
+            <TextInput
+              required
+              autoFocus
+              readOnly={!!existing}
+              value={address}
+              onChange={setAddress}
+              placeholder="192.168.1.2"
+              maxLength={45}
+            />
+          </Field>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <div className="enroll-target">
+            <b>Device identity (host key)</b>
+            <code style={{ wordBreak: "break-all" }}>{fingerprint}</code>
+            <small>
+              Found at {address.trim()}. If this network could be tampered with, compare this with
+              the fingerprint shown by your router first. Every later connection must present
+              exactly this key.
+            </small>
           </div>
-          {step !== 3 && (
-            <button type="button" className="close" aria-label="Close" onClick={onClose}>
-              ×
+          <Field label="Name" help="Optional.">
+            <TextInput
+              value={name}
+              onChange={setName}
+              placeholder="e.g. Hall access point"
+              maxLength={128}
+            />
+          </Field>
+          <div style={{ marginBottom: 15 }}>
+            <Segmented
+              label="Device role"
+              value={role}
+              onChange={setRole}
+              options={[
+                { value: "access_point", label: "Access point" },
+                { value: "router", label: "Router / gateway" },
+              ]}
+            />
+          </div>
+          <Checkbox
+            checked={dhcpHost}
+            onChange={setDhcpHost}
+            label="This device runs DHCP (use its leases to name Wi-Fi clients)"
+          />
+          <Checkbox
+            checked={trusted}
+            onChange={setTrusted}
+            label="I trust this network, or I have checked that this fingerprint matches my router. Anyone who could impersonate the router here would receive the password."
+          />
+          {radiusOn && (
+            <Checkbox
+              checked={alsoRadius && radiusOn}
+              onChange={setAlsoRadius}
+              label={
+                "Also let this device check Wi-Fi sign-ins (RADIUS). OpenManage creates the shared secret and shows it once." +
+                (hadSecret
+                  ? " Ticking this replaces the existing secret; the device stops checking sign-ins until you enter the new one on it."
+                  : "")
+              }
+            />
+          )}
+          {insecurePage && (
+            <div className="warning" style={{ marginBottom: 15 }}>
+              <AlertTriangle size={15} /> This page uses plain HTTP, so the password would cross the
+              network unencrypted. Use HTTPS before entering it.
+            </div>
+          )}
+          <Field label="Device root password" help="Used once, then discarded.">
+            <TextInput
+              required
+              type="password"
+              autoComplete="off"
+              autoFocus
+              value={password}
+              onChange={setPassword}
+              maxLength={512}
+            />
+          </Field>
+        </>
+      )}
+      {step === 3 && secret && added && (
+        <RadiusSetupSteps deviceName={added.name} deviceAddress={added.address} secret={secret} />
+      )}
+      {error && (
+        <div className="error enroll-error" role="alert">
+          <AlertTriangle size={17} />
+          <div>
+            <b>{error.message}</b>
+            {error.code && wizardGuidance[error.code] && <p>{wizardGuidance[error.code]}</p>}
+          </div>
+        </div>
+      )}
+      {step === 3 ? (
+        <div className="modal-actions">
+          {secret && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                void navigator.clipboard.writeText(secret).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+              }}
+            >
+              <Copy size={15} /> {copied ? "Copied" : "Copy"}
             </button>
           )}
+          <button className="primary">{secret ? "I have saved it" : "Done"}</button>
         </div>
-        {step !== 3 && (
-          <div
-            className="warning"
-            style={{
-              marginBottom: 15,
-              borderColor: "var(--green-00)",
-              background: "var(--gray-30)",
-              color: "var(--green-10)",
-            }}
-          >
-            <ShieldCheck size={15} />
-            <span>
-              <b>Your root password is used once and never stored.</b> OpenManage signs in one time
-              to install its own key, then forgets the password. It is not saved, logged or written
-              to the audit trail. The password stays valid on the router, so you can turn off SSH
-              password login there afterwards.
-            </span>
-          </div>
-        )}
-        {step === 1 && (
-          <>
-            <Field
-              label="Device IP address"
-              help="Only private IP addresses are accepted (10.x, 172.16–31.x, 192.168.x)."
-            >
-              <TextInput
-                required
-                autoFocus
-                readOnly={!!existing}
-                value={address}
-                onChange={setAddress}
-                placeholder="192.168.1.2"
-                maxLength={45}
-              />
-            </Field>
-          </>
-        )}
-        {step === 2 && (
-          <>
-            <div className="enroll-target">
-              <b>Device identity (host key)</b>
-              <code style={{ wordBreak: "break-all" }}>{fingerprint}</code>
-              <small>
-                Found at {address.trim()}. If this network could be tampered with, compare this with
-                the fingerprint shown by your router first. Every later connection must present
-                exactly this key.
-              </small>
-            </div>
-            <Field label="Name" help="Optional.">
-              <TextInput
-                value={name}
-                onChange={setName}
-                placeholder="e.g. Hall access point"
-                maxLength={128}
-              />
-            </Field>
-            <div style={{ marginBottom: 15 }}>
-              <Segmented
-                label="Device role"
-                value={role}
-                onChange={setRole}
-                options={[
-                  { value: "access_point", label: "Access point" },
-                  { value: "router", label: "Router / gateway" },
-                ]}
-              />
-            </div>
-            <Checkbox
-              checked={dhcpHost}
-              onChange={setDhcpHost}
-              label="This device runs DHCP (use its leases to name Wi-Fi clients)"
-            />
-            <Checkbox
-              checked={trusted}
-              onChange={setTrusted}
-              label="I trust this network, or I have checked that this fingerprint matches my router. Anyone who could impersonate the router here would receive the password."
-            />
-            {radiusOn && (
-              <Checkbox
-                checked={alsoRadius && radiusOn}
-                onChange={setAlsoRadius}
-                label={
-                  "Also let this device check Wi-Fi sign-ins (RADIUS). OpenManage creates the shared secret and shows it once." +
-                  (hadSecret
-                    ? " Ticking this replaces the existing secret; the device stops checking sign-ins until you enter the new one on it."
-                    : "")
-                }
-              />
-            )}
-            {insecurePage && (
-              <div className="warning" style={{ marginBottom: 15 }}>
-                <AlertTriangle size={15} /> This page uses plain HTTP, so the password would cross
-                the network unencrypted. Use HTTPS before entering it.
-              </div>
-            )}
-            <Field label="Device root password" help="Used once, then discarded.">
-              <TextInput
-                required
-                type="password"
-                autoComplete="off"
-                autoFocus
-                value={password}
-                onChange={setPassword}
-                maxLength={512}
-              />
-            </Field>
-          </>
-        )}
-        {step === 3 && secret && added && (
-          <RadiusSetupSteps deviceName={added.name} deviceAddress={added.address} secret={secret} />
-        )}
-        {error && (
-          <div className="error enroll-error" role="alert">
-            <AlertTriangle size={17} />
-            <div>
-              <b>{error.message}</b>
-              {error.code && wizardGuidance[error.code] && <p>{wizardGuidance[error.code]}</p>}
-            </div>
-          </div>
-        )}
-        {step === 3 ? (
-          <div className="modal-actions">
-            {secret && (
+      ) : (
+        <div className="modal-actions" style={{ justifyContent: "space-between" }}>
+          <button type="button" className="secondary" onClick={onAdvanced}>
+            Advanced / manual
+          </button>
+          <span style={{ display: "flex", gap: 9 }}>
+            {step === 2 && (
               <button
                 type="button"
                 className="secondary"
                 onClick={() => {
-                  void navigator.clipboard.writeText(secret).then(
-                    () => setCopied(true),
-                    () => setCopied(false),
-                  );
+                  setStep(1);
+                  setError(null);
+                  setPassword("");
+                  setTrusted(false);
                 }}
               >
-                <Copy size={15} /> {copied ? "Copied" : "Copy"}
+                Back
               </button>
             )}
-            <button className="primary">{secret ? "I have saved it" : "Done"}</button>
-          </div>
-        ) : (
-          <div className="modal-actions" style={{ justifyContent: "space-between" }}>
-            <button type="button" className="secondary" onClick={onAdvanced}>
-              Advanced / manual
-            </button>
-            <span style={{ display: "flex", gap: 9 }}>
-              {step === 2 && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    setStep(1);
-                    setError(null);
-                    setPassword("");
-                    setTrusted(false);
-                  }}
-                >
-                  Back
-                </button>
-              )}
-              <button className="primary" disabled={busy || (step === 2 && !trusted)}>
-                {busy ? (
-                  step === 1 ? (
-                    "Looking up…"
-                  ) : (
-                    "Adding…"
-                  )
-                ) : step === 1 ? (
-                  "Find device"
+            <button className="primary" disabled={busy || (step === 2 && !trusted)}>
+              {busy ? (
+                step === 1 ? (
+                  "Looking up…"
                 ) : (
-                  <>
-                    <Wifi size={15} /> Add and connect
-                  </>
-                )}
-              </button>
-            </span>
-          </div>
-        )}
-      </form>
-    </div>
+                  "Adding…"
+                )
+              ) : step === 1 ? (
+                "Find device"
+              ) : (
+                <>
+                  <Wifi size={15} /> Add and connect
+                </>
+              )}
+            </button>
+          </span>
+        </div>
+      )}
+    </FlowShell>
   );
 }

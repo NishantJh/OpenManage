@@ -66,6 +66,7 @@ export default function UpgradePlan({
   role,
   settings,
   onSettings,
+  onStep,
 }: {
   deviceId: string;
   deviceName: string;
@@ -74,12 +75,17 @@ export default function UpgradePlan({
   role: Role;
   settings: FirmwareSettings | null;
   onSettings: (s: FirmwareSettings) => void;
+  // Reports 1 (choose) while no plan exists; once a plan exists UpgradeJob reports 2 to 4.
+  onStep?: (step: number) => void;
 }) {
   const [releases, setReleases] = useState<FirmwareRelease[]>([]),
     [version, setVersion] = useState(""),
     [plan, setPlan] = useState<FirmwarePlan | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => {
+    if (!plan) onStep?.(1);
+  }, [plan, onStep]);
   const current = inventory.manifest.release,
     canPlan = role === "admin" || role === "operator",
     enabled = Boolean(settings?.build_server_enabled),
@@ -311,6 +317,7 @@ export default function UpgradePlan({
                   version={plan.version}
                   role={role}
                   plan={plan}
+                  onStep={onStep}
                 />
               )}
             </>

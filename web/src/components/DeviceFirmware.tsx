@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, PackageSearch, RefreshCw } from "lucide-react";
+import { PackageSearch, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
   Device,
@@ -10,6 +10,7 @@ import type {
   Role,
 } from "../types";
 import UpgradePlan from "./UpgradePlan";
+import { DeviceArt, artKind } from "./ui/DeviceArt";
 import DesiredPackageSet from "./DesiredPackageSet";
 import PackageRemovalCard from "./PackageRemovalCard";
 import {
@@ -17,10 +18,9 @@ import {
   rememberedDevice,
   Button,
   Callout,
-  Card,
   DataTable,
   Select,
-  Stepper,
+  FlowShell,
   shortTime,
 } from "./ui";
 
@@ -83,7 +83,8 @@ export default function DeviceFirmware({
     [busy, setBusy] = useState(false),
     [showAll, setShowAll] = useState(false),
     [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null);
-  const [settings, setSettings] = useState<FirmwareSettings | null>(null);
+  const [settings, setSettings] = useState<FirmwareSettings | null>(null),
+    [flowStep, setFlowStep] = useState(1);
   useEffect(() => {
     apiJSON<FirmwareSettings>(
       "/api/firmware/settings",
@@ -226,33 +227,17 @@ export default function DeviceFirmware({
         {canRead ? " Read from device to see its release and packages." : ""}
       </p>
     );
-  return (
-    <div className="device-firmware">
+  const content = (
+    <>
       {view === "update" && (
-        <Card
-          icon={<Download size={16} />}
-          tone="orange"
-          title="Update one device"
-          subtitle="Nothing installs until you review the plan and type the device name."
-          className="firmware-stepper-card"
-        >
-          <Stepper
-            steps={[
-              { label: "Choose device and release", state: m ? "done" : "current" },
-              { label: "Review the plan", state: m ? "current" : "next" },
-              { label: "Prepare the image", state: "next" },
-              { label: "Confirm and flash", state: "next" },
-            ]}
-          />
-          <div className="section-head firmware-stepper-controls">
-            <p className="muted">
-              OpenManage reads what the device has now, so nothing you installed is lost.
-            </p>
-            {controls}
-          </div>
-          {noInventory && emptyHint}
-        </Card>
+        <div className="section-head firmware-stepper-controls">
+          <p className="muted">
+            OpenManage reads what the device has now, so nothing you installed is lost.
+          </p>
+          {controls}
+        </div>
       )}
+      {view === "update" && noInventory && emptyHint}
       {view === "advanced" && (
         <>
           <div className="section-head">
@@ -307,6 +292,7 @@ export default function DeviceFirmware({
                   setSettings(s);
                   onChanged();
                 }}
+                onStep={setFlowStep}
               />
             </>
           ) : (
@@ -477,6 +463,22 @@ export default function DeviceFirmware({
           )}
         </>
       )}
+    </>
+  );
+  if (view !== "update") return <div className="device-firmware">{content}</div>;
+  return (
+    <div className="device-firmware">
+      <FlowShell
+        embedded
+        eyebrow="UPDATE ONE DEVICE"
+        title="Update one device"
+        subtitle="Nothing installs until you review the plan and type the device name."
+        art={<DeviceArt kind={artKind(device?.role, device?.model)} size={72} />}
+        steps={["Choose the release", "Get ready", "Update"]}
+        step={flowStep}
+      >
+        {content}
+      </FlowShell>
     </div>
   );
 }
