@@ -20,17 +20,17 @@ const pages = [
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/checks", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
-  { section: "Devices", tab: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
+  { section: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "Firmware updates", label: "Firmware updates", path: "/firmware", h1: "Firmware updates", has: ["Update one device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
-  { section: "Firmware updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },
-  { section: "Firmware updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
-  { section: "Firmware updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
+  { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Update one device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
+  { section: "Updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },
+  { section: "Updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
+  { section: "Updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
   { section: "Wi-Fi", label: "Wi-Fi", path: "/wifi", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Settings", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
@@ -100,7 +100,7 @@ try {
     if (await anchor.count()) await anchor.click();
     else {
       await page.locator(".mobile-nav .ui-btn-nav").click();
-      const sheet = page.locator(".ui-modal");
+      const sheet = page.locator(".ui-bottom-sheet");
       await sheet.waitFor();
       await sheet.getByRole("button", { name: p.section, exact: true }).click();
       await sheet.waitFor({ state: "detached" });

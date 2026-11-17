@@ -52,7 +52,7 @@ const headings: Record<PageKey, [string, string]> = {
     "How much data your devices send and receive. Off until you turn it on; view only.",
   ],
   network: [
-    "Network",
+    "Connections",
     "Ports, VLANs and how your devices connect. OpenManage never configures a switch.",
   ],
   networkPlan: [
@@ -66,10 +66,7 @@ const headings: Record<PageKey, [string, string]> = {
   people: ["People", "Who can sign in to OpenManage, and what they can do."],
   activity: ["Activity", "Who did what, and when."],
   backups: ["Backups", "Back up a device, restore it, and spot changes made outside OpenManage."],
-  firmware: [
-    "Firmware updates",
-    "Update one device's firmware. Nothing is installed until you confirm.",
-  ],
+  firmware: ["Updates", "Update one device's firmware. Nothing is installed until you confirm."],
   firmwareRollouts: ["Rollouts", "Staged updates for several devices, one batch at a time."],
   firmwareSoftware: [
     "Software",

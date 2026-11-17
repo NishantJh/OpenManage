@@ -453,3 +453,137 @@
 .kit-wide {
   width: 100%;
 }
+
+/* UX2 shell */
+.ui-mode {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+.ui-mode button {
+  border: 0;
+  background: none;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+.ui-mode button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+.ui-mode button:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
+}
+.ui-mode button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+@media (max-width: 760px) {
+  .ui-mode button {
+    padding: 5px 9px;
+  }
+}
+
+/* Sidebar fills the page height: the strip behind it carries the sidebar background (A4). */
+.shell {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0 var(--sidebar-w, 248px),
+    transparent var(--sidebar-w, 248px)
+  );
+}
+.shell:has(.sidebar-rail) {
+  --sidebar-w: 68px;
+}
+.sidebar {
+  height: 100dvh;
+}
+.rail-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.rail-toggle:hover {
+  color: var(--text);
+}
+.rail-toggle:focus-visible {
+  outline: var(--focus-outline);
+}
+
+/* Icon rail: chosen in Expert, and automatic from 761 to 1100 px. */
+.sidebar-rail {
+  width: 68px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.sidebar-rail .brand {
+  padding-left: 0;
+  padding-right: 0;
+  justify-content: center;
+}
+.sidebar-rail .brand-link > div:last-child,
+.sidebar-rail .side-label,
+.sidebar-rail .count,
+.sidebar-rail .nav-group,
+.sidebar-rail .support {
+  display: none;
+}
+.sidebar-rail nav a {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .shell {
+    --sidebar-w: 68px;
+  }
+  .sidebar {
+    width: 68px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .sidebar .brand {
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+  .sidebar .brand-link > div:last-child,
+  .sidebar .side-label,
+  .sidebar .count,
+  .sidebar .nav-group,
+  .sidebar .support,
+  .sidebar .rail-toggle {
+    display: none;
+  }
+  .sidebar nav a {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* Glass top bar once the page scrolls under it. */
+.topbar {
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
