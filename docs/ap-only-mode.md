@@ -2,11 +2,11 @@
 
 Design, 2026-11-17. Status: proposed, not built. Planning only; no feature code. Asked by Nishant 2026-11-17: what happens when the main router (ISP box, UniFi, Fritz, anything) is not OpenWrt, so it is not part of OpenManage. Related: [one-button setup](one-button-setup.md) (6.1 first contact), [addresses](addresses.md), [settings-full](settings-full.md), [connections](connections.md), [device data](device-data.md).
 
-Contents: [1. Idea](#1-idea) · [2. Rules](#2-rules) · [3. Detecting the router](#3-detecting-the-router) · [4. Feature table](#4-feature-table) · [5. What the screens do](#5-what-the-screens-do) · [6. Fresh device on a clashing 192.168.1.1](#6-fresh-device-on-a-clashing-19216811) · [7. Adding an OpenWrt router later](#7-adding-an-openwrt-router-later) · [8. Slices](#8-slices) · [9. Decisions](#9-decisions)
+Contents: [1. Idea](#1-idea) · [2. Rules](#2-rules) · [3. Detecting the router](#3-detecting-the-router) · [4. Feature table](#4-feature-table) · [5. What the screens do](#5-what-the-screens-do) · [6. Fresh device on a clashing 192.168.1.1](#6-fresh-device-on-a-clashing-19216811) · [7. Adding an OpenWrt router later](#7-adding-an-openwrt-router-later) · [8. Slices](#8-slices) · [9. Decisions](#9-decisions) · [10. Review](#10-review-2026-11-17)
 
 ## 1. Idea
 
-Not a setting and not a second product. The mode is **derived**: no enabled managed device has role `router` means **AP-only**. Add an OpenWrt router and the router features switch on by themselves. Nothing is removed in either direction; data already in the store stays.
+Not a setting and not a second product. The mode is **derived**: no managed device has role `router` means **AP-only**. An offline router keeps router mode (its writes fail as usual, they are not greyed). Add an OpenWrt router and the router features switch on by themselves. Nothing is removed in either direction; data already in the store stays.
 
 The foreign router is **recognised, never managed** (plan.md "Not planned: non-OpenWrt devices" stays true). It is shown as a plain node on Topology and Map, named by the user, with no login, no writes, no secrets.
 
@@ -14,7 +14,9 @@ Router features are greyed, not hidden, so a newbie sees what an OpenWrt router 
 
 ## 2. Rules
 
-- Derived mode, one function `networkMode(store)` returning `router` or `ap_only` plus the reason. No stored flag the user can get out of step with. The user's claim about the router ("it is OpenWrt" or "it is not") is a user fact, checked by claim checks (S10): user wins, a disagreement raises one ask card.
+- Derived mode, one function `networkMode(store)` returning `router` or `ap_only` plus the reason. Devices have no enabled flag: input is `role` only.
+- **Two capabilities, not one mode.** `router` (WAN, firewall, SQM, port forwards) comes from role `router`; `dhcp` (leases, reservations, pools, auto rules) comes from the existing `dhcp_host` flag. An OpenWrt router whose DHCP is done by something else (Pi-hole, a NAS) is router mode with the `dhcp` rows greyed. `routerCapabilities` names which one each row needs.
+- **Upgrade safety.** Role defaults to `access_point`, so an install whose router was never given a role would flip to AP-only on upgrade. Before greying, check stored records: a device with a WAN interface or a DHCP server on its LAN but no role `router` raises the role claim check (S10) and, until answered, the mode stays `router` (today's behaviour). No stored flag the user can get out of step with. The user's claim about the router ("it is OpenWrt" or "it is not") is a user fact, checked by claim checks (S10): user wins, a disagreement raises one ask card.
 - One capability table in code (`routerCapabilities`): each router feature names `requires: router`. Web greys from it; the **server also refuses** the write with `409 router_required` and a plain sentence. The grey card is never the only guard.
 - Never contact the foreign router with a login, a guessed password or a write. Detection reads what managed devices already know, plus at most one read-only fingerprint made on a click (section 3). Results go into the store, like every other fact.
 - Newbie first: no mode name is shown. The page says "Your main router is not managed by OpenManage", with one plain line of what that changes.
@@ -29,9 +31,9 @@ Layers, cheapest first. Each result is ingested into the store (Probes and tests
 | Layer | What | Contact | Result |
 |---|---|---|---|
 | 1. Managed devices | Is any managed device role `router`? | none | `router` mode, done |
-| 2. Facts the APs already hold | Default gateway address of each AP, its MAC from the neighbour table, the DHCP server and DNS from the AP's own DHCP lease (when its LAN is a DHCP client), subnet and mask. | none, from stored records | The foreign router's address, MAC, subnet; whether the gateway matches a managed device |
+| 2. Facts the APs already hold | Default gateway address of each AP (stored `live route` records, S12), its MAC from the stored `arp` records, the DNS server the AP uses, subnet and mask. DHCP server address only when the AP's LAN is a DHCP client (adopted APs; APs set up here are static, section 6). | none, from stored records | The foreign router's address, MAC, subnet; whether the gateway matches a managed device |
 | 3. First-run question | "What is your main router?" **It runs OpenWrt** / **Something else** (ISP box, UniFi, Fritz, ...) / **Not sure, check for me**. | none | User fact `router_kind`: `openwrt`, `other`, `unknown` |
-| 4. "Check my router" (click only) | From the app host: TCP 80 and 443 `GET /` and `/cgi-bin/luci/` (OpenWrt web page title and `/luci-static/` path), TCP 22 banner (Dropbear), MAC prefix label. Read-only, one connection each, no login, private addresses only, hard timeout. | one short read per port | `openwrt` (web page seen), `probably_openwrt` (Dropbear only), `other` (+ label), `unknown` |
+| 4. "Check my router" (click only) | From the app host: TCP 80 and 443 `GET /` and `/cgi-bin/luci/` (OpenWrt web page title and `/luci-static/` path), TCP 22 banner, MAC prefix label. Read-only, one connection each, no login, no cookies, redirects not followed, body capped, private addresses only, hard timeout. | one short read per port | `openwrt` (LuCI page seen), `other` (+ label), `unknown` (silent, or Dropbear only: many non-OpenWrt boxes run Dropbear too) |
 
 Outcomes:
 
@@ -50,21 +52,22 @@ Outcomes:
 | One-button AP setup (OB1, OB2) | one-button | **Full.** Builds a bridge AP: DHCP server off, LAN is the foreign router's subnet, address from section 6. |
 | Fresh router setup (OB3), WAN, PPPoE, internet type (L12) | one-button, settings-full | **Greyed**, except as the "add an OpenWrt router" door (section 7). |
 | DHCP server settings, DHCP options, static leases | addresses, settings-full L15 | **Greyed.** Replaced by the reservation copy list (below). |
-| IPAM overview, conflicts, who has which address | addresses | **Read-only from scans.** Sources: AP neighbour tables, Wi-Fi association, managed device addresses. No lease table. Row label says "seen on the network", not "leased". |
+| IPAM overview, conflicts, who has which address | addresses | **Read-only from scans.** Sources: AP neighbour tables, Wi-Fi association, AP bridge forwarding table (MAC only), managed device addresses, rDNS via the DNS the APs use (many ISP boxes answer with device names). No lease table. Row label says "seen on the network", not "leased". Lease-based rules are **off** in this mode: `fixed_ip`, `fixed_ip_in_pool`, `unrecorded_live_client`, stale reservations (with no DHCP host every row would look fixed). Subnet comes from the APs' LAN, not a DHCP host snapshot. An AP only learns IPs it talks to, so wired clients may show MAC only; an optional "Find everything on my network" sweep (one AP pings the subnet once, then reads its neighbour table; bounded, on a click) fills the gaps. |
 | Reservations (add, edit, auto, stale removal, pool suggestion, Fix cards) | addresses | **Off.** "Reserved on my router" note per address (user fact; used for conflict checks only). A **copy list** (IP, MAC, name) the user types into the router page. |
 | Address plan (roles, tags) | addresses I5 | **Works** for planning. No pool writes. |
 | "Check my DHCP" cleanup | addresses | Replaced by **"Who hands out addresses"**: read-only check that exactly one DHCP server answers and that no managed AP serves DHCP. |
-| Rogue DHCP detection | addresses B2 | **More useful here**; same read-only probe, built early. |
+| Rogue DHCP detection | addresses B2 | **More useful here.** B2 is still a spike (BusyBox `udhcpc` has no discover-only mode), so it needs the B2 lab spike first. Also covers IPv6: any managed AP sending router advertisements is a finding. |
 | DNS names, local DNS records, rebind | settings-full L15 | **Greyed.** No copy list in v1. |
 | Firewall, open a port, NAT, UPnP | settings-full L16 | **Greyed.** "Do this in your router's page." |
 | SQM, speed grade | one-button OB4, OB5 | **Greyed** (an AP cannot shape the internet link). Speed test from the app host may still run as an information card, no tuner. |
-| Guest Wi-Fi | guest-wifi | **Limited:** guest SSID with client isolation on APs only; no guest zone, no separate address range. Card says so. Full guest zone needs a router that sends a tagged VLAN: see VLANs. |
+| Guest Wi-Fi | guest-wifi | **Existing guest SSIDs only** (QR, guest pass keys E3). No guest network creation: E4 is router only until VLANs exist, and client isolation alone does not keep guests off home devices or the router's admin page. Later option (decision 5): a guest network routed by each AP (own subnet, DHCP and firewall zone on the AP, standard OpenWrt recipe). Full guest zone via a router that sends a tagged VLAN: see VLANs. |
 | VLANs | vlans | **AP side only:** map an SSID to a VLAN, tagged-path test, instructions for the foreign router and switch ("VLAN trunk/tagging" words). Router apply greyed. |
 | Bandwidth and Usage | bandwidth | **AP view:** per-AP and per-client Wi-Fi counters. No WAN totals, no per-connection view; those cards say "needs an OpenWrt router". |
-| Health checks | device health | AP checks stay. Router checks (WAN, router DNS) become read-only checks **from an AP**: gateway answers, name lookup via the gateway works. |
+| Health checks | device health | AP checks stay. Router checks (WAN, router DNS) become read-only checks **from an AP**: gateway answers, name lookup via the DNS server the AP uses works (not assumed to be the gateway). |
 | Topology and Map | connections | **Works.** Foreign router drawn as an unmanaged node (address, MAC, label, user name); wiring and placement by the user as for any device. |
 | RADIUS, notifications, alert bots, users, API | radius, ... | **Full.** Run in the app and on APs. |
-| New-device alerts, wake-on-LAN | addresses | **Works** from neighbour data and AP-side frames. |
+| New-device alerts, wake-on-LAN | addresses | **Works** from Wi-Fi association, neighbour and forwarding data (wired-only devices may show by MAC only). Wake-on-LAN sends from an AP (`etherwake` package, existing package flow). |
+| AP's own DHCP and IPv6 handout | settings-full L15 | **Refused on** in this mode: turning on the DHCP server or `ra`/`dhcpv6` on an AP's LAN makes it a second server. Settings editor limit (L3) with the plain reason. |
 | Backups of the router | device mgmt | **None.** Home line: "Your router is not backed up by OpenManage." |
 
 ## 5. What the screens do
@@ -72,7 +75,7 @@ Outcomes:
 - **Home:** one calm card, only until answered or dismissed: "Your main router is not managed by OpenManage. DHCP, DNS and firewall pages stay off. Access point features all work." Buttons: "Check my router", "Add an OpenWrt router". Never repeats after "OK".
 - **Greyed pages and cards:** keep their place in menus (so layout does not jump when a router is added). Clicking opens a short explanation, not an error.
 - **Addresses:** first line says where the data comes from. Reservations tab becomes "Reserved on my router", with the copy list and a tickbox per row ("I did this"); the tick is a note, never proof.
-- **Settings > DHCP and DNS, Firewall, Internet:** one grey page each with the same card.
+- **Router settings:** in UI v3 these live on the router's own Device > Settings (ui-redesign 1.4), so with no router there is no page to grey. The foreign router shows as a card in Devices ("Main router, not managed") with the same grey card; command palette entries for router actions (open a port, DHCP, DNS) open it. Addresses > Reservations shows the copy list (above). A page Simple mode already hides stays hidden; Simple greys only what it shows.
 - **Expert:** the greyed list with the exact reason per item; "Why" link shows the capability row and the detection layer that decided.
 - **API:** `network_mode` and `router_kind` fields in `/api/network-state`; refused writes use `409 router_required`.
 
@@ -89,9 +92,10 @@ Fix is the decided path A from [one-button setup 6.1](one-button-setup.md#61-fir
 
 - **Address source.** No router, so no IPAM plan with a pool. The wizard needs three values: subnet and mask, gateway, a free address. Order: layer 2 facts from managed APs; else ask ("Your router's address, usually on its sticker. Example: 192.168.1.1"), mask defaults to /24 with a "check" line. The free address starts at the high end of the subnet and goes down, outside the router's pool if the user gave the pool; a read-only "is it free" probe from a managed AP when one exists (addresses A3), else from the app host when it shares the subnet, else "I could not check: pick one your router will never hand out".
 - **Copy block for the router.** The wizard also shows "Reserve this address for the new device in your router (or put it outside the router's pool)" with the address and, once the device is first seen, its MAC. This is the only step OpenManage cannot do for the user.
-- **Command content.** Same as OpenWrt-router case, but gateway and DNS are the foreign router's address; DHCP server off; LAN set to the chosen address; no `dhcp` client option (static is more predictable here).
-- **PC warning (both cases).** "Turn off the PC's Wi-Fi while it is cabled to the new device." A PC that is on the home LAN and also cabled to `192.168.1.1` has two interfaces in one subnet; the command may hit the wrong one. In the clash case this is mandatory text, in the other case recommended.
-- **Check before enrol** (as 6.1): device answers at the new address, its DHCP server is off, SSH on, **and** only one DHCP server answers on the segment.
+- **Command content.** Same as OpenWrt-router case, but gateway and DNS are the foreign router's (DNS = the server the APs use, else the gateway); DHCP server off **and IPv6 handout off** (`ra`, `dhcpv6`, `ndp` on `lan`, one-button 4.2 F9): a fresh device advertises IPv6 by default; LAN set to the chosen address, static. If the router cannot reserve and its pool fills the subnet, see decision 8.
+- **PC step (computed).** A PC on the home network and cabled to a fresh `192.168.1.1` has two interfaces in one subnet; the command may hit the wrong one. When the home subnet overlaps `192.168.1.0/24`, the wizard says "Disconnect this PC from your home network (Wi-Fi off, or home cable out)": not only Wi-Fi, desktops are often wired. Other ranges: no step. Order on screen, because the wizard itself is on the home network: copy the command, disconnect, cable to the device, run, unplug, reconnect the PC, plug the device into the network, press Check.
+- **"Is it free" probe.** From a managed AP only (addresses A3). The app runs in Docker without host networking (and as a Windows app later), so it cannot ARP the LAN; a ping from the app host misses sleeping phones and is not offered as a check.
+- **Check before enrol** (as 6.1): device answers at the new address, SSH on, and its own config shows DHCP and IPv6 handout off (read over SSH). The "only one DHCP server answers" probe is added once B2 is built.
 - **Replace the foreign router later:** a new OpenWrt router can use `192.168.1.1` after the old box is unplugged, so there is no clash then; handled by OB3 replace.
 
 ## 7. Adding an OpenWrt router later
@@ -107,11 +111,11 @@ Own thread each, Sonnet, one PR, plan.md updated in it. All depend on the store 
 
 | Slice | What | Done when | Needs first |
 |---|---|---|---|
-| AO0 | `network_mode.go`: `networkMode(store)`, `routerCapabilities` table, `network_mode` and `router_kind` in `/api/network-state`, `409 router_required` guard on the router write routes. Pure code and tests. | Fixture tests: no router, router added, router disabled, router deleted; every router write route has a capability row (guard test like the permission table's); mode never stored. | S0-S13 (done) |
+| AO0 | `network_mode.go`: `networkMode(store)`, `routerCapabilities` table, `network_mode` and `router_kind` in `/api/network-state`, `409 router_required` guard on the router write routes. Pure code and tests. | Fixture tests: no router, router added, router offline (stays router mode), router deleted, router with `dhcp_host` off, upgrade with an unroled router (claim check, mode stays router); every router write route has a capability row (guard test like the permission table's); mode never stored. | S0-S13 (done) |
 | AO1 | Greyed pages and cards in the web UI from the capability table; Home card; Expert reason list. | Demo build shows both modes; Vitest per card; keyboard and phone widths checked. | AO0, UX0, UX1 |
 | AO2 | Detection: layer 2 gateway facts ingest, first-run question, claim check for `router_kind`, "Check my router" fingerprint op with word-list and private-address tests, "looks like OpenWrt" Home card. | Fixtures: OpenWrt page, Dropbear only, ISP box, silent gateway; no request ever has credentials; results stored. | AO0, first-run setup |
-| AO3 | Addresses in AP-only mode: source wording, "Reserved on my router" list, copy list, "Who hands out addresses" check, rogue DHCP read-only probe. | Tests: no lease rows invented; conflict check uses the notes; probe is read-only; copy list exact. | AO0, AO1 |
-| AO4 | Fresh-device command and checks for foreign subnets (section 6); fold into OB0b. Not separate if OB0b is not built yet. | Lab: fresh AX23 under a lab router in `192.168.1.0/24` and in another range; no clash, no lease from the new device, one DHCP server seen. | AO0, OB0 |
+| AO3 | Addresses in AP-only mode: source wording, lease rules off, subnet from APs, rDNS names, "Reserved on my router" list, copy list, optional subnet sweep op, "Who hands out addresses" check. | Tests: no lease rows invented; no `fixed_ip` flags; conflict check uses the notes; sweep bounded and read-only (word-list test); copy list exact. Rogue DHCP probe only after the B2 spike. | AO0, AO1 |
+| AO4 | Fresh-device command and checks for foreign subnets (section 6); fold into OB0b. Not separate if OB0b is not built yet. | Lab: fresh AX23 under the lab router left unenrolled (stands in for a foreign router) in `192.168.1.0/24` and in another range; no clash, no IPv4 lease and no IPv6 RA from the new device. | AO0, OB0 |
 | AO5 | Foreign router node on Topology and Map; unmanaged node card. | Fixture: node from gateway facts; user rename and move; never has actions. | AO2, C-slices for the node type |
 | AO6 | Replace and double-router flows (section 7). | Fixtures; replace prefill never applies without a tick. | OB3 |
 | AO7 (later) | Optional lease import: user pastes or uploads the router's lease table to get device names. Read once, stored, labelled "imported on". | Parser tests for common formats; no secret fields stored. | AO3 |
@@ -128,5 +132,30 @@ Proposed defaults, for Nishant to confirm:
 2. Router pages greyed with the "add an OpenWrt router" card, not hidden. **Default yes.**
 3. Fingerprint "Check my router" only on a click, read-only, no login. **Default yes.**
 4. No reading of the foreign router's lease table in v1; optional paste or upload later (AO7). **Default yes.**
-5. Guest Wi-Fi in AP-only mode is client isolation only, no zone. **Default yes.**
+5. Guest Wi-Fi in AP-only mode: **changed by review.** v1 manages existing guest SSIDs only, no creation (isolation alone leaves home devices reachable). Later slice: guest network routed by each AP. **Default: v1 none, AP-routed guest in the idea pool.**
 6. SQM, firewall, DNS names stay off until an OpenWrt router exists (no AP-side substitute). **Default yes.**
+7. Optional "Find everything on my network" sweep from one AP, on a click only, never scheduled. **Default yes.**
+8. AP address when the router cannot reserve and its pool fills the subnet: static address plus a plain warning ("your router may hand this address out"), no DHCP-client mode in v1 (OpenManage would need to follow an AP whose address moves). **Default yes.**
+9. Upgrade safety: an install with no role `router` but a device that looks like one keeps router mode until the role question is answered. **Default yes.**
+
+## 10. Review, 2026-11-17
+
+Opus review of this plan against settings-full, one-button-setup, device-data, ui-redesign, addresses, guest-wifi and the code. All fixes are folded into the sections above.
+
+| # | Sev | Finding | Fix |
+|---|---|---|---|
+| 1 | High | Fresh device advertises IPv6 (`odhcpd` RA/DHCPv6); section 6 turned off DHCPv4 only | `ra`, `dhcpv6`, `ndp` off in the command and in the check (6) |
+| 2 | High | Guest "isolation only" still lets guests reach home devices and the router page; conflicts with guest-wifi E4 "router only" | No guest creation in v1; AP-routed guest later (4, decision 5) |
+| 3 | High | IPAM lease rules (`fixed_ip`, unrecorded client) would flag every row with no DHCP host | Rules off in this mode; subnet from APs (4, AO3) |
+| 4 | High | Upgrade: role defaults to `access_point`, so an unroled router flips installs to AP-only | Records check + claim check, mode stays router until answered (2, decision 9) |
+| 5 | Med | One mode mixes router and DHCP; `dhcp_host` already exists separately | Two capabilities `router` and `dhcp` (2) |
+| 6 | Med | "Turn off Wi-Fi" breaks the wizard on the same PC and misses wired desktops | Computed step, full order on screen (6) |
+| 7 | Med | "Is it free" probe from the app host: Docker cannot ARP the LAN | AP only (6) |
+| 8 | Med | Rogue DHCP / one-server check assumed built; B2 is an unbuilt spike | Check reads device config; probe after B2 (4, 6, AO3) |
+| 9 | Med | "Settings > DHCP/Firewall/Internet" grey pages do not exist in UI v3 (router settings are per device) | Foreign router card in Devices + palette (5) |
+| 10 | Med | APs see few IPs; wired clients invisible; no names without leases | FDB, rDNS, optional sweep (4, decision 7) |
+| 11 | Low | "router disabled" fixture: devices have no enabled flag; offline router behaviour unstated | Role only; offline keeps router mode (1, AO0) |
+| 12 | Low | Dropbear alone = `probably_openwrt` gives false hits | Dropbear alone = `unknown` (3) |
+| 13 | Low | Health "lookup via gateway" wrong when DNS is AdGuard or Pi-hole | Use the AP's DNS server (4) |
+| 14 | Low | AP's own DHCP/RA could be switched on in settings | Refused in this mode (4) |
+| 15 | Low | No fallback when the router cannot reserve | Static + warning (decision 8) |

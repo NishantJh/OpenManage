@@ -128,6 +128,8 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 | **B. Auto, same segment (not built, decided 2026-11-17)** | Find the fresh device by IPv6 link-local and prepare it with no user step. Needs host networking for the app, which breaks a Windows installer, so it is dropped. Revisit only if a way without host networking is found. | Host networking: refused. |
 | **C. First-boot image (later)** | OpenManage-built image from self-hosted ASU ([firmware](firmware.md)): LAN is a DHCP client, DHCP server off, SSH key preinstalled, so the device appears by itself and is safe on a live LAN. | ASU mode (planned) and a flash. |
 
+**PC on the home network:** when the home subnet overlaps `192.168.1.0/24`, the PC must be disconnected from it (Wi-Fi off or home cable out) while cabled to the fresh device; the wizard shows the full order (copy, disconnect, run, reconnect, check) and the IPv6 handout goes off with DHCP (4.2 F9). Details: [ap-only-mode](ap-only-mode.md) section 6.
+
 **Main router not OpenWrt:** same path A, address and gateway come from the foreign router's subnet: [ap-only-mode](ap-only-mode.md) section 6.
 
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
