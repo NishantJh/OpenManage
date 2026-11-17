@@ -1,12 +1,14 @@
 import { useId, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Router, ShieldCheck, X } from "lucide-react";
 import { Button } from "./kit";
 import { useDialog } from "./dialog";
 
-// Full-screen guided flow (docs/ui-redesign.md 4.2 "Guided flows"). Left panel: device art and
-// a checklist of done and coming steps. Right panel: the step itself, passed as children with its
-// own buttons. Phone: the left panel shrinks to a header. Esc and the close button ask before
+// Guided flow (docs/ui-redesign.md 4.2 "Guided flows"), styled like the v3 `setup-*` mockup.
+// A flow with two or more steps is full screen (unless `short`): left a gradient panel (brand, device art in a
+// glass tile, title, checklist of steps), right "Question N of M", a progress bar and the step
+// itself, passed as children with its own buttons. A one-step flow, or `embedded`, keeps the
+// short form: a modal card with a pale rail. Phone: the left panel shrinks to a header. Esc and the close button ask before
 // leaving when `dirty`, so typed answers are never dropped by accident. `embedded` draws the same
 // two panels inside a page (no overlay, no close). The right panel keeps the `.modal` class so the
 // existing form styles and lab selectors still apply.
@@ -14,6 +16,8 @@ export type FlowShellProps = {
   title: ReactNode;
   eyebrow?: ReactNode;
   subtitle?: ReactNode;
+  short?: boolean; // keep the modal card even with several steps (e.g. restore)
+  footer?: ReactNode; // full-screen only: reassurance line at the bottom
   art?: ReactNode;
   steps?: string[];
   step?: number; // 1-based current step
@@ -29,6 +33,8 @@ export function FlowShell({
   title,
   eyebrow,
   subtitle,
+  footer,
+  short = false,
   art,
   steps = [],
   step = 1,
@@ -47,9 +53,24 @@ export function FlowShell({
     else onClose();
   }
   const ref = useDialog<HTMLElement>(embedded ? () => {} : requestClose);
+  const full = !embedded && !short && steps.length > 1;
   const rail = (
     <aside className="ui-flow-rail" aria-label="Steps">
+      {full && (
+        <div className="ui-flow-brand">
+          <span className="ui-flow-brand-icon">
+            <Router size={20} />
+          </span>
+          <b>OpenManage</b>
+        </div>
+      )}
       {art && <div className="ui-flow-art">{art}</div>}
+      {full && (
+        <div className="ui-flow-ident">
+          <h2 id={titleId}>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+      )}
       {steps.length > 0 && (
         <ol className="ui-flow-steps">
           {steps.map((label, i) => {
@@ -73,18 +94,44 @@ export function FlowShell({
   );
   const main = (
     <section className={"ui-flow-main modal " + className}>
-      <div className="modal-head">
-        <div>
-          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-          <h2 id={titleId}>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
+      {full && (
+        <div className="ui-flow-top">
+          <div className="ui-flow-top-row">
+            <span className="ui-flow-count">
+              Step {Math.min(step, steps.length)} of {steps.length}
+            </span>
+            {onClose && (
+              <button type="button" className="ui-flow-stop" onClick={requestClose}>
+                <X size={15} aria-hidden /> Stop
+              </button>
+            )}
+          </div>
+          <div
+            className="ui-flow-bar"
+            role="progressbar"
+            aria-label="Progress"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={Math.min(step, steps.length)}
+          >
+            <i style={{ width: (Math.min(step, steps.length) / steps.length) * 100 + "%" }} />
+          </div>
         </div>
-        {!embedded && onClose && (
-          <button type="button" className="close" aria-label="Close" onClick={requestClose}>
-            ×
-          </button>
-        )}
-      </div>
+      )}
+      {!full && (
+        <div className="modal-head">
+          <div>
+            {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          {!embedded && onClose && (
+            <button type="button" className="close" aria-label="Close" onClick={requestClose}>
+              ×
+            </button>
+          )}
+        </div>
+      )}
       {leaving && (
         <div className="ui-flow-leave" role="alertdialog" aria-label="Leave this flow?">
           <span>Leave this? What you typed so far is lost.</span>
@@ -97,6 +144,11 @@ export function FlowShell({
         </div>
       )}
       {children}
+      {full && footer && (
+        <p className="ui-flow-foot">
+          <ShieldCheck size={16} aria-hidden /> {footer}
+        </p>
+      )}
     </section>
   );
   const body = (
@@ -106,7 +158,7 @@ export function FlowShell({
     </>
   );
   const common = {
-    className: "ui-flow" + (embedded ? " ui-flow-embedded" : ""),
+    className: "ui-flow" + (embedded ? " ui-flow-embedded" : "") + (full ? " ui-flow-full" : ""),
     ...(embedded
       ? {}
       : {
@@ -125,5 +177,9 @@ export function FlowShell({
       {body}
     </div>
   );
-  return embedded ? shell : <div className="ui-flow-overlay">{shell}</div>;
+  return embedded ? (
+    shell
+  ) : (
+    <div className={"ui-flow-overlay" + (full ? " ui-flow-overlay-full" : "")}>{shell}</div>
+  );
 }
