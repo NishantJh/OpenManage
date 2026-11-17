@@ -55,7 +55,7 @@ func practiceFix(cfg uciConfig, code string) ([]configBatchInput, practiceFixInf
 		return nil, practiceFixInfo{}, false
 	}
 	f, ok := settingsField(key)
-	if !ok || !batchEditableField(f) || f.validate(value) != "" {
+	if !ok || !batchEditableField(f) || f.Validate(value) != "" {
 		return nil, practiceFixInfo{}, false
 	}
 	current, exists := readSettingFromConfig(cfg, f)

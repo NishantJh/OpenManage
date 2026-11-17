@@ -108,7 +108,7 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 			if !f.Removable || change.Value != "" {
 				return false, "this setting cannot be removed through this workflow"
 			}
-		} else if msg := f.validate(change.Value); msg != "" {
+		} else if msg := f.Validate(change.Value); msg != "" {
 			return false, msg
 		}
 	}
@@ -713,7 +713,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 			if !f.Removable || item.NewValue != "" || item.OldValue == "" {
 				return "failed", "a setting can no longer be removed; nothing was applied"
 			}
-		} else if msg := f.validate(item.NewValue); msg != "" {
+		} else if msg := f.Validate(item.NewValue); msg != "" {
 			return "failed", "a setting no longer passes validation; nothing was applied"
 		}
 		fields[i] = f

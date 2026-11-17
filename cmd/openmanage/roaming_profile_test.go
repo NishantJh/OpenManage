@@ -331,12 +331,12 @@ func TestBatchRemovalPlumbing(t *testing.T) {
 	}
 	md, _ := wirelessField("main", "mobility_domain")
 	for v, ok := range map[string]bool{"abcd": true, "ABCD": true, "abc": false, "abcde": false, "zzzz": false, "": false} {
-		if (md.validate(v) == "") != ok {
+		if (md.Validate(v) == "") != ok {
 			t.Errorf("mobility_domain %q", v)
 		}
 	}
 	rd, _ := wirelessField("main", "reassociation_deadline")
-	if rd.validate("999") == "" || rd.validate("1000") != "" || rd.validate("65535") != "" || rd.validate("65536") == "" {
+	if rd.Validate("999") == "" || rd.Validate("1000") != "" || rd.Validate("65535") != "" || rd.Validate("65536") == "" {
 		t.Error("reassociation_deadline range")
 	}
 	// A passphrase option is still locked even though a roaming flag contains "psk".
