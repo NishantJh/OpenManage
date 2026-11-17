@@ -251,7 +251,10 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 	hosts, herr := readDHCPHosts(session)
 	var cfg uciConfig
 	if herr == nil {
-		cfg, herr = exportDeviceConfig(session)
+		var text string
+		if cfg, text, herr = exportDeviceConfigText(session); herr == nil {
+			a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, text)
+		}
 	}
 	var pools []dhcpPoolSection
 	if herr == nil && req.Op == reservationOpPool {
