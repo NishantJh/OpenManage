@@ -134,7 +134,7 @@ Proposed defaults, for Nishant to confirm:
 4. No reading of the foreign router's lease table in v1; optional paste or upload later (AO7). AP-only mode only; router mode reads leases from the OpenWrt router as today. [Yes, 2026-11-17.]
 5. Guest Wi-Fi in AP-only mode: shared guest network (no VLAN, guests can reach home devices, said plainly), also offered in router mode for users who do not want VLANs. [Decided 2026-11-17.]
 6. SQM, firewall, DNS names stay off until an OpenWrt router exists (no AP-side substitute). [Yes, 2026-11-17.]
-7. "Find everything on my network" sweep from one AP: on a click, and on a schedule (default every 6 h, user can change or turn off), paced (one address per 50 ms, a /24 in about 13 s). Nothing breaks with no router; the pacing only keeps the traffic gentle on battery devices. **Proposed default, awaiting OK.**
+7. "Find everything on my network" sweep from one AP: on a click, and on a schedule (default every 6 h, user can change or turn off), paced (one address per 50 ms, a /24 in about 13 s). Nothing breaks with no router; the pacing only keeps the traffic gentle on battery devices. [Yes, 2026-11-17.]
 8. [Yes, 2026-11-17.] AP address when the router cannot reserve and its pool fills the subnet: static address plus a plain warning ("your router may hand this address out"), no DHCP-client mode in v1 (OpenManage would need to follow an AP whose address moves). **Default yes.**
 9. [Yes, 2026-11-17.] Upgrade safety: an install with no role `router` but a device that looks like one keeps router mode until the role question is answered. **Default yes.**
 
