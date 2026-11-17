@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
-import { startPoll } from "../useApi";
-import { apiFetch } from "../api";
 import { plainError } from "../plainError";
+import { useApi } from "../useApi";
 import { Callout } from "./ui";
 import type { Device } from "../types";
 
@@ -26,29 +24,11 @@ export default function ApPollStatus({
   devices: Device[];
   tracking: boolean;
 }) {
-  const [status, setStatus] = useState<PollStatus[]>([]),
-    [error, setError] = useState("");
-  useEffect(() => {
-    if (!tracking) return;
-    let live = true;
-    const load = async () => {
-      try {
-        const r = await apiFetch("/api/wifi-clients/status");
-        if (r.ok && live) {
-          setStatus(await r.json());
-          setError("");
-        } else if (live) setError("Could not read the access-point poll status.");
-      } catch {
-        if (live) setError("Could not read the access-point poll status.");
-      }
-    };
-    void load();
-    const stop = startPoll(() => void load(), 60000);
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [tracking]);
+  const { data: status = [], error } = useApi<PollStatus[]>("/api/wifi-clients/status", {
+    pollMs: 60000,
+    enabled: tracking,
+    fallback: "Could not read the access-point poll status.",
+  });
   const absent = new Set(devices.filter((d) => d.wifi_absent).map((d) => d.id));
   const visible = status.filter((s) => !absent.has(s.device_id));
   const bad = visible.filter((s) => !s.ok),

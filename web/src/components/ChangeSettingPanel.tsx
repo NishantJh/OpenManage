@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Eye, ShieldCheck } from "lucide-react";
-import { apiFetch, apiJSON } from "../api";
+import { apiJSON } from "../api";
 import type { ConfigChangeRecord, Device, WritableSetting } from "../types";
 import { Field, Select, TextInput, useAutoClear, shortTime } from "./ui";
 
@@ -41,8 +41,14 @@ export default function ChangeSettingPanel({
   useAutoClear(message?.tone === "notice", () => setMessage(null));
   async function loadHistory() {
     try {
-      const r = await apiFetch("/api/devices/" + device.id + "/config-changes");
-      if (r.ok) setHistory(await r.json());
+      setHistory(
+        await apiJSON<ConfigChangeRecord[]>(
+          "/api/devices/" + device.id + "/config-changes",
+          "GET",
+          undefined,
+          "Could not load the change history",
+        ),
+      );
     } catch {
       /* history is optional */
     }
