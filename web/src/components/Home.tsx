@@ -7,6 +7,7 @@ import {
   Download,
   History,
   Plus,
+  Zap,
   RefreshCw,
   Router,
   TriangleAlert,
@@ -106,6 +107,7 @@ export default function Home({
   const [clients, setClients] = useState<WifiClient[] | null>(null);
   const [usage, setUsage] = useState<UsageView | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const canSeeUsage = role === "admin" || role === "operator";
   useEffect(() => {
     let live = true;
@@ -143,16 +145,6 @@ export default function Home({
   const offline = devices.filter((d) => d.status === "offline").length;
   const routers = devices.filter((d) => d.role === "router").length;
   const clientsNow = clients?.filter((c) => c.connected).length ?? null;
-  const attentionCount =
-    attention.state.phase === "ready"
-      ? attention.state.data.items.filter((i) => i.source !== "setup").length
-      : null;
-  const attentionSubtitle =
-    attentionCount === null
-      ? ""
-      : attentionCount
-        ? ` ${attentionCount} ${attentionCount === 1 ? "thing needs" : "things need"} you.`
-        : " Nothing needs you.";
   const heroItems =
     attention.state.phase === "ready"
       ? attention.state.data.items.filter((i) => i.source !== "setup")
@@ -215,36 +207,6 @@ export default function Home({
 
   return (
     <div>
-      <PageHeader
-        icon={<Router size={22} />}
-        tone="blue"
-        title={greeting() + ", " + username}
-        subtitle={
-          loading || loadError
-            ? "Loading your network."
-            : devices.length +
-              " devices, " +
-              (clientsNow ?? 0) +
-              " Wi-Fi clients." +
-              attentionSubtitle
-        }
-        actions={
-          <>
-            {(role === "admin" || role === "operator") && (
-              <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
-                Make Wi-Fi better
-              </Button>
-            )}
-            <Button icon={<RefreshCw size={16} />} onClick={() => navigate("/checks")}>
-              Checks
-            </Button>
-            <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
-              Add device
-            </Button>
-          </>
-        }
-      />
-
       {loadError && (
         <div className="error">
           <TriangleAlert size={16} />
@@ -258,10 +220,60 @@ export default function Home({
         clientsBy={clientsBy}
         items={heroItems}
         loading={loading || attention.state.phase === "loading"}
+        greeting={greeting() + ", " + username}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
       />
+
+      <div className="ui-home-split home-needs">
+        <div className="home-needs-main">
+          {simple && !showAll && heroItems.length > 0 ? (
+            <>
+              <GuidedCard
+                items={heroItems.map((item) => ({
+                  id: item.key,
+                  title: item.title,
+                  body: <p>{item.detail}</p>,
+                  primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
+                }))}
+              />
+              {heroItems.length > 1 && (
+                <Button variant="link" onClick={() => setShowAll(true)}>
+                  See all {heroItems.length}
+                </Button>
+              )}
+            </>
+          ) : (
+            <WidgetBoundary name="Needs you">
+              <AttentionCard
+                state={attention.state}
+                role={role}
+                devices={devices}
+                onReload={() => void attention.reload()}
+                onDismiss={attention.dismiss}
+                onRestore={attention.restore}
+                onReviewChanges={onReviewChanges}
+              />
+            </WidgetBoundary>
+          )}
+        </div>
+        <Card icon={<Zap size={16} />} tone="indigo" title="Do something">
+          <div className="home-actions">
+            <Button icon={<Plus size={16} />} onClick={onAdd}>
+              Add a device
+            </Button>
+            {(role === "admin" || role === "operator") && (
+              <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
+                Make Wi-Fi better
+              </Button>
+            )}
+            <Button icon={<RefreshCw size={16} />} onClick={() => navigate("/checks")}>
+              Run checks
+            </Button>
+          </div>
+        </Card>
+      </div>
 
       <div className="ui-home-kpis">
         <KpiTile
@@ -374,29 +386,6 @@ export default function Home({
 
         <WidgetBoundary name="A leftover">
           <TidyUpCard role={role} />
-        </WidgetBoundary>
-
-        {simple && heroItems.length > 0 && (
-          <GuidedCard
-            items={heroItems.map((item) => ({
-              id: item.key,
-              title: item.title,
-              body: <p>{item.detail}</p>,
-              primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
-            }))}
-          />
-        )}
-
-        <WidgetBoundary name="Needs you">
-          <AttentionCard
-            state={attention.state}
-            role={role}
-            devices={devices}
-            onReload={() => void attention.reload()}
-            onDismiss={attention.dismiss}
-            onRestore={attention.restore}
-            onReviewChanges={onReviewChanges}
-          />
         </WidgetBoundary>
       </div>
 

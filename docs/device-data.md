@@ -148,7 +148,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 - Home hero and network picture (UX4) read only the device list, client list and attention feed Home already holds; no fetch added.
 - Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card; nothing is stored. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
-- Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today).
+- Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.
 
 ## 5. Fit with connections

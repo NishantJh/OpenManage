@@ -16,6 +16,7 @@ Contents:
 - [Device-data store review, 2026-11-16](reviews/store-review-2026-11-16.md) (separate file: findings R1-R30 on slices S0-S13, fix order)
 - [Security re-review, 2026-11-16](reviews/security-review-2026-11-16.md) (separate file: earlier fixes checked, new findings N1-N7, design rules P1-P12 for planned work)
 - [Goal review, 2026-11-16](reviews/goal-review-2026-11-16.md) (separate file: gaps against "replace LuCI" and "newbies and experts", one roadmap order, decisions)
+- [UI v3 audit, 2026-11-17](reviews/ui-v3-audit-2026-11-17.md) (build vs mockups, gap list G1-G13, why the UI rules failed, stronger rules and the UXG layout guard)
 - [openUF ideas review, 2026-11-17](ideas/openuf-ideas.md) (separate file: 13 ideas from a GPL AP project, verdicts, where each landed, decisions)
 
 
