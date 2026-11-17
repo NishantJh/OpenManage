@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import SupportLinks from "./SupportLinks";
+import { Button } from "./ui";
 import type { Tone } from "./ui";
 
 export const sectionIcons: Record<SectionKey, ReactNode> = {
@@ -119,16 +120,15 @@ export default function Sidebar({
       </nav>
       <div className="sidebar-bottom">
         {onToggleRail && (
-          <button
-            type="button"
+          <Button
+            variant="icon"
             className="rail-toggle"
-            aria-pressed={rail}
-            aria-label={rail ? "Expand the sidebar" : "Collapse the sidebar"}
+            ariaPressed={rail}
+            ariaLabel={rail ? "Expand the sidebar" : "Collapse the sidebar"}
             title={rail ? "Expand the sidebar" : "Collapse the sidebar"}
             onClick={onToggleRail}
-          >
-            {rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
+            icon={rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          />
         )}
         <div className="support">
           <small>Free for personal use</small>
