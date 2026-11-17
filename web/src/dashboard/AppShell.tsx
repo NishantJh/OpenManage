@@ -5,6 +5,7 @@ import type { Device } from "../types";
 import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
 import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
+import SupportLinks from "../components/SupportLinks";
 import { BottomSheet, Button, CommandPalette, ModeSwitch, ShortcutSheet } from "../components/ui";
 import type { PaletteItem } from "../components/ui";
 
@@ -166,7 +167,9 @@ export default function AppShell({
   const initials = username.slice(0, 2).toUpperCase();
   const roleText =
     role === "admin" ? "Administrator" : role === "operator" ? "Operator" : "Read-only";
-  const phoneSections = sections.filter((x) => ["home", "devices", "wifi", "map"].includes(x.key));
+  // Bottom bar order from the mockup: Home, Devices, Wi-Fi, Map, then More.
+  const phoneKeys = ["home", "devices", "wifi", "map"];
+  const phoneSections = phoneKeys.flatMap((k) => sections.filter((x) => x.key === k));
   const moreSections = sections.filter((x) => !["home", "devices", "wifi", "map"].includes(x.key));
   const moreActive = moreSections.some((x) => x.key === sectionOf(page).key);
   return (
@@ -189,9 +192,9 @@ export default function AppShell({
             onClick={() => setPaletteOpen(true)}
           >
             <Search size={16} />
-            <span>Search devices and pages</span>
+            <span>Search devices, settings, actions</span>
             <kbd className="search-hint" aria-hidden="true">
-              /
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318 K" : "Ctrl K"}
             </kbd>
           </button>
           <div className="top-actions">
@@ -318,6 +321,18 @@ export default function AppShell({
                 {x.label}
               </Button>
             ))}
+            <div className="support support-mobile">
+              <small>Free for personal use</small>
+              <SupportLinks />
+              <a
+                className="support-license"
+                href="https://github.com/NishantJh/OpenManage/blob/main/COMMERCIAL.md"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Commercial license
+              </a>
+            </div>
           </div>
         </BottomSheet>
       )}
