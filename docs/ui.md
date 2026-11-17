@@ -160,7 +160,8 @@ Every button, link, field, dropdown, toggle, tab, chip, card, table, pill, menu,
 11. **Looks like what it does (P9, P12):** clickable things look clickable; read-only text does not look like a field; familiar icons.
 12. **Fast (P11):** remembers last choices where useful; no extra steps.
 13. **Ends clearly (P13):** a finished action says it is done and what is next.
-14. **Four states:** loading, empty (with next step), error (with Retry) and populated (long text, many rows) are handled.
+14. **Four states:** loading, empty (with next step), error (with Retry) and populated (long text, many rows) are handled, and shown in the stress demo screenshots.
+15. **Matches the mockup:** side by side with its v3 mockup at 1440 and 390; no text overlaps, clips or wraps one word per line.
 
 A PR that touches web/ includes this checklist in its body with each item ticked or an exception noted.
 
@@ -467,7 +468,7 @@ Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their ow
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
 - Each slice assumes earlier ones are merged.
 - Branch from latest main. Run `cd web && npm ci && npm run build`.
-- Before/after screenshots at 1440 and 390 px wide with `VITE_DEMO=1 npm run dev`; attach to the PR.
+- Side-by-side images, mockup left and build right, at 1440 and 390 px, light and dark, Simple and Expert where they differ, normal and stress demo (`VITE_DEMO=1 npm run dev`); save in Library `designs/ui-v3/<slice>/`, link in the PR, and list every "Differs from mockup" item in the PR body. The thread checks the match before merge; a non-empty list needs Nishant's OK. A list or picture that draws N items gets a unit test for 1..max items with long names. Rules and the CI layout guard: [UI v3 audit](reviews/ui-v3-audit-2026-11-17.md) section 3.
 - No feature removed. Moving is fine; old URLs must keep working.
 - Update plan.md in the same PR.
 - Ask Nishant before merging (not docs-only).
