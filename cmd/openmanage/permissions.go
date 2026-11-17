@@ -155,6 +155,8 @@ var permissions = map[string][]string{
 	"preview_config_change_batch":               rolesAdmin,
 	"preview_device_template":                   rolesAdmin,
 	"preview_setup_plan":                        rolesAdmin,
+	"first_contact_plan":                        rolesAdmin,
+	"first_contact_check":                       rolesAdmin,
 	"preview_firmware_rollout":                  rolesAdmin,
 	"preview_roaming_profile":                   rolesAdmin,
 	"preview_shared_settings":                   rolesAdmin,

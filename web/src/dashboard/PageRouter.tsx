@@ -100,6 +100,7 @@ export default function PageRouter({
   onRetryLoad,
   onRefreshDevices,
   onAdd,
+  onPrepare,
   onEnroll,
   onHealthCheck,
   onRemove,
@@ -135,6 +136,7 @@ export default function PageRouter({
   onRetryLoad: () => void;
   onRefreshDevices: () => Promise<void>;
   onAdd: () => void;
+  onPrepare: () => void;
   onEnroll: (d: Device) => void;
   onHealthCheck: (d: Device) => void;
   onRemove: (d: Device) => void;
@@ -330,6 +332,7 @@ export default function PageRouter({
           loading={loading}
           loadError={error}
           onAdd={onAdd}
+          onPrepare={onPrepare}
           attention={attention}
           onReviewChanges={onReviewChanges}
         />
