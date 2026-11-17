@@ -9,6 +9,7 @@ import "./styles.css";
 import "./theme.css";
 import "./components/ui/ui.css";
 import "./components/ui/motion.css";
+import "./components/ui/parts.css";
 import { installDemo } from "./demo";
 // Light is the default. A saved choice wins; the top-bar toggle writes it.
 try {
@@ -18,8 +19,19 @@ try {
   document.documentElement.dataset.theme = "light";
 }
 if (import.meta.env.VITE_DEMO === "1") installDemo();
+// Demo-only kit gallery at /kit (UX1). Not reachable in a real build.
+const Gallery =
+  import.meta.env.VITE_DEMO === "1" && location.pathname === "/kit"
+    ? React.lazy(() => import("./components/ui/Gallery"))
+    : null;
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    {Gallery ? (
+      <React.Suspense fallback={null}>
+        <Gallery />
+      </React.Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );
