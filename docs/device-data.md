@@ -253,7 +253,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Observations | Leases, neighbours (ARP), bridge FDB, swconfig switch ARL (planned, C3p), port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
 | Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
 | Clients | Wi-Fi clients, signal, roams, rooms; planned: link rates and retries from `iw station dump` (G7a quality word) | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
-| Radio environment | Channel scans, neighbour APs, noise; planned: DFS channel state and radar events (R12) | `wifi_channel_state` (+ scan results, new), radar events (new) | auto channel scan, advisor, status poll (`logread`) |
+| Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored; shown later) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
 | Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
@@ -303,8 +303,8 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | network (SSID) | security, roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
 | wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
-| wifi | DFS channel (device, radio, channel) | state (usable, available, unavailable), until | `iw phy channels` (R12) |
-| wifi | radar event (device, radio, time) | channel, width, moved to | `logread` on the status poll (R12) |
+| wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored, shown later) |
+| wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored, shown later) |
 | services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
 | wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |

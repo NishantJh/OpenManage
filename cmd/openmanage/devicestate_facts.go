@@ -38,7 +38,7 @@ const (
 func recordDomain(category, entity string) string {
 	switch {
 	case category == "device", category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
-		entity == entityNeighbourAP || entity == entityChanSurvey):
+		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
@@ -51,7 +51,9 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityNeighbourAP || entity == entityChanSurvey || (isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
+	return entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityNeighbourAP ||
+		entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
+		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 
 // quietRecord marks records that are stored and change-tracked but whose coming and going does
