@@ -304,7 +304,7 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Usage (B1c)** | Range tabs, area chart, per-device table with bars, top clients. |
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
-| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. |
+| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
 | **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. |
 
 ### 8. Room for future features
