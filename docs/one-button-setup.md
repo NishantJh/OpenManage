@@ -128,6 +128,8 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 | **B. Auto, same segment (not built, decided 2026-11-17)** | Find the fresh device by IPv6 link-local and prepare it with no user step. Needs host networking for the app, which breaks a Windows installer, so it is dropped. Revisit only if a way without host networking is found. | Host networking: refused. |
 | **C. First-boot image (later)** | OpenManage-built image from self-hosted ASU ([firmware](firmware.md)): LAN is a DHCP client, DHCP server off, SSH key preinstalled, so the device appears by itself and is safe on a live LAN. | ASU mode (planned) and a flash. |
 
+**Main router not OpenWrt:** same path A, address and gateway come from the foreign router's subnet: [ap-only-mode](ap-only-mode.md) section 6.
+
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
 
 A fresh OpenWrt device has no root password and accepts an SSH login with an empty one from the LAN. The wizard enrolls with the empty password, installs its key, then sets a generated device password in the first apply. The password is shown once with an "I saved it" tick and never stored (settings-full decision 3; OpenManage logs in by key). **Confirm in lab** that 24.10 and 25.12 still accept the empty-password login.
