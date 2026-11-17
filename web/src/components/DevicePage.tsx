@@ -1,4 +1,5 @@
 import ChangesCard from "./ChangesCard";
+import SetupPreview from "./SetupPreview";
 import { useEffect, useState } from "react";
 import {
   Antenna,
@@ -422,6 +423,7 @@ export default function DevicePage({
             </Card>
           )}
           <ChangesCard deviceId={device.id} role={role} limit={10} />
+          {role === "admin" && device.has_key && <SetupPreview device={device} />}
           <div className="ui-home-kpis">
             <KpiTile
               compact

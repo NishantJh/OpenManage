@@ -145,6 +145,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 - One-button setup preview (OB0) reads only: config via `stateConfigOf`, packages from `device/package` records. It stores nothing; the run record comes with OB1.
 - Home "Finish setting up" card (UX13) reads only: monitoring settings, chat destinations, floor plan placements and guest Wi-Fi groups. It stores nothing; "Hide this" is a browser setting, not a network fact.
 - Prepare a new device (OB0b) reads the address plan (`ipamView`) only. It stores nothing: the device does not exist in OpenManage until it is added, and what it learns then goes through the normal add and read path.
+- Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card; nothing is stored.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today).
 - The mtime stamp reads no file content.

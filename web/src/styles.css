@@ -4576,3 +4576,22 @@ td:nth-child(4) {
 .prep-check li.bad b {
   color: var(--bad-ink);
 }
+.setup-group {
+  display: grid;
+  gap: 8px;
+}
+.setup-group h3 {
+  margin: 8px 0 0;
+  font: 600 14px var(--font);
+}
+.modal .ui-check {
+  display: flex;
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: normal;
+}
+.modal .ui-check input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
