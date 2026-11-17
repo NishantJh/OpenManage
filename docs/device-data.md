@@ -302,6 +302,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
 | wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |
+| firewall | client block or pause (client) | kind (block, pause until), rule section or AP deny-list entry, who set it | UCI `firewall` / `wireless` tagged rule, user (L18, N7, planned) |
 | wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
 | wifi | client on AP (client, device) | signal, link rates, retries (planned, G7a), connected, room, since | client poll, rooms |
 | network | interface (device, name) | proto, IP/CIDR, gateway, DNS, device/bridge | UCI `network` |
@@ -312,6 +313,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | addresses | subnet (device, interface) | CIDR, pool start/end, lease time | UCI `dhcp` + `network` |
 | addresses | reservation (device, section) | name, MACs, IP | UCI `dhcp` |
 | addresses | lease (device, MAC) | IP, name, expires | lease file |
+| addresses | imported lease (MAC) | IP, name, imported on | user paste or upload (AO7, planned) |
 | addresses | neighbour (device, IP) | MAC, seen | ARP |
 | addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
 | firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
@@ -319,6 +321,8 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
 | traffic | counters (device/iface/client, hour) | rx, tx | usage poll |
 | probes | probe run (id) | kind, result, evidence | port probe, mesh, path test, rogue DHCP |
+| probes | speed test (router, time) | down, up, latency idle and loaded, server | app-side test (OB4, planned) |
+| network | internet health (router, time) | WAN up or down, outage start and end, gateway latency | status poll (N7, planned) |
 | outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |
 | home | room, placement, anchor | name, shape, position | user, Home Assistant |
 | history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
