@@ -246,7 +246,7 @@ Plus Jakarta Sans. Display 32/800 (hero only) · h1 27/800 · h2 19/700 · card 
 ### 3.4 Icons and pictures
 
 - **Icons:** Lucide, already bundled. Stroke 1.9. Sizes 16 (buttons, tabs), 18 (nav, card tiles), 20 (phone bar), 24 (page header). Every card header and empty state has one.
-- **Device art** (new, `DeviceArt`): small SVG drawings: router, access point (disc), access point (desk), switch, unknown. Chosen by role and model family. LEDs follow live state: green online, amber needs you, grey offline; a soft pulse when traffic flows. Used on device cards, device header, Home list, setup flow. No per-model photos (decision 4).
+- **Device art** (new, `DeviceArt`): small SVG drawings: router, access point (disc), access point (desk), switch, unknown. Chosen by role and model family; access point defaults to desk, disc only on a clear ceiling-model name (whole-word match). LEDs follow live state: green online, amber needs you, grey offline; a soft pulse when traffic flows. Used on device cards, device header, Home list, setup flow. No per-model photos (decision 4).
 - **Network picture** (new, `NetworkPicture`): internet, router, access points, client counts, links. Dots travel along live links; a broken link is dashed and red. One renderer for the Home hero (small) and Connections (large, pan and zoom). Fed from the store and, later, the connections module.
 - **Spot illustrations** (new, `Illustration`): about eight two-tone SVGs for empty states, first run, success and error. Built from tokens so they follow the theme. Under 3 KB each.
 - **Port strip:** rear-panel view with glowing LEDs (keeps the look Nishant liked in S14a).
