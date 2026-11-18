@@ -3,3 +3,6 @@
 # Delete a function's line in the same PR that wires it (owner decision 2026-11-17).
 scanFromRecords # G10, wired later (Wi-Fi advisor)
 app.loadStoredScan # G10, wired later (Wi-Fi advisor)
+parseSwconfigARL # G11, wired later (C3p port probe)
+swconfigHasARL # G11, wired later (C3p port probe)
+swconfigARLCommand # G11, wired later (C3p port probe)
