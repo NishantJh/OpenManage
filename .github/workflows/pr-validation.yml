@@ -101,13 +101,18 @@ jobs:
       - name: UI layout guard
         if: steps.scope.outputs.docs_only != 'true' && (steps.scope.outputs.web != 'false')
         # Demo build at 390/1000/1440, light/dark, Simple/Expert, normal/stress data: fails on
-        # overlapping or clipped text, sideways scroll, one-word wrap, console errors.
+        # overlapping or clipped text, sideways scroll, one-word wrap, console errors, plus the
+        # mockup-plan rules in scripts/ui-layout-rules.mjs (one primary per card, raw controls,
+        # card nesting, headings, repeated sentences, one tab row, 44 px targets, the page h1).
+        # The rules have a self-test (fixtures that must fire and must stay quiet) that runs in
+        # this step with the same Playwright install.
         run: |
           cd web
           VITE_DEMO=1 npx vite build --outDir "$RUNNER_TEMP/demo-dist" --emptyOutDir
           cd ..
           mkdir -p "$RUNNER_TEMP/pw"
           (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install chromium >/dev/null)
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node --test scripts/ui-layout-guard.test.mjs
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-layout-guard.mjs --serve "$RUNNER_TEMP/demo-dist" "$RUNNER_TEMP/layout-guard"
       - name: Upload layout guard screenshots
         if: always() && steps.scope.outputs.docs_only != 'true' && steps.scope.outputs.web != 'false'

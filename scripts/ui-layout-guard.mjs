@@ -6,12 +6,15 @@
 // Screenshots are written for pages with findings; --shots writes every page.
 // Base URL serves a `VITE_DEMO=1` build (`npm run build` in web/, then `npx vite preview`).
 // Needs the `playwright` package and a Chromium (OPENMANAGE_UI_CHROMIUM may point at one).
+// The rules live in scripts/ui-layout-rules.mjs (shared with ui-layout-guard.test.mjs); every
+// route must have an entry in scripts/ui-mockup-map.json (name + mockup, or null with reason).
 // Known findings live in scripts/ui-layout-baseline.txt (ratchet: new findings fail; fixed ones
 // should be dropped with `--update-baseline`, which only ever shrinks it in a PR).
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inspect, mapProblems } from "./ui-layout-rules.mjs";
 
 const args = process.argv.slice(2);
 const serveAt = args.indexOf("--serve");
@@ -99,173 +102,15 @@ const widths = quick ? [390, 1440] : [390, 1000, 1440];
 const themes = quick ? ["light"] : ["light", "dark"];
 const modes = ["simple", "expert"];
 
-// Runs inside the page. Returns findings as short strings.
-function inspect() {
-  const out = [];
-  const vis = (el) => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) return false;
-    // checkVisibility also covers closed <details> content (content-visibility: hidden).
-    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true }))
-      return false;
-    return true;
-  };
-  const label = (el) => {
-    const t = (el.textContent || "").trim().replace(/\s+/g, " ").replace(/\d+/g, "#").slice(0, 28);
-    const c = typeof el.className === "string" ? el.className : (el.className?.baseVal ?? "");
-    return `${el.tagName.toLowerCase()}${c ? "." + c.trim().split(/\s+/)[0] : ""}"${t}"`;
-  };
-  // Leaf text boxes: elements that own non-empty text nodes (HTML and SVG).
-  const boxes = [];
-  const all = document.querySelectorAll("body *");
-  for (const el of all) {
-    if (["SCRIPT", "STYLE", "SVG", "PATH"].includes(el.tagName.toUpperCase())) continue;
-    let own = "";
-    for (const n of el.childNodes) if (n.nodeType === 3) own += n.textContent;
-    if (!own.trim() || !vis(el) || el.classList.contains("sr-only")) continue;
-    // Fixed and sticky bars (phone bottom bar, top bar) float over content on purpose.
-    let floats = false;
-    for (let p = el; p && p !== document.body; p = p.parentElement) {
-      const pos = getComputedStyle(p).position;
-      if (pos === "fixed" || pos === "sticky") floats = true;
-    }
-    if (floats) continue;
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    // Text an ellipsis, overflow clip or scroller hides is not drawn: keep only the visible part,
-    // clipped by the element itself and by every ancestor that clips (overflow not visible).
-    const clips = [];
-    for (let q = el; q && q !== document.body; q = q.parentElement) {
-      const c = getComputedStyle(q);
-      if (c.overflowX !== "visible" || c.overflowY !== "visible") clips.push(q.getBoundingClientRect());
-    }
-    const rects = [];
-    for (const r of range.getClientRects()) {
-      let l = r.left, rt = r.right, t = r.top, bt = r.bottom;
-      for (const c of clips) {
-        l = Math.max(l, c.left);
-        rt = Math.min(rt, c.right);
-        t = Math.max(t, c.top);
-        bt = Math.min(bt, c.bottom);
-      }
-      if (rt - l > 1 && bt - t > 1) rects.push({ left: l, right: rt, top: t, bottom: bt, width: rt - l, height: bt - t });
-    }
-    if (!rects.length) continue;
-    const r = el.getBoundingClientRect();
-    // Skip text a scroller or overflow clip hides (it is not drawn there).
-    boxes.push({ el, rects, r });
-  }
-  // (a) two text boxes intersecting
-  const inter = (a, b) => {
-    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-    const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    return w > 2 && h > 2 ? w * h : 0;
-  };
-  for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++) {
-      const A = boxes[i], B = boxes[j];
-      if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
-      let hit = 0;
-      for (const ra of A.rects) for (const rb of B.rects) hit = Math.max(hit, inter(ra, rb));
-      if (hit > 6) out.push(`overlap: ${label(A.el)} x ${label(B.el)}`);
-    }
-  // (b) clipped text: overflow hidden, content wider than box, no ellipsis
-  for (const { el } of boxes) {
-    const cs = getComputedStyle(el);
-    if (cs.overflowX === "visible") continue;
-    if (el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== "ellipsis" && cs.overflowX === "hidden")
-      out.push(`clipped: ${label(el)}`);
-    else if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1 && !el.title && !el.getAttribute("aria-label"))
-      out.push(`ellipsis without title: ${label(el)}`);
-  }
-  // (c) element outside its card box
-  for (const card of document.querySelectorAll('[class*="card"], [class*="panel"]')) {
-    if (!vis(card)) continue;
-    const cs = getComputedStyle(card);
-    if (cs.overflowX !== "visible") continue;
-    const cr = card.getBoundingClientRect();
-    for (const { el, r } of boxes) {
-      if (!card.contains(el) || el === card) continue;
-      if (r.right > cr.right + 2 || r.left < cr.left - 2) {
-        // a scroller between card and element may legitimately hold it
-        let scrolled = false;
-        for (let p = el.parentElement; p && p !== card; p = p.parentElement)
-          if (getComputedStyle(p).overflowX !== "visible") scrolled = true;
-        if (!scrolled) out.push(`outside card: ${label(el)} in ${label(card)}`);
-      }
-    }
-  }
-  // (d) sideways page scroll
-  const se = document.scrollingElement;
-  if (se && se.scrollWidth > window.innerWidth + 1) out.push("sideways scroll");
-  // (e) narrow text block with more than 3 lines
-  for (const { el, r } of boxes) {
-    const cs = getComputedStyle(el);
-    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-    if (r.width < 120 && r.height / lh > 3.5 && el.textContent.trim().split(/\s+/).length > 3)
-      out.push(`narrow wrap: ${label(el)}`);
-  }
-  // (f) side padding: text and nested boxes keep MIN_SIDE px of space to the left and right edge of
-  // the nearest bordered or filled box around them (design rule: every bubble/box has empty space
-  // on its sides). Small controls (pills, buttons, inputs) are not containers.
-  const MIN_SIDE = 12;
-  const bodyBg = getComputedStyle(document.body).backgroundColor;
-  const surfaceCache = new Map();
-  const isSurface = (el) => {
-    if (surfaceCache.has(el)) return surfaceCache.get(el);
-    let yes = false;
-    if (el !== document.body && !["BUTTON", "INPUT", "SELECT", "TEXTAREA", "A", "SPAN", "LABEL", "TR", "TD", "TH", "LI", "TABLE", "THEAD", "TBODY"].includes(el.tagName)) {
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (r.width >= 160 && r.height >= 40 && cs.display !== "inline" && cs.position !== "fixed") {
-        const bw = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-        const bc = cs.borderLeftColor;
-        const bordered = bw > 0 && !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(bc);
-        const m = cs.backgroundColor.match(/rgba?\(([^)]+)\)/);
-        const a = m ? (m[1].split(",")[3] ?? "1") : "0";
-        const filled = m && parseFloat(a) > 0.05 && cs.backgroundColor !== bodyBg;
-        yes = bordered || !!filled;
-      }
-    }
-    surfaceCache.set(el, yes);
-    return yes;
-  };
-  const surfaceOf = (el) => {
-    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (isSurface(p)) return p;
-    return null;
-  };
-  const sideGap = (child, host) => {
-    const hr = host.getBoundingClientRect();
-    const hs = getComputedStyle(host);
-    const inL = hr.left + parseFloat(hs.borderLeftWidth);
-    const inR = hr.right - parseFloat(hs.borderRightWidth);
-    return { l: child.left - inL, r: inR - child.right };
-  };
-  for (const { el, rects } of boxes) {
-    // Full-bleed tables and SVG drawings run to the card edge on purpose; their cells scroll or wrap.
-    if (el.closest("table, svg")) continue;
-    const host = surfaceOf(el);
-    if (!host) continue;
-    const hs = getComputedStyle(host);
-    if (hs.overflowX === "auto" || hs.overflowX === "scroll") continue;
-    const left = Math.min(...rects.map((x) => x.left));
-    const right = Math.max(...rects.map((x) => x.right));
-    const g = sideGap({ left, right }, host);
-    if (g.l < MIN_SIDE - 0.5 || g.r < MIN_SIDE - 0.5)
-      out.push(`side padding: ${label(el)} in ${label(host)} (${Math.round(Math.min(g.l, g.r))}px)`);
-  }
-  for (const el of document.querySelectorAll("body *")) {
-    if (!isSurface(el) || !vis(el)) continue;
-    const host = surfaceOf(el);
-    if (!host) continue;
-    const hs = getComputedStyle(host);
-    if (hs.overflowX === "auto" || hs.overflowX === "scroll") continue;
-    const g = sideGap(el.getBoundingClientRect(), host);
-    // Boxes may sit flush (full-bleed table, layout column); they must never poke out of the host.
-    if (g.l < -1 || g.r < -1)
-      out.push(`side padding: box ${label(el)} in ${label(host)} (${Math.round(Math.min(g.l, g.r))}px)`);
-  }
-  return [...new Set(out)];
+// Rule 9: every walked route must have a mockup-map entry (name + mockup, or null with
+// reason). A new route without an entry fails here, so it is always decided where it maps.
+const mockupMap = JSON.parse(
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "ui-mockup-map.json"), "utf8"),
+);
+const mapIssues = mapProblems([...pages, ...extraPages].map(([, p]) => p), mockupMap);
+if (mapIssues.length) {
+  console.error(`mockup map is missing entries:\n  ${mapIssues.join("\n  ")}`);
+  process.exit(1);
 }
 
 const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
@@ -294,7 +139,7 @@ try {
           await page.waitForTimeout(400);
           // Open every <details> so content hidden in a collapsed section is checked too.
           await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-          const findings = await page.evaluate(inspect);
+          const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
           for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
           for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
           if (findings.length || flags.includes("--shots")) {
