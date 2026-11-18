@@ -25,10 +25,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - name: Build frontend
+      - name: Check and build frontend
         working-directory: web
         run: |
           npm ci --no-audit --no-fund
+          npm run format:check
+          npm run lint
+          npm test
           npm run build
       - name: Prepare embedded assets
         run: mkdir -p cmd/openmanage/web/dist && cp -a web/dist/. cmd/openmanage/web/dist/

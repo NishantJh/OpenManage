@@ -131,7 +131,7 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | Wi-Fi on-times and Pause (R10) | Wi-Fi > Networks card: "On-times" line, edit in a drawer, "Pause now" in the card menu (any network); Guest Wi-Fi page: "Pause guest Wi-Fi" button and the schedule line |
 | usteer steering (decision 7, 7b, 7c) | Simple: the Suggestions card offers "Let OpenManage manage steering" once, then tuning values as normal guided items (one-click apply through preview). Expert: Wi-Fi > Roaming holds the switch, the per-device setup list (ok, partial, failed + Retry) and the tuning history with Undo per step. Per-network "Auto-tune" and "Hard kick" switches in the network card's Details drawer (hard kick with its warning). Setup failure: one Home guided card |
 | Smart-home network (R11), tuning advice | Wi-Fi > Networks "Add a network for smart-home devices" (guided flow); advice in the one Suggestions card |
-| Radar events (R12) | Wi-Fi access point card: one line "Radar seen N times this week"; advice in Suggestions |
+| Radar events (R12) **built** | Wi-Fi > Channels: the auto channel card's per-radio rows, one muted "Radar seen N times on channel X, last …" line per channel ("at least" above 100); advice in Suggestions |
 | Client quality word (G7a) | Word pill in "Connected now" and Wi-Fi clients; reason in the "Why?" drawer |
 | New-device alerts, rogue DHCP, wake-on-LAN | Home guided cards; Addresses row actions |
 | Port forwarding, VPN, dual WAN, DDNS | Device > Settings (router only): Simple "Open a port" card; rest under Services |
@@ -246,7 +246,7 @@ Plus Jakarta Sans. Display 32/800 (hero only) · h1 27/800 · h2 19/700 · card 
 ### 3.4 Icons and pictures
 
 - **Icons:** Lucide, already bundled. Stroke 1.9. Sizes 16 (buttons, tabs), 18 (nav, card tiles), 20 (phone bar), 24 (page header). Every card header and empty state has one.
-- **Device art** (new, `DeviceArt`): small SVG drawings: router, access point (disc), access point (desk), switch, unknown. Chosen by role and model family. LEDs follow live state: green online, amber needs you, grey offline; a soft pulse when traffic flows. Used on device cards, device header, Home list, setup flow. No per-model photos (decision 4).
+- **Device art** (new, `DeviceArt`): small SVG drawings: router, access point (disc), access point (desk), switch, unknown. Chosen by role and model family; access point defaults to desk, disc only on a clear ceiling-model name (whole-word match). LEDs follow live state: green online, amber needs you, grey offline; a soft pulse when traffic flows. Used on device cards, device header, Home list, setup flow. No per-model photos (decision 4).
 - **Network picture** (new, `NetworkPicture`): internet, router, access points, client counts, links. Dots travel along live links; a broken link is dashed and red. One renderer for the Home hero (small) and Connections (large, pan and zoom). Fed from the store and, later, the connections module.
 - **Spot illustrations** (new, `Illustration`): about eight two-tone SVGs for empty states, first run, success and error. Built from tokens so they follow the theme. Under 3 KB each.
 - **Port strip:** rear-panel view with glowing LEDs (keeps the look Nishant liked in S14a).

@@ -10,5 +10,8 @@ coverage/
 *.log
 *.tsbuildinfo
 __pycache__/
+# Compiled binary only. A bare name matches case-insensitively on Windows, so keep these anchored.
 /openmanage
+/openmanage.exe
 /cmd/openmanage/openmanage
+/cmd/openmanage/openmanage.exe
