@@ -12,3 +12,6 @@ lldpPeersFor # G12 helper of the parser above
 lldpID # G12 helper of the parser above
 lldpIDType # G12 helper of the parser above
 lldpMacs # G12 helper of the parser above
+parseSwconfigARL # G11, wired later (C3p port probe)
+swconfigHasARL # G11, wired later (C3p port probe)
+swconfigARLCommand # G11, wired later (C3p port probe)
