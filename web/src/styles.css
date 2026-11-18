@@ -3239,6 +3239,7 @@ td:nth-child(4) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 .usage-device-head .ui-pill {
   margin-left: auto;
