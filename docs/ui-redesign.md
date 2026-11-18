@@ -131,7 +131,7 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | Wi-Fi on-times and Pause (R10) | Wi-Fi > Networks card: "On-times" line, edit in a drawer, "Pause now" in the card menu (any network); Guest Wi-Fi page: "Pause guest Wi-Fi" button and the schedule line |
 | usteer steering (decision 7, 7b, 7c) | Simple: the Suggestions card offers "Let OpenManage manage steering" once, then tuning values as normal guided items (one-click apply through preview). Expert: Wi-Fi > Roaming holds the switch, the per-device setup list (ok, partial, failed + Retry) and the tuning history with Undo per step. Per-network "Auto-tune" and "Hard kick" switches in the network card's Details drawer (hard kick with its warning). Setup failure: one Home guided card |
 | Smart-home network (R11), tuning advice | Wi-Fi > Networks "Add a network for smart-home devices" (guided flow); advice in the one Suggestions card |
-| Radar events (R12) | Wi-Fi access point card: one line "Radar seen N times this week"; advice in Suggestions |
+| Radar events (R12) **built** | Wi-Fi > Channels: the auto channel card's per-radio rows, one muted "Radar seen N times on channel X, last …" line per channel ("at least" above 100); advice in Suggestions |
 | Client quality word (G7a) | Word pill in "Connected now" and Wi-Fi clients; reason in the "Why?" drawer |
 | New-device alerts, rogue DHCP, wake-on-LAN | Home guided cards; Addresses row actions |
 | Port forwarding, VPN, dual WAN, DDNS | Device > Settings (router only): Simple "Open a port" card; rest under Services |

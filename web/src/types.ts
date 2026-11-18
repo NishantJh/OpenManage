@@ -1333,7 +1333,15 @@ export type AutoChannelStatus = {
   settings: AutoChannelSettings;
   radios: AutoChannelRadio[];
   changes: AutoChannelChange[];
+  radar?: AutoChannelRadar[];
   paused: string;
+};
+export type AutoChannelRadar = {
+  device_id: string;
+  device_name: string;
+  channel: number;
+  count: number;
+  last_seen: string;
 };
 export type AutoChannelPreview = { radios: AutoChannelRadio[]; applied: number; note?: string };
 

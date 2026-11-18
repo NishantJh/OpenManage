@@ -150,6 +150,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.
+- The Wi-Fi radar line (R12) reads only stored data: `GET /api/wifi/auto-channel` adds `radar: [{device_id, device_name, channel, count, last_seen}]` from the `wifi / radar event` records through `loadDeviceRecords`; nothing is read from a device and nothing is stored.
 
 ## 5. Fit with connections
 

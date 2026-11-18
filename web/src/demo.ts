@@ -2784,7 +2784,33 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       200,
       method === "PUT"
         ? autoChannel
-        : { settings: autoChannel, radios: [], changes: [], paused: "" },
+        : {
+            settings: autoChannel,
+            radios: [
+              {
+                device_id: "d2",
+                device_name: "Living room AP",
+                radio: "radio0",
+                band: "5g",
+                channel: 52,
+                action: "keep",
+                cost_now: 12.4,
+                cost_best: 12.4,
+                reason: "The least congested channel it can use.",
+              } satisfies T.AutoChannelRadio,
+            ],
+            changes: [],
+            radar: [
+              {
+                device_id: "d2",
+                device_name: "Living room AP",
+                channel: 52,
+                count: 3,
+                last_seen: ago(120),
+              } satisfies T.AutoChannelRadar,
+            ],
+            paused: "",
+          },
     ];
   }
   if (p === "/api/wifi/room-stays")
