@@ -3,6 +3,15 @@
 # Delete a function's line in the same PR that wires it (owner decision 2026-11-17).
 scanFromRecords # G10, wired later (Wi-Fi advisor)
 app.loadStoredScan # G10, wired later (Wi-Fi advisor)
+parseLLDPNeighbours # G12, wired later (Connections LLDP evidence)
+matchLLDPPeer # G12, wired later (Connections LLDP evidence)
+lldpText # G12 helper of the parser above
+lldpInterfaces # G12 helper of the parser above
+lldpObjects # G12 helper of the parser above
+lldpPeersFor # G12 helper of the parser above
+lldpID # G12 helper of the parser above
+lldpIDType # G12 helper of the parser above
+lldpMacs # G12 helper of the parser above
 parseSwconfigARL # G11, wired later (C3p port probe)
 swconfigHasARL # G11, wired later (C3p port probe)
 swconfigARLCommand # G11, wired later (C3p port probe)

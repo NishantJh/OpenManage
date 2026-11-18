@@ -153,7 +153,7 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Mesh and WDS peers | `iw dev <if> station dump` | Read today in the mesh probe only | mesh topology |
 | DHCP leases, static hosts | `/tmp/dhcp.leases`, `uci show dhcp` | Read today | IP, name, which device runs DHCP |
 | Bridge and VLAN layout | `uci export network` | Read today | ports in bridge, VLANs |
-| Link-layer neighbours (switch name and port) | LLDP, needs `lldpd` on the device (`lldpcli show neighbors`) | **New, optional**; unmanaged switches that send LLDP only show up this way. `lldpd` can take its chassis ID from the wrong interface, so a peer is matched by any MAC we know for that device (bridge, port, radio), never by chassis ID alone | switch to port on both ends |
+| Link-layer neighbours (switch name and port) | LLDP, needs `lldpd` on the device (`lldpcli show neighbors`) | **New, optional**; unmanaged switches that send LLDP only show up this way. Parser and matcher built (`lldp.go`), not wired. `lldpd` can take its chassis ID from the wrong interface, so a peer is matched by any MAC we know for that device (bridge, port, radio), never by chassis ID alone | switch to port on both ends |
 | Which socket a wired host is on, on swconfig devices | `swconfig dev <switch> get arl_table` where the driver lists it (`swconfig dev <switch> help`); swconfig is stock on those targets | **New read** (C3p); drivers without it stay Best guess | port number where the bridge FDB only sees `eth0.x` |
 | Switch's own table | switch web page or SNMP | **Not possible** (web-login switches; read-only rule) | – |
 
