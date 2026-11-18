@@ -262,8 +262,7 @@ export function inspect(expectedTitle) {
       let t = el;
       if ((el.tagName === "INPUT" || el.tagName === "SELECT") && el.closest("label")) t = el.closest("label");
       const r = t.getBoundingClientRect();
-      if (r.width < 44 || r.height < 44)
-        out.push(`small target: ${label(el)} (${Math.round(r.width)}x${Math.round(r.height)})`);
+      if (r.width < 44 || r.height < 44) out.push(`small target: ${label(el)}`);
     }
   }
   // (n) the page h1 names the sidebar item (the phone top bar shows the page name).

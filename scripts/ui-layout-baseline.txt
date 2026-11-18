@@ -7,128 +7,128 @@ activity simple stress light 1440: sentence twice: p"demo captured a snapshot of
 activity simple stress light 1440: sentence twice: p"demo saved a backup of Garag"
 activity simple stress light 390: sentence twice: p"demo captured a snapshot of "
 activity simple stress light 390: sentence twice: p"demo saved a backup of Garag"
-addr-addresses expert stress light 390: small target: button.secondary"Refresh" (101x42)
-addr-addresses expert stress light 390: small target: button.ui-btn"" (40x44)
-addr-addresses expert stress light 390: small target: input.ui-input"" (203x40)
-addr-addresses simple stress light 390: small target: button.secondary"Refresh" (101x42)
-addr-addresses simple stress light 390: small target: button.ui-btn"" (40x44)
-addr-addresses simple stress light 390: small target: input.ui-input"" (203x40)
-addr-reservations expert stress light 390: small target: summary"Find a free address for me" (358x22)
-addr-reservations simple stress light 390: small target: summary"Find a free address for me" (358x22)
-backups expert stress light 390: small target: a"Change in Settings" (118x20)
-backups simple stress light 390: small target: a"Change in Settings" (118x20)
-checks expert stress light 390: small target: a"Change in Settings" (118x20)
-checks expert stress light 390: small target: button.secondary"Refresh" (101x38)
-checks simple stress light 390: small target: a"Change in Settings" (118x20)
-checks simple stress light 390: small target: button.secondary"Refresh" (101x38)
+addr-addresses expert stress light 390: small target: button.secondary"Refresh"
+addr-addresses expert stress light 390: small target: button.ui-btn""
+addr-addresses expert stress light 390: small target: input.ui-input""
+addr-addresses simple stress light 390: small target: button.secondary"Refresh"
+addr-addresses simple stress light 390: small target: button.ui-btn""
+addr-addresses simple stress light 390: small target: input.ui-input""
+addr-reservations expert stress light 390: small target: summary"Find a free address for me"
+addr-reservations simple stress light 390: small target: summary"Find a free address for me"
+backups expert stress light 390: small target: a"Change in Settings"
+backups simple stress light 390: small target: a"Change in Settings"
+checks expert stress light 390: small target: a"Change in Settings"
+checks expert stress light 390: small target: button.secondary"Refresh"
+checks simple stress light 390: small target: a"Change in Settings"
+checks simple stress light 390: small target: button.secondary"Refresh"
 connections expert stress light 1440: sentence twice: span"Uplink: Switch · Garage swit"
 connections expert stress light 390: narrow wrap: small"Living room AP · port #, Bas"
 connections expert stress light 390: sentence twice: span"Uplink: Switch · Garage swit"
-connections expert stress light 390: small target: button.port-note"Add note…" (78x27)
-connections expert stress light 390: small target: button.port-note"Living room TV" (96x26)
-connections expert stress light 390: small target: button.ui-btn"" (37x44)
+connections expert stress light 390: small target: button.port-note"Add note…"
+connections expert stress light 390: small target: button.port-note"Living room TV"
+connections expert stress light 390: small target: button.ui-btn""
 connections simple stress light 1440: sentence twice: span"Uplink: Switch · Garage swit"
 connections simple stress light 390: narrow wrap: small"Living room AP · port #, Bas"
 connections simple stress light 390: sentence twice: span"Uplink: Switch · Garage swit"
-connections simple stress light 390: small target: button.port-note"Add note…" (78x27)
-connections simple stress light 390: small target: button.port-note"Living room TV" (96x26)
-connections simple stress light 390: small target: button.ui-btn"" (37x44)
+connections simple stress light 390: small target: button.port-note"Add note…"
+connections simple stress light 390: small target: button.port-note"Living room TV"
+connections simple stress light 390: small target: button.ui-btn""
 device expert normal dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert normal dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert normal dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal dark 390: small target: a.device-back"All devices" (87x20)
-device expert normal dark 390: small target: button.ui-btn"" (40x44)
+device expert normal dark 390: small target: a.device-back"All devices"
+device expert normal dark 390: small target: button.ui-btn""
 device expert normal light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert normal light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert normal light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal light 390: small target: a.device-back"All devices" (87x20)
-device expert normal light 390: small target: button.ui-btn"" (40x44)
+device expert normal light 390: small target: a.device-back"All devices"
+device expert normal light 390: small target: button.ui-btn""
 device expert stress dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert stress dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert stress dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress dark 390: small target: a.device-back"All devices" (87x20)
-device expert stress dark 390: small target: button.ui-btn"" (40x44)
+device expert stress dark 390: small target: a.device-back"All devices"
+device expert stress dark 390: small target: button.ui-btn""
 device expert stress light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress light 390: small target: a.device-back"All devices" (87x20)
-device expert stress light 390: small target: button.ui-btn"" (40x44)
+device expert stress light 390: small target: a.device-back"All devices"
+device expert stress light 390: small target: button.ui-btn""
 device simple normal dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple normal dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple normal dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal dark 390: small target: a.device-back"All devices" (87x20)
-device simple normal dark 390: small target: button.ui-btn"" (40x44)
+device simple normal dark 390: small target: a.device-back"All devices"
+device simple normal dark 390: small target: button.ui-btn""
 device simple normal light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple normal light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple normal light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal light 390: small target: a.device-back"All devices" (87x20)
-device simple normal light 390: small target: button.ui-btn"" (40x44)
+device simple normal light 390: small target: a.device-back"All devices"
+device simple normal light 390: small target: button.ui-btn""
 device simple stress dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple stress dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple stress dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress dark 390: small target: a.device-back"All devices" (87x20)
-device simple stress dark 390: small target: button.ui-btn"" (40x44)
+device simple stress dark 390: small target: a.device-back"All devices"
+device simple stress dark 390: small target: button.ui-btn""
 device simple stress light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress light 390: small target: a.device-back"All devices" (87x20)
-device simple stress light 390: small target: button.ui-btn"" (40x44)
+device simple stress light 390: small target: a.device-back"All devices"
+device simple stress light 390: small target: button.ui-btn""
 device-backups expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-backups expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-backups expert stress light 390: small target: a.device-back"All devices" (87x20)
-device-backups expert stress light 390: small target: button.secondary"Refresh" (101x38)
-device-backups expert stress light 390: small target: button.ui-btn"" (40x44)
+device-backups expert stress light 390: small target: a.device-back"All devices"
+device-backups expert stress light 390: small target: button.secondary"Refresh"
+device-backups expert stress light 390: small target: button.ui-btn""
 device-backups simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-backups simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-backups simple stress light 390: small target: a.device-back"All devices" (87x20)
-device-backups simple stress light 390: small target: button.secondary"Refresh" (101x38)
-device-backups simple stress light 390: small target: button.ui-btn"" (40x44)
+device-backups simple stress light 390: small target: a.device-back"All devices"
+device-backups simple stress light 390: small target: button.secondary"Refresh"
+device-backups simple stress light 390: small target: button.ui-btn""
 device-firmware expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-firmware expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-firmware expert stress light 390: small target: a.device-back"All devices" (87x20)
-device-firmware expert stress light 390: small target: button.ui-btn"" (40x44)
+device-firmware expert stress light 390: small target: a.device-back"All devices"
+device-firmware expert stress light 390: small target: button.ui-btn""
 device-firmware simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-firmware simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-firmware simple stress light 390: small target: a.device-back"All devices" (87x20)
-device-firmware simple stress light 390: small target: button.ui-btn"" (40x44)
+device-firmware simple stress light 390: small target: a.device-back"All devices"
+device-firmware simple stress light 390: small target: button.ui-btn""
 device-settings expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-settings expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-settings expert stress light 390: small target: a.device-back"All devices" (87x20)
-device-settings expert stress light 390: small target: button.ui-btn"" (40x44)
+device-settings expert stress light 390: small target: a.device-back"All devices"
+device-settings expert stress light 390: small target: button.ui-btn""
 device-settings simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
 device-settings simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
-device-settings simple stress light 390: small target: a.device-back"All devices" (87x20)
-device-settings simple stress light 390: small target: button.ui-btn"" (40x44)
-devices expert empty light 390: small target: button.secondary"Refresh" (101x38)
-devices expert empty light 390: small target: input"" (171x38)
-devices expert normal dark 390: small target: button.secondary"Refresh" (101x38)
-devices expert normal dark 390: small target: input"" (171x38)
-devices expert normal light 390: small target: button.secondary"Refresh" (101x38)
-devices expert normal light 390: small target: input"" (171x38)
+device-settings simple stress light 390: small target: a.device-back"All devices"
+device-settings simple stress light 390: small target: button.ui-btn""
+devices expert empty light 390: small target: button.secondary"Refresh"
+devices expert empty light 390: small target: input""
+devices expert normal dark 390: small target: button.secondary"Refresh"
+devices expert normal dark 390: small target: input""
+devices expert normal light 390: small target: button.secondary"Refresh"
+devices expert normal light 390: small target: input""
 devices expert stress dark 390: narrow wrap: b"Basement workshop access poi"
 devices expert stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
-devices expert stress dark 390: small target: button.secondary"Refresh" (101x38)
-devices expert stress dark 390: small target: input"" (171x38)
+devices expert stress dark 390: small target: button.secondary"Refresh"
+devices expert stress dark 390: small target: input""
 devices expert stress light 390: narrow wrap: b"Basement workshop access poi"
 devices expert stress light 390: narrow wrap: b"Top floor guest bedroom poin"
-devices expert stress light 390: small target: button.secondary"Refresh" (101x38)
-devices expert stress light 390: small target: input"" (171x38)
-devices simple empty light 390: small target: button.secondary"Refresh" (101x38)
-devices simple empty light 390: small target: input"" (171x38)
-devices simple normal dark 390: small target: button.secondary"Refresh" (101x38)
-devices simple normal dark 390: small target: input"" (171x38)
-devices simple normal light 390: small target: button.secondary"Refresh" (101x38)
-devices simple normal light 390: small target: input"" (171x38)
+devices expert stress light 390: small target: button.secondary"Refresh"
+devices expert stress light 390: small target: input""
+devices simple empty light 390: small target: button.secondary"Refresh"
+devices simple empty light 390: small target: input""
+devices simple normal dark 390: small target: button.secondary"Refresh"
+devices simple normal dark 390: small target: input""
+devices simple normal light 390: small target: button.secondary"Refresh"
+devices simple normal light 390: small target: input""
 devices simple stress dark 390: narrow wrap: b"Basement workshop access poi"
 devices simple stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
-devices simple stress dark 390: small target: button.secondary"Refresh" (101x38)
-devices simple stress dark 390: small target: input"" (171x38)
+devices simple stress dark 390: small target: button.secondary"Refresh"
+devices simple stress dark 390: small target: input""
 devices simple stress light 390: narrow wrap: b"Basement workshop access poi"
 devices simple stress light 390: narrow wrap: b"Top floor guest bedroom poin"
-devices simple stress light 390: small target: button.secondary"Refresh" (101x38)
-devices simple stress light 390: small target: input"" (171x38)
-guest expert stress light 390: small target: a"Change in Settings" (118x20)
-guest simple stress light 390: small target: a"Change in Settings" (118x20)
+devices simple stress light 390: small target: button.secondary"Refresh"
+devices simple stress light 390: small target: input""
+guest expert stress light 390: small target: a"Change in Settings"
+guest simple stress light 390: small target: a"Change in Settings"
 home expert empty light 1440: page title is not the sidebar name: "Good morning, demo" vs "Home"
 home expert empty light 390: page title is not the sidebar name: "Good morning, demo" vs "Home"
 home expert normal dark 1000: no page title: expected "Home"
@@ -137,28 +137,28 @@ home expert normal dark 1440: no page title: expected "Home"
 home expert normal dark 1440: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 390: no page title: expected "Home"
 home expert normal dark 390: overlap: span"Your network is up." x span"# things need you."
-home expert normal dark 390: small target: a.ui-card-link"All" (14x44)
+home expert normal dark 390: small target: a.ui-card-link"All"
 home expert normal light 1000: no page title: expected "Home"
 home expert normal light 1000: overlap: span"Your network is up." x span"# things need you."
 home expert normal light 1440: no page title: expected "Home"
 home expert normal light 1440: overlap: span"Your network is up." x span"# things need you."
 home expert normal light 390: no page title: expected "Home"
 home expert normal light 390: overlap: span"Your network is up." x span"# things need you."
-home expert normal light 390: small target: a.ui-card-link"All" (14x44)
+home expert normal light 390: small target: a.ui-card-link"All"
 home expert stress dark 1000: no page title: expected "Home"
 home expert stress dark 1000: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 1440: no page title: expected "Home"
 home expert stress dark 1440: overlap: span"Your network is up." x span"# things need you."
 home expert stress dark 390: no page title: expected "Home"
 home expert stress dark 390: overlap: span"Your network is up." x span"# things need you."
-home expert stress dark 390: small target: a.ui-card-link"All" (14x44)
+home expert stress dark 390: small target: a.ui-card-link"All"
 home expert stress light 1000: no page title: expected "Home"
 home expert stress light 1000: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 1440: no page title: expected "Home"
 home expert stress light 1440: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 390: no page title: expected "Home"
 home expert stress light 390: overlap: span"Your network is up." x span"# things need you."
-home expert stress light 390: small target: a.ui-card-link"All" (14x44)
+home expert stress light 390: small target: a.ui-card-link"All"
 home simple empty light 1440: page title is not the sidebar name: "Good morning, demo" vs "Home"
 home simple empty light 390: page title is not the sidebar name: "Good morning, demo" vs "Home"
 home simple normal dark 1000: no page title: expected "Home"
@@ -167,126 +167,124 @@ home simple normal dark 1440: no page title: expected "Home"
 home simple normal dark 1440: overlap: span"Your network is up." x span"# things need you."
 home simple normal dark 390: no page title: expected "Home"
 home simple normal dark 390: overlap: span"Your network is up." x span"# things need you."
-home simple normal dark 390: small target: a.ui-card-link"All" (14x44)
-home simple normal dark 390: small target: button"" (8x8)
-home simple normal dark 390: small target: button.on"" (22x8)
+home simple normal dark 390: small target: a.ui-card-link"All"
+home simple normal dark 390: small target: button""
+home simple normal dark 390: small target: button.on""
 home simple normal light 1000: no page title: expected "Home"
 home simple normal light 1000: overlap: span"Your network is up." x span"# things need you."
 home simple normal light 1440: no page title: expected "Home"
 home simple normal light 1440: overlap: span"Your network is up." x span"# things need you."
 home simple normal light 390: no page title: expected "Home"
 home simple normal light 390: overlap: span"Your network is up." x span"# things need you."
-home simple normal light 390: small target: a.ui-card-link"All" (14x44)
-home simple normal light 390: small target: button"" (8x8)
-home simple normal light 390: small target: button.on"" (22x8)
+home simple normal light 390: small target: a.ui-card-link"All"
+home simple normal light 390: small target: button""
+home simple normal light 390: small target: button.on""
 home simple stress dark 1000: no page title: expected "Home"
 home simple stress dark 1000: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 1440: no page title: expected "Home"
 home simple stress dark 1440: overlap: span"Your network is up." x span"# things need you."
 home simple stress dark 390: no page title: expected "Home"
 home simple stress dark 390: overlap: span"Your network is up." x span"# things need you."
-home simple stress dark 390: small target: a.ui-card-link"All" (14x44)
-home simple stress dark 390: small target: button"" (8x8)
-home simple stress dark 390: small target: button.on"" (22x8)
+home simple stress dark 390: small target: a.ui-card-link"All"
+home simple stress dark 390: small target: button""
+home simple stress dark 390: small target: button.on""
 home simple stress light 1000: no page title: expected "Home"
 home simple stress light 1000: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 1440: no page title: expected "Home"
 home simple stress light 1440: overlap: span"Your network is up." x span"# things need you."
 home simple stress light 390: no page title: expected "Home"
 home simple stress light 390: overlap: span"Your network is up." x span"# things need you."
-home simple stress light 390: small target: a.ui-card-link"All" (14x44)
-home simple stress light 390: small target: button"" (8x8)
-home simple stress light 390: small target: button.on"" (22x8)
-map expert empty light 390: small target: button"" (38x22)
-map expert empty light 390: small target: button"m" (33x44)
-map expert empty light 390: small target: button.on"ft" (32x44)
-map expert empty light 390: small target: button.ui-btn"" (36x44)
-map expert empty light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map expert normal dark 390: small target: button"" (38x22)
-map expert normal dark 390: small target: button"m" (33x44)
-map expert normal dark 390: small target: button.on"ft" (32x44)
-map expert normal dark 390: small target: button.ui-btn"" (36x44)
-map expert normal dark 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map expert normal light 390: small target: button"" (38x22)
-map expert normal light 390: small target: button"m" (33x44)
-map expert normal light 390: small target: button.on"ft" (32x44)
-map expert normal light 390: small target: button.ui-btn"" (36x44)
-map expert normal light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map expert stress dark 390: small target: button"" (38x22)
-map expert stress dark 390: small target: button"m" (33x44)
-map expert stress dark 390: small target: button.on"ft" (32x44)
-map expert stress dark 390: small target: button.ui-btn"" (36x44)
-map expert stress dark 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map expert stress light 390: small target: button"" (38x22)
-map expert stress light 390: small target: button"m" (33x44)
-map expert stress light 390: small target: button.on"ft" (32x44)
-map expert stress light 390: small target: button.ui-btn"" (36x44)
-map expert stress light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map simple empty light 390: small target: button"" (38x22)
-map simple empty light 390: small target: button"m" (33x44)
-map simple empty light 390: small target: button.on"ft" (32x44)
-map simple empty light 390: small target: button.ui-btn"" (36x44)
-map simple empty light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map simple normal dark 390: small target: button"" (38x22)
-map simple normal dark 390: small target: button"m" (33x44)
-map simple normal dark 390: small target: button.on"ft" (32x44)
-map simple normal dark 390: small target: button.ui-btn"" (36x44)
-map simple normal dark 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map simple normal light 390: small target: button"" (38x22)
-map simple normal light 390: small target: button"m" (33x44)
-map simple normal light 390: small target: button.on"ft" (32x44)
-map simple normal light 390: small target: button.ui-btn"" (36x44)
-map simple normal light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map simple stress dark 390: small target: button"" (38x22)
-map simple stress dark 390: small target: button"m" (33x44)
-map simple stress dark 390: small target: button.on"ft" (32x44)
-map simple stress dark 390: small target: button.ui-btn"" (36x44)
-map simple stress dark 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
-map simple stress light 390: small target: button"" (38x22)
-map simple stress light 390: small target: button"m" (33x44)
-map simple stress light 390: small target: button.on"ft" (32x44)
-map simple stress light 390: small target: button.ui-btn"" (36x44)
-map simple stress light 390: small target: select.ui-select"Last # hoursLast # daysLast " (28x68)
+home simple stress light 390: small target: a.ui-card-link"All"
+home simple stress light 390: small target: button""
+home simple stress light 390: small target: button.on""
+map expert empty light 390: small target: button""
+map expert empty light 390: small target: button"m"
+map expert empty light 390: small target: button.on"ft"
+map expert empty light 390: small target: button.ui-btn""
+map expert empty light 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map expert normal dark 390: small target: button""
+map expert normal dark 390: small target: button"m"
+map expert normal dark 390: small target: button.on"ft"
+map expert normal dark 390: small target: button.ui-btn""
+map expert normal dark 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map expert normal light 390: small target: button""
+map expert normal light 390: small target: button"m"
+map expert normal light 390: small target: button.on"ft"
+map expert normal light 390: small target: button.ui-btn""
+map expert normal light 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map expert stress dark 390: small target: button""
+map expert stress dark 390: small target: button"m"
+map expert stress dark 390: small target: button.on"ft"
+map expert stress dark 390: small target: button.ui-btn""
+map expert stress dark 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map expert stress light 390: small target: button""
+map expert stress light 390: small target: button"m"
+map expert stress light 390: small target: button.on"ft"
+map expert stress light 390: small target: button.ui-btn""
+map expert stress light 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map simple empty light 390: small target: button""
+map simple empty light 390: small target: button"m"
+map simple empty light 390: small target: button.on"ft"
+map simple empty light 390: small target: button.ui-btn""
+map simple empty light 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map simple normal dark 390: small target: button""
+map simple normal dark 390: small target: button"m"
+map simple normal dark 390: small target: button.on"ft"
+map simple normal dark 390: small target: button.ui-btn""
+map simple normal dark 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map simple normal light 390: small target: button""
+map simple normal light 390: small target: button"m"
+map simple normal light 390: small target: button.on"ft"
+map simple normal light 390: small target: button.ui-btn""
+map simple normal light 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map simple stress dark 390: small target: button""
+map simple stress dark 390: small target: button"m"
+map simple stress dark 390: small target: button.on"ft"
+map simple stress dark 390: small target: button.ui-btn""
+map simple stress dark 390: small target: select.ui-select"Last # hoursLast # daysLast "
+map simple stress light 390: small target: button""
+map simple stress light 390: small target: button"m"
+map simple stress light 390: small target: button.on"ft"
+map simple stress light 390: small target: button.ui-btn""
+map simple stress light 390: small target: select.ui-select"Last # hoursLast # daysLast "
 packages expert stress light 1440: raw control: input""
 packages expert stress light 390: raw control: input""
-packages expert stress light 390: small target: button.secondary"Refresh" (101x38)
-packages expert stress light 390: small target: input"" (274x38)
+packages expert stress light 390: small target: button.secondary"Refresh"
+packages expert stress light 390: small target: input""
 packages simple stress light 1440: raw control: input""
 packages simple stress light 390: raw control: input""
-packages simple stress light 390: small target: button.secondary"Refresh" (101x38)
-packages simple stress light 390: small target: input"" (274x38)
+packages simple stress light 390: small target: button.secondary"Refresh"
+packages simple stress light 390: small target: input""
 router expert stress light 1440: page title is not the sidebar name: "Main router" vs "Device"
 router expert stress light 390: page title is not the sidebar name: "Main router" vs "Device"
-router expert stress light 390: small target: a.device-back"All devices" (87x20)
-router expert stress light 390: small target: button.ui-btn"" (40x44)
+router expert stress light 390: small target: a.device-back"All devices"
+router expert stress light 390: small target: button.ui-btn""
 router simple stress light 1440: page title is not the sidebar name: "Main router" vs "Device"
 router simple stress light 390: page title is not the sidebar name: "Main router" vs "Device"
-router simple stress light 390: small target: a.device-back"All devices" (87x20)
-router simple stress light 390: small target: button.ui-btn"" (40x44)
-settings expert normal dark 390: small target: button"" (38x22)
-settings expert normal light 390: small target: button"" (38x22)
-settings expert stress dark 390: small target: button"" (38x22)
-settings expert stress light 390: small target: button"" (38x22)
-settings simple normal dark 390: small target: button"" (38x22)
-settings simple normal light 390: small target: button"" (38x22)
-settings simple stress dark 390: small target: button"" (38x22)
-settings simple stress light 390: small target: button"" (38x22)
+router simple stress light 390: small target: a.device-back"All devices"
+router simple stress light 390: small target: button.ui-btn""
+settings expert normal dark 390: small target: button""
+settings expert normal light 390: small target: button""
+settings expert stress dark 390: small target: button""
+settings expert stress light 390: small target: button""
+settings simple normal dark 390: small target: button""
+settings simple normal light 390: small target: button""
+settings simple stress dark 390: small target: button""
+settings simple stress light 390: small target: button""
 settings-integrations expert stress light 1440: sentence twice: summary"Private CA certificate (opti"
 settings-integrations expert stress light 390: sentence twice: summary"Private CA certificate (opti"
-settings-integrations expert stress light 390: small target: button.ui-btn"Read areas now" (151x38)
-settings-integrations expert stress light 390: small target: button.ui-btn"Send test" (112x38)
-settings-integrations expert stress light 390: small target: input"" (324x20)
-settings-integrations expert stress light 390: small target: input"" (324x40)
+settings-integrations expert stress light 390: small target: button.ui-btn"Read areas now"
+settings-integrations expert stress light 390: small target: button.ui-btn"Send test"
+settings-integrations expert stress light 390: small target: input""
 settings-integrations simple stress light 1440: sentence twice: summary"Private CA certificate (opti"
 settings-integrations simple stress light 390: sentence twice: summary"Private CA certificate (opti"
-settings-integrations simple stress light 390: small target: button.ui-btn"Read areas now" (151x38)
-settings-integrations simple stress light 390: small target: button.ui-btn"Send test" (112x38)
-settings-integrations simple stress light 390: small target: input"" (324x20)
-settings-integrations simple stress light 390: small target: input"" (324x40)
-settings-schedules expert stress light 390: small target: a"Change in Settings" (118x20)
-settings-schedules expert stress light 390: small target: button"" (38x22)
-settings-schedules simple stress light 390: small target: a"Change in Settings" (118x20)
-settings-schedules simple stress light 390: small target: button"" (38x22)
+settings-integrations simple stress light 390: small target: button.ui-btn"Read areas now"
+settings-integrations simple stress light 390: small target: button.ui-btn"Send test"
+settings-integrations simple stress light 390: small target: input""
+settings-schedules expert stress light 390: small target: a"Change in Settings"
+settings-schedules expert stress light 390: small target: button""
+settings-schedules simple stress light 390: small target: a"Change in Settings"
+settings-schedules simple stress light 390: small target: button""
 usage expert empty light 1440: raw control: button.th-sort"Device↕"
 usage expert empty light 1440: raw control: button.th-sort"Downloaded↕"
 usage expert empty light 1440: raw control: button.th-sort"ID↕"
@@ -301,13 +299,13 @@ usage expert empty light 390: raw control: button.th-sort"IP↕"
 usage expert empty light 390: raw control: button.th-sort"Total▼"
 usage expert empty light 390: raw control: button.th-sort"Type↕"
 usage expert empty light 390: raw control: button.th-sort"Uploaded↕"
-usage expert empty light 390: small target: button.th-sort"Device↕" (57x17)
-usage expert empty light 390: small target: button.th-sort"Downloaded↕" (102x17)
-usage expert empty light 390: small target: button.th-sort"ID↕" (24x17)
-usage expert empty light 390: small target: button.th-sort"IP↕" (23x17)
-usage expert empty light 390: small target: button.th-sort"Total▼" (53x17)
-usage expert empty light 390: small target: button.th-sort"Type↕" (41x17)
-usage expert empty light 390: small target: button.th-sort"Uploaded↕" (78x17)
+usage expert empty light 390: small target: button.th-sort"Device↕"
+usage expert empty light 390: small target: button.th-sort"Downloaded↕"
+usage expert empty light 390: small target: button.th-sort"ID↕"
+usage expert empty light 390: small target: button.th-sort"IP↕"
+usage expert empty light 390: small target: button.th-sort"Total▼"
+usage expert empty light 390: small target: button.th-sort"Type↕"
+usage expert empty light 390: small target: button.th-sort"Uploaded↕"
 usage expert stress light 1440: raw control: button.th-sort"Device↕"
 usage expert stress light 1440: raw control: button.th-sort"Downloaded↕"
 usage expert stress light 1440: raw control: button.th-sort"ID↕"
@@ -334,17 +332,17 @@ usage expert stress light 390: raw control: button.usage-link"Kitchen smart spea
 usage expert stress light 390: raw control: button.usage-link"Laptop"
 usage expert stress light 390: raw control: button.usage-link"Living room TV"
 usage expert stress light 390: raw control: button.usage-link"Pixel #"
-usage expert stress light 390: small target: button.th-sort"Device↕" (57x17)
-usage expert stress light 390: small target: button.th-sort"Downloaded↕" (102x17)
-usage expert stress light 390: small target: button.th-sort"ID↕" (24x17)
-usage expert stress light 390: small target: button.th-sort"IP↕" (23x17)
-usage expert stress light 390: small target: button.th-sort"Total▼" (53x17)
-usage expert stress light 390: small target: button.th-sort"Type↕" (41x17)
-usage expert stress light 390: small target: button.th-sort"Uploaded↕" (78x17)
-usage expert stress light 390: small target: button.usage-link"Desk PC" (68x26)
-usage expert stress light 390: small target: button.usage-link"Edit wiring" (75x25)
-usage expert stress light 390: small target: button.usage-link"Laptop" (61x26)
-usage expert stress light 390: small target: button.usage-link"Pixel #" (54x26)
+usage expert stress light 390: small target: button.th-sort"Device↕"
+usage expert stress light 390: small target: button.th-sort"Downloaded↕"
+usage expert stress light 390: small target: button.th-sort"ID↕"
+usage expert stress light 390: small target: button.th-sort"IP↕"
+usage expert stress light 390: small target: button.th-sort"Total▼"
+usage expert stress light 390: small target: button.th-sort"Type↕"
+usage expert stress light 390: small target: button.th-sort"Uploaded↕"
+usage expert stress light 390: small target: button.usage-link"Desk PC"
+usage expert stress light 390: small target: button.usage-link"Edit wiring"
+usage expert stress light 390: small target: button.usage-link"Laptop"
+usage expert stress light 390: small target: button.usage-link"Pixel #"
 usage simple empty light 1440: raw control: button.th-sort"Device↕"
 usage simple empty light 1440: raw control: button.th-sort"Downloaded↕"
 usage simple empty light 1440: raw control: button.th-sort"ID↕"
@@ -359,13 +357,13 @@ usage simple empty light 390: raw control: button.th-sort"IP↕"
 usage simple empty light 390: raw control: button.th-sort"Total▼"
 usage simple empty light 390: raw control: button.th-sort"Type↕"
 usage simple empty light 390: raw control: button.th-sort"Uploaded↕"
-usage simple empty light 390: small target: button.th-sort"Device↕" (57x17)
-usage simple empty light 390: small target: button.th-sort"Downloaded↕" (102x17)
-usage simple empty light 390: small target: button.th-sort"ID↕" (24x17)
-usage simple empty light 390: small target: button.th-sort"IP↕" (23x17)
-usage simple empty light 390: small target: button.th-sort"Total▼" (53x17)
-usage simple empty light 390: small target: button.th-sort"Type↕" (41x17)
-usage simple empty light 390: small target: button.th-sort"Uploaded↕" (78x17)
+usage simple empty light 390: small target: button.th-sort"Device↕"
+usage simple empty light 390: small target: button.th-sort"Downloaded↕"
+usage simple empty light 390: small target: button.th-sort"ID↕"
+usage simple empty light 390: small target: button.th-sort"IP↕"
+usage simple empty light 390: small target: button.th-sort"Total▼"
+usage simple empty light 390: small target: button.th-sort"Type↕"
+usage simple empty light 390: small target: button.th-sort"Uploaded↕"
 usage simple stress light 1440: raw control: button.th-sort"Device↕"
 usage simple stress light 1440: raw control: button.th-sort"Downloaded↕"
 usage simple stress light 1440: raw control: button.th-sort"ID↕"
@@ -392,17 +390,17 @@ usage simple stress light 390: raw control: button.usage-link"Kitchen smart spea
 usage simple stress light 390: raw control: button.usage-link"Laptop"
 usage simple stress light 390: raw control: button.usage-link"Living room TV"
 usage simple stress light 390: raw control: button.usage-link"Pixel #"
-usage simple stress light 390: small target: button.th-sort"Device↕" (57x17)
-usage simple stress light 390: small target: button.th-sort"Downloaded↕" (102x17)
-usage simple stress light 390: small target: button.th-sort"ID↕" (24x17)
-usage simple stress light 390: small target: button.th-sort"IP↕" (23x17)
-usage simple stress light 390: small target: button.th-sort"Total▼" (53x17)
-usage simple stress light 390: small target: button.th-sort"Type↕" (41x17)
-usage simple stress light 390: small target: button.th-sort"Uploaded↕" (78x17)
-usage simple stress light 390: small target: button.usage-link"Desk PC" (68x26)
-usage simple stress light 390: small target: button.usage-link"Edit wiring" (75x25)
-usage simple stress light 390: small target: button.usage-link"Laptop" (61x26)
-usage simple stress light 390: small target: button.usage-link"Pixel #" (54x26)
+usage simple stress light 390: small target: button.th-sort"Device↕"
+usage simple stress light 390: small target: button.th-sort"Downloaded↕"
+usage simple stress light 390: small target: button.th-sort"ID↕"
+usage simple stress light 390: small target: button.th-sort"IP↕"
+usage simple stress light 390: small target: button.th-sort"Total▼"
+usage simple stress light 390: small target: button.th-sort"Type↕"
+usage simple stress light 390: small target: button.th-sort"Uploaded↕"
+usage simple stress light 390: small target: button.usage-link"Desk PC"
+usage simple stress light 390: small target: button.usage-link"Edit wiring"
+usage simple stress light 390: small target: button.usage-link"Laptop"
+usage simple stress light 390: small target: button.usage-link"Pixel #"
 vlanplan expert stress light 1440: sentence twice: span.ui-field-help"Suggested when left empty."
 vlanplan expert stress light 1440: sentence twice: span.ui-field-help"The router is the default."
 vlanplan expert stress light 390: sentence twice: span.ui-field-help"Suggested when left empty."
@@ -411,58 +409,58 @@ vlanplan simple stress light 1440: sentence twice: span.ui-field-help"Suggested 
 vlanplan simple stress light 1440: sentence twice: span.ui-field-help"The router is the default."
 vlanplan simple stress light 390: sentence twice: span.ui-field-help"Suggested when left empty."
 vlanplan simple stress light 390: sentence twice: span.ui-field-help"The router is the default."
-wifi expert empty light 390: small target: a"Home Assistant" (98x20)
-wifi expert empty light 390: small target: a"Time zone and NTP" (116x20)
-wifi expert empty light 390: small target: button.secondary"Check again" (131x38)
-wifi expert empty light 390: small target: button.secondary"Refresh" (101x38)
-wifi expert empty light 390: small target: summary"Why it matters" (274x20)
-wifi expert normal dark 390: small target: a"Home Assistant" (98x20)
-wifi expert normal dark 390: small target: a"Time zone and NTP" (116x20)
-wifi expert normal dark 390: small target: button.secondary"Check again" (131x38)
-wifi expert normal dark 390: small target: button.secondary"Refresh" (101x38)
-wifi expert normal dark 390: small target: summary"Why it matters" (274x20)
-wifi expert normal light 390: small target: a"Home Assistant" (98x20)
-wifi expert normal light 390: small target: a"Time zone and NTP" (116x20)
-wifi expert normal light 390: small target: button.secondary"Check again" (131x38)
-wifi expert normal light 390: small target: button.secondary"Refresh" (101x38)
-wifi expert normal light 390: small target: summary"Why it matters" (274x20)
-wifi expert stress dark 390: small target: a"Home Assistant" (98x20)
-wifi expert stress dark 390: small target: a"Time zone and NTP" (116x20)
-wifi expert stress dark 390: small target: button.secondary"Check again" (131x38)
-wifi expert stress dark 390: small target: button.secondary"Refresh" (101x38)
-wifi expert stress dark 390: small target: summary"Why it matters" (274x20)
-wifi expert stress light 390: small target: a"Home Assistant" (98x20)
-wifi expert stress light 390: small target: a"Time zone and NTP" (116x20)
-wifi expert stress light 390: small target: button.secondary"Check again" (131x38)
-wifi expert stress light 390: small target: button.secondary"Refresh" (101x38)
-wifi expert stress light 390: small target: summary"Why it matters" (274x20)
-wifi simple empty light 390: small target: a"Home Assistant" (98x20)
-wifi simple empty light 390: small target: a"Time zone and NTP" (116x20)
-wifi simple empty light 390: small target: button.secondary"Check again" (131x38)
-wifi simple empty light 390: small target: button.secondary"Refresh" (101x38)
-wifi simple empty light 390: small target: summary"Why it matters" (274x20)
-wifi simple normal dark 390: small target: a"Home Assistant" (98x20)
-wifi simple normal dark 390: small target: a"Time zone and NTP" (116x20)
-wifi simple normal dark 390: small target: button.secondary"Check again" (131x38)
-wifi simple normal dark 390: small target: button.secondary"Refresh" (101x38)
-wifi simple normal dark 390: small target: summary"Why it matters" (274x20)
-wifi simple normal light 390: small target: a"Home Assistant" (98x20)
-wifi simple normal light 390: small target: a"Time zone and NTP" (116x20)
-wifi simple normal light 390: small target: button.secondary"Check again" (131x38)
-wifi simple normal light 390: small target: button.secondary"Refresh" (101x38)
-wifi simple normal light 390: small target: summary"Why it matters" (274x20)
-wifi simple stress dark 390: small target: a"Home Assistant" (98x20)
-wifi simple stress dark 390: small target: a"Time zone and NTP" (116x20)
-wifi simple stress dark 390: small target: button.secondary"Check again" (131x38)
-wifi simple stress dark 390: small target: button.secondary"Refresh" (101x38)
-wifi simple stress dark 390: small target: summary"Why it matters" (274x20)
-wifi simple stress light 390: small target: a"Home Assistant" (98x20)
-wifi simple stress light 390: small target: a"Time zone and NTP" (116x20)
-wifi simple stress light 390: small target: button.secondary"Check again" (131x38)
-wifi simple stress light 390: small target: button.secondary"Refresh" (101x38)
-wifi simple stress light 390: small target: summary"Why it matters" (274x20)
-wifi-channels expert stress light 390: small target: input"" (298x40)
-wifi-channels simple stress light 390: small target: input"" (298x40)
+wifi expert empty light 390: small target: a"Home Assistant"
+wifi expert empty light 390: small target: a"Time zone and NTP"
+wifi expert empty light 390: small target: button.secondary"Check again"
+wifi expert empty light 390: small target: button.secondary"Refresh"
+wifi expert empty light 390: small target: summary"Why it matters"
+wifi expert normal dark 390: small target: a"Home Assistant"
+wifi expert normal dark 390: small target: a"Time zone and NTP"
+wifi expert normal dark 390: small target: button.secondary"Check again"
+wifi expert normal dark 390: small target: button.secondary"Refresh"
+wifi expert normal dark 390: small target: summary"Why it matters"
+wifi expert normal light 390: small target: a"Home Assistant"
+wifi expert normal light 390: small target: a"Time zone and NTP"
+wifi expert normal light 390: small target: button.secondary"Check again"
+wifi expert normal light 390: small target: button.secondary"Refresh"
+wifi expert normal light 390: small target: summary"Why it matters"
+wifi expert stress dark 390: small target: a"Home Assistant"
+wifi expert stress dark 390: small target: a"Time zone and NTP"
+wifi expert stress dark 390: small target: button.secondary"Check again"
+wifi expert stress dark 390: small target: button.secondary"Refresh"
+wifi expert stress dark 390: small target: summary"Why it matters"
+wifi expert stress light 390: small target: a"Home Assistant"
+wifi expert stress light 390: small target: a"Time zone and NTP"
+wifi expert stress light 390: small target: button.secondary"Check again"
+wifi expert stress light 390: small target: button.secondary"Refresh"
+wifi expert stress light 390: small target: summary"Why it matters"
+wifi simple empty light 390: small target: a"Home Assistant"
+wifi simple empty light 390: small target: a"Time zone and NTP"
+wifi simple empty light 390: small target: button.secondary"Check again"
+wifi simple empty light 390: small target: button.secondary"Refresh"
+wifi simple empty light 390: small target: summary"Why it matters"
+wifi simple normal dark 390: small target: a"Home Assistant"
+wifi simple normal dark 390: small target: a"Time zone and NTP"
+wifi simple normal dark 390: small target: button.secondary"Check again"
+wifi simple normal dark 390: small target: button.secondary"Refresh"
+wifi simple normal dark 390: small target: summary"Why it matters"
+wifi simple normal light 390: small target: a"Home Assistant"
+wifi simple normal light 390: small target: a"Time zone and NTP"
+wifi simple normal light 390: small target: button.secondary"Check again"
+wifi simple normal light 390: small target: button.secondary"Refresh"
+wifi simple normal light 390: small target: summary"Why it matters"
+wifi simple stress dark 390: small target: a"Home Assistant"
+wifi simple stress dark 390: small target: a"Time zone and NTP"
+wifi simple stress dark 390: small target: button.secondary"Check again"
+wifi simple stress dark 390: small target: button.secondary"Refresh"
+wifi simple stress dark 390: small target: summary"Why it matters"
+wifi simple stress light 390: small target: a"Home Assistant"
+wifi simple stress light 390: small target: a"Time zone and NTP"
+wifi simple stress light 390: small target: button.secondary"Check again"
+wifi simple stress light 390: small target: button.secondary"Refresh"
+wifi simple stress light 390: small target: summary"Why it matters"
+wifi-channels expert stress light 390: small target: input""
+wifi-channels simple stress light 390: small target: input""
 wifi-roaming expert stress light 1440: sentence twice: b"Never add roaming to this ne"
 wifi-roaming expert stress light 1440: sentence twice: small"Nov #, #:# to Nov #, #:#. De"
 wifi-roaming expert stress light 1440: sentence twice: small"Use this for a network with "
@@ -471,8 +469,8 @@ wifi-roaming expert stress light 390: sentence twice: b"Never add roaming to thi
 wifi-roaming expert stress light 390: sentence twice: small"Nov #, #:# to Nov #, #:#. De"
 wifi-roaming expert stress light 390: sentence twice: small"Use this for a network with "
 wifi-roaming expert stress light 390: sentence twice: summary"Per-access-point details (ad"
-wifi-roaming expert stress light 390: small target: summary"Evidence" (288x19)
-wifi-roaming expert stress light 390: small target: summary"Per-access-point details (ad" (298x19)
+wifi-roaming expert stress light 390: small target: summary"Evidence"
+wifi-roaming expert stress light 390: small target: summary"Per-access-point details (ad"
 wifi-roaming simple stress light 1440: sentence twice: b"Never add roaming to this ne"
 wifi-roaming simple stress light 1440: sentence twice: small"Nov #, #:# to Nov #, #:#. De"
 wifi-roaming simple stress light 1440: sentence twice: small"Use this for a network with "
@@ -481,5 +479,5 @@ wifi-roaming simple stress light 390: sentence twice: b"Never add roaming to thi
 wifi-roaming simple stress light 390: sentence twice: small"Nov #, #:# to Nov #, #:#. De"
 wifi-roaming simple stress light 390: sentence twice: small"Use this for a network with "
 wifi-roaming simple stress light 390: sentence twice: summary"Per-access-point details (ad"
-wifi-roaming simple stress light 390: small target: summary"Evidence" (288x19)
-wifi-roaming simple stress light 390: small target: summary"Per-access-point details (ad" (298x19)
+wifi-roaming simple stress light 390: small target: summary"Evidence"
+wifi-roaming simple stress light 390: small target: summary"Per-access-point details (ad"
