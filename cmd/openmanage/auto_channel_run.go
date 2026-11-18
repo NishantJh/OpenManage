@@ -610,7 +610,65 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "radios": radios, "changes": changes,
-		"paused": acPreflight(set, time.Now(), false)})
+		"radar": a.loadACRadar(ctx), "paused": acPreflight(set, time.Now(), false)})
+}
+
+// acRadarEvent is one stored radar detection as the Wi-Fi page shows it: a count per channel,
+// "at least" because the device log is a ring buffer.
+type acRadarEvent struct {
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Channel    int    `json:"channel"`
+	Count      int    `json:"count"`
+	LastSeen   string `json:"last_seen"`
+}
+
+// loadACRadar reads the stored wifi / radar event records (docs/wifi.md R12) through the one
+// record reader. Read-only; a device with nothing stored contributes nothing.
+func (a *app) loadACRadar(ctx context.Context) []acRadarEvent {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d
+		WHERE EXISTS (SELECT 1 FROM device_records r WHERE r.device_id=d.id AND r.category='wifi' AND r.entity=$1)
+		ORDER BY d.name`, entityRadarEvent)
+	if err != nil {
+		return []acRadarEvent{}
+	}
+	var devices []struct{ ID, Name string }
+	for rows.Next() {
+		var d struct{ ID, Name string }
+		if rows.Scan(&d.ID, &d.Name) == nil {
+			devices = append(devices, d)
+		}
+	}
+	rows.Close()
+	out := []acRadarEvent{}
+	for _, d := range devices {
+		tx, err := a.db.Begin(ctx)
+		if err != nil {
+			continue
+		}
+		recs, lerr := loadDeviceRecords(ctx, tx, d.ID, func(c, e string) bool {
+			return c == "wifi" && e == entityRadarEvent
+		})
+		_ = tx.Rollback(ctx)
+		if lerr != nil {
+			continue
+		}
+		for _, r := range recs {
+			ch, err := strconv.Atoi(r.Key)
+			if err != nil {
+				continue
+			}
+			count, _ := strconv.Atoi(r.Fields["count"])
+			out = append(out, acRadarEvent{DeviceID: d.ID, DeviceName: d.Name, Channel: ch, Count: count, LastSeen: r.Fields["last_seen"]})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].DeviceName != out[j].DeviceName {
+			return out[i].DeviceName < out[j].DeviceName
+		}
+		return out[i].Channel < out[j].Channel
+	})
+	return out
 }
 
 func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {

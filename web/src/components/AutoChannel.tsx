@@ -2,7 +2,13 @@ import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type { AutoChannelPreview, AutoChannelRadio, AutoChannelStatus } from "../types";
+import type {
+  AutoChannelPreview,
+  AutoChannelRadar,
+  AutoChannelRadio,
+  AutoChannelStatus,
+} from "../types";
+import { radarLine } from "./radarLine";
 import { Button, Checkbox, Field, TextInput } from "./ui";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
@@ -17,7 +23,7 @@ const actionText: Record<string, string> = {
 const DROP_WARNING =
   "Devices connected to a radio lose Wi-Fi for a few seconds each time its channel changes, and for about a minute on a DFS channel (if you allow DFS). This can happen at any hour unless you set quiet hours. SSIDs and passwords never change.";
 
-function RadioRow({ r }: { r: AutoChannelRadio }) {
+function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[] }) {
   return (
     <div className="roaming-network">
       <div className="roaming-head">
@@ -32,6 +38,9 @@ function RadioRow({ r }: { r: AutoChannelRadio }) {
         </span>
       </div>
       {r.reason && <small>{r.reason}</small>}
+      {radar?.map((ev) => (
+        <small key={ev.channel}>{radarLine(ev)}</small>
+      ))}
     </div>
   );
 }
@@ -272,7 +281,13 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
         <div className="roaming-network">
           <b>Radios</b>
           {st.radios.map((r) => (
-            <RadioRow key={r.device_id + r.radio} r={r} />
+            <RadioRow
+              key={r.device_id + r.radio}
+              r={r}
+              radar={
+                r.band === "5g" ? st.radar?.filter((ev) => ev.device_id === r.device_id) : undefined
+              }
+            />
           ))}
         </div>
       )}
