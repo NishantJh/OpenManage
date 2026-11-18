@@ -284,6 +284,14 @@ function DeviceUsageCard({
   const rx = rows.reduce((s, r) => s + r.rx_bytes, 0),
     tx = rows.reduce((s, r) => s + r.tx_bytes, 0);
   const clientKeys = new Set(rows.flatMap((r) => (r.clients ?? []).map((c) => c.mac_hint))).size;
+  // Built once so the span and its hover title show the same full text.
+  const meta = [
+    device?.address || "",
+    device?.model || "",
+    device?.role ? (device.role === "router" ? "router" : "access point") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <section
       className="usage-device-card"
@@ -299,10 +307,8 @@ function DeviceUsageCard({
           <span className="usage-device-name">
             {rows[0]?.device_name ?? device?.name ?? "Device"}
           </span>
-          <span className="usage-device-meta">
-            {device?.address || ""}
-            {device?.model ? " · " + device.model : ""}
-            {device?.role ? " · " + (device.role === "router" ? "router" : "access point") : ""}
+          <span className="usage-device-meta" title={meta || undefined}>
+            {meta}
           </span>
         </div>
         <span
