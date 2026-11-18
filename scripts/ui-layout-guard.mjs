@@ -205,6 +205,66 @@ function inspect() {
     if (r.width < 120 && r.height / lh > 3.5 && el.textContent.trim().split(/\s+/).length > 3)
       out.push(`narrow wrap: ${label(el)}`);
   }
+  // (f) side padding: text and nested boxes keep MIN_SIDE px of space to the left and right edge of
+  // the nearest bordered or filled box around them (design rule: every bubble/box has empty space
+  // on its sides). Small controls (pills, buttons, inputs) are not containers.
+  const MIN_SIDE = 12;
+  const bodyBg = getComputedStyle(document.body).backgroundColor;
+  const surfaceCache = new Map();
+  const isSurface = (el) => {
+    if (surfaceCache.has(el)) return surfaceCache.get(el);
+    let yes = false;
+    if (el !== document.body && !["BUTTON", "INPUT", "SELECT", "TEXTAREA", "A", "SPAN", "LABEL", "TR", "TD", "TH", "LI", "TABLE", "THEAD", "TBODY"].includes(el.tagName)) {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (r.width >= 160 && r.height >= 40 && cs.display !== "inline" && cs.position !== "fixed") {
+        const bw = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+        const bc = cs.borderLeftColor;
+        const bordered = bw > 0 && !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(bc);
+        const m = cs.backgroundColor.match(/rgba?\(([^)]+)\)/);
+        const a = m ? (m[1].split(",")[3] ?? "1") : "0";
+        const filled = m && parseFloat(a) > 0.05 && cs.backgroundColor !== bodyBg;
+        yes = bordered || !!filled;
+      }
+    }
+    surfaceCache.set(el, yes);
+    return yes;
+  };
+  const surfaceOf = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (isSurface(p)) return p;
+    return null;
+  };
+  const sideGap = (child, host) => {
+    const hr = host.getBoundingClientRect();
+    const hs = getComputedStyle(host);
+    const inL = hr.left + parseFloat(hs.borderLeftWidth);
+    const inR = hr.right - parseFloat(hs.borderRightWidth);
+    return { l: child.left - inL, r: inR - child.right };
+  };
+  for (const { el, rects } of boxes) {
+    // Full-bleed tables and SVG drawings run to the card edge on purpose; their cells scroll or wrap.
+    if (el.closest("table, svg")) continue;
+    const host = surfaceOf(el);
+    if (!host) continue;
+    const hs = getComputedStyle(host);
+    if (hs.overflowX === "auto" || hs.overflowX === "scroll") continue;
+    const left = Math.min(...rects.map((x) => x.left));
+    const right = Math.max(...rects.map((x) => x.right));
+    const g = sideGap({ left, right }, host);
+    if (g.l < MIN_SIDE - 0.5 || g.r < MIN_SIDE - 0.5)
+      out.push(`side padding: ${label(el)} in ${label(host)} (${Math.round(Math.min(g.l, g.r))}px)`);
+  }
+  for (const el of document.querySelectorAll("body *")) {
+    if (!isSurface(el) || !vis(el)) continue;
+    const host = surfaceOf(el);
+    if (!host) continue;
+    const hs = getComputedStyle(host);
+    if (hs.overflowX === "auto" || hs.overflowX === "scroll") continue;
+    const g = sideGap(el.getBoundingClientRect(), host);
+    // Boxes may sit flush (full-bleed table, layout column); they must never poke out of the host.
+    if (g.l < -1 || g.r < -1)
+      out.push(`side padding: box ${label(el)} in ${label(host)} (${Math.round(Math.min(g.l, g.r))}px)`);
+  }
   return [...new Set(out)];
 }
 
@@ -232,6 +292,8 @@ try {
           await page.goto(baseUrl + path + (q.length ? (path.includes("?") ? "&" : "?") + q.join("&") : ""));
           await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
           await page.waitForTimeout(400);
+          // Open every <details> so content hidden in a collapsed section is checked too.
+          await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
           const findings = await page.evaluate(inspect);
           for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
           for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
