@@ -81,7 +81,7 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 
 ## 5. Delivery rules
 
-Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md).
+Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md). PR validation skips web checks when web/ is untouched, Go checks when no Go files changed, and all heavy steps for docs-only PRs; batch small PRs.
 
 ## Docs map
 
