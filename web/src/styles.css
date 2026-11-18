@@ -2853,11 +2853,14 @@ td:nth-child(4) {
 }
 .wifi-roaming .roaming-network {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 14px 18px;
   border-top: 1px solid var(--line);
 }
 .wifi-roaming .roaming-head {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2938,6 +2941,12 @@ td:nth-child(4) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.roaming-details small {
+  overflow-wrap: anywhere;
+}
+.wifi-advisor .roaming-details {
+  padding: 0 16px 12px;
 }
 .wifi-advisor .roaming-details small {
   display: block;
@@ -3245,7 +3254,7 @@ td:nth-child(4) {
   background: var(--surface-3);
   border: 1px solid var(--line-soft);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 .usage-device-stats b {
   display: block;
@@ -3349,6 +3358,7 @@ td:nth-child(4) {
 /* UI polish: Wi-Fi page spacing and feedback */
 .wifi-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -4768,7 +4778,7 @@ td:nth-child(4) {
   margin-bottom: 0;
 }
 .home-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
 .home-devlist {
   list-style: none;
