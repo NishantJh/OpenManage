@@ -3195,16 +3195,16 @@ td:nth-child(4) {
   font-size: 12px;
 }
 
-/* Usage device cards (ports in one faceplate per device) */
+/* Usage device cards (ports in one faceplate per device). One even grid: every card in a
+   row is the same width, and a lone card never leaves the right half empty. */
 .usage-devices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
-  align-items: flex-start;
+  align-items: start;
 }
 .usage-device-card {
-  flex: 0 1 auto;
-  width: clamp(340px, calc(var(--port-cols, 4) * 90px + 56px), 100%);
+  width: auto;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
