@@ -284,7 +284,9 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
             <RadioRow
               key={r.device_id + r.radio}
               r={r}
-              radar={st.radar?.filter((ev) => ev.device_id === r.device_id)}
+              radar={
+                r.band === "5g" ? st.radar?.filter((ev) => ev.device_id === r.device_id) : undefined
+              }
             />
           ))}
         </div>
