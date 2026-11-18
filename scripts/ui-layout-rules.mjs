@@ -266,12 +266,14 @@ export function inspect(expectedTitle) {
     }
   }
   // (n) the page h1 names the sidebar item (the phone top bar shows the page name).
+  // The message carries no page text: Home's greeting is time-of-day dependent, and the
+  // ratchet baseline must stay stable across platforms and runs.
   if (expectedTitle !== null && expectedTitle !== undefined) {
     const h1 = document.querySelector("h1");
     if (!h1 || !vis(h1)) out.push(`no page title: expected "${expectedTitle}"`);
     else {
       const t = (h1.textContent || "").trim().replace(/\s+/g, " ");
-      if (t !== expectedTitle) out.push(`page title is not the sidebar name: "${t.slice(0, 28)}" vs "${expectedTitle}"`);
+      if (t !== expectedTitle) out.push("page title is not the sidebar name");
     }
   }
   return [...new Set(out)];

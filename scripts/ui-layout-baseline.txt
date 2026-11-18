@@ -33,70 +33,70 @@ connections simple stress light 390: sentence twice: span"Uplink: Switch · Gara
 connections simple stress light 390: small target: button.port-note"Add note…"
 connections simple stress light 390: small target: button.port-note"Living room TV"
 connections simple stress light 390: small target: button.ui-btn""
-device expert normal dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device expert normal dark 1000: page title is not the sidebar name
+device expert normal dark 1440: page title is not the sidebar name
+device expert normal dark 390: page title is not the sidebar name
 device expert normal dark 390: small target: a.device-back"All devices"
 device expert normal dark 390: small target: button.ui-btn""
-device expert normal light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert normal light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device expert normal light 1000: page title is not the sidebar name
+device expert normal light 1440: page title is not the sidebar name
+device expert normal light 390: page title is not the sidebar name
 device expert normal light 390: small target: a.device-back"All devices"
 device expert normal light 390: small target: button.ui-btn""
-device expert stress dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device expert stress dark 1000: page title is not the sidebar name
+device expert stress dark 1440: page title is not the sidebar name
+device expert stress dark 390: page title is not the sidebar name
 device expert stress dark 390: small target: a.device-back"All devices"
 device expert stress dark 390: small target: button.ui-btn""
-device expert stress light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device expert stress light 1000: page title is not the sidebar name
+device expert stress light 1440: page title is not the sidebar name
+device expert stress light 390: page title is not the sidebar name
 device expert stress light 390: small target: a.device-back"All devices"
 device expert stress light 390: small target: button.ui-btn""
-device simple normal dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device simple normal dark 1000: page title is not the sidebar name
+device simple normal dark 1440: page title is not the sidebar name
+device simple normal dark 390: page title is not the sidebar name
 device simple normal dark 390: small target: a.device-back"All devices"
 device simple normal dark 390: small target: button.ui-btn""
-device simple normal light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple normal light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device simple normal light 1000: page title is not the sidebar name
+device simple normal light 1440: page title is not the sidebar name
+device simple normal light 390: page title is not the sidebar name
 device simple normal light 390: small target: a.device-back"All devices"
 device simple normal light 390: small target: button.ui-btn""
-device simple stress dark 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress dark 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress dark 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device simple stress dark 1000: page title is not the sidebar name
+device simple stress dark 1440: page title is not the sidebar name
+device simple stress dark 390: page title is not the sidebar name
 device simple stress dark 390: small target: a.device-back"All devices"
 device simple stress dark 390: small target: button.ui-btn""
-device simple stress light 1000: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device simple stress light 1000: page title is not the sidebar name
+device simple stress light 1440: page title is not the sidebar name
+device simple stress light 390: page title is not the sidebar name
 device simple stress light 390: small target: a.device-back"All devices"
 device simple stress light 390: small target: button.ui-btn""
-device-backups expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-backups expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-backups expert stress light 1440: page title is not the sidebar name
+device-backups expert stress light 390: page title is not the sidebar name
 device-backups expert stress light 390: small target: a.device-back"All devices"
 device-backups expert stress light 390: small target: button.secondary"Refresh"
 device-backups expert stress light 390: small target: button.ui-btn""
-device-backups simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-backups simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-backups simple stress light 1440: page title is not the sidebar name
+device-backups simple stress light 390: page title is not the sidebar name
 device-backups simple stress light 390: small target: a.device-back"All devices"
 device-backups simple stress light 390: small target: button.secondary"Refresh"
 device-backups simple stress light 390: small target: button.ui-btn""
-device-firmware expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-firmware expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-firmware expert stress light 1440: page title is not the sidebar name
+device-firmware expert stress light 390: page title is not the sidebar name
 device-firmware expert stress light 390: small target: a.device-back"All devices"
 device-firmware expert stress light 390: small target: button.ui-btn""
-device-firmware simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-firmware simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-firmware simple stress light 1440: page title is not the sidebar name
+device-firmware simple stress light 390: page title is not the sidebar name
 device-firmware simple stress light 390: small target: a.device-back"All devices"
 device-firmware simple stress light 390: small target: button.ui-btn""
-device-settings expert stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-settings expert stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-settings expert stress light 1440: page title is not the sidebar name
+device-settings expert stress light 390: page title is not the sidebar name
 device-settings expert stress light 390: small target: a.device-back"All devices"
 device-settings expert stress light 390: small target: button.ui-btn""
-device-settings simple stress light 1440: page title is not the sidebar name: "Living room AP" vs "Device"
-device-settings simple stress light 390: page title is not the sidebar name: "Living room AP" vs "Device"
+device-settings simple stress light 1440: page title is not the sidebar name
+device-settings simple stress light 390: page title is not the sidebar name
 device-settings simple stress light 390: small target: a.device-back"All devices"
 device-settings simple stress light 390: small target: button.ui-btn""
 devices expert empty light 390: small target: button.secondary"Refresh"
@@ -129,8 +129,8 @@ devices simple stress light 390: small target: button.secondary"Refresh"
 devices simple stress light 390: small target: input""
 guest expert stress light 390: small target: a"Change in Settings"
 guest simple stress light 390: small target: a"Change in Settings"
-home expert empty light 1440: page title is not the sidebar name: "Good morning, demo" vs "Home"
-home expert empty light 390: page title is not the sidebar name: "Good morning, demo" vs "Home"
+home expert empty light 1440: page title is not the sidebar name
+home expert empty light 390: page title is not the sidebar name
 home expert normal dark 1000: no page title: expected "Home"
 home expert normal dark 1000: overlap: span"Your network is up." x span"# things need you."
 home expert normal dark 1440: no page title: expected "Home"
@@ -159,8 +159,8 @@ home expert stress light 1440: overlap: span"Your network is up." x span"# thing
 home expert stress light 390: no page title: expected "Home"
 home expert stress light 390: overlap: span"Your network is up." x span"# things need you."
 home expert stress light 390: small target: a.ui-card-link"All"
-home simple empty light 1440: page title is not the sidebar name: "Good morning, demo" vs "Home"
-home simple empty light 390: page title is not the sidebar name: "Good morning, demo" vs "Home"
+home simple empty light 1440: page title is not the sidebar name
+home simple empty light 390: page title is not the sidebar name
 home simple normal dark 1000: no page title: expected "Home"
 home simple normal dark 1000: overlap: span"Your network is up." x span"# things need you."
 home simple normal dark 1440: no page title: expected "Home"
@@ -255,12 +255,12 @@ packages simple stress light 1440: raw control: input""
 packages simple stress light 390: raw control: input""
 packages simple stress light 390: small target: button.secondary"Refresh"
 packages simple stress light 390: small target: input""
-router expert stress light 1440: page title is not the sidebar name: "Main router" vs "Device"
-router expert stress light 390: page title is not the sidebar name: "Main router" vs "Device"
+router expert stress light 1440: page title is not the sidebar name
+router expert stress light 390: page title is not the sidebar name
 router expert stress light 390: small target: a.device-back"All devices"
 router expert stress light 390: small target: button.ui-btn""
-router simple stress light 1440: page title is not the sidebar name: "Main router" vs "Device"
-router simple stress light 390: page title is not the sidebar name: "Main router" vs "Device"
+router simple stress light 1440: page title is not the sidebar name
+router simple stress light 390: page title is not the sidebar name
 router simple stress light 390: small target: a.device-back"All devices"
 router simple stress light 390: small target: button.ui-btn""
 settings expert normal dark 390: small target: button""
@@ -330,6 +330,7 @@ usage expert stress light 390: raw control: button.usage-link"Desk PC"
 usage expert stress light 390: raw control: button.usage-link"Edit wiring"
 usage expert stress light 390: raw control: button.usage-link"Kitchen smart speaker with l"
 usage expert stress light 390: raw control: button.usage-link"Laptop"
+usage expert stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
 usage expert stress light 390: raw control: button.usage-link"Living room TV"
 usage expert stress light 390: raw control: button.usage-link"Pixel #"
 usage expert stress light 390: small target: button.th-sort"Device↕"
@@ -377,6 +378,7 @@ usage simple stress light 1440: raw control: button.usage-link"Kitchen smart spe
 usage simple stress light 1440: raw control: button.usage-link"Laptop"
 usage simple stress light 1440: raw control: button.usage-link"Living room TV"
 usage simple stress light 1440: raw control: button.usage-link"Pixel #"
+usage simple stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
 usage simple stress light 390: raw control: button.th-sort"Device↕"
 usage simple stress light 390: raw control: button.th-sort"Downloaded↕"
 usage simple stress light 390: raw control: button.th-sort"ID↕"
