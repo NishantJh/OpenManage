@@ -2853,11 +2853,14 @@ td:nth-child(4) {
 }
 .wifi-roaming .roaming-network {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 14px 18px;
   border-top: 1px solid var(--line);
 }
 .wifi-roaming .roaming-head {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2938,6 +2941,12 @@ td:nth-child(4) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.roaming-details small {
+  overflow-wrap: anywhere;
+}
+.wifi-advisor .roaming-details {
+  padding: 0 16px 12px;
 }
 .wifi-advisor .roaming-details small {
   display: block;
@@ -3186,16 +3195,16 @@ td:nth-child(4) {
   font-size: 12px;
 }
 
-/* Usage device cards (ports in one faceplate per device) */
+/* Usage device cards (ports in one faceplate per device). One even grid: every card in a
+   row is the same width, and a lone card never leaves the right half empty. */
 .usage-devices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
-  align-items: flex-start;
+  align-items: start;
 }
 .usage-device-card {
-  flex: 0 1 auto;
-  width: clamp(340px, calc(var(--port-cols, 4) * 90px + 56px), 100%);
+  width: auto;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
@@ -3246,7 +3255,7 @@ td:nth-child(4) {
   background: var(--surface-3);
   border: 1px solid var(--line-soft);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 .usage-device-stats b {
   display: block;
@@ -3350,6 +3359,7 @@ td:nth-child(4) {
 /* UI polish: Wi-Fi page spacing and feedback */
 .wifi-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -4769,7 +4779,7 @@ td:nth-child(4) {
   margin-bottom: 0;
 }
 .home-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
 .home-devlist {
   list-style: none;
