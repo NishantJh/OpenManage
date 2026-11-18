@@ -1,13 +1,13 @@
 # Tasks for an outside agent (GLM 4.3), round 1
 
-Written 2026-11-18 against `main` at `3dae563`. Ten small UI tasks from the full-page audit ([ui-v3-audit](../reviews/ui-v3-audit-2026-11-17.md) section 5, P-list). All web only, none need a device or the lab, none touch device art. One task per PR, any order, do not combine. Gemini keeps G11/G12/G15 (#683, #684, #685); not here.
+Written 2026-11-18 against `main` at `3dae563`. Eleven UI tasks (H1-H10 small fixes, H11 guard rules) from the full-page audit ([ui-v3-audit](../reviews/ui-v3-audit-2026-11-17.md) section 5, P-list). All web only, none need a device or the lab, none touch device art. One task per PR, any order, do not combine. Gemini keeps G11/G12/G15 (#683, #684, #685); not here.
 
 ## Global rules (break one = stop and report, do not guess)
 
 1. Branch `ext/<function>` from latest `main` (e.g. `ext/usage-card-grid`). No "claude", "glm", "ai", "agent" in the name. Never commit to `main`, never force-push.
 2. Before starting: `gh pr list` + recent merged. Stop if an open PR touches the same file. Open now: #684, #685 (Go + Wi-Fi card). Do not touch `components/Home*`, `Setup*`, `ui/FlowShell*`, `ui/GuidedCard*`, `AutoChannel.tsx`, `radarLine*`.
 3. DRAFT PR, title `[ext] ...`, never mark ready, never merge. Claude reviews and merges clean ones.
-4. Never touch: `permissions.go`, firmware, VLAN, backup/restore writers, migrations, `.github/`, `go.mod`, `package.json`, lockfiles, `LICENSE`, `AGENTS.md`. Web only. No new dependency, no CDN. No code copied from GPL projects (LuCI, untangled, openUF).
+4. Never touch: `permissions.go`, firmware, VLAN, backup/restore writers, migrations, `.github/` (H11 only: the UI layout guard step), `go.mod`, `package.json`, lockfiles, `LICENSE`, `AGENTS.md`. Web only. No new dependency, no CDN. No code copied from GPL projects (LuCI, untangled, openUF).
 5. Kit rules: use kit parts from `web/src/components/ui/` (`Card`, `Pill`, `Button`, `Table`, `Field`, `FieldRow`, `Callout`, ...). No raw `<button>`/`<select>`/`<input>` outside `ui/` (`scripts/ui-control-gate.sh` must pass; if a count drops, lower `scripts/ui-control-baseline.txt` with `--update` and say so). Tokens only, no hex colours. Words: say "device", never "router", in generic text. Plain words, no jargon.
 6. Web checks (paste tails in PR body): `cd web && npm ci && npx tsc -b && npm test && npm run lint && npm run format && npm run build` (format must leave no diff), then `bash scripts/ui-control-gate.sh`.
 7. Layout guard: build with `VITE_DEMO=1 npm run build`, run `node scripts/ui-layout-guard.mjs --serve web/dist <outdir>` (same call CI makes; read the script header). Remove from `scripts/ui-layout-baseline.txt` every line your fix cures (it is a ratchet: lines only go away, never add). Guard result must be "no new findings".
@@ -80,6 +80,26 @@ Written 2026-11-18 against `main` at `3dae563`. Ten small UI tasks from the full
 - Where: `AppSettings.tsx:45-70` (card "Simple mode" with Toggle, repeats the top-bar switch), props `simple`/`onSimpleChange` at `:41,103,113,128,152`.
 - Fix: remove that card and its toggle; keep the "Advanced pages" disclosure (own heading, plain sentence: "Pages shown in Expert mode."); the top bar `ModeSwitch` stays the one place to switch. Remove props that become unused and fix callers inside `AppSettings.tsx`/`App` only. Keep behaviour for every role identical (mode is still changeable by every role via the top bar).
 - Done when: `/preferences` General has no Simple mode toggle; mode set in one place; audit P3 marked DONE; control gate and tsc green; screenshots.
+
+## UI tests (all built pages)
+
+### H11. Guard rules for what the mockups say (extend, do not duplicate)
+- Why: Nishant's ask 2026-11-18: UI tests so every page built so far is checked against the v3 design and a mismatch fails CI. The layout guard (`scripts/ui-layout-guard.mjs`, run in `.github/workflows/pr-validation.yml:92`) already walks every route and tab, 3 widths, light/dark, Simple/Expert, normal and `?stress`, and ratchets findings in `scripts/ui-layout-baseline.txt`. Do NOT write a second runner or a second baseline; add rules to the guard.
+- Read first: the guard's rule list (header of `ui-layout-guard.mjs`, the `check*` functions), [ui-redesign](../ui-redesign.md) 1.3 rules and section 3.4 (guard rules), [ui.md](../ui.md) "Hierarchy (P3)" and section 8 rules, audit 3.4.
+- Add these rules (each a small function, each with a one-line message and its own self-test fixture page under `scripts/ui-layout-fixtures/` or an inline HTML string in a new `scripts/ui-layout-guard.test.mjs` run by `node --test`; a rule is only done when a fixture proves it fires and a clean fixture proves it stays quiet):
+  1. More than one visible `.ui-btn-primary` (kit primary) inside one card or one page header area.
+  2. Raw `<button>`, `<select>`, `<input type=file>` or `<textarea>` outside `.ui-` kit wrappers (visible DOM, complements the source gate).
+  3. A card nested more than two levels deep (`.ui-card` inside `.ui-card` inside `.ui-card`).
+  4. Heading outside a card on pages the plan puts inside (A15): `h2` whose parent is the page root.
+  5. Same sentence twice in one view (text nodes over 25 chars, trimmed, case-insensitive; ignore table cells and nav).
+  6. Two tab rows on one page (more than one `[role=tablist]` at the same level).
+  7. Interactive target under 44x44 px at 390 width (phone touch rule, ui-redesign phone section).
+  8. Page has no `h1`/page title, or the title is not the sidebar item name (phone top bar shows the page name).
+- Existing pages will fail some of these. For every new finding that is real, do NOT fix it here: add it to `scripts/ui-layout-baseline.txt` with `--update-baseline`'s ratchet format AND list each class with a count in the PR body so Claude can plan fixes. Never baseline a finding on a page you can fix in under 10 lines; fix those (one small commit each, only files named in the finding).
+- Mockup tie: add `scripts/ui-mockup-map.json` mapping each route to its mockup image in Library `designs/ui-v3/` or `designs/ui-redesign/` (or `null` with reason when none exists), and a doc line in `docs/ui-redesign.md` section 3.4 saying a page without a mockup entry fails the guard (rule 9: a new route must be added to the map). The guard checks the map covers every route it walks. No pixel diff against the mockups (fonts and data differ; Nishant reviews the side-by-side images, rule 8).
+- Runtime: the guard job must stay under its current time plus 30 percent; use `--quick` paths already in the script, no extra browser launches per rule.
+- Docs in place: `ui-redesign.md` 3.4 (rule list), `ui.md` (the guard paragraph), `docs/development.md` (how to run the new unit test), `plan.md` one line only in the existing UI bullet.
+- Done when: `node --test scripts/ui-layout-guard.test.mjs` passes in CI (add it to the existing "UI layout guard" step only; no new workflow file; `.github/` edit limited to that step); the guard reports "no new findings" on `main`'s demo build; a PR that adds a second primary button to a card fails the guard (show the red run in the PR body, then revert that line).
 
 ## NOT for this agent
 
