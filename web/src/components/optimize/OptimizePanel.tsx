@@ -146,16 +146,25 @@ export default function OptimizePanel({ role }: { role: Role }) {
   const applyLabel = selected.size === 1 ? "Apply 1 change" : `Apply ${selected.size} changes`;
 
   return (
-    <div className="advisor-all optimize-panel">
-      <div>
-        <b>
-          <Sparkles size={15} /> Make my Wi-Fi better
-        </b>
-        <p>
+    <div className="optimize-panel">
+      {/* A plain header row, not a tinted card (audit P9): one sentence, then the tab's
+          single primary action at its natural width. */}
+      <div className="optimize-head">
+        <p className="muted">
           Builds one plan on the server: the standard roaming helpers for each network, plus a
           clearer channel and a slightly lower transmit power where the advisor suggests it. You
           tick what to change, and each access point restarts Wi-Fi briefly, one at a time.
         </p>
+        {!run && (
+          <Button
+            variant="primary"
+            onClick={() => void preview()}
+            disabled={!isAdmin || state.phase === "loading"}
+            icon={<Sparkles size={14} />}
+          >
+            {state.phase === "loading" ? "Preparing…" : "Make my Wi-Fi better"}
+          </Button>
+        )}
       </div>
       {!isAdmin && (
         <Callout tone="info">
@@ -171,16 +180,6 @@ export default function OptimizePanel({ role }: { role: Role }) {
             </Button>
           )}
         </Callout>
-      )}
-      {!run && (
-        <Button
-          variant="primary"
-          onClick={() => void preview()}
-          disabled={!isAdmin || state.phase === "loading"}
-          icon={<Sparkles size={14} />}
-        >
-          {state.phase === "loading" ? "Preparing…" : "Make my Wi-Fi better"}
-        </Button>
       )}
       {run?.status === "previewing" && (
         <Callout tone="info" icon={<RefreshCw size={14} className="spin" />}>
