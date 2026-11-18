@@ -18,11 +18,13 @@ declare -A now=(
   [raw_checkbox]="$(count 'type="checkbox"')"
   [raw_button]="$(count '<button\b')"
   [raw_table]="$(count '<table\b')"
+  [raw_input]="$(count '<input\b')"
+  [raw_textarea]="$(count '<textarea\b')"
   [details_menu]="$(count '<details[^>]*menu')"
   [window_confirm]="$(count 'window\.confirm\(')"
   [inline_style]="$(count 'style=\{\{')"
 )
-keys=(raw_select raw_checkbox raw_button raw_table details_menu window_confirm inline_style)
+keys=(raw_select raw_checkbox raw_button raw_table raw_input raw_textarea details_menu window_confirm inline_style)
 
 if [ "${1:-}" = "--update" ]; then
   { echo "# Raw UI controls outside web/src/components/ui. Lower only; see scripts/ui-control-gate.sh."
