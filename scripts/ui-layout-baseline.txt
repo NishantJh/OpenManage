@@ -35,5 +35,7 @@ home simple stress light 1440: overlap: span"Your network is up." x span"# thing
 home simple stress light 390: overlap: span"Your network is up." x span"# things need you."
 usage expert stress light 1440: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
 usage expert stress light 390: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage expert stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
 usage simple stress light 1440: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
 usage simple stress light 390: ellipsis without title: span.usage-device-meta"#.#.#.# · TP-Link Archer AX#"
+usage simple stress light 390: narrow wrap: button.usage-link"Kitchen smart speaker with l"
