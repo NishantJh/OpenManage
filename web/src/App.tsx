@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { Router } from "lucide-react";
 import { apiFetch, onUnauthorized } from "./api";
+import { AppBoundary } from "./components/AppBoundary";
 import Dashboard from "./components/Dashboard";
 import Login from "./components/Login";
 import Setup from "./components/Setup";
 import { setActions } from "./permissions";
 
 export default function App() {
+  return (
+    <AppBoundary>
+      <AppRoot />
+    </AppBoundary>
+  );
+}
+
+function AppRoot() {
   const [username, setUsername] = useState<string | null>(null),
     [role, setRole] = useState<string | null>(null),
     [checking, setChecking] = useState(true),
