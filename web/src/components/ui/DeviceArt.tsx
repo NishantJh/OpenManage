@@ -3,12 +3,18 @@
 export type ArtKind = "router" | "ap-disc" | "ap-desk" | "switch" | "unknown";
 export type ArtState = "online" | "attention" | "offline";
 
+// Ceiling/disc only on a clear model-name match, else desk. Word boundaries stop
+// part numbers (JioRouter AX6000 "JIDU6801" has "u6") matching.
+const ceilingModel =
+  /\b(?:eap\d{3}\w*|u6[- ](?:lite|lr|pro|plus|mesh|enterprise)|u7[- ]\w+|nano ?hd|ac[- ]pro|ceiling|disc)\b/i;
+export const isCeilingModel = (model = "") => ceilingModel.test(model);
+
 // Picks the drawing from the device role and model words.
 export function artKind(role: string | undefined, model = ""): ArtKind {
   if (role === "router") return "router";
   if (role === "switch" || /switch/i.test(model)) return "switch";
   if (role === "ap" || role === "access_point") {
-    return /eap\d|u6|ceiling|disc|nanohd|ac pro/i.test(model) ? "ap-disc" : "ap-desk";
+    return isCeilingModel(model) ? "ap-disc" : "ap-desk";
   }
   return "unknown";
 }
