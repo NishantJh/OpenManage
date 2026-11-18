@@ -3098,10 +3098,17 @@ td:nth-child(4) {
 .network-topology .ui-callout {
   margin-top: 15px;
 }
+/* The plan form spans the whole card (audit P12): the row children wrap at their 200 px
+   minimum instead of shrinking; the old 760 px cap left a third of the card empty. */
+/* One standard gap between the VLAN plan's cards, so two cards never touch (audit P12). */
+.network-plan > .ui-card + .ui-card,
+.network-plan > .ui-callout,
+.network-plan > .error {
+  margin-top: 15px;
+}
 .network-plan-form {
   display: grid;
   gap: 12px;
-  max-width: 760px;
 }
 .network-plan-form p {
   margin: 0;
