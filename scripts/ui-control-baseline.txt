@@ -5,4 +5,4 @@ raw_button 61
 raw_table 9
 details_menu 0
 window_confirm 0
-inline_style 43
+inline_style 42

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
 import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
@@ -14,7 +13,7 @@ import type {
   UsageInterface,
   UsageView,
 } from "../types";
-import { physicalPorts, portGridColumns } from "./PortTiles";
+import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import { bytesText } from "./ui/format";
 import { Button, EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
@@ -285,10 +284,7 @@ function DeviceUsageCard({
     tx = rows.reduce((s, r) => s + r.tx_bytes, 0);
   const clientKeys = new Set(rows.flatMap((r) => (r.clients ?? []).map((c) => c.mac_hint))).size;
   return (
-    <section
-      className="usage-device-card"
-      style={{ "--port-cols": portGridColumns(rows) } as CSSProperties}
-    >
+    <section className="usage-device-card">
       <header className="usage-device-head">
         <span
           className={"ui-tile " + (device?.role === "router" ? "ui-tile-blue" : "ui-tile-violet")}
