@@ -4,7 +4,7 @@ Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
 Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. The v2 HTML mocks were removed once the design was built; the running app (`VITE_DEMO=1 npm run dev` in `web/`) is the reference, and the mock files stay in git history (before the docs cleanup).
 
-Next version: the v3 review and build plan is in [ui-redesign.md](ui-redesign.md) (not built).
+Next version: the v3 review and build plan is in [ui-redesign.md](ui-redesign.md) (partly built: UX0-UX3 per plan.md).
 
 Contents:
 
@@ -15,123 +15,70 @@ Contents:
 
 ## Design principles
 
-The 14 UI Design Principles
-Principle #1: Clarity
-The interface should communicate clearly. Every element — label, icon, button, heading — should tell the user what it is and what it does without ambiguity.
+The 14 UI design principles. Each is a rule for every `web/` change.
 
-Clarity means:
-
-Button labels describe their action (“Save draft” not “Submit”)
-Icons are universally recognized or paired with text labels
-Form fields have visible labels (not just placeholder text that disappears)
-Error messages explain what went wrong and how to fix it
-If a user has to guess what something does, clarity has failed. When in doubt, use plain language and test with real users.
-
-Principle #2: Consistency
-Consistent interfaces are predictable interfaces. When buttons, colors, typography, spacing, and interactions follow the same patterns throughout a product, users build mental models that let them navigate without thinking.
-
-Consistency operates on three levels:
-
-Internal consistency — elements behave the same way within your product
-External consistency — your product follows conventions users know from other apps
-Design system consistency — a shared component library ensures every team member uses the same building blocks
-This is where design systems and component libraries become essential. When every designer and developer works from the same source of truth, consistency is built into the process — not layered on afterward.
-
-Principle #3: Visual Hierarchy
-Visual hierarchy controls what users see first, second, and third. It uses size, color, contrast, spacing, and position to establish the relative importance of elements on a page.
-
-A strong hierarchy means users can scan a page and immediately understand its structure — the primary action stands out, supporting content is accessible but not distracting, and the eye flows naturally through the layout.
-
-Key techniques: make primary CTAs larger and more colorful, use consistent heading sizes (H1 > H2 > H3), and give the most important content the most visual weight.
-
-Principle #4: Feedback
-Every user action should produce a visible response. Feedback confirms that the system received the user’s input and communicates the outcome.
-
-Button clicks → visual state change (pressed, loading, complete)
-Form submission → success message or error details
-Drag and drop → visual indicators showing valid drop zones
-System processing → progress indicators or skeleton screens
-Without feedback, users are left wondering “Did that work?” — leading to repeated clicks, frustration, and errors. Even small feedback (a button color change, a subtle animation) makes a significant difference.
-
-Principle #5: Accessibility
-An accessible interface works for everyone — including users with visual, motor, auditory, or cognitive disabilities. Accessibility isn’t an afterthought; it’s a fundamental design requirement.
-
-Essential accessibility practices:
-
-Meet WCAG color contrast ratios (4.5:1 for normal text, 3:1 for large text)
-Ensure all interactive elements are keyboard-navigable
-Provide alt text for images and ARIA labels for custom components
-Don’t rely on color alone to convey information
-Support screen readers with semantic HTML structure
-Designing with real UI components — as opposed to static mockups — makes accessibility easier to validate early. When your prototype uses the same HTML and ARIA attributes as the production code, accessibility issues surface during design rather than after launch.
-
-Principle #6: Simplicity
-Simplicity means removing everything that doesn’t serve the user’s goal. Every extra element, option, or decoration adds cognitive load. The best interfaces feel effortless because they’ve been ruthlessly edited.
-
-Simplicity doesn’t mean minimalism for its own sake. A complex dashboard with 50 data points can still feel simple if the information is well-organized and the user can find what they need quickly. The measure of simplicity is task completion — can the user accomplish their goal without confusion or unnecessary steps?
-
-Principle #7: Flexibility
-A flexible interface accommodates users with different skill levels, preferences, and contexts. It provides multiple paths to the same outcome.
-
-Examples of flexibility:
-
-Keyboard shortcuts for power users alongside point-and-click for beginners
-Search and browse navigation for content discovery
-Customizable dashboards that let users prioritize what matters to them
-Responsive layouts that adapt to screen sizes and input methods
-Principle #8: Error Prevention
-The best error handling is preventing errors in the first place. Design interfaces that make it difficult for users to make mistakes.
-
-Use inline validation to catch form errors before submission
-Disable buttons when required fields are empty
-Show confirmation dialogs for destructive actions (“Delete this item?”)
-Use sensible defaults so users start from a reasonable state
-Constrain inputs — date pickers instead of free text, dropdowns instead of open fields
-When errors do occur, messages should be specific, human-readable, and actionable: “Email address must include an @ symbol” is far better than “Invalid input.”
-
-Principle #9: Affordance
-Affordance means an element’s appearance suggests how to interact with it. Buttons should look clickable. Links should look different from regular text. Drag handles should look grabbable.
-
-Good affordance reduces the need for instructions. Users should be able to look at a component and understand what it does. When affordances are ambiguous (Is that a button or a label? Is that text editable?), users hesitate — and hesitation means friction.
-
-Principle #10: User Control
-Users should feel in control of the interface, not controlled by it. This means:
-
-Providing undo/redo for significant actions
-Letting users cancel operations in progress
-Avoiding unexpected changes to the page (no auto-redirects, no surprise modals)
-Giving users control over notification frequency and preferences
-An interface that forces users down a single path — or makes irreversible changes without warning — creates anxiety. Control creates confidence.
-
-Principle #11: Efficiency
-Efficient interfaces minimize the steps, clicks, and cognitive effort required to complete a task. This is especially important for frequently used features and high-volume workflows.
-
-Efficiency techniques:
-
-Remember user preferences and recent selections
-Provide keyboard shortcuts for common actions
-Use progressive disclosure to show advanced options only when needed
-Reduce form fields to the absolute minimum required
-Principle #12: Familiarity
-Leverage conventions users already know. A shopping cart icon, a hamburger menu, a magnifying glass for search — these patterns are deeply ingrained. Using established conventions means users spend zero cognitive effort learning your navigation.
-
-Familiarity extends to layout patterns too. Users expect primary navigation at the top or left, content in the center, and actions at logical endpoints. Novelty is welcome in branding and visual design; in navigation and interaction patterns, predictability wins.
-
-Principle #13: Closure — Sequences Should Have Clear Endpoints
-Every user journey should have a clear beginning, middle, and end. When a user completes a task (submitting a form, making a purchase, finishing onboarding), the interface should confirm completion and suggest the next step.
-
-Without closure, users feel uncertain: “Did my order go through?” “Is my account set up?” Success states, confirmation screens, and completion summaries provide the psychological closure users need to move forward confidently.
-
-Principle #14: Progressive Disclosure
-Show users only what they need at each step. Advanced options, detailed settings, and edge-case features can be hidden behind expandable sections, “Advanced” links, or secondary screens.
-
-Progressive disclosure keeps the interface simple for most users while still providing power and flexibility for those who need it. It’s a practical application of the simplicity principle — you’re not removing features, you’re organizing them by frequency of use.
+1. **Clarity.** Every label, icon, button and heading says what it is and does.
+   - Name buttons by action: "Save draft", not "Submit".
+   - Pair icons with text unless the icon is universal.
+   - Give every field a visible label. A placeholder is not a label.
+   - Errors say what went wrong and how to fix it.
+   - Use plain language. If a user has to guess, fix the wording.
+2. **Consistency.** The same job looks and behaves the same everywhere: buttons, colors, type, spacing, interactions. Three levels:
+   - Internal: elements behave the same within the product.
+   - External: follow conventions users know from other apps.
+   - Design system: one shared component kit, so nobody builds a second version of a part.
+3. **Visual hierarchy.** Size, color, contrast, spacing and position show what matters first.
+   - One primary action per view, larger and more colored than the rest.
+   - Consistent heading sizes (H1 > H2 > H3).
+   - The most important content gets the most weight; supporting content stays reachable but quiet.
+4. **Feedback.** Every action shows a visible result.
+   - Click: pressed, loading, done.
+   - Form submit: success message or error details.
+   - Drag: show valid drop zones.
+   - Processing: progress indicator or skeleton.
+   - Even a small change (color, brief animation) beats silence, which causes repeated clicks.
+5. **Accessibility.** The interface works with visual, motor, auditory and cognitive limits.
+   - Contrast 4.5:1 for normal text, 3:1 for large text.
+   - Everything interactive works by keyboard.
+   - Alt text for images, ARIA labels for custom parts, semantic HTML for screen readers.
+   - Never use color alone to carry meaning.
+   - Build with real components, so accessibility problems show up during design.
+6. **Simplicity.** Remove what does not serve the user's goal. Every extra element, option or decoration adds load.
+   - Simple is not minimal: a dense dashboard is simple if it is well organized.
+   - The test is task completion without confusion or extra steps.
+7. **Flexibility.** Support different skill levels, preferences and contexts, with more than one path to the same result.
+   - Keyboard shortcuts next to point and click.
+   - Search and browse.
+   - Customizable dashboards.
+   - Layouts that adapt to screen size and input.
+8. **Error prevention.** Make mistakes hard.
+   - Inline validation before submit.
+   - Disable buttons while required fields are empty.
+   - Confirm destructive actions ("Delete this item?").
+   - Sensible defaults.
+   - Constrain inputs: date pickers, dropdowns.
+   - When an error happens, be specific and actionable: "Email address must include an @ symbol", not "Invalid input".
+9. **Affordance.** Looks say how to use it: buttons look clickable, links differ from text, drag handles look grabbable. If a user cannot tell a button from a label, or whether text is editable, fix the look.
+10. **User control.** The user drives the interface.
+    - Undo and redo for significant actions.
+    - Cancel for operations in progress.
+    - No surprise redirects or modals.
+    - User control over notification frequency.
+    - Irreversible changes get a warning first.
+11. **Efficiency.** Fewer steps, clicks and thought, especially in frequent workflows.
+    - Remember preferences and recent choices.
+    - Keyboard shortcuts for common actions.
+    - Progressive disclosure for advanced options.
+    - The minimum number of form fields.
+12. **Familiarity.** Use conventions users already know (cart icon, hamburger menu, magnifier for search). Keep primary navigation at the top or left, content in the center, actions at logical endpoints. Be novel in branding and visual style, not in navigation or interaction.
+13. **Closure.** Every journey has a clear end. When a task completes (form, purchase, onboarding), confirm it and suggest the next step. Use success states, confirmation screens and completion summaries so users never wonder whether it went through.
+14. **Progressive disclosure.** Show only what the current step needs. Put advanced options, detailed settings and edge cases behind expandable sections, "Advanced" links or secondary screens. This applies simplicity (principle 6): features are organized by frequency of use, not removed.
 
 ---
 
 ### Development rules for large, complex UI
 
-Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews.md](reviews.md#ui-review-against-docsuimd-2026-11-13) (section S0).
+Engineering rules that apply to every UI change. Build standard and how-to: [Working on the UI](#ui-build-standard-was-s0).
 
 0. **Same job, same component.** One job has one kit component and one look on every page: dropdown `Select`, text `TextInput`, search `SearchInput`, on/off setting `Toggle`, list/ack tick `Checkbox`, 2-5 options `Segmented`, filters with counts `Chips`, row actions `Menu`, status `StatusPill`, buttons `Button`, lists `DataTable`, messages `Callout`, confirms `ConfirmDialog`. No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If the kit lacks the control, add it to `components/ui` first. Pages never restyle kit controls. Inventory and migration: S15 in the review file.
 0a. **Field vs FieldRow.** `Field` (class `ui-field`, `ui.css`) is a label over one control with help under it, used inside `.ui-controls-row` (fields wrap, min 200 px, never squeeze). `FieldRow` (class `ui-fieldrow`, `parts.css`) is a settings-editor row, label and help left, control right. The class names must stay different: they once clashed and squeezed every form row (audit P1). A grid or flex parent that holds a form must use `minmax(0, 1fr)` columns so a long select cannot widen the page (audit P2).
@@ -303,10 +250,10 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 | **Wi-Fi** | (planned, decision 7c: one "Let OpenManage manage steering" switch installs and sets up usteer on every Wi-Fi device, with a per-device status list and a fail/partial card; decision 7b: Suggestions card also offers usteer values with one-click apply; per-network "Auto-tune" switch, off, with a tuning history list and Undo per step) Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type); advisor with "Exact radio changes" (admin, advanced; section 10B). Channels: auto channel card with a per-radio table; a radio row shows one muted line per radar channel it saw ("Radar seen 3 times on channel 52, last 2 min ago", "at least" above 100), hidden when none. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
 | **Guest Wi-Fi** | Sidebar page at `/guest-wifi`: QR for an existing guest network, guest-pass preview, send to a chat; one-line link to Settings > Notifications for destinations. E4's create-guest-network card lands here. |
 | **Map** | Canvas stays; tools in card header (Edit map, legend pills); "Who is where" ListRow card. |
-| **Usage (B1c)** | Range tabs, area chart, per-device cards in one even grid (`repeat(auto-fill, minmax(340px, 1fr))`), each with its port strip and a one-line device meta that truncates with the full text on hover, top clients. |
+| **Usage (B1c)** | Range tabs, area chart, per-device cards in one even grid (`repeat(auto-fill, minmax(340px, 1fr))`), each with its port strip and a one-line device meta that truncates with the full text on hover, top clients; names in the tables and port lists are kit link buttons that open the map. No data: one empty state, tracking off with one Turn-on action. |
 | **People** | Table with coloured avatars and role pills; Add user primary. |
 | **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
-| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations (F1). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
+| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations · People (F1). Simple/Expert depth is set from the top bar `ModeSwitch` — the one switch; General keeps the "Advanced pages" list with one plain sentence ("Pages shown in Expert mode."). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
 | **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): blue gradient card with greeting, two-line verdict, fact line, white primary button and glass tiles for internet, router and access points (name, connected count, status dot; offline dimmed with dashed link); Simple shows one needs-you item at a time with "See all"; no page header on Home; a small "Do something" card holds Add a device. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
 
 ### 8. Room for future features
@@ -423,8 +370,9 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 2. **People** moves into Settings as a tab (with the phone UI work). Replaces the older People note.
 3. **Guest Wi-Fi QR sending** moves into the Guest Wi-Fi page, likely as a tab.
 4. **Map bug:** selecting a room draws a very thick black oval. Change to a subtle selection style.
-5. **Map: Wi-Fi coverage from wall types (planned, not built).** The range estimate uses the walls on the floor plan. The user marks each wall with a material (drywall, brick, concrete, glass, and so on). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map; they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (add a `floor_plan` wall material row there). Estimates are a guide, not a measurement; the page says so. The coverage estimate is computed server-side by a backend module that reads the wall data from the store (never in the UI). The UI only draws the result it receives.
-6. **Map: coverage drawn as radial arcs (planned, not built).** Nishant prefers coverage as radial arcs around each AP, not the current style. Each arc shows one signal band (for example strong, usable, weak), so the reach reads at a glance. Design the arcs with the wall-type estimate (item 5) in mind, and check the look in both themes at 1440 and 390 px.
+5. **Map: Wi-Fi coverage from wall types (planned, not built; slices UX10b + UX10c in [ui-redesign](ui-redesign.md)).** The range estimate uses the walls on the floor plan. The user marks each room side with a material (drywall, brick, concrete, glass, and so on). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map; they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (add a `floor_plan` wall material row there). Estimates are a guide, not a measurement; the page says so. The coverage estimate is computed server-side by a backend module that reads the wall data from the store (never in the UI). The UI only draws the result it receives.
+6. **Map: coverage drawn as radial arcs and heat (planned, not built; slice UX10d).** Nishant prefers coverage as fading arcs that move outward from each AP plus a background colour heat, with a strength indication (legend in words, dBm readout on hover), not the current fixed glow circle. Each arc shows one signal band (for example strong, usable, weak), so the reach reads at a glance. Design the arcs with the wall-type estimate (item 5) in mind, and check the look in both themes at 1440 and 390 px.
+7. **Map backend items (planned, not built; ask before building).** Floors (Ground, First): a `floor` field on rooms and placements plus a migration, shown as tabs ([ui-redesign](ui-redesign.md) mentions floors as tabs). L-shaped rooms: polygon rooms in the API and the overlap check. Per-room colour saved on the server (today colour comes from the room order).
 
 ### 12. One-button setup screens (planned, not built)
 
@@ -464,6 +412,132 @@ Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their ow
 2. The running demo (`VITE_DEMO=1 npm run dev`) and the screenshots in project files `designs/ui-v2/*.png` (2x).
 3. Repo rules: AGENTS.md and plan.md.
 
+
+### UI build standard (was S0)
+
+Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-11-13). Every UI change must meet these in the files it touches. Slice ids (S1, S5.4 and so on) name items in the [UI review](reviews.md#ui-review-against-docsuimd-2026-11-13) (bodies in git, see its Status line). Do not add new third-party UI or icon packages without his approval.
+
+**Design system (rule 1)**
+- No new hex colours, px font sizes or z-index numbers in touched code. Use tokens from `theme.css` (for example `styles.css` has literals today: `grep -nE "#[0-9a-f]{6}" web/src/styles.css` lists them for a later token slice, S12.4).
+- Reuse `components/ui` (kit `Button`, `Callout`, `DataTable`, `Field`, `ConfirmDialog`) before writing new markup.
+- Use the 8 pt spacing scale. No negative margins, no fixed heights on text, no `position:absolute` outside overlays, badges and tooltips.
+- Mobile first with `rem`, `%`, `dvh`. Reusable widgets (KPI tiles, cards, tables) use container queries, not only the viewport (feeds S1).
+
+**Component size and structure (rule 2)**
+- Keep each component under 150-200 lines. Many files here pack several statements per line, so also treat a file over ~12 KB as over the limit (`wc -c`). Files over that today and to split when touched: `NetworkPlan.tsx` 526, `FloorPlan.tsx` 374, `Usage.tsx` 266, `DeviceSettings.tsx` 244, `FirmwareRollouts.tsx` 246, `NetworkTopologyGraph.tsx` 254, `NetworkTopology.tsx` 274, `Ipam.tsx` 181 (near limit), `DevicePage.tsx` 150 (ok).
+- Split presentational views from containers and hooks (API calls live in hooks such as `useDeviceRoute` pattern).
+- Co-locate by feature only for new code. Do not move existing files in a UI slice.
+- Props typed explicitly. No `any`. No spreading unvalidated `...rest` onto DOM nodes (check `kit.tsx` `Button` and `Field`).
+
+**State (rule 3)**
+- Replace overlapping booleans with a discriminated union in touched flows. Examples: `ActivityWindow` (`open`, `failed`, `running`), `DeviceSettings` apply/confirm flow, `WifiPassphraseCard`, `IpamPoolSuggest` (`busy`, `needsAck`, `record`). Use `IDLE | LOADING | SUCCESS | ERROR`.
+- Server data stays in components or hooks, not a global store. (The app has no global store today; keep it that way.)
+- Shareable UI state goes in the URL. Already done for Addresses (`?tab=`), Settings (`?tab=`) and Wi-Fi (`/wifi?tab=`). Add to device tabs (already in path), Usage range (`?range=24h`), Activity filter (`?kind=`), Checks range, Map room focus.
+
+**Four UI states on every data view (rule 4)**
+- Loading: layout-matched skeleton, not a spinner. Add `Skeleton` to `ui/kit.tsx` (new file-level primitive, no dependency) and use it on Home KPIs, device table, Wi-Fi roaming check, Usage chart.
+- Empty: message plus one primary CTA. Covered by S8.3, S11.2, S7.4; check every `DataTable` `empty` prop.
+- Error: human message plus a Retry button, inside an error boundary per widget. New `WidgetBoundary` (class component with `componentDidCatch`) in `components/ui/`; wrap each card in `Home`, `DevicePage` sections, `WifiPage` sections, `Usage`, `FloorPlan`. Today one thrown error blanks the whole page. Check: `grep -rn ErrorBoundary web/src` returns nothing.
+- Populated: `line-clamp`/ellipsis on long names (device names, SSIDs, client names), avatar fallback when there is no initial, paginate or virtualise lists over 100 rows (Activity, Addresses, Clients, Checks history).
+- Optimistic feedback on every mutation: disable and show `busy` on the button (kit `Button` already has `busy`; the raw buttons in S12.1 do not).
+- Destructive actions: in-app confirm only (S3).
+
+**Accessibility (rule 5)**
+- No `onClick` on `div`/`span`. Known: `kit.tsx:144` (`tr` with `role="link"`, keyboard handled, acceptable for now; prefer a real link in the first cell), `Ipam.tsx:128` and `:133` (fix in S2.4). Run `grep -rn "<div[^>]*onClick\|<span[^>]*onClick" web/src` before each PR.
+- Contrast: 4.5:1 text, 3:1 large text and interactive borders. Borders on inputs and chips must pass 3:1 (check `--line` against `--surface` in `theme.css`; add to S2).
+- `:focus-visible` on every interactive element. Check `theme.css` for `:focus-visible` coverage on `.ui-chip`, `.ui-tabs button`, `.ui-table-wrap tr`.
+- Modals and drawers trap focus and restore it (`ui/dialog.ts` does this; use it for `ConfirmDialog`, `GlobalSearch` and the mobile "More" sheet, S1.2).
+- `aria-label` on every icon-only button. Check `grep -rn "<button[^>]*>\s*<[A-Z][a-zA-Z]* size" web/src` for icon-only buttons without `aria-label`; fix in the slice that touches the file.
+
+**Workflow (rule 6)**
+- Spec before code for any new view or multi-component feature: write a short component tree, state union and edge-case list in the PR body. S5.1 (Networks tab), S6.2 (header), S11.5 (Activity) need this.
+- No new dependencies. Use lucide-react and existing utilities only.
+- Before each PR: `cd web && npx tsc -b` (type check), `npm run build`, lint if configured (none today: say so in the PR), no unused imports, no `console.log`, no `TODO` left in touched lines. Use `grep -rn "console.log\|TODO" web/src` to confirm.
+- Component tests: the web app has no test runner today. Add one only with Nishant's approval (it is a new dependency). Until then the PR states that the check is manual, with before/after screenshots.
+
+**Done when (whole standard)**
+- Each touched file meets rules 1-6 above, or the PR lists the exception with a reason.
+- The grep checks in this section return nothing new.
+
+### UI change how-to (was S0-HOWTO)
+
+Use this for every UI change. Do the steps in order. If a step says STOP, stop and report.
+
+#### Per-PR checklist (copy into the PR body)
+1. `git fetch origin && git checkout -b <branch> origin/main`. Branch name is the function, no "claude" (for example `fix/ui-contrast-keyboard`).
+2. Open only the files named in the slice. Do not refactor other files.
+3. Make the change in the smallest form that meets done-when.
+4. Run: `cd web && npm ci && npx tsc -b && npm run build`. STOP if either fails and fix it first.
+5. Run the grep checks listed in the slice and in the build standard above. Each must return what the slice says.
+6. Run `VITE_DEMO=1 npm run dev` in `web/`. Take before and after screenshots at 1440x900 and 390x844 (deviceScaleFactor 2). Attach them to the PR.
+7. Update the plan.md 6b line for this slice (add `✓ S<n>` text).
+8. PR body: summary, slice id, done-when result, screenshots, "no new dependencies", "manual check: keyboard and screen reader on touched controls".
+9. Open a draft PR, then mark it ready (CI and review start on ready). Wait until every run on the final head commit is green. Merge only by the AGENTS.md rule (no conflicts, all checks green on the final head, clean self-review); otherwise ask Nishant.
+
+#### Primitive signatures (add these to `web/src/components/ui/` only if a slice needs them)
+
+`Skeleton` (file `ui/kit.tsx`, export):
+```tsx
+export function Skeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
+  return <div className="ui-skeleton" role="status" aria-label={label}>
+    {Array.from({ length: rows }, (_, i) => <span key={i} className="ui-skeleton-bar" />)}
+  </div>;
+}
+```
+CSS (add to `ui/ui.css`): `.ui-skeleton{display:grid;gap:8px}` and `.ui-skeleton-bar{display:block;height:1rem;border-radius:8px;background:var(--surface-2);animation:ui-pulse 1.2s ease-in-out infinite}`; `@keyframes ui-pulse{50%{opacity:.5}}`; wrap in `@media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}`. No new tokens; `--surface-2` already exists.
+
+`Field` (file `ui/kit.tsx`, export):
+```tsx
+export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: ReactNode }) {
+  return <label className="ui-field">
+    <span className="ui-field-label">{label}</span>
+    {children}
+    {help && <span className="ui-field-help">{help}</span>}
+  </label>;
+}
+```
+Use it in S10.1. Placeholders become examples only. Do not put `aria-label` on a control that already has a visible `Field` label.
+
+`WidgetBoundary` (new file `ui/WidgetBoundary.tsx`):
+```tsx
+import { Component } from "react";
+import type { ReactNode } from "react";
+
+export class WidgetBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) { console.error(this.props.name, error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <div className="ui-card-body" role="alert">
+      <p>{this.props.name} could not load.</p>
+      <button type="button" className="ui-btn ui-btn-secondary" onClick={() => this.setState({ failed: false })}>Retry</button>
+    </div>;
+  }
+}
+```
+`console.error` in `componentDidCatch` is the one allowed console call (rule 6 bans `console.log`, not error reporting from a boundary). Each boundary resets on Retry; if the child throws again it shows the error again. Wrap each card body in S0 rule 4 (Home, WifiPage sections, Usage, FloorPlan, DevicePage sections).
+
+`ConfirmDialog` (S3.1): use `Modal` and `useDialog` from `ui/kit.tsx` and `ui/dialog.ts`. Props: `{ title: string; body: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }`. Cancel button is the first focusable element. Confirm button text is the action name.
+
+#### Worked example: S2.1 (avatar contrast)
+Problem: `.ui-avatar` text `--pink` (#ee46bc) on `--pink-soft` (#fdeaf7) = 2.93:1.
+
+1. Open `web/src/theme.css`. In the light block (`:root`, near line 83) add `--pink-ink: #a3157a;` on the line after `--pink:`. In the dark block (`[data-theme="dark"]`, near line 472) add `--pink-ink: #f9a8d4;`.
+2. Make the same change for `--violet-ink: #5b3fd9;` (light, after `--violet:` near line 77) and `--violet-ink: #c4b5fd;` (dark). Use `--indigo-ink: #4338ca;` / `#a5b4fc` for `--indigo` the same way.
+3. Open `web/src/components/ui/ui.css` line 252. Change `.ui-avatar` `color:var(--pink)` to `color:var(--pink-ink)`. Keep `background:var(--pink-soft)`.
+4. Add `--primary-text: #2f4be0;` (light, after `--primary-soft:` near line 71) and `--primary-text: #8fb0ff;` (dark). Do not reuse `--primary-ink`: it is white button text. Open `web/src/styles.css` lines 577-579 and `web/src/components/ui/ui.css:103` (`.ui-feed-avatar`). Change `color:var(--primary)` to `var(--primary-text)`, `var(--indigo)` to `var(--indigo-ink)`, `var(--violet)` to `var(--violet-ink)`. Lines 580-581 (teal, warn) pass today; leave them. The rgba backgrounds stay (they are existing literals; S12.4 tokenizes them later).
+5. Open `web/src/theme.css` line 1521 (`.account-btn .avatar`) and set its `color` to `var(--primary-text)`.
+6. Light values above were checked against their soft backgrounds: pink-ink 6.2:1, violet-ink 5.8:1, indigo-ink 6.9:1, primary-text 5.8:1. Check: `cd web && npm run build`. Then run axe in the browser on `/`, `/people`, `/activity` in light and dark (Playwright + axe-core). Expected: no `color-contrast` violations on `.avatar`, `.ui-avatar`, `.ui-feed-avatar`.
+7. Done when the axe check above is clean and the screenshots show no visual change except slightly darker initials.
+
+If a value above fails the 4.5:1 check on its soft background, use a darker value and re-run axe. Do not change backgrounds to pass.
+
+#### Rules for weaker models
+- Do not invent tokens. Only add a token when a slice names it, and add it to both light and dark blocks.
+- Do not change behaviour in a styling slice. If a slice needs a behaviour change, STOP and report.
+- Do not add a dependency. If one seems needed, STOP and report.
+- One slice per PR. Do not fix other things you notice; list them in the PR body under "Noticed, not changed".
 
 ### One slice = one thread = one PR
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.

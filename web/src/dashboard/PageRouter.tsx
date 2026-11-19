@@ -85,9 +85,6 @@ export default function PageRouter({
   username,
   role,
   simple,
-  onSimpleChange,
-  simpleBusy,
-  simpleError,
   devices,
   filtered,
   loading,
@@ -119,11 +116,8 @@ export default function PageRouter({
   onChanged,
 }: {
   username: string;
-  role: string;
+  role: Role;
   simple: boolean;
-  onSimpleChange: (next: boolean) => void;
-  simpleBusy: boolean;
-  simpleError: string;
   devices: Device[];
   filtered: Device[];
   loading: boolean;
@@ -227,7 +221,7 @@ export default function PageRouter({
           device={devices.find((x) => x.id === deviceRoute.id)}
           loading={loading}
           tab={deviceRoute.tab}
-          role={role as Role}
+          role={role}
           devices={devices}
           savedSettings={savedSettings}
           healthBusy={healthBusy}
@@ -261,15 +255,11 @@ export default function PageRouter({
         ))}
       {page === "appSettings" && (
         <AppSettings
-          role={role as Role}
+          role={role}
           devices={devices}
           settings={savedSettings}
           onSaved={onSettingsSaved}
           onChanged={onChanged}
-          simple={simple}
-          onSimpleChange={onSimpleChange}
-          simpleBusy={simpleBusy}
-          simpleError={simpleError}
         />
       )}
       {page === "people" &&
@@ -279,18 +269,18 @@ export default function PageRouter({
           <div className="notice">Only administrators can manage people.</div>
         ))}
       {page === "wifi" && (
-        <WifiPage devices={devices} role={role as Role} simple={simple} onChanged={onChanged} />
+        <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}
-      {page === "guestWifi" && <GuestWifiPage devices={devices} role={role as Role} />}
-      {page === "ipam" && <Ipam role={role as Role} />}
-      {page === "usage" && <Usage role={role as Role} devices={devices} />}
-      {page === "network" && <NetworkTopology role={role as Role} />}
-      {page === "networkPlan" && <NetworkPlan role={role as Role} />}
-      {page === "networkPathTest" && <NetworkPathTest role={role as Role} />}
+      {page === "guestWifi" && <GuestWifiPage devices={devices} role={role} />}
+      {page === "ipam" && <Ipam role={role} />}
+      {page === "usage" && <Usage role={role} devices={devices} />}
+      {page === "network" && <NetworkTopology role={role} />}
+      {page === "networkPlan" && <NetworkPlan role={role} />}
+      {page === "networkPathTest" && <NetworkPathTest role={role} />}
       {page === "floorplan" && (
         <FloorPlan
           devices={devices}
-          role={role as Role}
+          role={role}
           onChanged={onChanged}
           presence={
             <div className="audit-section">
@@ -310,7 +300,7 @@ export default function PageRouter({
       )}
       {page === "activity" && (
         <>
-          <ChangesCard role={role as Role} limit={30} />
+          <ChangesCard role={role} limit={30} />
           <AuditLog
             audit={audit}
             devices={devices}
@@ -323,7 +313,7 @@ export default function PageRouter({
       {page === "home" && (
         <Home
           username={username}
-          role={role as Role}
+          role={role}
           devices={devices}
           monitoring={monitoring}
           history={monitorHistory}
@@ -338,19 +328,14 @@ export default function PageRouter({
         />
       )}
       {page === "firmware" && (
-        <DeviceFirmware view="update" devices={devices} role={role as Role} onChanged={onChanged} />
+        <DeviceFirmware view="update" devices={devices} role={role} onChanged={onChanged} />
       )}
-      {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role as Role} />}
+      {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
       {page === "firmwareRollouts" && (
-        <FirmwareRollouts devices={devices} role={role as Role} onChanged={onChanged} />
+        <FirmwareRollouts devices={devices} role={role} onChanged={onChanged} />
       )}
       {page === "firmwareSoftware" && (
-        <DeviceFirmware
-          view="advanced"
-          devices={devices}
-          role={role as Role}
-          onChanged={onChanged}
-        />
+        <DeviceFirmware view="advanced" devices={devices} role={role} onChanged={onChanged} />
       )}
       {page === "backups" && <DevicePickerPage kind="backups" devices={devices} />}
       {page === "backups" && (

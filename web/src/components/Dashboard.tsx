@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Device } from "../types";
+import type { Device, Role } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
 import { useDevices } from "../dashboard/useDevices";
@@ -32,7 +32,7 @@ export default function Dashboard({
   onLogout,
 }: {
   username: string;
-  role: string;
+  role: Role;
   onLogout: () => void;
 }) {
   const [query, setQuery] = useState(""),
@@ -43,6 +43,12 @@ export default function Dashboard({
     [changingPassword, setChangingPassword] = useState(false);
   const uiPrefs = useUIPrefs();
   useAutoClear(Boolean(notice), () => setNotice(""), 9000);
+  // A failed Simple/Expert save used to surface on the Settings page's toggle; the toggle is
+  // gone (the top bar owns the switch), so the save error rides the app-wide notice line.
+  // The switch itself still snaps back to the saved value.
+  useEffect(() => {
+    if (uiPrefs.error) setNotice(uiPrefs.error);
+  }, [uiPrefs.error]);
   const { devices, setDevices, loading, error, load, setWifiAbsent } = useDevices(setNotice);
   const { audit, auditLoading, auditError, loadAudit } = useAudit();
   const {
@@ -245,9 +251,6 @@ export default function Dashboard({
           username={username}
           role={role}
           simple={uiPrefs.simple}
-          onSimpleChange={(next) => void uiPrefs.setSimple(next)}
-          simpleBusy={uiPrefs.busy}
-          simpleError={uiPrefs.error}
           devices={devices}
           filtered={filtered}
           loading={loading}

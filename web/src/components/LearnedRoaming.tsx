@@ -1,6 +1,6 @@
-import { Button, Callout, Checkbox, shortDate, shortTime } from "./ui";
+import { Button, Callout, Checkbox, shortDate, shortTime, StatusPill } from "./ui";
 import { startPoll } from "../useApi";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { LearnedReport, RoamingRun } from "../types";
@@ -131,31 +131,37 @@ export default function LearnedRoaming() {
         </Callout>
       ))}
       {r?.suggestions.map((s) => (
-        <div className="advisor-item" key={s.ssid}>
-          <div className="roaming-head">
-            <b>{s.title}</b>
-            <span className="adv-tag">{s.ssid}</span>
-          </div>
-          <p>{s.detail}</p>
-          <small>
-            Suggested: {s.setting}. Access points: {s.access_points.join(", ")}. Applying uses the
-            roaming profile: preview each access point, one confirmation, a backup and undo.
-          </small>
-          <small>
-            {s.evidence
-              .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
-              .join("  |  ")}
-          </small>
-          <div className="tools">
-            <Button
-              variant="secondary"
-              onClick={() => void previewSuggestion(s.ssid)}
-              disabled={!!busy || !!pending}
-            >
-              {busy === s.ssid || pending?.ssid === s.ssid
-                ? "Reading access points…"
-                : "Apply to all access points"}
-            </Button>
+        // One suggestion row, and the run preview beside it as a sibling row: never a card
+        // inside a card inside a card (audit P9).
+        <Fragment key={s.ssid}>
+          <div className="advisor-item">
+            <div className="roaming-head">
+              <b>{s.title}</b>
+              <StatusPill tone="mute" dot={false}>
+                {s.ssid}
+              </StatusPill>
+            </div>
+            <p>{s.detail}</p>
+            <small>
+              Suggested: {s.setting}. Access points: {s.access_points.join(", ")}. Applying uses the
+              roaming profile: preview each access point, one confirmation, a backup and undo.
+            </small>
+            <small>
+              {s.evidence
+                .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
+                .join("  |  ")}
+            </small>
+            <div className="tools">
+              <Button
+                variant="secondary"
+                onClick={() => void previewSuggestion(s.ssid)}
+                disabled={!!busy || !!pending}
+              >
+                {busy === s.ssid || pending?.ssid === s.ssid
+                  ? "Reading access points…"
+                  : "Apply to all access points"}
+              </Button>
+            </div>
           </div>
           {run && run.ssid === s.ssid && (
             <div className="roaming-network">
@@ -192,7 +198,7 @@ export default function LearnedRoaming() {
                   />
                   <div className="tools">
                     <Button
-                      variant="primary"
+                      variant="secondary"
                       onClick={() => void applyRun()}
                       disabled={!ack || busy === "apply"}
                     >
@@ -214,7 +220,7 @@ export default function LearnedRoaming() {
               )}
             </div>
           )}
-        </div>
+        </Fragment>
       ))}
       {r?.comparisons.map((c) => (
         <div className="advisor-item" key={c.run_id}>

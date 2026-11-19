@@ -94,6 +94,17 @@
 .ui-btn-link-primary:hover {
   color: var(--primary-hover);
 }
+/* Truncating link for a long name inside one table cell: one line with an ellipsis, the
+   full text in the button title. The plain link wraps, which a narrow cell can turn into a
+   one-word-per-line column. Inline-block keeps the link in sentence flow. */
+.ui-btn-link-nowrap {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .ui-btn-nav {
   display: flex;
   flex-direction: column;
