@@ -151,24 +151,28 @@
 }
 .ui-guided-dots {
   display: flex;
-  gap: 6px;
-  margin-top: var(--space-3);
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-top: var(--space-1);
+  margin-left: -18px;
 }
+/* 44 px hit area (touch rule); the visible dot is the content box. */
 .ui-guided-dots button {
-  width: 8px;
-  height: 8px;
-  padding: 0;
+  width: 44px;
+  height: 44px;
+  padding: 18px;
   border: 0;
   border-radius: var(--r-pill);
   background: var(--line-strong);
+  background-clip: content-box;
   cursor: pointer;
   transition:
-    width var(--dur-3) var(--ease-spring),
-    background var(--dur-2);
+    padding var(--dur-3) var(--ease-spring),
+    background-color var(--dur-2);
 }
 .ui-guided-dots button.on {
-  width: 22px;
-  background: var(--accent);
+  padding: 18px 11px;
+  background-color: var(--accent);
 }
 .ui-guided-dots button:focus-visible {
   outline: var(--focus-outline);

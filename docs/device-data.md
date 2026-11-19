@@ -261,6 +261,8 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | User layer | Everything in section 8.1; planned: `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
+UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor).
+
 ### 9.2 Rules
 
 1. **Every reader of a device or outside source ends in `ingest`** (or `setUserFact` for user input). Test: a grep-based Go test lists every `session.run(` and outside lookup and fails if its result does not reach `ingest`. Allow-list only for safety re-checks right before a write (which also ingest) and triage text shown once.

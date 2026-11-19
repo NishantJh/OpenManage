@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Device, RoamingReport, Role } from "../types";
 import { apiJSON } from "../api";
@@ -14,7 +14,8 @@ import AutoChannel from "./AutoChannel";
 import BestPractice from "./BestPractice";
 import WifiSection from "./WifiSection";
 import WifiClients from "./WifiClients";
-import WifiPassphraseCard from "./WifiPassphraseCard";
+import WifiSuggestions from "./WifiSuggestions";
+import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
 import { Callout, Tabs, WidgetBoundary } from "./ui";
 
@@ -61,6 +62,7 @@ export default function WifiPage({
   simple?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(tabFromURL);
+  const checksRef = useRef<HTMLDetailsElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
     [reportLoading, setReportLoading] = useState(true);
@@ -145,23 +147,49 @@ export default function WifiPage({
               devices={devices}
               onCaptured={() => void loadReport()}
             />
-            <WifiNetworks
-              isAdmin={isAdmin}
-              report={report}
-              loading={reportLoading}
-              error={reportError}
-              onRefresh={() => void loadReport()}
-              onOpenRoaming={() => changeTab("roaming")}
-            />
-            {isAdmin && <WifiPassphraseCard onChanged={onChanged} />}
+            {isAdmin && (
+              <WifiSuggestions
+                report={report}
+                onOpenRoaming={() => changeTab("roaming")}
+                onOpenChecks={() => {
+                  if (checksRef.current) {
+                    checksRef.current.open = true;
+                    checksRef.current.scrollIntoView({ block: "start" });
+                  }
+                }}
+              />
+            )}
+            <div className="ui-home-split wifi-split">
+              <div className="ui-device-col">
+                <WifiNetworks
+                  isAdmin={isAdmin}
+                  report={report}
+                  loading={reportLoading}
+                  error={reportError}
+                  onRefresh={() => void loadReport()}
+                  onOpenRoaming={() => changeTab("roaming")}
+                  onChanged={onChanged}
+                />
+              </div>
+              {isAdmin && (
+                <div className="ui-device-col">
+                  <WifiAccessPoints devices={devices} report={report} />
+                </div>
+              )}
+            </div>
             {isAdmin ? (
               <>
-                <Section
-                  title="Best-practice checks"
-                  desc="Spots risky or unusual settings. Simple problems have a Fix button: you see exactly what changes before anything is applied."
-                >
+                <details className="table-card plan-details" ref={checksRef}>
+                  <summary className="table-meta">
+                    <span className="plan-details-title">Best-practice checks</span>
+                    <span className="plan-details-hint">
+                      <span className="plan-details-copy">
+                        Risky or unusual settings. Simple problems have a Fix button with a preview.
+                      </span>
+                    </span>
+                  </summary>
                   <BestPractice onChanged={onChanged} />
-                </Section>
+                </details>
                 <div className="tools">
                   <span className="muted">Related settings:</span>
                   <p className="settings-moved">
