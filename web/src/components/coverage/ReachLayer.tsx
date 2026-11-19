@@ -78,6 +78,7 @@ export function ReachLegend({
   ] as const;
   return (
     <div className="fp-reach-legend" aria-label="Wi-Fi reach legend">
+      <small className="fp-reach-band">Wi-Fi reach · {view.band} GHz</small>
       <div className="fp-reach-bands">
         {bands.map((b) => (
           <span key={b.key}>
@@ -88,7 +89,7 @@ export function ReachLegend({
         ))}
       </div>
       <p className="fp-reach-note">
-        {view.note} from wall types, not measured.{" "}
+        Estimated from wall types, not measured.{" "}
         <Button variant="link" onClick={onSetWalls}>
           Set wall types
         </Button>
