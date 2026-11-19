@@ -9,7 +9,7 @@ import type {
   AutoChannelStatus,
 } from "../types";
 import { radarLine } from "./radarLine";
-import { Button, Checkbox, Field, TextInput } from "./ui";
+import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
 const actionText: Record<string, string> = {
@@ -155,17 +155,16 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
     <div className="table-card wifi-roaming">
       <div className="table-meta">
         <span>
-          Optional, off by default. Every hour OpenManage checks how busy each 5 GHz and 6 GHz
-          channel is and, only when another channel is clearly better, moves the radio to it. Access
-          points that can hear each other are given different channels. The main router's own Wi-Fi
-          radios are included, always after the access points; every change has the same 60 second
-          automatic rollback.
+          Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when
+          another channel is clearly better, moves the radio to it. Access points that can hear each
+          other are given different channels. The main router's own Wi-Fi radios are included,
+          always after the access points; every change has the same 60 second automatic rollback.
         </span>
       </div>
       {error && <div className="error">{error}</div>}
-      <div className="warning">
-        <AlertTriangle size={14} /> {DROP_WARNING}
-      </div>
+      <Callout tone="warn" icon={<AlertTriangle size={14} />}>
+        {DROP_WARNING}
+      </Callout>
       {st.paused && on && (
         <div className="notice">
           <Info size={14} /> {st.paused}

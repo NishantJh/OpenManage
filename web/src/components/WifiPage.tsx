@@ -128,14 +128,23 @@ export default function WifiPage({
           onChange={changeTab}
           label="Wi-Fi sections"
         />
-        <WifiSnapshotNotice
-          report={report}
-          devices={devices}
-          onCaptured={() => void loadReport()}
-        />
+        {tab !== "networks" && (
+          <WifiSnapshotNotice
+            compact
+            report={report}
+            devices={devices}
+            onCaptured={() => void loadReport()}
+            onOpenNetworks={() => changeTab("networks")}
+          />
+        )}
 
         {tab === "networks" && (
           <>
+            <WifiSnapshotNotice
+              report={report}
+              devices={devices}
+              onCaptured={() => void loadReport()}
+            />
             <WifiNetworks
               isAdmin={isAdmin}
               report={report}
