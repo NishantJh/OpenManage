@@ -4512,6 +4512,120 @@ td:nth-child(4) {
   color: var(--muted);
   font-size: 12px;
 }
+.fp-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Wall types (UX10b): the dash pattern and thickness name the material; the colour only backs
+   it up, and the same pattern shows in the editor and the room card. */
+.fp-walls {
+  pointer-events: none;
+}
+.fp-wall {
+  stroke: var(--muted);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fp-wall-open {
+  stroke: var(--gray-70);
+  stroke-dasharray: 1 6;
+}
+.fp-wall-glass {
+  stroke: var(--info);
+  stroke-dasharray: 3 3;
+}
+.fp-wall-drywall {
+  stroke: var(--line);
+}
+.fp-wall-wood {
+  stroke: var(--warn);
+  stroke-dasharray: 8 3;
+}
+.fp-wall-brick {
+  stroke: var(--bad);
+  stroke-dasharray: 2 2;
+}
+.fp-wall-concrete {
+  stroke: var(--text-2);
+  stroke-width: 5px;
+}
+.fp-wall-shared {
+  stroke-width: 4px;
+}
+.fp-wall-shared.fp-wall-concrete {
+  stroke-width: 6px;
+}
+.fp-walls-editor {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.fp-walls-editor > b {
+  font-size: 12px;
+}
+.fp-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.fp-wall-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.fp-wall-list li {
+  display: grid;
+  grid-template-columns: 52px 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.fp-wall-swatch {
+  width: 20px;
+  height: 0;
+  border-top: 2px solid var(--muted);
+}
+.fp-wall-swatch.fp-wall-open {
+  border-top-style: dotted;
+  border-top-color: var(--gray-70);
+}
+.fp-wall-swatch.fp-wall-glass {
+  border-top-style: dashed;
+  border-top-color: var(--info);
+}
+.fp-wall-swatch.fp-wall-drywall {
+  border-top-color: var(--line);
+}
+.fp-wall-swatch.fp-wall-wood {
+  border-top-style: dashed;
+  border-top-color: var(--warn);
+}
+.fp-wall-swatch.fp-wall-brick {
+  border-top-style: dotted;
+  border-top-color: var(--bad);
+}
+.fp-wall-swatch.fp-wall-concrete {
+  border-top-width: 4px;
+  border-top-color: var(--text-2);
+}
+.fp-wall-name {
+  color: var(--muted);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .fp-wall-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .fp-room-g,
   .fp-room-detail {

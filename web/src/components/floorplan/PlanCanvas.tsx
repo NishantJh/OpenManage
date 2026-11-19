@@ -13,6 +13,7 @@ import {
   confidenceText,
   fitRoomName,
   placedAt,
+  wallLines,
 } from "./geometry";
 import { areaText, lenText } from "./units";
 import ScaleBar from "./ScaleBar";
@@ -74,6 +75,7 @@ export default function PlanCanvas({
   calibrated,
   zoomRoom,
   zoom,
+  wallsOn = false,
   coverage,
 }: {
   svg: RefObject<SVGSVGElement | null>;
@@ -112,6 +114,7 @@ export default function PlanCanvas({
   calibrated: Set<string>;
   zoomRoom: string;
   zoom: (id: string) => void;
+  wallsOn?: boolean;
   coverage: {
     view: CoverageView;
     selected?: string;
@@ -358,6 +361,37 @@ export default function PlanCanvas({
             </g>
           );
         })}
+        {(editing || wallsOn) && (
+          <g className="fp-walls" pointerEvents="none">
+            {(() => {
+              const { own, shared } = wallLines(plan.rooms);
+              return (
+                <>
+                  {own.map((w, i) => (
+                    <line
+                      key={"w" + i}
+                      x1={w.x1}
+                      y1={w.y1}
+                      x2={w.x2}
+                      y2={w.y2}
+                      className={"fp-wall fp-wall-" + w.material}
+                    />
+                  ))}
+                  {shared.map((w, i) => (
+                    <line
+                      key={"s" + i}
+                      x1={w.x1}
+                      y1={w.y1}
+                      x2={w.x2}
+                      y2={w.y2}
+                      className={"fp-wall fp-wall-shared fp-wall-" + w.material}
+                    />
+                  ))}
+                </>
+              );
+            })()}
+          </g>
+        )}
         {coverage && (
           <CoverageLayer
             rooms={plan.rooms}

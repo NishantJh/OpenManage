@@ -117,6 +117,7 @@ export default function MapPage({
     () => new URLSearchParams(window.location.search).get("layer") === "coverage",
   );
   const [coverageRoom, setCoverageRoom] = useState<CoverageRoom | null>(null);
+  const [wallsOn, setWallsOn] = useState(false);
   const coverage = useCoverage(coverageOn);
   // Coverage is a view of the map only; the editor has its own handles.
   const coverageShown = coverageOn && !editing;
@@ -903,6 +904,7 @@ export default function MapPage({
               </div>
               <div className="fp-view-opts">
                 <Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage} />
+                <Toggle label="Show wall types" checked={wallsOn} onChange={setWallsOn} />
                 <Segmented
                   label="Units"
                   value={unit}
@@ -1007,6 +1009,7 @@ export default function MapPage({
               drawing={ed.draw}
               zoomRoom={zoomRoom}
               zoom={zoomToRoom}
+              wallsOn={wallsOn}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
           </div>
@@ -1122,6 +1125,11 @@ export default function MapPage({
               }))}
             canEdit={canEdit}
             onCalibrate={() => setCalRoom(zoomedRoom.id)}
+            onEditWalls={() => {
+              setSel({ kind: "room", id: zoomedRoom.id });
+              if (phone) setEditPrompt(true);
+              else setEditing(true);
+            }}
           />
         ) : (
           <DevicesPanel

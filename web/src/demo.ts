@@ -204,9 +204,25 @@ let networkSwitches: T.NetworkSwitch[] = [
 ];
 let floor: T.FloorPlan = {
   rooms: [
-    { id: "r1", name: "Living room", x: 0, y: 0, w: 6, h: 4 },
-    { id: "r2", name: "Kitchen", x: 6, y: 0, w: 4, h: 4 },
-    { id: "r3", name: "Bedroom", x: 0, y: 4, w: 5, h: 4 },
+    {
+      id: "r1",
+      name: "Living room",
+      x: 0,
+      y: 0,
+      w: 6,
+      h: 4,
+      walls: { n: "glass", e: "drywall", s: "drywall", w: "brick" },
+    },
+    {
+      id: "r2",
+      name: "Kitchen",
+      x: 6,
+      y: 0,
+      w: 4,
+      h: 4,
+      walls: { n: "glass", e: "concrete", s: "drywall", w: "drywall" },
+    },
+    { id: "r3", name: "Bedroom", x: 0, y: 4, w: 5, h: 4, walls: { n: "drywall", e: "wood" } },
   ],
   placements: [
     { device_id: "d1", x: 5, y: 3 },

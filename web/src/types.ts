@@ -206,7 +206,18 @@ export type RadiusStatus = {
   certificate: RadiusCertificate | null;
   server_address: string;
 };
-export type FloorRoom = { id: string; name: string; x: number; y: number; w: number; h: number };
+export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
+export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+export type FloorRoom = {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
+  walls?: FloorWalls;
+};
 export type FloorPlacement = { device_id: string; x: number; y: number };
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 export type FloorImage = {

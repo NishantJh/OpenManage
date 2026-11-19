@@ -1,4 +1,10 @@
-import type { FloorPlan as Plan, FloorRoom, ImageCrop, WifiClient } from "../../types";
+import type {
+  FloorPlan as Plan,
+  FloorRoom,
+  ImageCrop,
+  WallMaterial,
+  WifiClient,
+} from "../../types";
 
 // A wired device cannot be placed by Wi-Fi signal. It is shown in the room of the device
 // whose port it is plugged into, resolved from the same keyed client id Usage links with.
@@ -89,6 +95,124 @@ export const confidenceText: Record<string, string> = {
 };
 export const bars = (dbm: number | null) =>
   dbm === null ? 0 : dbm > -55 ? 4 : dbm > -65 ? 3 : dbm > -75 ? 2 : 1;
+
+// Wall materials per room side (docs/device-data.md 9). Names and labels only: the loss per
+// material lives on the server (cmd/openmanage/floor_plan.go) and never reaches the browser.
+export const WALL_SIDES = ["n", "e", "s", "w"] as const;
+export type WallSide = (typeof WALL_SIDES)[number];
+export const wallSideName: Record<WallSide, string> = {
+  n: "North",
+  e: "East",
+  s: "South",
+  w: "West",
+};
+export const wallChoices: { value: WallMaterial; label: string }[] = [
+  { value: "open", label: "Open (no wall)" },
+  { value: "drywall", label: "Drywall" },
+  { value: "glass", label: "Glass" },
+  { value: "wood", label: "Wood" },
+  { value: "brick", label: "Brick" },
+  { value: "concrete", label: "Concrete" },
+];
+// A stronger wall loses more signal; a shared edge keeps the stronger material of the two rooms.
+const wallRank: Record<WallMaterial, number> = {
+  open: 0,
+  glass: 1,
+  drywall: 2,
+  wood: 3,
+  brick: 4,
+  concrete: 5,
+};
+export const wallMaterial = (room: FloorRoom, side: WallSide): WallMaterial => {
+  const m = room.walls?.[side];
+  return m && m in wallRank ? m : "drywall";
+};
+export const strongerWall = (a: WallMaterial, b: WallMaterial): WallMaterial =>
+  wallRank[a] >= wallRank[b] ? a : b;
+
+export type WallLine = {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  material: WallMaterial;
+};
+export type SharedWall = WallLine & {
+  roomA: string;
+  sideA: WallSide;
+  roomB: string;
+  sideB: WallSide;
+};
+
+const near = (a: number, b: number) => Math.abs(a - b) <= EPS;
+const span = (a1: number, a2: number, b1: number, b2: number): [number, number] | null => {
+  const lo = Math.max(a1, b1),
+    hi = Math.min(a2, b2);
+  return hi - lo > EPS ? [lo, hi] : null;
+};
+
+// The edge two touching rooms share, as one segment with the stronger of their two materials.
+// Partial contacts (one wall longer than the other) give only the overlapping part.
+export function sharedWall(a: FloorRoom, b: FloorRoom): SharedWall | null {
+  const make = (
+    sideA: WallSide,
+    sideB: WallSide,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+  ): SharedWall => ({
+    roomA: a.id,
+    sideA,
+    roomB: b.id,
+    sideB,
+    x1,
+    y1,
+    x2,
+    y2,
+    material: strongerWall(wallMaterial(a, sideA), wallMaterial(b, sideB)),
+  });
+  if (near(a.x + a.w, b.x)) {
+    const s = span(a.y, a.y + a.h, b.y, b.y + b.h);
+    if (s) return make("e", "w", a.x + a.w, s[0], a.x + a.w, s[1]);
+  }
+  if (near(b.x + b.w, a.x)) {
+    const s = span(a.y, a.y + a.h, b.y, b.y + b.h);
+    if (s) return make("w", "e", a.x, s[0], a.x, s[1]);
+  }
+  if (near(a.y + a.h, b.y)) {
+    const s = span(a.x, a.x + a.w, b.x, b.x + b.w);
+    if (s) return make("s", "n", s[0], a.y + a.h, s[1], a.y + a.h);
+  }
+  if (near(b.y + b.h, a.y)) {
+    const s = span(a.x, a.x + a.w, b.x, b.x + b.w);
+    if (s) return make("n", "s", s[0], a.y, s[1], a.y);
+  }
+  return null;
+}
+
+// Every room side as a line, plus the shared edges, which are drawn once with the stronger
+// material instead of twice with each room's own one.
+export function wallLines(rooms: FloorRoom[]): { own: WallLine[]; shared: SharedWall[] } {
+  const own: WallLine[] = [],
+    shared: SharedWall[] = [];
+  for (const r of rooms) {
+    const sides: [WallSide, number, number, number, number][] = [
+      ["n", r.x, r.y, r.x + r.w, r.y],
+      ["e", r.x + r.w, r.y, r.x + r.w, r.y + r.h],
+      ["s", r.x, r.y + r.h, r.x + r.w, r.y + r.h],
+      ["w", r.x, r.y, r.x, r.y + r.h],
+    ];
+    for (const [side, x1, y1, x2, y2] of sides)
+      own.push({ x1, y1, x2, y2, material: wallMaterial(r, side) });
+  }
+  for (let i = 0; i < rooms.length; i++)
+    for (let j = i + 1; j < rooms.length; j++) {
+      const w = sharedWall(rooms[i], rooms[j]);
+      if (w) shared.push(w);
+    }
+  return { own, shared };
+}
 
 // Room names are drawn at a fixed screen size; in a narrow room a single line would run into the
 // neighbouring room. Shrink to fit the longest word, wrap at word boundaries, and let the caller

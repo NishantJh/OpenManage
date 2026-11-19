@@ -14,8 +14,12 @@ import {
   overlaps,
   placeDots,
   roomKey,
+  sharedWall,
   snapToWall,
+  strongerWall,
   toFt,
+  wallLines,
+  wallMaterial,
   wallsOf,
 } from "./geometry";
 
@@ -63,6 +67,45 @@ describe("helpers", () => {
     expect(s?.d).toBeCloseTo(-0.1);
     expect(s?.at).toBe(1);
     expect(edgeSnap([2], [1, 5])).toBeNull();
+  });
+});
+
+describe("walls", () => {
+  it("missing sides read as drywall and an unknown name is ignored", () => {
+    expect(wallMaterial(A, "n")).toBe("drywall");
+    const odd = { ...A, walls: { n: "titanium" as never } } as FloorRoom;
+    expect(wallMaterial(odd, "n")).toBe("drywall");
+    const set = { ...A, walls: { n: "brick" } } as FloorRoom;
+    expect(wallMaterial(set, "n")).toBe("brick");
+    expect(wallMaterial(set, "s")).toBe("drywall");
+  });
+  it("orders materials by loss and keeps the stronger on a shared edge", () => {
+    expect(strongerWall("drywall", "brick")).toBe("brick");
+    expect(strongerWall("open", "glass")).toBe("glass");
+    expect(strongerWall("concrete", "wood")).toBe("concrete");
+  });
+  it("finds the shared edge of touching rooms with the stronger material", () => {
+    const a = { ...A, walls: { e: "drywall" } } as FloorRoom,
+      b = { ...B, walls: { w: "brick" } } as FloorRoom,
+      w = sharedWall(a, b)!;
+    expect(w).toMatchObject({ sideA: "e", sideB: "w", material: "brick", x1: 4, x2: 4 });
+    expect([w.y1, w.y2]).toEqual([0, 4]);
+    // Vertical contact the other way round and horizontal contact.
+    const below = room("c", 0, 4, 4, 3);
+    expect(sharedWall(A, below)).toMatchObject({ sideA: "s", sideB: "n", y1: 4, y2: 4 });
+    expect(sharedWall(room("d", 10, 10, 2, 2), below)).toBeNull();
+  });
+  it("keeps only the overlapping part of a partial shared edge", () => {
+    const long = room("l", 4, 0, 4, 8),
+      short = room("s", 0, 2, 4, 2),
+      w = sharedWall(long, short)!;
+    expect([w.y1, w.y2]).toEqual([2, 4]);
+  });
+  it("wallLines lists four sides per room and one shared edge per touching pair", () => {
+    const { own, shared } = wallLines([A, B]);
+    expect(own).toHaveLength(8);
+    expect(shared).toHaveLength(1);
+    expect(shared[0].material).toBe("drywall");
   });
 });
 
