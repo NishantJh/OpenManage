@@ -17,7 +17,7 @@ Owner: Nishant. Implementers: any coding agent following [AGENTS.md](../AGENTS.m
 [docs/ui.md](ui.md#development-rules-for-large-complex-ui).
 Target: after the current VLAN verification work, delivered in small PRs from Section 6.
 
-> **Building a slice?** Use [updateplan-build.md](#pillar-11-build-guide-step-by-step-for-any-coding-model): step-by-step PR slices
+> **Building a slice?** Use [the build guide](#pillar-11-build-guide-step-by-step-for-any-coding-model): step-by-step PR slices
 > (files, signatures, tests, done-when, STOP rules) and the decisions still open.
 >
 > **How to use this file.** It is the implementation contract for pillar 11: read Sections 2-3
@@ -504,7 +504,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ### 6. Delivery order and PR slicing
 
-Build slices and current order (read-only first): [updateplan-build.md](#pillar-11-build-guide-step-by-step-for-any-coding-model) Section 2. The table below is the original design order. Each row is one PR unless marked. Pillar 11 items are numbered G1-G9 here. "Depends" is hard; do not start a PR before its dependency is merged.
+Build slices and current order (read-only first): [the build guide](#pillar-11-build-guide-step-by-step-for-any-coding-model) Section 2. The table below is the original design order. Each row is one PR unless marked. Pillar 11 items are numbered G1-G9 here. "Depends" is hard; do not start a PR before its dependency is merged.
 
 | Order | PR | Scope | Depends | Effort |
 |---|---|---|---|---|
@@ -577,7 +577,7 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 
 ### 9. Open decisions
 
-Answered 2026-11-13 (D1-D7 in [updateplan-build.md](#pillar-11-build-guide-step-by-step-for-any-coding-model) Section 1): 2 no power autopilot in v1; 3 VLAN-only wizard plus a separate share-QR flow; 4 on for new installs, existing users can switch it on. 1 waits for a week of home-score data.
+Answered 2026-11-13 (D1-D7 in [the build guide](#pillar-11-build-guide-step-by-step-for-any-coding-model) Section 1): 2 no power autopilot in v1; 3 VLAN-only wizard plus a separate share-QR flow; 4 on for new installs, existing users can switch it on. 1 waits for a week of home-score data.
 
 1. Trial length and thresholds (24 h+, same clock hours on earlier days, about 50 client-hours) — confirm after one week of the read-only home score (build guide S3a).
 2. Should power autopilot be allowed at all, or only trial-and-keep? (Recommend trial only in v1, autopilot later.)
@@ -617,10 +617,10 @@ without its tests and, for device writes, real-device or lab evidence.
 
 ## Pillar 11 build guide (step by step, for any coding model)
 
-Date 2026-11-13. Checked against main `7ee8c6a`. Design and reasons: [updateplan.md](#openmanage-update-plan--guided-network-care-for-non-experts).
-Audit folded in: project file `reviews/pillar11-audit-2026-11-12.md` (items quoted as "A1".."A35").
-This file says **how** to build each slice. If this file and updateplan.md disagree, this file wins
-for build steps; updateplan.md wins for product intent. If a step is unclear, STOP and ask.
+Date 2026-11-13. Checked against main `7ee8c6a`. Design and reasons: [the design section](#openmanage-update-plan--guided-network-care-for-non-experts).
+Audit folded in: `reviews/pillar11-audit-2026-11-12.md` (owner's project library, not in this repo; items quoted as "A1".."A35").
+This file says **how** to build each slice. If the build guide and the design section of this file disagree, the build guide wins
+for build steps; the design section wins for product intent. If a step is unclear, STOP and ask.
 
 ---
 
@@ -663,7 +663,7 @@ for build steps; updateplan.md wins for product intent. If a step is unclear, ST
    (once PR #443 is merged; it must print only `ok`).
 7. UI slice: also do Section 0.3.
 8. API change: add the endpoint to `docs/api.md` (method, path, roles, body, errors).
-9. Update the status table in `updateplan.md` Section 10 and the pillar 11 line in `plan.md`.
+9. Update the status table in this file (Section 10) and the pillar 11 line in `plan.md`.
 10. Open a draft PR, then mark ready. Wait for every CI run on the final head to be green.
     Never merge a code PR; Nishant OKs each. PR body: summary, slice id, rationale, security,
     tests run (exact commands + results), operational impact, rollback/data loss, what was not run.
@@ -674,14 +674,14 @@ for build steps; updateplan.md wins for product intent. If a step is unclear, ST
 #### 0.3 UI rules (every UI slice)
 
 Follow [docs/ui.md](ui.md#development-rules-for-large-complex-ui) and the UI build standard (the
-"ui-build-standard" rules; summary in `docs/reviews.md` S0 and S0-HOWTO,
+"ui-build-standard" rules; in [docs/ui.md](ui.md#ui-build-standard-was-s0) and its how-to,
 PR #442). Short form:
 
 - Use kit components from `web/src/components/ui/` only. Today the kit (`kit.tsx`) has
   `Button`, `Card`, `PageHeader`, `KpiTile`, `StatusPill`, `Toggle`, `Tabs`, `Chips`, `ListRow`,
   `Disclosure`, `Callout`, `EmptyState`, `Modal`, `DataTable`, `DevicePicker`, `RefreshButton`.
   Needed but missing: `Skeleton`, `Checkbox`, `ConfirmDialog`, `WidgetBoundary`, `Select`, `Segmented`. Add one only with
-  the signature in ui-review S0-HOWTO, in its own small commit. If a UI-review slice PR adding it
+  the signature in the [UI how-to](ui.md#ui-change-how-to-was-s0-howto), in its own small commit. If a UI-review slice PR adding it
   is open, wait for it or STOP.
 - No raw `<button>`, `<select>`, `<table>`, `type="checkbox"`, `style={{`, `window.confirm`,
   hex colours, px font sizes, z-index numbers. Tokens from `theme.css` only.
@@ -1030,7 +1030,7 @@ G2 moves this to the server. The existing button keeps working until S2c switche
 **Branch** `feat/wifi-optimize-preview`. **Files** migration `0NN_wifi_optimize.sql`,
 new `cmd/openmanage/wifi_optimize.go`, `wifi_optimize_test.go`, `wifi_optimize_db_test.go`, `main.go`.
 
-Migration (fixes the updateplan schema: roaming items are per SSID, not per device):
+Migration (fixes the design-section schema: roaming items are per SSID, not per device):
 ```sql
 CREATE TABLE IF NOT EXISTS wifi_optimize_runs (
     id BIGSERIAL PRIMARY KEY,
@@ -1195,7 +1195,7 @@ Done when: tests on synthetic rows; one week of his real data reviewed by Nishan
 
 ### S3b-S3d. Trials — BLOCKED (D4, a week of S3a data)
 
-Build only after D4. Use updateplan G3 with these fixes already decided:
+Build only after D4. Use design-section G3 with these fixes already decided:
 channel first (power only for fixed-value radios); compare the same clock hours on earlier days;
 trial ≥ 24 h; ≥ 50 client-hours; ignore the first poll after apply and after revert; revert only on
 a clear worsening (≥ 10 %), else keep; compare only the trialled option for "changed elsewhere" (A14);
@@ -1207,7 +1207,7 @@ file before S3b starts.
 
 ### S4a. Weekly digest
 
-**Files** migration (digest columns on `monitoring_settings`, as updateplan G4), new `digest.go`,
+**Files** migration (digest columns on `monitoring_settings`, as design-section G4), new `digest.go`,
 tests; Settings → Checks UI: `Toggle` + weekday and hour pickers (kit `Select`, see 0.3).
 - `maybeSendDigest(ctx)` called from `monitoring.go` next to `maybeRunAutoChannel` (`:283`);
   claim with `UPDATE ... SET digest_last_sent_at=NOW() WHERE digest_enabled AND (digest_last_sent_at IS NULL OR digest_last_sent_at < NOW()-INTERVAL '6 days') AND <weekday/hour match> RETURNING`.
