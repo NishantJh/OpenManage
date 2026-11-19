@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
-import { Cable, RefreshCw } from "lucide-react";
+import { Cable, Pencil, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
 import { physicalPorts } from "./PortTiles";
+import DeviceWiringCard from "./DeviceWiringCard";
 import PortGrid from "./ports/PortGrid";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
@@ -30,6 +31,8 @@ export default function DevicePortsCard({
   const [notice, setNotice] = useState("");
   useAutoClear(Boolean(notice), () => setNotice(""));
   const canEdit = role === "admin";
+  const [wiringOpen, setWiringOpen] = useState(false);
+  const [wireKey, setWireKey] = useState(0);
   const [liveNames, setLiveNames] = useState<Set<string>>(new Set());
   const totals = useRef<Map<string, number>>(new Map());
 
@@ -78,7 +81,7 @@ export default function DevicePortsCard({
       live = false;
       stop();
     };
-  }, [device.id, refreshKey]);
+  }, [device.id, refreshKey, wireKey]);
 
   function beginEdit(row: UsageInterface) {
     setEdit({ phase: "editing", port: row.name, text: row.label ?? "" });
@@ -114,12 +117,34 @@ export default function DevicePortsCard({
       icon={<Cable size={16} />}
       tone="indigo"
       title="Ports"
+      action={
+        canEdit ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Pencil size={14} />}
+            ariaExpanded={wiringOpen}
+            onClick={() => setWiringOpen((o) => !o)}
+          >
+            {wiringOpen ? "Close wiring" : "Edit wiring"}
+          </Button>
+        ) : undefined
+      }
       subtitle={
         canEdit
           ? "What is plugged into each port. Click a port to name it."
           : "What is plugged into each port."
       }
     >
+      {wiringOpen && (
+        <div className="ports-wiring">
+          <h3>Wiring</h3>
+          <p className="muted">
+            Optional: the physical port count and where this device&apos;s uplink goes.
+          </p>
+          <DeviceWiringCard bare device={device} onSaved={() => setWireKey((n) => n + 1)} />
+        </div>
+      )}
       {loadError && <div className="error">{loadError}</div>}
       {notice && <div className="notice">{notice}</div>}
       {!loaded ? (

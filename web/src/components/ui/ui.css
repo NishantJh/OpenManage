@@ -2077,3 +2077,173 @@ details.table-card > .ui-table-wrap {
 .global-search:focus-within .search-hint {
   display: none;
 }
+
+/* UX6: device header with art and a facts row; wiring edit inside the Ports card. */
+.ui-device-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ui-device-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+}
+.ui-device-facts > div {
+  min-width: 0;
+}
+.ui-device-facts dt {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.ui-device-facts dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ports-wiring {
+  margin: 0 0 16px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ports-wiring h3 {
+  margin: 0;
+  font-size: var(--fs-body, 15px);
+}
+@media (max-width: 640px) {
+  .ui-device-art {
+    width: 64px;
+    height: 64px;
+  }
+  .ui-device-art .ui-art {
+    width: 48px;
+    height: 48px;
+  }
+  .ui-device-facts {
+    gap: 6px 18px;
+  }
+}
+.ui-device-col {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+.ui-device-col {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+/* UX6: page tabs scroll sideways on a phone instead of wrapping to a second row. */
+@media (max-width: 760px) {
+  .page-tabs .ui-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .page-tabs .ui-tabs a,
+  .page-tabs .ui-tabs button {
+    flex: none;
+  }
+}
+
+/* UX7: Wi-Fi network cards, access points column. */
+.wifi-nets {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.wifi-nets-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wifi-net-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wifi-pass-bare {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.wifi-aps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wifi-aps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(40px, 90px) 24px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wifi-aps li:last-child {
+  border-bottom: 0;
+}
+.wifi-ap-name {
+  display: grid;
+  min-width: 0;
+}
+.wifi-ap-name b,
+.wifi-ap-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wifi-ap-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(var(--primary), var(--primary)) no-repeat left / 0% 100%
+    var(--surface-3);
+}
+.wifi-ap-bar-1 {
+  background-size: 10% 100%;
+}
+.wifi-ap-bar-2 {
+  background-size: 20% 100%;
+}
+.wifi-ap-bar-3 {
+  background-size: 30% 100%;
+}
+.wifi-ap-bar-4 {
+  background-size: 40% 100%;
+}
+.wifi-ap-bar-5 {
+  background-size: 50% 100%;
+}
+.wifi-ap-bar-6 {
+  background-size: 60% 100%;
+}
+.wifi-ap-bar-7 {
+  background-size: 70% 100%;
+}
+.wifi-ap-bar-8 {
+  background-size: 80% 100%;
+}
+.wifi-ap-bar-9 {
+  background-size: 90% 100%;
+}
+.wifi-ap-bar-10 {
+  background-size: 100% 100%;
+}
+.wifi-ap-count {
+  text-align: right;
+}

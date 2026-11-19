@@ -14,7 +14,16 @@ type Option = {
   band: string;
 };
 
-export default function WifiPassphraseCard({ onChanged }: { onChanged?: () => void }) {
+export default function WifiPassphraseCard({
+  onChanged,
+  ssid,
+  bare = false,
+}: {
+  onChanged?: () => void;
+  // ssid: only this network's access points; bare: no card, for the network card (UX7).
+  ssid?: string;
+  bare?: boolean;
+}) {
   const [options, setOptions] = useState<Option[]>([]),
     [selected, setSelected] = useState("");
   const [passphrase, setPassphrase] = useState(""),
@@ -36,22 +45,23 @@ export default function WifiPassphraseCard({ onChanged }: { onChanged?: () => vo
       );
       const opts: Option[] = [];
       for (const n of r.networks)
-        for (const m of n.members)
-          if (!m.disabled)
-            opts.push({
-              key: m.device_id + "|" + m.section,
-              label: n.ssid + " · " + m.device_name + (m.band ? " (" + m.band + ")" : ""),
-              deviceID: m.device_id,
-              section: m.section,
-              ssid: n.ssid,
-              band: m.band,
-            });
+        if (!ssid || n.ssid === ssid)
+          for (const m of n.members)
+            if (!m.disabled)
+              opts.push({
+                key: m.device_id + "|" + m.section,
+                label: n.ssid + " · " + m.device_name + (m.band ? " (" + m.band + ")" : ""),
+                deviceID: m.device_id,
+                section: m.section,
+                ssid: n.ssid,
+                band: m.band,
+              });
       setOptions(opts);
       setSelected((s) => s || opts[0]?.key || "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not list Wi-Fi networks");
     }
-  }, []);
+  }, [ssid]);
   const loadHistory = useCallback(async () => {
     const first = options[0];
     if (!first) return;
@@ -127,13 +137,8 @@ export default function WifiPassphraseCard({ onChanged }: { onChanged?: () => vo
     }
   }
   const latest = history[0];
-  return (
-    <Card
-      icon={<KeyRound size={16} />}
-      tone="violet"
-      title="Wi-Fi passphrase"
-      subtitle="Change one network's personal passphrase with a backup and the 60 second rollback. The passphrase is never stored in change history."
-    >
+  const content = (
+    <>
       {error && <Callout tone="error">{error}</Callout>}
       {notice && <Callout tone="info">{notice}</Callout>}
       {options.length === 0 ? (
@@ -212,6 +217,18 @@ export default function WifiPassphraseCard({ onChanged }: { onChanged?: () => vo
           )}
         </>
       )}
+    </>
+  );
+  return bare ? (
+    <div className="wifi-pass-bare">{content}</div>
+  ) : (
+    <Card
+      icon={<KeyRound size={16} />}
+      tone="violet"
+      title="Wi-Fi passphrase"
+      subtitle="Change one network's personal passphrase with a backup and the 60 second rollback. The passphrase is never stored in change history."
+    >
+      {content}
     </Card>
   );
 }
