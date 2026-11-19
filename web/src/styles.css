@@ -3098,6 +3098,14 @@ td:nth-child(4) {
 .network-topology .ui-callout {
   margin-top: 15px;
 }
+/* One standard gap between the path test's cards, so two cards never touch (audit P12). */
+.network-path-test > .ui-card + .ui-card,
+.network-path-test > .ui-callout {
+  margin-top: 15px;
+}
+.network-path-test .ui-card-body > .ui-callout {
+  margin-bottom: 12px;
+}
 /* The plan form spans the whole card (audit P12): the row children wrap at their 200 px
    minimum instead of shrinking; the old 760 px cap left a third of the card empty. */
 /* One standard gap between the VLAN plan's cards, so two cards never touch (audit P12). */
@@ -3564,6 +3572,10 @@ td:nth-child(4) {
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line-soft);
+}
+.network-switch-text {
+  flex: 1;
+  min-width: 0;
 }
 .network-switch-row:first-of-type {
   border-top: 0;

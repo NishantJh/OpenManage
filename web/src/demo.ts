@@ -998,7 +998,7 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
   if (empty) {
     if (Array.isArray(d) && p !== "/api/users") return [200, []];
     if (p === "/api/network-state") return [200, { ...d, devices: [], clients: [] }];
-    if (p === "/api/usage" && d.interfaces) return [200, { ...d, interfaces: [] }];
+    if (p === "/api/usage" && d.interfaces) return [200, { ...d, enabled: false, interfaces: [] }];
     if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
     if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
     if (p === "/api/floor-plan") return [200, { rooms: [], placements: [] }];
