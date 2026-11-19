@@ -1713,6 +1713,21 @@ export type CoverageRoom = {
 };
 export type CoverageHint = { code: string; text: string; room_id?: string; device_id?: string };
 export type CoverageView = { rooms: CoverageRoom[]; hints: CoverageHint[]; source: string };
+// Estimated reach per access point (UX10c-UX10d). Rays are metres from the AP to each band edge,
+// 72 per band, one every 5 degrees; the browser never sees the wall losses themselves.
+export type ReachRays = { strong: number[]; usable: number[]; weak: number[] };
+export type ReachAP = {
+  device_id: string;
+  p0_used: number;
+  adjusted_by: number;
+  rays: ReachRays;
+};
+export type ReachView = {
+  band: "5" | "2.4";
+  floors: { strong: number; usable: number; weak: number };
+  aps: ReachAP[];
+  note: string;
+};
 export type OptimizeChange = {
   setting: string;
   label: string;

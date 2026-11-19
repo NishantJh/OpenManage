@@ -1123,6 +1123,17 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
   if (p === "/api/floor-plan")
     // d5 is placed, d6 stays unplaced so the "not placed" list is exercised.
     return [200, { ...d, placements: [...d.placements, { device_id: "d5", x: 8, y: 2 }] }];
+  if (p === "/api/floor-plan/reach") {
+    const band = (d as T.ReachView).band,
+      rays = (r: number) => Array.from({ length: 72 }, () => r),
+      extra: T.ReachAP = {
+        device_id: "d5",
+        p0_used: band === "5" ? -40 : -35,
+        adjusted_by: 0,
+        rays: { strong: rays(5), usable: rays(9), weak: rays(13) },
+      };
+    return [200, { ...(d as T.ReachView), aps: [...(d as T.ReachView).aps, extra] }];
+  }
   if (p === "/api/guest-wifi") {
     const extra = ["d5", "d6"].map((id, i) => ({
       device_id: id,
@@ -1182,6 +1193,46 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
 function route(path: string, method: string, body: any): [number, unknown] | null {
   const res = routeBase(path, method, body);
   return res ? shapeDemo(path.split("?")[0], method, res) : res;
+}
+
+// A demo stand-in for GET /api/floor-plan/reach (UX10c): the same shape the server sends, with a
+// shorter reach behind the brick and concrete sides so the drawing is visibly wall-aware.
+function demoReach(path: string): T.ReachView {
+  const band: "5" | "2.4" =
+    new URLSearchParams(path.split("?")[1] ?? "").get("band") === "2.4" ? "2.4" : "5";
+  const base =
+    band === "5" ? { strong: 7, usable: 11.5, weak: 16 } : { strong: 10, usable: 15.5, weak: 21 };
+  const toward = (deg: number, to: number, spread: number, min: number) => {
+    const raw = Math.abs(deg - to);
+    const d = Math.min(raw, 360 - raw);
+    return d < spread ? min + (1 - min) * (d / spread) : 1;
+  };
+  const factor = (id: string, angle: number) => {
+    const deg = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
+    if (id === "d2") return Math.min(toward(deg, 180, 70, 0.45), toward(deg, 90, 50, 0.85));
+    if (id === "d1") return toward(deg, 0, 80, 0.5);
+    return 1;
+  };
+  const rays = (id: string, r: number) =>
+    Array.from(
+      { length: 72 },
+      (_, i) => Math.round(r * factor(id, (Math.PI * 2 * i) / 72) * 100) / 100,
+    );
+  return {
+    band,
+    floors: { strong: -60, usable: -67, weak: -75 },
+    note: "Estimate, not a measurement",
+    aps: floor.placements.map((p) => ({
+      device_id: p.device_id,
+      p0_used: band === "5" ? -40 : -35,
+      adjusted_by: p.device_id === "d2" ? 3 : 0,
+      rays: {
+        strong: rays(p.device_id, base.strong),
+        usable: rays(p.device_id, base.usable),
+        weak: rays(p.device_id, base.weak),
+      },
+    })),
+  };
 }
 
 function routeBase(path: string, method: string, body: any): [number, unknown] | null {
@@ -1785,6 +1836,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return [200, floor];
   }
+  if (p === "/api/floor-plan/reach") return [200, demoReach(path)];
   if (p === "/api/wifi/coverage")
     return [
       200,

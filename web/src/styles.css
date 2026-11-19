@@ -1056,9 +1056,7 @@ tr.selected td {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
-.fp-ap.online {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--violet) 55%, transparent));
-}
+/* UX10d: the fixed glow around each access point is gone; the reach layer shows the estimate. */
 .fp-ap.offline {
   stroke: var(--muted);
 }
@@ -1582,6 +1580,12 @@ tr.selected td {
   --cov-ink-weak: #8a4b00;
   --cov-ink-none: #b42318;
   --cov-ink-unknown: #5b6474;
+  /* One hue ramp for estimated reach; the arcs and the legend carry the band meaning too. */
+  --reach-strong: rgba(8, 105, 88, 0.32);
+  --reach-usable: rgba(8, 105, 88, 0.16);
+  --reach-weak: rgba(8, 105, 88, 0.07);
+  --reach-arc: rgba(8, 105, 88, 0.9);
+  --reach-arc-weak: rgba(8, 105, 88, 0.6);
 }
 .fp-coverage-layer g {
   cursor: pointer;
@@ -1793,6 +1797,143 @@ tr.selected td {
   .fp-coverage-legend .muted {
     margin-left: 0;
     flex: 1 1 100%;
+  }
+}
+
+/* Estimated reach (UX10d). Heat fills nest weak to strong; dashed arcs say which band ends where.
+   The pulse copies scale from the access point with transform and opacity only, and are left out
+   entirely when motion is reduced or there are many access points. */
+.fp-reach-layer {
+  pointer-events: none;
+}
+.fp-reach-heat {
+  stroke: none;
+}
+.fp-reach-heat-weak {
+  fill: var(--reach-weak);
+}
+.fp-reach-heat-usable {
+  fill: var(--reach-usable);
+}
+.fp-reach-heat-strong {
+  fill: var(--reach-strong);
+}
+.fp-reach-arc {
+  fill: none;
+  stroke: var(--reach-arc);
+  stroke-width: 1.5px;
+  stroke-dasharray: 7 4;
+  vector-effect: non-scaling-stroke;
+}
+.fp-reach-arc-weak {
+  stroke: var(--reach-arc-weak);
+  stroke-dasharray: 2 5;
+}
+.fp-reach-pulse {
+  animation: fp-reach-out 4s linear infinite;
+}
+@keyframes fp-reach-out {
+  from {
+    transform: scale(0.7);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-reach-pulse {
+    animation: none;
+    display: none;
+  }
+}
+.fp-reach-legend {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--gray-39);
+  font-size: 11px;
+  color: var(--gray-119);
+}
+.fp-reach-bands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.fp-reach-bands span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fp-reach-bands b {
+  font-weight: 600;
+  color: var(--gray-131);
+}
+.fp-reach-bands small {
+  color: var(--gray-94);
+  font-size: 10px;
+}
+.fp-reach-swatch {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+}
+.fp-reach-swatch-strong {
+  background: var(--reach-strong);
+  border-color: var(--reach-arc);
+}
+.fp-reach-swatch-usable {
+  background: var(--reach-usable);
+  border: 1px dashed var(--reach-arc);
+}
+.fp-reach-swatch-weak {
+  background: var(--reach-weak);
+  border: 1px dotted var(--reach-arc-weak);
+}
+.fp-reach-note {
+  margin: 0;
+  color: var(--gray-94);
+}
+.fp-reach-side {
+  display: grid;
+  gap: 4px;
+}
+.fp-reach-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.fp-reach-side li {
+  display: grid;
+  gap: 1px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--gray-39);
+  font-size: 11px;
+}
+.fp-reach-side li:last-child {
+  border-bottom: 0;
+}
+.fp-reach-side b {
+  font-weight: 600;
+  color: var(--gray-144);
+}
+.fp-reach-side span {
+  color: var(--gray-104);
+  font-variant-numeric: tabular-nums;
+}
+.fp-reach-side small {
+  color: var(--gray-94);
+  font-size: 10px;
+}
+@media (max-width: 560px) {
+  .fp-reach-legend {
+    padding: 9px 12px;
   }
 }
 .device-firmware {

@@ -43,6 +43,10 @@ import { useEditorKeys } from "./useEditorKeys";
 import CoveragePanel from "../coverage/CoveragePanel";
 import { CoverageLegend } from "../coverage/CoverageLayer";
 import { useCoverage } from "../coverage/useCoverage";
+import { ReachLegend } from "../coverage/ReachLayer";
+import { reachAt } from "../coverage/reach";
+import { useReach } from "../coverage/useReach";
+import type { ReachBand } from "../coverage/useReach";
 import type { Sel, Tool } from "./useDragEdit";
 import TrackingSettings from "./TrackingSettings";
 import {
@@ -71,11 +75,13 @@ export default function MapPage({
   role,
   onChanged,
   presence,
+  simple = false,
 }: {
   devices: Device[];
   role: Role;
   onChanged: () => void;
   presence?: ReactNode;
+  simple?: boolean;
 }) {
   const canEdit = role !== "readonly",
     isAdmin = role === "admin",
@@ -118,7 +124,11 @@ export default function MapPage({
   );
   const [coverageRoom, setCoverageRoom] = useState<CoverageRoom | null>(null);
   const [wallsOn, setWallsOn] = useState(false);
+  const [reachOn, setReachOn] = useState(true);
+  const [band, setBand] = useState<ReachBand>("5");
+  const [visible, setVisible] = useState(() => !document.hidden);
   const coverage = useCoverage(coverageOn);
+  const reach = useReach(reachOn && !editing, band);
   // Coverage is a view of the map only; the editor has its own handles.
   const coverageShown = coverageOn && !editing;
   const svg = useRef<SVGSVGElement>(null),
@@ -147,6 +157,30 @@ export default function MapPage({
   } = usePlan(canEdit, onChanged);
   const zoomedRoom = plan.rooms.find((r) => r.id === zoomRoom),
     zoomWasOn = useRef(false);
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reachData = !editing && reach.state.phase === "ready" ? reach.state.data : null;
+  // Motion only where it helps: fewer than nine access points, a visible tab, no reduced-motion.
+  const reachAnimate =
+    Boolean(reachData) && visible && plan.placements.length <= 8 && !reduceMotion;
+  const readoutAt =
+    reachData && reachOn
+      ? (x: number, y: number) => {
+          const hit = reachAt(reachData, plan.placements, x, y);
+          return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
+        }
+      : undefined;
+  // The legend's "Set wall types" opens the room editor where the four selects live.
+  function openWalls() {
+    const room =
+      (zoomedRoom ? plan.rooms.find((r) => r.id === zoomedRoom.id) : undefined) ?? plan.rooms[0];
+    if (!room) {
+      setWizard(true);
+      return;
+    }
+    setSel({ kind: "room", id: room.id });
+    if (phone) setEditPrompt(true);
+    else setEditing(true);
+  }
 
   async function loadClients() {
     try {
@@ -313,6 +347,15 @@ export default function MapPage({
   useEffect(() => {
     if (editing) setCoverageRoom(null);
   }, [editing]);
+  useEffect(() => {
+    const on = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  // The estimate depends on walls and placements, so read it again whenever a save lands.
+  useEffect(() => {
+    if (reachOn && !editing && status === "saved") void reach.reload();
+  }, [status, reachOn, editing, reach.reload]);
   // A refresh can change a room's numbers; keep the open panel on the current row.
   useEffect(() => {
     if (!coverageRoom || coverage.state.phase !== "ready") return;
@@ -905,6 +948,18 @@ export default function MapPage({
               <div className="fp-view-opts">
                 <Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage} />
                 <Toggle label="Show wall types" checked={wallsOn} onChange={setWallsOn} />
+                <Toggle label="Wi-Fi reach" checked={reachOn} onChange={setReachOn} />
+                {reachOn && !simple && (
+                  <Segmented
+                    label="Band"
+                    value={band}
+                    onChange={(v) => setBand(v as ReachBand)}
+                    options={[
+                      { value: "5", label: "5 GHz" },
+                      { value: "2.4", label: "2.4 GHz" },
+                    ]}
+                  />
+                )}
                 <Segmented
                   label="Units"
                   value={unit}
@@ -1010,11 +1065,27 @@ export default function MapPage({
               zoomRoom={zoomRoom}
               zoom={zoomToRoom}
               wallsOn={wallsOn}
+              reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
+              readoutAt={reachOn ? readoutAt : undefined}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
           </div>
           {coverageShown && coverage.state.phase === "ready" && (
             <CoverageLegend view={coverage.state.data} />
+          )}
+          {reachOn && !editing && reachData && (
+            <ReachLegend view={reachData} onSetWalls={openWalls} floorNote={!simple} />
+          )}
+          {reachOn && !editing && reach.state.phase === "loading" && (
+            <div className="fp-reach-legend">Estimating Wi-Fi reach…</div>
+          )}
+          {reachOn && !editing && reach.state.phase === "error" && (
+            <div className="fp-reach-legend">
+              {reach.state.message}{" "}
+              <Button variant="secondary" size="sm" onClick={() => void reach.reload()}>
+                Retry
+              </Button>
+            </div>
           )}
           {coverageShown && coverage.state.phase === "loading" && (
             <div className="fp-coverage-legend">Estimating coverage…</div>
@@ -1149,6 +1220,7 @@ export default function MapPage({
             phone={phone}
             calibrated={{ done: cal.readyCount, total: plan.rooms.length }}
             calibrateNext={cal.next ? () => setCalRoom(cal.next!.id) : undefined}
+            reach={reachOn && reachData ? { view: reachData, unit } : null}
           />
         )}
       </div>

@@ -6,10 +6,14 @@ import type {
   Device,
   FloorPlan as Plan,
   FloorRoom,
+  ReachView,
   WifiClient,
   WifiClientEvent,
 } from "../../types";
 import DeviceRow from "./DeviceRow";
+import { reachRadius } from "../coverage/reach";
+import { lenText } from "./units";
+import type { Unit } from "./units";
 
 type Panel = "devices" | "roaming";
 const panelFromURL = (): Panel =>
@@ -32,6 +36,7 @@ export default function DevicesPanel({
   phone,
   calibrated,
   calibrateNext,
+  reach,
 }: {
   clients: WifiClient[];
   events: WifiClientEvent[];
@@ -50,6 +55,7 @@ export default function DevicesPanel({
   phone: boolean;
   calibrated: { done: number; total: number };
   calibrateNext?: () => void;
+  reach?: { view: ReachView; unit: Unit } | null;
 }) {
   const [panel, setPanelState] = useState<Panel>(panelFromURL),
     [open, setOpen] = useState(false);
@@ -82,6 +88,30 @@ export default function DevicesPanel({
         ]}
       />
       <ApPollStatus devices={devices} tracking={tracking} />
+      {reach && (
+        <div className="fp-reach-side">
+          <div className="fp-side-head">
+            <small>Wi-Fi reach · {reach.view.band} GHz</small>
+          </div>
+          <ul>
+            {reach.view.aps.map((ap) => (
+              <li key={ap.device_id}>
+                <b>{nameOf(ap.device_id)}</b>
+                <span>
+                  {lenText(reachRadius(ap.rays.strong), reach.unit)} strong ·{" "}
+                  {lenText(reachRadius(ap.rays.usable), reach.unit)} usable ·{" "}
+                  {lenText(reachRadius(ap.rays.weak), reach.unit)} weak
+                </span>
+                {ap.adjusted_by > 0 && (
+                  <small>
+                    Adjusted by {ap.adjusted_by} {ap.adjusted_by === 1 ? "reading" : "readings"}
+                  </small>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {panel === "devices" ? (
         <>
           <div className="fp-side-head">
