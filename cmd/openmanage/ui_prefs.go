@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Pillar 11 (docs/guided-care.md S8a): per-user UI preferences. Each authenticated
+// Pillar 11 (docs/guided-care.md G8): per-user UI preferences. Each authenticated
 // user reads and writes only their own row; no audit row is written because this is the
 // user's own display setting, like the client-side theme.
 
