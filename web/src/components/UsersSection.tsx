@@ -23,6 +23,8 @@ const roleLabel: Record<Role, string> = {
   operator: "Operator",
   readonly: "Read-only",
 };
+// Object.keys returns strings; the closed role list keeps both role Selects typed.
+const roleKeys: Role[] = ["admin", "operator", "readonly"];
 
 // Administrator-only. The server enforces every rule here (including keeping one
 // active administrator); the UI only avoids offering actions on your own account.
@@ -38,7 +40,11 @@ export default function UsersSection({
     [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null),
     [busyId, setBusyId] = useState("");
   const [showAdd, setShowAdd] = useState(false),
-    [form, setForm] = useState({ username: "", role: "operator" as Role, password: "" }),
+    [form, setForm] = useState<{ username: string; role: Role; password: string }>({
+      username: "",
+      role: "operator",
+      password: "",
+    }),
     [saving, setSaving] = useState(false),
     [resetTarget, setResetTarget] = useState<UserRecord | null>(null);
   const { confirm, dialog } = useConfirm();
@@ -223,7 +229,7 @@ export default function UsersSection({
                       );
                     })();
                   }}
-                  options={(Object.keys(roleLabel) as Role[]).map((r) => ({
+                  options={roleKeys.map((r) => ({
                     value: r,
                     label: roleLabel[r],
                   }))}
@@ -321,8 +327,8 @@ export default function UsersSection({
             <Field label="Role">
               <Select
                 value={form.role}
-                onChange={(v) => setForm({ ...form, role: v as Role })}
-                options={(Object.keys(roleLabel) as Role[]).map((r) => ({
+                onChange={(v) => setForm({ ...form, role: v })}
+                options={roleKeys.map((r) => ({
                   value: r,
                   label: roleLabel[r],
                 }))}

@@ -1,15 +1,16 @@
-import { setActions } from "../permissions";
+import { setActions, toRole } from "../permissions";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, LockKeyhole } from "lucide-react";
 import { apiJSON } from "../api";
 import { Button } from "./ui";
+import type { Role } from "../types";
 
 export default function Login({
   onLogin,
   notice,
 }: {
-  onLogin: (username: string, role: string) => void;
+  onLogin: (username: string, role: Role) => void;
   notice?: string;
 }) {
   const [username, setUsername] = useState(""),
@@ -29,7 +30,7 @@ export default function Login({
         { csrf: false },
       );
       setActions(data.actions);
-      onLogin(data.user.username as string, data.user.role as string);
+      onLogin(data.user.username, toRole(data.user.role));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed");
     } finally {

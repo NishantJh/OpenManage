@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { can, setActions } from "./permissions";
+import { can, setActions, toRole } from "./permissions";
 
 afterEach(() => setActions([]));
+
+describe("toRole", () => {
+  it("keeps the three server roles; anything else falls back to read-only", () => {
+    expect(toRole("admin")).toBe("admin");
+    expect(toRole("operator")).toBe("operator");
+    expect(toRole("readonly")).toBe("readonly");
+    expect(toRole("root")).toBe("readonly");
+    expect(toRole("")).toBe("readonly");
+    expect(toRole(undefined)).toBe("readonly");
+    expect(toRole(null)).toBe("readonly");
+  });
+});
 
 describe("can", () => {
   it("allows nothing before any actions are set", () => {
