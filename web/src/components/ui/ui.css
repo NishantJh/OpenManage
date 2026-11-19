@@ -2131,3 +2131,27 @@ details.table-card > .ui-table-wrap {
     gap: 6px 18px;
   }
 }
+.ui-device-col {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+.ui-device-col {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+/* UX6: page tabs scroll sideways on a phone instead of wrapping to a second row. */
+@media (max-width: 760px) {
+  .page-tabs .ui-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .page-tabs .ui-tabs a,
+  .page-tabs .ui-tabs button {
+    flex: none;
+  }
+}
