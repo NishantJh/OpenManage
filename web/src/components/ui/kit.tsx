@@ -464,20 +464,22 @@ export function DevicePicker({
   devices,
   onPick,
 }: {
-  devices: { id: string; name: string; model?: string; status?: string; role?: string }[];
+  devices: {
+    id: string;
+    name: string;
+    model?: string;
+    address?: string;
+    firmware?: string;
+    status?: string;
+    role?: string;
+  }[];
   onPick: (id: string) => void;
 }) {
   return (
     <div className="ui-device-picker">
       {devices.map((device) => {
         const status = device.status ?? "unknown";
-        const label =
-          device.model ||
-          (device.role === "router"
-            ? "Router"
-            : device.role === "access_point"
-              ? "Access point"
-              : "Device");
+        const kindLabel = device.role === "router" ? "Router" : "Access point";
         return (
           <button
             key={device.id}
@@ -491,38 +493,55 @@ export function DevicePicker({
                 state={
                   status === "offline" ? "offline" : status === "online" ? "online" : "attention"
                 }
-                size={40}
+                size={84}
               />
             </span>
-            <span className="ui-device-text">
+            <span className="ui-device-head">
               <span className="ui-device-name" title={device.name}>
                 {device.name}
               </span>
-              <span className="ui-device-model" title={label}>
-                {label}
-              </span>
-            </span>
-            <StatusPill
-              tone={
-                status === "online"
-                  ? "ok"
+              <StatusPill
+                tone={
+                  status === "online"
+                    ? "ok"
+                    : status === "offline"
+                      ? "bad"
+                      : status === "degraded"
+                        ? "warn"
+                        : "mute"
+                }
+              >
+                {status === "online"
+                  ? "Online"
                   : status === "offline"
-                    ? "bad"
+                    ? "Offline"
                     : status === "degraded"
-                      ? "warn"
-                      : "mute"
-              }
-            >
-              {status === "online"
-                ? "Online"
-                : status === "offline"
-                  ? "Offline"
-                  : status === "degraded"
-                    ? "Degraded"
-                    : status === "unknown"
-                      ? "Not checked yet"
-                      : status}
-            </StatusPill>
+                      ? "Degraded"
+                      : status === "unknown"
+                        ? "Not checked yet"
+                        : status}
+              </StatusPill>
+            </span>
+            <span className="ui-device-model">
+              {device.model && <span title={device.model}>{device.model}</span>}
+              <span>{kindLabel}</span>
+            </span>
+            {(device.address || device.firmware) && (
+              <span className="ui-device-facts">
+                {device.address && (
+                  <span className="ui-device-fact">
+                    <span>Address</span>
+                    <code>{device.address}</code>
+                  </span>
+                )}
+                {device.firmware && (
+                  <span className="ui-device-fact">
+                    <span>Firmware</span>
+                    <span title={device.firmware}>{device.firmware}</span>
+                  </span>
+                )}
+              </span>
+            )}
           </button>
         );
       })}
