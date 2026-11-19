@@ -41,6 +41,11 @@ export default function WifiAdvisor({ role, simple = false }: { role: Role; simp
   }, []);
   return (
     <div className="table-card wifi-advisor">
+      {/* The advisor's own guided panel leads the tab: its primary action sits in a plain
+          header row, not a tinted card (audit P9). */}
+      <div id="optimize-panel" tabIndex={-1}>
+        <OptimizePanel role={role} />
+      </div>
       <div className="table-meta">
         <span>
           {report ? (
@@ -76,9 +81,6 @@ export default function WifiAdvisor({ role, simple = false }: { role: Role; simp
           An administrator can apply these settings; this view is read-only.
         </Callout>
       )}
-      <div id="optimize-panel" tabIndex={-1}>
-        <OptimizePanel role={role} />
-      </div>
       {report && report.types.length > 0 && (
         <details className="roaming-details">
           <summary>Roaming by device type</summary>

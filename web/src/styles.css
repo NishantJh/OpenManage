@@ -3098,10 +3098,25 @@ td:nth-child(4) {
 .network-topology .ui-callout {
   margin-top: 15px;
 }
+/* One standard gap between the path test's cards, so two cards never touch (audit P12). */
+.network-path-test > .ui-card + .ui-card,
+.network-path-test > .ui-callout {
+  margin-top: 15px;
+}
+.network-path-test .ui-card-body > .ui-callout {
+  margin-bottom: 12px;
+}
+/* The plan form spans the whole card (audit P12): the row children wrap at their 200 px
+   minimum instead of shrinking; the old 760 px cap left a third of the card empty. */
+/* One standard gap between the VLAN plan's cards, so two cards never touch (audit P12). */
+.network-plan > .ui-card + .ui-card,
+.network-plan > .ui-callout,
+.network-plan > .error {
+  margin-top: 15px;
+}
 .network-plan-form {
   display: grid;
   gap: 12px;
-  max-width: 760px;
 }
 .network-plan-form p {
   margin: 0;
@@ -3558,6 +3573,10 @@ td:nth-child(4) {
   padding: 10px 0;
   border-top: 1px solid var(--line-soft);
 }
+.network-switch-text {
+  flex: 1;
+  min-width: 0;
+}
 .network-switch-row:first-of-type {
   border-top: 0;
 }
@@ -3637,24 +3656,24 @@ td:nth-child(4) {
   font-size: 12px;
   line-height: 1.5;
 }
-.advisor-all {
+/* The advisor's own header row (audit P9): one muted sentence, the tab's single primary at
+   its natural width; a plain row with the card's 18 px inset, not a tinted card. */
+.optimize-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 10px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--primary-a0160);
-  border-radius: var(--r-ctl);
-  background: var(--primary-soft);
+  padding: 12px 18px 0;
 }
-.advisor-all p {
-  margin: 3px 0 0;
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.55;
+.optimize-head p {
+  margin: 0;
+  flex: 1 1 340px;
   max-width: 720px;
+  line-height: 1.55;
+}
+.optimize-head .ui-btn {
+  flex: none;
 }
 .advisor-results h4 {
   margin: 10px 0 4px;

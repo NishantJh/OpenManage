@@ -21,7 +21,9 @@ const pages = [
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/checks", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
   { section: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
-  { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: ["Tracking", "Internet traffic"], absent: ["All devices", "Monitoring history"] },
+  // A fresh install has no usage data, so /usage is one empty state (tracking off) with no
+  // section headings; the "Tracking"/"Internet traffic" headings exist only with data.
+  { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Map", label: "Map", path: "/floor-plan", h1: "Map", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Updates", label: "Updates", path: "/firmware", h1: "Updates", has: ["Update one device"], absent: ["All devices", "Monitoring history", "Software on this device", "Update several devices"] },
   { section: "Updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },

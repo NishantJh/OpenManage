@@ -2,6 +2,12 @@
 
 Read [plan.md](plan.md) before planning work and the quality standard below before any change. Any change under `web/` must follow [docs/ui.md](docs/ui.md) (14 principles, development rules, element checklist); list any exception with a reason in the PR body. Every UI PR also attaches side-by-side images (mockup left, build right) at 1440 and 390, light and dark, including the stress demo, lists every "Differs from mockup" item in the PR body, and may auto-merge only when that list is empty and the layout guard is green ([UI v3 audit](docs/reviews/ui-v3-audit-2026-11-17.md) section 3). Topic designs live in `docs/` (map in [README.md](README.md)). This file is the repository guide; where they overlap, this file wins.
 
+## Design skills
+
+- `.claude/skills/frontend-design` and `.claude/skills/ui-ux-pro-max` (project-only, load for UI/UX work only). Our mockups (docs/mockups/ui-v3/) and design rules (docs/ui.md) win over skill style advice. `webapp-testing` (Playwright helper) is for UI checks; repo scripts/ui-*.mjs stay the CI source of truth. Motion skills from emilkowalski/skills (animate, choreograph, review-animations, etc.; MIT, `.claude/skills/emil-LICENSE`) apply to UI motion; respect reduced motion. Never use ui-ux-pro-max `--preview` (loads Google Fonts CDN).
+
+- Doc skills (original, short, no scripts): `prd-spec-writer`, `readme-setup`, `writing-adr-diagrams`, `google-docs-style` (summary of the Google style guide, CC BY 4.0). Load only for docs/spec/README/ADR work. Project doc rules win: docs short, edited in place never appended, README -> plan.md -> docs/<topic>.md, plain words.
+
 ## Workflow
 
 - Never commit to main. Branch from latest main, make a focused change, run checks, open a PR.
@@ -10,7 +16,7 @@ Read [plan.md](plan.md) before planning work and the quality standard below befo
 - NEVER merge a PR until every check on its final head SHA is finished and green: validate, static-analysis, go-vulnerability-scan, frontend-dependency-audit (ignore only CodeQL "not enabled"). Pending, queued, cancelled or red = not ready. GitHub cannot enforce this (private free-plan repo has no branch protection), so the agent must verify with the check-runs of the exact head SHA, then merge. A red check after a push means fix, not merge.
 - After a merge, verify the merge commit and its own CI run, then audit major changes. Never claim a check passed unless its run for that commit passed. Check the run for the exact PR head before calling a PR ready.
 - Keep user-facing updates minimal: report only when the owner must decide or act. No status chatter or echoing of CI/review notifications.
-- Batch small related PRs (docs, infra, tiny fixes) into one PR: every PR costs a full CI run.
+- One PR per area (e.g. all audit fixes of one page group, or one feature), with one commit per task: every PR costs a full CI run and plan.md edits clash. Small docs/infra/tiny fixes batch into one PR too. External-agent handoffs follow this rule.
 - Do not merge unrelated work. PR descriptions: summary, rationale, security considerations, test results, operational impact, rollback/data-loss notes.
 
 ## Project constraints

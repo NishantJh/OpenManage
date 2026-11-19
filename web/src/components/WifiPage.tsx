@@ -194,6 +194,16 @@ export default function WifiPage({
 
         {tab === "roaming" && (
           <>
+            {/* The advisor's one primary action leads the tab (audit P9); the sections below
+                are the evidence. */}
+            <Section
+              title="Roaming advisor"
+              desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
+            >
+              <WidgetBoundary name="Roaming advisor">
+                <WifiAdvisor role={role} simple={simple} />
+              </WidgetBoundary>
+            </Section>
             <Section
               title="Roaming check"
               desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
@@ -232,14 +242,6 @@ export default function WifiPage({
                 </WidgetBoundary>
               </Section>
             )}
-            <Section
-              title="Roaming advisor"
-              desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
-            >
-              <WidgetBoundary name="Roaming advisor">
-                <WifiAdvisor role={role} simple={simple} />
-              </WidgetBoundary>
-            </Section>
           </>
         )}
 
