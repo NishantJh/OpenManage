@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Router as RouterIcon, Wifi } from "lucide-react";
+import { ChartColumn, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type {
@@ -16,7 +16,16 @@ import type {
 import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import { bytesText } from "./ui/format";
-import { Button, EmptyState, Segmented, useConfirm, wifiLabel, shortDate, shortTime } from "./ui";
+import {
+  Button,
+  EmptyState,
+  RefreshButton,
+  Segmented,
+  useConfirm,
+  wifiLabel,
+  shortDate,
+  shortTime,
+} from "./ui";
 
 export { bytesText } from "./ui/format";
 
@@ -183,14 +192,14 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
         <span key={(x.id || x.mac_hint) + idx}>
           {idx > 0 && ", "}
           {x.id ? (
-            <button
-              type="button"
-              className="usage-link"
+            <Button
+              variant="link"
+              className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
-              title="Show on the map"
+              title={"Show " + (x.name || x.mac_hint) + " on the map"}
             >
               {x.name || x.mac_hint}
-            </button>
+            </Button>
           ) : (
             x.name || x.mac_hint
           )}
@@ -337,9 +346,9 @@ function DeviceUsageCard({
                   ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.`
                   : "Only readable ports are shown."}
               </span>
-              <button type="button" className="usage-link" onClick={onWiring}>
+              <Button variant="link" onClick={onWiring}>
                 Edit wiring
-              </button>
+              </Button>
             </>
           }
         />
@@ -510,6 +519,39 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
   );
   const openMap = (id: string) => navigate("/floor-plan?device=" + encodeURIComponent(id));
   const openWiring = (id: string) => navigate("/devices/" + encodeURIComponent(id));
+  // No data at all: one empty state instead of a page of empty sections, so nothing repeats
+  // (audit P7 / H4). Tracking off is the fresh-install state; on with no readings means the
+  // first reading has not happened yet.
+  if (usage && !hasData && !loading) {
+    return (
+      <div className="usage">
+        {error && <div className="error">{error}</div>}
+        {notice && <div className="notice">{notice}</div>}
+        <EmptyState
+          icon={<ChartColumn size={20} />}
+          tone="cyan"
+          title={
+            enabled
+              ? "No readings yet. The first reading only sets a starting point, so numbers appear after the second."
+              : "Usage tracking is off. Turn it on to count bytes per port and per Wi-Fi device."
+          }
+          action={
+            enabled ? (
+              <RefreshButton
+                onRefresh={() => void load()}
+                readDevices
+                label="Read the devices now"
+              />
+            ) : isAdmin ? (
+              <Button variant="primary" busy={busy} onClick={() => void setTracking(true)}>
+                Turn on
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div className="usage">
       {error && <div className="error">{error}</div>}
@@ -707,14 +749,14 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
               {devRows.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <button
-                      type="button"
-                      className="usage-link"
+                    <Button
+                      variant="link"
+                      className="ui-btn-link-nowrap"
                       onClick={() => openMap(c.id)}
-                      title="Show on the map"
+                      title={"Show " + (c.name || "Unnamed device") + " on the map"}
                     >
                       {c.name || "Unnamed device"}
-                    </button>
+                    </Button>
                   </td>
                   <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                   <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
@@ -766,14 +808,14 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
             {clientRows.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <button
-                    type="button"
-                    className="usage-link"
+                  <Button
+                    variant="link"
+                    className="ui-btn-link-nowrap"
                     onClick={() => openMap(c.id)}
-                    title="Show on the map"
+                    title={"Show " + (c.name || "Unnamed device") + " on the map"}
                   >
                     {c.name || "Unnamed device"}
-                  </button>
+                  </Button>
                 </td>
                 <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                 <td>

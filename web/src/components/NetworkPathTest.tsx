@@ -183,6 +183,10 @@ export default function NetworkPathTest({ role }: { role: Role }) {
         tone="green"
         subtitle="OpenManage writes a temporary VLAN interface on the router and one wired access point, pings across, then rolls both back. Nothing else changes."
       >
+        <Callout tone="info" title="Temporary by design.">
+          Both devices get a rollback timer before the first change. If OpenManage stops, loses the
+          device or fails the ping, the old configuration comes back on its own within two minutes.
+        </Callout>
         {/* The kit row (audit P1 pattern): fields stack label-over-control at min 200 px, wrap
             instead of shrinking, and the button aligns with the control bottoms; the phone
             stacks to one column and the form uses the whole card width (audit P12, H7). */}
@@ -347,11 +351,6 @@ export default function NetworkPathTest({ role }: { role: Role }) {
           empty="No path tests yet."
         />
       </Card>
-
-      <Callout tone="info" title="Temporary by design.">
-        Both devices get a rollback timer before the first change. If OpenManage stops, loses the
-        device or fails the ping, the old configuration comes back on its own within two minutes.
-      </Callout>
     </div>
   );
 }

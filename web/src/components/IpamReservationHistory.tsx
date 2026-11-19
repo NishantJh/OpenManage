@@ -4,6 +4,7 @@ import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
 import { Button, Callout, Checkbox, DataTable } from "./ui";
+import { useReservationChange } from "../useReservationChange";
 
 const opText: Record<string, string> = {
   add: "Added",
@@ -40,13 +41,18 @@ export default function IpamReservationHistory({
   onDone: () => void;
 }) {
   const [items, setItems] = useState<DhcpReservationRecord[]>([]),
-    [target, setTarget] = useState<DhcpReservationRecord | null>(null),
-    [record, setRecord] = useState<DhcpReservationRecord | null>(null),
-    [impact, setImpact] = useState<string[]>([]),
-    [ack, setAck] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [result, setResult] = useState<DhcpReservationRecord | null>(null);
+    [target, setTarget] = useState<DhcpReservationRecord | null>(null);
+  // The same protocol as the other reservation flows; undo is just another preview.
+  const rc = useReservationChange({
+    previewFallback: "Could not preview the undo",
+    applyFallback: "Could not apply the undo",
+    onApplied: () => {
+      rc.set({ impact: [] });
+      setTarget(null);
+      onDone();
+      void load();
+    },
+  });
   const load = useCallback(async () => {
     const all: DhcpReservationRecord[] = [];
     for (const r of routers) {
@@ -68,60 +74,17 @@ export default function IpamReservationHistory({
     void load();
   }, [load, reloadKey]);
   async function preview(c: DhcpReservationRecord, acknowledge: boolean) {
-    setBusy(true);
-    setError("");
-    setRecord(null);
-    setResult(null);
+    rc.set({ result: null });
     setTarget(c);
-    try {
-      const r = await apiFetch(
-        `/api/devices/${c.device_id}/dhcp-reservation-changes/${c.id}/undo`,
-        "POST",
-        { acknowledge_client_impact: acknowledge },
-      );
-      const data = await r.json();
-      if (r.status === 409 && data.code === "client_impact_ack_required") {
-        setImpact(data.client_impact ?? []);
-        setAck(false);
-        return;
-      }
-      if (!r.ok) throw Error(data.error || "Could not preview the undo");
-      setRecord(data as DhcpReservationRecord);
-      setImpact((data as DhcpReservationRecord).client_impact);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not preview the undo");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function apply() {
-    if (!record) return;
-    setBusy(true);
-    setError("");
-    try {
-      const r = await apiFetch(`/api/dhcp-reservation-changes/${record.id}/apply`, "POST", {});
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || "Could not apply the undo");
-      setResult(data as DhcpReservationRecord);
-      setRecord(null);
-      setTarget(null);
-      setImpact([]);
-      onDone();
-      void load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not apply the undo");
-    } finally {
-      setBusy(false);
-    }
+    await rc.preview(`/api/devices/${c.device_id}/dhcp-reservation-changes/${c.id}/undo`, {
+      acknowledge_client_impact: acknowledge,
+    });
   }
   const cancel = () => {
     setTarget(null);
-    setRecord(null);
-    setImpact([]);
-    setAck(false);
-    setError("");
+    rc.set({ record: null, impact: [], ack: false, error: "" });
   };
-  if (items.length === 0 && !result) return null;
+  if (items.length === 0 && !rc.result) return null;
   const name = (id: string) => routers.find((r) => r.device_id === id)?.name ?? "router";
   return (
     <div className="ipam-reservation-history">
@@ -170,7 +133,7 @@ export default function IpamReservationHistory({
                 <Button
                   variant="secondary"
                   icon={<Undo2 size={14} />}
-                  disabled={busy || target !== null}
+                  disabled={rc.busy || target !== null}
                   onClick={() => void preview(c, false)}
                   title="Put the old values back. Preview first."
                 >
@@ -180,70 +143,70 @@ export default function IpamReservationHistory({
           },
         ]}
       />
-      {error && <Callout tone="error">{error}</Callout>}
-      {target && impact.length > 0 && !record && (
+      {rc.error && <Callout tone="error">{rc.error}</Callout>}
+      {target && rc.impact.length > 0 && !rc.record && (
         <Callout tone="warn" className="ipam-gap-3" title="This can move a connected device">
           <ul>
-            {impact.map((r) => (
+            {rc.impact.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           <Checkbox
-            checked={ack}
+            checked={rc.ack}
             onChange={(v) => {
-              setAck(v);
+              rc.set({ ack: v });
               if (v) void preview(target, true);
             }}
-            disabled={busy}
+            disabled={rc.busy}
             label={ackText + "."}
           />
         </Callout>
       )}
-      {record && (
+      {rc.record && (
         <div className="ipam-diff">
           <div className="form-row">
-            <Side label="Now" v={record.old} />
-            <Side label="After undo" v={record.new} />
+            <Side label="Now" v={rc.record.old} />
+            <Side label="After undo" v={rc.record.new} />
           </div>
-          {record.warnings.map((w) => (
+          {rc.record.warnings.map((w) => (
             <Callout tone="warn" className="ipam-gap-2" key={w}>
               {w}
             </Callout>
           ))}
-          {record.client_impact.length > 0 && (
+          {rc.record.client_impact.length > 0 && (
             <Callout tone="warn" className="ipam-gap-2">
-              {record.client_impact.join(" ")}
+              {rc.record.client_impact.join(" ")}
             </Callout>
           )}
           <div className="tools ipam-gap-3">
-            <Button variant="primary" onClick={() => void apply()} disabled={busy}>
-              {busy ? "Applying…" : "Undo now"}
+            <Button variant="primary" onClick={() => void rc.apply()} disabled={rc.busy}>
+              {rc.busy ? "Applying…" : "Undo now"}
             </Button>
-            <Button variant="secondary" onClick={cancel} disabled={busy}>
+            <Button variant="secondary" onClick={cancel} disabled={rc.busy}>
               Cancel
             </Button>
             <span className="muted">
-              Preview expires {shortTime(record.expires_at)}. Applying arms a 60 second rollback.
+              Preview expires {shortTime(rc.record.expires_at)}. Applying arms a 60 second rollback.
             </span>
           </div>
         </div>
       )}
-      {target && !record && impact.length === 0 && error && (
+      {target && !rc.record && rc.impact.length === 0 && rc.error && (
         <Button variant="secondary" onClick={cancel}>
           Close
         </Button>
       )}
-      {result && (
-        <Callout tone={result.status === "applied" ? "ok" : "error"}>
+      {rc.result && (
+        <Callout tone={rc.result.status === "applied" ? "ok" : "error"}>
           <b>
-            {result.status === "applied"
+            {rc.result.status === "applied"
               ? "Undone"
-              : result.status === "rolled_back"
+              : rc.result.status === "rolled_back"
                 ? "Rolled back"
                 : "Failed"}
             .
           </b>{" "}
-          {result.detail}
+          {rc.result.detail}
         </Callout>
       )}
     </div>

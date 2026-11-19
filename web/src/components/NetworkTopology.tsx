@@ -469,20 +469,25 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
               <span className="ui-tile ui-tile-teal">
                 <Network size={16} />
               </span>
-              <div>
+              <div className="network-switch-text">
                 <b>{s.name}</b>
                 <small>
                   {[s.address, s.port_count ? `${s.port_count} ports` : "", s.notes]
                     .filter(Boolean)
                     .join(" · ") || "No address or notes."}
                 </small>
-                <small>
-                  {aps.length
-                    ? aps
-                        .map((d) => d.device_name + (d.uplink_port ? " · " + d.uplink_port : ""))
-                        .join(", ")
-                    : "No access point declares this switch."}
-                </small>
+                {/* One line per access point, so a long list wraps at spaces instead of
+                    squeezing into one comma-joined string (audit P12, H5). */}
+                {aps.length ? (
+                  aps.map((d) => (
+                    <small key={d.device_id}>
+                      {d.device_name}
+                      {d.uplink_port ? " · " + d.uplink_port : ""}
+                    </small>
+                  ))
+                ) : (
+                  <small>No access point declares this switch.</small>
+                )}
               </div>
               <StatusPill tone="info">
                 {aps.length} AP{aps.length === 1 ? "" : "s"}
@@ -515,13 +520,14 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
             <span className="ui-tile ui-tile-violet">
               <Network size={16} />
             </span>
-            <div>
+            <div className="network-switch-text">
               <b>{group.name}</b>
-              <small>
-                {group.devices
-                  .map((d) => d.device_name + (d.uplink_port ? " · " + d.uplink_port : ""))
-                  .join(", ")}
-              </small>
+              {group.devices.map((d) => (
+                <small key={d.device_id}>
+                  {d.device_name}
+                  {d.uplink_port ? " · " + d.uplink_port : ""}
+                </small>
+              ))}
               <small>Set on the access point's Wiring card.</small>
             </div>
             <StatusPill tone="info">
