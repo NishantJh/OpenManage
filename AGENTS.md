@@ -2,6 +2,12 @@
 
 Read [plan.md](plan.md) before planning work and the quality standard below before any change. Any change under `web/` must follow [docs/ui.md](docs/ui.md) (14 principles, development rules, element checklist); list any exception with a reason in the PR body. Every UI PR also attaches side-by-side images (mockup left, build right) at 1440 and 390, light and dark, including the stress demo, lists every "Differs from mockup" item in the PR body, and may auto-merge only when that list is empty and the layout guard is green ([UI v3 audit](docs/reviews/ui-v3-audit-2026-11-17.md) section 3). Topic designs live in `docs/` (map in [README.md](README.md)). This file is the repository guide; where they overlap, this file wins.
 
+## Design skills
+
+- `.claude/skills/frontend-design` and `.claude/skills/ui-ux-pro-max` (project-only, load for UI/UX work only). Our mockups (docs/mockups/ui-v3/) and design rules (docs/ui.md) win over skill style advice. `webapp-testing` (Playwright helper) is for UI checks; repo scripts/ui-*.mjs stay the CI source of truth. Motion skills from emilkowalski/skills (animate, choreograph, review-animations, etc.; MIT, `.claude/skills/emil-LICENSE`) apply to UI motion; respect reduced motion. Never use ui-ux-pro-max `--preview` (loads Google Fonts CDN).
+
+- Doc skills (original, short, no scripts): `prd-spec-writer`, `readme-setup`, `writing-adr-diagrams`, `google-docs-style` (summary of the Google style guide, CC BY 4.0). Load only for docs/spec/README/ADR work. Project doc rules win: docs short, edited in place never appended, README -> plan.md -> docs/<topic>.md, plain words.
+
 ## Workflow
 
 - Never commit to main. Branch from latest main, make a focused change, run checks, open a PR.

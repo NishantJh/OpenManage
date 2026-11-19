@@ -192,14 +192,14 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
         <span key={(x.id || x.mac_hint) + idx}>
           {idx > 0 && ", "}
           {x.id ? (
-            <button
-              type="button"
-              className="usage-link"
+            <Button
+              variant="link"
+              className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
-              title="Show on the map"
+              title={"Show " + (x.name || x.mac_hint) + " on the map"}
             >
               {x.name || x.mac_hint}
-            </button>
+            </Button>
           ) : (
             x.name || x.mac_hint
           )}
@@ -346,9 +346,9 @@ function DeviceUsageCard({
                   ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.`
                   : "Only readable ports are shown."}
               </span>
-              <button type="button" className="usage-link" onClick={onWiring}>
+              <Button variant="link" onClick={onWiring}>
                 Edit wiring
-              </button>
+              </Button>
             </>
           }
         />
@@ -749,14 +749,14 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
               {devRows.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <button
-                      type="button"
-                      className="usage-link"
+                    <Button
+                      variant="link"
+                      className="ui-btn-link-nowrap"
                       onClick={() => openMap(c.id)}
-                      title="Show on the map"
+                      title={"Show " + (c.name || "Unnamed device") + " on the map"}
                     >
                       {c.name || "Unnamed device"}
-                    </button>
+                    </Button>
                   </td>
                   <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                   <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
@@ -808,14 +808,14 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
             {clientRows.map((c) => (
               <tr key={c.id}>
                 <td>
-                  <button
-                    type="button"
-                    className="usage-link"
+                  <Button
+                    variant="link"
+                    className="ui-btn-link-nowrap"
                     onClick={() => openMap(c.id)}
-                    title="Show on the map"
+                    title={"Show " + (c.name || "Unnamed device") + " on the map"}
                   >
                     {c.name || "Unnamed device"}
-                  </button>
+                  </Button>
                 </td>
                 <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                 <td>
