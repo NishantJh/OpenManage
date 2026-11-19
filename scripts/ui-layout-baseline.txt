@@ -1,6 +1,4 @@
 # Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.
-connections expert stress light 390: narrow wrap: small"Living room AP · port #, Bas"
-connections simple stress light 390: narrow wrap: small"Living room AP · port #, Bas"
 devices expert stress dark 390: narrow wrap: b"Basement workshop access poi"
 devices expert stress dark 390: narrow wrap: b"Top floor guest bedroom poin"
 devices expert stress light 390: narrow wrap: b"Basement workshop access poi"
