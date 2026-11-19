@@ -10,9 +10,9 @@ Contents:
 - [Security and risk review, 2026-11-12](#security-and-risk-review-2026-11-12)
 - [Settings editor review (pillar 7), 2026-11-11](#settings-editor-review-pillar-7-2026-11-11)
 - [Settings editor safety fix plan (P1-1, P1-2, P1-3), 2026-11-12](#settings-editor-safety-fix-plan-p1-1-p1-2-p1-3-2026-11-12)
-- [UI review against docs/ui.md (2026-11-13)](#ui-review-against-docsuimd-2026-11-13)
+- [UI review against docs/ui.md (2026-11-13)](#ui-review-against-docsuimd-2026-11-13) (closed: all slices S1-S16a merged)
 - [AX23 live run, 2026-11-10](#ax23-live-run-2026-11-10)
-- [Full code review, 2026-11-15](reviews/code-review-2026-11-15.md) (separate file: fix slices for cleanup work)
+- [Full code review, 2026-11-15](reviews/code-review-2026-11-15.md) (separate file: fix slices for cleanup work; mostly done, status block at its top)
 - [Device-data store review, 2026-11-16](reviews/store-review-2026-11-16.md) (separate file: findings R1-R30 on slices S0-S13, fix order)
 - [Security re-review, 2026-11-16](reviews/security-review-2026-11-16.md) (separate file: earlier fixes checked, new findings N1-N7, design rules P1-P12 for planned work)
 - [Goal review, 2026-11-16](reviews/goal-review-2026-11-16.md) (separate file: gaps against "replace LuCI" and "newbies and experts", one roadmap order, decisions)
@@ -543,6 +543,8 @@ Design overlap, to build once:
 P2 and P3 review items, UI items U1-U8, and any change to the rollback window length (except the DFS option above).
 
 ## UI review against docs/ui.md (2026-11-13)
+
+**Status 2026-11-19: closed. All slices S1-S16a are merged (roadmap 6b). The slice bodies below are kept as the record of what changed. The build standard they pointed to now lives in [docs/ui.md](ui.md#ui-build-standard-was-s0).**
 
 Scope: whole web UI on `main` at 7ee8c6a (after UI v2 U0-U13, #435, #439, #440). Review only; nothing changed.
 
