@@ -112,61 +112,17 @@ Recommended order: G1 → G8 (simple mode) → G2 → G3 → G5 → G6 → G7 �
 
 ### 5. Workstreams
 
-#### G1. Attention feed and Home (P0, S–M)
+#### G1. Attention feed and Home (P0, S–M): built
 
 **Outcome.** One ranked list answers "is anything wrong?" across the fleet, in plain words, with a fix or a link.
 
-**Scope**
+As built (PRs #437, #454, #460; spec removed, the code and [api.md](api.md) are the reference):
 
-- New `attention` package: compute suggestions from stored data only (no live SSH), one item per problem.
-- Home card replaces the current list (Home.tsx builds issues from devices, shows six); the existing items become sources.
-- Dismiss/restore per item, with an expiry (for "note" items only).
-- Best-practice items keep using `best_practice_dismissals` (per device, global; migration 040), so the feed does not hide or un-hide them separately.
-- Filter sources by role: best-practice findings need the config-export role today, so read-only users must not see them.
-- Sources that need opt-in data (monitoring, snapshots, client tracking) show "can't check yet, turn on X" above the list, not "Nothing needs you".
-
-**Sources (each maps to an existing query)**
-
-| Source | Check | Severity |
-|---|---|---|
-| devices | offline / degraded / never reached | warning |
-| drift | `config_drift` (snapshots) | warning |
-| best practice | findings not dismissed | warning/note |
-| firmware | release available vs device firmware | note |
-| IPAM | conflicts, pool exhausted, stale reservations rule paused | warning |
-| advisor | sticky clients, AP overlap, ping-pong | warning/note |
-| backups | no recent backup / stale | warning |
-| trials | trial awaiting decision (G3) | warning |
-| autopilot | paused after a failure (G4) | warning |
-| setup | encryption key missing, no router role, monitoring off | note |
-
-**Data model** (migration `075_attention.sql`; adjust number to the current max)
-
-```sql
-CREATE TABLE IF NOT EXISTS attention_dismissals (
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    item_key TEXT NOT NULL CHECK (char_length(item_key) BETWEEN 1 AND 200),
-    dismissed_until TIMESTAMPTZ NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (user_id, item_key)
-);
-```
-
-**API**
-
-- `GET /api/attention` — admin/operator/read-only; returns items sorted by severity, then age:
-  `{items:[{key,severity,source,title,detail,devices:[{id,name}],evidence:{from,to,figures},action:{kind:"navigate"|"preview",path},dismissible}]}`.
-  Cache in memory for 30 s keyed by nothing (same for all users); dismissed filtering is per user.
-- `POST /api/attention/{key}/dismiss` body `{days:1..30}`; `DELETE` restores. Admin/operator.
-
-**Server files:** `attention.go`, `attention_sources.go`, `attention_test.go`, route lines in `main.go`.
-**UI:** `Home.tsx` uses the endpoint; new `AttentionCard.tsx`; empty state "Nothing needs you right now."
-
-**Safety:** read-only. No secrets in item text; MACs masked; do not include configuration values that redaction would hide.
-
-**Tests:** unit tests for ranking and dismissal expiry; DB test for per-user dismissals; `ui-nav-test.mjs` still passes; Home demo fixture in `web/src/demo.ts`.
-
-**Acceptance:** with a test fleet (one offline, one drifted, one outdated, one IPAM conflict), the feed shows exactly those four, in the order severity then age (so the IPAM conflict and the offline device, both warnings, come before the outdated firmware note), each with a working action; dismissing hides one for that user only.
+- `attention.go` and `attention_sources.go` compute one item per problem from stored data only (no live SSH). Sources: devices, drift, best practice, firmware, IPAM, advisor, backups, setup; the trials and autopilot sources arrive with G3 and G4.
+- `GET /api/attention` (any signed-in role) returns items sorted by severity, then age, cached 30 s. Dismissal is per user in `attention_dismissals` (migration `075_attention.sql`), for note items only, 1-30 days; `POST /api/attention/{key}/dismiss` and a restore. Best-practice items keep using `best_practice_dismissals`.
+- Best-practice items are role filtered; sources that need opt-in data show "can't check yet, turn on X" above the list.
+- Home uses `AttentionCard.tsx`; empty state "Nothing needs you right now." Read-only, no secrets in item text, MACs masked.
+- Tests: ranking and dismissal expiry, DB test for per-user dismissals, Home demo fixture.
 
 ---
 
@@ -472,23 +428,15 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ---
 
-#### G8. Simple mode and outcome wording (P0, S–M)
+#### G8. Simple mode and outcome wording (P0, S–M): partly built
 
 **Outcome.** A new user sees outcomes, not protocol names; an expert can switch to the full UI.
 
-**Scope**
+As built (PRs #464, #466, S8a and S8b): per-user preference `ui_prefs` on `users` (migration `077_user_ui_prefs.sql`), `GET/PUT /api/preferences/ui` with `{simple_mode}` ([api.md](api.md)), nav filtering that moves advanced pages behind "Advanced" in Settings, and the simple-mode toggle. Default is off for existing users.
 
-- Per-user server preference `ui_prefs JSONB NOT NULL DEFAULT '{}'` on `users` (migration `080_user_ui_prefs.sql`), API `GET/PUT /api/preferences/ui` body `{simple_mode:bool}`.
-- Default: **off** for existing users; the first-run/onboarding can turn it on.
-- Nav marks advanced pages (`/network/plan`, `/network/path-test`, `/firmware/software`, `/firmware/packages`, `/firmware/rollouts`) and hides them in simple mode behind "Advanced" in Settings; the device Settings sub-tab "Raw UCI" is hidden but reachable.
-- Outcome wording pass: previews and acknowledgement text lead with what the user will notice ("phones reconnect for about 20 seconds"), with the technical detail one click away. Central helpers, no duplicated strings.
-- A glossary tooltip for terms that remain (VLAN, DHCP, DFS).
+Not built yet: first-run default (S8c, D1: on for new installs), outcome wording helpers (S8d: previews lead with what the user will notice, technical detail one click away, central helpers), a glossary tooltip for VLAN, DHCP and DFS. Not in v1: i18n; keep strings central.
 
-**Not in v1:** i18n (separate, large). Keep strings central so it is feasible later.
-
-**Tests:** API test for the preference; UI test that simple mode hides advanced nav and Advanced restores it; smoke test for the outcome text on the management-address and Wi-Fi previews.
-
-**Acceptance:** enabling simple mode hides the advanced pages but leaves every page reachable via Advanced; no default-path screen shows raw UCI names except inside "Technical details".
+**Acceptance (still open for S8c, S8d):** enabling simple mode hides the advanced pages but leaves every page reachable via Advanced; no default-path screen shows raw UCI names except inside "Technical details".
 
 ---
 
@@ -580,9 +528,7 @@ Rules for every PR: build real UI (no dead buttons), add demo data, update `docs
 Answered 2026-11-13 (D1-D7 in [the build guide](#pillar-11-build-guide-step-by-step-for-any-coding-model) Section 1): 2 no power autopilot in v1; 3 VLAN-only wizard plus a separate share-QR flow; 4 on for new installs, existing users can switch it on. 1 waits for a week of home-score data.
 
 1. Trial length and thresholds (24 h+, same clock hours on earlier days, about 50 client-hours) — confirm after one week of the read-only home score (build guide S3a).
-2. Should power autopilot be allowed at all, or only trial-and-keep? (Recommend trial only in v1, autopilot later.)
-3. Guest wizard: create a guest **VLAN** only, or also support an existing guest zone without VLANs? (Recommend VLAN-only, refuse otherwise.)
-4. Simple mode default for brand-new installs (recommend on) vs existing users (recommend off).
+2-4. Answered 2026-11-13 (see the line above). Kept as numbers so references stay valid.
 5. Does the weekly digest need email, or are ntfy/Gotify enough? (No extra service without a requirement.)
 6. i18n timing: after this pillar or in parallel? (Recommend after, with string centralization now.)
 
@@ -593,7 +539,7 @@ without its tests and, for device writes, real-device or lab evidence.
 
 | Workstream | Status | PRs | Evidence / notes |
 |---|---|---|---|
-| G1 attention feed | Backend + Home card + advisor built | #437, #454, #460 | `GET /api/attention` + per-user dismissals + Home `AttentionCard` + Wi-Fi advisor source; advisor items link to the Wi-Fi page |
+| G1 attention feed | Built (backend, Home card, advisor source) | #437, #454, #460 | `GET /api/attention` + per-user dismissals + Home `AttentionCard` + Wi-Fi advisor source; advisor items link to the Wi-Fi page |
 | G2 combined optimize | Not started | | |
 | G3 trial-and-keep | Not started | | |
 | G4 autopilot + digest | Not started | | Blocked by G3 |
@@ -660,7 +606,7 @@ for build steps; the design section wins for product intent. If a step is unclea
    an empty `cmd/openmanage/web/dist/index.html`. DB tests use `newWifiTestApp(t)` like
    `attention_db_test.go:16`.
 6. Frontend checks: `cd web && npm ci && npx tsc -b && npm run build`; `scripts/ui-control-gate.sh`
-   (once PR #443 is merged; it must print only `ok`).
+   (it runs in PR validation and must print only `ok`).
 7. UI slice: also do Section 0.3.
 8. API change: add the endpoint to `docs/api.md` (method, path, roles, body, errors).
 9. Update the status table in this file (Section 10) and the pillar 11 line in `plan.md`.
