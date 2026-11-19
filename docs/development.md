@@ -42,15 +42,15 @@ The Go app serves the React/TypeScript build and JSON API. PostgreSQL stores dev
 
 ### Device-operation model
 
-The system should use one reusable operation engine for read-only checks and future controlled writes. The engine is an execution and policy boundary, not a general-purpose shell proxy.
+The system must use one reusable operation engine for read-only checks and future controlled writes. The engine is an execution and policy boundary, not a general-purpose shell proxy.
 
-Each operation should be a server-defined type with a stable name, read/write classification, validated parameters, target compatibility checks, privilege requirements, timeout/output limits, cancellation behavior, and audit policy. The browser may request a named operation and provide schema-validated parameters; it must never supply an arbitrary shell command or script. Build commands from validated operation definitions on the server.
+Each operation must be a server-defined type with a stable name, read/write classification, validated parameters, target compatibility checks, privilege requirements, timeout/output limits, cancellation behavior, and audit policy. The browser may request a named operation and provide schema-validated parameters; it must never supply an arbitrary shell command or script. Build commands from validated operation definitions on the server.
 
-Start with read-only health and diagnostics. This first implementation should establish pinned-host-key verification, credential retrieval/decryption, bounded SSH sessions, concurrency control, cancellation, output sanitization, and audit lifecycle. Future operation types can reuse these safeguards while adding stricter preflight and confirmation requirements for writes.
+Start with read-only health and diagnostics. This first implementation must establish pinned-host-key verification, credential retrieval/decryption, bounded SSH sessions, concurrency control, cancellation, output sanitization, and audit lifecycle. Future operation types can reuse these safeguards while adding stricter preflight and confirmation requirements for writes.
 
 #### Configuration operations
 
-Configuration changes should use structured, validated inputs and UCI-aware operations where practical. The workflow should expose a preview/diff, validate compatibility, require deliberate operator confirmation, apply in a bounded session, verify both connectivity and intended state, and record the outcome. For changes that can break access, establish a timed rollback before applying and test it on supported device classes. A rollback mechanism must not be described as guaranteed unless it has been verified for that operation and device.
+Configuration changes must use structured, validated inputs and UCI-aware operations where practical. The workflow must expose a preview/diff, validate compatibility, require deliberate operator confirmation, apply in a bounded session, verify both connectivity and intended state, and record the outcome. For changes that can break access, establish a timed rollback before applying and test it on supported device classes. A rollback mechanism must not be described as guaranteed unless it has been verified for that operation and device.
 
 #### Firmware operations
 
@@ -71,7 +71,7 @@ Audit security-sensitive operations with initiator, device, operation type, life
 - The enrollment endpoint does not install or rotate device-side authorized keys and does not run arbitrary commands. The Add device wizard (`/api/device-bootstrap`) is the exception: it installs one generated key, using the root password once, and never stores that password.
 - The RADIUS listener is off unless configured. It accepts requests only from the inventory address of an enrolled AP that carries a valid Message-Authenticator, and it never logs passwords or secrets.
 - The operation engine must revalidate device targets and credentials, enforce host-key pinning and resource bounds, and authorize every operation server-side. A successful SSH connection alone does not authorize a requested action.
-- Audit events should be durable for security-sensitive state changes. Keep the state mutation and audit write in one transaction whenever feasible.
+- Audit events must be durable for security-sensitive state changes. Keep the state mutation and audit write in one transaction whenever feasible.
 - Do not expose the app to untrusted networks without HTTPS, access controls, and an explicit deployment review.
 
 ### Operational cautions
