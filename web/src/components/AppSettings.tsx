@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Plug, SlidersHorizontal, TriangleAlert, Users } from "lucide-react";
+import { Bell, Clock, Plug, SlidersHorizontal, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { advancedPages, navigate, pages, pathOf } from "../nav";
-import { Callout, Disclosure, Tabs, Toggle } from "./ui";
+import { Disclosure, Tabs } from "./ui";
 import FleetSettings from "./FleetSettings";
 import SharedWifiSettings from "./SharedWifiSettings";
 import MonitoringScheduleCard from "./MonitoringScheduleCard";
@@ -29,45 +29,13 @@ function tabFromURL(): SettingsTab {
 }
 
 // One home for app-wide settings (F1): fleet time/NTP, schedules, notifications and
-// integrations. Simple mode is the one preference every role may change; the rest stays
-// administrator-only.
-function PreferencesSection({
-  simple,
-  onSimpleChange,
-  busy,
-  error,
-}: {
-  simple: boolean;
-  onSimpleChange: (next: boolean) => void;
-  busy: boolean;
-  error: string;
-}) {
+// integrations. Simple/Expert depth is set from the top bar (ModeSwitch); this page only
+// lists the pages that stay Expert-only.
+function AdvancedPages() {
   return (
     <section className="audit-section">
-      <div className="section-head">
-        <div className="settings-lead">
-          <span className="ui-tile ui-tile-gray">
-            <SlidersHorizontal size={16} />
-          </span>
-          <div>
-            <h2>Simple mode</h2>
-            <p>Show the everyday pages and hide the expert ones.</p>
-          </div>
-        </div>
-      </div>
-      <Toggle
-        label="Simple mode"
-        checked={simple}
-        disabled={busy}
-        onChange={(next) => onSimpleChange(next)}
-        stateText="Hides advanced pages. You can still open them from here."
-      />
-      {error && (
-        <Callout tone="warn" icon={<TriangleAlert size={15} />}>
-          {error}
-        </Callout>
-      )}
       <Disclosure title="Advanced pages" count={advancedPages.length}>
+        <p className="muted">Pages shown in Expert mode.</p>
         <ul className="ui-stack">
           {advancedPages.map((key) => {
             const page = pages.find((p) => p.key === key)!;
@@ -99,20 +67,12 @@ export default function AppSettings({
   settings,
   onSaved,
   onChanged,
-  simple,
-  onSimpleChange,
-  simpleBusy,
-  simpleError,
 }: {
   role: Role;
   devices: Device[];
   settings: MonitoringSettings | null;
   onSaved: (s: MonitoringSettings) => void;
   onChanged: () => void;
-  simple: boolean;
-  onSimpleChange: (next: boolean) => void;
-  simpleBusy: boolean;
-  simpleError: string;
 }) {
   const [tab, setTab] = useState<SettingsTab>(tabFromURL);
   useEffect(() => {
@@ -123,12 +83,7 @@ export default function AppSettings({
   if (role !== "admin")
     return (
       <div className="settings-page">
-        <PreferencesSection
-          simple={simple}
-          onSimpleChange={onSimpleChange}
-          busy={simpleBusy}
-          error={simpleError}
-        />
+        <AdvancedPages />
         <div className="notice">Only administrators can change the other app settings.</div>
       </div>
     );
@@ -147,12 +102,7 @@ export default function AppSettings({
       </div>
       {tab === "general" && (
         <>
-          <PreferencesSection
-            simple={simple}
-            onSimpleChange={onSimpleChange}
-            busy={simpleBusy}
-            error={simpleError}
-          />
+          <AdvancedPages />
           <section className="audit-section">
             <div className="section-head">
               <div className="settings-lead">

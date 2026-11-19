@@ -591,7 +591,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             options={presets.map((p) => ({ value: p.key, label: p.label }))}
           />
           <p className="muted">{presets.find((p) => p.key === preset)?.description}</p>
-          <div className="network-plan-fields">
+          <div className="ui-controls-row">
             <Field label="Name (optional)" help="Up to 12 characters.">
               <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
             </Field>
@@ -612,7 +612,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             </Field>
           </div>
           {(preset === "iot" || preset === "custom") && (
-            <div className="network-plan-fields">
+            <div className="ui-controls-row">
               <Field label="Home Assistant address (optional)" help="Pinhole target.">
                 <TextInput
                   value={homeAssistantIP}
@@ -623,7 +623,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             </div>
           )}
           {(preset === "cameras" || preset === "custom") && (
-            <div className="network-plan-fields">
+            <div className="ui-controls-row">
               <Field label="NVR address (optional)" help="Pinhole target.">
                 <TextInput
                   value={nvrIP}
@@ -637,7 +637,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             </div>
           )}
           <Disclosure title="Advanced: servers for this VLAN">
-            <div className="network-plan-fields">
+            <div className="ui-controls-row">
               <Field label="DNS servers (optional)" help="The router is the default.">
                 <TextInput
                   value={dnsServers}
@@ -942,7 +942,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
               )}
               {!apApply && appliedRouterRuns.length > 0 && (
                 <>
-                  <div className="network-plan-fields">
+                  <div className="ui-controls-row">
                     <Select
                       label="Applied router run"
                       value={routerRunID}
@@ -1114,7 +1114,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
               {ssidNotice && <div className="notice">{ssidNotice}</div>}
               {!ssidApply && (
                 <>
-                  <div className="network-plan-fields">
+                  <div className="ui-controls-row">
                     <Select
                       label="Applied AP run"
                       value={ssidSource}

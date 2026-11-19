@@ -381,10 +381,20 @@
   border-top: 1px solid var(--line);
 }
 @media (max-width: 760px) {
+  /* 44 px touch targets on phones (ui.md checklist item 7, guard rule "small target"). */
   .ui-input,
   .ui-select,
   .ui-segment button,
-  .ui-btn-sm {
+  .ui-btn-sm,
+  .ui-btn {
+    min-height: 44px;
+  }
+  .ui-card-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .ui-disclosure summary {
     min-height: 44px;
   }
 }

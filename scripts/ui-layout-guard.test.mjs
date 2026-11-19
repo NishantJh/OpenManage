@@ -1,0 +1,176 @@
+// Layout rules self-test (run by CI inside the "UI layout guard" step):
+//   NODE_PATH=<dir with playwright> node --test scripts/ui-layout-guard.test.mjs
+// Every rule (g)-(n) gets a broken fixture that must fire and a clean fixture that must stay
+// quiet; the existing layout rules (a)-(f) must also stay quiet on the clean fixtures. The
+// mockup-map coverage check is covered with fixture maps.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { inspect, mapProblems } from "./ui-layout-rules.mjs";
+
+const { chromium } = createRequire(process.cwd() + "/")("playwright");
+const head =
+  '<!doctype html><html><head><style>body{font:14px system-ui;margin:0;background:#fff}</style></head>';
+
+async function findingsOf(browser, html, { width = 1440, title = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await ctx.newPage();
+  await page.setContent(head + "<body>" + html + "</body>");
+  await page.waitForTimeout(120);
+  const out = await page.evaluate(inspect, title);
+  await ctx.close();
+  return out;
+}
+
+// A clean page: one card, one primary, kit controls, a sentence that appears once.
+const CLEAN = `
+  <div class="ui-card" style="border:1px solid #ccc;padding:20px;width:520px">
+    <h1>Fixture card</h1>
+    <p>One short sentence about nothing in particular here.</p>
+    <button class="ui-btn ui-btn-primary">Save the thing</button>
+  </div>`;
+
+let browser;
+test.before(async () => {
+  browser = await chromium.launch();
+});
+test.after(async () => {
+  await browser.close();
+});
+
+test("clean fixture: no findings at all", async () => {
+  const found = await findingsOf(browser, CLEAN);
+  assert.deepEqual(found, []);
+});
+
+test("(g) one primary per card fires on a second primary", async () => {
+  const bad = await findingsOf(
+    browser,
+    `<div class="ui-card" style="border:1px solid #ccc;padding:20px;width:520px">
+      <button class="ui-btn ui-btn-primary">First action</button>
+      <button class="ui-btn ui-btn-primary">Second action</button>
+    </div>`,
+  );
+  assert.ok(bad.some((f) => f.startsWith("two primaries")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<div class="ui-card" style="border:1px solid #ccc;padding:20px;width:520px">
+      <button class="ui-btn ui-btn-primary">First action</button>
+      <button class="ui-btn">Second action</button>
+    </div>`,
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(h) raw controls outside the kit fire; kit controls stay quiet", async () => {
+  const bad = await findingsOf(
+    browser,
+    `<button class="th-sort">Sort names now</button>
+     <select class="raw"><option>a</option></select>
+     <textarea class="raw"></textarea>
+     <input type="file" />`,
+  );
+  assert.ok(bad.filter((f) => f.startsWith("raw control")).length >= 4, bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<span class="ui-select-wrap"><select class="ui-select"><option>a</option></select></span>
+     <textarea class="ui-textarea"></textarea>
+     <button class="ui-btn">OK</button>`,
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(i) a card three levels deep fires; two levels stay quiet", async () => {
+  const card = (inner, w) =>
+    `<div class="ui-card" style="border:1px solid #ccc;padding:20px;width:${w}">${inner}</div>`;
+  const bad = await findingsOf(
+    browser,
+    card(card(card("<p>Deep content that is quite long enough</p>", 440), 520), 640),
+  );
+  assert.ok(bad.some((f) => f.startsWith("card nested 3 deep")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    card(card("<p>Second level content that is long enough</p>", 480), 640),
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(j) an h2 directly on the page root fires; inside a wrapper it stays quiet", async () => {
+  const bad = await findingsOf(
+    browser,
+    `<section id="main-content"><h2>Loose heading outside any card</h2></section>`,
+  );
+  assert.ok(bad.some((f) => f.startsWith("h2 outside a card")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<section id="main-content"><div><h2>Heading inside a wrapper</h2></div></section>`,
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(k) the same long sentence twice fires; different sentences stay quiet", async () => {
+  const sentence = "This exact sentence is repeated on purpose for the guard test.";
+  const bad = await findingsOf(browser, `<p>${sentence}</p><p>${sentence}</p>`);
+  assert.ok(bad.some((f) => f.startsWith("sentence twice")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<p>This exact sentence is repeated on purpose for the guard test.</p>
+     <p>A different sentence entirely, also long enough to be counted.</p>`,
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(l) two tab rows on one page fire; one tab row stays quiet", async () => {
+  const bad = await findingsOf(
+    browser,
+    `<div role="tablist"><button role="tab">First row</button></div>
+     <div role="tablist"><button role="tab">Second row</button></div>`,
+  );
+  assert.ok(bad.some((f) => f.startsWith("two tab rows")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<div class="ui-tabs" role="tablist"><button role="tab">Only row</button></div>`,
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(m) an interactive target under 44 px fires at 390; a 48 px one stays quiet", async () => {
+  const bad = await findingsOf(
+    browser,
+    `<button class="ui-btn" style="width:30px;height:30px">Go</button>`,
+    { width: 390 },
+  );
+  assert.ok(bad.some((f) => f.startsWith("small target")), bad.join("; "));
+  const clean = await findingsOf(
+    browser,
+    `<button class="ui-btn" style="width:48px;height:48px">Go</button>`,
+    { width: 390 },
+  );
+  assert.deepEqual(clean, []);
+});
+
+test("(n) the page h1 must name the sidebar item", async () => {
+  const bad = await findingsOf(browser, `<h1>Something else entirely</h1>`, {
+    title: "Fixture page",
+  });
+  assert.ok(bad.some((f) => f.startsWith("page title is not the sidebar name")), bad.join("; "));
+  const missing = await findingsOf(browser, `<p>No heading at all in this fixture page.</p>`, {
+    title: "Fixture page",
+  });
+  assert.ok(missing.some((f) => f.startsWith("no page title")), missing.join("; "));
+  const clean = await findingsOf(browser, `<h1>Fixture page</h1>`, { title: "Fixture page" });
+  assert.deepEqual(clean, []);
+});
+
+test("mockup map coverage: a missing or incomplete entry is a problem", () => {
+  const routes = ["/", "/usage"];
+  const bad = mapProblems(routes, { routes: { "/": { name: "Home", mockup: null } } });
+  assert.equal(bad.length, 2, bad.join("; ")); // /usage missing + / missing the reason
+  const good = mapProblems(routes, {
+    routes: {
+      "/": { name: "Home", mockup: "docs/mockups/ui-v3/home-light-1440.png" },
+      "/usage": { name: "Usage", mockup: null, reason: "no mockup" },
+    },
+  });
+  assert.deepEqual(good, []);
+});

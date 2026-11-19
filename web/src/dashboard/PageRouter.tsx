@@ -85,9 +85,6 @@ export default function PageRouter({
   username,
   role,
   simple,
-  onSimpleChange,
-  simpleBusy,
-  simpleError,
   devices,
   filtered,
   loading,
@@ -121,9 +118,6 @@ export default function PageRouter({
   username: string;
   role: Role;
   simple: boolean;
-  onSimpleChange: (next: boolean) => void;
-  simpleBusy: boolean;
-  simpleError: string;
   devices: Device[];
   filtered: Device[];
   loading: boolean;
@@ -266,10 +260,6 @@ export default function PageRouter({
           settings={savedSettings}
           onSaved={onSettingsSaved}
           onChanged={onChanged}
-          simple={simple}
-          onSimpleChange={onSimpleChange}
-          simpleBusy={simpleBusy}
-          simpleError={simpleError}
         />
       )}
       {page === "people" &&
