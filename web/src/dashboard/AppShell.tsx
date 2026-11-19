@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Search, LogOut, KeyRound, Moon, Sun, Bell, ChevronDown, Menu } from "lucide-react";
-import type { Device } from "../types";
+import type { Device, Role } from "../types";
 import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
 import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
@@ -26,7 +26,7 @@ export default function AppShell({
   overlays,
 }: {
   username: string;
-  role: string;
+  role: Role;
   devices: Device[];
   needsYou: number;
   simple: boolean;
