@@ -4,6 +4,8 @@ Part of the [plan](../../plan.md) · source: [code review 2026-11-15](../reviews
 
 Written 2026-11-15 against `main` at `15ae382`. Every task is small, mechanical and bounded. Tasks T1-T5 only ADD test files. T6 and T7 are tiny source edits. Do ONE task per PR, in any order. Do not combine.
 
+**Status 2026-11-19: T1-T7 all merged (#563 #567 #572 #574 #575 #578 #579). Nothing left to do; file kept as the record.**
+
 ## Global rules (break one = stop and report, do not guess)
 
 1. **One task, one branch, one PR.** Branch name: prefix `ext/` then the function, e.g. `ext/test-guest-bot-helpers`, `ext/nrsyncd-unused-cache`. NEVER put "claude", "deepseek", "ai" or "agent" in a branch name.
@@ -41,7 +43,7 @@ For each `[ext]` PR, check against this file before it leaves draft:
 5. All CI checks green on the final head; check output tails in the PR body are real.
 6. Mark ready and merge only if all of the above pass and no conflicts; otherwise comment what to fix.
 
-## T1. Tests: guest bot timing helpers
+## T1. Tests: guest bot timing helpers (DONE 2026-11-19, #563)
 
 - Goal: cover two pure functions with 0% coverage.
 - Read: `cmd/openmanage/guest_bot.go:233` (`nextGuestBotBackoff`), `:474` (`formatGuestLifetime`), and the constant `guestBotRetryMax`.
@@ -50,7 +52,7 @@ For each `[ext]` PR, check against this file before it leaves draft:
 - Do NOT touch: `guest_bot.go`.
 - Done when: new test passes; `go test ./cmd/openmanage -run 'GuestBot|GuestLifetime'` green; coverage of both functions 100% (`go test ./cmd/openmanage -coverprofile=/tmp/c.out && go tool cover -func=/tmp/c.out | grep -E 'nextGuestBotBackoff|formatGuestLifetime'`).
 
-## T2. Tests: settings grant list and template section check
+## T2. Tests: settings grant list and template section check (DONE 2026-11-19, #567)
 
 - Read: `cmd/openmanage/config_change_batch.go:818` (`batchGrantObjects`), `cmd/openmanage/device_template.go:889` (`templateSectionExists`), and the types `settingField` and `uciConfig`.
 - Create: `cmd/openmanage/settings_helpers_test.go`.
@@ -58,7 +60,7 @@ For each `[ext]` PR, check against this file before it leaves draft:
 - Do NOT touch: `config_change_batch.go`, `device_template.go`.
 - Done when: both functions 100% covered, suite green.
 
-## T3. Tests: device error to HTTP status mapping
+## T3. Tests: device error to HTTP status mapping (DONE 2026-11-19, #572)
 
 - Read: `cmd/openmanage/config_snapshots.go:77` (`targetError`) and `cmd/openmanage/config_change_batch.go:438` (`settingsReadError`).
 - Create: `cmd/openmanage/target_error_test.go`.
@@ -66,14 +68,14 @@ For each `[ext]` PR, check against this file before it leaves draft:
 - Do NOT touch: either source file. Assert the messages exactly as they are; do not "improve" wording.
 - Done when: both functions fully covered, suite green.
 
-## T4. Tests: small pure helpers
+## T4. Tests: small pure helpers (DONE 2026-11-19, #574)
 
 - Read and cover, one `t.Run` group each: `qualificationIDs` (`firmware_rollout_controller.go:250`, returns IDs sorted ascending, empty input gives empty non-nil slice), `d0name` (`auto_channel_run.go:403`, empty list gives "An access point", else first decision's `Radio.DeviceName`), `floorImage.geometry` (`floor_plan_image.go:72`, keeps X, Y, WidthM, Crop and drops every other field), `digestServerTime` (`digest.go:53`, fixed `time.Date(2026, 11, 2, 9, 5, 0, 0, time.UTC)` gives `Mon 2 Nov 09:05 UTC`).
 - Create: `cmd/openmanage/small_helpers_test.go`.
 - Do NOT touch: the four source files. This file is read-only context for firmware code; you only call the function.
 - Done when: all four 100% covered, suite green.
 
-## T5. Tests: client diagnosis roam filter
+## T5. Tests: client diagnosis roam filter (DONE 2026-11-19, #575)
 
 - Read: `cmd/openmanage/client_diagnosis.go:303-345` (`diagEvent`, `diagRoams`).
 - Create: `cmd/openmanage/client_diagnosis_roams_test.go`.
@@ -81,7 +83,7 @@ For each `[ext]` PR, check against this file before it leaves draft:
 - Do NOT touch: `client_diagnosis.go`.
 - Done when: `diagRoams` coverage is 100% or the uncovered branch is named in the PR body with a reason.
 
-## T6. Remove the unused nrsyncd neighbour cache (review item A2b, first bullet)
+## T6. Remove the unused nrsyncd neighbour cache (review item A2b, first bullet) (DONE 2026-11-19, #579)
 
 - Background: after the install routes were removed, `nrsyncdNeighbors` is filled on every client poll (one extra SSH read per access point per poll) but nothing reads it.
 - Steps (only these):
@@ -92,7 +94,7 @@ For each `[ext]` PR, check against this file before it leaves draft:
 - Done when: `grep -rn nrsyncdNeighbors cmd/` shows only `nrsyncdNeighborsOperation`; build, vet, staticcheck, `deadcode`, and the full test suite pass; the client poll still calls `session.run(wifiClientsOperation)` then `session.Close()` (unchanged order).
 - plan.md: add `A2b (unused nrsyncd cache removed)` to the Done list of the Code cleanup bullet. One line.
 
-## T7. Addresses page subtitle says "Read-only" but the page writes (review item W7, first part)
+## T7. Addresses page subtitle says "Read-only" but the page writes (review item W7, first part) (DONE 2026-11-19, #578)
 
 - **Web task: rule 2 applies. Stop if any open PR touches `web/`.**
 - File: `web/src/components/Dashboard.tsx` line `ipam:["Addresses", "...Read-only."]` (about `:54`, in the `headings` object).
