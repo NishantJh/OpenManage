@@ -4,7 +4,7 @@ Read [plan.md](plan.md) before planning work and the quality standard below befo
 
 ## Design skills
 
-- `.claude/skills/frontend-design` and `.claude/skills/ui-ux-pro-max` (project-only, load for UI/UX work only). Our mockups (docs/mockups/ui-v3/) and design rules (docs/ui.md) win over skill style advice. Motion skills from emilkowalski/skills (animate, choreograph, review-animations, etc.; MIT, `.claude/skills/emil-LICENSE`) apply to UI motion; respect reduced motion. Never use ui-ux-pro-max `--preview` (loads Google Fonts CDN).
+- `.claude/skills/frontend-design` and `.claude/skills/ui-ux-pro-max` (project-only, load for UI/UX work only). Our mockups (docs/mockups/ui-v3/) and design rules (docs/ui.md) win over skill style advice. `webapp-testing` (Playwright helper) is for UI checks; repo scripts/ui-*.mjs stay the CI source of truth. Motion skills from emilkowalski/skills (animate, choreograph, review-animations, etc.; MIT, `.claude/skills/emil-LICENSE`) apply to UI motion; respect reduced motion. Never use ui-ux-pro-max `--preview` (loads Google Fonts CDN).
 
 ## Workflow
 
