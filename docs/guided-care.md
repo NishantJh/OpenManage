@@ -674,14 +674,14 @@ for build steps; updateplan.md wins for product intent. If a step is unclear, ST
 #### 0.3 UI rules (every UI slice)
 
 Follow [docs/ui.md](ui.md#development-rules-for-large-complex-ui) and the UI build standard (the
-"ui-build-standard" rules; summary in `docs/reviews.md` S0 and S0-HOWTO,
+"ui-build-standard" rules; in [docs/ui.md](ui.md#ui-build-standard-was-s0) and its how-to,
 PR #442). Short form:
 
 - Use kit components from `web/src/components/ui/` only. Today the kit (`kit.tsx`) has
   `Button`, `Card`, `PageHeader`, `KpiTile`, `StatusPill`, `Toggle`, `Tabs`, `Chips`, `ListRow`,
   `Disclosure`, `Callout`, `EmptyState`, `Modal`, `DataTable`, `DevicePicker`, `RefreshButton`.
   Needed but missing: `Skeleton`, `Checkbox`, `ConfirmDialog`, `WidgetBoundary`, `Select`, `Segmented`. Add one only with
-  the signature in ui-review S0-HOWTO, in its own small commit. If a UI-review slice PR adding it
+  the signature in the [UI how-to](ui.md#ui-change-how-to-was-s0-howto), in its own small commit. If a UI-review slice PR adding it
   is open, wait for it or STOP.
 - No raw `<button>`, `<select>`, `<table>`, `type="checkbox"`, `style={{`, `window.confirm`,
   hex colours, px font sizes, z-index numbers. Tokens from `theme.css` only.

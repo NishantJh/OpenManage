@@ -78,7 +78,7 @@ The 14 UI design principles. Each is a rule for every `web/` change.
 
 ### Development rules for large, complex UI
 
-Engineering rules that apply to every UI change. Full how-to and per-slice checks: [docs/reviews.md](reviews.md#ui-review-against-docsuimd-2026-11-13) (section S0).
+Engineering rules that apply to every UI change. Build standard and how-to: [Working on the UI](#ui-build-standard-was-s0).
 
 0. **Same job, same component.** One job has one kit component and one look on every page: dropdown `Select`, text `TextInput`, search `SearchInput`, on/off setting `Toggle`, list/ack tick `Checkbox`, 2-5 options `Segmented`, filters with counts `Chips`, row actions `Menu`, status `StatusPill`, buttons `Button`, lists `DataTable`, messages `Callout`, confirms `ConfirmDialog`. No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If the kit lacks the control, add it to `components/ui` first. Pages never restyle kit controls. Inventory and migration: S15 in the review file.
 0a. **Field vs FieldRow.** `Field` (class `ui-field`, `ui.css`) is a label over one control with help under it, used inside `.ui-controls-row` (fields wrap, min 200 px, never squeeze). `FieldRow` (class `ui-fieldrow`, `parts.css`) is a settings-editor row, label and help left, control right. The class names must stay different: they once clashed and squeezed every form row (audit P1). A grid or flex parent that holds a form must use `minmax(0, 1fr)` columns so a long select cannot widen the page (audit P2).
@@ -411,6 +411,132 @@ Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their ow
 2. The running demo (`VITE_DEMO=1 npm run dev`) and the screenshots in project files `designs/ui-v2/*.png` (2x).
 3. Repo rules: AGENTS.md and plan.md.
 
+
+### UI build standard (was S0)
+
+Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-11-13). Every UI change must meet these in the files it touches. Slice ids (S1, S5.4 and so on) name items in the [UI review](reviews.md#ui-review-against-docsuimd-2026-11-13). Do not add new third-party UI or icon packages without his approval.
+
+**Design system (rule 1)**
+- No new hex colours, px font sizes or z-index numbers in touched code. Use tokens from `theme.css` (for example `styles.css` has literals today: `grep -nE "#[0-9a-f]{6}" web/src/styles.css` lists them for a later token slice, S12.4).
+- Reuse `components/ui` (kit `Button`, `Callout`, `DataTable`, `Field`, `ConfirmDialog`) before writing new markup.
+- Use the 8 pt spacing scale. No negative margins, no fixed heights on text, no `position:absolute` outside overlays, badges and tooltips.
+- Mobile first with `rem`, `%`, `dvh`. Reusable widgets (KPI tiles, cards, tables) use container queries, not only the viewport (feeds S1).
+
+**Component size and structure (rule 2)**
+- Keep each component under 150-200 lines. Many files here pack several statements per line, so also treat a file over ~12 KB as over the limit (`wc -c`). Files over that today and to split when touched: `NetworkPlan.tsx` 526, `FloorPlan.tsx` 374, `Usage.tsx` 266, `DeviceSettings.tsx` 244, `FirmwareRollouts.tsx` 246, `NetworkTopologyGraph.tsx` 254, `NetworkTopology.tsx` 274, `Ipam.tsx` 181 (near limit), `DevicePage.tsx` 150 (ok).
+- Split presentational views from containers and hooks (API calls live in hooks such as `useDeviceRoute` pattern).
+- Co-locate by feature only for new code. Do not move existing files in a UI slice.
+- Props typed explicitly. No `any`. No spreading unvalidated `...rest` onto DOM nodes (check `kit.tsx` `Button` and `Field`).
+
+**State (rule 3)**
+- Replace overlapping booleans with a discriminated union in touched flows. Examples: `ActivityWindow` (`open`, `failed`, `running`), `DeviceSettings` apply/confirm flow, `WifiPassphraseCard`, `IpamPoolSuggest` (`busy`, `needsAck`, `record`). Use `IDLE | LOADING | SUCCESS | ERROR`.
+- Server data stays in components or hooks, not a global store. (The app has no global store today; keep it that way.)
+- Shareable UI state goes in the URL. Already done for Addresses (`?tab=`) and Settings (`?tab=`). Add to Wi-Fi (S5.4), device tabs (already in path), Usage range (`?range=24h`), Activity filter (`?kind=`), Checks range, Map room focus.
+
+**Four UI states on every data view (rule 4)**
+- Loading: layout-matched skeleton, not a spinner. Add `Skeleton` to `ui/kit.tsx` (new file-level primitive, no dependency) and use it on Home KPIs, device table, Wi-Fi roaming check, Usage chart.
+- Empty: message plus one primary CTA. Covered by S8.3, S11.2, S7.4; check every `DataTable` `empty` prop.
+- Error: human message plus a Retry button, inside an error boundary per widget. New `WidgetBoundary` (class component with `componentDidCatch`) in `components/ui/`; wrap each card in `Home`, `DevicePage` sections, `WifiPage` sections, `Usage`, `FloorPlan`. Today one thrown error blanks the whole page. Check: `grep -rn ErrorBoundary web/src` returns nothing.
+- Populated: `line-clamp`/ellipsis on long names (device names, SSIDs, client names), avatar fallback when there is no initial, paginate or virtualise lists over 100 rows (Activity, Addresses, Clients, Checks history).
+- Optimistic feedback on every mutation: disable and show `busy` on the button (kit `Button` already has `busy`; the raw buttons in S12.1 do not).
+- Destructive actions: in-app confirm only (S3).
+
+**Accessibility (rule 5)**
+- No `onClick` on `div`/`span`. Known: `kit.tsx:144` (`tr` with `role="link"`, keyboard handled, acceptable for now; prefer a real link in the first cell), `Ipam.tsx:128` and `:133` (fix in S2.4). Run `grep -rn "<div[^>]*onClick\|<span[^>]*onClick" web/src` before each PR.
+- Contrast: 4.5:1 text, 3:1 large text and interactive borders. Borders on inputs and chips must pass 3:1 (check `--line` against `--surface` in `theme.css`; add to S2).
+- `:focus-visible` on every interactive element. Check `theme.css` for `:focus-visible` coverage on `.ui-chip`, `.ui-tabs button`, `.ui-table-wrap tr`.
+- Modals and drawers trap focus and restore it (`ui/dialog.ts` does this; use it for `ConfirmDialog`, `GlobalSearch` and the mobile "More" sheet, S1.2).
+- `aria-label` on every icon-only button. Check `grep -rn "<button[^>]*>\s*<[A-Z][a-zA-Z]* size" web/src` for icon-only buttons without `aria-label`; fix in the slice that touches the file.
+
+**Workflow (rule 6)**
+- Spec before code for any new view or multi-component feature: write a short component tree, state union and edge-case list in the PR body. S5.1 (Networks tab), S6.2 (header), S11.5 (Activity) need this.
+- No new dependencies. Use lucide-react and existing utilities only.
+- Before each PR: `cd web && npx tsc -b` (type check), `npm run build`, lint if configured (none today: say so in the PR), no unused imports, no `console.log`, no `TODO` left in touched lines. Use `grep -rn "console.log\|TODO" web/src` to confirm.
+- Component tests: the web app has no test runner today. Add one only with Nishant's approval (it is a new dependency). Until then the PR states that the check is manual, with before/after screenshots.
+
+**Done when (whole standard)**
+- Each touched file meets rules 1-6 above, or the PR lists the exception with a reason.
+- The grep checks in this section return nothing new.
+
+### UI change how-to (was S0-HOWTO)
+
+Use this for every UI change. Do the steps in order. If a step says STOP, stop and report.
+
+#### Per-PR checklist (copy into the PR body)
+1. `git fetch origin && git checkout -b <branch> origin/main`. Branch name is the function, no "claude" (for example `fix/ui-contrast-keyboard`).
+2. Open only the files named in the slice. Do not refactor other files.
+3. Make the change in the smallest form that meets done-when.
+4. Run: `cd web && npm ci && npx tsc -b && npm run build`. STOP if either fails and fix it first.
+5. Run the grep checks listed in the slice and in the build standard above. Each must return what the slice says.
+6. Run `VITE_DEMO=1 npm run dev` in `web/`. Take before and after screenshots at 1440x900 and 390x844 (deviceScaleFactor 2). Attach them to the PR.
+7. Update the plan.md 6b line for this slice (add `✓ S<n>` text).
+8. PR body: summary, slice id, done-when result, screenshots, "no new dependencies", "manual check: keyboard and screen reader on touched controls".
+9. Open a draft PR, then mark it ready (CI and review start on ready). Wait until every run on the final head commit is green. Merge only by the AGENTS.md rule (no conflicts, all checks green on the final head, clean self-review); otherwise ask Nishant.
+
+#### Primitive signatures (add these to `web/src/components/ui/` only if a slice needs them)
+
+`Skeleton` (file `ui/kit.tsx`, export):
+```tsx
+export function Skeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
+  return <div className="ui-skeleton" role="status" aria-label={label}>
+    {Array.from({ length: rows }, (_, i) => <span key={i} className="ui-skeleton-bar" />)}
+  </div>;
+}
+```
+CSS (add to `ui/ui.css`): `.ui-skeleton{display:grid;gap:8px}` and `.ui-skeleton-bar{display:block;height:1rem;border-radius:8px;background:var(--surface-2);animation:ui-pulse 1.2s ease-in-out infinite}`; `@keyframes ui-pulse{50%{opacity:.5}}`; wrap in `@media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}`. No new tokens; `--surface-2` already exists.
+
+`Field` (file `ui/kit.tsx`, export):
+```tsx
+export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: ReactNode }) {
+  return <label className="ui-field">
+    <span className="ui-field-label">{label}</span>
+    {children}
+    {help && <span className="ui-field-help">{help}</span>}
+  </label>;
+}
+```
+Use it in S10.1. Placeholders become examples only. Do not put `aria-label` on a control that already has a visible `Field` label.
+
+`WidgetBoundary` (new file `ui/WidgetBoundary.tsx`):
+```tsx
+import { Component } from "react";
+import type { ReactNode } from "react";
+
+export class WidgetBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) { console.error(this.props.name, error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <div className="ui-card-body" role="alert">
+      <p>{this.props.name} could not load.</p>
+      <button type="button" className="ui-btn ui-btn-secondary" onClick={() => this.setState({ failed: false })}>Retry</button>
+    </div>;
+  }
+}
+```
+`console.error` in `componentDidCatch` is the one allowed console call (rule 6 bans `console.log`, not error reporting from a boundary). Each boundary resets on Retry; if the child throws again it shows the error again. Wrap each card body in S0 rule 4 (Home, WifiPage sections, Usage, FloorPlan, DevicePage sections).
+
+`ConfirmDialog` (S3.1): use `Modal` and `useDialog` from `ui/kit.tsx` and `ui/dialog.ts`. Props: `{ title: string; body: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }`. Cancel button is the first focusable element. Confirm button text is the action name.
+
+#### Worked example: S2.1 (avatar contrast)
+Problem: `.ui-avatar` text `--pink` (#ee46bc) on `--pink-soft` (#fdeaf7) = 2.93:1.
+
+1. Open `web/src/theme.css`. In the light block (`:root`, near line 83) add `--pink-ink: #a3157a;` on the line after `--pink:`. In the dark block (`[data-theme="dark"]`, near line 472) add `--pink-ink: #f9a8d4;`.
+2. Make the same change for `--violet-ink: #5b3fd9;` (light, after `--violet:` near line 77) and `--violet-ink: #c4b5fd;` (dark). Use `--indigo-ink: #4338ca;` / `#a5b4fc` for `--indigo` the same way.
+3. Open `web/src/components/ui/ui.css` line 252. Change `.ui-avatar` `color:var(--pink)` to `color:var(--pink-ink)`. Keep `background:var(--pink-soft)`.
+4. Add `--primary-text: #2f4be0;` (light, after `--primary-soft:` near line 71) and `--primary-text: #8fb0ff;` (dark). Do not reuse `--primary-ink`: it is white button text. Open `web/src/styles.css` lines 577-579 and `web/src/components/ui/ui.css:103` (`.ui-feed-avatar`). Change `color:var(--primary)` to `var(--primary-text)`, `var(--indigo)` to `var(--indigo-ink)`, `var(--violet)` to `var(--violet-ink)`. Lines 580-581 (teal, warn) pass today; leave them. The rgba backgrounds stay (they are existing literals; S12.4 tokenizes them later).
+5. Open `web/src/theme.css` line 1521 (`.account-btn .avatar`) and set its `color` to `var(--primary-text)`.
+6. Light values above were checked against their soft backgrounds: pink-ink 6.2:1, violet-ink 5.8:1, indigo-ink 6.9:1, primary-text 5.8:1. Check: `cd web && npm run build`. Then run axe in the browser on `/`, `/people`, `/activity` in light and dark (Playwright + axe-core). Expected: no `color-contrast` violations on `.avatar`, `.ui-avatar`, `.ui-feed-avatar`.
+7. Done when the axe check above is clean and the screenshots show no visual change except slightly darker initials.
+
+If a value above fails the 4.5:1 check on its soft background, use a darker value and re-run axe. Do not change backgrounds to pass.
+
+#### Rules for weaker models
+- Do not invent tokens. Only add a token when a slice names it, and add it to both light and dark blocks.
+- Do not change behaviour in a styling slice. If a slice needs a behaviour change, STOP and report.
+- Do not add a dependency. If one seems needed, STOP and report.
+- One slice per PR. Do not fix other things you notice; list them in the PR body under "Noticed, not changed".
 
 ### One slice = one thread = one PR
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
