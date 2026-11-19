@@ -1042,13 +1042,16 @@
 
 .ui-device-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
 }
 .ui-device-card {
   display: grid;
-  gap: 6px;
-  padding: 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -1060,16 +1063,31 @@
   border-color: var(--primary);
   background: var(--surface-2);
 }
+.ui-device-card.is-offline .ui-device-art {
+  opacity: 0.55;
+}
+.ui-device-art {
+  display: grid;
+  place-items: center;
+}
+.ui-device-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
 .ui-device-name {
   font-weight: 600;
   font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ui-device-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.ui-device-model {
   color: var(--muted);
   font-size: var(--fs-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ui-modal-overlay {
