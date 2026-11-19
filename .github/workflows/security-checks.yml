@@ -18,8 +18,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    # GitHub-hosted on purpose: this takes seconds, so docs-only PRs finish without queueing
+    # for the persistent runners. Only the heavy jobs below use CI_RUNNER.
+    name: security-scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+      web: ${{ steps.scope.outputs.web }}
+      go: ${{ steps.scope.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: scope
+        uses: ./.github/actions/change-scope
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+
   go-vulnerability-scan:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -42,7 +62,8 @@ jobs:
         uses: ./.github/actions/cancel-siblings
 
   frontend-dependency-audit:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -82,7 +103,8 @@ jobs:
   static-analysis:
     # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
     # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
