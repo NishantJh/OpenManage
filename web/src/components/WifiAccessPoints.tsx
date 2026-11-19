@@ -69,9 +69,10 @@ export default function WifiAccessPoints({
                       {sub}
                     </small>
                   </span>
-                  <span className="wifi-ap-bar" aria-hidden="true">
-                    <i style={{ width: (count / max) * 100 + "%" }} />
-                  </span>
+                  <span
+                    className={`wifi-ap-bar wifi-ap-bar-${Math.round((count / max) * 10)}`}
+                    aria-hidden="true"
+                  />
                   <b className="wifi-ap-count">{count}</b>
                 </li>
               );
