@@ -16,7 +16,7 @@ Read [plan.md](plan.md) before planning work and the quality standard below befo
 - NEVER merge a PR until every check on its final head SHA is finished and green: validate, static-analysis, go-vulnerability-scan, frontend-dependency-audit (ignore only CodeQL "not enabled"). Pending, queued, cancelled or red = not ready. GitHub cannot enforce this (private free-plan repo has no branch protection), so the agent must verify with the check-runs of the exact head SHA, then merge. A red check after a push means fix, not merge.
 - After a merge, verify the merge commit and its own CI run, then audit major changes. Never claim a check passed unless its run for that commit passed. Check the run for the exact PR head before calling a PR ready.
 - Keep user-facing updates minimal: report only when the owner must decide or act. No status chatter or echoing of CI/review notifications.
-- Batch small related PRs (docs, infra, tiny fixes) into one PR: every PR costs a full CI run.
+- One PR per area (e.g. all audit fixes of one page group, or one feature), with one commit per task: every PR costs a full CI run and plan.md edits clash. Small docs/infra/tiny fixes batch into one PR too. External-agent handoffs follow this rule.
 - Do not merge unrelated work. PR descriptions: summary, rationale, security considerations, test results, operational impact, rollback/data-loss notes.
 
 ## Project constraints
