@@ -2155,3 +2155,70 @@ details.table-card > .ui-table-wrap {
     flex: none;
   }
 }
+
+/* UX7: Wi-Fi network cards, access points column. */
+.wifi-nets {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.wifi-nets-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wifi-net-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wifi-pass-bare {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.wifi-aps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wifi-aps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(40px, 90px) 24px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wifi-aps li:last-child {
+  border-bottom: 0;
+}
+.wifi-ap-name {
+  display: grid;
+  min-width: 0;
+}
+.wifi-ap-name b,
+.wifi-ap-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wifi-ap-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.wifi-ap-bar i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.wifi-ap-count {
+  text-align: right;
+}
