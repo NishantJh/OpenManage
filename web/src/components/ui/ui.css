@@ -2077,3 +2077,57 @@ details.table-card > .ui-table-wrap {
 .global-search:focus-within .search-hint {
   display: none;
 }
+
+/* UX6: device header with art and a facts row; wiring edit inside the Ports card. */
+.ui-device-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ui-device-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+}
+.ui-device-facts > div {
+  min-width: 0;
+}
+.ui-device-facts dt {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.ui-device-facts dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ports-wiring {
+  margin: 0 0 16px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ports-wiring h3 {
+  margin: 0;
+  font-size: var(--fs-body, 15px);
+}
+@media (max-width: 640px) {
+  .ui-device-art {
+    width: 64px;
+    height: 64px;
+  }
+  .ui-device-art .ui-art {
+    width: 48px;
+    height: 48px;
+  }
+  .ui-device-facts {
+    gap: 6px 18px;
+  }
+}

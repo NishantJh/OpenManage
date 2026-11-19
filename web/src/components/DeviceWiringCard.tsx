@@ -18,9 +18,12 @@ type Wiring = {
 export default function DeviceWiringCard({
   device,
   onSaved,
+  bare = false,
 }: {
   device: Device;
   onSaved?: () => void;
+  // bare: no card around it, for use inside the Ports card (UX6).
+  bare?: boolean;
 }) {
   const [wiring, setWiring] = useState<Wiring>({
     port_count: 0,
@@ -137,13 +140,8 @@ export default function DeviceWiringCard({
       setBusy(false);
     }
   }
-  return (
-    <Card
-      icon={<Cable size={16} />}
-      tone="cyan"
-      title="Wiring"
-      subtitle="Optional: the physical port count and where this device's uplink goes."
-    >
+  const content = (
+    <>
       {error && <Callout tone="error">{error}</Callout>}
       {message && (
         <Callout tone="ok" icon={<Check size={16} />}>
@@ -234,6 +232,18 @@ export default function DeviceWiringCard({
           </div>
         </>
       )}
+    </>
+  );
+  return bare ? (
+    <div className="wiring-bare">{content}</div>
+  ) : (
+    <Card
+      icon={<Cable size={16} />}
+      tone="cyan"
+      title="Wiring"
+      subtitle="Optional: the physical port count and where this device's uplink goes."
+    >
+      {content}
     </Card>
   );
 }

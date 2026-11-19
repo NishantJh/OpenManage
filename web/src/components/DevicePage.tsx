@@ -2,7 +2,6 @@ import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import { useEffect, useState } from "react";
 import {
-  Antenna,
   ArrowLeft,
   ChevronDown,
   CircleCheck,
@@ -13,11 +12,9 @@ import {
   KeyRound,
   LayoutDashboard,
   Package,
-  Router,
   SlidersHorizontal,
   MoreHorizontal,
   Stethoscope,
-  Terminal,
   Trash2,
   Users,
   Wifi,
@@ -28,6 +25,7 @@ import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
 import type {
   BackupResult,
+  DeviceBackup,
   Device,
   MonitoringCheck,
   MonitoringSettings,
@@ -41,9 +39,10 @@ import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
 import DeviceSettings from "./DeviceSettings";
 import MaintenanceCard from "./MaintenanceCard";
-import DeviceWiringCard from "./DeviceWiringCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
+import { DeviceArt, artKind } from "./ui/DeviceArt";
+import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
   BarStrip,
   Button,
@@ -121,7 +120,8 @@ export default function DevicePage({
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [usage, setUsage] = useState<UsageInterface[]>([]);
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
-  const [portsRefresh, setPortsRefresh] = useState(0);
+  const [lastBackup, setLastBackup] = useState<string | null>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false),
     [backupMsg, setBackupMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -131,6 +131,7 @@ export default function DevicePage({
     setActivityOpen(false);
     setActivityRunning(false);
     setBackupMsg(null);
+    setLastBackup(null);
   }, [device?.id]);
   useEffect(() => {
     if (!device) return;
@@ -158,6 +159,19 @@ export default function DevicePage({
           if (live) setUsage(u.interfaces.filter((i) => i.device_id === device.id));
         } catch {
           /* wired clients need usage tracking */
+        }
+      }
+      if (role === "admin") {
+        try {
+          const list = await apiJSON<DeviceBackup[]>(
+            "/api/devices/" + encodeURIComponent(device.id) + "/backups",
+            "GET",
+            undefined,
+            "Could not load backups",
+          );
+          if (live) setLastBackup(list[0]?.captured_at ?? null);
+        } catch {
+          /* the header shows a dash without it */
         }
       }
       try {
@@ -210,6 +224,7 @@ export default function DevicePage({
           ? "The device has not changed since its newest backup, so no new copy was stored."
           : "Backup stored.",
       });
+      setLastBackup(r.backup.captured_at);
       onChanged();
     } catch (e) {
       setBackupMsg({ tone: "error", text: e instanceof Error ? e.message : "Backup failed" });
@@ -263,12 +278,21 @@ export default function DevicePage({
     <div className="device-page">
       {back}
       <div className="ui-device-header">
-        <span
-          className={
-            "ui-tile ui-tile-lg " + (device.role === "router" ? "ui-tile-blue" : "ui-tile-violet")
-          }
-        >
-          {device.role === "router" ? <Router size={26} /> : <Antenna size={26} />}
+        <span className="ui-device-art">
+          <DeviceArt
+            kind={artKind(device.role, device.model)}
+            state={
+              device.status === "online"
+                ? device.config_drift
+                  ? "attention"
+                  : "online"
+                : device.status === "offline"
+                  ? "offline"
+                  : "attention"
+            }
+            size={88}
+            label={device.name}
+          />
         </span>
         <div className="ui-device-title">
           <div className="ui-device-name">
@@ -279,20 +303,55 @@ export default function DevicePage({
               {device.role === "router" ? "Main router" : "Access point"}
             </StatusPill>
           </div>
-          <p>
-            {[device.model, device.address, device.firmware].filter(Boolean).join(" · ")} · Last
-            seen {device.has_key ? timeAgo(device.last_seen_at) : "never"}
-          </p>
+          {device.model && <p>{device.model}</p>}
+          <dl className="ui-device-facts">
+            <div>
+              <dt>Address</dt>
+              <dd className="mono">{device.address}</dd>
+            </div>
+            <div>
+              <dt>Firmware</dt>
+              <dd>{device.firmware || "Not set"}</dd>
+            </div>
+            <div>
+              <dt>Connected</dt>
+              <dd>
+                {connectedRows.length} client{connectedRows.length === 1 ? "" : "s"}
+              </dd>
+            </div>
+            <div>
+              <dt>Last seen</dt>
+              <dd>{device.has_key ? timeAgo(device.last_seen_at) : "Never"}</dd>
+            </div>
+            {role === "admin" && device.has_key && (
+              <div>
+                <dt>Last backup</dt>
+                <dd>{lastBackup ? timeAgo(lastBackup) : "None yet"}</dd>
+              </div>
+            )}
+          </dl>
         </div>
         <div className="ui-page-actions">
           {device.has_key ? (
-            <Button
-              icon={<Stethoscope size={16} />}
-              disabled={healthBusy}
-              onClick={() => onHealthCheck(device)}
-            >
-              Run check
-            </Button>
+            <>
+              {!phone && (
+                <Button
+                  icon={<DatabaseBackup size={16} />}
+                  disabled={backupBusy || !canWrite}
+                  onClick={() => void backUpNow(device)}
+                >
+                  {backupBusy ? "Backing up…" : "Back up now"}
+                </Button>
+              )}
+              <Button
+                variant={phone ? "primary" : undefined}
+                icon={<Stethoscope size={16} />}
+                disabled={healthBusy}
+                onClick={() => onHealthCheck(device)}
+              >
+                Run check
+              </Button>
+            </>
           ) : (
             <Button
               variant="primary"
@@ -303,38 +362,38 @@ export default function DevicePage({
               Connect device
             </Button>
           )}
-          {device.has_key && (
-            <Button
-              variant="ghost"
-              ariaExpanded={activityOpen}
-              icon={<Terminal size={16} />}
-              onClick={() => setActivityOpen(true)}
-            >
-              Activity
-              {activityRunning && (
-                <>
-                  <span className="sr-only"> — a command is running</span>
-                  <i className="activity-dot" aria-hidden="true" />
-                </>
-              )}
-            </Button>
-          )}
-          {device.has_key && (
-            <Button
-              icon={<DatabaseBackup size={16} />}
-              disabled={backupBusy || !canWrite}
-              onClick={() => void backUpNow(device)}
-            >
-              {backupBusy ? "Backing up…" : "Back up now"}
-            </Button>
-          )}
-          {role === "admin" && (
+          {(device.has_key || role === "admin") && (
             <Menu
               label=""
               icon={<MoreHorizontal size={16} />}
               ariaLabel="More actions"
               items={[
-                { label: "Remove device", danger: true, onSelect: () => setConfirmRemove(true) },
+                ...(device.has_key && phone
+                  ? [
+                      {
+                        label: backupBusy ? "Backing up…" : "Back up now",
+                        disabled: backupBusy || !canWrite,
+                        onSelect: () => void backUpNow(device),
+                      },
+                    ]
+                  : []),
+                ...(device.has_key
+                  ? [
+                      {
+                        label: activityRunning ? "Activity (a command is running)" : "Activity",
+                        onSelect: () => setActivityOpen(true),
+                      },
+                    ]
+                  : []),
+                ...(role === "admin"
+                  ? [
+                      {
+                        label: "Remove device",
+                        danger: true,
+                        onSelect: () => setConfirmRemove(true),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}
@@ -437,28 +496,6 @@ export default function DevicePage({
             />
             <KpiTile
               compact
-              label="Status"
-              value={statusText[device.status]}
-              icon={<CircleCheck size={16} />}
-              tone={
-                statusTone[device.status] === "ok"
-                  ? "green"
-                  : statusTone[device.status] === "bad"
-                    ? "red"
-                    : "amber"
-              }
-              footer={<span>{device.has_key ? "SSH key installed" : "Not connected yet"}</span>}
-            />
-            <KpiTile
-              compact
-              label="Role"
-              value={device.role === "router" ? "Main router" : "Access point"}
-              icon={device.role === "router" ? <Router size={16} /> : <Wifi size={16} />}
-              tone={device.role === "router" ? "blue" : "violet"}
-              footer={<span>{device.dhcp_host ? "DHCP host" : "Not the DHCP host"}</span>}
-            />
-            <KpiTile
-              compact
               label="Last check"
               value={checks[0] ? timeAgo(checks[0].finished_at) : "Never"}
               icon={<Stethoscope size={16} />}
@@ -553,30 +590,6 @@ export default function DevicePage({
                 ]}
               />
             </Card>
-            <Card icon={<Router size={16} />} tone="indigo" title="Details">
-              <dl className="ui-dl">
-                <div>
-                  <dt>Address</dt>
-                  <dd className="mono">{device.address}</dd>
-                </div>
-                <div>
-                  <dt>Model</dt>
-                  <dd>{device.model || "Not set"}</dd>
-                </div>
-                <div>
-                  <dt>Software</dt>
-                  <dd>{device.firmware || "Not set"}</dd>
-                </div>
-                <div>
-                  <dt>Last seen</dt>
-                  <dd>{device.has_key ? timeAgo(device.last_seen_at) : "Never"}</dd>
-                </div>
-                <div>
-                  <dt>Connection</dt>
-                  <dd>{device.has_key ? "SSH key" : "Not connected"}</dd>
-                </div>
-              </dl>
-            </Card>
           </div>
 
           <div className="ui-home-split">
@@ -641,10 +654,7 @@ export default function DevicePage({
 
           {canWrite && <MaintenanceCard device={device} />}
           {(role === "admin" || role === "operator") && (
-            <DevicePortsCard device={device} role={role} refreshKey={portsRefresh} />
-          )}
-          {role === "admin" && (
-            <DeviceWiringCard device={device} onSaved={() => setPortsRefresh((n) => n + 1)} />
+            <DevicePortsCard device={device} role={role} />
           )}
           {!device.has_key && (
             <Card
