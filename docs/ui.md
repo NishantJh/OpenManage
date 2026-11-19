@@ -4,7 +4,7 @@ Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
 Everything for building and reviewing the interface: the design principles every `web/` change must follow, the v2 design system (tokens, components, page plan), and the working process. The v2 HTML mocks were removed once the design was built; the running app (`VITE_DEMO=1 npm run dev` in `web/`) is the reference, and the mock files stay in git history (before the docs cleanup).
 
-Next version: the v3 review and build plan is in [ui-redesign.md](ui-redesign.md) (not built).
+Next version: the v3 review and build plan is in [ui-redesign.md](ui-redesign.md) (partly built: UX0-UX3 per plan.md).
 
 Contents:
 
@@ -15,117 +15,64 @@ Contents:
 
 ## Design principles
 
-The 14 UI Design Principles
-Principle #1: Clarity
-The interface should communicate clearly. Every element — label, icon, button, heading — should tell the user what it is and what it does without ambiguity.
+The 14 UI design principles. Each is a rule for every `web/` change.
 
-Clarity means:
-
-Button labels describe their action (“Save draft” not “Submit”)
-Icons are universally recognized or paired with text labels
-Form fields have visible labels (not just placeholder text that disappears)
-Error messages explain what went wrong and how to fix it
-If a user has to guess what something does, clarity has failed. When in doubt, use plain language and test with real users.
-
-Principle #2: Consistency
-Consistent interfaces are predictable interfaces. When buttons, colors, typography, spacing, and interactions follow the same patterns throughout a product, users build mental models that let them navigate without thinking.
-
-Consistency operates on three levels:
-
-Internal consistency — elements behave the same way within your product
-External consistency — your product follows conventions users know from other apps
-Design system consistency — a shared component library ensures every team member uses the same building blocks
-This is where design systems and component libraries become essential. When every designer and developer works from the same source of truth, consistency is built into the process — not layered on afterward.
-
-Principle #3: Visual Hierarchy
-Visual hierarchy controls what users see first, second, and third. It uses size, color, contrast, spacing, and position to establish the relative importance of elements on a page.
-
-A strong hierarchy means users can scan a page and immediately understand its structure — the primary action stands out, supporting content is accessible but not distracting, and the eye flows naturally through the layout.
-
-Key techniques: make primary CTAs larger and more colorful, use consistent heading sizes (H1 > H2 > H3), and give the most important content the most visual weight.
-
-Principle #4: Feedback
-Every user action should produce a visible response. Feedback confirms that the system received the user’s input and communicates the outcome.
-
-Button clicks → visual state change (pressed, loading, complete)
-Form submission → success message or error details
-Drag and drop → visual indicators showing valid drop zones
-System processing → progress indicators or skeleton screens
-Without feedback, users are left wondering “Did that work?” — leading to repeated clicks, frustration, and errors. Even small feedback (a button color change, a subtle animation) makes a significant difference.
-
-Principle #5: Accessibility
-An accessible interface works for everyone — including users with visual, motor, auditory, or cognitive disabilities. Accessibility isn’t an afterthought; it’s a fundamental design requirement.
-
-Essential accessibility practices:
-
-Meet WCAG color contrast ratios (4.5:1 for normal text, 3:1 for large text)
-Ensure all interactive elements are keyboard-navigable
-Provide alt text for images and ARIA labels for custom components
-Don’t rely on color alone to convey information
-Support screen readers with semantic HTML structure
-Designing with real UI components — as opposed to static mockups — makes accessibility easier to validate early. When your prototype uses the same HTML and ARIA attributes as the production code, accessibility issues surface during design rather than after launch.
-
-Principle #6: Simplicity
-Simplicity means removing everything that doesn’t serve the user’s goal. Every extra element, option, or decoration adds cognitive load. The best interfaces feel effortless because they’ve been ruthlessly edited.
-
-Simplicity doesn’t mean minimalism for its own sake. A complex dashboard with 50 data points can still feel simple if the information is well-organized and the user can find what they need quickly. The measure of simplicity is task completion — can the user accomplish their goal without confusion or unnecessary steps?
-
-Principle #7: Flexibility
-A flexible interface accommodates users with different skill levels, preferences, and contexts. It provides multiple paths to the same outcome.
-
-Examples of flexibility:
-
-Keyboard shortcuts for power users alongside point-and-click for beginners
-Search and browse navigation for content discovery
-Customizable dashboards that let users prioritize what matters to them
-Responsive layouts that adapt to screen sizes and input methods
-Principle #8: Error Prevention
-The best error handling is preventing errors in the first place. Design interfaces that make it difficult for users to make mistakes.
-
-Use inline validation to catch form errors before submission
-Disable buttons when required fields are empty
-Show confirmation dialogs for destructive actions (“Delete this item?”)
-Use sensible defaults so users start from a reasonable state
-Constrain inputs — date pickers instead of free text, dropdowns instead of open fields
-When errors do occur, messages should be specific, human-readable, and actionable: “Email address must include an @ symbol” is far better than “Invalid input.”
-
-Principle #9: Affordance
-Affordance means an element’s appearance suggests how to interact with it. Buttons should look clickable. Links should look different from regular text. Drag handles should look grabbable.
-
-Good affordance reduces the need for instructions. Users should be able to look at a component and understand what it does. When affordances are ambiguous (Is that a button or a label? Is that text editable?), users hesitate — and hesitation means friction.
-
-Principle #10: User Control
-Users should feel in control of the interface, not controlled by it. This means:
-
-Providing undo/redo for significant actions
-Letting users cancel operations in progress
-Avoiding unexpected changes to the page (no auto-redirects, no surprise modals)
-Giving users control over notification frequency and preferences
-An interface that forces users down a single path — or makes irreversible changes without warning — creates anxiety. Control creates confidence.
-
-Principle #11: Efficiency
-Efficient interfaces minimize the steps, clicks, and cognitive effort required to complete a task. This is especially important for frequently used features and high-volume workflows.
-
-Efficiency techniques:
-
-Remember user preferences and recent selections
-Provide keyboard shortcuts for common actions
-Use progressive disclosure to show advanced options only when needed
-Reduce form fields to the absolute minimum required
-Principle #12: Familiarity
-Leverage conventions users already know. A shopping cart icon, a hamburger menu, a magnifying glass for search — these patterns are deeply ingrained. Using established conventions means users spend zero cognitive effort learning your navigation.
-
-Familiarity extends to layout patterns too. Users expect primary navigation at the top or left, content in the center, and actions at logical endpoints. Novelty is welcome in branding and visual design; in navigation and interaction patterns, predictability wins.
-
-Principle #13: Closure — Sequences Should Have Clear Endpoints
-Every user journey should have a clear beginning, middle, and end. When a user completes a task (submitting a form, making a purchase, finishing onboarding), the interface should confirm completion and suggest the next step.
-
-Without closure, users feel uncertain: “Did my order go through?” “Is my account set up?” Success states, confirmation screens, and completion summaries provide the psychological closure users need to move forward confidently.
-
-Principle #14: Progressive Disclosure
-Show users only what they need at each step. Advanced options, detailed settings, and edge-case features can be hidden behind expandable sections, “Advanced” links, or secondary screens.
-
-Progressive disclosure keeps the interface simple for most users while still providing power and flexibility for those who need it. It’s a practical application of the simplicity principle — you’re not removing features, you’re organizing them by frequency of use.
+1. **Clarity.** Every label, icon, button and heading says what it is and does.
+   - Name buttons by action: "Save draft", not "Submit".
+   - Pair icons with text unless the icon is universal.
+   - Give every field a visible label. A placeholder is not a label.
+   - Errors say what went wrong and how to fix it.
+   - Use plain language. If a user has to guess, fix the wording.
+2. **Consistency.** The same job looks and behaves the same everywhere: buttons, colors, type, spacing, interactions. Three levels:
+   - Internal: elements behave the same within the product.
+   - External: follow conventions users know from other apps.
+   - Design system: one shared component kit, so nobody builds a second version of a part.
+3. **Visual hierarchy.** Size, color, contrast, spacing and position show what matters first.
+   - One primary action per view, larger and more colored than the rest.
+   - Consistent heading sizes (H1 > H2 > H3).
+   - The most important content gets the most weight; supporting content stays reachable but quiet.
+4. **Feedback.** Every action shows a visible result.
+   - Click: pressed, loading, done.
+   - Form submit: success message or error details.
+   - Drag: show valid drop zones.
+   - Processing: progress indicator or skeleton.
+   - Even a small change (color, brief animation) beats silence, which causes repeated clicks.
+5. **Accessibility.** The interface works with visual, motor, auditory and cognitive limits.
+   - Contrast 4.5:1 for normal text, 3:1 for large text.
+   - Everything interactive works by keyboard.
+   - Alt text for images, ARIA labels for custom parts, semantic HTML for screen readers.
+   - Never use color alone to carry meaning.
+   - Build with real components, so accessibility problems show up during design.
+6. **Simplicity.** Remove what does not serve the user's goal. Every extra element, option or decoration adds load.
+   - Simple is not minimal: a dense dashboard is simple if it is well organized.
+   - The test is task completion without confusion or extra steps.
+7. **Flexibility.** Support different skill levels, preferences and contexts, with more than one path to the same result.
+   - Keyboard shortcuts next to point and click.
+   - Search and browse.
+   - Customizable dashboards.
+   - Layouts that adapt to screen size and input.
+8. **Error prevention.** Make mistakes hard.
+   - Inline validation before submit.
+   - Disable buttons while required fields are empty.
+   - Confirm destructive actions ("Delete this item?").
+   - Sensible defaults.
+   - Constrain inputs: date pickers, dropdowns.
+   - When an error happens, be specific and actionable: "Email address must include an @ symbol", not "Invalid input".
+9. **Affordance.** Looks say how to use it: buttons look clickable, links differ from text, drag handles look grabbable. If a user cannot tell a button from a label, or whether text is editable, fix the look.
+10. **User control.** The user drives the interface.
+    - Undo and redo for significant actions.
+    - Cancel for operations in progress.
+    - No surprise redirects or modals.
+    - User control over notification frequency.
+    - Irreversible changes get a warning first.
+11. **Efficiency.** Fewer steps, clicks and thought, especially in frequent workflows.
+    - Remember preferences and recent choices.
+    - Keyboard shortcuts for common actions.
+    - Progressive disclosure for advanced options.
+    - The minimum number of form fields.
+12. **Familiarity.** Use conventions users already know (cart icon, hamburger menu, magnifier for search). Keep primary navigation at the top or left, content in the center, actions at logical endpoints. Be novel in branding and visual style, not in navigation or interaction.
+13. **Closure.** Every journey has a clear end. When a task completes (form, purchase, onboarding), confirm it and suggest the next step. Use success states, confirmation screens and completion summaries so users never wonder whether it went through.
+14. **Progressive disclosure.** Show only what the current step needs. Put advanced options, detailed settings and edge cases behind expandable sections, "Advanced" links or secondary screens. This applies simplicity (principle 6): features are organized by frequency of use, not removed.
 
 ---
 
