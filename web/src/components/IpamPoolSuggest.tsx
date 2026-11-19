@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { apiFetch, apiJSON } from "../api";
-import type { DhcpReservationRecord, PoolSuggestion } from "../types";
+import { apiJSON } from "../api";
+import type { PoolSuggestion } from "../types";
 import { Button, Callout, Checkbox } from "./ui";
+import { useReservationChange } from "../useReservationChange";
 
 const last = (ip: string) => ip.split(".").pop() ?? ip;
 
@@ -9,58 +10,21 @@ const last = (ip: string) => ip.split(".").pop() ?? ip;
 // Yes only previews; the person still presses Apply (60 second rollback on the router).
 function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onDone: () => void }) {
   const [why, setWhy] = useState(false),
-    [hidden, setHidden] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [impact, setImpact] = useState<string[]>([]),
-    [ack, setAck] = useState(false),
-    [record, setRecord] = useState<DhcpReservationRecord | null>(null),
-    [result, setResult] = useState<DhcpReservationRecord | null>(null);
+    [hidden, setHidden] = useState(false);
+  const rc = useReservationChange({
+    previewFallback: "Could not check the change",
+    onApplied: onDone,
+  });
   const sg = s.suggested;
   async function preview(acknowledge: boolean) {
     if (!sg) return;
-    setBusy(true);
-    setError("");
-    setRecord(null);
-    try {
-      const r = await apiFetch(`/api/devices/${s.device_id}/dhcp-reservations/preview`, "POST", {
-        op: "pool",
-        interface: s.interface,
-        pool_start: s.start_offset,
-        pool_limit: s.limit,
-        acknowledge_client_impact: acknowledge,
-      });
-      const data = await r.json();
-      if (r.status === 409 && data.code === "client_impact_ack_required") {
-        setImpact(data.client_impact ?? []);
-        setAck(false);
-        return;
-      }
-      if (!r.ok) throw Error(data.error || "Could not check the change");
-      setRecord(data as DhcpReservationRecord);
-      setImpact((data as DhcpReservationRecord).client_impact);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not check the change");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function apply() {
-    if (!record) return;
-    setBusy(true);
-    setError("");
-    try {
-      const r = await apiFetch(`/api/dhcp-reservation-changes/${record.id}/apply`, "POST", {});
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || "Could not apply the change");
-      setResult(data as DhcpReservationRecord);
-      setRecord(null);
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not apply the change");
-    } finally {
-      setBusy(false);
-    }
+    await rc.preview(`/api/devices/${s.device_id}/dhcp-reservations/preview`, {
+      op: "pool",
+      interface: s.interface,
+      pool_start: s.start_offset,
+      pool_limit: s.limit,
+      acknowledge_client_impact: acknowledge,
+    });
   }
   if (hidden) return null;
   const where = (
@@ -77,7 +41,7 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
         DHCP pool{where}: {s.reason || "no suggestion."}
       </Callout>
     );
-  const needsAck = impact.length > 0;
+  const needsAck = rc.impact.length > 0;
   return (
     <Callout tone="info" className="ipam-pool-card">
       <div>
@@ -112,28 +76,28 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
           </div>
         </div>
       )}
-      {error && <Callout tone="error">{error}</Callout>}
+      {rc.error && <Callout tone="error">{rc.error}</Callout>}
       {needsAck && (
         <Callout tone="warn" className="ipam-gap-2" title="This can move a connected device">
           <ul>
-            {impact.map((r) => (
+            {rc.impact.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           <Checkbox
-            checked={ack || (record?.client_impact_acknowledged ?? false)}
+            checked={rc.ack || (rc.record?.client_impact_acknowledged ?? false)}
             onChange={(v) => {
-              setAck(v);
+              rc.set({ ack: v });
               if (v) void preview(true);
             }}
-            disabled={busy || record !== null}
+            disabled={rc.busy || rc.record !== null}
             label="I understand a connected device may get a new address when it renews."
           />
         </Callout>
       )}
-      {record && (
+      {rc.record && (
         <div className="ipam-gap-2">
-          {record.warnings.map((w) => (
+          {rc.record.warnings.map((w) => (
             <Callout tone="warn" key={w}>
               {w}
             </Callout>
@@ -143,36 +107,36 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
           </div>
         </div>
       )}
-      {result && (
-        <Callout tone={result.status === "applied" ? "ok" : "error"}>
+      {rc.result && (
+        <Callout tone={rc.result.status === "applied" ? "ok" : "error"}>
           <b>
-            {result.status === "applied"
+            {rc.result.status === "applied"
               ? "Done"
-              : result.status === "rolled_back"
+              : rc.result.status === "rolled_back"
                 ? "Rolled back"
                 : "Failed"}
             .
           </b>{" "}
-          {result.detail}
+          {rc.result.detail}
         </Callout>
       )}
-      {!result && (
+      {!rc.result && (
         <div className="tools">
-          {isAdmin && !record && !needsAck && (
-            <Button variant="primary" onClick={() => void preview(false)} disabled={busy}>
-              {busy ? "Checking…" : "Yes, use it"}
+          {isAdmin && !rc.record && !needsAck && (
+            <Button variant="primary" onClick={() => void preview(false)} disabled={rc.busy}>
+              {rc.busy ? "Checking…" : "Yes, use it"}
             </Button>
           )}
-          {isAdmin && record && (
+          {isAdmin && rc.record && (
             <Button
               variant="primary"
-              onClick={() => void apply()}
-              disabled={busy || (needsAck && !record.client_impact_acknowledged)}
+              onClick={() => void rc.apply()}
+              disabled={rc.busy || (needsAck && !rc.record.client_impact_acknowledged)}
             >
-              {busy ? "Applying…" : "Apply"}
+              {rc.busy ? "Applying…" : "Apply"}
             </Button>
           )}
-          <Button variant="ghost" onClick={() => setHidden(true)} disabled={busy}>
+          <Button variant="ghost" onClick={() => setHidden(true)} disabled={rc.busy}>
             No thanks
           </Button>
           <Button variant="ghost" onClick={() => setWhy(!why)}>
