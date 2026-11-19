@@ -1,8 +1,7 @@
 import { shortTime } from "./ui";
-import { useState } from "react";
 import { Button, Callout, Checkbox, Field, Select, TextInput } from "./ui";
-import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamAddress, IpamRouter } from "../types";
+import { useReservationChange } from "../useReservationChange";
 
 // section or targetIP names an existing reservation. fromIP takes the MAC from the device seen at
 // that address (fromPrefixes narrows it; addMacs keeps the reservation's current MACs too).
@@ -60,29 +59,21 @@ export default function IpamReservations({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [record, setRecord] = useState<DhcpReservationRecord | null>(null),
-    [impact, setImpact] = useState<string[]>([]),
-    [ack, setAck] = useState(false),
-    [dupName, setDupName] = useState(""),
-    [dupAck, setDupAck] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [result, setResult] = useState<DhcpReservationRecord | null>(null);
+  const rc = useReservationChange({ duplicateName: true, onApplied: onDone });
   const set = (patch: Partial<ReservationDraft>) => {
     onChange({ ...draft, ...patch });
-    setRecord(null);
-    setImpact([]);
-    setAck(false);
-    setDupName("");
-    setDupAck(false);
-    setError("");
-    setResult(null);
+    rc.set({
+      record: null,
+      impact: [],
+      ack: false,
+      dupName: "",
+      dupAck: false,
+      error: "",
+      result: null,
+    });
   };
-  async function preview(acknowledge: boolean, dup = dupAck) {
-    setBusy(true);
-    setError("");
-    setRecord(null);
-    setDupName("");
+  // Only the request shape stays here; the preview/ack/apply protocol lives in the hook.
+  async function preview(acknowledge: boolean, dup = rc.dupAck) {
     const macs = draft.macs.split(/[\s,]+/).filter(Boolean);
     const body: Record<string, unknown> = {
       op: draft.op,
@@ -103,48 +94,7 @@ export default function IpamReservations({
         if (draft.addMacs) body.add_macs = true;
       }
     }
-    try {
-      const r = await apiFetch(
-        `/api/devices/${draft.deviceId}/dhcp-reservations/preview`,
-        "POST",
-        body,
-      );
-      const data = await r.json();
-      if (r.status === 409 && data.code === "client_impact_ack_required") {
-        setImpact(data.client_impact ?? []);
-        setAck(false);
-        return;
-      }
-      if (r.status === 409 && data.code === "duplicate_name_ack_required") {
-        setDupName(data.error);
-        setDupAck(false);
-        return;
-      }
-      if (!r.ok) throw Error(data.error || "Could not preview the change");
-      setRecord(data as DhcpReservationRecord);
-      setImpact((data as DhcpReservationRecord).client_impact);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not preview the change");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function apply() {
-    if (!record) return;
-    setBusy(true);
-    setError("");
-    try {
-      const r = await apiFetch(`/api/dhcp-reservation-changes/${record.id}/apply`, "POST", {});
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || "Could not apply the change");
-      setResult(data as DhcpReservationRecord);
-      setRecord(null);
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not apply the change");
-    } finally {
-      setBusy(false);
-    }
+    await rc.preview(`/api/devices/${draft.deviceId}/dhcp-reservations/preview`, body);
   }
   const title =
     draft.op === "add"
@@ -152,7 +102,7 @@ export default function IpamReservations({
       : draft.op === "edit"
         ? "Edit reservation"
         : "Remove reservation";
-  const needsAck = impact.length > 0;
+  const needsAck = rc.impact.length > 0;
   const rowOf = (ip?: string) => (ip ? addresses.find((a) => a.ip === ip) : undefined);
   const picked = macsOf(rowOf(draft.fromIP)).filter(
     (m) =>
@@ -163,7 +113,7 @@ export default function IpamReservations({
   const shownMacs = [...new Set(draft.addMacs ? [...current, ...picked] : picked)].join(", ");
   const guess = rowOf(draft.fromIP ?? draft.targetIP ?? draft.ip)?.device_guess;
   const typeMac = () => set({ fromIP: undefined, fromPrefixes: undefined, addMacs: undefined });
-  const canApply = record !== null && (!needsAck || record.client_impact_acknowledged);
+  const canApply = rc.record !== null && (!needsAck || rc.record.client_impact_acknowledged);
   return (
     <div className="ipam-reservation">
       <div className="section-head">
@@ -174,7 +124,7 @@ export default function IpamReservations({
             Nothing happens until you press Apply.
           </p>
         </div>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        <Button variant="secondary" onClick={onClose} disabled={rc.busy}>
           Close
         </Button>
       </div>
@@ -236,7 +186,7 @@ export default function IpamReservations({
               />
             </Field>
           )}
-          {fromDevice && error && (
+          {fromDevice && rc.error && (
             <Button size="sm" variant="secondary" onClick={typeMac}>
               Type the MAC instead
             </Button>
@@ -260,76 +210,80 @@ export default function IpamReservations({
           variant="secondary"
           onClick={() => void preview(false)}
           disabled={
-            busy ||
+            rc.busy ||
             (draft.op !== "remove" && (!draft.ip.trim() || (draft.needName && !draft.name.trim())))
           }
         >
-          {busy && !record ? "Checking…" : "Preview"}
+          {rc.busy && !rc.record ? "Checking…" : "Preview"}
         </Button>
       </div>
-      {error && <Callout tone="error">{error}</Callout>}
-      {dupName && (
+      {rc.error && <Callout tone="error">{rc.error}</Callout>}
+      {rc.dupName && (
         <Callout tone="warn" className="ipam-gap-3" title="Name already used">
-          <div>{dupName}.</div>
+          <div>{rc.dupName}.</div>
           <Checkbox
-            checked={dupAck}
+            checked={rc.dupAck}
             onChange={(v) => {
-              setDupAck(v);
-              if (v) void preview(ack, true);
+              rc.set({ dupAck: v });
+              if (v) void preview(rc.ack, true);
             }}
-            disabled={busy}
+            disabled={rc.busy}
             label="Use this name anyway."
           />
         </Callout>
       )}
-      {impact.length > 0 && (
+      {rc.impact.length > 0 && (
         <Callout tone="warn" className="ipam-gap-3" title="This can move a connected device">
           <ul>
-            {impact.map((r) => (
+            {rc.impact.map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
           <Checkbox
-            checked={ack || (record?.client_impact_acknowledged ?? false)}
+            checked={rc.ack || (rc.record?.client_impact_acknowledged ?? false)}
             onChange={(v) => {
-              setAck(v);
+              rc.set({ ack: v });
               if (v) void preview(true);
             }}
-            disabled={busy || record !== null}
+            disabled={rc.busy || rc.record !== null}
             label={ackText + "."}
           />
         </Callout>
       )}
-      {record && (
+      {rc.record && (
         <div className="ipam-diff">
           <div className="form-row">
-            <Side label="Now" v={record.old} />
-            <Side label="After" v={record.new} />
+            <Side label="Now" v={rc.record.old} />
+            <Side label="After" v={rc.record.new} />
           </div>
-          {record.warnings.map((w) => (
+          {rc.record.warnings.map((w) => (
             <Callout tone="warn" className="ipam-gap-2" key={w}>
               {w}
             </Callout>
           ))}
           <div className="tools ipam-gap-3">
-            <Button variant="primary" onClick={() => void apply()} disabled={busy || !canApply}>
-              {busy ? "Applying…" : "Apply"}
+            <Button
+              variant="primary"
+              onClick={() => void rc.apply()}
+              disabled={rc.busy || !canApply}
+            >
+              {rc.busy ? "Applying…" : "Apply"}
             </Button>
-            <span className="muted">Preview expires {shortTime(record.expires_at)}.</span>
+            <span className="muted">Preview expires {shortTime(rc.record.expires_at)}.</span>
           </div>
         </div>
       )}
-      {result && (
-        <Callout tone={result.status === "applied" ? "ok" : "error"}>
+      {rc.result && (
+        <Callout tone={rc.result.status === "applied" ? "ok" : "error"}>
           <b>
-            {result.status === "applied"
+            {rc.result.status === "applied"
               ? "Applied"
-              : result.status === "rolled_back"
+              : rc.result.status === "rolled_back"
                 ? "Rolled back"
                 : "Failed"}
             .
           </b>{" "}
-          {result.detail}
+          {rc.result.detail}
         </Callout>
       )}
     </div>
