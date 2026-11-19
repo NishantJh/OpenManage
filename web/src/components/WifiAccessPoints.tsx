@@ -50,6 +50,10 @@ export default function WifiAccessPoints({
         ) : (
           <ul className="wifi-aps">
             {aps.map((d) => {
+              const sub =
+                d.status === "online"
+                  ? [...(channels.get(d.id) ?? [])].join(" · ") || "Online"
+                  : "Offline";
               const count = clients.filter((c) => c.device_id === d.id).length;
               return (
                 <li key={d.id}>
@@ -60,11 +64,9 @@ export default function WifiAccessPoints({
                     label={d.name}
                   />
                   <span className="wifi-ap-name">
-                    <b>{d.name}</b>
-                    <small className="muted">
-                      {d.status === "online"
-                        ? [...(channels.get(d.id) ?? [])].join(" · ") || "Online"
-                        : "Offline"}
+                    <b title={d.name}>{d.name}</b>
+                    <small className="muted" title={sub}>
+                      {sub}
                     </small>
                   </span>
                   <span className="wifi-ap-bar" aria-hidden="true">
