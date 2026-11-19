@@ -372,6 +372,7 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 4. **Map bug:** selecting a room draws a very thick black oval. Change to a subtle selection style.
 5. **Map: Wi-Fi coverage from wall types (planned, not built; slices UX10b + UX10c in [ui-redesign](ui-redesign.md)).** The range estimate uses the walls on the floor plan. The user marks each room side with a material (drywall, brick, concrete, glass, and so on). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map; they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (add a `floor_plan` wall material row there). Estimates are a guide, not a measurement; the page says so. The coverage estimate is computed server-side by a backend module that reads the wall data from the store (never in the UI). The UI only draws the result it receives.
 6. **Map: coverage drawn as radial arcs and heat (planned, not built; slice UX10d).** Nishant prefers coverage as fading arcs that move outward from each AP plus a background colour heat, with a strength indication (legend in words, dBm readout on hover), not the current fixed glow circle. Each arc shows one signal band (for example strong, usable, weak), so the reach reads at a glance. Design the arcs with the wall-type estimate (item 5) in mind, and check the look in both themes at 1440 and 390 px.
+7. **Map backend items (planned, not built; ask before building).** Floors (Ground, First): a `floor` field on rooms and placements plus a migration, shown as tabs ([ui-redesign](ui-redesign.md) mentions floors as tabs). L-shaped rooms: polygon rooms in the API and the overlap check. Per-room colour saved on the server (today colour comes from the room order).
 
 ### 12. One-button setup screens (planned, not built)
 
@@ -414,7 +415,7 @@ Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their ow
 
 ### UI build standard (was S0)
 
-Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-11-13). Every UI change must meet these in the files it touches. Slice ids (S1, S5.4 and so on) name items in the [UI review](reviews.md#ui-review-against-docsuimd-2026-11-13). Do not add new third-party UI or icon packages without his approval.
+Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-11-13). Every UI change must meet these in the files it touches. Slice ids (S1, S5.4 and so on) name items in the [UI review](reviews.md#ui-review-against-docsuimd-2026-11-13) (bodies in git, see its Status line). Do not add new third-party UI or icon packages without his approval.
 
 **Design system (rule 1)**
 - No new hex colours, px font sizes or z-index numbers in touched code. Use tokens from `theme.css` (for example `styles.css` has literals today: `grep -nE "#[0-9a-f]{6}" web/src/styles.css` lists them for a later token slice, S12.4).
@@ -431,7 +432,7 @@ Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-1
 **State (rule 3)**
 - Replace overlapping booleans with a discriminated union in touched flows. Examples: `ActivityWindow` (`open`, `failed`, `running`), `DeviceSettings` apply/confirm flow, `WifiPassphraseCard`, `IpamPoolSuggest` (`busy`, `needsAck`, `record`). Use `IDLE | LOADING | SUCCESS | ERROR`.
 - Server data stays in components or hooks, not a global store. (The app has no global store today; keep it that way.)
-- Shareable UI state goes in the URL. Already done for Addresses (`?tab=`) and Settings (`?tab=`). Add to Wi-Fi (S5.4), device tabs (already in path), Usage range (`?range=24h`), Activity filter (`?kind=`), Checks range, Map room focus.
+- Shareable UI state goes in the URL. Already done for Addresses (`?tab=`), Settings (`?tab=`) and Wi-Fi (`/wifi?tab=`). Add to device tabs (already in path), Usage range (`?range=24h`), Activity filter (`?kind=`), Checks range, Map room focus.
 
 **Four UI states on every data view (rule 4)**
 - Loading: layout-matched skeleton, not a spinner. Add `Skeleton` to `ui/kit.tsx` (new file-level primitive, no dependency) and use it on Home KPIs, device table, Wi-Fi roaming check, Usage chart.

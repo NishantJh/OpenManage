@@ -123,6 +123,7 @@ As built (PRs #437, #454, #460; spec removed, the code and [api.md](api.md) are 
 - Best-practice items are role filtered; sources that need opt-in data show "can't check yet, turn on X" above the list.
 - Home uses `AttentionCard.tsx`; empty state "Nothing needs you right now." Read-only, no secrets in item text, MACs masked.
 - Tests: ranking and dismissal expiry, DB test for per-user dismissals, Home demo fixture.
+- Open follow-up: the advisor attention action still navigates to `/configuration` (`cmd/openmanage/attention_sources.go:393`, also `client_diagnosis.go:100`). The Wi-Fi tab is now in the URL, so it should be `/wifi?tab=roaming`.
 
 ---
 
@@ -428,15 +429,13 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
 
 ---
 
-#### G8. Simple mode and outcome wording (P0, S–M): partly built
+#### G8. Simple mode and outcome wording (P0, S–M): built
 
 **Outcome.** A new user sees outcomes, not protocol names; an expert can switch to the full UI.
 
-As built (PRs #464, #466, S8a and S8b): per-user preference `ui_prefs` on `users` (migration `077_user_ui_prefs.sql`), `GET/PUT /api/preferences/ui` with `{simple_mode}` ([api.md](api.md)), nav filtering that moves advanced pages behind "Advanced" in Settings, and the simple-mode toggle. Default is off for existing users.
+As built (PRs #464, #466, #509, #510; S8a-S8d): per-user preference `ui_prefs` on `users` (migration `077_user_ui_prefs.sql`), `GET/PUT /api/preferences/ui` with `{simple_mode}` ([api.md](api.md)), nav filtering that moves advanced pages behind "Advanced" in Settings, and the simple-mode toggle. Default is off for existing users. Simple mode is on by default for new installs and admin-created users (#509). Outcome wording helpers and the glossary (VLAN, DHCP, DFS, 802.11r/k/v) live in `web/src/outcomes.ts` (#510): previews lead with what the user will notice, technical detail one click away. Not in v1: i18n; keep strings central.
 
-Not built yet: first-run default (S8c, D1: on for new installs), outcome wording helpers (S8d: previews lead with what the user will notice, technical detail one click away, central helpers), a glossary tooltip for VLAN, DHCP and DFS. Not in v1: i18n; keep strings central.
-
-**Acceptance (still open for S8c, S8d):** enabling simple mode hides the advanced pages but leaves every page reachable via Advanced; no default-path screen shows raw UCI names except inside "Technical details".
+**Acceptance (met):** enabling simple mode hides the advanced pages but leaves every page reachable via Advanced; no default-path screen shows raw UCI names except inside "Technical details".
 
 ---
 
@@ -546,7 +545,7 @@ without its tests and, for device writes, real-device or lab evidence.
 | G5 coverage | Not started | | |
 | G6 guest wizard | Not started | | Needs VLAN applies verified on hardware |
 | G7 client verdict + runbooks | Not started | | |
-| G8 simple mode | Simple mode built | #464, #466 | `GET/PUT /api/preferences/ui` + nav filtering, advanced-page notice and Settings toggle; first-run default next |
+| G8 simple mode | Simple mode built | #464, #466, #509, #510 | `GET/PUT /api/preferences/ui` + nav filtering, advanced-page notice and Settings toggle, first-run default, outcome wording and glossary |
 | G9 presets / replace | Not started | | |
 
 ### 11. Definition of done (per workstream)
@@ -713,155 +712,7 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 21 | S6c | Share guest QR codes (existing guest network) | - | built (#531) |
 | 22 | S9 | Presets, replace/retire | S2c | later |
 
----
-
-### S1a. Attention: advisor source (backend)
-
-**Goal.** The feed shows Wi-Fi advisor warnings (sticky clients, AP overlap, ping-pong, channel clash).
-**Branch** `feat/attention-advisor`. **Files** `cmd/openmanage/attention_sources.go`,
-`cmd/openmanage/attention.go`, `cmd/openmanage/attention_test.go`.
-
-Steps:
-1. In `attention_sources.go` add
-   `func (a *app) attentionAdvisorItems(ctx context.Context, now time.Time) ([]attentionItem, error)`.
-   - `in, err := a.loadAdvisorInput(ctx, now)` (`wifi_advisor_api.go:39`); `rep := analyzeAdvisor(in, now)` (`wifi_advisor.go:227`).
-   - One item per suggestion with `kind == "setting"` and code in
-     `sticky_clients`, `ap_overlap`, `ping_pong`, `channel_clash`. Skip `physical` (S5 covers it).
-   - `Key: "advisor:" + code + ":" + attentionKeyPart(<sorted device names joined by ",">)`.
-   - `Severity`: the suggestion's severity (`warning` or `note`). `Source: "advisor"`.
-   - `Title`/`Detail`: the suggestion's title/detail as is (already plain words, no MACs).
-   - `Evidence`: from/to + figures copied (convert to `attentionFigure`). Never copy `clients`.
-   - `Action: attentionAction{Kind: "navigate", Path: "/configuration", Label: "Open Wi-Fi advice"}`.
-     The Wi-Fi page keeps its tab in React state only (`WifiPage.tsx:36`, advice sits under the
-     `roaming` tab). Once UI-review slice S5.4 puts the tab in the URL, change the path to
-     `/configuration?tab=roaming` (one-line follow-up).
-   - `Since`: `rep.From`. `Dismissible: Severity == "note"`.
-   - If client tracking is off, return no items and no error (setup source already says so).
-2. Register in `buildAttention` source list (`attention.go:301-308`): `{"advisor", a.attentionAdvisorItems}`.
-3. Advisor is computed per request; the 30 s cache in `cachedAttention` covers it. Do not add another cache.
-
-Tests (`attention_test.go`, no DB): build an `advisorReport` with one of each code + one physical;
-assert 4 items, keys stable for reordered device names, physical skipped, no `clients` data in JSON.
-
-Done when: tests pass; `GET /api/attention` in demo/lab shows advisor items; `docs/api.md` lists the new source.
-
----
-
-### S1b. Home attention card (UI)
-
-**Goal.** Home shows the ranked feed instead of the device-only issue list (`Home.tsx:39-46`).
-**Branch** `feat/home-attention-card`. **Files** new `web/src/components/attention/useAttention.ts`,
-new `web/src/components/attention/AttentionCard.tsx`, `web/src/components/Home.tsx`,
-`web/src/types.ts`, `web/src/demo.ts`.
-
-Types (`types.ts`), mirror `attention.go:27-76` exactly:
-```ts
-export type AttentionSeverity = "problem" | "warning" | "note";
-export type AttentionItem = { key:string; severity:AttentionSeverity; source:string; title:string; detail:string;
-  devices?:{id?:string;name:string}[]; evidence:{from?:string;to?:string;figures?:{label:string;value:number;unit?:string}[]};
-  action:{kind:"navigate"|"preview";path:string;label?:string}; since:string; dismissible:boolean };
-export type AttentionView = { items:AttentionItem[]; dismissed:(AttentionItem&{dismissed_until:string})[]; unavailable?:string[]; generated_at:string };
-```
-
-Hook `useAttention()` returns `{state: Load<AttentionView>, reload(), dismiss(key, days), restore(key)}`.
-Calls: `GET /api/attention`, `POST /api/attention/{key}/dismiss` `{days}`, `DELETE /api/attention/{key}`.
-Use `apiJSON` from `web/src/api.ts`. `encodeURIComponent(key)`.
-
-Card (`AttentionCard.tsx`, < 150 lines), props `{view:AttentionView; role:Role; onDismiss; onRestore}`:
-1. `Card` title "Needs you", one line subtitle.
-2. Items with `source === "setup"` go first in one `Callout tone="info"` titled "Can't check everything yet",
-   one `ListRow` each with its action button (A18). They never count as "things need you".
-3. Other items: `ListRow` per item. Severity shown as `StatusPill` with text ("Problem", "Warning", "Note"),
-   not colour only. Action = `Button size="sm"` with `action.label ?? "Open"`, calls `navigate(action.path)`.
-4. Dismiss: only when `item.dismissible && role !== "readonly"`. Put it in the row's secondary
-   spot as a `Button size="sm"` "Hide for 7 days". Busy while saving. Then "Hidden. Restore" text.
-5. `unavailable` non-empty: small `Callout tone="warn"`: "Some checks could not run: <names>." + Retry.
-6. No items and no setup items: `EmptyState` "Nothing needs you right now." (no button needed;
-   if rule requires one, "Open checks" → `/monitoring`).
-7. Dismissed list in a `Disclosure` "Hidden (n)" with Restore per row.
-8. Show at most 6 rows, then a `Button` "Show all (n)" that expands in place.
-
-Home: replace the `issues` block (`Home.tsx:39-46` and where it renders) with `<AttentionCard/>`
-inside `WidgetBoundary`, loading = `Skeleton rows={3}`. Header subtitle count = non-setup items.
-Keep the drift "Review" flow: the drift item's action path must open the same review as
-`onReviewChanges` today; if the server path cannot do that, keep the old drift button in the row
-and say so in the PR.
-
-Demo: add `/api/attention` to `demo.ts` route() with one problem, one warning, one note, one setup item.
-
-Done when: build + gate pass; screenshots (empty, loaded, error, phone); readonly demo user sees no Hide;
-UI checklist ticked.
-
----
-
-### S8a. UI preference API
-
-**Branch** `feat/ui-prefs`. **Files** migration `0NN_user_ui_prefs.sql`, new `cmd/openmanage/ui_prefs.go`,
-`ui_prefs_db_test.go`, `main.go` routes.
-
-Migration: `ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_prefs JSONB NOT NULL DEFAULT '{}'::jsonb
-CHECK (jsonb_typeof(ui_prefs)='object');` Header: old app ignores it; rollback loses only the preference.
-
-Go:
-```go
-type uiPrefs struct { SimpleMode bool `json:"simple_mode"` }
-func (a *app) getUIPrefs(w http.ResponseWriter, r *http.Request)   // GET /api/preferences/ui, readOnlyRoles
-func (a *app) putUIPrefs(w http.ResponseWriter, r *http.Request)   // PUT /api/preferences/ui, readOnlyRoles (own row only)
-```
-PUT: decode with `DisallowUnknownFields`, max 1 KB body, write `jsonb_build_object('simple_mode',$1)`
-merged into `ui_prefs` for `user.ID` only. No audit row needed (own UI setting); log nothing.
-
-Tests: DB test: default false; PUT true then GET true; user B unaffected; unknown field → 400.
-Done when: tests pass, `docs/api.md` updated.
-
----
-
-### S8b. Simple mode nav + Settings toggle
-
-**Branch** `feat/simple-mode`. **Files** `web/src/nav.ts`, `web/src/components/Sidebar.tsx`,
-`web/src/components/SectionTabs.tsx`, `web/src/components/AppSettings.tsx`, new `web/src/useUIPrefs.ts`, `demo.ts`.
-
-1. `nav.ts`: add `export const advancedPages: PageKey[] = ["networkPlan","networkPathTest","firmwareSoftware","firmwarePackages","firmwareRollouts"];`
-2. `useUIPrefs()` hook: loads `/api/preferences/ui` once, exposes `{simple:boolean; setSimple(v)}`.
-3. Sidebar and section tabs: when `simple`, filter out advanced pages from tabs. A section whose
-   pages are all advanced is not hidden (none today). **Deep links still work** (A26): `currentPage()`
-   is untouched, so `/network/plan` linked from G6 or anywhere still opens.
-4. On an advanced page while simple mode is on, show a `Callout tone="info"`: "This is an advanced page."
-   No redirect.
-5. `AppSettings.tsx` general tab: `Toggle` "Simple mode", stateText "Hides advanced pages. You can
-   still open them from here." Below it, in a `Disclosure` "Advanced pages", one link per advanced page.
-6. Device Settings "Raw UCI" sub-tab: hide its tab in simple mode, keep its route.
-
-Done when: toggle persists across reload; hidden tabs return when off; deep link opens; screenshots;
-UI checklist. Never remove a page.
-
----
-
-### S8c. First-run default (D1)
-
-In the first-admin creation path (fresh install only), set `ui_prefs = '{"simple_mode":true}'`.
-Users created later by an admin also start with simple mode on. Existing users are untouched
-(`{}` = off) and can switch it on from Settings (S8b toggle is for every role, including `readonly`).
-DB tests: fresh first admin = on; existing user row = off; toggle works for a readonly user.
-
----
-
-### S8d. Outcome wording helpers
-
-**Branch** `feat/outcome-wording`. **Files** new `web/src/outcomes.ts`, the acknowledgement text in
-`WifiAdvisor.tsx` and `RoamingProfile.tsx` only (no other files in this PR).
-
-```ts
-export type Outcome = { notice: string; technical: string };   // notice = what the user feels
-export function radioRestartOutcome(apNames: string[], seconds = 20): Outcome
-export function roamingOutcome(ssid: string, apCount: number): Outcome
-```
-Text pattern: notice first ("Phones and laptops on Upstairs AP drop Wi-Fi for about 20 seconds,
-then reconnect."), technical in a `Disclosure` "Technical details" (UCI keys, old → new).
-Add a `Glossary` lookup `glossary: Record<"VLAN"|"DHCP"|"DFS"|"802.11r"|"802.11k"|"802.11v", string>`
-shown as a `title` + visible "(?)" text button with `aria-label`. No other files: later slices import it.
-
-Done when: both screens lead with the notice line; build + gate; screenshots.
+Built slice bodies (S1a, S1b, S8a-S8d) removed 2026-11-19: `git show b89f95a:docs/guided-care.md`.
 
 ---
 
