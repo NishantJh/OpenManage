@@ -10,15 +10,29 @@ export default function WifiSnapshotNotice({
   report,
   devices,
   onCaptured,
+  compact = false,
+  onOpenNetworks,
 }: {
   report: RoamingReport | null;
   devices: Device[];
   onCaptured: () => void;
+  compact?: boolean;
+  onOpenNetworks?: () => void;
 }) {
   const [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const missing = report?.devices_without_snapshot ?? [];
   if (!missing.length) return null;
+  if (compact)
+    return (
+      <p className="muted wifi-snapshot-hint">
+        No snapshot yet.{" "}
+        <Button variant="link" onClick={onOpenNetworks}>
+          Take one on Networks
+        </Button>
+        .
+      </p>
+    );
   async function capture(name: string) {
     const device = devices.find((d) => d.name === name);
     if (!device) {

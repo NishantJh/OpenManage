@@ -389,6 +389,11 @@
   .ui-btn {
     min-height: 44px;
   }
+  /* Link buttons inside a sentence can be shorter than 44 px (audit P7, guard "small target"). */
+  .ui-btn-link-nowrap {
+    min-width: 44px;
+    display: inline-block;
+  }
   .ui-card-link {
     display: flex;
     align-items: center;
@@ -1052,15 +1057,17 @@
 
 .ui-device-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
 }
+/* Same card as the mockup Devices page: art panel, name + status, model line, facts. */
 .ui-device-card {
   display: grid;
-  gap: 6px;
+  align-content: start;
+  gap: 8px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--surface);
   text-align: left;
   cursor: pointer;
@@ -1068,18 +1075,73 @@
 }
 .ui-device-card:hover {
   border-color: var(--primary);
-  background: var(--surface-2);
+}
+.ui-device-card.is-offline .ui-device-art {
+  opacity: 0.55;
+}
+.ui-device-art {
+  display: grid;
+  place-items: center;
+  height: 112px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--primary-soft), var(--surface-2));
+}
+.ui-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-device-card .ui-device-name {
+  font-weight: 600;
+  font-size: var(--fs-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-device-name {
   font-weight: 600;
   font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ui-device-meta {
+.ui-device-model {
   display: flex;
-  align-items: center;
   gap: 6px;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
+  white-space: nowrap;
+}
+.ui-device-model > span:first-child:not(:last-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-device-model > span:first-child:not(:last-child)::after {
+  content: " ·";
+}
+.ui-device-facts {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--fs-small);
+}
+.ui-device-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-device-fact > :first-child {
+  color: var(--muted);
+}
+.ui-device-fact > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ui-modal-overlay {

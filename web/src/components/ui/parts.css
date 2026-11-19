@@ -119,6 +119,11 @@
 .ui-signal i.on {
   background: var(--ok);
 }
+.ui-signal-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .ui-guided {
   background: var(--surface);

@@ -45,6 +45,7 @@ import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
   BarStrip,
+  SignalBars,
   Button,
   Callout,
   Card,
@@ -56,6 +57,7 @@ import {
   timeAgo,
   wifiLabel,
 } from "./ui";
+import { showWifiAbsentCard } from "./wifiAbsent";
 
 const tabs: { key: DeviceTab; label: string; icon: ReactNode }[] = [
   { key: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
@@ -118,6 +120,7 @@ export default function DevicePage({
 }: Props) {
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [usage, setUsage] = useState<UsageInterface[]>([]);
+  const [usageEnabled, setUsageEnabled] = useState(false);
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -156,6 +159,7 @@ export default function DevicePage({
             "Could not load wired clients",
           );
           if (live) setUsage(u.interfaces.filter((i) => i.device_id === device.id));
+          if (live) setUsageEnabled(u.enabled);
         } catch {
           /* wired clients need usage tracking */
         }
@@ -264,8 +268,8 @@ export default function DevicePage({
         key: "e-" + c.mac_hint,
         name: c.name || "Unnamed device",
         mac: c.mac_hint,
-        iface: row.label || row.name,
-        ifaceRaw: row.label ? row.name : "Ethernet",
+        iface: row.name,
+        ifaceRaw: row.label,
         signal: null,
         lastSeen: null,
         wired: true,
@@ -273,6 +277,14 @@ export default function DevicePage({
     }
   }
   const connectedRows = [...wifiRows, ...wiredRows];
+  const radioCount = usage.filter((i) => i.kind === "wifi").length;
+  const showWifiCard =
+    role === "admin" &&
+    showWifiAbsentCard({
+      wifiAbsent: device.wifi_absent,
+      radiosKnown: usageEnabled && usage.length > 0,
+      radios: radioCount,
+    });
   return (
     <div className="device-page">
       {back}
@@ -545,13 +557,8 @@ export default function DevicePage({
                         ) : r.signal === null ? (
                           "-"
                         ) : (
-                          <span className="ui-signal">
-                            <BarStrip
-                              values={[
-                                Math.max(0, Math.min(100, 100 - (Math.abs(r.signal) - 30) * 2)),
-                              ]}
-                              tone="green"
-                            />
+                          <span className="ui-signal-text">
+                            <SignalBars dbm={r.signal} />
                             <span>{r.signal} dBm</span>
                           </span>
                         ),
@@ -611,7 +618,7 @@ export default function DevicePage({
                 )}
               </Card>
               <ChangesCard deviceId={device.id} role={role} limit={10} />
-              {role === "admin" && (device.role !== "router" || device.wifi_absent) && (
+              {showWifiCard && (
                 <Card
                   icon={<Wifi size={16} />}
                   tone="violet"

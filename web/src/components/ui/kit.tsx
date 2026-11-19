@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
+import { DeviceArt, artKind } from "./DeviceArt";
 
 export type Tone =
   | "blue"
@@ -463,45 +464,87 @@ export function DevicePicker({
   devices,
   onPick,
 }: {
-  devices: { id: string; name: string; status?: string; role?: string }[];
+  devices: {
+    id: string;
+    name: string;
+    model?: string;
+    address?: string;
+    firmware?: string;
+    status?: string;
+    role?: string;
+  }[];
   onPick: (id: string) => void;
 }) {
   return (
     <div className="ui-device-picker">
-      {devices.map((device) => (
-        <button
-          key={device.id}
-          type="button"
-          className="ui-device-card"
-          onClick={() => onPick(device.id)}
-        >
-          <span className="ui-device-name">{device.name}</span>
-          <span className="ui-device-meta">
-            {device.role === "router" ? "Router" : "Access point"}
-            {device.status && (
-              <>
-                {" "}
-                ·{" "}
-                <StatusPill
-                  tone={
-                    device.status === "online" ? "ok" : device.status === "offline" ? "bad" : "mute"
-                  }
-                >
-                  {device.status === "online"
-                    ? "Online"
-                    : device.status === "offline"
-                      ? "Offline"
-                      : device.status === "degraded"
-                        ? "Degraded"
-                        : device.status === "unknown"
-                          ? "Not checked yet"
-                          : device.status}
-                </StatusPill>
-              </>
+      {devices.map((device) => {
+        const status = device.status ?? "unknown";
+        const kindLabel = device.role === "router" ? "Router" : "Access point";
+        return (
+          <button
+            key={device.id}
+            type="button"
+            className={"ui-device-card" + (status === "offline" ? " is-offline" : "")}
+            onClick={() => onPick(device.id)}
+          >
+            <span className="ui-device-art" aria-hidden="true">
+              <DeviceArt
+                kind={artKind(device.role, device.model)}
+                state={
+                  status === "offline" ? "offline" : status === "online" ? "online" : "attention"
+                }
+                size={84}
+              />
+            </span>
+            <span className="ui-device-head">
+              <span className="ui-device-name" title={device.name}>
+                {device.name}
+              </span>
+              <StatusPill
+                tone={
+                  status === "online"
+                    ? "ok"
+                    : status === "offline"
+                      ? "bad"
+                      : status === "degraded"
+                        ? "warn"
+                        : "mute"
+                }
+              >
+                {status === "online"
+                  ? "Online"
+                  : status === "offline"
+                    ? "Offline"
+                    : status === "degraded"
+                      ? "Degraded"
+                      : status === "unknown"
+                        ? "Not checked yet"
+                        : status}
+              </StatusPill>
+            </span>
+            <span className="ui-device-model">
+              {device.model && <span title={device.model}>{device.model}</span>}
+              <span>{kindLabel}</span>
+            </span>
+            {(device.address || device.firmware) && (
+              <span className="ui-device-facts">
+                {device.address && (
+                  <span className="ui-device-fact">
+                    <span>Address</span>
+                    <code>{device.address}</code>
+                  </span>
+                )}
+                {device.firmware && (
+                  <span className="ui-device-fact">
+                    <span>Firmware</span>
+                    <span title={device.firmware}>{device.firmware}</span>
+                  </span>
+                )}
+              </span>
             )}
-          </span>
-        </button>
-      ))}
+          </button>
+        );
+      })}
     </div>
   );
 }
