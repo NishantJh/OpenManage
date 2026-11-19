@@ -1029,7 +1029,10 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
                     ...ap,
                     device_id: "d" + (5 + i),
                     device_name: n,
-                    label: "Workshop bench desktop computer",
+                    // Distinct labels and port counts so the stress pair is a real pair, not
+                    // two identical cards saying the same sentences twice.
+                    label: "Workshop bench desktop computer " + (i + 1),
+                    port_count: 4 + i,
                     clients: [
                       {
                         name: "Kitchen smart speaker with long name " + (i + 1),
