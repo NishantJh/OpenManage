@@ -389,6 +389,11 @@
   .ui-btn {
     min-height: 44px;
   }
+  /* Link buttons inside a sentence can be shorter than 44 px (audit P7, guard "small target"). */
+  .ui-btn-link-nowrap {
+    min-width: 44px;
+    display: inline-block;
+  }
   .ui-card-link {
     display: flex;
     align-items: center;
