@@ -366,3 +366,4 @@ Failure modes:
 - The 10 second TTL bounds the cost of many tabs. Until mutations invalidate the cache (N5), a page can still see a snapshot up to 10 seconds older than a write it just made; `refresh()` fetches immediately but does not bypass the server cache.
 
 What this is not: a second service, a WebSocket, an event bus or a cache in the browser. It is one read-only endpoint over the tables the polls already maintain.
+
