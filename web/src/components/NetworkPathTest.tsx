@@ -183,16 +183,28 @@ export default function NetworkPathTest({ role }: { role: Role }) {
         tone="green"
         subtitle="OpenManage writes a temporary VLAN interface on the router and one wired access point, pings across, then rolls both back. Nothing else changes."
       >
-        {/* The kit row (audit P1 pattern): fields stack label-over-control at min 200 px, wrap
-            instead of shrinking, and the button aligns with the control bottoms; the phone
-            stacks to one column and the form uses the whole card width (audit P12, H7). */}
-        <div className="ui-controls-row">
-          <Field label="VLAN id">
-            <TextInput
-              value={vlanID}
-              inputMode="numeric"
-              placeholder="for example 20"
-              onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
+        <Callout tone="info" title="Temporary by design.">
+          Both devices get a rollback timer before the first change. If OpenManage stops, loses the
+          device or fails the ping, the old configuration comes back on its own within two minutes.
+        </Callout>
+        <div className="network-plan-form">
+          <div className="network-plan-fields">
+            <Field label="VLAN id">
+              <TextInput
+                value={vlanID}
+                inputMode="numeric"
+                placeholder="for example 20"
+                onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
+              />
+            </Field>
+            <Select
+              label="Access point"
+              value={apID}
+              onChange={setAPID}
+              options={[
+                { value: "", label: "First wired access point" },
+                ...aps.map((d) => ({ value: d.id, label: d.name })),
+              ]}
             />
           </Field>
           <Select
@@ -347,11 +359,6 @@ export default function NetworkPathTest({ role }: { role: Role }) {
           empty="No path tests yet."
         />
       </Card>
-
-      <Callout tone="info" title="Temporary by design.">
-        Both devices get a rollback timer before the first change. If OpenManage stops, loses the
-        device or fails the ping, the old configuration comes back on its own within two minutes.
-      </Callout>
     </div>
   );
 }
