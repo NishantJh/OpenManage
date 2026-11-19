@@ -13,7 +13,7 @@ Contents:
 
 ## Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Status: B1a-B1c are built; B2 and B3 remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
+Pillar 6, plan Section 13. Status: B1a-B1c and B2a-B2c are built; B2d (optional) and B3 remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
 
 ### Goal
 
@@ -66,7 +66,7 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 - **B1c port tiles (built 2026-11-10):** an Ethernet port is a tile with the `EthernetPort` icon and its port number (`lan2` -> `2`), so the name line can carry the note. An AP's uplink is not a second tile: the readable row for the uplink port (or its bridge) is labelled `UPLINK` and shows the far end, and a stand-in tile appears only when no row represents it. The device page shows the same bay and lets an administrator click an Ethernet port to edit its note in place; notes are `device_port_labels`, the value already shown under Network -> Devices and ports and used by Usage, so the two pages stay in sync. Only role labels (`WAN`, `UPLINK`) and the SSID are printed; plain Ethernet tiles rely on the icon, the port number and the note. Bridge and virtual interfaces are never drawn as physical ports. Saving wiring on the device page refetches its port card, and the Usage query reads `device_port_labels` directly, so a note saved on either page appears on the other without a second source of truth.
 - **Wired client attribution (built 2026-11-11):** the bridge FDB on an uplink port learns every address behind the router, so it cannot say which devices are plugged into the AP. `fillPortClients` now (a) skips port clients on an AP's recorded uplink port (`device_uplinks.local_port`) and skips all AP port clients when no uplink port is recorded, (b) assigns each MAC to one owner only: an AP's local port wins over a router port, so a device wired to an AP is not repeated on the router, and (c) drops connected Wi-Fi clients from wired lists entirely, because a router learns them on the port facing their AP. Routers and switches keep direct per-port attribution for devices no other enrolled device owns. The Usage port tiles and the device page's Connected clients use this one list. The Network topology graph also uses it: each device shows its connected Wi-Fi clients plus these wired clients, and a device behind an unmanaged switch still appears on the port that reaches the switch.
 - **B1 (whole):** per-AP/radio counters and per-client Wi-Fi bytes, rollups, Usage overview.
-- **B2:** WAN total from the physical port (found but not yet built), nlbwmon per-device totals incl. wired, matched share. Slices B2a-B2d in the build plan.
+- **B2:** WAN total from the physical port (B2a built), nlbwmon per-device totals incl. wired and matched share (B2b built, `GET /api/usage/devices`), Usage "Top devices (Internet)" section (B2c built). B2d (install nlbwmon) optional, not built. Real-router checks: [roadmap tests](roadmap.md#4-tests-remaining).
 - **B3:** live connections from the connection table (admin, view-only, nothing stored, no alerts). Slices B3a-B3b.
 
 ### B0 measurement
@@ -106,17 +106,6 @@ Per-guest speed limits, QoS/SQM management, deep packet inspection, URL or DNS l
 
 Pillar 6, plan Section 13. Parent design: [bandwidth-design.md](#bandwidth-and-flow-tracking-design-b0). This is the handoff for the build threads: six small PRs, each with touch points and a done-when. Line numbers are from main at `e646400` (2026-11-11); re-check before editing.
 
-### What exists
-
-- `usage.go`: op `interface_counters` (`:39`), parser (`:72`), delta rule `counterDelta` (`:94`), store `applyUsage` (`:173`), poll `pollUsage` (`:248`), prune (`:296`), `GET /api/usage` (`:341`), `DELETE /api/usage` (`:402`).
-- `usage_clients.go`: Wi-Fi client bytes from hostapd, keyed by `clientKey` (`wifi_clients.go:255`); MAC to IP joined in memory (`:120-125`).
-- `usage_ports.go`: in-memory per-device cache pattern (`portClients`, `main.go:49`).
-- `web/src/components/Usage.tsx`: sections Tracking (`:197`), Internet traffic (`:202`), By device and port (`:209`), Top Wi-Fi devices (`:226`).
-
-### Gap found: WAN is still read from the virtual device
-
-B0 found that with software offload on, `pppoe-wan` misses almost all traffic and the physical port under it does not. The code was not changed: `usage.go:40` still reads `l3_device`, so on the main router the "Internet traffic" chart reads `pppoe-wan`. `eth0` is stored too, but only as a plain port. B2 needs a correct WAN total for the matched share, so this is fixed first (B2a).
-
 ### Decisions in this plan
 
 1. **No install button in B2.** nlbwmon is already on the main router. OpenManage detects it and reads it; when it is missing the page says how to add it (LuCI Software, or the device's package set `official_packages`, `package_sets.go:29`, so it survives a flash). A one-click install is a device write and is left as optional B2d.
@@ -125,50 +114,15 @@ B0 found that with software offload on, `pppoe-wan` misses almost all traffic an
 4. **Flows are live only, nothing stored.** This replaces "keep 7 days" in the parent design: no table, no retention, less private data. History can be added later if wanted.
 5. **OpenManage never changes offload or `nf_conntrack_acct`.** It reports what it finds.
 
-### B2a: WAN from the physical port (backend, no migration)
+### B2a-B2c: built
 
-- Op (`usage.go:39-45`): also print `wanphys NAME` and `offload SW HW`.
-  - `wanphys`: start from `ubus call network.interface.wan status` field `device`, then follow `/sys/class/net/NAME/lower_*` down while the lower device has exactly one `upper_*` (so a port shared with the LAN is never picked).
-  - `offload`: `uci -q get firewall.@defaults[0].flow_offloading` and `flow_offloading_hw`, `0` when unset.
-- `parseUsage` (`:72`): return `wanphys` and the two flags; validate with `usageIfaceName` (`:54`).
-- `pollUsage` (`:265-279`): when `wanphys` is set and differs from `wan`, the physical port is the WAN: pass it to `dropConduits`, `applyUsage` and `deleteVirtualUsage` in place of `wan`, so the virtual device is skipped like other virtual interfaces (`:61`). Otherwise behave as today.
-- Keep the offload flags in memory per device (same pattern as `portClients`) and add `offload_software`, `offload_hardware` to `usageView` (`:333`).
-- `Usage.tsx:202`: replace the fixed "With hardware offload on, counters may read low" with that note only when `offload_hardware` is true.
-- Tests: extend `TestParseUsage` and `TestParseUsageSkipsVirtualInterfaces` (`usage_test.go:24`, `:64`) with a PPPoE fixture (`wan pppoe-wan`, `wanphys eth0`); `TestUsageOperationIsReadOnly` (`:12`) must still pass.
+As built (code is the reference, line numbers in the old plan are gone):
 
-Done when: unit tests pass; on the main router with software offload on, the Internet traffic total for an hour matches `eth0` (not `pppoe-wan`) within 2%; an AP (no WAN) is unchanged.
+- **B2a** (`usage.go`): the operation also prints `wanphys` (the physical port under the WAN, found by walking `/sys/class/net/NAME/lower_*` while the lower device has one `upper_*`) and the two offload flags. When `wanphys` differs from `wan` it is the counted WAN, so the virtual `pppoe-wan` is skipped. `usageView` carries `offload_software` and `offload_hardware`; the Usage page warns about low counters only when hardware offload is on. Old `pppoe-wan` rows are removed by `deleteVirtualUsage`.
+- **B2b** (`usage_devices.go`, migration for `usage_device_counters` and `usage_device_hourly`): read-only op `nlbw_totals` (`nlbw -c json -g mac`), run only on a device with a WAN. Baselines use `counterDelta`; a MAC missing from one read keeps its baseline because nlbwmon empties its table each period. `GET /api/usage/devices?hours=24` returns `{enabled, available, hours, wan_bytes, matched_percent, devices}` (top 100; names from the Wi-Fi label, then DHCP name; hidden clients left out). Both tables are pruned and cleared with the rest of usage.
+- **B2c** (`Usage.tsx`): section "Top devices (Internet)" with a Wi-Fi or Wired tag; when nlbwmon is not found, one note says to add the package on the main router.
 
-History note: `eth0` hourly rows already exist on the main router, so the chart keeps its past data; old `pppoe-wan` rows are deleted by `deleteVirtualUsage` (`:205`).
-
-### B2b: nlbwmon per-device totals (backend)
-
-- New op `nlbw_totals` (read-only, `readOperation`, 8 s, output limit 256 KiB): `command -v nlbw >/dev/null || exit 0; nlbw -c json -g mac`. Run in the same SSH session as the counters (`usage.go:260-261`), only when the device printed a `wan` line.
-- New file `usage_devices.go`:
-  - Parser: JSON `{"columns":[...],"data":[[...]]}`; find `mac`, `rx_bytes`, `tx_bytes` by column name (as the probe does); skip `00:00:00:00:00:00`, bad MACs and rows past 1024. Down = `rx_bytes`, up = `tx_bytes` (to be confirmed on the device, see done-when).
-  - Store: same shape as `applyClientUsage` (`usage_clients.go:24`), reusing `counterDelta`. First read sets the baseline. Do not delete baselines of MACs that are missing from one read: nlbwmon empties its table at each accounting period, and `counterDelta` already treats a lower value as a reset.
-  - In memory per device: `nlbwmon found: yes/no`.
-- Migration (next free number, additive, restart-safe; rollback = drop both tables):
-  - `usage_device_counters(device_id UUID REFERENCES devices ON DELETE CASCADE, client_key BYTEA, down_bytes BIGINT, up_bytes BIGINT, read_at TIMESTAMPTZ, PRIMARY KEY(device_id, client_key))`
-  - `usage_device_hourly(client_key BYTEA, hour TIMESTAMPTZ, mac_hint TEXT, down_bytes BIGINT, up_bytes BIGINT, PRIMARY KEY(client_key, hour))` plus an index on `hour`.
-- `GET /api/usage/devices?hours=24` (operator and admin, same `hours` rule as `usage.go:345-353`):
-  `{enabled, available, hours, wan_bytes, matched_percent, devices:[{id, name, mac_hint, ip, wifi, down_bytes, up_bytes}]}`.
-  - `available`: nlbwmon was found on a device with a WAN.
-  - Name: `wifi_clients` label, then DHCP name (LEFT JOIN on `client_key`), then the in-memory lease names hashed the way `usage_clients.go:120-125` hashes IPs. Hidden clients left out. `wifi` is true when a `wifi_clients` row exists. Top 100.
-  - `wan_bytes`: sum of `usage_hourly` rows whose counter `is_wan`, same window. `matched_percent` = device bytes / WAN bytes, capped at 100, absent when WAN bytes are 0.
-- Add both tables to `pruneUsage` (`usage.go:299-302`) and `clearUsage` (`:413-422`). Route in `main.go:444-446`. Document in `docs/api.md:229-231`.
-- Tests: parser (real output saved under `testdata/`, plus reordered columns, zero MAC, garbage); DB test like `TestUsageStoreAndAPI` (`usage_test.go:88`) for baseline, delta, reset, prune, clear, role check.
-
-Done when: tests pass; on the main router a wired PC and a phone both appear with names; a 1 GB download on the wired PC raises its **down** by about 1 GB within two polls; `matched_percent` is 90 to 100 with software offload on; a device without nlbwmon returns `available:false` and no error.
-
-### B2c: Usage page (UI, small)
-
-- `Usage.tsx`: one new section "Top devices (Internet)" between By device and port (`:209`) and Top Wi-Fi devices (`:226`), same sortable table as the Wi-Fi one (`:235`): Device, IP, Down, Up, Total, with a small "Wi-Fi" or "Wired" tag. One line under Internet traffic (`:202`): "96% of Internet traffic matched to devices".
-- When `available` is false: one plain note, "To see wired devices too, add the nlbwmon package on the main router", no table.
-- Change the Top Wi-Fi devices help text to say it includes traffic inside the home, which is why its numbers can be higher.
-- `web/src/types.ts:163-166` new types; `web/src/demo.ts:123` demo data.
-- Another person is rebuilding the UI: add the section only, no layout or style changes.
-
-Done when: `npm run build` passes; demo mode shows the section and the note state; screenshots at 1440 and 390 wide in the PR.
+Real-router checks (hour total within 2% of `eth0`; wired PC and phone named; 1 GB download raises down; matched share 90-100) are in the [roadmap test list](roadmap.md#4-tests-remaining).
 
 ### B2d (optional, only if asked): install nlbwmon from OpenManage
 
