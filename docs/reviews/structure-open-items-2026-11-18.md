@@ -2,7 +2,7 @@
 
 Part of the [reviews](../reviews.md). Sources: [project](project-structure-2026-11-18.md), [frontend](frontend-structure-2026-11-18.md), [backend](backend-structure-2026-11-18.md), raw dives ([frontend](raw-frontend-deep-dive-2026-11-18.md), [backend](raw-backend-deep-dive-2026-11-18.md)). Resolved in the reviews: PS1-PS4 (debris, worktrees), PS1/PS6 file fixes (this PR). Mostly structure debt, nothing broken.
 
-## Quick wins (one PR each, [handoff](../handoffs/structure-quick-wins.md))
+## Quick wins (all done, #694-#697)
 
 | ID | Item |
 |---|---|
