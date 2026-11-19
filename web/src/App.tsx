@@ -5,7 +5,8 @@ import { AppBoundary } from "./components/AppBoundary";
 import Dashboard from "./components/Dashboard";
 import Login from "./components/Login";
 import Setup from "./components/Setup";
-import { setActions } from "./permissions";
+import { setActions, toRole } from "./permissions";
+import type { Role } from "./types";
 
 export default function App() {
   return (
@@ -17,7 +18,7 @@ export default function App() {
 
 function AppRoot() {
   const [username, setUsername] = useState<string | null>(null),
-    [role, setRole] = useState<string | null>(null),
+    [role, setRole] = useState<Role | null>(null),
     [checking, setChecking] = useState(true),
     [authNotice, setAuthNotice] = useState(""),
     [needsSetup, setNeedsSetup] = useState(false);
@@ -32,7 +33,7 @@ function AppRoot() {
         if (alive) {
           setActions(data.actions as string[] | undefined);
           setUsername(data.user.username as string);
-          setRole(data.user.role as string);
+          setRole(toRole(data.user.role));
         }
       })
       .catch(() => {

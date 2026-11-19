@@ -2,6 +2,8 @@
 
 Written 2026-11-18 against `main` at `3dae563`. Eleven UI tasks (H1-H10 small fixes, H11 guard rules) from the full-page audit ([ui-v3-audit](../reviews/ui-v3-audit-2026-11-17.md) section 5, P-list). All web only, none need a device or the lab, none touch device art. One task per PR, any order, do not combine. Gemini keeps G11/G12/G15 (#683, #684, #685); not here.
 
+**Status 2026-11-19: H1-H4 merged (#688 #693 #698 #699). H5-H10 are open ext PRs (#700-#705, in review); H11 is open as #706.**
+
 ## Global rules (break one = stop and report, do not guess)
 
 1. Branch `ext/<function>` from latest `main` (e.g. `ext/usage-card-grid`). No "claude", "glm", "ai", "agent" in the name. Never commit to `main`, never force-push.
@@ -27,22 +29,22 @@ Written 2026-11-18 against `main` at `3dae563`. Eleven UI tasks (H1-H10 small fi
 
 ## Usage page (P7)
 
-### H1. Usage device cards: even grid
+### H1. Usage device cards: even grid (DONE 2026-11-19, #688)
 - Where: `web/src/styles.css:3190-3210` (`.usage-devices` flex-wrap, `.usage-device-card` width `clamp(340px, calc(var(--port-cols, 4) * 90px + 56px), 100%)`), `Usage.tsx:617`.
 - Fix: `.usage-devices` becomes `display:grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap:16px; align-items:start`. Card `width:auto`, drop the `--port-cols` width rule (keep the variable if the port strip uses it).
 - Done when: cards fill rows evenly at 1000 and 1440 with 2 and 5 devices, same width each, no empty right half; 390 shows one column. Guard clean.
 
-### H2. Usage device meta: no overlap, full text on hover
+### H2. Usage device meta: no overlap, full text on hover (DONE 2026-11-19, #693)
 - Where: `styles.css:3227` (`.usage-device-meta`), `Usage.tsx:298-312`.
 - Fix: `.usage-device-title{min-width:0}`, meta `overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0`; build the meta string once and set `title={meta}` on the span. Pill keeps `flex:none`.
 - Done when: guard lines `usage: overlap ... usage-device-meta x Online` and `usage: ellipsis without title` are gone from `scripts/ui-layout-baseline.txt` (remove them) and guard passes.
 
-### H3. Usage names: kit link button
+### H3. Usage names: kit link button (DONE 2026-11-19, #698)
 - Where: `Usage.tsx:189,338,710,769` (`className="usage-link"` raw `<button>`), `styles.css` `.usage-link`.
 - Fix: replace with the kit link-style button (look in `ui/` for a `variant="link"`/`LinkButton`; if none, add one small `variant="link"` to the kit `Button` with its CSS in `ui/ui.css`, tokens only). Names wrap or ellipsis with `title`; no raw bordered button look.
 - Done when: `usage-link` class and CSS removed, control gate count for `Usage.tsx` drops (lower baseline), guard line `usage: narrow wrap ... usage-link` gone.
 
-### H4. Usage empty and stress states
+### H4. Usage empty and stress states (DONE 2026-11-19, #699)
 - Where: `Usage.tsx` (empty branches), demo `web/src/demo.ts` (`?empty`, `?stress`).
 - Fix: with `?empty` the page shows one empty state (picture or icon + one sentence + one action, kit `EmptyState`/`Illustration` as used on Devices); with `?stress` all 5 APs show with long names, meta truncated, nothing clipped.
 - Done when: screenshots of both profiles at 1440/390 attached; no sentence twice; guard clean on `/usage`.

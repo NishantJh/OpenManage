@@ -1,0 +1,46 @@
+name: Change scope
+description: "Classify what a pull request changed (docs only, web, Go). Run on a GitHub-hosted runner after checkout, so docs-only PRs never wait for the persistent runners. Non-PR events report everything changed."
+inputs:
+  base-sha:
+    description: "Pull request base commit. Empty for non-PR events."
+    required: false
+    default: ""
+outputs:
+  docs_only:
+    description: "true when only docs/ and *.md changed"
+    value: ${{ steps.scope.outputs.docs_only }}
+  web:
+    description: "true when web code or UI scripts changed"
+    value: ${{ steps.scope.outputs.web }}
+  go:
+    description: "true when Go code or module files changed"
+    value: ${{ steps.scope.outputs.go }}
+runs:
+  using: composite
+  steps:
+    - id: scope
+      shell: bash
+      env:
+        BASE_SHA: ${{ inputs.base-sha }}
+      run: |
+        docs=false; web=true; go=true
+        if [ -n "$BASE_SHA" ]; then
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          printf 'Changed files:\n%s\n' "$changed"
+          docs=true; web=false; go=false
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              docs/*|*.md) ;;
+              web/*|scripts/ui-*|cmd/openmanage/web/*) docs=false; web=true ;;
+              cmd/*|go.mod|go.sum|.deadcode-allow) docs=false; go=true ;;
+              *) docs=false; web=true; go=true ;; # workflows, Dockerfile, compose, scripts: run all
+            esac
+          done <<< "$changed"
+          [ -n "$changed" ] || { docs=false; web=true; go=true; }
+        fi
+        echo "docs_only=$docs" >> "$GITHUB_OUTPUT"
+        echo "web=$web" >> "$GITHUB_OUTPUT"
+        echo "go=$go" >> "$GITHUB_OUTPUT"
+        echo "docs_only=$docs web=$web go=$go"
