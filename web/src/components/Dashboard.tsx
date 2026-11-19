@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Device } from "../types";
+import type { Device, Role } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
 import { useDevices } from "../dashboard/useDevices";
@@ -32,7 +32,7 @@ export default function Dashboard({
   onLogout,
 }: {
   username: string;
-  role: string;
+  role: Role;
   onLogout: () => void;
 }) {
   const [query, setQuery] = useState(""),
