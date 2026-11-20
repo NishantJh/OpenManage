@@ -249,7 +249,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Bucket | Holds | Owner table(s) | Fed by |
 |---|---|---|---|
 | Config | Full UCI per device | `config_snapshots` | polls (on change), backups, Refresh, previews, applies, rollbacks, restores, flashes |
-| Facts | Model, board, release, MACs, radios, ports, packages; board layout from `/etc/board.json` (switch kind, port roles, LEDs; planned S14) | `device_facts` | status poll, firmware inventory, package installs |
+| Facts | Model, board, release, MACs, radios, ports, packages; offload engines and flags (`system / offload`, planned NO0, [offload](offload.md)); board layout from `/etc/board.json` (switch kind, port roles, LEDs; planned S14) | `device_facts` | status poll, firmware inventory, package installs |
 | Status | Online, health, uptime, memory, storage | `devices`, `monitoring_checks`, health detail (new) | status poll, health button |
 | Observations | Leases, neighbours (ARP), bridge FDB, swconfig switch ARL (planned, C3p), port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
 | Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
@@ -258,8 +258,10 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
 | Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
-| User layer | Everything in section 8.1; planned: `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
+| User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
+
+UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor).
 
 ### 9.2 Rules
 
@@ -301,7 +303,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | device | board (device) | switch kind (DSA, swconfig, none), switch name, CPU port, port roles (LAN, WAN) | `/etc/board.json` (S14) |
 | device | led (device, name) | role (running, boot, Wi-Fi, port), trigger, brightness | `/sys/class/leds`, `board.json` (S14); its saved setting is the `system / led` record (L19) |
 | wifi | radio (device, radio) | band, channel, width, power, country, disabled | UCI `wireless` |
-| wifi | network (SSID) | security, roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
+| wifi | network (SSID) | security (WPA2, WPA2/3, WPA3, OWE, open), roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
 | wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
 | wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored, shown later) |
@@ -324,10 +326,15 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | addresses | neighbour (device, IP) | MAC, seen | ARP |
 | addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
 | firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
+| network | bridge multicast (device, bridge) | `igmp_snooping`, `multicast_querier`, seen multicast groups and senders (counts only) | UCI `network`, bridge read (L13, planned) |
+| services | watchcat (device) | enabled, ping address, check every, wait before restart, restart limit, restarts in 24 h, last restart | UCI `watchcat`, restart log (L19, planned) |
+| system | device certificate (device) | subject name, issuer, expiry, source (self-made, own, ACME); **no key** (sealed path 5.4) | `uhttpd` config and certificate file read (L11, planned) |
+| services | WireGuard interface (device, name) | address, port, peer count, last handshake per peer; keys never stored (digest only) | UCI `network`, `wg show` (L21, planned) |
 | services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
 | system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
+| system | offload (device) | engines present and active (NSS/ECM, SFE, PPE, WED), `flow_offloading` flags, Wi-Fi offload, build support, SQM active; recommendation is derived, not stored | offload read (NO0, planned) |
 | traffic | counters (device/iface/client, hour) | rx, tx | usage poll |
-| probes | probe run (id) | kind, result, evidence | port probe, mesh, path test, rogue DHCP |
+| probes | probe run (id) | kind, result, evidence | port probe, mesh (security: peer authorized, open-mesh check), path test, rogue DHCP |
 | probes | speed test (router, time) | down, up, latency idle and loaded, server | app-side test (OB4, planned) |
 | network | internet health (router, time) | WAN up or down, outage start and end, gateway latency | status poll (N7, planned) |
 | outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |

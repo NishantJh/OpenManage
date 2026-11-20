@@ -188,6 +188,16 @@ Built behaviour (2026-11-09): `chat_destinations.accept_commands` is the per-des
 2. No plain `/guestqr` before E3a to E3c are lab-tested.
 3. Minimum lifetime 10 min; at most 10 live keys per device.
 
+## Open-encrypted guest network (OWE, planned, 2026-11-20)
+
+A guest network with no password that still encrypts each client's traffic (WPA3 OWE, UCI `encryption owe`). It is a security choice in the Wi-Fi network editor (settings-full L14), offered when a network is marked guest, not a new feature page.
+
+- **Plain words:** "Open, but encrypted. Guests join with no password and others in the room cannot read their traffic. Older phones may not see it."
+- **Compatibility:** only WPA3-era clients can join an OWE-only network. Default stays what the guest network uses today (WPA2 password or open). For older guests the card offers **OWE transition mode** (an open network plus a hidden OWE twin; both names, one shown), where the wpad build supports it. The editor shows a warning counted from stored clients ("3 of your 41 devices are too old for this") and refuses OWE on a main network.
+- Needs a full `wpad` build (S14 hides the choice with the reason when the build lacks it). QR (E1) already treats `owe` as open; the QR for an OWE-only network says "no password" and a note that older phones cannot join.
+- Applies to the shared guest network (E5) and separate ones alike, through the normal preview, backup, rollback and reconnect tick. Temporary pass keys (E3) need WPA2-PSK and do not combine with OWE; turning on pass keys on an OWE network shows that.
+- Done when (lab, needs a WPA3 client): OWE-only network takes a WPA3 phone and refuses an old one with a clear card; transition mode takes both; QR shows "no password".
+
 ## Design notes: 5. Guest Wi-Fi: E0-E4
 
 - E0: only the v2 guest design from the fork is kept; LED, watchdog, battery and adb extras and per-guest speed limits are dropped.
