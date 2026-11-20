@@ -303,7 +303,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | device | board (device) | switch kind (DSA, swconfig, none), switch name, CPU port, port roles (LAN, WAN) | `/etc/board.json` (S14) |
 | device | led (device, name) | role (running, boot, Wi-Fi, port), trigger, brightness | `/sys/class/leds`, `board.json` (S14); its saved setting is the `system / led` record (L19) |
 | wifi | radio (device, radio) | band, channel, width, power, country, disabled | UCI `wireless` |
-| wifi | network (SSID) | security, roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
+| wifi | network (SSID) | security (WPA2, WPA2/3, WPA3, OWE, open), roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
 | wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
 | wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored, shown later) |
@@ -326,6 +326,10 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | addresses | neighbour (device, IP) | MAC, seen | ARP |
 | addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
 | firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
+| network | bridge multicast (device, bridge) | `igmp_snooping`, `multicast_querier`, seen multicast groups and senders (counts only) | UCI `network`, bridge read (L13, planned) |
+| services | watchcat (device) | enabled, ping address, check every, wait before restart, restart limit, restarts in 24 h, last restart | UCI `watchcat`, restart log (L19, planned) |
+| system | device certificate (device) | subject name, issuer, expiry, source (self-made, own, ACME); **no key** (sealed path 5.4) | `uhttpd` config and certificate file read (L11, planned) |
+| services | WireGuard interface (device, name) | address, port, peer count, last handshake per peer; keys never stored (digest only) | UCI `network`, `wg show` (L21, planned) |
 | services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
 | system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
 | system | offload (device) | engines present and active (NSS/ECM, SFE, PPE, WED), `flow_offloading` flags, Wi-Fi offload, build support, SQM active; recommendation is derived, not stored | offload read (NO0, planned) |
