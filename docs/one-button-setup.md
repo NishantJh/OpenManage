@@ -2,7 +2,7 @@
 
 Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices). Reviewed 2026-11-16 against the store, [settings-full](settings-full.md) and the UI v3 plan (`ui-redesign.md`, PR #617): findings in [section 11](#11-design-review-2026-11-16), already folded into the text.
 
-Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16)
+Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh, security in 8.4)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16)
 
 ## 1. Goal and verdict
 
@@ -183,7 +183,7 @@ The option table lives in the settings catalog file for `sqm` (settings-full L1,
 | Qdisc and script | `cake`, `piece_of_cake.qos` | Simple and robust. |
 | Rates | 90% of measured, start 85% if the runs vary by more than 10% | Leaves headroom so the queue stays on the router. |
 | Overhead | `ethernet`, 44 bytes by default; PPPoE or cable type refines it | 44 is safe for most links, costs 1-3% speed. |
-| Flow offload | must be off for shaped traffic | Offload bypasses the shaper. The card states the trade-off (lower top routing speed), and it is one ticked item, never silent ([bandwidth](bandwidth.md) rule: never turned off by itself). |
+| Flow offload | must be off for shaped traffic | Offload bypasses the shaper. The card states the trade-off (lower top routing speed), and it is one ticked item, never silent ([bandwidth](bandwidth.md) rule: never turned off by itself). The opposite choice (offload on, SQM off) is the "Faster routing" option in [offload](offload.md); the two never run together. |
 | CPU check | from stored facts: fast enough for the measured speed? | Weak CPU at gigabit gets a plain warning and a lower target. Eg MT7621-class cakes about 400-500 Mbit/s. Values to be measured, not assumed. |
 
 Applying restarts SQM (a few seconds of internet pause, Wi-Fi stays connected). Disclosed, in the preview, through the normal rollback path. Result card: lag before and after as a plain grade (A to F by loaded latency increase), with the numbers under Details.
@@ -218,7 +218,7 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 - Tagged VLANs do not run over Wi-Fi links ([vlans](vlans.md) V10); an AP-local guest zone is the later answer.
 - 802.11r works across mesh-linked APs when `ft_over_ds` is off (over-the-air) and keys are generated locally, which the roaming profile already does.
 - Loops: a mesh-linked AP that later gets a cable creates a loop. STP is enabled on the bridges at both ends as part of the link; the existing C1d check flags "has cable and mesh".
-- Fine tuning (HWMP forwarding vs batman-adv) is decided by the lab run, not here.
+- Fine tuning (HWMP forwarding vs batman-adv) is decided by the lab run, not here. Security rules: 8.4.
 
 ### 8.3 Flow (safe against stranding)
 
@@ -227,6 +227,20 @@ An 802.11s mesh point on the 5 GHz radio of an AP with no cable, joined to a par
 3. **Apply with the cable still plugged in**, with the automatic rollback window raised from 60 s to 5 minutes for this step (an exception to settings-full decision 4, which keeps 60 s; the engine gets the window as a parameter in L0d, and only this flow may raise it); verify the mesh peer is established and stable and a probe frame crosses it (the cable alone would hide a broken link, so a cable-only pass is not enough).
 4. Card: "Unplug the cable now." The app waits and reads over the new path. Reachable and stable: confirm, keep. Not reachable: the on-device rollback restores the wired config; plug the cable back and nothing is lost.
 5. Store the link as a typed record (`network_links`, evidence kind `mesh`); "Link health" attention card if the peer drops or the signal falls below -75 dBm.
+
+### 8.4 Mesh security
+
+Added 2026-11-20. Planning only; the lab run on two APs proves every line before it is built.
+
+- **SAE only.** The mesh interface uses `encryption sae` (WPA3-SAE, protected management frames on). No open mesh, no WPA2 or PSK fallback, no "try SAE then open". A link that cannot do SAE is refused with a plain reason.
+- **Mesh name and key.** A random mesh ID per network (not the client SSID) and a random 32-character key generated on the server. Both are written once through the sealed path (L5, never in a plan, audit, log or API answer); the store holds only a digest and the fact `security: sae`. The key is not shown; "Change mesh key" later rewrites all members in one batch, with the 5 minute window, and rolls all back if one member fails.
+- **Package check (read-only, before the plan).** From the stored packages: the device must run `wpad-mesh-openssl` or `wpad-mesh-wolfssl`. `wpad-basic*` and `wpad-mini` are refused ("this device needs a full Wi-Fi package"). The swap is its own prior click through the Wi-Fi package upgrade ([firmware](firmware.md) section on swaps; apk devices stay refused until R1b is merged), and the preview shows free flash. Radio support ("mesh point" in `iw list`) is read from facts, not assumed.
+- **One shared channel on one radio**, as in 8.2: non-DFS 5 GHz (2.4 GHz fallback channels 1, 6, 11 at 20 MHz). The group channel is set in the same batch; the preview names the APs whose clients are affected.
+- **Verify before "unplug the cable".** The peer is `established`, `authenticated` and `authorized` (mesh station dump), stable for a minute, and a probe frame crosses it. A peer that is up but not authorized counts as failed.
+- **Open or foreign mesh check.** Any stored mesh interface with no encryption on any managed device, or a foreign mesh with the same ID in the scan, raises an attention card "Open or unknown mesh". Nothing is changed by that card; fixes are separate ticks.
+- **Limit said plainly:** every member shares one key, so a stolen member means "Change mesh key". RADIUS-style per-member keys are not planned.
+- **Lab matrix (two APs first, then three):** right key joins; wrong key refused; key mismatch after a partial change rolls back; `wpad-basic` refused; peer survives a parent reboot (SAE re-auth); 802.11r across the link; unplug and forced failure restore the wired config; no key text in DB or logs (grep).
+- **Store:** the link is a `network_links` row with evidence kind `mesh` and `security: sae`; link-health and "open mesh" results are ordinary probe records ([device-data](device-data.md) Probes bucket).
 
 ## 9. Slices
 
@@ -241,9 +255,10 @@ Each slice: own thread, Sonnet, one PR, plan.md updated in it. Sequential unless
 | OB3 | Fresh router: first-contact probe, device password shown once (never stored), WAN type detect, PPPoE sealed login, LAN from IPAM, checks. | Lab VM router, then real replace with his OK. | L5 (PPPoE login), L11 (device password), L12 (internet type fields) |
 | OB4 | SQM offer: app-side speed test (store), CPU check, package install, apply, before/after grade, offload item. | Lab shaping verified with `tc`; grade moves on a loaded link; "Not now" remembered. | L1 + `sqm` catalog file (L21) |
 | OB5 | SQM tuner: `tc` stats op, idle scheduled tests, rules, one card, Ask and Auto modes. | Fixture tests for each rule and bounds; never runs while busy. | OB4; store fixes R15, R16 (poll cost) |
+| OB6a | Mesh security (8.4): wpad-mesh package check, SAE-only plan, key and mesh-ID rules, authorized-peer verify, open-mesh check. Pure code and fixtures first; apply with OB6. | Fixture tests: basic wpad refused, open mesh refused, key never in plan. Lab: two-AP matrix from 8.4. | L5, OB6 lab |
 | OB6 | Wi-Fi link: pre-check scan, plan, 5 minute rollback window, verify, unplug flow, link health card. Needs a lab run with two devices first. | Lab: link up, unplug, survive; forced failure restores wired config. | L0d (window parameter), L4, a lab run with two devices |
 
-Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6. OB0 is pure code and can start once R2 is in. OB4 can start after OB0 and the `sqm` catalog file. UI parts of each slice are listed in [ui.md](ui.md) section 12 and placed by the UI v3 plan (section 1.4 there): build UX0, UX1 and UX8 before OB1 so the flow is built once. Place in the whole roadmap: [goal review](reviews/goal-review-2026-11-16.md) section 6.
+Order: OB0, OB0b, OB1, OB2, OB3, OB4, OB5, OB6a, OB6. OB0 is pure code and can start once R2 is in. OB4 can start after OB0 and the `sqm` catalog file. UI parts of each slice are listed in [ui.md](ui.md) section 12 and placed by the UI v3 plan (section 1.4 there): build UX0, UX1 and UX8 before OB1 so the flow is built once. Place in the whole roadmap: [goal review](reviews/goal-review-2026-11-16.md) section 6.
 
 **Tests without a second lab device:** OB2 can run with the AX23 as the "next AP" copying from the store of the live APs; it writes only to the AX23 (the "fast roaming on the other AP" card is skipped). OB6 needs a parent AP that is written to (STP, channel), so it waits for the lab router with a radio or his OK on one live AP.
 

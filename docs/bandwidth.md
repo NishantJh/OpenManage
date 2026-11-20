@@ -112,7 +112,7 @@ Pillar 6, plan Section 13. Parent design: [bandwidth-design.md](#bandwidth-and-f
 2. **Only devices with a WAN are read for nlbwmon.** One router in a home; reading two cascaded routers would count a device twice.
 3. **New tables, not `wifi_clients`.** Wired devices have no Wi-Fi row, and adding them there would put them on the map and other Wi-Fi lists. Rows use the same keyed MAC hash, so names and the hidden flag still join. No MAC is stored, only the masked hint.
 4. **Flows are live only, nothing stored.** This replaces "keep 7 days" in the parent design: no table, no retention, less private data. History can be added later if wanted.
-5. **OpenManage never changes offload or `nf_conntrack_acct`.** It reports what it finds.
+5. **OpenManage never changes offload or `nf_conntrack_acct` by itself.** It reports what it finds. Changed 2026-11-20: the user may opt in to "Faster routing" on a device, with a recommendation from its hardware and these trade-offs shown first ([offload](offload.md)).
 
 ### B2a-B2c: built
 
