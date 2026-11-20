@@ -400,7 +400,7 @@ Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, *
 3. **One basket:** edits from any sub-page collect in a bottom bar; review in plain words; apply shows steps; Undo on the result.
 4. **Expert > All settings:** raw tree for any package, admin only.
 5. **Find this device** (L23): header menu item and Tools button; shows "Blinking for 30 s" with Stop. **Status light** on/off in Settings > Lights (L19).
-6. **Optional safety and security cards** (planned, hold until lab): Settings > Wireless security picker with a client-compatibility warning (WPA3 mixed, WPA3 only, guest OWE); Settings > Access "Trusted certificate" (own or free ACME, expiry warning); Settings > Services "Restart if the internet is gone" (off by default, 3 restarts in 24 h limit). Design: [settings-full](settings-full.md) 5.8, 5.9; [guest-wifi](guest-wifi.md).
+6. **Optional safety and security cards** (planned, hold until lab): Settings > Wireless security picker with a client-compatibility warning (WPA3 mixed, WPA3 only, guest OWE); Settings > Access "Trusted certificate" (own or free ACME, expiry warning); Settings > Services "Restart if the internet is gone" (off by default, 3 restarts in 24 h limit); Settings > Network bridge row "IGMP snooping" (off, recommended only for IPTV or heavy multicast, known issues listed). Design: [settings-full](settings-full.md) 5.8, 5.9, 5.10; [guest-wifi](guest-wifi.md).
 7. **Block this device** (L18): client row menu item; the basket line reads "Block Living-room TV from the internet"; Undo unblocks.
 
 ## Working on the UI

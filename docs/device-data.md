@@ -326,6 +326,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | addresses | neighbour (device, IP) | MAC, seen | ARP |
 | addresses | address (IP) | merged sources, note, role, tag, conflict | derived from the rows above + user |
 | firewall | zone, forwarding, rule (device, section) | name, networks, policy | UCI `firewall` |
+| network | bridge multicast (device, bridge) | `igmp_snooping`, `multicast_querier`, seen multicast groups and senders (counts only) | UCI `network`, bridge read (L13, planned) |
 | services | watchcat (device) | enabled, ping address, check every, wait before restart, restart limit, restarts in 24 h, last restart | UCI `watchcat`, restart log (L19, planned) |
 | system | device certificate (device) | subject name, issuer, expiry, source (self-made, own, ACME); **no key** (sealed path 5.4) | `uhttpd` config and certificate file read (L11, planned) |
 | services | WireGuard interface (device, name) | address, port, peer count, last handshake per peer; keys never stored (digest only) | UCI `network`, `wg show` (L21, planned) |

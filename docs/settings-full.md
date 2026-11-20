@@ -222,6 +222,15 @@ Opt-in switch on the router's Services card, **off by default**. Uses the `watch
 - Every restart it causes is recorded as a change (source "watchcat") and raises an attention card on the next poll, so an outage is never hidden.
 - Written through the usual preview, backup and undo. Done when (lab): block the ping target on the lab router, it restarts after the wait; the limit stops a third repeat; turning the switch off removes the config.
 
+### 5.10 IGMP snooping (L13)
+
+A bridge option (`igmp_snooping`) that sends multicast streams only to ports that asked for them, instead of every port and every Wi-Fi client. Off by default in OpenManage's own writes; a per-bridge opt-in switch in Settings > Network (Expert), with a recommendation card only where it helps.
+
+- **When recommended:** the store shows heavy multicast: an IPTV set-top box or IPTV VLAN, or measured multicast counters on Wi-Fi bridges that crowd the air. Otherwise the card is not shown (a typical home gains nothing).
+- **Known issues, shown before Apply:** (1) the bridge needs an IGMP querier, else lists time out after a few minutes and streams or discovery stop; one device per network should be querier (the router by default, `multicast_querier`), and OpenManage names which. (2) Discovery by multicast (mDNS: AirPlay, Chromecast, printers; SSDP) can fail for devices that do not send IGMP joins, mostly on Wi-Fi, so the switch is refused when the store shows such devices on that bridge unless the user accepts the warning. (3) Some Wi-Fi drivers or older switch chips drop or flood multicast anyway; the lab check decides per board (S14). (4) With the Wi-Fi option "multicast to unicast" (L14) on, much of the Wi-Fi benefit already exists, so the card prefers that first.
+- Safety: preview, backup and rollback as usual; the done-check reads the option back and the health step confirms the device is still reachable. Undo restores the old value.
+- Done when (lab): switch on for a lab bridge, a multicast test stream reaches only the joined port, a mDNS test device keeps working with the querier on, undo restores flooding.
+
 ## 6. Data model
 
 ### 6.1 Reads come from the store
@@ -322,7 +331,7 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 | L10 | System: logging (incl. "Send logs to another computer": remote syslog address and port, plain field), NTP server, description, all `system` options | Lab apply + forced rollback. |
 | L11 | Access: dropbear instances, device web page (uhttpd), device password, SSH keys; optional device HTTPS certificate (5.8) | Lab: SSH port change verified at the new port and stored; removing OpenManage's key is refused; password change leaves key login working; certificate swap keeps the device web page reachable or rolls back. |
 | L12 | Interfaces: every protocol LuCI core offers (static, DHCP, PPPoE, DHCPv6, unmanaged), IPv6 fields, add and delete an interface, zone assignment; Simple "Internet" and "Local network" cards | Lab: WAN static ↔ DHCP on the VM; delete of the management interface refused. Router test only with him at his desk. |
-| L13 | Ports and bridges (not VLANs), global options | Lab: MTU and bridge member change on a non-management bridge. |
+| L13 | Ports and bridges (not VLANs), global options, IGMP snooping switch per bridge (5.10) | Lab: MTU and bridge member change on a non-management bridge. |
 | L14 | Wireless: all radio and network options, MAC filter, add and delete a network (password through L5), mesh and client links read-only. Security picker: WPA2 (default), WPA2/WPA3 mixed, WPA3 only, and open-encrypted OWE for guest networks, each with a plain client-compatibility warning from the stored client list (old devices and the Echo EM3 case); needs a full `wpad` build (S14 hides the choice with the reason when absent); WPA3 only and required PMF are never pre-selected. Tuning options get plain labels and a recommended mark (multicast to unicast, DTIM, minimum signal, minimum data rate, 802.11v, proxy ARP, isolation, hidden, client limit `maxassoc`, power, width); a field the radio or wpad build cannot do is hidden with the reason (S14). Minimum signal and minimum rate previews list the clients from the store that would likely lose Wi-Fi. MAC deny list doubles as "Block on Wi-Fi" (L18 shortcut) where no router is managed. | Radio: add a second SSID, a client joins, delete it; WPA3 mixed and OWE networks each take a test client; reconnect tick enforced; a minimum-signal preview names the weak test client. |
 | L15 | DHCP and DNS: all dnsmasq tabs, IPv6 (odhcpd), hostnames and DNS records; static leases link to Addresses | Lab: add a hostname, resolve it from a lab client; bad option rolled back by the health step. |
 | L16 | Routes and rules, IPv4 and IPv6 | Lab: add a route, see it in the stored live routes, undo. |
@@ -360,4 +369,6 @@ All nine defaults accepted. The answer is in brackets.
 11. **Watchcat** ("Restart if the internet is gone"): opt-in, off by default, reboot limit and back-off (5.9). [Yes, 2026-11-20.]
 12. **Device HTTPS certificate:** optional, own certificate or ACME (plan 5.6). [Yes, 2026-11-20.]
 13. **VPN: WireGuard only.** No OpenVPN, no Tailscale. [His answer 2026-11-20.]
-14. **Not planned:** ad blocking and DNS over HTTPS. [No, 2026-11-20.] Firmware update window, captive portal, Prometheus/SNMP and IGMP snooping were explained to him and wait for his answer.
+14. **Not planned:** ad blocking and DNS over HTTPS. [No, 2026-11-20.] Firmware update window, captive portal and Prometheus/SNMP: skipped (his answer 2026-11-20).
+15. **IGMP snooping:** opt-in per bridge with a recommendation only where it helps (5.10). [Yes, 2026-11-20.]
+16. **802.11k and nrsyncd** stay in the usteer plan (wifi R11). [Yes, 2026-11-20.]
