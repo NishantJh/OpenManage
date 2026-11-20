@@ -187,10 +187,19 @@ export default function PlanCanvas({
           if (reach && !editing && !moved) showReadout(e);
           else if (moved) setRead(null);
         }}
-        onPointerLeave={() => setRead(null)}
+        onPointerLeave={(e) => {
+          // A touch tap lifts the finger and fires pointerleave at once; keep its readout.
+          if (e.pointerType !== "touch") setRead(null);
+        }}
         onPointerUp={(e) => {
           pz.up(e);
           ed.up();
+          // A tap (not a pan or a drag) leaves the readout on the plan for touch screens, where
+          // there is no hover. Desktop hover already sets it.
+          if (reach && !editing) {
+            const d = downAt.current;
+            if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 6) showReadout(e);
+          }
         }}
         onPointerCancel={(e) => {
           pz.up(e);
