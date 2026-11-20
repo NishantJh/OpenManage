@@ -115,7 +115,8 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | OB0b first contact (prepare helper, 6.1 path A) **built** (`PrepareDevice.tsx`; reached from the Home empty state; the DHCP-off check waits for enrolment) | One `FlowShell` step: two tabs "Command" and "In the device web page" (LuCI click path for the device's version), each a copy block; numbered sub-steps (copy, disconnect this PC when computed, cable, run, reconnect, Check); "Check" names the failed step; one-line undo block under "Prepared it but changed your mind?" |
 | Shown-once secrets (N1a recovery key, OB1/OB3 device password, API token) | One kit part: value in mono, Copy, "I saved it" tick that unlocks Continue; never shown again |
 | OB4 smooth internet (SQM), OB5 tuner | Guided card on Home and on the router's Overview; details in Settings > Services |
-| OB6 link by Wi-Fi | Guided flow from Connections and the AP's Overview |
+| OB6 link by Wi-Fi (security lines, OB6a) | Guided flow from Connections and the AP's Overview |
+| NO2 faster routing ([offload](offload.md)) | Guided card on the router Overview and on AP radios; details in Settings > Services |
 | Full settings L6-L8 | Device > Settings: Simple cards, search, basket bar (UX9 gives the kit parts) |
 | L9-L21 coverage | Settings list groups: System · Network · Services · Expert |
 | L22 Status, L23 Tools | Device tabs Status and Tools (Expert) |

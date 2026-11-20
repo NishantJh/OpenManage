@@ -60,6 +60,8 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 **6. Bandwidth**
 - B3a live connections (admin, view-only, nothing stored); B3b UI card. Plan: [docs/bandwidth.md](bandwidth.md).
 
+**6a. Faster routing (offload).** NSS/ECM, SFE, MediaTek PPE/WED and software flow offload as a per-device opt-in with a hardware-based recommendation, wired and Wi-Fi separately; slices NO0-NO4, on hold until lab tests: [docs/offload.md](offload.md).
+
 **6b. UI**
 - Public copy of `COMMERCIAL.md` for the sidebar link (currently the private repository).
 - Leftover raw controls in Dashboard, Usage, Users, NetworkPlan, GuestWifiQR.
@@ -74,7 +76,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **8. VLANs**
 - Pick-and-choose firewall editor (spec in [docs/vlans.md](vlans.md)): uses checklist, Ask before any block, locked rows, advanced rule view.
-- V6 access ports (opt-in); V7 move an existing SSID to a VLAN (opt-in); V8 swconfig support (needs a swconfig lab device); V9 IoT extras (opt-in mDNS reflector); V10 AP-local guest zone for wireless-backhaul APs; V11 batman-adv mesh carrying VLANs (advanced, opt-in).
+- V6 access ports (opt-in); V7 move an existing SSID to a VLAN (opt-in); V8 swconfig support (needs a swconfig lab device); V9 IoT extras (opt-in mDNS reflector); V10 AP-local guest zone for wireless-backhaul APs; V11 batman-adv mesh carrying VLANs (advanced, opt-in). Mesh security (SAE only, wpad-mesh check) is OB6a in [one-button-setup](one-button-setup.md) 8.4.
 - Later: per-passphrase VLAN (`wpa_psk_file` with `vlanid`); RADIUS dynamic VLAN; dnsmasq DNS split policy.
 - Never suggest switch changes without a tested recipe.
 
