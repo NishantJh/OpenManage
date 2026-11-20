@@ -34,7 +34,7 @@ var healthDetailOperation = withTimeout(healthDetailTimeout, readOperation("heal
 		`df -k /overlay | awk 'NR==2{print "overlay",$2,$3}'; `+
 		`df -k /tmp | awk 'NR==2{print "tmp",$2,$3}'; `+
 		`for s in dropbear network dnsmasq odhcpd uhttpd usteer watchcat; do `+
-		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { [ "$s" != dnsmasq ] || uci -q get dhcp.@dnsmasq[0] >/dev/null; } && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`))
+		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { [ "$s" != dnsmasq ] || [ -n "$(uci -q get dhcp.@dnsmasq[0])" ]; } && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`))
 
 type healthStorage struct {
 	SizeKB      int64 `json:"size_kb"`
