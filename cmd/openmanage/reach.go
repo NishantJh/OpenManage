@@ -55,14 +55,6 @@ func wallLoss(material string, band int) float64 {
 	return 0
 }
 
-// strongerMaterialOf returns the name with the larger loss for the band; a shared wall keeps it.
-func strongerMaterialOf(a, b string, band int) string {
-	if wallLoss(b, band) > wallLoss(a, band) {
-		return b
-	}
-	return a
-}
-
 type reachWall struct {
 	X1, Y1, X2, Y2 float64
 	Material       string

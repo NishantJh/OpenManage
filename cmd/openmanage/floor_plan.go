@@ -63,11 +63,6 @@ func wallMaterialKnown(name string) bool {
 	return false
 }
 
-// loss returns the wall's loss in dB for the band, or zero for an unknown name.
-func (w *floorWalls) loss(side string, band int) float64 {
-	return wallLoss(w.material(side), band)
-}
-
 // material names the material of one side; an empty or nil entry is drywall.
 func (w *floorWalls) material(side string) string {
 	var name string

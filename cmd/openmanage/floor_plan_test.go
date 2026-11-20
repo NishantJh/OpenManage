@@ -47,10 +47,10 @@ func TestFloorWallsValidate(t *testing.T) {
 	if err := good.validate(); err != nil {
 		t.Fatalf("known wall materials rejected: %v", err)
 	}
-	if got := good.Rooms[0].Walls.loss("n", 5); got != 10 {
+	if got := wallLoss(good.Rooms[0].Walls.material("n"), 5); got != 10 {
 		t.Fatalf("brick loss at 5 GHz = %v, want 10", got)
 	}
-	if got := good.Rooms[0].Walls.loss("n", 24); got != 6 {
+	if got := wallLoss(good.Rooms[0].Walls.material("n"), 24); got != 6 {
 		t.Fatalf("brick loss at 2.4 GHz = %v, want 6", got)
 	}
 	// A side with no material is drywall.
