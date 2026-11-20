@@ -24,6 +24,8 @@ func withTimeout(d time.Duration, op operation) operation {
 // tolerates missing files (no sensor, no such service) by printing nothing for them.
 // Services are checked only if their init script exists and is enabled. The firewall
 // is left out: firewall4 applies nftables rules once and has no process to find.
+// dnsmasq is checked only if a dhcp dnsmasq section exists: an AP has none, and
+// procd then reports it active with no instances (a false warning, lab 2026-11-21).
 var healthDetailOperation = withTimeout(healthDetailTimeout, readOperation("health_detail", "Resource detail",
 	`awk '/^MemTotal:/{t=$2}/^MemAvailable:/{a=$2}END{print "mem",t,a}' /proc/meminfo; `+
 		`echo "load $(cut -d' ' -f1-3 /proc/loadavg)"; `+
@@ -32,7 +34,7 @@ var healthDetailOperation = withTimeout(healthDetailTimeout, readOperation("heal
 		`df -k /overlay | awk 'NR==2{print "overlay",$2,$3}'; `+
 		`df -k /tmp | awk 'NR==2{print "tmp",$2,$3}'; `+
 		`for s in dropbear network dnsmasq odhcpd uhttpd usteer watchcat; do `+
-		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`))
+		`[ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && { [ "$s" != dnsmasq ] || [ -n "$(uci -q get dhcp.@dnsmasq[0])" ]; } && { /etc/init.d/$s running && echo "svc $s up" || echo "svc $s down"; }; done; true`))
 
 type healthStorage struct {
 	SizeKB      int64 `json:"size_kb"`
