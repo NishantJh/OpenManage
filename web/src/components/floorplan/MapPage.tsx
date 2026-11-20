@@ -1069,12 +1069,12 @@ export default function MapPage({
               readoutAt={reachOn ? readoutAt : undefined}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
+            {reachOn && !editing && reachData && (
+              <ReachLegend view={reachData} onSetWalls={openWalls} floorNote={!simple} />
+            )}
           </div>
           {coverageShown && coverage.state.phase === "ready" && (
             <CoverageLegend view={coverage.state.data} />
-          )}
-          {reachOn && !editing && reachData && (
-            <ReachLegend view={reachData} onSetWalls={openWalls} floorNote={!simple} />
           )}
           {reachOn && !editing && reach.state.phase === "loading" && (
             <div className="fp-reach-legend">Estimating Wi-Fi reach…</div>
