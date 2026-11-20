@@ -549,7 +549,8 @@ echo "PASS: a static host configured on the DHCP host names a client ahead of th
 api GET /api/ipam
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "address list returned HTTP $status"; }
 json 'assert d["subnets"], d; r={a["ip"]:a for a in d["addresses"]}["192.168.1.50"]; assert "lease" in r["sources"] and r["mac_hint"]=="aa:bb:cc:••:••:••" and isinstance(d["conflicts"],list), r' < "$body"
-! grep -q "11:22:33" "$body" || fail "address list leaked the full MAC address"
+# Administrators get the full MACs only in the "macs" field (docs/api.md); everywhere else they stay masked.
+json 'import json as j; t=j.dumps([{k:v for k,v in a.items() if k!="macs"} for a in d["addresses"]]); assert "11:22:33" not in t, t' < "$body" || fail "address list leaked the full MAC address outside macs"
 ipam_subnet="$(json 'print(d["subnets"][0]["cidr"])' < "$body")"
 api GET "/api/ipam/free?subnet=$ipam_subnet"
 [[ "$status" == 200 ]] || { cat "$body" >&2; fail "free address hint returned HTTP $status"; }
