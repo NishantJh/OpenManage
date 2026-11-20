@@ -1832,6 +1832,14 @@ tr.selected td {
 .fp-reach-pulse {
   animation: fp-reach-out 4s linear infinite;
 }
+/* The three copies share one loop: 0 s, 4/3 s and 8/3 s. In CSS so the control gate sees no
+   inline styles; the values match the 4 s loop above. */
+.fp-reach-pulse-1 {
+  animation-delay: 1.333s;
+}
+.fp-reach-pulse-2 {
+  animation-delay: 2.667s;
+}
 @keyframes fp-reach-out {
   from {
     transform: scale(0.7);

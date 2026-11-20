@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReachView } from "../../types";
-import { fadeDelays, pointDBM, reachAt, reachPolygon, reachRadius, rayAt } from "./reach";
+import { pointDBM, reachAt, reachPolygon, reachRadius, rayAt } from "./reach";
 
 const floorRays = (d: number) => Array.from({ length: 72 }, () => d);
 
@@ -71,11 +71,7 @@ describe("reachAt", () => {
   });
 });
 
-describe("fadeDelays and reachRadius", () => {
-  it("spaces the copies evenly over the loop", () => {
-    expect(fadeDelays(3, 4000)).toEqual([0, 1333, 2667]);
-    expect(fadeDelays(0, 4000)).toEqual([]);
-  });
+describe("reachRadius", () => {
   it("averages the rays of one band", () => {
     expect(reachRadius([2, 4, 6])).toBe(4);
     expect(reachRadius([])).toBe(0);

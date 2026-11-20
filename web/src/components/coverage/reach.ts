@@ -76,11 +76,6 @@ export function reachAt(
   return { ...best, label };
 }
 
-// Three copies of the arcs, evenly spaced over the loop, so the pulse never bunches up.
-export function fadeDelays(copies = 3, loopMs = 4000): number[] {
-  return Array.from({ length: copies }, (_, i) => Math.round((loopMs / copies) * i));
-}
-
 // Mean reach of one band, for the per-access-point readout.
 export function reachRadius(rays: number[]): number {
   if (!rays.length) return 0;

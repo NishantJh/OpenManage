@@ -1,8 +1,7 @@
 import { Button } from "../ui";
 import type { FloorPlacement, ReachView } from "../../types";
-import { fadeDelays, reachPolygon } from "./reach";
+import { reachPolygon } from "./reach";
 
-const LOOP_MS = 4000;
 const FADE_COPIES = 3;
 
 // The reach layer (UX10d): nested heat polygons for the three bands, dashed arc lines, and three
@@ -21,7 +20,6 @@ export default function ReachLayer({
   animate: boolean;
   clip: { w: number; h: number };
 }) {
-  const delays = fadeDelays(FADE_COPIES, LOOP_MS);
   return (
     <g className="fp-reach-layer" pointerEvents="none">
       <defs>
@@ -47,8 +45,8 @@ export default function ReachLayer({
             <polygon points={usable} className="fp-reach-arc fp-reach-arc-usable" />
             <polygon points={weak} className="fp-reach-arc fp-reach-arc-weak" />
             {animate &&
-              delays.map((delay, i) => (
-                <g key={i} className="fp-reach-pulse" style={{ animationDelay: `${delay}ms` }}>
+              Array.from({ length: FADE_COPIES }, (_, i) => (
+                <g key={i} className={"fp-reach-pulse fp-reach-pulse-" + i}>
                   <polygon points={usable} className="fp-reach-arc fp-reach-arc-usable" />
                   <polygon points={weak} className="fp-reach-arc fp-reach-arc-weak" />
                 </g>
