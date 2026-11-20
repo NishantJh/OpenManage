@@ -81,7 +81,7 @@ Starts at the end of the add-AP wizard, or "Set up" on an enrolled AP that has n
 
 | Area | Value | Why |
 |---|---|---|
-| Security | WPA2-PSK (`psk2+ccmp`), management frame protection optional (`ieee80211w=1`) | Works on old and new devices. WPA3-only and required PMF break some clients (Echo EM3 case). WPA3 mixed under "More". |
+| Security | WPA2-PSK (`psk2+ccmp`), management frame protection optional (`ieee80211w=1`) | Works on old and new devices. WPA3-only and required PMF break some clients (Echo EM3 case). WPA3 mixed under "More" (settings-full L14 security picker, with the client-compatibility warning; guest networks may use OWE, see [guest-wifi](guest-wifi.md)). |
 | 2.4 GHz | channel 1, 6 or 11, 20 MHz | 40 MHz on 2.4 hurts neighbours and speed in busy areas. |
 | 5 GHz | non-DFS channel (36-48 or 149-161), 80 MHz. Where the country allows only one non-DFS 80 MHz block (36-48, most of Europe) and another AP is in range: 40 MHz, so two APs do not share one channel. | DFS is opt-in because radar hops drop clients (matches the editor, which refuses DFS until settings-full L0d gives timings). |
 | 6 GHz radio (if any) | left off in v1, one line says so | 6 GHz needs WPA3 only, which breaks the WPA2 default. Later: its own network. |

@@ -120,6 +120,7 @@ Device page tabs: Overview · Settings · *Status* · *Tools* · Backups · Firm
 | Full settings L6-L8 | Device > Settings: Simple cards, search, basket bar (UX9 gives the kit parts) |
 | L9-L21 coverage | Settings list groups: System · Network · Services · Expert |
 | L22 Status, L23 Tools | Device tabs Status and Tools (Expert) |
+| WPA3 and OWE (L14), device HTTPS certificate (L11), watchcat (L19) | Security choice on the network editor (Wi-Fi > Networks > Details, Expert; Simple shows only the recommended WPA2 and a guest "Open but encrypted" option with the compatibility sentence); "Trusted certificate" card in Settings > Access (Expert); "Restart if the internet is gone" switch with its limits on the router's Services card (Expert), one attention card per automatic restart |
 | Find this device (L23), status light (L19) | "Find this device" in the device header menu (both modes), on the setup result card and as a palette action; status light in Settings > Lights |
 | Block this device (L18, L14), Pause this device (goal review N7) | Client row menu (Wi-Fi clients, Addresses, device "Connected now"); lands in the basket like any edit; a paused client shows a "Paused until" pill with Resume |
 | Board facts (S14) | No screen; a field the device cannot do is hidden with a "Why?" reason |

@@ -67,9 +67,9 @@ Three levels. Every option on a device is reachable at one of them.
 | System > System: logging, NTP server, description | Settings > System | Missing | Advanced | L10 |
 | System > Administration: password | Settings > Access: "Device password" | Missing | Advanced | L11 |
 | System > Administration: SSH access, SSH keys | Settings > Access | Read-only, 3 fields | Advanced | L11 |
-| System > Administration: HTTP(S) access (uhttpd) | Settings > Access: "Device web page" (on, off, HTTPS only) | Missing | Advanced | L11 |
+| System > Administration: HTTP(S) access (uhttpd) | Settings > Access: "Device web page" (on, off, HTTPS only) and optional "Trusted certificate" (own certificate, or free one by ACME) | Missing | Advanced | L11 |
 | System > Software | Device **Software** tab | Built | Advanced | – |
-| System > Startup (services) | Settings > Services: on at boot, start, stop, restart | Three fixed restarts (`maintenance_ops.go`) | Advanced | L19 |
+| System > Startup (services) | Settings > Services: on at boot, start, stop, restart; "Restart if the internet is gone" (watchcat, opt-in) | Three fixed restarts (`maintenance_ops.go`) | Advanced | L19 |
 | System > Startup: local startup (`rc.local`) | Settings > Services: "Startup script" | Missing | Expert | L20 |
 | System > Scheduled tasks (crontab) | Settings > Services: "Scheduled tasks" | Missing | Expert | L20 |
 | System > Mount points | Settings > Storage | Missing | Advanced | L19 |
@@ -90,7 +90,7 @@ Three levels. Every option on a device is reachable at one of them.
 | Network > Firewall: zones, forwards, rules, NAT, IP sets | Settings > Firewall | 6 options, unsafe (P2-8) | Advanced; "Open a port" card in Simple (router only) | L17, L18 |
 | Network > Diagnostics | Device page **Tools**: ping, traceroute, name lookup with a typed target | Fixed triage checks only | Advanced | L23 |
 | (no LuCI page) Find this device | Device page header menu and Tools: "Find this device" blinks its light | Missing | Simple | L23 |
-| Network > SQM, DDNS, UPnP, WireGuard, others | Settings > Services, shown only when the package is installed; else an "Install" card | Missing | Advanced | L21 |
+| Network > SQM, DDNS, UPnP, WireGuard (only VPN; no OpenVPN or Tailscale), others | Settings > Services, shown only when the package is installed; else an "Install" card | Missing | Advanced | L21 |
 | Any other package (adblock, mwan3, statistics …) | Expert > All settings | Read-only | Expert | L9 |
 
 ### 3.2 Simple cards (the whole Simple level)
@@ -204,6 +204,24 @@ Each rule is part of the slice's "Done when". Full reasons: [security review](re
 - **UI prefs** (P12): allow-list of keys; unknown keys refused.
 - **Two-step login (TOTP)** is optional: off by default, turned on per user (decided 2026-11-17).
 
+### 5.8 Optional device HTTPS certificate (L11)
+
+Optional, off by default; the device keeps its self-made certificate until the user asks. Two ways, both Expert, both shown as one "Trusted certificate" card on Settings > Access.
+
+- **Own certificate:** paste or upload certificate and private key. The key goes through the sealed secret path (5.4): write-only, never in previews, history, audit, logs or the store. A key that does not match the certificate, a chain that is expired, or a name that is not the device's address or name is refused before any write.
+- **Free certificate (ACME):** needs the `acme` package, a public name and the device reachable from the internet on port 80 or a DNS challenge. Shown only when those hold; otherwise the card says what is missing. The package install is its own explicit step. Renewal is the package's job; OpenManage reads the expiry and raises one attention card 14 days before it.
+- Safety: backup first, rollback restores the old certificate and uhttpd settings, the done-check opens the device web page over HTTPS and (when set) over HTTP. OpenManage's own link to the device is SSH, so a bad certificate never cuts management. "HTTPS only" is offered only after the check passes. Done when (lab): a self-made test certificate is installed, the page loads, a wrong key is refused, and rollback brings the old one back.
+
+### 5.9 Restart if the internet is gone (watchcat, L19)
+
+Opt-in switch on the router's Services card, **off by default**. Uses the `watchcat` package (an "Install" card when missing). Plain words: "If this device cannot reach the internet for N minutes, restart it."
+
+- Fields: ping address (default: the stored gateway, then a public address the user can change), check every (default 1 min), wait before restart (default 30 min), and a limit of 3 restarts in 24 h after which it only raises an attention card and stops restarting (no reboot loop). Values are bounded; the minimum wait is 10 min.
+- Only on a device with a WAN or an upstream address to ping. Not offered on an AP-only network device that has no upstream beyond its own router; there the ping address must be the router.
+- Never triggers while a firmware flash, restore or rollout is running (the claim in 5.1 holds; the switch pauses and resumes).
+- Every restart it causes is recorded as a change (source "watchcat") and raises an attention card on the next poll, so an outage is never hidden.
+- Written through the usual preview, backup and undo. Done when (lab): block the ping target on the lab router, it restarts after the wait; the limit stops a third repeat; turning the switch off removes the config.
+
 ## 6. Data model
 
 ### 6.1 Reads come from the store
@@ -302,17 +320,17 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 |---|---|---|
 | L9 | Expert "All settings" writes: any package, section, option; always management class + pinned backup | Lab: set an option in a package with no catalog entry; undo restores it. Secrets stay locked. |
 | L10 | System: logging (incl. "Send logs to another computer": remote syslog address and port, plain field), NTP server, description, all `system` options | Lab apply + forced rollback. |
-| L11 | Access: dropbear instances, device web page (uhttpd), device password, SSH keys | Lab: SSH port change verified at the new port and stored; removing OpenManage's key is refused; password change leaves key login working. |
+| L11 | Access: dropbear instances, device web page (uhttpd), device password, SSH keys; optional device HTTPS certificate (5.8) | Lab: SSH port change verified at the new port and stored; removing OpenManage's key is refused; password change leaves key login working; certificate swap keeps the device web page reachable or rolls back. |
 | L12 | Interfaces: every protocol LuCI core offers (static, DHCP, PPPoE, DHCPv6, unmanaged), IPv6 fields, add and delete an interface, zone assignment; Simple "Internet" and "Local network" cards | Lab: WAN static ↔ DHCP on the VM; delete of the management interface refused. Router test only with him at his desk. |
 | L13 | Ports and bridges (not VLANs), global options | Lab: MTU and bridge member change on a non-management bridge. |
-| L14 | Wireless: all radio and network options, MAC filter, add and delete a network (password through L5), mesh and client links read-only. Tuning options get plain labels and a recommended mark (multicast to unicast, DTIM, minimum signal, minimum data rate, 802.11v, proxy ARP, isolation, hidden, client limit `maxassoc`, power, width); a field the radio or wpad build cannot do is hidden with the reason (S14). Minimum signal and minimum rate previews list the clients from the store that would likely lose Wi-Fi. MAC deny list doubles as "Block on Wi-Fi" (L18 shortcut) where no router is managed. | Radio: add a second SSID, a client joins, delete it; reconnect tick enforced; a minimum-signal preview names the weak test client. |
+| L14 | Wireless: all radio and network options, MAC filter, add and delete a network (password through L5), mesh and client links read-only. Security picker: WPA2 (default), WPA2/WPA3 mixed, WPA3 only, and open-encrypted OWE for guest networks, each with a plain client-compatibility warning from the stored client list (old devices and the Echo EM3 case); needs a full `wpad` build (S14 hides the choice with the reason when absent); WPA3 only and required PMF are never pre-selected. Tuning options get plain labels and a recommended mark (multicast to unicast, DTIM, minimum signal, minimum data rate, 802.11v, proxy ARP, isolation, hidden, client limit `maxassoc`, power, width); a field the radio or wpad build cannot do is hidden with the reason (S14). Minimum signal and minimum rate previews list the clients from the store that would likely lose Wi-Fi. MAC deny list doubles as "Block on Wi-Fi" (L18 shortcut) where no router is managed. | Radio: add a second SSID, a client joins, delete it; WPA3 mixed and OWE networks each take a test client; reconnect tick enforced; a minimum-signal preview names the weak test client. |
 | L15 | DHCP and DNS: all dnsmasq tabs, IPv6 (odhcpd), hostnames and DNS records; static leases link to Addresses | Lab: add a hostname, resolve it from a lab client; bad option rolled back by the health step. |
 | L16 | Routes and rules, IPv4 and IPv6 | Lab: add a route, see it in the stored live routes, undo. |
 | L17 | Firewall: defaults, zones, forwardings | Lab: analyzer cases; zone edit on a non-management zone applied. |
 | L18 | Firewall: port forwards, traffic rules, NAT rules, IP sets; Simple "Open a port" card; "Block this device" shortcut on a client (fills a named, tagged reject rule by MAC on the router; in AP-only mode the MAC deny list on the APs, L14), shown in the basket like any edit, Undo removes it | Lab: forward a port to a lab client and reach it from the WAN side; reorder rules; block and unblock a lab client. |
-| L19 | Services (on at boot, start, stop, restart), Storage, Lights ("Status light" on/off as UCI `system.led`, LED list from S14) | Lab: stop and start a harmless service; refusal list enforced; status light off survives a reboot. |
+| L19 | Services (on at boot, start, stop, restart), Storage, Lights ("Status light" on/off as UCI `system.led`, LED list from S14), "Restart if the internet is gone" (watchcat, plan 5.7) | Lab: stop and start a harmless service; refusal list enforced; status light off survives a reboot; watchcat on the lab router reboots it after a blocked ping and backs off after repeated reboots. |
 | L20 | Scheduled tasks, startup script, firewall include (decision 1). Lines written by Wi-Fi schedules ([wifi](wifi.md) R10) are one tagged block, shown locked with "Managed by Wi-Fi schedule". | Lab: add a cron line, see it run, undo restores the file; the tagged block cannot be edited here. |
-| L21 | Installed-service pages. First SQM (used by one-button setup OB4), then DDNS, UPnP, WireGuard; "Install" card when missing | Per package: lab apply; SQM page and OB4 write the same options. |
+| L21 | Installed-service pages. First SQM (used by one-button setup OB4), then DDNS, UPnP, WireGuard (the only VPN page); "Install" card when missing | Per package: lab apply; SQM page and OB4 write the same options. |
 | L22 | Status tab: logs, routes, connections, firewall counters, processes | Output capped and scrubbed (test with a planted secret); works for Operator role. |
 | L23 | Tools tab: ping, traceroute, name lookup with a typed target; "Find this device" (5.5) | Argument tests (shell characters refused); lab run; on the AX23 the light blinks and its old trigger is back after 30 s. |
 | L24 | Parity checklist `docs/luci-parity.md`: every LuCI menu entry on 24.10 and 25.12 → screen, checked on the AX23 and the main router | Every row ticked or listed as "not copied" with the reason from 3.3. Only then call LuCI redundant. |
@@ -338,3 +356,8 @@ All nine defaults accepted. The answer is in brackets.
 7. **IPv6:** in Advanced only, no Simple card. [Yes.]
 8. **First service pages:** SQM, then DDNS, UPnP, WireGuard. [Yes.]
 9. **Status and Tools for the Operator role** (read-only and diagnostics), settings for Admin only. [Yes. Changed 2026-11-17 for logs only: Admin by default, a setting opens them to Operator.]
+10. **WPA3 and OWE** in the L14 security picker; WPA2 stays the default. [Yes, 2026-11-20.]
+11. **Watchcat** ("Restart if the internet is gone"): opt-in, off by default, reboot limit and back-off (5.9). [Yes, 2026-11-20.]
+12. **Device HTTPS certificate:** optional, own certificate or ACME (plan 5.6). [Yes, 2026-11-20.]
+13. **VPN: WireGuard only.** No OpenVPN, no Tailscale. [His answer 2026-11-20.]
+14. **Not planned:** ad blocking and DNS over HTTPS. [No, 2026-11-20.] Firmware update window, captive portal, Prometheus/SNMP and IGMP snooping were explained to him and wait for his answer.
