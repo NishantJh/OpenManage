@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { KeyRound, Wifi } from "lucide-react";
+import { ChevronDown, KeyRound, Wifi } from "lucide-react";
 import StateFreshness from "./StateFreshness";
 import WifiPassphraseCard from "./WifiPassphraseCard";
+import { roamingStatus } from "./wifiRoamingStatus";
 import type { RoamingNetwork, RoamingReport } from "../types";
-import { Button, Callout, Card, EmptyState, RefreshButton, StatusPill } from "./ui";
+import { Button, Callout, Card, DataTable, EmptyState, RefreshButton, StatusPill } from "./ui";
 
 const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 const securityLabel: Record<string, string> = {
@@ -26,20 +27,39 @@ function NetworkCard({
   onOpenRoaming: () => void;
   onChanged: () => void;
 }) {
-  const [passOpen, setPassOpen] = useState(false);
+  const [passOpen, setPassOpen] = useState(false),
+    [detailsOpen, setDetailsOpen] = useState(false);
   const aps = unique(n.members.map((m) => m.device_id)).length;
   const bands = unique(n.members.map((m) => bandLabel[m.band] ?? m.band));
   const security = unique(
     n.members.map((m) => securityLabel[m.encryption] ?? (m.encryption || "open")),
   );
+  const status = roamingStatus(n);
   return (
     <Card
       icon={<Wifi size={16} />}
       tone="violet"
-      title={n.ssid}
+      title={
+        <span className="wifi-net-title">
+          <b title={n.ssid}>{n.ssid}</b>
+          <span className="wifi-net-chips">
+            {security.map((s) => (
+              <StatusPill key={s} tone="info" dot={false}>
+                {s}
+              </StatusPill>
+            ))}
+            {bands.map((b) => (
+              <StatusPill key={b} tone="mute" dot={false}>
+                {b}
+              </StatusPill>
+            ))}
+          </span>
+        </span>
+      }
       subtitle={`On ${aps} access point${aps === 1 ? "" : "s"}`}
-      action={
-        isAdmin ? (
+    >
+      {isAdmin && (
+        <div className="wifi-net-actions">
           <Button
             size="sm"
             icon={<KeyRound size={14} />}
@@ -48,48 +68,56 @@ function NetworkCard({
           >
             Password
           </Button>
-        ) : undefined
-      }
-    >
-      <div className="wifi-net-chips">
-        {security.map((s) => (
-          <StatusPill key={s} tone="info" dot={false}>
-            {s}
-          </StatusPill>
-        ))}
-        {bands.map((b) => (
-          <StatusPill key={b} tone="mute" dot={false}>
-            {b}
-          </StatusPill>
-        ))}
-        {n.excluded ? (
-          <StatusPill tone="mute" dot={false}>
-            Roaming kept off (your choice)
-          </StatusPill>
-        ) : n.uniform ? (
-          <StatusPill tone="ok">Same on every access point</StatusPill>
-        ) : (
-          <a
-            className="ui-card-link"
-            aria-label={"Review the differences for " + n.ssid}
-            href="/wifi?tab=roaming"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              onOpenRoaming();
-            }}
-          >
-            Differs · review
-          </a>
-        )}
+        </div>
+      )}
+      <div className="wifi-net-foot">
+        <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        <Button
+          variant="link"
+          ariaExpanded={detailsOpen}
+          icon={<ChevronDown size={14} />}
+          onClick={() => setDetailsOpen((o) => !o)}
+        >
+          Details
+        </Button>
       </div>
+      {detailsOpen && (
+        <div className="wifi-net-details">
+          {!n.excluded && !n.uniform && (
+            <p className="muted">
+              Some access points differ.{" "}
+              <Button variant="link" onClick={onOpenRoaming}>
+                Review the differences
+              </Button>
+            </p>
+          )}
+          <DataTable
+            rows={n.members}
+            rowKey={(m) => m.device_id + ":" + m.section}
+            ariaLabel={"Access points for " + n.ssid}
+            columns={[
+              { key: "ap", label: "Access point", render: (m) => <b>{m.device_name}</b> },
+              { key: "band", label: "Band", render: (m) => bandLabel[m.band] ?? m.band },
+              { key: "channel", label: "Channel", render: (m) => m.channel || "—" },
+              {
+                key: "fast",
+                label: "Fast roaming",
+                render: (m) => (m.fast_roaming ? "On" : "Off"),
+              },
+              { key: "state", label: "State", render: (m) => (m.disabled ? "Off here" : "On") },
+            ]}
+          />
+        </div>
+      )}
       {passOpen && <WifiPassphraseCard bare ssid={n.ssid} onChanged={onChanged} />}
     </Card>
   );
 }
 
 // The Networks tab: one card per SSID from the saved snapshots (UX7). Each card carries its
-// own Password action. Read-only apart from the passphrase flow it already had.
+// own Password and Details actions. "Show QR" is only on the Guest Wi-Fi page: main-network
+// passphrases are never stored, so a QR cannot be built here. Read-only apart from the
+// passphrase flow it already had.
 export default function WifiNetworks({
   isAdmin,
   report,
