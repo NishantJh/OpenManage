@@ -293,5 +293,8 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 	if msg := radioBandGuard(cfg, items); msg != "" {
 		return msg
 	}
+	if msg := dfsChannelGuard(cfg, items); msg != "" {
+		return msg
+	}
 	return dhcpPoolRangeGuard(cfg, items)
 }

@@ -310,6 +310,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	needsName := false
 	for i := range items {
 		f, ok := settingsField(items[i].Setting)
@@ -727,6 +731,9 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 		return "failed", "could not read the device role; nothing was applied"
 	}
 	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
+	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Meshing may only be switched off while the cable to the router is proven, and the

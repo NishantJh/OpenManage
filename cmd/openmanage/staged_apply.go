@@ -36,6 +36,9 @@ type stagedApplySpec struct {
 	// Health, when set, checks the touched services on the fresh connection after the
 	// read-back matched (empty result: healthy). It is polled until the confirm deadline.
 	Health func(verify *deviceSession) string
+	// NoHealth turns the built-in service health check off (it watches dnsmasq and the
+	// radios that were up before the apply, by what Touched lists).
+	NoHealth bool
 
 	// Touched lists the UCI configs the change writes. Empty means unknown, which is treated
 	// as touching the network. It decides whether the second verify runs.
@@ -184,6 +187,7 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 		}
 		return status, msg
 	}
+	s.Health = engineHealth(&s)
 	h, outcome, detail, appliedAt := beginStagedApply(&s)
 	if h == nil {
 		return notApplied(outcome, detail)
