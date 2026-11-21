@@ -167,7 +167,8 @@ const clients = [
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",
-  interface_label: "HomeWiFi · 5 GHz",
+  // Two clients on 2.4 GHz so the Home tile shows the same band split as the mockup.
+  interface_label: id === "c4" || id === "c5" ? "HomeWiFi · 2.4 GHz" : "HomeWiFi · 5 GHz",
   signal_dbm: dbm,
   connected: true,
   connected_since: ago(120),

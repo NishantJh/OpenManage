@@ -40,6 +40,7 @@ import {
   Illustration,
   KpiTile,
   PageHeader,
+  Sparkline,
   StatusPill,
   WidgetBoundary,
   timeAgo,
@@ -160,7 +161,16 @@ export default function Home({
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;
-  const clientsNow = clients?.filter((c) => c.connected).length ?? null;
+  const connectedClients = (clients ?? []).filter((c) => c.connected);
+  const clientsNow = clients ? connectedClients.length : null;
+  // The AP reports its band in the interface label ("HomeWiFi · 5 GHz"); split the live count on it.
+  const fiveGhz = connectedClients.filter((c) =>
+    /\b5\s*GHz\b/i.test(c.interface_label ?? ""),
+  ).length;
+  const twoGhz = connectedClients.filter((c) =>
+    /\b2\.4\s*GHz\b/i.test(c.interface_label ?? ""),
+  ).length;
+  const bandSplit = fiveGhz + twoGhz > 0 ? `${fiveGhz} on 5 GHz · ${twoGhz} on 2.4 GHz` : "";
   const heroItems =
     attention.state.phase === "ready"
       ? attention.state.data.items.filter((i) => i.source !== "setup")
@@ -387,49 +397,6 @@ export default function Home({
             )}
           </Card>
 
-          <Card
-            className="home-o-chart"
-            icon={<ChartColumn size={16} />}
-            tone="cyan"
-            title="Network usage"
-            subtitle="All devices, last 24 hours"
-            action={
-              <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
-                Open Usage <ArrowUpRight size={14} />
-              </Button>
-            }
-          >
-            {hasUsage ? (
-              <>
-                <div className="ui-home-chart">
-                  <AreaLine values={wan.map((d) => d.rx + d.tx)} />
-                </div>
-                <div className="ui-home-legend">
-                  <StatusPill tone="info">Download</StatusPill>
-                  <StatusPill tone="ok">Upload</StatusPill>
-                  <span>
-                    Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour
-                  </span>
-                </div>
-              </>
-            ) : (
-              <EmptyState
-                picture="usage"
-                tone="cyan"
-                title={
-                  canSeeUsage
-                    ? "Usage tracking is off. Turn it on to see traffic for your network."
-                    : "An administrator can turn on usage tracking."
-                }
-                action={
-                  canSeeUsage ? (
-                    <Button onClick={() => navigate("/usage")}>Open Usage</Button>
-                  ) : undefined
-                }
-              />
-            )}
-          </Card>
-
           <WidgetBoundary name="Finish setting up">
             <FinishSetupCard role={role} />
           </WidgetBoundary>
@@ -474,7 +441,7 @@ export default function Home({
                 <span>
                   {clientsNow === null
                     ? "Client tracking is off"
-                    : "Connected to your access points"}
+                    : bandSplit || "Connected to your access points"}
                 </span>
               }
             />
@@ -484,7 +451,7 @@ export default function Home({
                 value={<>{bytesText(todayRx + todayTx)}</>}
                 icon={<ArrowUpDown size={18} />}
                 tone="teal"
-                footer={<Spark values={wan.map((d) => d.rx + d.tx)} />}
+                footer={<Sparkline values={today.map((d) => d.rx + d.tx)} />}
               />
             )}
             <KpiTile
@@ -560,6 +527,48 @@ export default function Home({
         </div>
       </div>
 
+      {/* Under the two columns, so the kept usage chart never makes either column taller. */}
+      <Card
+        className="home-usage"
+        icon={<ChartColumn size={16} />}
+        tone="cyan"
+        title="Network usage"
+        subtitle="All devices, last 24 hours"
+        action={
+          <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
+            Open Usage <ArrowUpRight size={14} />
+          </Button>
+        }
+      >
+        {hasUsage ? (
+          <>
+            <div className="ui-home-chart">
+              <AreaLine values={wan.map((d) => d.rx + d.tx)} />
+            </div>
+            <div className="ui-home-legend">
+              <StatusPill tone="info">Download</StatusPill>
+              <StatusPill tone="ok">Upload</StatusPill>
+              <span>Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour</span>
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            picture="usage"
+            tone="cyan"
+            title={
+              canSeeUsage
+                ? "Usage tracking is off. Turn it on to see traffic for your network."
+                : "An administrator can turn on usage tracking."
+            }
+            action={
+              canSeeUsage ? (
+                <Button onClick={() => navigate("/usage")}>Open Usage</Button>
+              ) : undefined
+            }
+          />
+        )}
+      </Card>
+
       {helpOpen && (
         <Drawer title="Something's wrong?" onClose={() => setHelpOpen(false)}>
           <WidgetBoundary name="Something's wrong">
@@ -580,24 +589,6 @@ const kindIcon = {
 };
 function activityIcon(action: string) {
   return kindIcon[activityKind(action)];
-}
-
-function Spark({ values }: { values: number[] }) {
-  const w = 120,
-    h = 28,
-    max = Math.max(1, ...values),
-    pts = values.length > 1 ? values : [0, 0],
-    line = pts
-      .map(
-        (v, i) =>
-          `${i ? "L" : "M"}${((i / (pts.length - 1)) * w).toFixed(1)} ${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`,
-      )
-      .join(" ");
-  return (
-    <svg className="home-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
-      <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" />
-    </svg>
-  );
 }
 
 function AreaLine({ values }: { values: number[] }) {

@@ -1452,7 +1452,7 @@
   font-size: var(--fs-label);
 }
 .ui-home-chart {
-  height: 220px;
+  height: 170px;
   margin: 4px 0 10px;
 }
 .ui-home-chart svg {
