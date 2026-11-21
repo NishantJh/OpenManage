@@ -1,9 +1,9 @@
 # Tasks for an outside agent, round 6: make the build match the mockups
 
-Written 2026-11-21 from [ui-mockup-diff-2026-11-21](../reviews/ui-mockup-diff-2026-11-21.md) (numbered items 1-16; images in Library `designs/ui-v3/mockup-vs-build/`). Rules and report format: [ext-ui-leftovers.md](ext-ui-leftovers.md) "Rules for this round" 1-8 and [ext-ui-round5.md](ext-ui-round5.md) header, plus:
+Written 2026-11-21 from [ui-mockup-diff-2026-11-21](../reviews/ui-mockup-diff-2026-11-21.md) (numbered items 1-21; images in Library `designs/ui-v3/mockup-vs-build/`). Rules and report format: [ext-ui-leftovers.md](ext-ui-leftovers.md) "Rules for this round" 1-8 and [ext-ui-round5.md](ext-ui-round5.md) header, plus:
 
 - **Fix the diffs, do not accept them.** The PR body must hold a side-by-side `mockup | build` image for every page touched (use `docs/mockups/ui-v3/*.png`, build shot at the same width, real theme via `localStorage om_theme`) and a "Differs from mockup" list that is **empty**. A diff that needs data the store does not hold (diff item 13) stays listed with the reason and a ui.md section 11 line; everything else is fixed.
-- Four PRs against `main`, draft, one commit per numbered task, in the order below. Web only; no Go, SQL, route or dependency. Never touch `permissions.go`, firmware, VLAN, backup/restore, `.github/`, lockfiles.
+- Six PRs against `main`, draft, one commit per numbered task, in the order below. Web only; no Go, SQL, route or dependency. Never touch `permissions.go`, firmware, VLAN, backup/restore, `.github/`, lockfiles.
 - Round 5 task D1 (Devices Cards | Table) is replaced by task V1 here; do not do D1.
 - Demo data may be extended in `web/src/demo.ts` only to match what the mockup shows (names, counts); never invent features.
 - Layout guard "no new findings"; kit components only; docs in place (ui-redesign slice rows, ui.md page paragraphs, device-data.md "no change", plan.md one line).
@@ -29,6 +29,13 @@ Written 2026-11-21 from [ui-mockup-diff-2026-11-21](../reviews/ui-mockup-diff-20
 - **W2 (item 12):** Network cards: name, security and band chips, Show QR (existing guest/main QR flow only where it exists today; otherwise omit and list in the PR), Password, status pill, Details; same data as today.
 - **W3 (item 14):** "No snapshot yet" banner moves into the Access points card as a small note; best-practice checks, RADIUS and Wi-Fi score move under one collapsed "More checks" card.
 - Item 13 (Air around you) stays out: list it in ui.md section 11 as "needs stored channel scans".
+
+## PR E. Device page (branch `ext/device-match-mockup`)
+- **P1 (items 17, 19):** One header card with the large drawing tile, pills, uptime line and facts row. Overview as in the mockup: "Firmware X is ready" banner with "Review update" (only when the store says a newer version exists; reuses the Updates flow, no new call), Ports with "N of M in use" and LED tiles, Connected now with signal and today columns, right column Wi-Fi radios (band, channel, width, clients, pill) and Health with three big numbers (processor, memory, storage) from stored health; What changed with the New pill; the "Set up this router" card moves into the right column as a small card. The "No Wi-Fi on this device?" card moves into the header menu.
+- Item 18 (tabs Status, Tools, Software) stays listed: needs new routes, ui.md section 11 item 8.
+
+## PR F. Device Settings tab (branch `ext/device-settings-match-mockup`)
+- **S1 (items 20, 21):** On the Settings tab the header collapses to one line with the "Every change can undo itself" pill; the "Device settings" title and paragraph go. Left list gets the search box and the System / Network / Expert grouping with count badges; the right panel gets its own tab row (General, Addresses handed out, Names, Advanced) where the current catalog groups allow it; rows use `FieldRow` (label, help, technical name, state marks); the `BasketBar` shows "N changes on <device>" with Discard and Review and apply. Same catalog, same save path, same preview, no new route.
 
 ## Review before merge (Claude)
 Claude compares every PR's side-by-side itself at 1440 and 390; any diff left means the PR is fixed by Claude before merge. No "accepted" diffs.
