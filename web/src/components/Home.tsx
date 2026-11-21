@@ -477,18 +477,54 @@ export default function Home({
 
           <Card className="home-o-do" icon={<Zap size={16} />} tone="indigo" title="Do something">
             <div className="home-actions">
-              <Button icon={<Plus size={16} />} onClick={onAdd}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-blue">
+                    <Plus size={16} />
+                  </span>
+                }
+                onClick={onAdd}
+              >
                 Add a device
               </Button>
-              <Button icon={<QrCode size={16} />} onClick={() => navigate("/guest-wifi")}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-amber">
+                    <QrCode size={16} />
+                  </span>
+                }
+                onClick={() => navigate("/guest-wifi")}
+              >
                 Share guest Wi-Fi
               </Button>
               {(role === "admin" || role === "operator") && (
-                <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
+                <Button
+                  variant="tile"
+                  className="home-action-tile"
+                  icon={
+                    <span className="ui-tile ui-tile-violet">
+                      <Wifi size={16} />
+                    </span>
+                  }
+                  onClick={() => navigate("/wifi?tab=roaming")}
+                >
                   Make Wi-Fi better
                 </Button>
               )}
-              <Button icon={<ShieldCheck size={16} />} onClick={() => navigate("/backups")}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-green">
+                    <ShieldCheck size={16} />
+                  </span>
+                }
+                onClick={() => navigate("/backups")}
+              >
                 Back up a device
               </Button>
             </div>
