@@ -143,6 +143,33 @@
   color: var(--text-soft);
   font-size: var(--fs-body);
 }
+.ui-guided-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ui-guided-head h3 {
+  margin: 0;
+}
+.ui-guided-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.ui-guided-next {
+  margin: var(--space-2) 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ui-guided-actions {
   display: flex;
   flex-wrap: wrap;
