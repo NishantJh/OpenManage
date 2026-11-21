@@ -17,6 +17,7 @@ import type {
 import {
   Button,
   Callout,
+  Card,
   Checkbox,
   DataTable,
   Field,
@@ -295,11 +296,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         </Callout>
       )}
       {admin && (
-        <div className="table-card">
-          <div className="table-meta">
-            <span>● &nbsp; Add a package</span>
-            <span>.ipk or .apk, up to 32 MiB</span>
-          </div>
+        <Card title="Add a package" subtitle=".ipk or .apk, up to 32 MiB" tone="blue">
           <div className="upgrade-body">
             <div className="snapshot-controls">
               <FileInput
@@ -328,16 +325,15 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
       {review && (
-        <div className="table-card review-card">
-          <div className="table-meta">
-            <span>
-              ● &nbsp; Review {review.name} {review.version}
-            </span>
-            <span>pending, expires after an hour</span>
-          </div>
+        <Card
+          className="review-card"
+          title={"Review " + review.name + " " + review.version}
+          subtitle="pending, expires after an hour"
+          tone="amber"
+        >
           <div className="upgrade-body">
             <p>{review.info.description || "No description."}</p>
             <p>
@@ -392,7 +388,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               <p className="empty-line">Only an administrator can confirm.</p>
             )}
           </div>
-        </div>
+        </Card>
       )}
       {admin && pending.length > 0 && (
         <p className="firmware-read">
@@ -412,13 +408,11 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           ))}
         </p>
       )}
-      <div className="table-card">
-        <div className="table-meta">
-          <span>
-            ● &nbsp; Confirmed packages &nbsp; <b>{confirmed.length}</b>
-          </span>
-          <RefreshButton onRefresh={loadSources} />
-        </div>
+      <Card
+        title={"Confirmed packages (" + confirmed.length + ")"}
+        tone="blue"
+        action={<RefreshButton onRefresh={loadSources} />}
+      >
         {confirmed.length === 0 ? (
           <p className="empty-line">None yet.{admin ? " Add a package above." : ""}</p>
         ) : (
@@ -500,7 +494,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
             ]}
           />
         )}
-      </div>
+      </Card>
       <div className="section-head software-gap">
         <div>
           <h2>On a device</h2>
