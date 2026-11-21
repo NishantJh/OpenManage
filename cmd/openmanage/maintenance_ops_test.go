@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +90,19 @@ func TestFirewallReloadNeedsConfirmation(t *testing.T) {
 	m, _ := findMaintenanceOp("reload_firewall")
 	if got, _ := checkMaintenanceRequest(m, "operator", "ap1", maintenanceRequest{}); got != http.StatusBadRequest {
 		t.Fatalf("got %d", got)
+	}
+}
+
+func TestMaintenanceServiceProbeNeedsLoadedFirewall(t *testing.T) {
+	cmd := maintenanceServiceOperation.command
+	if !strings.Contains(cmd, "nft list table inet fw4") {
+		t.Fatal("firewall must count as up only when its rules are loaded")
+	}
+	// Init script enabled but firewall off (an access point): the probe prints no firewall line.
+	services := parseMaintenanceServices("svc wifi up\n")
+	for _, m := range maintenanceOpsFor("admin", services) {
+		if m.Name == "reload_firewall" {
+			t.Fatal("reload_firewall must not be offered when the firewall is not loaded")
+		}
 	}
 }
