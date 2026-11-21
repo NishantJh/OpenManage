@@ -32,7 +32,7 @@ const pages = [
   { section: "Wi-Fi", label: "Wi-Fi", path: "/wifi", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "Settings", tab: "People", label: "People", path: "/preferences", h1: "Settings", has: ["People", "Who can sign in to OpenManage"], absent: ["All devices", "Monitoring history"] },
+  { section: "Settings", tab: "People", label: "People", path: "/preferences", h1: "Settings", has: ["People"], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
