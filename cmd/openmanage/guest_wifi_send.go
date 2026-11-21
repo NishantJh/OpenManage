@@ -378,8 +378,7 @@ func refuseLocalDial(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return err
 	}
-	ip := net.ParseIP(host)
-	if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+	if forbiddenDestinationIP(net.ParseIP(host)) {
 		return errors.New("destination address is not allowed")
 	}
 	return nil

@@ -27,6 +27,26 @@ func TestValidPushURL(t *testing.T) {
 	}
 }
 
+func TestPushDestinationProblem(t *testing.T) {
+	for raw, blocked := range map[string]bool{
+		"http://127.0.0.1:8080/t":     true,
+		"http://[::1]/t":              true,
+		"http://localhost:8080/t":     true,
+		"http://169.254.10.1/t":       true,
+		"http://0.0.0.0/t":            true,
+		"http://192.168.1.5:8080/t":   false,
+		"https://not-there.invalid/t": false,
+	} {
+		got := pushDestinationProblem(raw)
+		if (got != "") != blocked {
+			t.Errorf("%q: got %q, blocked=%v", raw, got, blocked)
+		}
+	}
+	if _, msg := validateChatSecret(chatKindNtfy, "", "", "http://127.0.0.1:8080/topic", ""); msg != localAlertDestination {
+		t.Errorf("save must refuse a loopback address with the clear message, got %q", msg)
+	}
+}
+
 func TestValidateChatSecretPush(t *testing.T) {
 	if s, m := validateChatSecret(chatKindNtfy, "", "", "https://ntfy.sh/t", ""); m != "" || s.Token != "" {
 		t.Errorf("ntfy without token: %q", m)
@@ -46,6 +66,9 @@ func TestValidateChatSecretPush(t *testing.T) {
 }
 
 func TestSendPushText(t *testing.T) {
+	oldCheck := pushDestinationCheck
+	pushDestinationCheck = func(string) string { return "" }
+	t.Cleanup(func() { pushDestinationCheck = oldCheck })
 	var gotPath, gotAuth, gotTitle, gotKey, gotBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -76,10 +99,13 @@ func TestSendPushText(t *testing.T) {
 }
 
 func TestAlertDeviceStatusSendsOnChange(t *testing.T) {
-	// The test server is on loopback, which the real client refuses; use a plain transport.
+	// The test server is on loopback, which the real client refuses; use a plain transport and
+	// skip the save-time local check for this one test.
 	oldTransport := chatTransport
 	chatTransport = http.DefaultTransport.(*http.Transport).Clone()
-	t.Cleanup(func() { chatTransport = oldTransport })
+	oldCheck := pushDestinationCheck
+	pushDestinationCheck = func(string) string { return "" }
+	t.Cleanup(func() { chatTransport = oldTransport; pushDestinationCheck = oldCheck })
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var hits []string
