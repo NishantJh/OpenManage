@@ -2227,6 +2227,84 @@ details.table-card > .ui-table-wrap {
   }
 }
 
+/* UX7: Suggestions card (round 6 W1). Violet accent, picture on wide screens only. */
+.wifi-suggest {
+  --accent: var(--violet);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: 20px;
+  padding: var(--card-pad);
+  border: 1px solid color-mix(in srgb, var(--violet) 26%, var(--line));
+  border-radius: var(--r-card);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--violet-soft) 70%, var(--surface)),
+    var(--surface) 70%
+  );
+  box-shadow: var(--shadow-1);
+}
+.wifi-suggest-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.wifi-suggest-pager {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+}
+.wifi-suggest-dots {
+  display: flex;
+  gap: 4px;
+}
+.wifi-suggest-dots i {
+  display: block;
+  width: 22px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+.wifi-suggest-dots i.on {
+  background: var(--violet);
+}
+.wifi-suggest h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-h2);
+  letter-spacing: -0.01em;
+}
+.wifi-suggest-body {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--lh-body);
+}
+.wifi-suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.wifi-suggest-art {
+  display: flex;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .wifi-suggest {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .wifi-suggest-art {
+    display: none;
+  }
+}
+
 /* UX7: Wi-Fi network cards, access points column. */
 .wifi-nets {
   display: grid;

@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { apiJSON } from "../api";
 import type { AdvisorReport, PracticeReport, RoamingReport } from "../types";
-import { GuidedCard } from "./ui";
-import type { GuidedItem } from "./ui";
+import { Button, Drawer, Illustration } from "./ui";
 
-// One Suggestions card for the Networks tab (UX7). It only points at advice the page already
-// computes (roaming check, best-practice checks, roaming advisor); each action opens the
-// section that holds the details and the existing preview-and-apply flow. Reads only.
+type Suggestion = {
+  id: string;
+  title: string;
+  body: ReactNode;
+  why: ReactNode;
+  primary: { label: string; onClick: () => void };
+};
+
+// One Suggestions card for the Networks tab (UX7, round 6 W1). It only points at advice the
+// page already computes (roaming check, best-practice checks, roaming advisor); each action
+// opens the section that holds the details and the existing preview-and-apply flow. Reads only.
 export default function WifiSuggestions({
   report,
   onOpenRoaming,
@@ -18,6 +26,9 @@ export default function WifiSuggestions({
 }) {
   const [practice, setPractice] = useState<PracticeReport | null>(null),
     [advisor, setAdvisor] = useState<AdvisorReport | null>(null);
+  const [at, setAt] = useState(0),
+    [whyOpen, setWhyOpen] = useState(false),
+    [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     let live = true;
     apiJSON<PracticeReport>("/api/settings/best-practice", "GET", undefined, "")
@@ -30,13 +41,14 @@ export default function WifiSuggestions({
       live = false;
     };
   }, []);
-  const items: GuidedItem[] = [];
+  const items: Suggestion[] = [];
   for (const n of report?.networks ?? [])
     if (!n.excluded && !n.uniform)
       items.push({
         id: "differs-" + n.ssid,
         title: `${n.ssid} is not the same on every access point`,
         body: "Phones switch access points more smoothly when every one offers the same Wi-Fi. Nothing changes until you choose.",
+        why: "The roaming check compares the saved settings of every access point. This network has a different name, password or security mode on at least one of them, so a phone may refuse to move to that access point.",
         primary: { label: "Review", onClick: onOpenRoaming },
       });
   const advice = advisor?.suggestions.filter(
@@ -51,6 +63,7 @@ export default function WifiSuggestions({
         (advice.length > 1
           ? ` ${advice.length - 1} more suggestion${advice.length > 2 ? "s" : ""} on the Roaming tab.`
           : ""),
+      why: "The roaming advisor looks at the last week of signal and roaming records from your access points. It suggests a change only where devices kept a weak connection or bounced between access points. It never changes anything by itself.",
       primary: { label: "See suggestions", onClick: onOpenRoaming },
     });
   const findings = practice?.findings ?? [];
@@ -59,7 +72,62 @@ export default function WifiSuggestions({
       id: "checks",
       title: `${findings.length} setting${findings.length === 1 ? "" : "s"} worth a look`,
       body: findings[0].title + (findings.length > 1 ? " and more." : "."),
+      why: "Best-practice checks read each device's latest saved settings. They flag risky or unusual combinations, such as an access point that hands out addresses. A simple problem gets a Fix button with a preview and undo.",
       primary: { label: "Open checks", onClick: onOpenChecks },
     });
-  return items.length ? <GuidedCard items={items} /> : null;
+  if (dismissed || items.length === 0) return null;
+  const n = items.length,
+    i = Math.min(at, n - 1),
+    item = items[i];
+  function notNow() {
+    setWhyOpen(false);
+    if (i + 1 < n) setAt(i + 1);
+    else setDismissed(true);
+  }
+  return (
+    <section className="wifi-suggest" aria-label="Suggestions">
+      <div className="wifi-suggest-main m-enter" key={item.id}>
+        <div className="wifi-suggest-top">
+          <span className="wifi-suggest-pager">
+            Suggestion {i + 1} of {n}
+          </span>
+          <span className="wifi-suggest-dots" aria-hidden="true">
+            {items.map((it, k) => (
+              <i key={it.id} className={k === i ? "on" : ""} />
+            ))}
+          </span>
+        </div>
+        <h2>{item.title}</h2>
+        <p className="wifi-suggest-body">{item.body}</p>
+        <div className="wifi-suggest-actions">
+          <Button variant="primary" onClick={item.primary.onClick}>
+            {item.primary.label}
+          </Button>
+          <Button ariaHasPopup="dialog" onClick={() => setWhyOpen(true)}>
+            Why?
+          </Button>
+          <Button variant="ghost" onClick={notNow}>
+            Not now
+          </Button>
+        </div>
+      </div>
+      <div className="wifi-suggest-art" aria-hidden="true">
+        <Illustration name="wifi" size={150} />
+      </div>
+      {whyOpen && (
+        <Drawer
+          title="Why this suggestion?"
+          onClose={() => setWhyOpen(false)}
+          footer={
+            <Button variant="primary" onClick={() => setWhyOpen(false)}>
+              Close
+            </Button>
+          }
+        >
+          <p>{item.why}</p>
+          <p className="muted">Nothing changes until you choose an action.</p>
+        </Drawer>
+      )}
+    </section>
+  );
 }
