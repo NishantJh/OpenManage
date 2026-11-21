@@ -87,7 +87,7 @@ export default function Dashboard({
     setNotice("");
     setConfigDevice(d);
   };
-  const { healthDevice, healthResult, healthBusy, runHealthCheck } = health;
+  const { healthDevice, healthResult, healthDetails, healthBusy, runHealthCheck } = health;
   const { enrollingDevice, openEnrollment } = enrollment;
   const { radiusShown, setRadiusShown, showAdd, setShowAdd } = addDevice;
   const [showPrepare, setShowPrepare] = useState(false);
@@ -280,6 +280,7 @@ export default function Dashboard({
           onReviewChanges={reviewChanges}
           onSetWifiAbsent={(d, a) => void setWifiAbsent(d, a)}
           healthBusy={healthBusy}
+          healthDetails={healthDetails}
           savedSettings={savedSettings}
           onSettingsSaved={(s) => {
             setSavedSettings(s);

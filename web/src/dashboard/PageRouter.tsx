@@ -1,7 +1,14 @@
 import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
 import { Plus, RefreshCw, AlertTriangle, Info } from "lucide-react";
-import type { Device, AuditEvent, MonitoringCheck, MonitoringSettings, Role } from "../types";
+import type {
+  Device,
+  AuditEvent,
+  HealthDetail,
+  MonitoringCheck,
+  MonitoringSettings,
+  Role,
+} from "../types";
 import { advancedPages, sectionOf, usePage, useDeviceRoute } from "../nav";
 import type { PageKey } from "../nav";
 import type { useAttention } from "../components/attention/useAttention";
@@ -114,6 +121,7 @@ export default function PageRouter({
   onReviewChanges,
   onSetWifiAbsent,
   healthBusy,
+  healthDetails,
   savedSettings,
   onSettingsSaved,
   monitoring,
@@ -147,6 +155,7 @@ export default function PageRouter({
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
   healthBusy: boolean;
+  healthDetails: Record<string, HealthDetail>;
   savedSettings: MonitoringSettings | null;
   onSettingsSaved: (s: MonitoringSettings) => void;
   monitoring: boolean;
@@ -238,6 +247,8 @@ export default function PageRouter({
           devices={devices}
           savedSettings={savedSettings}
           healthBusy={healthBusy}
+          healthDetail={healthDetails[deviceRoute.id]}
+          attentionItems={attention.state.phase === "ready" ? attention.state.data.items : []}
           simple={simple}
           onHealthCheck={onHealthCheck}
           onEnroll={onEnroll}

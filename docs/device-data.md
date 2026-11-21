@@ -261,7 +261,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
-UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor).
+UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor). Round 6 P1 reads the stored device settings for the radios and the server attention feed for the firmware-ready banner; health numbers stay in the tab's memory from a check. No new fact and no new bucket.
 
 ### 9.2 Rules
 
