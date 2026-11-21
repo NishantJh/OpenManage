@@ -90,3 +90,17 @@ func TestAddressChangeFlags(t *testing.T) {
 		t.Fatal("an empty batch must not require a typed name")
 	}
 }
+
+func TestContainsAddressValueAcceptsPrefixForm(t *testing.T) {
+	for value, want := range map[string]bool{
+		"192.168.2.3/24":             true,
+		"192.168.2.3":                true,
+		"10.0.0.2/8\n192.168.2.3/24": true,
+		"192.168.2.30/24":            false,
+		"":                           false,
+	} {
+		if containsAddressValue(value, "192.168.2.3") != want {
+			t.Fatalf("%q", value)
+		}
+	}
+}

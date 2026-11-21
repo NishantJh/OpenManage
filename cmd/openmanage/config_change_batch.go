@@ -334,6 +334,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "the management interface is not static; make it static on the device first")
 			return
 		}
+		if f.Option == "ipaddr" && strings.Contains(items[i].OldValue, "/") {
+			writeError(w, http.StatusBadRequest, "this device stores its address with a prefix (like 192.168.2.3/24); change it on the device for now")
+			return
+		}
 		if f.Option == "ipaddr" && !isPrivateDeviceIP(items[i].NewValue) {
 			writeError(w, http.StatusBadRequest, "the management address must be a private IPv4 address")
 			return
