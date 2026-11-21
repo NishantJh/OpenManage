@@ -298,6 +298,42 @@ func TestFixTwoEntriesForOneAddress(t *testing.T) {
 	l.clear(conflictIPMultipleMACs, "192.168.1.30")
 }
 
+// Two host entries made by hand in LuCI (anonymous sections) for one address must get both
+// choices too, and the live lease holder must be the default one to keep.
+func TestFixTwoHandMadeEntriesForOneAddress(t *testing.T) {
+	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
+		host("cfg0a1b2d", "b", "192.168.1.30", labStable2).
+		lease(labStable2, "192.168.1.30", "b")
+	l.anon["cfg0a1b2c"], l.anon["cfg0a1b2d"] = true, true
+	c := l.conflict(conflictIPMultipleMACs, "192.168.1.30", fixTwoEntries)
+	if len(c.Fix.Options) != 2 || c.Fix.Recommended == "" {
+		t.Fatalf("fix = %+v", c.Fix)
+	}
+	rec := fixOption(t, c.Fix, c.Fix.Recommended)
+	if rec.Section != "" || rec.TargetMAC != labStable || !rec.Live { // remove the entry with no live lease
+		t.Fatalf("recommended = %+v", rec)
+	}
+	if _, msg := l.try(rec, ""); msg != "" {
+		t.Fatalf("removal refused: %s", msg)
+	}
+	l.apply(rec, "")
+	l.clear(conflictIPMultipleMACs, "192.168.1.30")
+}
+
+// Two hand-made entries listing the same MAC for the same address are two entries; remove one.
+func TestFixSameMacTwoHandMadeEntries(t *testing.T) {
+	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
+		host("cfg0a1b2d", "b", "192.168.1.30", labStable)
+	l.anon["cfg0a1b2c"], l.anon["cfg0a1b2d"] = true, true
+	c := l.conflict(conflictMACMultipleRes, "192.168.1.30", fixMACTwoEntries)
+	if len(c.Fix.Options) != 2 {
+		t.Fatalf("fix = %+v", c.Fix)
+	}
+	if _, msg := l.try(c.Fix.Options[0], ""); msg != "" {
+		t.Fatalf("removal refused: %s", msg)
+	}
+}
+
 func TestFixMACInTwoEntries(t *testing.T) {
 	l := newFixLab(t).host("om_1", "old", "192.168.1.30", labStable).host("om_2", "new", "192.168.1.31", labStable).lease(labStable, "192.168.1.31", "new")
 	c := l.conflict(conflictMACMultipleRes, "192.168.1.30", fixMACTwoEntries)

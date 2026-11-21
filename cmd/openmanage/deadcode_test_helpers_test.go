@@ -81,7 +81,7 @@ func (s *signalStats) merge(o signalStats) {
 }
 
 func (o ipamFixOption) request(name string) dhcpReservationRequest {
-	req := dhcpReservationRequest{Op: o.Op, Section: o.Section, TargetIP: o.TargetIP}
+	req := dhcpReservationRequest{Op: o.Op, Section: o.Section, TargetIP: o.TargetIP, TargetMAC: o.TargetMAC, TargetName: o.TargetName}
 	if o.Op == reservationOpRemove {
 		return req
 	}

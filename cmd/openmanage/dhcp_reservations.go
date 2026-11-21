@@ -46,12 +46,16 @@ type dhcpHost struct {
 }
 
 type dhcpReservationRequest struct {
-	Op       string   `json:"op"`
-	Section  string   `json:"section"`
-	TargetIP string   `json:"target_ip"`
-	Name     string   `json:"name"`
-	MACs     []string `json:"macs"`
-	FromIP   string   `json:"from_ip"`
+	Op       string `json:"op"`
+	Section  string `json:"section"`
+	TargetIP string `json:"target_ip"`
+	// TargetMAC picks one of several host entries that share TargetIP, which is how a
+	// hand-made entry without a usable section id is edited or removed.
+	TargetMAC  string   `json:"target_mac"`
+	TargetName string   `json:"target_name"`
+	Name       string   `json:"name"`
+	MACs       []string `json:"macs"`
+	FromIP     string   `json:"from_ip"`
 	// FromIPPrefixes optionally narrows from_ip to the MACs that start with one of these
 	// three-byte prefixes (aa:bb:cc), so a guided conflict fix can pick the right device(s) when
 	// several MACs claim one address. All matching MACs are reserved together.
@@ -140,6 +144,19 @@ func validateReservationRequest(in dhcpReservationRequest) (dhcpReservationReque
 		if _, ok := strictIPv4(in.TargetIP); !ok {
 			return in, "invalid target address"
 		}
+	}
+	if in.TargetMAC != "" {
+		if mac, ok := normalizeMAC(in.TargetMAC); !ok {
+			return in, "invalid target MAC"
+		} else {
+			in.TargetMAC = mac
+		}
+		if in.TargetIP == "" {
+			return in, "a target MAC needs the target address too"
+		}
+	}
+	if in.TargetName != "" && (!leaseNamePattern.MatchString(in.TargetName) || in.TargetIP == "") {
+		return in, "a target name needs a valid name and the target address"
 	}
 	if in.Op == reservationOpAdd {
 		if in.Section != "" || in.TargetIP != "" {
@@ -403,10 +420,26 @@ func autoReservationName(hosts []dhcpHost, obs *ipamObservation, mac string) str
 	return ""
 }
 
+func containsMAC(macs []string, mac string) bool {
+	for _, m := range macs {
+		if m == mac {
+			return true
+		}
+	}
+	return false
+}
+
 func findReservationTarget(hosts []dhcpHost, req dhcpReservationRequest) (*dhcpHost, *reservationPlanError) {
 	var found []*dhcpHost
 	for i := range hosts {
-		if (req.Section != "" && hosts[i].Section == req.Section) || (req.TargetIP != "" && hosts[i].IP == req.TargetIP) {
+		matchesIP := req.TargetIP != "" && hosts[i].IP == req.TargetIP
+		if req.TargetMAC != "" {
+			matchesIP = matchesIP && containsMAC(hosts[i].MACs, req.TargetMAC)
+		}
+		if req.TargetName != "" {
+			matchesIP = matchesIP && hosts[i].Name == req.TargetName
+		}
+		if (req.Section != "" && hosts[i].Section == req.Section) || matchesIP {
 			found = append(found, &hosts[i])
 		}
 	}
@@ -415,6 +448,18 @@ func findReservationTarget(hosts []dhcpHost, req dhcpReservationRequest) (*dhcpH
 		return nil, &reservationPlanError{Status: http.StatusConflict, Message: "that reservation was not found on the router; refresh and try again"}
 	case 1:
 		return found[0], nil
+	}
+	// Two identical hand-made entries on one address are the same change whichever is removed.
+	first := found[0]
+	identical := true
+	for _, h := range found[1:] {
+		if h.IP != first.IP || h.Name != first.Name || !sameStrings(h.MACs, first.MACs) {
+			identical = false
+			break
+		}
+	}
+	if identical {
+		return first, nil
 	}
 	return nil, &reservationPlanError{Status: http.StatusConflict, Message: "more than one reservation matches; refresh and try again"}
 }

@@ -10,6 +10,8 @@ export type ReservationDraft = {
   op: "add" | "edit" | "remove";
   deviceId: string;
   targetIP?: string;
+  targetMAC?: string;
+  targetName?: string;
   section?: string;
   fromIP?: string;
   fromPrefixes?: string[];
@@ -82,7 +84,11 @@ export default function IpamReservations({
     };
     if (draft.op !== "add") {
       if (draft.section) body.section = draft.section;
-      else body.target_ip = draft.targetIP;
+      else {
+        body.target_ip = draft.targetIP;
+        if (draft.targetMAC) body.target_mac = draft.targetMAC;
+        if (draft.targetName) body.target_name = draft.targetName;
+      }
     }
     if (draft.op !== "remove") {
       body.ip = draft.ip.trim();

@@ -682,6 +682,8 @@ export type IpamFixOption = {
   op: "add" | "edit" | "remove";
   section?: string;
   target_ip?: string;
+  target_mac?: string;
+  target_name?: string;
   ip?: string;
   name?: string;
   from_ip?: string;
