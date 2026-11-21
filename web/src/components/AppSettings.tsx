@@ -78,9 +78,16 @@ export default function AppSettings({
   onSaved: (s: MonitoringSettings) => void;
   onChanged: () => void;
 }) {
-  const [tab, setTab] = useState<SettingsTab>(tabFromURL);
+  const [tab, setTabState] = useState<SettingsTab>(tabFromURL);
+  const setTab = (next: SettingsTab) => {
+    setTabState(next);
+    const u = new URL(window.location.href);
+    if (next === "general") u.searchParams.delete("tab");
+    else u.searchParams.set("tab", next);
+    window.history.replaceState(null, "", u.pathname + u.search);
+  };
   useEffect(() => {
-    const on = () => setTab(tabFromURL());
+    const on = () => setTabState(tabFromURL());
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
@@ -95,12 +102,12 @@ export default function AppSettings({
     <div className="settings-page">
       <div className="page-tabs">
         <Tabs
-          items={[
-            ...tabs,
-            { key: "people" as const, label: "People", icon: <Users size={15} />, href: "/people" },
-          ]}
+          items={tabs.map((t) => ({
+            ...t,
+            href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
+          }))}
           value={tab}
-          onChange={(k) => (k === "people" ? navigate("/people") : setTab(k))}
+          onChange={setTab}
           label="Settings sections"
         />
       </div>

@@ -32,7 +32,7 @@ const pages = [
   { section: "Wi-Fi", label: "Wi-Fi", path: "/wifi", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
-  { section: "Settings", tab: "People", label: "People", path: "/people", h1: "People", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Settings", tab: "People", label: "People", path: "/preferences", h1: "Settings", has: ["People", "Who can sign in to OpenManage"], absent: ["All devices", "Monitoring history"] },
   { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
@@ -86,7 +86,7 @@ try {
     await check(p);
   }
   await page.goBack();
-  await check(pages.find(p => p.path === "/people"));
+  await check(pages.find(p => p.label === "People"));
   await page.goto(baseUrl + "/checks"); // deep link / reload must hit the SPA fallback
   await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
   await check(pages.find(p => p.path === "/checks"));
