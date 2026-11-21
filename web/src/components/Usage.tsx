@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChartColumn, Router as RouterIcon, Wifi } from "lucide-react";
+import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type {
@@ -528,7 +528,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         {error && <div className="error">{error}</div>}
         {notice && <div className="notice">{notice}</div>}
         <EmptyState
-          icon={<ChartColumn size={20} />}
+          picture="usage"
           tone="cyan"
           title={
             enabled
@@ -635,6 +635,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         </div>
       ) : (
         <EmptyState
+          picture="usage"
           title={
             enabled ? (loading ? "Loading…" : "No Internet port seen yet.") : "Nothing to show."
           }

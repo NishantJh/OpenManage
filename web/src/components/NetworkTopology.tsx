@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import type {
   NetworkPort,
   NetworkSwitch,
@@ -405,12 +406,13 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
             </Callout>
           )}
           {!topology && !loading && !error && (
-            <EmptyState icon={<Cable size={18} />} title="No topology read yet." />
+            <EmptyState picture="devices" title="No topology read yet." />
           )}
           {topology && devices.length === 0 && (
             <EmptyState
-              icon={<Cable size={18} />}
+              picture="devices"
               title="No enrolled devices. Add and enroll a device first."
+              action={<Button onClick={() => navigate("/devices")}>Open Devices</Button>}
             />
           )}
           {topology && devices.length > 0 && (

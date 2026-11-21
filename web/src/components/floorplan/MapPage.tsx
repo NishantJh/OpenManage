@@ -11,7 +11,7 @@ import {
 } from "../ui";
 import { startPoll } from "../../useApi";
 import { useEffect, useRef, useState } from "react";
-import { MapPinned, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { apiFetch, apiJSON, csrfToken } from "../../api";
 import type { ReactNode } from "react";
 import type {
@@ -1245,7 +1245,7 @@ export default function MapPage({
             !editing &&
             (canEdit ? (
               <EmptyState
-                icon={<MapPinned size={22} />}
+                picture="map"
                 title={
                   plan.rooms.length
                     ? "No rooms on this floor yet"

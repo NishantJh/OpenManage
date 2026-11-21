@@ -47,6 +47,8 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import TidyUpCard from "./TidyUpCard";
+import WelcomeFlow from "./WelcomeFlow";
+import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
@@ -111,7 +113,19 @@ export default function Home({
   const [usage, setUsage] = useState<UsageView | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [welcome, setWelcome] = useState(false);
   const canSeeUsage = role === "admin" || role === "operator";
+  // The welcome flow opens once on a fresh database, for an administrator, after the first read.
+  useEffect(() => {
+    if (loading || devices.length > 0 || role !== "admin") return;
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(WELCOME_KEY);
+    } catch {
+      return;
+    }
+    if (shouldShowWelcome({ role, deviceCount: devices.length, loading, stored })) setWelcome(true);
+  }, [loading, devices.length, role]);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -205,6 +219,7 @@ export default function Home({
             </Button>
           )}
         </div>
+        {welcome && <WelcomeFlow role={role} onAdd={onAdd} onClose={() => setWelcome(false)} />}
       </div>
     );
 
@@ -349,7 +364,7 @@ export default function Home({
               </>
             ) : (
               <EmptyState
-                icon={<ChartColumn size={20} />}
+                picture="usage"
                 tone="cyan"
                 title={
                   canSeeUsage
@@ -474,11 +489,7 @@ export default function Home({
             }
           >
             {audit.length === 0 ? (
-              <EmptyState
-                icon={<History size={20} />}
-                tone="violet"
-                title="Nothing has happened yet."
-              />
+              <EmptyState picture="activity" tone="violet" title="Nothing has happened yet." />
             ) : (
               <ActivityFeed
                 items={audit.slice(0, 5).map((e) => ({

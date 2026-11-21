@@ -11,6 +11,7 @@ import type {
   Role,
 } from "../types";
 import BackupDownloadModal from "./BackupDownloadModal";
+import { navigate } from "../nav";
 import RestoreModal from "./RestoreModal";
 import {
   rememberDevice,
@@ -247,12 +248,19 @@ export default function DeviceBackups({
       )}
       {!loading && backups.length === 0 ? (
         <EmptyState
-          icon={<HardDriveDownload size={20} />}
+          picture="setup"
           tone="blue"
           title={
             enrolled.length
               ? "No backups yet. Back up this device to keep a copy of its configuration."
               : "Enroll a device to back it up."
+          }
+          action={
+            enrolled.length ? (
+              <Button onClick={() => void backUp()}>Back up now</Button>
+            ) : (
+              <Button onClick={() => navigate("/devices")}>Open Devices</Button>
+            )
           }
         />
       ) : (

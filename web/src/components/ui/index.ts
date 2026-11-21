@@ -22,4 +22,6 @@ export * from "./ShortcutSheet";
 export { filterItems, groupItems } from "./palette";
 export type { PaletteItem } from "./palette";
 export * from "./FlowShell";
+export { default as CoachMark } from "./CoachMark";
+export * from "./useCoachMark";
 export * from "./SecretOnceCard";
