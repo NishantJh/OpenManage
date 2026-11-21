@@ -1602,6 +1602,25 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
+  if (/^\/api\/devices\/[^/]+\/setup-apply$/.test(p) && method === "POST")
+    return [
+      202,
+      {
+        run: {
+          id: 1,
+          status: "done",
+          detail: "The access point is set up.",
+          stages: [
+            { name: "Device and radios", status: "applied", detail: "" },
+            { name: "Wi-Fi networks", status: "applied", detail: "" },
+            { name: "Network address", status: "skipped", detail: "nothing to change" },
+            { name: "Check", status: "applied", detail: "The device matches the plan." },
+          ],
+        },
+        passphrase: "Demo7Wifi2PassKeyXy3",
+      },
+    ];
+  if (/^\/api\/devices\/[^/]+\/setup-runs$/.test(p)) return [200, []];
   if (/^\/api\/devices\/[^/]+\/setup-plan$/.test(p) && method === "POST")
     return [
       200,
