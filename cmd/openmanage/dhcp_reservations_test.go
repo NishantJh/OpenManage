@@ -435,3 +435,20 @@ func TestAutoReservationName(t *testing.T) {
 		}
 	}
 }
+
+// Deleting an anonymous host section renumbers the ones after it, so the removed id can
+// point at a different entry afterwards; that must still count as removed.
+func TestReservationVerifiedRemoveRenumbered(t *testing.T) {
+	gone := dhcpHostValues{IP: "192.168.2.52", MACs: []string{"aa:bb:cc:00:00:02"}}
+	other := dhcpHostValues{IP: "192.168.2.53", MACs: []string{"aa:bb:cc:00:00:03"}}
+	plan := reservationPlan{Op: "remove", Section: "cfg08fe63", Old: &gone}
+	if !reservationVerified([]dhcpHost{{Section: "cfg08fe63", dhcpHostValues: other}}, plan) {
+		t.Fatal("renumbered id pointing at another entry must verify")
+	}
+	if !reservationVerified(nil, plan) {
+		t.Fatal("missing section must verify")
+	}
+	if reservationVerified([]dhcpHost{{Section: "cfg08fe63", dhcpHostValues: gone}}, plan) {
+		t.Fatal("entry still present must not verify")
+	}
+}

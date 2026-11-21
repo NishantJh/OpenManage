@@ -577,15 +577,26 @@ func reservationStage(sessionID string, plan reservationPlan) (operation, map[st
 	return opUCIDelete, map[string]any{"ubus_rpc_session": sessionID, "config": "dhcp", "section": plan.Section}
 }
 
-// reservationVerified compares a read-back host list with the plan, exactly.
+// reservationVerified compares a read-back host list with the plan, exactly. A remove is
+// verified by the removed entry's values being gone, not by its section id: anonymous
+// sections (made by hand or LuCI) are named by position, so deleting one renumbers the
+// ones after it and the old id then points at a different entry (lab 2026-11-21).
 func reservationVerified(hosts []dhcpHost, plan reservationPlan) bool {
+	if plan.Op == reservationOpRemove {
+		for _, h := range hosts {
+			if h.Section == plan.Section && (plan.Old == nil || sameHostValues(h.dhcpHostValues, *plan.Old)) {
+				return false
+			}
+		}
+		return true
+	}
 	for _, h := range hosts {
 		if h.Section != plan.Section {
 			continue
 		}
 		return plan.New != nil && sameHostValues(h.dhcpHostValues, *plan.New)
 	}
-	return plan.Op == reservationOpRemove
+	return false
 }
 
 // reservationStale reports whether the live list no longer matches what was previewed: the
