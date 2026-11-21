@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { navigate } from "../nav";
 
-export type SettingsTab = "general" | "schedules" | "notifications" | "integrations";
+export type SettingsTab = "general" | "schedules" | "notifications" | "integrations" | "people";
 
 export default function SettingsLink({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
   const href = "/preferences?tab=" + tab;
