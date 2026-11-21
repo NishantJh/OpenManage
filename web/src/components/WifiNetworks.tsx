@@ -71,7 +71,7 @@ function NetworkCard({
         ) : (
           <a
             className="ui-card-link"
-            aria-label={"Review the differences for " + n.ssid}
+            aria-label={"Differs · review for " + n.ssid}
             href="/wifi?tab=roaming"
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

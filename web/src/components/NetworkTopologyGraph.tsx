@@ -425,7 +425,7 @@ export default function NetworkTopologyGraph({
               className="topo-node"
               role="button"
               tabIndex={0}
-              aria-label={`${n.label}${count > 0 ? `, ${count} client${count === 1 ? "" : "s"}` : ""}`}
+              aria-labelledby={`topo-${n.id}-name topo-${n.id}-sub${count > 0 ? ` topo-${n.id}-count` : ""}`}
               aria-pressed={picked === n.id}
               onClick={() => setPicked(picked === n.id ? null : n.id)}
               onKeyDown={(ev) => {
@@ -479,12 +479,25 @@ export default function NetworkTopologyGraph({
                 strokeLinejoin="round"
                 transform={`translate(${n.x + 5} ${n.y + NH / 2 - 12})`}
               />
-              <text x={n.x + 34} y={n.y + 21} fill="var(--text)" fontSize="11" fontWeight="600">
+              <text
+                id={`topo-${n.id}-name`}
+                x={n.x + 34}
+                y={n.y + 21}
+                fill="var(--text)"
+                fontSize="11"
+                fontWeight="600"
+              >
                 {clip(n.label, 18)}
-              </text>
-              <text x={n.x + 34} y={n.y + 35} fill="var(--muted)" fontSize="9">
+              </text>{" "}
+              <text
+                id={`topo-${n.id}-sub`}
+                x={n.x + 34}
+                y={n.y + 35}
+                fill="var(--muted)"
+                fontSize="9"
+              >
                 {clip(n.sub, 30)}
-              </text>
+              </text>{" "}
               {count > 0 && (
                 <g>
                   <title>
@@ -500,6 +513,7 @@ export default function NetworkTopologyGraph({
                     stroke="var(--faint)"
                   />
                   <text
+                    id={`topo-${n.id}-count`}
                     x={n.x + NW - 25}
                     y={n.y + 19}
                     fill="var(--text-soft)"

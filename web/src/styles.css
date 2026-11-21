@@ -238,7 +238,7 @@ td code {
 .info-card p {
   font-size: 10px;
   line-height: 1.6;
-  color: var(--gray-95);
+  color: var(--faint);
   margin: 5px 0 9px;
 }
 .info-card span {
@@ -1082,7 +1082,7 @@ tr.selected td {
   margin: 0;
   padding: 10px 16px 13px;
   border-top: 1px solid var(--gray-39);
-  color: var(--gray-89);
+  color: var(--muted);
 }
 .fp-side {
   padding: 16px;
@@ -2054,7 +2054,7 @@ tr.selected td {
   display: block;
   font-size: 9px;
   letter-spacing: 0.65px;
-  color: var(--gray-82);
+  color: var(--faint);
   font-weight: 700;
 }
 .firmware-facts b {
@@ -2067,13 +2067,13 @@ tr.selected td {
 .firmware-facts span {
   display: block;
   font-size: 10px;
-  color: var(--gray-85);
+  color: var(--faint);
   overflow-wrap: anywhere;
 }
 .firmware-read {
   margin: 8px 0 16px;
   font-size: 10px;
-  color: var(--gray-85);
+  color: var(--muted);
 }
 .firmware-grid {
   display: grid;
@@ -3700,22 +3700,22 @@ td:nth-child(4) {
   background: var(--surface-2);
 }
 .chat-kind.kind-telegram {
-  color: #2aabee;
+  color: var(--info-ink);
   border-color: rgba(42, 171, 238, 0.35);
   background: rgba(42, 171, 238, 0.1);
 }
 .chat-kind.kind-discord {
-  color: #8993ff;
+  color: var(--indigo-ink);
   border-color: rgba(137, 147, 255, 0.35);
   background: rgba(137, 147, 255, 0.1);
 }
 .chat-kind.kind-ntfy {
-  color: var(--teal);
+  color: var(--teal-ink);
   border-color: rgba(45, 212, 191, 0.35);
   background: rgba(45, 212, 191, 0.1);
 }
 .chat-kind.kind-gotify {
-  color: var(--warn);
+  color: var(--warn-ink);
   border-color: rgba(247, 144, 9, 0.35);
   background: rgba(247, 144, 9, 0.1);
 }
@@ -3733,11 +3733,11 @@ td:nth-child(4) {
 }
 .ui-feed-row.tone-wifi .ui-feed-avatar {
   background: rgba(45, 212, 191, 0.15);
-  color: var(--teal);
+  color: var(--teal-ink);
 }
 .ui-feed-row.tone-people .ui-feed-avatar {
   background: rgba(247, 144, 9, 0.15);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .ui-feed-row.tone-changed .ui-feed-avatar {
   background: var(--warn-soft);

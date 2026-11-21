@@ -851,7 +851,7 @@
 }
 .ui-list-grow small {
   display: block;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-label);
   margin-top: 2px;
 }
@@ -1015,6 +1015,10 @@
   margin: 4px 0;
   padding-left: 18px;
 }
+/* A muted line inside a soft callout sits on a tint, so it uses the AA-floor token. */
+.ui-callout .muted {
+  color: var(--faint);
+}
 
 .ui-empty {
   display: grid;
@@ -1070,7 +1074,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 0 0 14px;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-small);
 }
 .settings-moved a {
@@ -2340,7 +2344,8 @@ details.table-card > .ui-table-wrap {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  z-index: 6;
+  /* Above the Map phone sheet (19), below modals (50), so its button is never covered. */
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 10px;

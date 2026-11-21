@@ -626,7 +626,7 @@ export function DataTable<T>({
   ariaLabel?: string;
 }) {
   return (
-    <div className="ui-table-wrap">
+    <div className="ui-table-wrap" tabIndex={0}>
       <table className="ui-table" aria-label={ariaLabel}>
         <thead>
           <tr>

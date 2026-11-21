@@ -115,6 +115,7 @@
   --violet-soft: #f2eeff;
   --violet-ink: #5b3fd9;
   --teal: #0e9384;
+  --teal-ink: #0b7268;
   --teal-soft: #e6f7f5;
   --indigo: #6366f1;
   --indigo-soft: #eef0ff;
@@ -523,6 +524,7 @@
   --violet-soft: rgba(141, 120, 245, 0.14);
   --violet-ink: #c4b5fd;
   --teal: #2dd4bf;
+  --teal-ink: #5eead4;
   --teal-soft: rgba(45, 212, 191, 0.12);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.14);
