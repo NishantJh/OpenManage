@@ -1,12 +1,4 @@
 # Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.
-activity expert stress light 1440: sentence twice: p"demo captured a snapshot of "
-activity expert stress light 1440: sentence twice: p"demo saved a backup of Garag"
-activity expert stress light 390: sentence twice: p"demo captured a snapshot of "
-activity expert stress light 390: sentence twice: p"demo saved a backup of Garag"
-activity simple stress light 1440: sentence twice: p"demo captured a snapshot of "
-activity simple stress light 1440: sentence twice: p"demo saved a backup of Garag"
-activity simple stress light 390: sentence twice: p"demo captured a snapshot of "
-activity simple stress light 390: sentence twice: p"demo saved a backup of Garag"
 addr-addresses expert stress light 390: small target: button.secondary"Refresh"
 addr-addresses expert stress light 390: small target: button.ui-btn""
 addr-addresses expert stress light 390: small target: input.ui-input""

@@ -856,7 +856,7 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--r-ctl);
   background: var(--primary-soft);
   color: var(--primary-text);
   font-size: var(--fs-label);
@@ -867,6 +867,10 @@
   color: var(--text-2);
   font-size: var(--fs-small);
   line-height: 1.5;
+}
+.ui-feed-row p b {
+  color: var(--text);
+  font-weight: 700;
 }
 .ui-feed-row small {
   color: var(--muted);

@@ -18,7 +18,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { apiJSON } from "../api";
-import { activityKind, activityText } from "../activity";
+import { activityKind, activityParts } from "../activity";
 import { navigate } from "../nav";
 import type {
   AttentionItem,
@@ -199,6 +199,30 @@ export default function Home({
   const hasUsage = Boolean(usage?.enabled && wan.some((d) => d.rx > 0 || d.tx > 0));
   const last = history[0];
   const updatesReady = heroItems.filter((i) => i.source === "firmware");
+  // Device ids the attention feed says have a firmware update ready, for the row pill.
+  const updateReadyIds = new Set(
+    updatesReady.flatMap((i) =>
+      (i.devices ?? [])
+        .map((d) => d.id || devices.find((x) => x.name === d.name)?.id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const recent = audit.slice(0, 5).map((e) => {
+    const parts = activityParts(e, Object.fromEntries(devices.map((d) => [d.id, d.name])));
+    return {
+      id: e.id,
+      icon: activityIcon(e.action),
+      tone: activityKind(e.action),
+      text: parts.subject ? (
+        <>
+          {parts.before} <b>{parts.subject}</b>
+        </>
+      ) : (
+        parts.before
+      ),
+      time: timeAgo(e.created_at),
+    };
+  });
 
   if (!loading && devices.length === 0)
     return (
@@ -384,8 +408,12 @@ export default function Home({
                             ? (clientsBy[d.id] ?? 0) + " clients"
                             : ""}
                       </span>
-                      {d.config_drift ? (
+                      {d.status === "offline" ? (
+                        <StatusPill tone="bad">Offline</StatusPill>
+                      ) : d.config_drift ? (
                         <StatusPill tone="warn">Changed outside</StatusPill>
+                      ) : updateReadyIds.has(d.id) ? (
+                        <StatusPill tone="info">Update ready</StatusPill>
                       ) : (
                         <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
                       )}
@@ -544,14 +572,7 @@ export default function Home({
             {audit.length === 0 ? (
               <EmptyState picture="activity" tone="violet" title="Nothing has happened yet." />
             ) : (
-              <ActivityFeed
-                items={audit.slice(0, 5).map((e) => ({
-                  id: e.id,
-                  icon: activityIcon(e.action),
-                  text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
-                  time: timeAgo(e.created_at),
-                }))}
-              />
+              <ActivityFeed items={recent} />
             )}
             {last && monitoring && (
               <p className="ui-home-note">

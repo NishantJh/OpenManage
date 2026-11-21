@@ -676,10 +676,20 @@ const roaming: T.RoamingReport = {
   oldest_snapshot_at: ago(300),
   device_count: 4,
 };
+// One action each, so the feed never shows the same sentence twice (layout guard rule k).
 const audit: T.AuditEvent[] = Array.from({ length: 8 }, (_, i) => ({
   id: i + 1,
-  username: "demo",
-  action: ["login", "device.create", "snapshot.capture", "backup.create"][i % 4],
+  username: "Alex",
+  action: [
+    "login",
+    "device.create",
+    "snapshot.capture",
+    "backup.create",
+    "config.apply",
+    "firmware.upgrade",
+    "ipam.reservation.create",
+    "wifi.auto_channel.apply",
+  ][i],
   resource_type: "device",
   resource_id: "d" + (1 + (i % 4)),
   details: {},
