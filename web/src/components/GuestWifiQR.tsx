@@ -16,7 +16,8 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [shown, setShown] = useState<{ key: string; url: string } | null>(null),
-    [busy, setBusy] = useState("");
+    [busy, setBusy] = useState(""),
+    [pick, setPick] = useState("");
   const [sendTarget, setSendTarget] = useState<{
       group: GuestWifiGroup;
       deviceID: string;
@@ -159,6 +160,8 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
   const keyDevices = [
     ...new Map(groups.flatMap((g) => g.devices).map((d) => [d.device_id, d.device_name])).entries(),
   ];
+  const chosen = groups.find((g) => g.key === pick) ?? groups[0],
+    shownGroups = groups.length > 1 && chosen ? [chosen] : groups;
   return (
     <div className="table-card guest-wifi-qr">
       <div className="table-meta">
@@ -167,6 +170,15 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
       <div className="notice">
         <AlertTriangle size={14} /> Anyone who scans this code gets the Wi-Fi password.
       </div>
+      {groups.length > 1 && (
+        <Field label="Guest network">
+          <Select
+            value={chosen?.key ?? ""}
+            onChange={setPick}
+            options={groups.map((g) => ({ value: g.key, label: g.ssid || "(no name)" }))}
+          />
+        </Field>
+      )}
       {data?.note && <div className="notice">{data.note}</div>}
       {error && <div className="error">{error}</div>}
       {loading && <p className="guest-wifi-empty">Reading guest networks from your devices.</p>}
@@ -182,7 +194,7 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
           action={<Button onClick={() => navigate("/wifi")}>Open Wi-Fi</Button>}
         />
       )}
-      {groups.map((g) => {
+      {shownGroups.map((g) => {
         const member = representative(g),
           shownHere = shown?.key === g.key;
         return (
