@@ -53,10 +53,13 @@ var maintenanceOps = []maintenanceOp{
 
 // maintenanceServiceOperation is one fixed, read-only probe. It reports only services
 // that are actually enabled and running, so a device without DHCP/DNS does not offer
-// a restart button for a service it does not run.
+// a restart button for a service it does not run. The firewall counts only when its rules
+// are loaded (fw4 table or fw3 zone chains): an access point can have the init script
+// enabled while the firewall is off, and "reload" then errors.
 var maintenanceServiceOperation = withTimeout(healthDetailTimeout, readOperation("maintenance_services", "Running services",
 	`for s in dnsmasq; do [ -x /etc/init.d/$s ] && /etc/init.d/$s enabled && /etc/init.d/$s running && echo "svc $s up"; done; `+
-		`[ -x /etc/init.d/firewall ] && /etc/init.d/firewall enabled && echo "svc firewall up"; `+
+		`if [ -x /etc/init.d/firewall ] && /etc/init.d/firewall enabled; then `+
+		`if nft list table inet fw4 >/dev/null 2>&1 || iptables -w -S 2>/dev/null | grep -q '^-N zone_'; then echo "svc firewall up"; fi; fi; `+
 		`if grep -q '^config wifi-device' /etc/config/wireless 2>/dev/null; then `+
 		`if pidof hostapd >/dev/null 2>&1 || pidof wpad >/dev/null 2>&1; then echo "svc wifi up"; fi; fi; true`))
 
@@ -213,6 +216,20 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
+
+	// A stale page can still ask for an action the device cannot do (for example a firewall
+	// reload on an access point whose firewall is off), so check the service again.
+	if m.Service != "" {
+		probe := session.run(maintenanceServiceOperation)
+		if probe.Status == "ok" {
+			services := parseMaintenanceServices(probe.Output)
+			a.ingestServices(ctx, ingestSourceRefresh, deviceID, services)
+			if !services[m.Service] {
+				writeError(w, http.StatusConflict, "this device does not run that service, so there is nothing to "+strings.ToLower(m.Label)+"; nothing was changed")
+				return
+			}
+		}
+	}
 
 	// Record the intent first: no unaudited action runs on a device.
 	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, "started", "") {
