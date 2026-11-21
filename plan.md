@@ -72,7 +72,7 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 - **Deploy** ([operations](docs/operations.md)): production rollout of recent releases; signed-image verification.
 - **Device management** ([operations](docs/operations.md)): health detail and maintenance operations on real devices; poll cost measured on the AX23. Lab 2026-11-21: passed items in [lab-proof](docs/tests/lab-proof-2026-11-21.md); `reload_firewall` fix (hidden when firewall not loaded) merged; retest on lab AX23 pending.
 - **Addresses** ([addresses](docs/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first).
-- **Wi-Fi** ([wifi](docs/wifi.md), [firmware](docs/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints; apk Wi-Fi package swap on a lab device.
+- **Wi-Fi** ([wifi](docs/wifi.md), [firmware](docs/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints.
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks and the 24.10 probe.
 - **Central settings** ([settings](docs/settings.md)): full checklist on the AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
