@@ -984,12 +984,21 @@ nav a.active svg {
 }
 .count {
   margin-left: auto;
-  padding: 3px 7px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--muted);
   font-size: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: 7px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
+}
+.count-attention {
+  background: var(--bad);
+  color: var(--white);
 }
 
 .sidebar-bottom {
