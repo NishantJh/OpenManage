@@ -238,17 +238,33 @@ func (a *app) radioListMessage(ctx context.Context, deviceID string, target devi
 	return radioChannelListGuard(cfg, items, res.Output)
 }
 
-// dfsChannelGuard refuses DFS channels (52-144 on 5 GHz). A DFS channel keeps the radio off
-// for about a minute while it listens for radar, longer than the rollback window, so the
-// health step would always undo it. Auto channel has its own DFS switch.
+// dfsChannelItem reports whether an item sets a DFS channel (52-144 on 5 GHz).
+func dfsChannelItem(cfg uciConfig, item configBatchItem) bool {
+	f, ok := settingsField(item.Setting)
+	if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
+		return false
+	}
+	n, err := strconv.Atoi(item.NewValue)
+	return err == nil && n >= 52 && n <= 144 && radioBand(cfg, "wireless."+f.Section) == "5g"
+}
+
+func batchHasDFSChannel(cfg uciConfig, items []configBatchItem) bool {
+	for _, item := range items {
+		if dfsChannelItem(cfg, item) {
+			return true
+		}
+	}
+	return false
+}
+
+// dfsChannelGuard refuses DFS channels in the settings editor (preview only). A DFS channel
+// keeps the radio off for about a minute while it listens for radar, longer than the confirm
+// deadline, so the health step would undo it. Auto channel has its own DFS switch and applies
+// through the same engine, so this guard is not part of settingsGuardMessage; a batch that sets
+// a DFS channel skips the radio health check instead (see runConfigChangeBatchSecrets).
 func dfsChannelGuard(cfg uciConfig, items []configBatchItem) string {
 	for _, item := range items {
-		f, ok := settingsField(item.Setting)
-		if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
-			continue
-		}
-		n, err := strconv.Atoi(item.NewValue)
-		if err == nil && n >= 52 && n <= 144 && radioBand(cfg, "wireless."+f.Section) == "5g" {
+		if dfsChannelItem(cfg, item) {
 			return "channel " + item.NewValue + " needs radar checking (DFS), which keeps the radio off for about a minute; pick a channel from 36 to 48 or 149 to 165"
 		}
 	}

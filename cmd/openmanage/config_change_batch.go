@@ -310,6 +310,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := dfsChannelGuard(cfg, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -764,8 +768,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	defer session.Close()
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:       batchGrantObjects(fields),
-		Touched:      batchConfigs(fields),
+		Grants:  batchGrantObjects(fields),
+		Touched: batchConfigs(fields),
+		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
+		// longer than the confirm deadline: do not judge the radios by "up" for it.
+		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
