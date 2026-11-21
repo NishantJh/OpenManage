@@ -22,8 +22,11 @@ export default function ReachLayer({
 }) {
   const bands = ["weak", "usable", "strong"] as const;
   return (
-    <g className="fp-reach-layer" pointerEvents="none">
+    <g className="fp-reach-layer" pointerEvents="none" clipPath="url(#fp-reach-clip)">
       <defs>
+        <filter id="fp-reach-soft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.4" />
+        </filter>
         <clipPath id="fp-reach-clip">
           <rect x={-1} y={-1} width={clip.w + 2} height={clip.h + 2} />
         </clipPath>
@@ -56,26 +59,24 @@ export default function ReachLayer({
           usable = reachPolygon(ap.rays.usable),
           strong = reachPolygon(ap.rays.strong);
         return (
-          <g
-            key={ap.device_id}
-            transform={`translate(${at.x} ${at.y})`}
-            clipPath="url(#fp-reach-clip)"
-          >
-            <polygon
-              points={weak}
-              className="fp-reach-heat fp-reach-heat-weak"
-              fill={`url(#${heatID(ap.device_id, "weak")})`}
-            />
-            <polygon
-              points={usable}
-              className="fp-reach-heat fp-reach-heat-usable"
-              fill={`url(#${heatID(ap.device_id, "usable")})`}
-            />
-            <polygon
-              points={strong}
-              className="fp-reach-heat fp-reach-heat-strong"
-              fill={`url(#${heatID(ap.device_id, "strong")})`}
-            />
+          <g key={ap.device_id} transform={`translate(${at.x} ${at.y})`}>
+            <g filter="url(#fp-reach-soft)">
+              <polygon
+                points={weak}
+                className="fp-reach-heat fp-reach-heat-weak"
+                fill={`url(#${heatID(ap.device_id, "weak")})`}
+              />
+              <polygon
+                points={usable}
+                className="fp-reach-heat fp-reach-heat-usable"
+                fill={`url(#${heatID(ap.device_id, "usable")})`}
+              />
+              <polygon
+                points={strong}
+                className="fp-reach-heat fp-reach-heat-strong"
+                fill={`url(#${heatID(ap.device_id, "strong")})`}
+              />
+            </g>
             <polygon points={usable} className="fp-reach-arc fp-reach-arc-usable" />
             <polygon points={weak} className="fp-reach-arc fp-reach-arc-weak" />
             {animate &&

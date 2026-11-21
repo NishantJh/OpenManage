@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronUp, Trash2, Wifi } from "lucide-react";
-import { Button, Chips, timeAgo } from "../ui";
+import { Button, Tabs, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type {
   Device,
@@ -78,7 +78,8 @@ export default function DevicesPanel({
         : "left " + (e.from_device_id ? nameOf(e.from_device_id) : "the network");
   const body = (
     <>
-      <Chips
+      <Tabs
+        label="Map side panel"
         value={panel}
         onChange={setPanel}
         items={[
