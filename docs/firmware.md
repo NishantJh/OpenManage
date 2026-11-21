@@ -449,7 +449,7 @@ Already-full builds are reported as nothing to do. Zero or several wpad packages
 
 ### opkg and apk
 
-opkg (OpenWrt 24.10) is hardware-validated. apk (25.12 and later, apk-tools 3.0.5) is built but **not yet validated on hardware** (roadmap section 4): a full build such as `wpad-openssl` needs no swap, so a device needs a basic wpad first. Differences:
+opkg (OpenWrt 24.10) is hardware-validated. apk (25.12 and later, apk-tools 3.0.5) is validated on a lab AX23 (swap and rollback, 2026-11-21; [lab proof](tests/lab-proof-2026-11-21.md)). A full build such as `wpad-openssl` needs no swap. Newer feed versions of dependencies (for example ucode) are bundled into the swap and added to `/etc/apk/world`. Differences:
 
 - Staging: `apk fetch --recursive` for the full build, then files for packages the device already has at that version are deleted (using `/lib/apk/db/installed`); the old build is fetched at its installed version (apk 3.0.5 refuses a versioned name without `--recursive`), then every other file is deleted. Files are named `<name>_<version>.apk`. `apk fetch` checks each package against the signed index.
 - Swap: one `apk add --no-network --allow-untrusted <staged files> '!<old>'` transaction, so nothing the new build needs (`hostapd-common`) is removed on the way. `--allow-untrusted` is needed because OpenWrt signs the index, not each package; the staged files are checked against hashes recorded at staging before the script runs.
