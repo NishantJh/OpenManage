@@ -64,7 +64,8 @@ jobs:
           go-version: "1.27.4"
           cache: false
       - uses: actions/setup-node@v7
-        if: needs.scope.outputs.web != 'false'
+        # The smoke test's browser step needs node even when only Go changed.
+        if: needs.scope.outputs.docs_only != 'true'
         with:
           node-version: "24"
       - name: Check Go formatting

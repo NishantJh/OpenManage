@@ -304,7 +304,7 @@ Short entries; the handler in `cmd/openmanage` has the exact roles and fields. A
 - `GET /api/shared-wifi/runs`: shared Wi-Fi runs (apply and undo use the run routes above).
 - `GET /api/guest-wifi`: guest Wi-Fi groups. `GET /api/devices/{id}/guest-pass` — guest pass preview (never writes). `GET` and `DELETE /api/devices/{id}/guest-pass-keys/{key}` — show again or remove a pass key; `GET /api/devices/{id}/guest-pass-keys/{key}/qr.svg` is its QR code and `POST /api/devices/{id}/guest-pass-keys/{key}/send` sends it.
 - `GET /api/devices/{id}/activity`: recent activity for one device. `GET /api/devices/{id}/dhcp-check` — DHCP check (admin, optional `?stale_days=N`). `GET /api/devices/{id}/nrsyncd` — whether nrsyncd is installed and running.
-- `GET /api/maintenance-ops`, `GET /api/devices/{id}/maintenance-ops`, `POST /api/devices/{id}/maintenance`: list and run named maintenance operations.
+- `GET /api/maintenance-ops`, `GET /api/devices/{id}/maintenance-ops`, `POST /api/devices/{id}/maintenance`: list and run named maintenance operations. The per-device list and the run endpoint offer an operation only when the device runs its service (firewall only when its rules are loaded); otherwise 409.
 - `POST /api/devices/{id}/template/runs/{run}/release-backup`: acknowledge a failed or partly copied template run and unpin its pre-apply backup (admin, once per run).
 - `POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel`: stop a Wi-Fi package upgrade that has not started its swap.
 - `POST /api/firmware/rollouts/{rollout}/pause`, `POST /api/firmware/rollouts/{rollout}/resume` and `POST /api/firmware/rollouts/{rollout}/cancel`: control a staged firmware rollout.

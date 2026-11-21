@@ -144,3 +144,27 @@ func TestSharedSettingSaveAnswersJSON(t *testing.T) {
 		t.Fatalf("body = %q, err %v", rr.Body.String(), err)
 	}
 }
+
+func TestSharedRunListMarksUndoneAfterUndoApplied(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	_, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	ctx := context.Background()
+	applied, _ := json.Marshal([]roamingEntry{{DeviceID: "d", DeviceName: "r", Status: entryApplied}})
+	var srcID int64
+	if err := db.QueryRow(ctx, `INSERT INTO shared_settings_runs (kind,status,entries,created_by) VALUES('apply','applied',$1,$2) RETURNING id`, applied, userID).Scan(&srcID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO shared_settings_runs (kind,status,source_run_id,entries,created_by) VALUES('undo','applied',$1,$2,$3)`, srcID, applied, userID); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := a.loadSharedRuns(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range runs {
+		if r.ID == srcID && (!r.Undone || r.CanUndo) {
+			t.Errorf("source run after applied undo: undone=%v can_undo=%v", r.Undone, r.CanUndo)
+		}
+	}
+}
