@@ -43,22 +43,30 @@ type wifiUpgradeResult struct {
 
 // wifiPackagePreview is what the UI shows before the administrator confirms.
 type wifiPackagePreview struct {
-	Manager        string         `json:"package_manager"`
-	Release        string         `json:"release"`
-	CurrentPackage string         `json:"current_package"`
-	CurrentVersion string         `json:"current_version"`
-	TargetPackage  string         `json:"target_package"`
-	Full           bool           `json:"full"`
-	Eligible       bool           `json:"eligible"`
-	OverlayFreeKB  int64          `json:"overlay_free_kb"`
-	OverlayTotalKB int64          `json:"overlay_total_kb"`
-	TmpFreeKB      int64          `json:"tmp_free_kb"`
-	MinFlashKB     int64          `json:"min_flash_kb"`
-	MinTmpKB       int64          `json:"min_tmp_kb"`
-	WifiUp         int            `json:"wifi_up"`
-	Hostapd        int            `json:"hostapd"`
-	BSSTransition  int            `json:"bss_transition"`
-	Checks         []upgradeCheck `json:"checks"`
+	Manager        string `json:"package_manager"`
+	Release        string `json:"release"`
+	CurrentPackage string `json:"current_package"`
+	CurrentVersion string `json:"current_version"`
+	TargetPackage  string `json:"target_package"`
+	Full           bool   `json:"full"`
+	Eligible       bool   `json:"eligible"`
+	OverlayFreeKB  int64  `json:"overlay_free_kb"`
+	OverlayTotalKB int64  `json:"overlay_total_kb"`
+	TmpFreeKB      int64  `json:"tmp_free_kb"`
+	MinFlashKB     int64  `json:"min_flash_kb"`
+	MinTmpKB       int64  `json:"min_tmp_kb"`
+	WifiUp         int    `json:"wifi_up"`
+	Hostapd        int    `json:"hostapd"`
+	BSSTransition  int    `json:"bss_transition"`
+	// AlsoUpgraded lists packages the apk dependency set changes besides the Wi-Fi package.
+	AlsoUpgraded []wifiPackageChange `json:"also_upgraded"`
+	Checks       []upgradeCheck      `json:"checks"`
+}
+
+type wifiPackageChange struct {
+	Name string `json:"name"`
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 type wifiPreflight struct {
@@ -90,6 +98,13 @@ func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
 	pf.Preview.Checks = append(pf.Preview.Checks, checks...)
 	if checksFailed(checks) || variant.Full {
 		return pf, ""
+	}
+	if manifest.PackageManager == "apk" {
+		if op, ok := wifiApkDriftOperation(variant.Target); ok {
+			if res := session.run(op); res.Status == "ok" {
+				pf.Preview.AlsoUpgraded = wifiApkDrift(res.Output, manifest.Packages, variant.Target)
+			}
+		}
 	}
 
 	probe := session.run(wifiProbeOperation)

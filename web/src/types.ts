@@ -682,6 +682,8 @@ export type IpamFixOption = {
   op: "add" | "edit" | "remove";
   section?: string;
   target_ip?: string;
+  target_mac?: string;
+  target_name?: string;
   ip?: string;
   name?: string;
   from_ip?: string;
@@ -885,6 +887,8 @@ export type WifiPackagePreview = {
   wifi_up: number;
   hostapd: number;
   bss_transition: number;
+  // Packages the apk dependency set would add or upgrade besides the Wi-Fi package.
+  also_upgraded: { name: string; from: string; to: string }[];
   checks: FirmwareUpgradeCheck[];
 };
 export type WifiPackageUpgrade = {

@@ -8,6 +8,30 @@ import (
 	"testing"
 )
 
+func TestWifiApkDrift(t *testing.T) {
+	installed := []firmwarePackage{
+		{Name: "wpad-basic-mbedtls", Version: "2025.01.1"},
+		{Name: "ucode", Version: "2025.01.1"},
+		{Name: "libubox20250101", Version: "2025.01.1"},
+	}
+	withDrift := `Installing wpad-mbedtls (2025.02.1)
+Upgrading ucode (2025.01.1 -> 2025.02.1)
+Installing ucode-mod-ubus (2025.02.1)
+`
+	got := wifiApkDrift(withDrift, installed, "wpad-mbedtls")
+	if len(got) != 2 || got[0].Name != "ucode" || got[0].From != "2025.01.1" || got[0].To != "2025.02.1" ||
+		got[1].Name != "ucode-mod-ubus" || got[1].From != "" || got[1].To != "2025.02.1" {
+		t.Fatalf("drift = %+v", got)
+	}
+	noDrift := "Installing wpad-mbedtls (2025.01.1)\nUpgrading ucode (2025.01.1 -> 2025.01.1)\n"
+	if got := wifiApkDrift(noDrift, installed, "wpad-mbedtls"); len(got) != 0 {
+		t.Fatalf("no drift = %+v", got)
+	}
+	if got := wifiApkDrift("something else\n", installed, "wpad-mbedtls"); len(got) != 0 {
+		t.Fatalf("unreadable output = %+v", got)
+	}
+}
+
 func TestWifiPackageAllowlist(t *testing.T) {
 	for old, full := range wifiPackageVariants {
 		if !validPackageName(old) || !validPackageName(full) {

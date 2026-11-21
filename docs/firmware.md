@@ -456,7 +456,9 @@ opkg (OpenWrt 24.10) is hardware-validated. apk (25.12 and later, apk-tools 3.0.
 - apk pins a local file in `/etc/apk/world` by checksum (`name>><hash>`), which would block later upgrades, so the script rewrites those entries to the bare name and deletes the leftover `!name` line.
 - Rollback is the same transaction in reverse from the staged old build.
 
-Probe of the AX23 (apk-tools 3.0.5, 25.12.5, read-only, 2026-11-13): `/etc/apk/world` names `wpad-openssl` and `hostapd-common` separately, so deleting the wpad entry would leave `hostapd-common`; the package indexes are not cached on the device (`apk add --simulate` finds no `wpad-mbedtls` until an index update), and only about 5 MiB of flash is free. The swap still needs a lab device with a basic build.
+Probe of the AX23 (apk-tools 3.0.5, 25.12.5, read-only, 2026-11-13): `/etc/apk/world` names `wpad-openssl` and `hostapd-common` separately, so deleting the wpad entry would leave `hostapd-common`; the package indexes are not cached on the device (`apk add --simulate` finds no `wpad-mbedtls` until an index update), and only about 5 MiB of flash is free. The swap still needs a lab device with a basic build. When the indexes are present, the preview runs `apk add --simulate` (read-only) and lists every package the new build adds or upgrades besides the Wi-Fi package (`also_upgraded`); a non-empty list needs the extra "I know other packages are upgraded" tick. On opkg the list is not shown.
+
+Preview warning: the AX23 lab swap also upgraded six ucode packages and added them to `/etc/apk/world`, so the preview states that drift before the administrator confirms.
 
 ### Flow
 

@@ -119,6 +119,8 @@ export function optionDraft(o: IpamFixOption): ReservationDraft {
     deviceId: o.device_id,
     section: o.section,
     targetIP: o.target_ip,
+    targetMAC: o.target_mac,
+    targetName: o.target_name,
     ip: o.op === "remove" ? (o.other_ip ?? o.ip ?? "") : (o.ip ?? ""),
     name: o.name ?? "",
     macs: "",

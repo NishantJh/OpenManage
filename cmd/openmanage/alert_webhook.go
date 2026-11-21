@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -22,9 +24,16 @@ const (
 	chatKindNtfy   = "ntfy"
 	chatKindGotify = "gotify"
 	alertsPerHour  = 6
+
+	localAlertDestination = "This address points at the OpenManage computer itself, so alerts cannot reach it. Use an address other devices can reach."
 )
 
-var alertSends = newSendRateLimiter(alertsPerHour, time.Hour)
+var (
+	alertSends           = newSendRateLimiter(alertsPerHour, time.Hour)
+	errChatSendLocal     = errors.New("the alert destination points at this server")
+	pushLookupTimeout    = 2 * time.Second
+	pushDestinationCheck = pushDestinationProblem
+)
 
 // validPushURL accepts an http(s) URL with a host, no userinfo, query or fragment. For ntfy
 // it is the topic URL; for Gotify the server base URL.
@@ -38,6 +47,47 @@ func validPushURL(raw string) bool {
 		return false
 	}
 	return true
+}
+
+// forbiddenDestinationIP is the one rule save and send share: a push target may not point at
+// this computer or at an address that cannot be routed to another device. Private LAN
+// addresses stay allowed because a self-hosted ntfy on 192.168.x.x is the normal case.
+func forbiddenDestinationIP(ip net.IP) bool {
+	return ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || ip.IsMulticast()
+}
+
+// pushDestinationProblem describes why a save or a send must refuse this push URL. An IP
+// literal is checked directly. A name is resolved once with a short timeout; a name that
+// resolves only to forbidden addresses is refused, and a DNS failure is accepted because the
+// host may be reachable later.
+func pushDestinationProblem(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return ""
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if forbiddenDestinationIP(ip) {
+			return localAlertDestination
+		}
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pushLookupTimeout)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(addrs) == 0 {
+		return ""
+	}
+	for _, a := range addrs {
+		if !forbiddenDestinationIP(a.IP) {
+			return ""
+		}
+	}
+	return localAlertDestination
 }
 
 func validPushToken(s string) bool {
@@ -55,6 +105,9 @@ func validPushToken(s string) bool {
 func sendPushText(ctx context.Context, client *http.Client, kind string, s chatSecret, title, text string) error {
 	if !validPushURL(s.WebhookURL) || !validPushToken(s.Token) {
 		return errChatSendInvalid
+	}
+	if pushDestinationCheck(s.WebhookURL) != "" {
+		return errChatSendLocal
 	}
 	var req *http.Request
 	var err error

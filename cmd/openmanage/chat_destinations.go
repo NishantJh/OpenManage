@@ -112,6 +112,9 @@ func validateChatSecret(kind, botToken, chatID, webhookURL, token string) (chatS
 		if !validPushURL(webhookURL) {
 			return chatSecret{}, "the URL must be an http or https address with no login, query or fragment"
 		}
+		if msg := pushDestinationCheck(webhookURL); msg != "" {
+			return chatSecret{}, msg
+		}
 		if !validPushToken(token) || (kind == chatKindGotify && token == "") {
 			return chatSecret{}, "the access token is missing or has invalid characters"
 		}

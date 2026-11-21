@@ -43,6 +43,8 @@ type ipamFixOption struct {
 	Op             string   `json:"op"`
 	Section        string   `json:"section,omitempty"`
 	TargetIP       string   `json:"target_ip,omitempty"`
+	TargetMAC      string   `json:"target_mac,omitempty"`
+	TargetName     string   `json:"target_name,omitempty"`
 	IP             string   `json:"ip,omitempty"`
 	Name           string   `json:"name,omitempty"`
 	FromIP         string   `json:"from_ip,omitempty"`
@@ -207,11 +209,18 @@ func (p fixPlanner) multipleMACs(r *ipamRow) *ipamFix {
 		}
 		for i, keep := range r.res {
 			drop := r.res[1-i]
-			if !uciSectionIDPattern.MatchString(drop.Section) {
-				continue // two entries for one address can only be told apart by section id
-			}
 			o := ipamFixOption{Key: "keep" + strconv.Itoa(i), Action: fixActionRemove, DeviceID: drop.Dev, Op: reservationOpRemove,
-				Section: drop.Section, IP: r.IP, MACHints: maskedHints(keep.MACs)}
+				IP: r.IP, MACHints: maskedHints(keep.MACs)}
+			switch {
+			case uciSectionIDPattern.MatchString(drop.Section):
+				o.Section = drop.Section
+			case len(drop.MACs) == 1:
+				// A hand-made entry in the export has no usable section id; its MAC (and name,
+				// when two entries share a MAC) tells the live host list which one to remove.
+				o.TargetIP, o.TargetMAC, o.TargetName = r.IP, drop.MACs[0], drop.Name
+			default:
+				continue // two entries for one address can only be told apart by section or MAC
+			}
 			for _, m := range keep.MACs {
 				o.Live = o.Live || r.liveMACs[m]
 				o.Lease = o.Lease || r.leaseMACs[m]
@@ -337,12 +346,15 @@ func (p fixPlanner) macTwoEntries(mac string) *ipamFix {
 	}
 	for i, keep := range entries {
 		drop := entries[1-i]
-		sec, tip, ok := p.target(drop.dev, drop.Section, drop.IP)
-		if !ok || len(drop.MACs) != 1 {
-			continue
+		if len(drop.MACs) != 1 {
+			continue // never remove an entry that also holds another device's MAC
 		}
+		sec, tip, ok := p.target(drop.dev, drop.Section, drop.IP)
 		o := ipamFixOption{Key: "keep" + strconv.Itoa(i), Action: fixActionRemove, DeviceID: drop.dev, Op: reservationOpRemove,
 			Section: sec, TargetIP: tip, IP: keep.IP, OtherIP: drop.IP, MACHints: []string{maskMAC(mac)}}
+		if !ok {
+			o.TargetIP, o.TargetMAC, o.TargetName = drop.IP, mac, drop.Name
+		}
 		if r := p.rows[keep.IP]; r != nil {
 			o.Live, o.Lease = r.liveMACs[mac], r.leaseMACs[mac]
 		}

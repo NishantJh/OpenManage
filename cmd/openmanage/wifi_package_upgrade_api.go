@@ -61,6 +61,8 @@ type wifiUpgradeRequest struct {
 	ConfirmName         string `json:"confirm_name"`
 	ApplyNow            bool   `json:"apply_now"`
 	AcknowledgeWifiDrop bool   `json:"acknowledge_wifi_restart"`
+	// AcknowledgeExtraPackages covers the apk dependency drift the preview listed.
+	AcknowledgeExtraPackages bool `json:"acknowledge_extra_packages"`
 }
 
 // getWifiPackagePreview reads one device (read-only) and reports what the upgrade would
