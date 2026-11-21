@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,51 @@ const (
 // wifiApkWorld is the apk world file the swap script edits; a variable so tests can
 // point it at a scratch file.
 var wifiApkWorld = "/etc/apk/world"
+
+// wifiApkDriftOperation asks apk what installing the full build would change, without
+// fetching or installing anything. A device whose apk cannot simulate prints nothing, so
+// the preview stays usable and simply lists no extra packages.
+func wifiApkDriftOperation(pkg string) (operation, bool) {
+	if !validPackageName(pkg) {
+		return operation{}, false
+	}
+	return readOperation("wifi_package_apk_drift", "Check the package set",
+		"apk add --simulate "+pkg+" </dev/null 2>/dev/null"), true
+}
+
+var wifiApkSimLine = regexp.MustCompile(`(?i)^\s*(?:installing|upgrading)\s+([A-Za-z0-9+._~:-]{1,80})(?:\s+\(([^)]{1,40})\))?`)
+
+// wifiApkDrift reads the simulated apk plan and keeps every package that is added or whose
+// version differs from the installed inventory. The Wi-Fi package itself is not a drift.
+func wifiApkDrift(output string, installed []firmwarePackage, skip string) []wifiPackageChange {
+	have := map[string]string{}
+	for _, p := range installed {
+		have[p.Name] = p.Version
+	}
+	seen := map[string]bool{}
+	out := []wifiPackageChange{}
+	for _, line := range strings.Split(output, "\n") {
+		m := wifiApkSimLine.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil || m[1] == skip || seen[m[1]] {
+			continue
+		}
+		from := have[m[1]]
+		to := strings.TrimSpace(m[2])
+		if i := strings.Index(to, "->"); i >= 0 {
+			to = strings.TrimSpace(to[i+2:])
+		}
+		if to == "" && from == "" {
+			continue // no version to show and nothing installed: not a change we can name
+		}
+		if to != "" && to == from {
+			continue
+		}
+		seen[m[1]] = true
+		out = append(out, wifiPackageChange{Name: m[1], From: from, To: to})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
 
 // wifiPackageVariants is the only source of package names for this job: installed basic
 // or mini build -> full build with the same TLS library. Mini builds have no TLS

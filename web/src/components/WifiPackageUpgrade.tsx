@@ -34,7 +34,8 @@ export default function WifiPackageUpgrade({
     [error, setError] = useState("");
   const [typed, setTyped] = useState(""),
     [applyNow, setApplyNow] = useState(false),
-    [ack, setAck] = useState(false);
+    [ack, setAck] = useState(false),
+    [extraAck, setExtraAck] = useState(false);
   const current = useRef(device.id),
     wasRunning = useRef(false),
     job = jobs[0] ?? null,
@@ -61,6 +62,7 @@ export default function WifiPackageUpgrade({
     setTyped("");
     setApplyNow(false);
     setAck(false);
+    setExtraAck(false);
     void loadJobs();
   }, [device.id]);
   useEffect(() => {
@@ -100,12 +102,18 @@ export default function WifiPackageUpgrade({
       await apiJSON(
         "/api/devices/" + id + "/wifi-package-upgrades",
         "POST",
-        { confirm_name: typed, apply_now: applyNow, acknowledge_wifi_restart: ack },
+        {
+          confirm_name: typed,
+          apply_now: applyNow,
+          acknowledge_wifi_restart: ack,
+          acknowledge_extra_packages: extraAck,
+        },
         "Could not start the upgrade",
       );
       setTyped("");
       setApplyNow(false);
       setAck(false);
+      setExtraAck(false);
       await loadJobs();
     } catch (e) {
       if (current.current === id) setError(msg(e, "Could not start the upgrade"));
@@ -138,6 +146,7 @@ export default function WifiPackageUpgrade({
     typed === device.name &&
     applyNow &&
     ack &&
+    (!preview?.also_upgraded.length || extraAck) &&
     !busy &&
     !running;
   return (
@@ -218,11 +227,29 @@ export default function WifiPackageUpgrade({
                         onChange={setTyped}
                       />
                     </div>
+                    {preview.also_upgraded.length > 0 && (
+                      <Callout tone="warn">
+                        This also upgrades {preview.also_upgraded.length} other{" "}
+                        {preview.also_upgraded.length === 1 ? "package" : "packages"} the new Wi-Fi
+                        package needs:{" "}
+                        {preview.also_upgraded
+                          .map((p) => p.name + (p.to ? " " + p.to : ""))
+                          .join(", ")}
+                        .
+                      </Callout>
+                    )}
                     <Checkbox
                       checked={applyNow}
                       onChange={setApplyNow}
                       label="Apply now: replace the package now, with a 60 second automatic rollback."
                     />
+                    {preview.also_upgraded.length > 0 && (
+                      <Checkbox
+                        checked={extraAck}
+                        onChange={setExtraAck}
+                        label="I know other packages are upgraded too."
+                      />
+                    )}
                     <Checkbox
                       checked={ack}
                       onChange={setAck}
