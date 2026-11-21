@@ -2023,14 +2023,15 @@ tr.selected td {
 }
 .firmware-device-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
 }
 .firmware-device-card {
   display: grid;
   justify-items: start;
-  gap: 6px;
-  padding: 16px;
+  height: auto;
+  gap: var(--space-2);
+  padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surface);

@@ -496,9 +496,9 @@ export default function DeviceFirmware({
               const hasUpdate = ready.has(d.id),
                 label = hasUpdate ? "Update ready" : d.firmware ? "Latest" : "Old";
               return (
-                <button
+                <Button
                   key={d.id}
-                  type="button"
+                  variant="ghost"
                   className="firmware-device-card"
                   onClick={() => {
                     rememberDevice(d.id);
@@ -513,7 +513,7 @@ export default function DeviceFirmware({
                   <StatusPill tone={hasUpdate ? "warn" : d.firmware ? "ok" : "mute"}>
                     {label}
                   </StatusPill>
-                </button>
+                </Button>
               );
             })}
           </div>
