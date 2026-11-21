@@ -2026,10 +2026,15 @@ tr.selected td {
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: var(--space-3);
 }
+.ui-btn.firmware-device-card,
 .firmware-device-card {
   display: grid;
   justify-items: start;
+  align-items: start;
+  justify-content: start;
   height: auto;
+  width: 100%;
+  min-width: 0;
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--line);
@@ -2037,7 +2042,13 @@ tr.selected td {
   background: var(--surface);
   color: inherit;
   text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+.firmware-device-card > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .firmware-device-card:hover,
 .firmware-device-card:focus-visible {

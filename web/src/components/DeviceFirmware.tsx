@@ -499,7 +499,7 @@ export default function DeviceFirmware({
                 <Button
                   key={d.id}
                   variant="ghost"
-                  className="firmware-device-card"
+                  className="ui-card firmware-device-card"
                   onClick={() => {
                     rememberDevice(d.id);
                     setDeviceId(d.id);
@@ -509,7 +509,9 @@ export default function DeviceFirmware({
                 >
                   <DeviceArt kind={artKind(d.role, d.model)} size={56} />
                   <span className="firmware-device-name">{d.name}</span>
-                  <span className="firmware-device-model">{d.model || d.address}</span>
+                  <span className="firmware-device-model" title={d.model || d.address}>
+                    {d.model || d.address}
+                  </span>
                   <StatusPill tone={hasUpdate ? "warn" : d.firmware ? "ok" : "mute"}>
                     {label}
                   </StatusPill>
