@@ -700,10 +700,6 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	return batch, versions, 0, ""
 }
 
-func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch, versions map[string]string, userID string) (string, string) {
-	return a.runConfigChangeBatchSecrets(ctx, batch, versions, userID, nil)
-}
-
 func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
 	key, err := encryptionKey()
 	if err != nil {
