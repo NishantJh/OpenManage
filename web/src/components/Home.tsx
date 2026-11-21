@@ -530,6 +530,7 @@ const kindIcon = {
   wifi: <Wifi size={15} />,
   people: <Users size={15} />,
   devices: <Router size={15} />,
+  changed: <History size={15} />,
 };
 function activityIcon(action: string) {
   return kindIcon[activityKind(action)];

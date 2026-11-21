@@ -12,7 +12,6 @@ import { can } from "../permissions";
 import MonitoringHistory from "../components/MonitoringHistory";
 import DeviceTable from "../components/DeviceTable";
 import DevicePickerPage from "../components/DevicePickerPage";
-import ChangesCard from "../components/ChangesCard";
 import AuditLog from "../components/AuditLog";
 import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
@@ -318,7 +317,6 @@ export default function PageRouter({
       )}
       {page === "activity" && (
         <>
-          <ChangesCard role={role} limit={30} />
           <AuditLog
             audit={audit}
             devices={devices}
