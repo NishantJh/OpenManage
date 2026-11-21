@@ -171,6 +171,12 @@ export default function Home({
     if (dev) onReviewChanges(dev);
     else navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
   }
+  // The device an attention item is about, by id or (for advisor items) by name.
+  function itemDevice(item: AttentionItem): Device | undefined {
+    const first = item.devices?.[0];
+    if (!first) return undefined;
+    return devices.find((d) => (first.id ? d.id === first.id : d.name === first.name));
+  }
   const clientsBy: Record<string, number> = {};
   for (const c of clients ?? [])
     if (c.connected) clientsBy[c.device_id] = (clientsBy[c.device_id] ?? 0) + 1;
@@ -252,21 +258,62 @@ export default function Home({
           <div className="home-needs home-o-needs">
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
-                <>
-                  <GuidedCard
-                    items={heroItems.map((item) => ({
+                <GuidedCard
+                  warm
+                  dots="top"
+                  label={(i, n) => (
+                    <>
+                      Needs you · {i + 1} of {n}
+                    </>
+                  )}
+                  items={heroItems.map((item) => {
+                    const dev = itemDevice(item);
+                    const devicePath = dev ? "/devices/" + dev.id : "";
+                    const primaryPath =
+                      item.action.kind === "navigate" ? attentionPath(item) : item.action.path;
+                    return {
                       id: item.key,
                       title: item.title,
                       body: <p>{item.detail}</p>,
                       primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
-                    }))}
-                  />
-                  {heroItems.length > 1 && (
-                    <Button variant="link" onClick={() => setShowAll(true)}>
-                      See all {heroItems.length}
-                    </Button>
-                  )}
-                </>
+                      secondary:
+                        dev && primaryPath !== devicePath
+                          ? { label: "Open device", onClick: () => navigate(devicePath) }
+                          : undefined,
+                      art: dev ? (
+                        <DeviceArt
+                          kind={artKind(dev.role, dev.model)}
+                          state={
+                            dev.status === "offline"
+                              ? "offline"
+                              : dev.config_drift
+                                ? "attention"
+                                : "online"
+                          }
+                          size={88}
+                          label={dev.name}
+                        />
+                      ) : undefined,
+                    };
+                  })}
+                  next={(_item, i, n) => {
+                    const upcoming = heroItems[(i + 1) % n];
+                    if (n < 2 || !upcoming) return null;
+                    return {
+                      title: upcoming.title,
+                      label: "See both",
+                      onClick: () => setShowAll(true),
+                    };
+                  }}
+                  seeAll={
+                    heroItems.length > 2
+                      ? {
+                          label: "See all " + heroItems.length,
+                          onClick: () => setShowAll(true),
+                        }
+                      : undefined
+                  }
+                />
               ) : (
                 <WidgetBoundary name="Needs you">
                   <AttentionCard

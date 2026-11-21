@@ -129,6 +129,8 @@
   --slate: #475467;
   --slate-soft: #eef0f3;
   --white: #ffffff;
+  --attention-soft: #fff8ee;
+  --attention-line: #f4d7ad;
   --ok-ink: #067647;
   --warn-ink: #b54708;
   --bad-ink: #b42318;
@@ -537,6 +539,8 @@
   --slate: #98a2b3;
   --slate-soft: rgba(152, 162, 179, 0.12);
   --white: #fff;
+  --attention-soft: rgba(242, 184, 75, 0.08);
+  --attention-line: rgba(242, 184, 75, 0.3);
   --ok-ink: #4ade9a;
   --warn-ink: #f2b84b;
   --bad-ink: #ff7373;

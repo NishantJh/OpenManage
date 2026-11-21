@@ -913,17 +913,8 @@ function deviceSettings(id: string): T.DeviceSettings {
 }
 
 const attentionDemoItems: T.AttentionItem[] = [
-  {
-    key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
-    severity: "problem",
-    source: "ipam",
-    title: "Address conflict on 192.168.1.40",
-    detail: "Two devices were seen using 192.168.1.40 in the last poll.",
-    evidence: { from: ago(60), to: now() },
-    action: { kind: "navigate", path: "/addresses", label: "Review addresses" },
-    since: ago(60),
-    dismissible: false,
-  },
+  // The mockup leads with a device that needs you, so the demo does too (its guided card shows
+  // that device's drawing). The rest keep the server's problem-first order.
   {
     key: "device_offline:d4",
     severity: "warning",
@@ -934,6 +925,17 @@ const attentionDemoItems: T.AttentionItem[] = [
     evidence: { from: ago(190), to: now() },
     action: { kind: "navigate", path: "/devices/d4", label: "Open device" },
     since: ago(190),
+    dismissible: false,
+  },
+  {
+    key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
+    severity: "problem",
+    source: "ipam",
+    title: "Address conflict on 192.168.1.40",
+    detail: "Two devices were seen using 192.168.1.40 in the last poll.",
+    evidence: { from: ago(60), to: now() },
+    action: { kind: "navigate", path: "/addresses", label: "Review addresses" },
+    since: ago(60),
     dismissible: false,
   },
   {
