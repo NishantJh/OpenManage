@@ -30,7 +30,7 @@ const (
 
 var (
 	alertSends           = newSendRateLimiter(alertsPerHour, time.Hour)
-	errChatSendLocal     = errors.New(localAlertDestination)
+	errChatSendLocal     = errors.New("the alert destination points at this server")
 	pushLookupTimeout    = 2 * time.Second
 	pushDestinationCheck = pushDestinationProblem
 )
