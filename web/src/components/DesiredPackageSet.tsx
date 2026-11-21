@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, Field, Select, shortTime, useConfirm } from "./ui";
+import { Button, Callout, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
@@ -253,34 +253,24 @@ export default function DesiredPackageSet({
                 both added and removed.
               </p>
               <div className="desired-set-fields">
-                <Field
+                <TextArea
                   label="Official packages to add"
                   help="Included only when available in the target release's official feeds."
-                >
-                  <textarea
-                    className="ui-input ui-textarea"
-                    aria-label="Official packages to add"
-                    value={official}
-                    onChange={(e) => setOfficial(e.target.value)}
-                    disabled={!admin}
-                    placeholder="luci-app-example"
-                    rows={4}
-                  />
-                </Field>
-                <Field
+                  value={official}
+                  onChange={setOfficial}
+                  disabled={!admin}
+                  placeholder="luci-app-example"
+                  rows={4}
+                />
+                <TextArea
                   label="Firmware defaults to remove"
                   help="Only stock defaults in the target release can be omitted from the image."
-                >
-                  <textarea
-                    className="ui-input ui-textarea"
-                    aria-label="Firmware defaults to remove"
-                    value={removed}
-                    onChange={(e) => setRemoved(e.target.value)}
-                    disabled={!admin}
-                    placeholder="ppp"
-                    rows={4}
-                  />
-                </Field>
+                  value={removed}
+                  onChange={setRemoved}
+                  disabled={!admin}
+                  placeholder="ppp"
+                  rows={4}
+                />
               </div>
               <div className="desired-sources-head">
                 <b>Custom package sources</b>

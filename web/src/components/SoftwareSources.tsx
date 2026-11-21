@@ -20,6 +20,7 @@ import {
   Checkbox,
   DataTable,
   Field,
+  FileInput,
   RefreshButton,
   Select,
   TextInput,
@@ -59,7 +60,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     [typedName, setTypedName] = useState(""),
     [scriptsOk, setScriptsOk] = useState(false);
   useAutoClear(Boolean(notice), () => setNotice(""));
-  const file = useRef<HTMLInputElement>(null),
+  const [filePick, setFilePick] = useState<File | null>(null),
     current = useRef(""),
     device = enrolled.find((d) => d.id === deviceId) ?? null,
     running =
@@ -151,7 +152,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     await loadSources();
   };
   const upload = () => {
-    const f = file.current?.files?.[0];
+    const f = filePick;
     if (!f) return;
     const form = new FormData();
     form.append("file", f);
@@ -163,7 +164,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           return d as PackageSource;
         }),
       );
-      if (file.current) file.current.value = "";
+      setFilePick(null);
     }, "Could not register the package");
   };
   const addLink = (url: string) =>
@@ -301,8 +302,12 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           </div>
           <div className="upgrade-body">
             <div className="snapshot-controls">
-              <input ref={file} type="file" accept=".ipk,.apk" aria-label="Package file" />
-              <Button variant="secondary" disabled={busy} onClick={upload}>
+              <FileInput
+                label={filePick ? filePick.name : "Choose a package file"}
+                accept=".ipk,.apk"
+                onFile={setFilePick}
+              />
+              <Button variant="secondary" disabled={busy || !filePick} onClick={upload}>
                 <PackagePlus size={15} /> Upload
               </Button>
             </div>
