@@ -1581,9 +1581,9 @@ tr.selected td {
   --cov-ink-none: #b42318;
   --cov-ink-unknown: #5b6474;
   /* One hue ramp for estimated reach; the arcs and the legend carry the band meaning too. */
-  --reach-strong: rgba(8, 105, 88, 0.2);
-  --reach-usable: rgba(8, 105, 88, 0.1);
-  --reach-weak: rgba(8, 105, 88, 0.045);
+  --reach-strong: rgba(8, 105, 88, 0.12);
+  --reach-usable: rgba(8, 105, 88, 0.06);
+  --reach-weak: rgba(8, 105, 88, 0.03);
   --reach-arc: rgba(8, 105, 88, 0.9);
   --reach-arc-weak: rgba(8, 105, 88, 0.6);
 }
