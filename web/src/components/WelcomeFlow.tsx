@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, Plus, ShieldCheck } from "lucide-react";
 import { Button, FlowShell, Illustration } from "./ui";
 import { navigate } from "../nav";
@@ -39,6 +39,14 @@ export default function WelcomeFlow({
     }
     onClose();
   };
+  // Embedded mode has no modal Escape handler; keep Esc working here without trapping the page.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
   const skip = (
     <Button variant="ghost" size="sm" onClick={finish}>
       Skip
@@ -46,6 +54,7 @@ export default function WelcomeFlow({
   );
   return (
     <FlowShell
+      embedded
       title="Welcome to OpenManage"
       subtitle="A few short steps. Everything is optional, and nothing on a device changes until you say so."
       steps={STEPS}

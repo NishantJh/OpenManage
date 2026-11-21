@@ -198,28 +198,31 @@ export default function Home({
             </Button>
           }
         />
-        <div className="home-empty">
-          <Illustration name="setup" size={132} />
-          <h2>Add your first device</h2>
-          <p>
-            OpenManage watches your OpenWrt routers and access points, keeps backups, and shows what
-            needs your attention. Nothing on a device changes until you say so.
-          </p>
-          <ol className="home-empty-steps">
-            <li>Add a device. OpenManage only reads from it.</li>
-            <li>See its health, Wi-Fi and backups in one place.</li>
-            <li>Change settings later, one guided step at a time.</li>
-          </ol>
-          <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
-            Add device
-          </Button>
-          {role === "admin" && (
-            <Button variant="link" onClick={onPrepare}>
-              Brand-new device out of the box? Prepare it first
+        {welcome ? (
+          <WelcomeFlow role={role} onAdd={onAdd} onClose={() => setWelcome(false)} />
+        ) : (
+          <div className="home-empty">
+            <Illustration name="setup" size={132} />
+            <h2>Add your first device</h2>
+            <p>
+              OpenManage watches your OpenWrt routers and access points, keeps backups, and shows
+              what needs your attention. Nothing on a device changes until you say so.
+            </p>
+            <ol className="home-empty-steps">
+              <li>Add a device. OpenManage only reads from it.</li>
+              <li>See its health, Wi-Fi and backups in one place.</li>
+              <li>Change settings later, one guided step at a time.</li>
+            </ol>
+            <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
+              Add device
             </Button>
-          )}
-        </div>
-        {welcome && <WelcomeFlow role={role} onAdd={onAdd} onClose={() => setWelcome(false)} />}
+            {role === "admin" && (
+              <Button variant="link" onClick={onPrepare}>
+                Brand-new device out of the box? Prepare it first
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
 
