@@ -14,6 +14,7 @@ import {
   Package,
   SlidersHorizontal,
   MoreHorizontal,
+  ShieldCheck,
   Stethoscope,
   Trash2,
   Users,
@@ -129,11 +130,13 @@ export default function DevicePage({
     [backupMsg, setBackupMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [activityOpen, setActivityOpen] = useState(false),
     [activityRunning, setActivityRunning] = useState(false);
+  const [settingsRead, setSettingsRead] = useState<{ at: string; source: string } | null>(null);
   useEffect(() => {
     setActivityOpen(false);
     setActivityRunning(false);
     setBackupMsg(null);
     setLastBackup(null);
+    setSettingsRead(null);
   }, [device?.id]);
   useEffect(() => {
     if (!device) return;
@@ -285,10 +288,26 @@ export default function DevicePage({
       radiosKnown: usageEnabled && usage.length > 0,
       radios: radioCount,
     });
+  const compactHeader = tab === "settings";
+  const readSource =
+    settingsRead?.source === "backup"
+      ? "a backup"
+      : settingsRead?.source === "poll" || settingsRead?.source === "refresh"
+        ? "the device"
+        : settingsRead?.source;
+  const compactMeta = [
+    device.model,
+    device.address,
+    "Updated " +
+      timeAgo(settingsRead?.at ?? device.last_seen_at) +
+      (readSource ? ", from " + readSource : ""),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="device-page">
       {back}
-      <div className="ui-device-header">
+      <div className={"ui-device-header" + (compactHeader ? " ui-device-header-compact" : "")}>
         <span className="ui-device-art">
           <DeviceArt
             kind={artKind(device.role, device.model)}
@@ -301,7 +320,7 @@ export default function DevicePage({
                   ? "offline"
                   : "attention"
             }
-            size={88}
+            size={compactHeader ? 48 : 88}
             label={device.name}
           />
         </span>
@@ -309,106 +328,124 @@ export default function DevicePage({
           <div className="ui-device-name">
             <h1>{device.name}</h1>
             <StatusPill tone={statusTone[device.status]}>{statusText[device.status]}</StatusPill>
-            {device.config_drift && <StatusPill tone="warn">Changed</StatusPill>}
-            <StatusPill tone={device.role === "router" ? "info" : "mute"} dot={false}>
-              {device.role === "router" ? "Main router" : "Access point"}
-            </StatusPill>
-          </div>
-          {device.model && <p>{device.model}</p>}
-          <dl className="ui-device-facts">
-            <div>
-              <dt>Address</dt>
-              <dd className="mono">{device.address}</dd>
-            </div>
-            <div>
-              <dt>Firmware</dt>
-              <dd>{device.firmware || "Not set"}</dd>
-            </div>
-            <div>
-              <dt>Connected</dt>
-              <dd>
-                {connectedRows.length} client{connectedRows.length === 1 ? "" : "s"}
-              </dd>
-            </div>
-            <div>
-              <dt>Last seen</dt>
-              <dd>{device.has_key ? timeAgo(device.last_seen_at) : "Never"}</dd>
-            </div>
-            {role === "admin" && device.has_key && (
-              <div>
-                <dt>Last backup</dt>
-                <dd>{lastBackup ? timeAgo(lastBackup) : "None yet"}</dd>
-              </div>
+            {!compactHeader && device.config_drift && <StatusPill tone="warn">Changed</StatusPill>}
+            {!compactHeader && (
+              <StatusPill tone={device.role === "router" ? "info" : "mute"} dot={false}>
+                {device.role === "router" ? "Main router" : "Access point"}
+              </StatusPill>
             )}
-          </dl>
-        </div>
-        <div className="ui-page-actions">
-          {device.has_key ? (
-            <>
-              {!phone && (
-                <Button
-                  icon={<DatabaseBackup size={16} />}
-                  disabled={backupBusy || !canWrite}
-                  onClick={() => void backUpNow(device)}
-                >
-                  {backupBusy ? "Backing up…" : "Back up now"}
-                </Button>
-              )}
-              <Button
-                variant={phone ? "primary" : undefined}
-                icon={<Stethoscope size={16} />}
-                disabled={healthBusy}
-                onClick={() => onHealthCheck(device)}
-              >
-                Run check
-              </Button>
-            </>
+          </div>
+          {compactHeader ? (
+            <p className="ui-device-meta">{compactMeta}</p>
           ) : (
-            <Button
-              variant="primary"
-              icon={<KeyRound size={16} />}
-              disabled={!device.enrollable || !canWrite}
-              onClick={() => onEnroll(device)}
-            >
-              Connect device
-            </Button>
-          )}
-          {(device.has_key || role === "admin") && (
-            <Menu
-              label=""
-              icon={<MoreHorizontal size={16} />}
-              ariaLabel="More actions"
-              items={[
-                ...(device.has_key && phone
-                  ? [
-                      {
-                        label: backupBusy ? "Backing up…" : "Back up now",
-                        disabled: backupBusy || !canWrite,
-                        onSelect: () => void backUpNow(device),
-                      },
-                    ]
-                  : []),
-                ...(device.has_key
-                  ? [
-                      {
-                        label: activityRunning ? "Activity (a command is running)" : "Activity",
-                        onSelect: () => setActivityOpen(true),
-                      },
-                    ]
-                  : []),
-                ...(role === "admin"
-                  ? [
-                      {
-                        label: "Remove device",
-                        danger: true,
-                        onSelect: () => setConfirmRemove(true),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            <>
+              {device.model && <p>{device.model}</p>}
+              <dl className="ui-device-facts">
+                <div>
+                  <dt>Address</dt>
+                  <dd className="mono">{device.address}</dd>
+                </div>
+                <div>
+                  <dt>Firmware</dt>
+                  <dd>{device.firmware || "Not set"}</dd>
+                </div>
+                <div>
+                  <dt>Connected</dt>
+                  <dd>
+                    {connectedRows.length} client{connectedRows.length === 1 ? "" : "s"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Last seen</dt>
+                  <dd>{device.has_key ? timeAgo(device.last_seen_at) : "Never"}</dd>
+                </div>
+                {role === "admin" && device.has_key && (
+                  <div>
+                    <dt>Last backup</dt>
+                    <dd>{lastBackup ? timeAgo(lastBackup) : "None yet"}</dd>
+                  </div>
+                )}
+              </dl>
+            </>
           )}
         </div>
+        {compactHeader ? (
+          role === "admin" ? (
+            <span className="settings-assure">
+              <ShieldCheck size={14} /> Every change can undo itself
+            </span>
+          ) : (
+            <span className="read-only-tag">View only</span>
+          )
+        ) : (
+          <div className="ui-page-actions">
+            {device.has_key ? (
+              <>
+                {!phone && (
+                  <Button
+                    icon={<DatabaseBackup size={16} />}
+                    disabled={backupBusy || !canWrite}
+                    onClick={() => void backUpNow(device)}
+                  >
+                    {backupBusy ? "Backing up…" : "Back up now"}
+                  </Button>
+                )}
+                <Button
+                  variant={phone ? "primary" : undefined}
+                  icon={<Stethoscope size={16} />}
+                  disabled={healthBusy}
+                  onClick={() => onHealthCheck(device)}
+                >
+                  Run check
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<KeyRound size={16} />}
+                disabled={!device.enrollable || !canWrite}
+                onClick={() => onEnroll(device)}
+              >
+                Connect device
+              </Button>
+            )}
+            {(device.has_key || role === "admin") && (
+              <Menu
+                label=""
+                icon={<MoreHorizontal size={16} />}
+                ariaLabel="More actions"
+                items={[
+                  ...(device.has_key && phone
+                    ? [
+                        {
+                          label: backupBusy ? "Backing up…" : "Back up now",
+                          disabled: backupBusy || !canWrite,
+                          onSelect: () => void backUpNow(device),
+                        },
+                      ]
+                    : []),
+                  ...(device.has_key
+                    ? [
+                        {
+                          label: activityRunning ? "Activity (a command is running)" : "Activity",
+                          onSelect: () => setActivityOpen(true),
+                        },
+                      ]
+                    : []),
+                  ...(role === "admin"
+                    ? [
+                        {
+                          label: "Remove device",
+                          danger: true,
+                          onSelect: () => setConfirmRemove(true),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+          </div>
+        )}
       </div>
 
       {backupMsg && (
@@ -659,7 +696,7 @@ export default function DevicePage({
 
       {tab === "settings" &&
         (role === "admin" ? (
-          <DeviceSettings devices={devices} role={role} simple={simple} />
+          <DeviceSettings devices={devices} role={role} simple={simple} onRead={setSettingsRead} />
         ) : (
           <div className="notice">Device settings are available to administrators.</div>
         ))}

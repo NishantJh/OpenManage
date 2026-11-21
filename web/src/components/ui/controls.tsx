@@ -101,6 +101,7 @@ export function TextInput({
   maxLength,
   autoComplete,
   ariaLabel,
+  ariaDescribedBy,
   inputMode,
   min,
   max,
@@ -129,6 +130,7 @@ export function TextInput({
   maxLength?: number;
   autoComplete?: string;
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   inputMode?: "text" | "decimal" | "numeric" | "search" | "tel" | "url" | "email";
   min?: number;
   max?: number;
@@ -156,6 +158,7 @@ export function TextInput({
       disabled={disabled}
       aria-invalid={invalid || undefined}
       aria-label={label ? undefined : ariaLabel}
+      aria-describedby={ariaDescribedBy}
       maxLength={maxLength}
       autoComplete={autoComplete}
       inputMode={inputMode}
