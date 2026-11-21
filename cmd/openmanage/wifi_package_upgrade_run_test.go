@@ -212,7 +212,7 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 		"not enough flash": {func(f *fakeWifiAP) {
 			f.newKB, f.oldKB = 3000, 1000
 			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
-		}, "flash space for both sets"},
+		}, "flash space for the swap"},
 		"not enough /tmp left": {func(f *fakeWifiAP) { f.tmpAfterKB = wifiPkgTmpMarginKB - 1 }, "temporary space"},
 	} {
 		t.Run("no change: "+name, func(t *testing.T) {
@@ -284,23 +284,6 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("apk device", func(t *testing.T) {
-		f := newFakeWifiAP("apk")
-		res := runFakeWifi(t, f, wifiUpgradeHooks{})
-		if res.Status != "failed" || f.called("mkdir") || f.called("cleanup") {
-			t.Fatalf("%+v calls=%v", res, f.calls)
-		}
-		found := false
-		for _, ch := range res.Checks {
-			if ch.Status == "failed" && ch.Name == "package manager" && strings.Contains(ch.Detail, "apk") {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("want a failed package manager check naming apk: %+v", res.Checks)
-		}
-	})
 
 	t.Run("already full", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")

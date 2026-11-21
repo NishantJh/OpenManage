@@ -55,6 +55,8 @@ func dialPinnedSSH(ctx context.Context, hostPort, username string, signer ssh.Si
 		_ = conn.SetDeadline(deadline)
 		sshConn, channels, requests, err := ssh.NewClientConn(conn, hostPort, config)
 		if err == nil {
+			// The deadline only bounds the handshake; long commands set their own timeouts.
+			_ = conn.SetDeadline(time.Time{})
 			client := ssh.NewClient(sshConn, channels, requests)
 			if !keyOffered {
 				_ = client.Close()

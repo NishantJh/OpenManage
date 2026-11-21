@@ -18,7 +18,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - **1. Device management (0-4, 6).** Hardening, enrollment (pinned host key), typed operations and health, encrypted config snapshots with drift detection, encrypted backups, opt-in monitoring, roles, alert webhooks (ntfy/Gotify), device health detail, named maintenance operations, Activity window, HTTPS default. Security review fixes S1-S14, C1, C4 merged 2026-11-13 (#445-#452, #455; S11 and S12 partly): [docs/reviews.md](reviews.md).
 - **2. Firmware (5).** Inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance; stock-image extras (LuCI and its theme) requested so they survive a flash. Downgrades: single-device only, warn + tick; rollouts refuse. Hardware: AX23 25.12.5 to 25.12.6 (2026-11-05), 25.x apk test, VM flash (#149), UI restore drill passed on the AX23 2026-11-10. Design: [docs/firmware.md](firmware.md).
 - **3. IPAM (11).** I1 subnets and address list, I2/I2b conflicts, I3 reservations via the Section 3 workflow, I3b opt-in conflict rule, I4 labels, I5 Ask/Auto modes and role suggestion, "Check my DHCP" cleanup, DHCP pool suggestion, opt-in stale-reservation removal with undo, server-planned guided "Fix…" cards per conflict (#516), full MAC for admins in the reservation form, "Add name" with a device guess and name suggestion for unnamed reservations (#517), five tabs (#353). Detail: [docs/addresses.md](addresses.md).
-- **4. Wi-Fi and floor plan (8, 12).** Floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade (opkg), R2/R3 signal, R4 room time and HA counts, R5 advisor with "Apply all suggestions" (one preview, APs before router, stop at first failure), R6 room calibration, R7 HA placement hints, R8 learned roaming, R9 auto channel; Map split into three tabs (#352). R1b apk (25.12+) swap: #469 merged, #470 draft. Docs: [docs/wifi.md](wifi.md), [docs/firmware.md](firmware.md).
+- **4. Wi-Fi and floor plan (8, 12).** Floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade (opkg, apk), R2/R3 signal, R4 room time and HA counts, R5 advisor with "Apply all suggestions" (one preview, APs before router, stop at first failure), R6 room calibration, R7 HA placement hints, R8 learned roaming, R9 auto channel; Map split into three tabs (#352). R1b apk (25.12+) swap: #469 merged, #470 draft. Docs: [docs/wifi.md](wifi.md), [docs/firmware.md](firmware.md).
 - **5. Guest Wi-Fi (15).** E1 QR for an existing guest network, E2 send to Telegram/Discord, E3a file op, E3b preview, E3c temporary keys behind `OPENMANAGE_GUEST_PASS_KEYS` (AX23 lab gate passed 2026-11-08; list/remove UI #411), E3d opt-in Telegram bot. [docs/guest-wifi.md](guest-wifi.md).
 - **6. Bandwidth (13).** B0 probe on the main router (WAN read from physical port; nlbwmon sees offloaded traffic), B1a-B1c counters, per-client bytes and Usage page, B2a WAN total, B2b nlbwmon per-device totals (`GET /api/usage/devices`), B2c "Top devices (Internet)". [docs/bandwidth.md](bandwidth.md).
 - **6b. UI redesign.** U0-U13 (light default, dark toggle, kit, shell, all pages, phone and focus pass), UI control gate in PR validation (`scripts/ui-control-gate.sh`), UI review slices S1-S16a all merged. [docs/ui.md](ui.md).
@@ -43,7 +43,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
 **4. Wi-Fi and floor plan**
-- R1b apk: swap needs a lab device with a basic wpad build (#470 draft; probe notes in docs/firmware.md).
+- R1b apk: swap and rollback proven on lab AX23 2026-11-21.
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
 - R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
@@ -119,7 +119,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 - [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant.
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert (2026-11-08 AX23 run: planner correct, nothing applied).
 - [ ] R5 "Apply all suggestions" on real APs.
-- [ ] R1b apk swap (#470): needs a lab router with a basic (non-full) wpad on apk (25.12+); unknowns: `--pkgname-spec` output names, apk's world rewrite for `!name`, `apk fetch` verification. Run swap, failure and rollback cases on hardware.
+- [x] R1b apk swap: swap and rollback proven on the lab AX23 2026-11-21 ([lab proof](tests/lab-proof-2026-11-21.md)). Open: preview warning when feed drift upgrades other packages.
 
 #### 4.5 Guest Wi-Fi
 
