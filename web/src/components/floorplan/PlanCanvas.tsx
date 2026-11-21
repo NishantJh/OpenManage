@@ -471,7 +471,13 @@ export default function PlanCanvas({
             cx = r.x + r.w / 2,
             half = ((lines.length - 1) * P(fontPx * 1.25)) / 2,
             y0 = r.y + P(14) + P(fontPx * 0.6),
-            isZoom = zoomRoom === r.id;
+            isZoom = zoomRoom === r.id,
+            isSelLabel = sel?.kind === "room" && sel.id === r.id,
+            chipW = Math.min(
+              r.w,
+              P(Math.max(1, ...lines.map((l) => l.length)) * fontPx * 0.62 + 14),
+            ),
+            chipH = P(fontPx * 1.45);
           return (
             <g
               key={"labels-" + r.id}
@@ -479,13 +485,25 @@ export default function PlanCanvas({
               onPointerEnter={() => setHoverRoom(r.id)}
               onPointerLeave={() => setHoverRoom("")}
             >
+              {showName && isSelLabel && (
+                <rect
+                  x={cx - chipW / 2}
+                  y={y0 - P(fontPx * 1.1)}
+                  width={chipW}
+                  height={chipH}
+                  rx={P(6)}
+                  className="fp-room-name-chip"
+                  pointerEvents="none"
+                />
+              )}
               {showName && (
                 <text
                   x={cx}
                   y={y0}
                   textAnchor="middle"
                   className={
-                    editing ? "fp-room-name edit" : "fp-room-name" + (coverage ? "" : " click")
+                    (editing ? "fp-room-name edit" : "fp-room-name" + (coverage ? "" : " click")) +
+                    (isSelLabel ? " sel" : "")
                   }
                   style={{ fontSize: P(fontPx) }}
                   clipPath={"url(#" + clipId + ")"}

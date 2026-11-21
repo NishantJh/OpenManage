@@ -18,7 +18,6 @@ import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
 import FirmwareRollouts from "../components/FirmwareRollouts";
 import SoftwareSources from "../components/SoftwareSources";
-import UsersSection from "../components/UsersSection";
 import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
@@ -269,6 +268,7 @@ export default function PageRouter({
         ))}
       {page === "appSettings" && (
         <AppSettings
+          username={username}
           role={role}
           devices={devices}
           settings={savedSettings}
@@ -276,12 +276,6 @@ export default function PageRouter({
           onChanged={onChanged}
         />
       )}
-      {page === "people" &&
-        (can("list_users") ? (
-          <UsersSection currentUsername={username} onChanged={onChanged} />
-        ) : (
-          <div className="notice">Only administrators can manage people.</div>
-        ))}
       {page === "wifi" && (
         <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}
