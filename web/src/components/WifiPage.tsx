@@ -17,7 +17,7 @@ import WifiClients from "./WifiClients";
 import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
-import { Callout, Tabs, WidgetBoundary } from "./ui";
+import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
 
@@ -61,8 +61,9 @@ export default function WifiPage({
   onChanged: () => void;
   simple?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(tabFromURL);
-  const checksRef = useRef<HTMLDetailsElement>(null);
+  const [tab, setTab] = useState<Tab>(tabFromURL),
+    [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
     [reportLoading, setReportLoading] = useState(true);
@@ -142,20 +143,13 @@ export default function WifiPage({
 
         {tab === "networks" && (
           <>
-            <WifiSnapshotNotice
-              report={report}
-              devices={devices}
-              onCaptured={() => void loadReport()}
-            />
             {isAdmin && (
               <WifiSuggestions
                 report={report}
                 onOpenRoaming={() => changeTab("roaming")}
                 onOpenChecks={() => {
-                  if (checksRef.current) {
-                    checksRef.current.open = true;
-                    checksRef.current.scrollIntoView({ block: "start" });
-                  }
+                  setMoreOpen(true);
+                  requestAnimationFrame(() => moreRef.current?.scrollIntoView({ block: "start" }));
                 }}
               />
             )}
@@ -173,57 +167,58 @@ export default function WifiPage({
               </div>
               {isAdmin && (
                 <div className="ui-device-col">
-                  <WifiAccessPoints devices={devices} report={report} />
+                  <WifiAccessPoints
+                    devices={devices}
+                    report={report}
+                    onCaptured={() => void loadReport()}
+                  />
                 </div>
               )}
             </div>
-            {isAdmin ? (
-              <>
-                <details className="table-card plan-details" ref={checksRef}>
-                  <summary className="table-meta">
-                    <span className="plan-details-title">Best-practice checks</span>
-                    <span className="plan-details-hint">
-                      <span className="plan-details-copy">
-                        Risky or unusual settings. Simple problems have a Fix button with a preview.
-                      </span>
-                    </span>
-                  </summary>
-                  <BestPractice onChanged={onChanged} />
-                </details>
-                <div className="tools">
-                  <span className="muted">Related settings:</span>
-                  <p className="settings-moved">
-                    <a
-                      href="/preferences?tab=general"
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                        e.preventDefault();
-                        navigate("/preferences?tab=general");
-                      }}
-                    >
-                      Time zone and NTP
-                    </a>{" "}
-                    ·{" "}
-                    <a
-                      href="/preferences?tab=integrations"
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                        e.preventDefault();
-                        navigate("/preferences?tab=integrations");
-                      }}
-                    >
-                      Home Assistant
-                    </a>
-                  </p>
-                </div>
-                <WifiSection devices={devices} onChanged={onChanged} />
-              </>
-            ) : (
+            {!isAdmin && (
               <Callout tone="info">
                 Advanced Wi-Fi settings are available to administrators.
               </Callout>
             )}
-            {canWrite && <WifiScore />}
+            <div className="wifi-more-checks" ref={moreRef}>
+              <Disclosure title="More checks" open={moreOpen} onToggle={setMoreOpen}>
+                {isAdmin && (
+                  <>
+                    <BestPractice onChanged={onChanged} />
+                    <WifiSection devices={devices} onChanged={onChanged} />
+                  </>
+                )}
+                {canWrite && <WifiScore />}
+                {isAdmin && (
+                  <div className="tools">
+                    <span className="muted">Related settings:</span>
+                    <p className="settings-moved">
+                      <a
+                        href="/preferences?tab=general"
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigate("/preferences?tab=general");
+                        }}
+                      >
+                        Time zone and NTP
+                      </a>{" "}
+                      ·{" "}
+                      <a
+                        href="/preferences?tab=integrations"
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigate("/preferences?tab=integrations");
+                        }}
+                      >
+                        Home Assistant
+                      </a>
+                    </p>
+                  </div>
+                )}
+              </Disclosure>
+            </div>
           </>
         )}
 

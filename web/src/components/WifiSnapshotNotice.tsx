@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Info } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, RoamingReport } from "../types";
-import { Button, Callout } from "./ui";
+import { Button } from "./ui";
 
 // One notice for every access point without a snapshot, with the action to fix it.
 // It replaces the duplicate notices that used to sit inside Roaming and Best practice.
@@ -56,16 +55,22 @@ export default function WifiSnapshotNotice({
     }
   }
   return (
-    <Callout tone="info" icon={<Info size={14} />}>
-      No snapshot yet for: {missing.join(", ")}.
-      <span className="tools">
+    <div className="wifi-snapshot-note">
+      <p className="muted">No snapshot yet for: {missing.join(", ")}.</p>
+      <span className="wifi-snapshot-note-actions">
         {missing.map((name) => (
-          <Button key={name} size="sm" busy={busy === name} onClick={() => void capture(name)}>
+          <Button
+            key={name}
+            size="sm"
+            variant="link"
+            busy={busy === name}
+            onClick={() => void capture(name)}
+          >
             Take snapshot
           </Button>
         ))}
       </span>
-      {error && <small>{error}</small>}
-    </Callout>
+      {error && <small className="muted">{error}</small>}
+    </div>
   );
 }

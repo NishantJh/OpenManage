@@ -1159,6 +1159,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
       device_id: id,
       device_name: stressNames[i],
       channel: i ? "149" : "40",
+      // Vary the roaming state so the stress view does not repeat one status sentence.
+      fast_roaming: i === 0,
     }));
     return [
       200,

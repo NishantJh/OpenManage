@@ -2385,6 +2385,30 @@ details.table-card > .ui-table-wrap {
   padding: 0;
   list-style: none;
 }
+.wifi-snapshot-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.wifi-snapshot-note p {
+  margin: 0;
+}
+.wifi-snapshot-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wifi-more-checks {
+  margin-top: var(--space-5);
+}
+.wifi-more-checks .ui-disclosure-body {
+  display: grid;
+  gap: var(--space-5);
+}
 .wifi-aps li {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) minmax(40px, 90px) 24px;
