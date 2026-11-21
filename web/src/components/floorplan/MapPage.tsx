@@ -1309,7 +1309,7 @@ export default function MapPage({
         ) : (
           <div className="fp-side-stack">
             <Segmented
-              label="Map side panel"
+              label="Side panel view"
               value={sideTab}
               onChange={setSideTab}
               options={[

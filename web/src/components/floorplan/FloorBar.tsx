@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Modal, Tabs, TextInput } from "../ui";
+import { Button, Chips, Modal, TextInput } from "../ui";
 import type { MapFloor } from "../../types";
 
 // Floor tabs in the Map header (UX10d follow-up). A plan with no floors list shows one Ground
@@ -30,8 +30,7 @@ export default function FloorBar({
   useEffect(() => setName(floor?.name ?? ""), [floor?.id, floor?.name]);
   return (
     <div className="fp-floor-bar">
-      <Tabs
-        label="Floors"
+      <Chips
         value={active}
         onChange={onSelect}
         items={floors.map((f) => ({ key: f.id, label: f.name, count: roomCount(f.id) }))}
