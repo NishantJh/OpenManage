@@ -7,12 +7,13 @@ import {
   Bell,
   Bot,
   MessageCircle,
+  MoreHorizontal,
   Send,
   UserPlus,
 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
-import { Button, Callout, DataTable, Field, Select, TextInput, useConfirm } from "./ui";
+import { Button, Callout, DataTable, Field, Menu, Select, TextInput, useConfirm } from "./ui";
 
 type Kind = "telegram" | "discord" | "ntfy" | "gotify";
 const KIND_NAME: Record<Kind, string> = {
@@ -719,32 +720,32 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
               key: "actions",
               label: "",
               render: (d) => (
-                <>
-                  {d.kind === "telegram" && (
-                    <Button
-                      variant="secondary"
-                      disabled={busy === d.id}
-                      onClick={() => setOpenBot(openBot === d.id ? "" : d.id)}
-                    >
-                      {openBot === d.id ? "Hide chats" : "Allowed chats"}
-                    </Button>
-                  )}{" "}
-                  <Button
-                    variant="secondary"
-                    disabled={busy === d.id}
-                    onClick={() => void toggle(d)}
-                  >
-                    {d.disabled ? "Turn on" : "Turn off"}
-                  </Button>{" "}
-                  <Button
-                    variant="secondary"
-                    disabled={busy === d.id}
-                    onClick={() => void remove(d)}
-                    ariaLabel={"Delete " + d.label}
-                  >
-                    <Trash2 size={14} /> Delete
-                  </Button>
-                </>
+                <Menu
+                  label={<MoreHorizontal size={16} />}
+                  ariaLabel={"Actions for " + d.label}
+                  items={[
+                    ...(d.kind === "telegram"
+                      ? [
+                          {
+                            label: openBot === d.id ? "Hide chats" : "Allowed chats",
+                            onSelect: () => setOpenBot(openBot === d.id ? "" : d.id),
+                            disabled: busy === d.id,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: d.disabled ? "Turn on" : "Turn off",
+                      onSelect: () => void toggle(d),
+                      disabled: busy === d.id,
+                    },
+                    {
+                      label: "Delete",
+                      onSelect: () => void remove(d),
+                      danger: true,
+                      disabled: busy === d.id,
+                    },
+                  ]}
+                />
               ),
             },
           ]}
