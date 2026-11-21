@@ -187,7 +187,8 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 		}
 		return status, msg
 	}
-	s.Health = engineHealth(&s)
+	var restoreServices func(*deviceSession)
+	s.Health, restoreServices = engineHealth(&s)
 	h, outcome, detail, appliedAt := beginStagedApply(&s)
 	if h == nil {
 		return notApplied(outcome, detail)
@@ -197,6 +198,12 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 	}
 	rollback := func(reason string) (string, string) {
 		if h.rollBack() {
+			if restoreServices != nil {
+				if fresh, err := h.open(); err == nil {
+					restoreServices(fresh)
+					fresh.Close()
+				}
+			}
 			return notApplied("rolled_back", reason+"; the previous configuration was restored")
 		}
 		return notApplied("rolled_back", reason+"; the device's rollback timer will restore the previous configuration within "+strconv.Itoa(h.rollback)+" seconds")

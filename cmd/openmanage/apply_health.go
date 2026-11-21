@@ -104,23 +104,47 @@ func (before applyHealth) compare(after applyHealth, dnsmasq, wifi bool) string 
 	return ""
 }
 
+// startDnsmasqOperation is the one fixed write used after a rollback (see restoreDnsmasq).
+var startDnsmasqOperation = maintenanceOperation("start_dnsmasq", "Start DHCP and DNS", "/etc/init.d/dnsmasq start")
+
 // engineHealth reads the state before the apply and returns the checker for the settle
-// step, or nil when the device could not be read (then nothing is judged).
-func engineHealth(s *stagedApplySpec) func(*deviceSession) string {
+// step, or nil when the device could not be read (then nothing is judged). The second
+// result, when set, starts dnsmasq again after a successful rollback if it ran before and
+// is down now: `init stop` removes the procd instance, so the rollback's reload has
+// nothing to restart (lab 2026-11-21).
+func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*deviceSession)) {
 	if s.Health != nil || s.NoHealth {
-		return s.Health
+		return s.Health, nil
 	}
 	dnsmasq, wifi := healthWatches(s.Touched)
 	before, ok := readApplyHealth(s.Session)
 	if !ok || (!dnsmasq && !wifi) {
-		return nil
+		return nil, nil
 	}
-	return func(verify *deviceSession) string {
+	s.defaults()
+	open := s.Open
+	check := func(verify *deviceSession) string {
 		after, ok := readApplyHealth(verify)
+		if !ok && open != nil {
+			// The held connection can die while the services reload; read over a new one
+			// so the real reason is reported instead of "could not read".
+			if fresh, err := open(); err == nil {
+				after, ok = readApplyHealth(fresh)
+				fresh.Close()
+			}
+		}
 		if !ok {
 			return "OpenManage could not read the service state after applying"
 		}
 		return before.compare(after, dnsmasq, wifi)
+	}
+	if !dnsmasq || !before.DnsmasqKnown || !before.DnsmasqRunning {
+		return check, nil
+	}
+	return check, func(sess *deviceSession) {
+		if after, ok := readApplyHealth(sess); ok && after.DnsmasqKnown && !after.DnsmasqRunning {
+			sess.runWriteFixed(startDnsmasqOperation)
+		}
 	}
 }
 
