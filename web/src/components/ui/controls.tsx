@@ -240,6 +240,81 @@ export function Checkbox({
   );
 }
 
+export function TextArea({
+  value,
+  onChange,
+  label,
+  help,
+  rows = 5,
+  maxLength,
+  placeholder,
+  disabled = false,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label?: ReactNode;
+  help?: ReactNode;
+  rows?: number;
+  maxLength?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+}) {
+  const id = useId();
+  return (
+    <span className="ui-field">
+      {label && (
+        <label className="ui-field-label" htmlFor={id}>
+          {label}
+        </label>
+      )}
+      <textarea
+        id={id}
+        className="ui-input ui-textarea"
+        value={value}
+        rows={rows}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        disabled={disabled}
+        aria-label={label ? undefined : ariaLabel}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {help && <span className="ui-field-help">{help}</span>}
+    </span>
+  );
+}
+
+export function FileInput({
+  label,
+  accept,
+  disabled = false,
+  onFile,
+}: {
+  label: string;
+  accept?: string;
+  disabled?: boolean;
+  onFile: (file: File | null) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className="ui-file">
+      <input
+        ref={ref}
+        type="file"
+        accept={accept}
+        disabled={disabled}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+      />
+      <Button variant="secondary" disabled={disabled} onClick={() => ref.current?.click()}>
+        {label}
+      </Button>
+    </span>
+  );
+}
+
 export function Segmented<T extends string>({
   value,
   onChange,

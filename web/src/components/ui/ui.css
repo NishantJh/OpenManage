@@ -220,7 +220,19 @@
   height: auto;
   min-height: 72px;
   padding: 9px 11px;
-  resize: vertical;
+  resize: none;
+}
+.ui-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 .ui-input::placeholder {
   color: var(--muted);
