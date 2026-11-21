@@ -97,6 +97,7 @@ func TestRecoverInterruptedRunsSettlesEveryRunTable(t *testing.T) {
 		{"wifi_optimize_runs", "applying", "failed"},
 		{"config_changes", "applying", "failed"},
 		{"wifi_secret_changes", "applying", "failed"},
+		{"setup_runs", "applying", "failed"},
 		{"device_restores", "running", "interrupted"},
 		{"ipam_auto_changes", "applying", "failed"},
 		{"ipam_plan_auto_changes", "applying", "failed"},

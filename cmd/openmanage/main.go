@@ -409,6 +409,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/wifi-secret/{change}/apply", a.applyWifiSecret)
 	handle("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
 	handle("POST /api/devices/{id}/setup-plan", a.previewSetupPlan)
+	handle("POST /api/devices/{id}/setup-apply", a.startSetupApply)
+	handle("GET /api/devices/{id}/setup-runs", a.listSetupRuns)
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)

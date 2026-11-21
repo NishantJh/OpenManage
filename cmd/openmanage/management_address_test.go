@@ -66,14 +66,14 @@ func TestBatchManagementMoveWithListAddress(t *testing.T) {
 }
 
 func TestAddressEditableField(t *testing.T) {
-	allowed := []string{"network.lan.ipaddr", "network.lan.netmask", "network.lan.gateway"}
+	allowed := []string{"network.lan.ipaddr", "network.lan.netmask", "network.lan.gateway", "network.lan.dns"}
 	for _, key := range allowed {
 		f, ok := settingsField(key)
 		if !ok || !addressEditableField(f) {
 			t.Errorf("%s should be an address-editable field", key)
 		}
 	}
-	for _, key := range []string{"network.lan.proto", "network.lan.dns", "dropbear.port", "wireless.default_radio0.ssid"} {
+	for _, key := range []string{"network.lan.proto", "dropbear.port", "wireless.default_radio0.ssid"} {
 		f, ok := settingsField(key)
 		if ok && addressEditableField(f) {
 			t.Errorf("%s must not be address-editable", key)

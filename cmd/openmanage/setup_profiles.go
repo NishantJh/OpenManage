@@ -249,7 +249,7 @@ func (b *planBuilder) roaming(in setupAnswers) {
 		p := "wireless." + name + "."
 		g := "Wi-Fi network " + name
 		b.set(g, "Neighbour reports (11k)", p+"ieee80211k", "1", "Helps phones pick a better access point.")
-		b.set(g, "Steering hints (11v)", p+"ieee80211v", "1", "Lets the network suggest a better access point.")
+		b.set(g, "Steering hints (11v)", p+"bss_transition", "1", "Lets the network suggest a better access point.")
 		b.set(g, "Fast roaming (11r)", p+"ieee80211r", "0", "11r does nothing with one access point and breaks some old clients; it is turned on across access points later.")
 	}
 }
@@ -403,7 +403,7 @@ func deriveNetworkProfile(cfgs []uciConfig) (networkProfile, []string) {
 	p.DNS = vote("DNS", func(c uciConfig) string { return c["network.lan.dns"] })
 	p.Gateway = vote("gateway", func(c uciConfig) string { return c["network.lan.gateway"] })
 	p.Roaming11k = vote("neighbour reports", func(c uciConfig) string { return firstNet(c, "ieee80211k") }) == "1"
-	p.Roaming11v = vote("steering hints", func(c uciConfig) string { return firstNet(c, "ieee80211v") }) == "1"
+	p.Roaming11v = vote("steering hints", func(c uciConfig) string { return firstNet(c, "bss_transition") }) == "1"
 	p.Roaming11r = vote("fast roaming", func(c uciConfig) string { return firstNet(c, "ieee80211r") }) == "1"
 	return p, conflicts
 }

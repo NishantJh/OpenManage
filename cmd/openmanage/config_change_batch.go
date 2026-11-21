@@ -175,7 +175,9 @@ func settingsVersionsMatch(cfg uciConfig, key []byte, expected map[string]string
 func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
 	sectionPath := f.Config + "." + f.Section
 	typ, ok := cfg[sectionPath]
-	if !ok || (f.SectionType != "" && typ != f.SectionType) {
+	// "disabled" is one option on both a Wi-Fi network and a radio; setup switches radios on.
+	radioOnOff := f.Config == "wireless" && f.Option == "disabled" && typ == "wifi-device"
+	if !ok || (f.SectionType != "" && typ != f.SectionType && !radioOnOff) {
 		return "", false
 	}
 	// Only access-point networks are editable; a client or mesh link may carry management.
@@ -574,12 +576,20 @@ func (a *app) batchTypedNameRequirement(ctx context.Context, deviceID string, ch
 // message; otherwise the returned batch holds the final record (which may be failed or
 // rolled back: those are outcomes, not errors).
 func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, int, string) {
+	return a.executeConfigChangeBatchSecrets(ctx, deviceID, changeID, userID, nil)
+}
+
+// executeConfigChangeBatchSecrets is executeConfigChangeBatch plus Wi-Fi passphrases staged in
+// the same apply. secrets maps a wifi-iface section to its passphrase; the values live in
+// memory only (never in the batch row, audit or logs) and are written and read back as the
+// section's key option. One-button setup uses it so a new network never comes up open.
+func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID string, changeID int64, userID string, secrets map[string]string) (configChangeBatch, int, string) {
 	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, userID)
 	if status != 0 {
 		return batch, status, msg
 	}
 	runCtx, cancelRun := detachedApplyContext(ctx)
-	outcome, detail := a.runConfigChangeBatch(runCtx, batch, versions, userID)
+	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -687,6 +697,10 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 }
 
 func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch, versions map[string]string, userID string) (string, string) {
+	return a.runConfigChangeBatchSecrets(ctx, batch, versions, userID, nil)
+}
+
+func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
 	key, err := encryptionKey()
 	if err != nil {
 		return "failed", "server encryption key is not configured"
@@ -782,6 +796,12 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 					return "could not stage the selected settings"
 				}
 			}
+			for section, pass := range secrets {
+				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "wireless",
+					"section": section, "values": map[string]string{"key": pass}}); res.Status != "ok" {
+					return "could not stage the Wi-Fi password"
+				}
+			}
 			return ""
 		},
 		// Recheck the exact page snapshot after staging but before committing UCI. This
@@ -833,6 +853,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 				got, sectionExists := readSettingFromConfig(verifiedConfig, fields[i])
 				if !sectionExists || got != item.NewValue {
 					return "the new settings did not read back"
+				}
+			}
+			for section, pass := range secrets {
+				if verifiedConfig["wireless."+section+".key"] != pass {
+					return "the Wi-Fi password did not read back"
 				}
 			}
 			if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
