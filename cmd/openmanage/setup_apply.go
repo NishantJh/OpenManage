@@ -187,6 +187,17 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	if in.Mesh {
+		nodes, err := a.meshNodes(ctx)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the stored mesh packages")
+			return
+		}
+		if reason := meshBlockReason(meshWpadCheck(nodes)); reason != "" {
+			writeError(w, http.StatusConflict, reason)
+			return
+		}
+	}
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg)
 	}

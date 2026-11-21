@@ -12,6 +12,7 @@ import { BottomSheet } from "./BottomSheet";
 import { ToastProvider, useToast } from "./Toast";
 import { FieldRow } from "./FieldRow";
 import { BasketBar } from "./BasketBar";
+import MeshWpadCard from "../mesh/MeshWpadCard";
 
 const kinds: ArtKind[] = ["router", "ap-disc", "ap-desk", "switch", "unknown"];
 const states: ArtState[] = ["online", "attention", "offline"];
@@ -55,6 +56,30 @@ export default function Gallery() {
               <code>{k}</code>
             </div>
           ))}
+        </Section>
+        <Section title="Mesh Wi-Fi package">
+          <MeshWpadCard
+            view={{
+              ready: false,
+              message:
+                "Both access points must run the same full Wi-Fi package. Upstairs has wpad-basic-mbedtls.",
+              target: "wpad-mbedtls",
+              nodes: [
+                {
+                  device_id: "a",
+                  name: "Living room",
+                  state: "ok",
+                  detail: "wpad-mbedtls 2025.01.1",
+                },
+                {
+                  device_id: "b",
+                  name: "Upstairs",
+                  state: "basic_or_mini",
+                  detail: "wpad-basic-mbedtls is not a full build",
+                },
+              ],
+            }}
+          />
         </Section>
         <Section title="Illustration">
           {pics.map((p) => (

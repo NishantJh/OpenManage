@@ -1731,6 +1731,19 @@ export type ReachAP = {
   adjusted_by: number;
   rays: ReachRays;
 };
+export type MeshWpadNode = {
+  device_id: string;
+  name: string;
+  state: "ok" | "basic_or_mini" | "mixed_build" | "unknown";
+  detail: string;
+};
+export type MeshWpad = {
+  ready: boolean;
+  nodes: MeshWpadNode[];
+  message: string;
+  target?: string;
+  target_build?: string;
+};
 export type ReachView = {
   band: "5" | "2.4";
   floors: { strong: number; usable: number; weak: number };

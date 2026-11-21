@@ -29,7 +29,7 @@ Same pattern across the app: about 15 features read a device live, use the answe
 | Manual snapshot | `config_snapshots.go:104` | full `uci export` | `config_snapshots` | Only Wi-Fi notice and device page call it. |
 | Manual / scheduled backup | `device_backups.go:182`, `scheduled_backups.go:36` | tarball + board | `device_backups` | **Config not read.** The bug. |
 | Health check button | `device_health.go:40` | health ops + detail | `devices.status` | Detail not stored. |
-| Firmware inventory | `firmware_inventory.go:519` | packages, release | `firmware_inventories` | Second copy of model/release next to `devices`. |
+| Firmware inventory | `firmware_inventory.go:519` | packages, release | `firmware_inventories` | Second copy of model/release next to `devices`. The mesh wpad check reads only the stored `device/package` records. |
 | Applies (batch) | `config_change_batch.go:696` (before), `:806` (after) | `uci export` | `config_snapshots` | Good. |
 | Applies (staged, no batch) | `config_changes.go:396/420`, `vlan_apply.go:364/399`, `wifi_secret.go:422/503`, `dhcp_reservation_changes.go:581`, `vlan_path.go:878` | `uci export` | `config_snapshots` | Good, but each calls `captureSnapshot` itself. |
 | Restore, flash, upgrade | `device_restore.go:385`, `firmware_flash.go:824`, `firmware_upgrade.go:606` | `uci export` | `config_snapshots` | Good. |
