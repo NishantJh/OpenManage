@@ -44,6 +44,7 @@ func batchEditableField(f settingField) bool {
 	case kindList:
 		// NTP lists cannot affect clients; the upstream DNS list is allowed only with its
 		// strict IP/domain validator and the disruption acknowledgement.
+		// The upstream DNS list needs the disruption acknowledgement and a strict validator.
 		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server")
 	default:
 		return false
@@ -54,12 +55,15 @@ func batchEditableField(f settingField) bool {
 // accepts them on the interface carrying the management address, and only with the typed
 // device name. Protocol and device changes stay read-only.
 func addressEditableField(f settingField) bool {
-	if f.Config != "network" || f.Risk != riskManagement || f.Secret || f.Validate == nil {
+	if f.Config != "network" || f.Secret || f.Validate == nil {
 		return false
 	}
 	switch f.Option {
 	case "ipaddr", "netmask", "gateway":
-		return true
+		return f.Risk == riskManagement
+	case "dns":
+		// The interface's own DNS servers travel with a move to a new address (setup).
+		return f.Kind == kindList
 	}
 	return false
 }

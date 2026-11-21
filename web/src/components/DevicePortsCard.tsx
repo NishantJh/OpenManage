@@ -153,7 +153,7 @@ export default function DevicePortsCard({
         </p>
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={<Cable size={20} />}
+          picture="devices"
           tone="indigo"
           title={
             enabled

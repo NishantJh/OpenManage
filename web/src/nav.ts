@@ -90,7 +90,7 @@ export const sections: {
     label: "Settings",
     group: "care",
     pages: ["appSettings", "people"],
-    tabs: ["appSettings", "people"],
+    tabs: ["appSettings"],
   },
 ];
 export function sectionOf(page: PageKey) {
@@ -101,7 +101,12 @@ export function pathOf(page: PageKey) {
 }
 
 // Old addresses still work: the server stored some of them in attention items, and bookmarks may use them.
-const legacyPaths: Record<string, string> = { "/configuration": "/wifi", "/monitoring": "/checks" };
+const legacyPaths: Record<string, string> = {
+  "/configuration": "/wifi",
+  "/monitoring": "/checks",
+  // People is a tab of Settings now; the old address keeps working.
+  "/people": "/preferences?tab=people",
+};
 
 function currentPage(): PageKey {
   const legacy = legacyPaths[window.location.pathname.replace(/\/+$/, "")];

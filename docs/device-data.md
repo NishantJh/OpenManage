@@ -142,11 +142,11 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 
 - Ingest is read-only toward devices. Nothing new writes to a device.
 - Scheduled jobs still skip busy devices (`scheduledJobBusy`, `monitoring.go:360`), so a read inside a rollback window is not stored.
-- One-button setup preview (OB0) reads only: config via `stateConfigOf`, packages from `device/package` records. It stores nothing; the run record comes with OB1.
+- One-button setup preview (OB0) reads only: config via `stateConfigOf`, packages from `device/package` records. The apply (OB1) adds the `setup_runs` table: stages and outcome per run, no secret (the generated Wi-Fi password lives in server memory for the run and reaches the device only through the settings engine). Every stage is a normal settings batch, so its snapshots and records follow the usual apply ingest.
 - Home "Finish setting up" card (UX13) reads only: monitoring settings, chat destinations, floor plan placements and guest Wi-Fi groups. It stores nothing; "Hide this" is a browser setting, not a network fact.
 - Prepare a new device (OB0b) reads the address plan (`ipamView`) only. It stores nothing: the device does not exist in OpenManage until it is added, and what it learns then goes through the normal add and read path.
 - Home hero and network picture (UX4) read only the device list, client list and attention feed Home already holds; no fetch added.
-- Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card; nothing is stored. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
+- Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card and go to the server only as the keys to skip at apply. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.
@@ -204,7 +204,7 @@ The store holds two layers for each fact: what the devices report (discovered) a
 | Kind | Tables (page) |
 |---|---|
 | Labels and intent | `devices.name`, `wifi_clients.label/hidden` (Map, Clients), `device_port_labels` (wiring card), `ipam_notes` (Addresses), `network_users` (People), `floor_plan` rooms + placements (Map), `ha_areas`, `ha_anchors` (Home Assistant) |
-| Map layout (built 2026-11-19, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5) | wall material per room side (open, glass, drywall, wood, brick, concrete) inside the `floor_plan` JSON document, used for the Wi-Fi reach estimate; the user enters it on the Map (room panel, Walls). The reach result itself is derived on request, never stored |
+| Map layout (built 2026-11-19, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5; floors built 2026-11-21) | wall material per room side (open, glass, drywall, wood, brick, concrete) and optional floors (id, name; rooms and placements carry a floor id, a missing one is the first floor) inside the `floor_plan` JSON document, used for the Wi-Fi reach estimate; the user enters walls in the Map Walls tab and floors as tabs. The reach result itself is derived on request, never stored |
 | Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
 | Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
 | Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
@@ -286,6 +286,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 
 - Ingest parses each reading once into **typed records**, each with an address: `category / entity / key / field`, e.g. `wifi / network / Garden@hall-ap:radio1 / encryption`.
 - Secrets never land readable: `secretOptionName` decides by option name, a value with a URL password counts as secret, and `other / uci section` records keep option names with digests only. Change lines show old and new values to Admin only.
+- L0e: the channel list read at preview and apply goes through `ingestChannelScan` like auto channel; the dnsmasq and radio state read around one apply (`apply_health`) is compared and dropped (safety re-check, listed in the ingest guard).
 - L0c: more option names count as secret (key, psk, token, passphrase families) in stored records and in the settings editor view; firewall fields in stored records use the zone name, not its position.
 - One store write per device at a time (per-device advisory lock in both ingest functions). A config read carries the time it began; one that began before the newest stored read is dropped.
 - Records follow the newest snapshot: `devices.records_snapshot_id` and `records_version` say what they were built from; ingest and a startup pass rebuild them when the snapshot or `recordsVersion` (the parser rules) differs. Bump `recordsVersion` with every parser change. Ingest refuses a partial export (no `network` or `system` package).

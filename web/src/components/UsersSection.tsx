@@ -1,7 +1,7 @@
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, RefreshCw, KeyRound, UserX, UserCheck, Users } from "lucide-react";
+import { Plus, RefreshCw, KeyRound, UserX, UserCheck } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
@@ -164,7 +164,7 @@ export default function UsersSection({
             <div className="muted">Loading users.</div>
           ) : (
             <EmptyState
-              icon={<Users size={20} />}
+              picture="devices"
               tone="pink"
               title="No people yet."
               action={

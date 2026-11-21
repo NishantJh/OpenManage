@@ -33,9 +33,12 @@ describe("rooms", () => {
     expect(overlaps(A, B)).toBe(false);
     expect(overlaps(A, room("c", 3, 0, 4, 4))).toBe(true);
   });
-  it("isFree ignores the room itself", () => {
+  it("isFree ignores the room itself and only checks its own floor", () => {
     expect(isFree(A, [A, B])).toBe(true);
     expect(isFree(room("c", 3, 0, 4, 4), [A, B])).toBe(false);
+    const upstairs = { ...room("d", 3, 0, 4, 4), floor: "first" };
+    expect(isFree(upstairs, [A, B])).toBe(true);
+    expect(isFree(upstairs, [{ ...A, floor: "first" }])).toBe(false);
   });
   it("inRoom honours the edge tolerance", () => {
     expect(inRoom(A, 4.005, 2)).toBe(false);

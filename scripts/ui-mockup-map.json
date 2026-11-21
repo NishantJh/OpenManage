@@ -35,6 +35,6 @@
     "/network": { "name": "Connections", "mockup": null, "reason": "no Connections mockup yet (UX11 pending)" },
     "/network/plan": { "name": "VLAN plan", "mockup": null, "reason": "no VLAN plan mockup yet" },
     "/network/path-test": { "name": "Path test", "mockup": null, "reason": "no Path test mockup yet" },
-    "/people": { "name": "People", "mockup": null, "reason": "no People mockup yet" }
+    "/people": { "name": "Settings", "mockup": "docs/mockups/ui-v3/settings-dark-1440.png" }
   }
 }

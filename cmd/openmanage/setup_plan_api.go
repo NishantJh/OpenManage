@@ -51,6 +51,16 @@ func (a *app) storedPackageFacts(ctx context.Context, deviceID string) (userInst
 	return userInstalled, fullWpad, rows.Err()
 }
 
+// routerAddress is the address of the enrolled router, or the device's own gateway when no
+// router is enrolled. An access point uses it as gateway and DNS.
+func (a *app) routerAddress(ctx context.Context, cfg uciConfig) string {
+	var addr string
+	if err := a.db.QueryRow(ctx, `SELECT address FROM devices WHERE role='router' ORDER BY created_at LIMIT 1`).Scan(&addr); err == nil && addr != "" {
+		return addr
+	}
+	return cfg["network.lan.gateway"]
+}
+
 func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "preview_setup_plan") {
 		return
@@ -90,6 +100,9 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	if in.GatewayDNS == "" && role == setupRoleAP {
+		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg)
+	}
 	resp := setupPlanResponse{Plan: buildSetupPlan(role, sc.Cfg, users, in), Conflicts: []string{}}
 	if role == setupRoleAP {
 		if devs, err := a.stateDevicesWithConfig(r.Context()); err == nil {

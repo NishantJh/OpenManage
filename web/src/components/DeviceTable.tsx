@@ -222,7 +222,7 @@ export default function DeviceTable({
               <div>Loading inventory.</div>
             ) : (
               <EmptyState
-                icon={<Router size={20} />}
+                picture="devices"
                 tone="indigo"
                 title={
                   query

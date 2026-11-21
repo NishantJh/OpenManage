@@ -62,7 +62,7 @@ export function reachAt(
   placements: FloorPlacement[],
   x: number,
   y: number,
-): { dbm: number; label: "Strong" | "Usable" | "Weak"; device_id: string } | null {
+): { dbm: number; label: "Strong" | "Good" | "Weak"; device_id: string } | null {
   let best: { dbm: number; device_id: string } | null = null;
   for (const ap of view.aps) {
     const at = placements.find((p) => p.device_id === ap.device_id);
@@ -72,7 +72,7 @@ export function reachAt(
   }
   if (!best) return null;
   const label =
-    best.dbm >= view.floors.strong ? "Strong" : best.dbm >= view.floors.usable ? "Usable" : "Weak";
+    best.dbm >= view.floors.strong ? "Strong" : best.dbm >= view.floors.usable ? "Good" : "Weak";
   return { ...best, label };
 }
 
@@ -81,3 +81,34 @@ export function reachRadius(rays: number[]): number {
   if (!rays.length) return 0;
   return rays.reduce((s, d) => s + d, 0) / rays.length;
 }
+
+export type HeatStop = { offset: number; opacity: number };
+
+// Stops for one access point's heat: the band colour is strongest at the access point and fades
+// toward the wall-shaped edge, so neighbouring access points overlap without a hard seam.
+export function heatStops(band: "strong" | "usable" | "weak"): HeatStop[] {
+  switch (band) {
+    case "strong":
+      return [
+        { offset: 0, opacity: 1 },
+        { offset: 0.6, opacity: 0.72 },
+        { offset: 1, opacity: 0 },
+      ];
+    case "usable":
+      return [
+        { offset: 0, opacity: 1 },
+        { offset: 0.6, opacity: 0.62 },
+        { offset: 1, opacity: 0 },
+      ];
+    default:
+      return [
+        { offset: 0, opacity: 1 },
+        { offset: 0.6, opacity: 0.55 },
+        { offset: 1, opacity: 0 },
+      ];
+  }
+}
+
+// Radial gradient id for one access point and band. UUID hyphens are safe in an SVG id.
+export const heatID = (deviceID: string, band: "strong" | "usable" | "weak") =>
+  "fp-reach-heat-" + deviceID + "-" + band;

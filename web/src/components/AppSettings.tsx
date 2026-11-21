@@ -13,6 +13,7 @@ import DigestCard from "./DigestCard";
 import ChatDestinations from "./ChatDestinations";
 import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
+import UsersSection from "./UsersSection";
 import type { SettingsTab } from "./SettingsLink";
 
 const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
@@ -20,6 +21,7 @@ const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
   { key: "schedules", label: "Schedules", icon: <Clock size={15} /> },
   { key: "notifications", label: "Notifications", icon: <Bell size={15} /> },
   { key: "integrations", label: "Integrations", icon: <Plug size={15} /> },
+  { key: "people", label: "People", icon: <Users size={15} /> },
 ];
 const validTabs = new Set<SettingsTab>(tabs.map((t) => t.key));
 
@@ -62,21 +64,30 @@ function AdvancedPages() {
 }
 
 export default function AppSettings({
+  username,
   role,
   devices,
   settings,
   onSaved,
   onChanged,
 }: {
+  username: string;
   role: Role;
   devices: Device[];
   settings: MonitoringSettings | null;
   onSaved: (s: MonitoringSettings) => void;
   onChanged: () => void;
 }) {
-  const [tab, setTab] = useState<SettingsTab>(tabFromURL);
+  const [tab, setTabState] = useState<SettingsTab>(tabFromURL);
+  const setTab = (next: SettingsTab) => {
+    setTabState(next);
+    const u = new URL(window.location.href);
+    if (next === "general") u.searchParams.delete("tab");
+    else u.searchParams.set("tab", next);
+    window.history.replaceState(null, "", u.pathname + u.search);
+  };
   useEffect(() => {
-    const on = () => setTab(tabFromURL());
+    const on = () => setTabState(tabFromURL());
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
@@ -91,12 +102,12 @@ export default function AppSettings({
     <div className="settings-page">
       <div className="page-tabs">
         <Tabs
-          items={[
-            ...tabs,
-            { key: "people" as const, label: "People", icon: <Users size={15} />, href: "/people" },
-          ]}
+          items={tabs.map((t) => ({
+            ...t,
+            href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
+          }))}
           value={tab}
-          onChange={(k) => (k === "people" ? navigate("/people") : setTab(k))}
+          onChange={setTab}
           label="Settings sections"
         />
       </div>
@@ -183,6 +194,22 @@ export default function AppSettings({
             <HomeAssistantPlacement onChanged={onChanged} />
           </section>
         </div>
+      )}
+      {tab === "people" && (
+        <section className="audit-section">
+          <div className="section-head">
+            <div className="settings-lead">
+              <span className="ui-tile ui-tile-pink">
+                <Users size={16} />
+              </span>
+              <div>
+                <h2>People</h2>
+                <p>Who can sign in to OpenManage, and what they can do.</p>
+              </div>
+            </div>
+          </div>
+          <UsersSection currentUsername={username} onChanged={onChanged} />
+        </section>
       )}
     </div>
   );

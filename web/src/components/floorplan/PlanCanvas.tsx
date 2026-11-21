@@ -76,6 +76,7 @@ export default function PlanCanvas({
   calibrated,
   zoomRoom,
   zoom,
+  onRoomPick,
   wallsOn = false,
   reach = null,
   readoutAt,
@@ -117,6 +118,8 @@ export default function PlanCanvas({
   calibrated: Set<string>;
   zoomRoom: string;
   zoom: (id: string) => void;
+  // While the Walls tab is open a room click selects that room instead of zooming to it.
+  onRoomPick?: (id: string) => void;
   wallsOn?: boolean;
   reach?: { view: ReachView; animate: boolean } | null;
   readoutAt?: (x: number, y: number) => string | null;
@@ -152,10 +155,11 @@ export default function PlanCanvas({
     setRead(off(fx, fy) ? null : { fx, fy, text });
   };
   const roomClick = (id: string) => (e: { clientX: number; clientY: number }) => {
-    if (editing || coverage) return;
+    if (editing) return;
     const d = downAt.current;
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
-    zoom(id);
+    if (onRoomPick) onRoomPick(id);
+    else if (!coverage) zoom(id);
   };
   return (
     <>
@@ -395,7 +399,7 @@ export default function PlanCanvas({
                 data-tint={ri % 6}
                 onPointerDown={(e) => tool === "select" && ed.start(e, "room", r.id, r.x, r.y)}
                 onClick={roomClick(r.id)}
-                onDoubleClick={editing ? undefined : () => zoom(r.id)}
+                onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
                 data-room={r.id}
                 tabIndex={focusable ? 0 : undefined}
                 role={focusable ? "button" : undefined}
@@ -403,7 +407,9 @@ export default function PlanCanvas({
                   focusable
                     ? editing
                       ? r.name + ", room. Press Enter to select"
-                      : r.name + ", room. Press Enter to zoom in"
+                      : onRoomPick
+                        ? r.name + ", room. Press Enter to set its wall types"
+                        : r.name + ", room. Press Enter to zoom in"
                     : undefined
                 }
                 aria-pressed={editing ? isSel : zoomRoom === r.id}
@@ -413,6 +419,7 @@ export default function PlanCanvas({
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           if (editing) select({ kind: "room", id: r.id });
+                          else if (onRoomPick) onRoomPick(r.id);
                           else zoom(r.id);
                         }
                       }
@@ -464,7 +471,13 @@ export default function PlanCanvas({
             cx = r.x + r.w / 2,
             half = ((lines.length - 1) * P(fontPx * 1.25)) / 2,
             y0 = r.y + P(14) + P(fontPx * 0.6),
-            isZoom = zoomRoom === r.id;
+            isZoom = zoomRoom === r.id,
+            isSelLabel = sel?.kind === "room" && sel.id === r.id,
+            chipW = Math.min(
+              r.w,
+              P(Math.max(1, ...lines.map((l) => l.length)) * fontPx * 0.62 + 14),
+            ),
+            chipH = P(fontPx * 1.45);
           return (
             <g
               key={"labels-" + r.id}
@@ -472,13 +485,25 @@ export default function PlanCanvas({
               onPointerEnter={() => setHoverRoom(r.id)}
               onPointerLeave={() => setHoverRoom("")}
             >
+              {showName && isSelLabel && (
+                <rect
+                  x={cx - chipW / 2}
+                  y={y0 - P(fontPx * 1.1)}
+                  width={chipW}
+                  height={chipH}
+                  rx={P(6)}
+                  className="fp-room-name-chip"
+                  pointerEvents="none"
+                />
+              )}
               {showName && (
                 <text
                   x={cx}
                   y={y0}
                   textAnchor="middle"
                   className={
-                    editing ? "fp-room-name edit" : "fp-room-name" + (coverage ? "" : " click")
+                    (editing ? "fp-room-name edit" : "fp-room-name" + (coverage ? "" : " click")) +
+                    (isSelLabel ? " sel" : "")
                   }
                   style={{ fontSize: P(fontPx) }}
                   clipPath={"url(#" + clipId + ")"}

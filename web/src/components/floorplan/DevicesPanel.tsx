@@ -99,7 +99,7 @@ export default function DevicesPanel({
                 <b>{nameOf(ap.device_id)}</b>
                 <span>
                   {lenText(reachRadius(ap.rays.strong), reach.unit)} strong ·{" "}
-                  {lenText(reachRadius(ap.rays.usable), reach.unit)} usable ·{" "}
+                  {lenText(reachRadius(ap.rays.usable), reach.unit)} good ·{" "}
                   {lenText(reachRadius(ap.rays.weak), reach.unit)} weak
                 </span>
                 {ap.adjusted_by > 0 && (

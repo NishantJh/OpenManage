@@ -18,7 +18,6 @@ import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
 import FirmwareRollouts from "../components/FirmwareRollouts";
 import SoftwareSources from "../components/SoftwareSources";
-import UsersSection from "../components/UsersSection";
 import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
@@ -30,7 +29,7 @@ import NetworkPathTest from "../components/NetworkPathTest";
 import Home from "../components/Home";
 import FloorPlan from "../components/floorplan/MapPage";
 import AppSettings from "../components/AppSettings";
-import { Button, Callout, PageHeader } from "../components/ui";
+import { Button, Callout, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
@@ -78,6 +77,17 @@ const headings: Record<PageKey, [string, string]> = {
   deviceSettings: ["Device settings", "See and change a device's settings."],
   appSettings: ["Settings", "Schedules, notifications, time and integrations for the whole app."],
   device: ["Device", ""],
+};
+
+// One plain hint per page (UX13), shown once in Simple mode and kept in the browser. Each line is
+// under 90 characters and points at the page's main control.
+const coach: Partial<Record<PageKey, string>> = {
+  home: "Start here: what needs you, and what is running.",
+  devices: "Pick a device to see its health, settings and backups.",
+  floorplan: "Drag a device to its room. Wall types estimate Wi-Fi reach.",
+  wifi: "Pick a network to manage it. Roaming is under Expert.",
+  usage: "Choose a range, then a device to see its ports and clients.",
+  appSettings: "Schedules, notifications and integrations live here.",
 };
 
 // Picks what to show for the current page. All state lives in Dashboard; this only reads it.
@@ -175,6 +185,9 @@ export default function PageRouter({
         </Callout>
       )}
       <SectionTabs role={role} simple={simple} />
+      {coach[page] && (
+        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
+      )}
       {notice && (
         <div className="notice">
           {notice}
@@ -255,6 +268,7 @@ export default function PageRouter({
         ))}
       {page === "appSettings" && (
         <AppSettings
+          username={username}
           role={role}
           devices={devices}
           settings={savedSettings}
@@ -262,12 +276,6 @@ export default function PageRouter({
           onChanged={onChanged}
         />
       )}
-      {page === "people" &&
-        (can("list_users") ? (
-          <UsersSection currentUsername={username} onChanged={onChanged} />
-        ) : (
-          <div className="notice">Only administrators can manage people.</div>
-        ))}
       {page === "wifi" && (
         <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}

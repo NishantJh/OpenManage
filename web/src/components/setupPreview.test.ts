@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupItems, nextApProfile } from "./SetupPreview";
+import { groupItems, nextApProfile, runHeadline, stageWord } from "./SetupPreview";
 import type { SetupItem } from "./SetupPreview";
 
 const mk = (key: string, group: string): SetupItem => ({
@@ -27,5 +27,17 @@ describe("nextApProfile", () => {
   it("gives country and Wi-Fi names from the other access points", () => {
     const v = { plan: {} as never, conflicts: [], profile: { Country: "GB", SSIDs: ["Home"] } };
     expect(nextApProfile(v)).toEqual({ country: "GB", ssids: ["Home"] });
+  });
+});
+
+describe("setup run words", () => {
+  it("says what happened in plain words", () => {
+    const run = { id: 1, detail: "", stages: [] };
+    expect(runHeadline({ ...run, status: "done" }).tone).toBe("ok");
+    expect(runHeadline({ ...run, status: "partial" }).tone).toBe("warn");
+    expect(runHeadline({ ...run, status: "failed" }).tone).toBe("error");
+    expect(stageWord("applied")).toBe("done");
+    expect(stageWord("skipped")).toBe("not needed");
+    expect(stageWord("waiting")).toBe("waiting");
   });
 });

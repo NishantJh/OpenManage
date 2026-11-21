@@ -55,7 +55,7 @@ func TestValidateConfigBatchRequiresDisruptionAckAndRejectsUnsafeInputs(t *testi
 		{"ntp list accepted", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "pool.example\n203.0.113.5"}}}, ""},
 		{"ntp list with blank line", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "pool.example\n"}}}, "blank lines"},
 		{"ntp list duplicate", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.ntp.server", Value: "a.example\na.example"}}}, "more than once"},
-		{"disruptive list rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "network.lan.dns", Value: "192.0.2.1"}}, AcknowledgeDisruption: true}, "cannot be changed"},
+		{"disruptive list rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "dhcp.lan.dhcp_option", Value: "6,192.0.2.1"}}, AcknowledgeDisruption: true}, "cannot be changed"},
 		{"invalid hostname", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "not a hostname"}}}, "hostname"},
 		{"duplicate settings", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "one"}, {Setting: "system.hostname", Value: "two"}}}, "only once"},
 		{"no changes", configBatchRequest{BaseVersions: versions}, "between 1 and 12"},

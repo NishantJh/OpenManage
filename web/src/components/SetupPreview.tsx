@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Wand2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device } from "../types";
-import { Button, Callout, Card, Checkbox, Field, FlowShell, TextInput } from "./ui";
+import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 
-// "Set up this access point" (OB1, preview only). Up to a few questions, then the plan OpenManage
-// would make, item by item, each with a reason and a tick. The plan is built on the server from
-// what is STORED; this card sends answers only (no password field exists) and changes nothing on
-// the device. Applying stays off until lab proof (docs/one-button-setup.md, lab gate).
+// "Set up this access point" (OB1, OB2). Up to a few questions, then the plan OpenManage would
+// make, item by item, each with a reason and a tick. The preview is built on the server from what
+// is STORED. Apply sends the answers and the unticked keys, never plan items: the server rebuilds
+// the plan from the live device and applies it in stages through the settings engine. No password
+// field exists: the Wi-Fi password is generated on the server and shown once here.
 
 export type SetupItem = {
   key: string;
@@ -20,6 +21,21 @@ export type SetupItem = {
   sealed?: boolean;
 };
 type Line = { label: string; reason: string };
+export type SetupStage = { name: string; status: string; detail: string };
+export type SetupRun = {
+  id: number;
+  status: "applying" | "done" | "partial" | "failed";
+  detail: string;
+  stages: SetupStage[];
+};
+
+// What to tell the person about a run that is over.
+export function runHeadline(run: SetupRun): { tone: "ok" | "warn" | "error"; text: string } {
+  if (run.status === "done") return { tone: "ok", text: "The access point is set up." };
+  if (run.status === "partial")
+    return { tone: "warn", text: "Set up, but a last check found a difference." };
+  return { tone: "error", text: "Setup stopped. Steps before the failed one stay applied." };
+}
 export type SetupPlanView = {
   plan: {
     role: string;
@@ -49,6 +65,21 @@ export function nextApProfile(v: SetupPlanView | null) {
   return { country: p.Country, ssids: p.SSIDs ?? [] };
 }
 
+export function stageWord(status: string): string {
+  switch (status) {
+    case "applied":
+      return "done";
+    case "applying":
+      return "working";
+    case "failed":
+      return "failed";
+    case "skipped":
+      return "not needed";
+    default:
+      return "waiting";
+  }
+}
+
 export function groupItems(items: SetupItem[]): [string, SetupItem[]][] {
   const out: [string, SetupItem[]][] = [];
   for (const it of items) {
@@ -70,6 +101,12 @@ export default function SetupPreview({ device }: { device: Device }) {
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ack, setAck] = useState(false);
+  const [run, setRun] = useState<SetupRun | null>(null);
+  const [password, setPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [router, setRouter] = useState("");
+  const answers = useRef<Record<string, string>>({});
   const noun = device.role === "router" ? "router" : "access point";
 
   const next = nextApProfile(known);
@@ -96,12 +133,14 @@ export default function SetupPreview({ device }: { device: Device }) {
     setBusy(true);
     setError("");
     try {
-      const v = await ask({
+      answers.current = {
         country: next ? next.country : country.trim().toUpperCase(),
         ssid: next ? (next.ssids[0] ?? "") : ssid.trim(),
         name: name.trim(),
         address: device.address,
-      });
+        ...(router.trim() ? { gateway_dns: router.trim() } : {}),
+      };
+      const v = await ask(answers.current);
       setView(v);
       setOff({});
       setStep(2);
@@ -111,6 +150,49 @@ export default function SetupPreview({ device }: { device: Device }) {
       setBusy(false);
     }
   }
+  async function apply() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await apiJSON<{ run: SetupRun; passphrase?: string }>(
+        "/api/devices/" + device.id + "/setup-apply",
+        "POST",
+        {
+          ...answers.current,
+          skip: Object.keys(off).filter((k) => off[k]),
+          acknowledge_disruption: ack,
+        },
+        "Could not start the setup",
+      );
+      setPassword(r.passphrase ?? "");
+      setSaved(false);
+      setRun(r.run);
+      setStep(3);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start the setup.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Follow the run until it ends. The server keeps going if this window is closed.
+  useEffect(() => {
+    if (!run || run.status !== "applying") return;
+    const t = setInterval(() => {
+      void apiJSON<SetupRun[]>(
+        "/api/devices/" + device.id + "/setup-runs",
+        "GET",
+        undefined,
+        "Could not read the setup",
+      )
+        .then((runs) => {
+          const mine = runs.find((x) => x.id === run.id);
+          if (mine) setRun(mine);
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(t);
+  }, [run, device.id]);
+  const needsRouter = Boolean(view?.plan.needs.includes("router"));
   const kept = view ? view.plan.items.filter((i) => !off[i.key]).length : 0;
   return (
     <>
@@ -118,7 +200,7 @@ export default function SetupPreview({ device }: { device: Device }) {
         icon={<Wand2 size={17} />}
         tone="violet"
         title={"Set up this " + noun}
-        subtitle="See the best settings for it, with a reason for each. Nothing is changed."
+        subtitle="See the best settings for it, with a reason for each, then apply them."
         action={
           <Button size="sm" onClick={() => void openCard()}>
             See the plan
@@ -127,7 +209,7 @@ export default function SetupPreview({ device }: { device: Device }) {
       >
         <p className="muted">
           OpenManage uses what it has already read from the device. Read the device first if you
-          have not.
+          have not. Nothing changes until you press Apply.
         </p>
       </Card>
       {open && (
@@ -136,11 +218,20 @@ export default function SetupPreview({ device }: { device: Device }) {
           title={"Set up this " + noun}
           subtitle={device.name}
           art={<DeviceArt kind={artKind(device.role, device.model)} size={72} />}
-          steps={["A few questions", "The plan"]}
-          footer="Nothing changes on the device. This only shows the plan."
+          steps={["A few questions", "The plan", "Applying"]}
+          footer={
+            step < 3
+              ? "Nothing changes on the device until you press Apply."
+              : "You can close this once the password is saved. The setup keeps running on the server."
+          }
           step={step}
           dirty={step > 1 || Boolean(country || ssid)}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            if (password && !saved) return; // the password is shown once; do not lose it
+            setOpen(false);
+            setRun(null);
+            setPassword("");
+          }}
         >
           {step === 1 && (
             <>
@@ -169,6 +260,14 @@ export default function SetupPreview({ device }: { device: Device }) {
               <Field label="Name of this device" help="Used as its name on the network.">
                 <TextInput value={name} onChange={setName} />
               </Field>
+              {known?.plan.needs.includes("router") && (
+                <Field
+                  label="Router address"
+                  help="No router is known yet. This access point uses it as gateway and for names."
+                >
+                  <TextInput value={router} onChange={setRouter} placeholder="192.168.1.1" />
+                </Field>
+              )}
               {error && <Callout tone="warn">{error}</Callout>}
               <div className="modal-actions">
                 <Button onClick={() => setOpen(false)}>Cancel</Button>
@@ -233,14 +332,72 @@ export default function SetupPreview({ device }: { device: Device }) {
                   {n}
                 </p>
               ))}
-              <Callout tone="info" title="Applying is not turned on yet">
-                OpenManage shows what it would do, but does not change devices this way until it has
-                been proved on a test device.
+              {needsRouter && (
+                <Callout tone="warn" title="Router address needed">
+                  Go back and type your router's address.
+                </Callout>
+              )}
+              <Callout tone="warn" title="Wi-Fi restarts">
+                Phones and computers on this access point's Wi-Fi reconnect once. A new password is
+                made for each new network and shown to you once.
               </Callout>
+              <Checkbox
+                checked={ack}
+                onChange={setAck}
+                label="I understand the Wi-Fi restarts and devices reconnect"
+              />
+              {error && <Callout tone="error">{error}</Callout>}
               <div className="modal-actions">
                 <Button onClick={() => setStep(1)}>Back</Button>
-                <Button variant="primary" disabled title="Not turned on yet">
+                <Button
+                  variant="primary"
+                  busy={busy}
+                  disabled={
+                    !ack || kept === 0 || view.plan.blocked.length > 0 || view.plan.needs.length > 0
+                  }
+                  onClick={() => void apply()}
+                >
                   Apply {kept} changes
+                </Button>
+              </div>
+            </>
+          )}
+          {step === 3 && run && (
+            <>
+              {run.status !== "applying" && (
+                <Callout tone={runHeadline(run).tone}>
+                  {runHeadline(run).text}
+                  {run.status !== "done" && " " + run.detail}
+                </Callout>
+              )}
+              <ol className="setup-stages">
+                {run.stages.map((st) => (
+                  <li key={st.name}>
+                    <b>{st.name}</b>: {stageWord(st.status)}
+                    {st.detail && <span className="muted"> ({st.detail})</span>}
+                  </li>
+                ))}
+              </ol>
+              {password && (
+                <>
+                  <h3>Wi-Fi password</h3>
+                  <p className="muted">
+                    Shown once. OpenManage does not keep it. Save it before you close this.
+                  </p>
+                  <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
+                </>
+              )}
+              <div className="modal-actions">
+                <Button
+                  variant="primary"
+                  disabled={Boolean(password && !saved)}
+                  onClick={() => {
+                    setOpen(false);
+                    setRun(null);
+                    setPassword("");
+                  }}
+                >
+                  Done
                 </Button>
               </div>
             </>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Download, Link2, Printer, QrCode, X } from "lucide-react";
+import { ArrowLeft, Download, Printer, QrCode, X } from "lucide-react";
 import { navigate } from "../../nav";
 import { radioRestartOutcome } from "../../outcomes";
 import type { Role } from "../../types";
@@ -96,7 +96,7 @@ export default function ShareGuestFlow({ role, onClose }: { role: Role; onClose:
               {s.groups.data.note && <Callout tone="info">{s.groups.data.note}</Callout>}
               {!s.groups.data.note && (
                 <EmptyState
-                  icon={<Link2 size={20} />}
+                  picture="guest"
                   tone="violet"
                   title="No guest network yet. Create one first; this flow only shares it."
                   action={

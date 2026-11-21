@@ -441,7 +441,8 @@ func (a *app) runWifiSecretChange(changeID int64, userID string) {
 	}
 	outcome, detail := runStagedApply(stagedApplySpec{
 		Target: target, Session: session,
-		Grants: [][]string{{"wireless", "read"}, {"wireless", "write"}},
+		Grants:  [][]string{{"wireless", "read"}, {"wireless", "write"}},
+		Touched: []string{"wireless"},
 		Stage: func(rpcID string) string {
 			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "wireless", "section": section, "values": values}); res.Status != "ok" {
 				return opUCISet.Label + " failed; nothing was applied"

@@ -208,6 +208,8 @@ export type RadiusStatus = {
 };
 export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
 export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+// A storey in the floor plan document. A plan with no floors list reads as one Ground floor.
+export type MapFloor = { id: string; name: string };
 export type FloorRoom = {
   id: string;
   name: string;
@@ -215,10 +217,12 @@ export type FloorRoom = {
   y: number;
   w: number;
   h: number;
+  // Missing means the first floor (docs/device-data.md 9.1).
+  floor?: string;
   // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
   walls?: FloorWalls;
 };
-export type FloorPlacement = { device_id: string; x: number; y: number };
+export type FloorPlacement = { device_id: string; x: number; y: number; floor?: string };
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 export type FloorImage = {
   x: number;
@@ -230,6 +234,7 @@ export type FloorImage = {
   version?: string;
 };
 export type FloorPlan = {
+  floors?: MapFloor[];
   rooms: FloorRoom[];
   placements: FloorPlacement[];
   image?: FloorImage;

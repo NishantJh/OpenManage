@@ -33,6 +33,16 @@ type stagedApplySpec struct {
 	// Verify checks the live state on the fresh connection and returns why it does not
 	// match, or "". appliedAt is when the device accepted the apply.
 	Verify func(verify *deviceSession, appliedAt time.Time) string
+	// Health, when set, checks the touched services on the fresh connection after the
+	// read-back matched (empty result: healthy). It is polled until the confirm deadline.
+	Health func(verify *deviceSession) string
+	// NoHealth turns the built-in service health check off (it watches dnsmasq and the
+	// radios that were up before the apply, by what Touched lists).
+	NoHealth bool
+
+	// Touched lists the UCI configs the change writes. Empty means unknown, which is treated
+	// as touching the network. It decides whether the second verify runs.
+	Touched []string
 
 	Rollback         int // seconds; default changeRollbackSeconds
 	SessionTimeout   int // seconds; default 2 x Rollback
@@ -177,6 +187,7 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 		}
 		return status, msg
 	}
+	s.Health = engineHealth(&s)
 	h, outcome, detail, appliedAt := beginStagedApply(&s)
 	if h == nil {
 		return notApplied(outcome, detail)
@@ -193,22 +204,18 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 	// A lost reply to "uci apply" does not mean the apply failed: read back and confirm
 	// when the change is there, instead of reverting a working configuration.
 	if outcome == "unconfirmed" {
-		verify, err := s.Open()
-		if err == nil {
-			if s.Verify(verify, appliedAt) == "" && h.confirm(verify) {
-				verify.Close()
+		verify, reason := settleAfterApply(&s, h, appliedAt)
+		if reason == "" {
+			ok := h.confirm(verify)
+			verify.Close()
+			if ok {
 				return "applied", s.LostApplyDetail
 			}
-			verify.Close()
 		}
 		return rollback("the device did not confirm the apply")
 	}
-	verify, err := s.Open()
-	if err != nil {
-		return rollback(s.ReconnectFailMsg)
-	}
-	if reason := s.Verify(verify, appliedAt); reason != "" {
-		verify.Close()
+	verify, reason := settleAfterApply(&s, h, appliedAt)
+	if reason != "" {
 		return rollback(reason)
 	}
 	ok := h.confirm(verify)
@@ -217,4 +224,106 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 		return rollback(s.ConfirmFailMsg)
 	}
 	return "applied", s.AppliedDetail
+}
+
+// Timing after `uci apply` returns. rpcd commits first and the services reload a second
+// or more later, so a check made at once only sees the old running network (review P1-1).
+// Tests set these to zero.
+var (
+	applyHoldOff           = 5 * time.Second  // wait before the first fresh connection (LuCI waits 4 s)
+	applySecondVerifyAfter = 12 * time.Second // second fresh connection, after the reload settled
+	applyConfirmMargin     = 15 * time.Second // confirm must be sent this long before the rollback fires
+	applyHealthPoll        = 3 * time.Second
+)
+
+// networkClassConfigs are the configs whose reload can cut management a few seconds late.
+var networkClassConfigs = map[string]bool{"network": true, "wireless": true, "firewall": true, "dropbear": true}
+
+func touchesNetwork(touched []string) bool {
+	if len(touched) == 0 {
+		return true
+	}
+	for _, c := range touched {
+		if networkClassConfigs[c] {
+			return true
+		}
+	}
+	return false
+}
+
+// settleSteps is the post-apply check sequence with its clock and connections injected.
+type settleSteps struct {
+	appliedAt, deadline time.Time
+	second              bool
+	openFailMsg         string
+	open                func() (*deviceSession, error)
+	verify              func(*deviceSession, time.Time) string
+	health              func(*deviceSession) string
+	closeSession        func(*deviceSession)
+	now                 func() time.Time
+	sleep               func(time.Duration)
+}
+
+func (c settleSteps) waitUntil(t time.Time) {
+	if d := t.Sub(c.now()); d > 0 {
+		c.sleep(d)
+	}
+}
+
+// run waits for the reload, verifies over a fresh connection (twice for network-class
+// changes), polls service health, and refuses to hand back a session once the confirm
+// deadline has passed. It returns the session to confirm over, or the reason to roll back.
+func (c settleSteps) run() (*deviceSession, string) {
+	c.waitUntil(c.appliedAt.Add(applyHoldOff))
+	sess, err := c.open()
+	if err != nil {
+		return nil, c.openFailMsg
+	}
+	if reason := c.verify(sess, c.appliedAt); reason != "" {
+		c.closeSession(sess)
+		return nil, reason
+	}
+	if c.second {
+		c.closeSession(sess)
+		c.waitUntil(c.appliedAt.Add(applySecondVerifyAfter))
+		if sess, err = c.open(); err != nil {
+			return nil, "OpenManage lost the device again after it reloaded"
+		}
+		if reason := c.verify(sess, c.appliedAt); reason != "" {
+			c.closeSession(sess)
+			return nil, reason
+		}
+	}
+	if c.health != nil {
+		for {
+			reason := c.health(sess)
+			if reason == "" {
+				break
+			}
+			if !c.now().Add(applyHealthPoll).Before(c.deadline) {
+				c.closeSession(sess)
+				return nil, reason
+			}
+			c.sleep(applyHealthPoll)
+		}
+	}
+	if c.now().After(c.deadline) {
+		c.closeSession(sess)
+		return nil, "the checks finished too close to the end of the rollback window to confirm safely"
+	}
+	return sess, ""
+}
+
+func settleAfterApply(s *stagedApplySpec, h *stagedApplyHandle, appliedAt time.Time) (*deviceSession, string) {
+	margin := applyConfirmMargin
+	if window := time.Duration(s.Rollback) * time.Second; margin > window/2 {
+		margin = window / 2
+	}
+	return settleSteps{
+		appliedAt: appliedAt, deadline: appliedAt.Add(time.Duration(s.Rollback)*time.Second - margin),
+		second: touchesNetwork(s.Touched), openFailMsg: s.ReconnectFailMsg,
+		open: s.Open, verify: s.Verify, health: s.Health,
+		closeSession: func(d *deviceSession) { d.Close() },
+		now:          time.Now, sleep: time.Sleep,
+	}.run()
 }
