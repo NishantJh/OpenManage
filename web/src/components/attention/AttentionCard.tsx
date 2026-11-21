@@ -210,7 +210,7 @@ export default function AttentionCard({
 
         {items.length === 0 && setupItems.length === 0 && (
           <EmptyState
-            icon={<CircleCheck size={20} />}
+            picture="success"
             tone="green"
             title="Nothing needs you right now."
             action={<Button onClick={() => navigate("/checks")}>Open checks</Button>}

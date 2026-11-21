@@ -124,12 +124,19 @@ export default function WifiNetworks({
       {rows.length === 0 && (
         <Card icon={<Wifi size={16} />} tone="violet" title="Your Wi-Fi networks">
           <EmptyState
-            icon={<Wifi size={20} />}
+            picture="setup"
             tone="violet"
             title={
               loading
                 ? "Checking the saved snapshots."
                 : "No Wi-Fi networks found yet. Take a snapshot of each access point."
+            }
+            action={
+              loading ? undefined : (
+                <Button variant="secondary" onClick={onRefresh}>
+                  Read devices
+                </Button>
+              )
             }
           />
         </Card>

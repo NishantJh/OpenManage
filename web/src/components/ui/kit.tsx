@@ -5,6 +5,8 @@ import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
 import { DeviceArt, artKind } from "./DeviceArt";
+import { Illustration } from "./Illustration";
+import type { IllustrationName } from "./Illustration";
 
 export type Tone =
   | "blue"
@@ -442,18 +444,26 @@ export function Callout({
 
 export function EmptyState({
   icon,
+  picture,
   title,
   action,
   tone = "blue",
 }: {
   icon?: ReactNode;
+  // One picture or one icon, never both. Pictures use the theme tokens and are hidden from
+  // assistive tech; the sentence carries the meaning.
+  picture?: IllustrationName;
   title: ReactNode;
   action?: ReactNode;
   tone?: Tone;
 }) {
   return (
     <div className="ui-empty">
-      {icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      {picture ? (
+        <Illustration name={picture} size={96} />
+      ) : (
+        icon && <span className={`ui-tile ui-tile-lg ${toneClass("ui-tile", tone)}`}>{icon}</span>
+      )}
       <p>{title}</p>
       {action}
     </div>

@@ -15,10 +15,18 @@ import (
 const (
 	floorPlanBodyLimit = 64 * 1024
 	floorPlanMaxRooms  = 60
+	floorPlanMaxFloors = 6
 	floorPlanMaxExtent = 500.0
 )
 
 var roomIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+
+// floor names one storey. Plans without a floors list read as one floor called Ground, so old
+// documents need no migration and their saved JSON does not change until a floor is added.
+type floor struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 type floorRoom struct {
 	ID    string      `json:"id"`
@@ -27,6 +35,7 @@ type floorRoom struct {
 	Y     float64     `json:"y"`
 	W     float64     `json:"w"`
 	H     float64     `json:"h"`
+	Floor string      `json:"floor,omitempty"`
 	Walls *floorWalls `json:"walls,omitempty"`
 }
 
@@ -106,12 +115,66 @@ type floorPlacement struct {
 	DeviceID string  `json:"device_id"`
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
+	Floor    string  `json:"floor,omitempty"`
 }
 
 type floorLayout struct {
+	Floors     []floor          `json:"floors,omitempty"`
 	Rooms      []floorRoom      `json:"rooms"`
 	Placements []floorPlacement `json:"placements"`
 	Image      *floorImage      `json:"image,omitempty"`
+}
+
+// firstFloorID is the floor a room or placement with no floor belongs to. An old plan with no
+// floors list reads as one unnamed Ground floor.
+func (l floorLayout) firstFloorID() string {
+	if len(l.Floors) == 0 {
+		return ""
+	}
+	return l.Floors[0].ID
+}
+
+func (l floorLayout) floorOf(id string) string {
+	if id != "" {
+		return id
+	}
+	return l.firstFloorID()
+}
+
+// onFloor returns a copy of the layout with only the rooms and placements of one floor. An empty
+// id means the first floor. Reach estimates use this so an access point only draws on its floor.
+func (l floorLayout) onFloor(id string) (floorLayout, error) {
+	if id == "" {
+		id = l.firstFloorID()
+	} else if len(l.Floors) == 0 {
+		return floorLayout{}, errors.New("unknown floor")
+	}
+	if id != "" {
+		known := false
+		for _, f := range l.Floors {
+			if f.ID == id {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return floorLayout{}, errors.New("unknown floor")
+		}
+	}
+	out := l
+	out.Rooms = []floorRoom{}
+	out.Placements = []floorPlacement{}
+	for _, r := range l.Rooms {
+		if l.floorOf(r.Floor) == id {
+			out.Rooms = append(out.Rooms, r)
+		}
+	}
+	for _, p := range l.Placements {
+		if l.floorOf(p.Floor) == id {
+			out.Placements = append(out.Placements, p)
+		}
+	}
+	return out, nil
 }
 
 // overlaps reports whether two rooms share floor area; rooms that only touch are fine.
@@ -134,6 +197,24 @@ func (l *floorLayout) validate() error {
 			return err
 		}
 	}
+	if len(l.Floors) > floorPlanMaxFloors {
+		return fmt.Errorf("at most %d floors", floorPlanMaxFloors)
+	}
+	floorIDs := map[string]bool{}
+	for i := range l.Floors {
+		f := &l.Floors[i]
+		f.Name = strings.TrimSpace(f.Name)
+		if !roomIDPattern.MatchString(f.ID) || floorIDs[f.ID] {
+			return errors.New("floor IDs must be unique short identifiers")
+		}
+		floorIDs[f.ID] = true
+		if f.Name == "" || len(f.Name) > 60 {
+			return errors.New("floor names must be 1-60 characters")
+		}
+	}
+	if len(l.Floors) == 0 {
+		l.Floors = nil
+	}
 	if len(l.Rooms) > floorPlanMaxRooms {
 		return fmt.Errorf("at most %d rooms", floorPlanMaxRooms)
 	}
@@ -147,6 +228,9 @@ func (l *floorLayout) validate() error {
 		ids[r.ID] = true
 		if r.Name == "" || len(r.Name) > 60 {
 			return errors.New("room names must be 1-60 characters")
+		}
+		if r.Floor != "" && !floorIDs[r.Floor] {
+			return errors.New("room refers to an unknown floor")
 		}
 		if !inExtent(r.X) || !inExtent(r.Y) || r.W < 0.5 || r.H < 0.5 || r.W > floorPlanMaxExtent || r.H > floorPlanMaxExtent {
 			return errors.New("room position or size is out of range")
@@ -162,7 +246,8 @@ func (l *floorLayout) validate() error {
 	}
 	for i := range l.Rooms {
 		for j := i + 1; j < len(l.Rooms); j++ {
-			if l.Rooms[i].overlaps(l.Rooms[j]) {
+			if l.floorOf(l.Rooms[i].Floor) == l.floorOf(l.Rooms[j].Floor) &&
+				l.Rooms[i].overlaps(l.Rooms[j]) {
 				return errors.New("rooms must not overlap")
 			}
 		}
@@ -178,6 +263,9 @@ func (l *floorLayout) validate() error {
 		seen[p.DeviceID] = true
 		if !inExtent(p.X) || !inExtent(p.Y) {
 			return errors.New("placement is out of range")
+		}
+		if p.Floor != "" && !floorIDs[p.Floor] {
+			return errors.New("placement refers to an unknown floor")
 		}
 	}
 	return nil

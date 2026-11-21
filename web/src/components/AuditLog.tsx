@@ -64,7 +64,12 @@ export default function AuditLog({
       ) : auditError ? (
         <div className="error">{auditError}</div>
       ) : visible.length === 0 ? (
-        <EmptyState icon={<History size={20} />} tone="slate" title="Nothing here yet." />
+        <EmptyState
+          picture="activity"
+          tone="slate"
+          title="Nothing here yet."
+          action={<Button onClick={onRefresh}>Refresh</Button>}
+        />
       ) : (
         <div className="ui-feed-groups">
           {groups.map((g) => (

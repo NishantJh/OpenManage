@@ -5,7 +5,8 @@ import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
-import { Button, Checkbox, Field, Select, StatusPill, shortTime } from "./ui";
+import { Button, Checkbox, EmptyState, Field, Select, StatusPill, shortTime } from "./ui";
+import { navigate } from "../nav";
 
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
 // Nothing is sent to a device. The image is held only as a blob URL in memory while shown;
@@ -170,10 +171,16 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
       {error && <div className="error">{error}</div>}
       {loading && <p className="guest-wifi-empty">Reading guest networks from your devices.</p>}
       {!loading && groups.length === 0 && (
-        <p className="guest-wifi-empty">
-          No guest network found. A guest network is an SSID named <code>guest...</code> in the
-          device's saved snapshot.
-        </p>
+        <EmptyState
+          picture="guest"
+          title={
+            <>
+              No guest network found. A guest network is an SSID named <code>guest...</code> in the
+              device's saved snapshot.
+            </>
+          }
+          action={<Button onClick={() => navigate("/wifi")}>Open Wi-Fi</Button>}
+        />
       )}
       {groups.map((g) => {
         const member = representative(g),

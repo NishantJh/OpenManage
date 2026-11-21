@@ -43,9 +43,14 @@ export default function WifiAccessPoints({
       <Card icon={<Antenna size={16} />} tone="indigo" title="Access points">
         {aps.length === 0 ? (
           <EmptyState
-            icon={<Antenna size={20} />}
+            picture="devices"
             tone="indigo"
             title="No access points known yet."
+            action={
+              <Button variant="secondary" onClick={() => navigate("/devices")}>
+                Open Devices
+              </Button>
+            }
           />
         ) : (
           <ul className="wifi-aps">

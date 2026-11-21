@@ -82,6 +82,7 @@ export function usePlan(canEdit: boolean, onSaved: () => void) {
           "/api/floor-plan",
           "PUT",
           {
+            ...(p.floors ? { floors: p.floors } : {}),
             rooms: p.rooms,
             placements: p.placements,
             image: p.image

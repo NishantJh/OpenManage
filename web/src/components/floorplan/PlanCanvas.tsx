@@ -76,6 +76,7 @@ export default function PlanCanvas({
   calibrated,
   zoomRoom,
   zoom,
+  onRoomPick,
   wallsOn = false,
   reach = null,
   readoutAt,
@@ -117,6 +118,8 @@ export default function PlanCanvas({
   calibrated: Set<string>;
   zoomRoom: string;
   zoom: (id: string) => void;
+  // While the Walls tab is open a room click selects that room instead of zooming to it.
+  onRoomPick?: (id: string) => void;
   wallsOn?: boolean;
   reach?: { view: ReachView; animate: boolean } | null;
   readoutAt?: (x: number, y: number) => string | null;
@@ -152,10 +155,11 @@ export default function PlanCanvas({
     setRead(off(fx, fy) ? null : { fx, fy, text });
   };
   const roomClick = (id: string) => (e: { clientX: number; clientY: number }) => {
-    if (editing || coverage) return;
+    if (editing) return;
     const d = downAt.current;
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
-    zoom(id);
+    if (onRoomPick) onRoomPick(id);
+    else if (!coverage) zoom(id);
   };
   return (
     <>
@@ -395,7 +399,7 @@ export default function PlanCanvas({
                 data-tint={ri % 6}
                 onPointerDown={(e) => tool === "select" && ed.start(e, "room", r.id, r.x, r.y)}
                 onClick={roomClick(r.id)}
-                onDoubleClick={editing ? undefined : () => zoom(r.id)}
+                onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
                 data-room={r.id}
                 tabIndex={focusable ? 0 : undefined}
                 role={focusable ? "button" : undefined}
@@ -403,7 +407,9 @@ export default function PlanCanvas({
                   focusable
                     ? editing
                       ? r.name + ", room. Press Enter to select"
-                      : r.name + ", room. Press Enter to zoom in"
+                      : onRoomPick
+                        ? r.name + ", room. Press Enter to set its wall types"
+                        : r.name + ", room. Press Enter to zoom in"
                     : undefined
                 }
                 aria-pressed={editing ? isSel : zoomRoom === r.id}
@@ -413,6 +419,7 @@ export default function PlanCanvas({
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           if (editing) select({ kind: "room", id: r.id });
+                          else if (onRoomPick) onRoomPick(r.id);
                           else zoom(r.id);
                         }
                       }

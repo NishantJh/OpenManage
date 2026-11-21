@@ -203,6 +203,10 @@ let networkSwitches: T.NetworkSwitch[] = [
   },
 ];
 let floor: T.FloorPlan = {
+  floors: [
+    { id: "ground", name: "Ground" },
+    { id: "first", name: "First" },
+  ],
   rooms: [
     {
       id: "r1",
@@ -211,6 +215,7 @@ let floor: T.FloorPlan = {
       y: 0,
       w: 6,
       h: 4,
+      floor: "ground",
       walls: { n: "glass", e: "drywall", s: "drywall", w: "brick" },
     },
     {
@@ -220,14 +225,24 @@ let floor: T.FloorPlan = {
       y: 0,
       w: 4,
       h: 4,
+      floor: "ground",
       walls: { n: "glass", e: "concrete", s: "drywall", w: "drywall" },
     },
-    { id: "r3", name: "Bedroom", x: 0, y: 4, w: 5, h: 4, walls: { n: "drywall", e: "wood" } },
+    {
+      id: "r3",
+      name: "Bedroom",
+      x: 0,
+      y: 4,
+      w: 5,
+      h: 4,
+      floor: "first",
+      walls: { n: "drywall", e: "wood" },
+    },
   ],
   placements: [
-    { device_id: "d1", x: 5, y: 3 },
-    { device_id: "d2", x: 3, y: 2 },
-    { device_id: "d3", x: 2.5, y: 6 },
+    { device_id: "d1", x: 5, y: 3, floor: "ground" },
+    { device_id: "d2", x: 3, y: 2, floor: "ground" },
+    { device_id: "d3", x: 2.5, y: 6, floor: "first" },
   ],
 };
 let calibration: T.CalibrationRoom[] = [
@@ -1122,7 +1137,16 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
   }
   if (p === "/api/floor-plan")
     // d5 is placed, d6 stays unplaced so the "not placed" list is exercised.
-    return [200, { ...d, placements: [...d.placements, { device_id: "d5", x: 8, y: 2 }] }];
+    return [
+      200,
+      {
+        ...d,
+        placements: [
+          ...d.placements,
+          { device_id: "d5", x: 8, y: 2, floor: d.floors?.[0]?.id ?? "" },
+        ],
+      },
+    ];
   if (p === "/api/floor-plan/reach") {
     const band = (d as T.ReachView).band,
       rays = (r: number) => Array.from({ length: 72 }, () => r),
@@ -1198,8 +1222,11 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
 // A demo stand-in for GET /api/floor-plan/reach (UX10c): the same shape the server sends, with a
 // shorter reach behind the brick and concrete sides so the drawing is visibly wall-aware.
 function demoReach(path: string): T.ReachView {
-  const band: "5" | "2.4" =
-    new URLSearchParams(path.split("?")[1] ?? "").get("band") === "2.4" ? "2.4" : "5";
+  const q = new URLSearchParams(path.split("?")[1] ?? ""),
+    band: "5" | "2.4" = q.get("band") === "2.4" ? "2.4" : "5",
+    first = floor.floors?.[0]?.id ?? "",
+    shown = q.get("floor") ?? first,
+    onFloor = floor.placements.filter((p) => (p.floor || first) === shown);
   const base =
     band === "5" ? { strong: 7, usable: 11.5, weak: 16 } : { strong: 10, usable: 15.5, weak: 21 };
   const toward = (deg: number, to: number, spread: number, min: number) => {
@@ -1222,7 +1249,7 @@ function demoReach(path: string): T.ReachView {
     band,
     floors: { strong: -60, usable: -67, weak: -75 },
     note: "Estimate, not a measurement",
-    aps: floor.placements.map((p) => ({
+    aps: onFloor.map((p) => ({
       device_id: p.device_id,
       p0_used: band === "5" ? -40 : -35,
       adjusted_by: p.device_id === "d2" ? 3 : 0,

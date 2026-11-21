@@ -99,11 +99,7 @@ export default function ChangesCard({
         </Callout>
       ))}
       {changes && rows.length === 0 && (
-        <EmptyState
-          title="No changes seen yet."
-          tone="slate"
-          icon={<GitCompareArrows size={20} />}
-        />
+        <EmptyState title="No changes seen yet." tone="slate" picture="activity" />
       )}
       {rows.length > 0 && (
         <div className="ui-scroll-list" tabIndex={0} role="region" aria-label="Recent changes">

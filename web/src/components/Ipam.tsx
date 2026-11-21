@@ -20,7 +20,7 @@ import {
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal, Network } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { apiJSON } from "../api";
 import { can } from "../permissions";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
@@ -438,7 +438,11 @@ export default function Ipam({ role }: { role: Role }) {
               );
             })}
             {view && view.subnets.length === 0 && !loading && (
-              <div className="muted">No subnets found yet.</div>
+              <EmptyState
+                picture="addresses"
+                title="No networks found yet. Read a device with its DHCP snapshot."
+                action={<Button onClick={() => void load()}>Check again</Button>}
+              />
             )}
           </div>
           <div className="section-head ipam-gap-6">
@@ -757,7 +761,7 @@ export default function Ipam({ role }: { role: Role }) {
         <>
           {isAdmin && routers.length === 0 && (
             <EmptyState
-              icon={<Network size={20} />}
+              picture="addresses"
               tone="blue"
               title="No router is marked as handing out addresses yet."
               action={<Button onClick={() => changeTab("overview")}>Check my DHCP</Button>}

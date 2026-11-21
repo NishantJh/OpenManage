@@ -90,7 +90,7 @@ export default function MonitoringHistory({
           empty={
             checks ? undefined : (
               <EmptyState
-                icon={<Activity size={20} />}
+                picture="activity"
                 tone="blue"
                 title="No checks recorded yet. Turn on automatic checks in Settings."
                 action={

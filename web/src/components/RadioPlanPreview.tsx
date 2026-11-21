@@ -118,7 +118,7 @@ export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: (
             ))}
             {empty && (
               <EmptyState
-                icon={<SlidersHorizontal size={18} />}
+                picture="success"
                 title="No channel or power changes needed. Check again after a few days of use."
               />
             )}
