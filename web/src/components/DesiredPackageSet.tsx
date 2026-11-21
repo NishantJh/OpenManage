@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
+import { Button, Callout, Card, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
@@ -242,11 +242,11 @@ export default function DesiredPackageSet({
         </div>
       ) : (
         <>
-          <div className="table-card">
-            <div className="table-meta">
-              <span>● &nbsp; Packages for the next firmware</span>
-              <span>{current ? "Revision " + current.revision : "Initial revision"}</span>
-            </div>
+          <Card
+            title="Packages for the next firmware"
+            subtitle={current ? "Revision " + current.revision : "Initial revision"}
+            tone="blue"
+          >
             <div className="upgrade-body">
               <p>
                 Enter package names separated by commas, spaces, or new lines. A package cannot be
@@ -375,14 +375,13 @@ export default function DesiredPackageSet({
                 </p>
               )}
             </div>
-          </div>
-          <div className="table-card desired-history">
-            <div className="table-meta">
-              <span>
-                ● &nbsp; Revision history &nbsp; <b>{data?.revisions.length ?? 0}</b>
-              </span>
-              <span>Latest 50 revisions</span>
-            </div>
+          </Card>
+          <Card
+            className="desired-history"
+            title={"Revision history (" + (data?.revisions.length ?? 0) + ")"}
+            subtitle="Latest 50 revisions"
+            tone="slate"
+          >
             {!data?.revisions.length ? (
               <p className="empty-line">No revisions recorded yet.</p>
             ) : (
@@ -449,7 +448,7 @@ export default function DesiredPackageSet({
                 ]}
               />
             )}
-          </div>
+          </Card>
         </>
       )}
       {dialog}
