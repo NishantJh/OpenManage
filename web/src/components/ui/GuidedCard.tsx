@@ -60,7 +60,12 @@ export function GuidedCard({
     <section className={"ui-guided" + (warm ? " ui-guided-warm" : "")} aria-label="Needs you">
       {(label || (dots === "top" && pager)) && (
         <div className="ui-guided-top">
-          {label && <span className="ui-guided-label">{label(i, n)}</span>}
+          {label && (
+            <span className="ui-guided-label">
+              <i aria-hidden />
+              {label(i, n)}
+            </span>
+          )}
           {dots === "top" && pager}
         </div>
       )}

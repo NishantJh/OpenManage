@@ -997,8 +997,8 @@ nav a.active svg {
   line-height: 1;
 }
 .count-attention {
-  background: var(--bad);
-  color: var(--white);
+  background: var(--bad-ink);
+  color: var(--surface);
 }
 
 .sidebar-bottom {

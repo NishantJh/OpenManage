@@ -5166,9 +5166,9 @@ td:nth-child(4) {
 .home-actions .home-action-tile {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 56px;
-  padding: 10px 12px;
+  padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface);
@@ -5204,7 +5204,7 @@ td:nth-child(4) {
 /* Home layout (G6-G8): main column and side column like the v3 mockup. */
 .home-cols {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
   gap: 20px;
   align-items: start;
 }

@@ -2323,21 +2323,23 @@ details.table-card > .ui-table-wrap {
   text-align: right;
 }
 
-/* One coach mark per page: a corner card so it never moves the page or covers the header. */
+/* One coach mark per page. Wide screens: in the page flow above the footer, right-aligned, so
+   it can never cover content. Phones: fixed above the bottom bar. It hides when a focused
+   control would sit under it (A6). */
 .ui-coach {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(360px, calc(100vw - 32px));
+  width: min(360px, 100%);
+  margin: 24px 0 0 auto;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+}
+.ui-coach-covered {
+  visibility: hidden;
 }
 .ui-coach p {
   margin: 0;
@@ -2356,10 +2358,17 @@ details.table-card > .ui-table-wrap {
 }
 @media (max-width: 700px) {
   .ui-coach {
+    position: fixed;
     right: 12px;
     left: 12px;
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    z-index: 6;
     width: auto;
+    margin: 0;
+  }
+  /* Room above the bottom bar for the floating tip, so no row ever ends up behind it. */
+  html[data-coach="open"] .main {
+    padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
