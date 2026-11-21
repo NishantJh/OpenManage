@@ -60,6 +60,8 @@ func (a *app) recoverInterruptedRuns(ctx context.Context) {
 		{"passphrase changes", `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
 			detail='interrupted by a server restart; check the device',
 			new_ciphertext=NULL, old_ciphertext=NULL WHERE status='applying'`},
+		{"setup runs", `UPDATE setup_runs SET status='failed',finished_at=NOW(),
+			detail='interrupted by a server restart; check the device' WHERE status='applying'`},
 		{"backup restores", `UPDATE device_restores SET status='interrupted', finished_at=NOW(),
 			detail='the server stopped before this restore finished' WHERE status='running'`},
 		{"automatic address rules", `UPDATE ipam_auto_changes SET status='failed', updated_at=NOW(),

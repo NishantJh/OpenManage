@@ -29,7 +29,12 @@ type managementMove struct {
 // the address. A management interface can carry aliases as list values.
 func containsAddressValue(value, address string) bool {
 	for _, line := range strings.Split(value, "\n") {
-		if strings.TrimSpace(line) == address {
+		line = strings.TrimSpace(line)
+		// OpenWrt 25.12 stores "192.168.2.3/24"; the address is the part before the prefix.
+		if i := strings.IndexByte(line, '/'); i >= 0 {
+			line = line[:i]
+		}
+		if line == address {
 			return true
 		}
 	}

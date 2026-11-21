@@ -142,11 +142,11 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 
 - Ingest is read-only toward devices. Nothing new writes to a device.
 - Scheduled jobs still skip busy devices (`scheduledJobBusy`, `monitoring.go:360`), so a read inside a rollback window is not stored.
-- One-button setup preview (OB0) reads only: config via `stateConfigOf`, packages from `device/package` records. It stores nothing; the run record comes with OB1.
+- One-button setup preview (OB0) reads only: config via `stateConfigOf`, packages from `device/package` records. The apply (OB1) adds the `setup_runs` table: stages and outcome per run, no secret (the generated Wi-Fi password lives in server memory for the run and reaches the device only through the settings engine). Every stage is a normal settings batch, so its snapshots and records follow the usual apply ingest.
 - Home "Finish setting up" card (UX13) reads only: monitoring settings, chat destinations, floor plan placements and guest Wi-Fi groups. It stores nothing; "Hide this" is a browser setting, not a network fact.
 - Prepare a new device (OB0b) reads the address plan (`ipamView`) only. It stores nothing: the device does not exist in OpenManage until it is added, and what it learns then goes through the normal add and read path.
 - Home hero and network picture (UX4) read only the device list, client list and attention feed Home already holds; no fetch added.
-- Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card; nothing is stored. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
+- Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card and go to the server only as the keys to skip at apply. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.

@@ -44,6 +44,15 @@ func DHCPField(section, option string) (Field, bool) {
 		case "ignore":
 			f = BoolField(key, "DHCP server off", "dhcp", section, option, RiskDisruptive, "1 stops this device handing out addresses on this pool.")
 			f.Removable = true
+		case "ra", "dhcpv6", "ndp":
+			// IPv6 hand-out modes. Setup turns them off on an access point, where the router does it.
+			values := []string{"disabled", "server", "relay", "hybrid"}
+			if option == "ndp" {
+				values = []string{"disabled", "relay", "hybrid"}
+			}
+			f = EnumField(key, map[string]string{"ra": "IPv6 announcements (RA)", "dhcpv6": "DHCPv6 server", "ndp": "IPv6 neighbour relay"}[option],
+				"dhcp", section, option, RiskDisruptive, "disabled stops this device doing it; the router should.", values...)
+			f.Removable = true
 		case "dhcp_option":
 			f = ListField(key, "DHCP options", "dhcp", section, option, RiskDisruptive, "One code,value per line: 3 router, 6 DNS, 15 domain.", ValidDNSOption)
 			f.Removable = true
