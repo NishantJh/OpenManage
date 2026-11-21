@@ -123,7 +123,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.5 Guest Wi-Fi
 
-- [ ] hostapd `reload_wpa_psk` test on a real device (E3c/E3d gate).
+- [x] hostapd `reload_wpa_psk` lab-proven 2026-11-21 ([guest-wifi.md](guest-wifi.md)). Open: PSK file path under ujail (`/etc/hostapd/` untested), `hostapd-utils` needed.
 - [ ] Real Telegram bot test (needs Nishant's bot token and chat ID).
 - [ ] Verify the guest passphrase survives a flash (review item 10).
 
