@@ -6,6 +6,8 @@ export type GuidedItem = {
   id: string;
   title: string;
   body: ReactNode;
+  art?: ReactNode;
+  next?: string;
   primary: { label: string; onClick: () => void };
   secondary?: { label: string; onClick: () => void };
 };
@@ -21,8 +23,16 @@ export function GuidedCard({ items }: { items: GuidedItem[] }) {
   return (
     <section className="ui-guided" aria-label="Needs you">
       <div className="ui-guided-slide m-enter" key={item.id}>
-        <h3>{item.title}</h3>
+        <div className={item.art ? "ui-guided-head" : undefined}>
+          {item.art && <span className="ui-guided-art">{item.art}</span>}
+          <h3>{item.title}</h3>
+        </div>
         <div className="ui-guided-body">{item.body}</div>
+        {item.next && (
+          <p className="ui-guided-next" title={item.next}>
+            {item.next}
+          </p>
+        )}
         <div className="ui-guided-actions">
           <Button variant="primary" onClick={item.primary.onClick}>
             {item.primary.label}
