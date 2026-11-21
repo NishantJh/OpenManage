@@ -206,7 +206,18 @@ export type RadiusStatus = {
   certificate: RadiusCertificate | null;
   server_address: string;
 };
-export type FloorRoom = { id: string; name: string; x: number; y: number; w: number; h: number };
+export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
+export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+export type FloorRoom = {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
+  walls?: FloorWalls;
+};
 export type FloorPlacement = { device_id: string; x: number; y: number };
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 export type FloorImage = {
@@ -1702,6 +1713,21 @@ export type CoverageRoom = {
 };
 export type CoverageHint = { code: string; text: string; room_id?: string; device_id?: string };
 export type CoverageView = { rooms: CoverageRoom[]; hints: CoverageHint[]; source: string };
+// Estimated reach per access point (UX10c-UX10d). Rays are metres from the AP to each band edge,
+// 72 per band, one every 5 degrees; the browser never sees the wall losses themselves.
+export type ReachRays = { strong: number[]; usable: number[]; weak: number[] };
+export type ReachAP = {
+  device_id: string;
+  p0_used: number;
+  adjusted_by: number;
+  rays: ReachRays;
+};
+export type ReachView = {
+  band: "5" | "2.4";
+  floors: { strong: number; usable: number; weak: number };
+  aps: ReachAP[];
+  note: string;
+};
 export type OptimizeChange = {
   setting: string;
   label: string;

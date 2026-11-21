@@ -503,6 +503,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("DELETE /api/devices/{id}/radius-secret", a.deleteRADIUSSecret)
 	handle("GET /api/floor-plan", a.getFloorPlan)
 	handle("PUT /api/floor-plan", a.putFloorPlan)
+	handle("GET /api/floor-plan/reach", a.floorPlanReach)
 	handle("GET /api/floor-plan/image", a.getFloorPlanImage)
 	handle("PUT /api/floor-plan/image", a.putFloorPlanImage)
 	handle("DELETE /api/floor-plan/image", a.deleteFloorPlanImage)

@@ -21,12 +21,85 @@ const (
 var roomIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 
 type floorRoom struct {
-	ID   string  `json:"id"`
-	Name string  `json:"name"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
-	W    float64 `json:"w"`
-	H    float64 `json:"h"`
+	ID    string      `json:"id"`
+	Name  string      `json:"name"`
+	X     float64     `json:"x"`
+	Y     float64     `json:"y"`
+	W     float64     `json:"w"`
+	H     float64     `json:"h"`
+	Walls *floorWalls `json:"walls,omitempty"`
+}
+
+// floorWalls is the material of each room side (north, east, south, west). An empty side is
+// drywall, and a room with no walls field reads the same way, so old plans need no migration.
+type floorWalls struct {
+	N string `json:"n,omitempty"`
+	E string `json:"e,omitempty"`
+	S string `json:"s,omitempty"`
+	W string `json:"w,omitempty"`
+}
+
+// wallMaterials lists the wall types with their typical loss in dB when a signal crosses one,
+// at 2.4 GHz and 5 GHz. The web UI mirrors the names and labels; these numbers never reach it.
+var wallMaterials = []struct {
+	Name   string
+	Loss24 float64
+	Loss5  float64
+}{
+	{"open", 0, 0},
+	{"glass", 2, 3},
+	{"drywall", 3, 5},
+	{"wood", 4, 6},
+	{"brick", 6, 10},
+	{"concrete", 10, 16},
+}
+
+func wallMaterialKnown(name string) bool {
+	for _, m := range wallMaterials {
+		if m.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// material names the material of one side; an empty or nil entry is drywall.
+func (w *floorWalls) material(side string) string {
+	var name string
+	if w != nil {
+		switch side {
+		case "n":
+			name = w.N
+		case "e":
+			name = w.E
+		case "s":
+			name = w.S
+		case "w":
+			name = w.W
+		}
+	}
+	if name == "" {
+		return "drywall"
+	}
+	return name
+}
+
+func (w *floorWalls) empty() bool {
+	return w == nil || w.N == "" && w.E == "" && w.S == "" && w.W == ""
+}
+
+// validate rejects an unknown material on write. Empty sides are drywall and are dropped, so a
+// room that never had its walls edited keeps the same saved JSON.
+func (w *floorWalls) validate() error {
+	for _, name := range []string{w.N, w.E, w.S, w.W} {
+		if name == "" {
+			continue
+		}
+		if !wallMaterialKnown(name) {
+			return errors.New("unknown wall material")
+		}
+	}
+	return nil
 }
 
 type floorPlacement struct {
@@ -77,6 +150,14 @@ func (l *floorLayout) validate() error {
 		}
 		if !inExtent(r.X) || !inExtent(r.Y) || r.W < 0.5 || r.H < 0.5 || r.W > floorPlanMaxExtent || r.H > floorPlanMaxExtent {
 			return errors.New("room position or size is out of range")
+		}
+		if r.Walls != nil {
+			if err := r.Walls.validate(); err != nil {
+				return err
+			}
+			if r.Walls.empty() {
+				r.Walls = nil
+			}
 		}
 	}
 	for i := range l.Rooms {

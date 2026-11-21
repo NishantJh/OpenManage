@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestFloorLayoutValidate(t *testing.T) {
 	good := floorLayout{
@@ -34,6 +38,68 @@ func TestFloorLayoutValidate(t *testing.T) {
 		if err := l.validate(); err == nil {
 			t.Errorf("%s: expected error", name)
 		}
+	}
+}
+
+func TestFloorWallsValidate(t *testing.T) {
+	good := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 3,
+		Walls: &floorWalls{N: "brick", E: "glass", S: "open", W: "concrete"}}}}
+	if err := good.validate(); err != nil {
+		t.Fatalf("known wall materials rejected: %v", err)
+	}
+	if got := wallLoss(good.Rooms[0].Walls.material("n"), 5); got != 10 {
+		t.Fatalf("brick loss at 5 GHz = %v, want 10", got)
+	}
+	if got := wallLoss(good.Rooms[0].Walls.material("n"), 24); got != 6 {
+		t.Fatalf("brick loss at 2.4 GHz = %v, want 6", got)
+	}
+	// A side with no material is drywall.
+	if got := good.Rooms[0].Walls.material("s"); got != "open" {
+		t.Fatalf("open side = %q", got)
+	}
+	plain := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 3}}}
+	if err := plain.validate(); err != nil {
+		t.Fatalf("room without walls rejected: %v", err)
+	}
+	if got := plain.Rooms[0].Walls.material("n"); got != "drywall" {
+		t.Fatalf("missing walls should read as drywall, got %q", got)
+	}
+	// All-drywall sides are dropped so an untouched plan keeps its saved JSON.
+	blank := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 3,
+		Walls: &floorWalls{N: "", E: "", S: "", W: ""}}}}
+	if err := blank.validate(); err != nil {
+		t.Fatalf("empty walls rejected: %v", err)
+	}
+	if blank.Rooms[0].Walls != nil {
+		t.Fatal("all-empty walls should be dropped")
+	}
+	bad := map[string]floorWalls{
+		"unknown north": {N: "titanium"},
+		"unknown west":  {W: "Drywall"},
+	}
+	for name, walls := range bad {
+		l := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 3, Walls: &walls}}}
+		if err := l.validate(); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+}
+
+func TestFloorLayoutOldJSONKeepsWallsAbsent(t *testing.T) {
+	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
+	var l floorLayout
+	if err := json.Unmarshal([]byte(old), &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.validate(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "walls") {
+		t.Fatalf("old plan gained a walls field: %s", out)
 	}
 }
 

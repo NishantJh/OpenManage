@@ -1,9 +1,10 @@
 import type { ReactNode, RefObject } from "react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { timeAgo } from "../ui";
 import type { FloorPlan as Plan, ImageCrop } from "../../types";
-import type { CoverageRoom, CoverageView } from "../../types";
+import type { CoverageRoom, CoverageView, ReachView } from "../../types";
 import CoverageLayer from "../coverage/CoverageLayer";
+import ReachLayer from "../coverage/ReachLayer";
 import { Check, Wifi } from "lucide-react";
 import {
   HANDLES,
@@ -13,6 +14,7 @@ import {
   confidenceText,
   fitRoomName,
   placedAt,
+  wallLines,
 } from "./geometry";
 import { areaText, lenText } from "./units";
 import ScaleBar from "./ScaleBar";
@@ -74,6 +76,9 @@ export default function PlanCanvas({
   calibrated,
   zoomRoom,
   zoom,
+  wallsOn = false,
+  reach = null,
+  readoutAt,
   coverage,
 }: {
   svg: RefObject<SVGSVGElement | null>;
@@ -112,6 +117,9 @@ export default function PlanCanvas({
   calibrated: Set<string>;
   zoomRoom: string;
   zoom: (id: string) => void;
+  wallsOn?: boolean;
+  reach?: { view: ReachView; animate: boolean } | null;
+  readoutAt?: (x: number, y: number) => string | null;
   coverage: {
     view: CoverageView;
     selected?: string;
@@ -120,6 +128,29 @@ export default function PlanCanvas({
   } | null;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
+  const [read, setRead] = useState<{ fx: number; fy: number; text: string } | null>(null);
+  // Plan coordinates under the pointer, for the reach readout (the SVG viewBox maps 1:1).
+  const planPoint = (e: { clientX: number; clientY: number }) => {
+    const el = svg.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      x: pz.vx + ((e.clientX - r.left) / r.width) * pz.vw,
+      y: pz.vy + ((e.clientY - r.top) / r.height) * pz.vh,
+    };
+  };
+  const showReadout = (e: { clientX: number; clientY: number }) => {
+    const at = readoutAt ? planPoint(e) : null,
+      text = at ? readoutAt!(at.x, at.y) : null;
+    if (!at || !text) {
+      setRead(null);
+      return;
+    }
+    const fx = (at.x - pz.vx) / pz.vw,
+      fy = (at.y - pz.vy) / pz.vh;
+    setRead(off(fx, fy) ? null : { fx, fy, text });
+  };
   const roomClick = (id: string) => (e: { clientX: number; clientY: number }) => {
     if (editing || coverage) return;
     const d = downAt.current;
@@ -151,8 +182,12 @@ export default function PlanCanvas({
             select(null);
         }}
         onPointerMove={(e) => {
-          if (!pz.move(e)) ed.move(e);
+          const moved = pz.move(e);
+          if (!moved) ed.move(e);
+          if (reach && !editing && !moved) showReadout(e);
+          else if (moved) setRead(null);
         }}
+        onPointerLeave={() => setRead(null)}
         onPointerUp={(e) => {
           pz.up(e);
           ed.up();
@@ -301,6 +336,37 @@ export default function PlanCanvas({
             )}
           </g>
         )}
+        {(editing || wallsOn) && (
+          <g className="fp-walls" pointerEvents="none">
+            {(() => {
+              const { own, shared } = wallLines(plan.rooms);
+              return (
+                <>
+                  {own.map((w, i) => (
+                    <line
+                      key={"w" + i}
+                      x1={w.x1}
+                      y1={w.y1}
+                      x2={w.x2}
+                      y2={w.y2}
+                      className={"fp-wall fp-wall-" + w.material}
+                    />
+                  ))}
+                  {shared.map((w, i) => (
+                    <line
+                      key={"s" + i}
+                      x1={w.x1}
+                      y1={w.y1}
+                      x2={w.x2}
+                      y2={w.y2}
+                      className={"fp-wall fp-wall-shared fp-wall-" + w.material}
+                    />
+                  ))}
+                </>
+              );
+            })()}
+          </g>
+        )}
         {plan.rooms.map((r, ri) => {
           const clipId = "fp-room-" + ri,
             isSel = sel?.kind === "room" && sel.id === r.id,
@@ -366,6 +432,26 @@ export default function PlanCanvas({
             selected={coverage.selected}
             onPick={coverage.onPick}
             onZoom={coverage.onZoom}
+          />
+        )}
+        {reach && (
+          <ReachLayer
+            view={reach.view}
+            placements={plan.placements}
+            online={online}
+            animate={reach.animate}
+            clip={{
+              w: Math.max(
+                ...plan.rooms.map((r) => r.x + r.w),
+                ...plan.placements.map((a) => a.x),
+                1,
+              ),
+              h: Math.max(
+                ...plan.rooms.map((r) => r.y + r.h),
+                ...plan.placements.map((a) => a.y),
+                1,
+              ),
+            }}
           />
         )}
         {plan.rooms.map((r, ri) => {
@@ -649,6 +735,11 @@ export default function PlanCanvas({
             );
           })()}
         <ScaleBar x={pz.vx} y={pz.vy + pz.vh} P={P} len={scaleLen} unit={unit} />
+        {read && (
+          <Tip fx={read.fx} fy={read.fy}>
+            <b>{read.text}</b>
+          </Tip>
+        )}
       </svg>
       {(() => {
         const d = dots.find((v) => v.c.id === hover);

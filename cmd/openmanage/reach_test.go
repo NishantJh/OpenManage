@@ -1,0 +1,146 @@
+package main
+
+import (
+	"encoding/json"
+	"math"
+	"strconv"
+	"testing"
+	"time"
+)
+
+const reachEpsilon = 0.02 // 2 %
+
+func reachRayNear(t *testing.T, got, want, tolerance float64, label string) {
+	t.Helper()
+	if math.Abs(got-want) > want*tolerance {
+		t.Fatalf("%s = %.2f m, want %.2f m (±%.0f%%)", label, got, want, tolerance*100)
+	}
+}
+
+func TestEstimateReachNoWallsIsAnalyticCircle(t *testing.T) {
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 20, H: 20}}}
+	ap := reachAPInput{ID: "ap", X: 10, Y: 10}
+	res := estimateReach(layout, []reachAPInput{ap}, 5, nil)
+	want := math.Pow(10, (reachP0Five-coverageGoodDBM)/(10*reachPathLossN))
+	rays := res.APs[0].Rays["strong"]
+	if len(rays) != reachRayCount {
+		t.Fatalf("got %d rays, want %d", len(rays), reachRayCount)
+	}
+	for i, d := range rays {
+		reachRayNear(t, d, want, reachEpsilon, "ray "+strconv.Itoa(i))
+	}
+	if res.Note != "Estimate, not a measurement" || res.Band != "5" {
+		t.Fatalf("result header = %+v", res)
+	}
+}
+
+func TestEstimateReachBrickWallHalvesTheFarSide(t *testing.T) {
+	// A narrow, deep room with a brick east wall and open other sides: east reach is about half of
+	// west. The depth keeps the plan extent clear of the analytic 13.7 m so nothing is clipped.
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 2, H: 20,
+		Walls: &floorWalls{N: "open", E: "brick", S: "open", W: "open"}}}}
+	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 1, Y: 10}}, 24, nil)
+	rays := res.APs[0].Rays["strong"]
+	east, west := rays[0], rays[reachRayCount/2]
+	if east >= west*0.65 {
+		t.Fatalf("east %.2f should be well short of west %.2f", east, west)
+	}
+	if east < west*0.4 {
+		t.Fatalf("east %.2f is less than 40%% of west %.2f, model is too harsh", east, west)
+	}
+}
+
+func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
+	base := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "drywall"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{W: "brick"}},
+	}}
+	res := estimateReach(base, []reachAPInput{{ID: "ap", X: 3.5, Y: 2}}, 24, nil)
+	// Crossings: shared edge at 0.5 m (brick, 6 dB), room B east wall at 4.5 m (drywall, 3 dB).
+	want := math.Pow(10, (reachP0TwoFour-9-coverageGoodDBM)/(10*reachPathLossN))
+	reachRayNear(t, res.APs[0].Rays["strong"][0], want, 0.03, "shared-edge ray")
+	// Using the weaker (drywall) material on the shared edge would reach further.
+	if res.APs[0].Rays["strong"][0] >= math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN)) {
+		t.Fatal("shared edge did not use the stronger material")
+	}
+}
+
+func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
+	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)
+	want := math.Pow(10, (reachP0Five-coverageGoodDBM)/(10*reachPathLossN))
+	for _, d := range res.APs[0].Rays["strong"] {
+		reachRayNear(t, d, want, reachEpsilon, "open-space ray")
+	}
+}
+
+func TestEstimateReachNudgeClamps(t *testing.T) {
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 8, H: 8}}}
+	samples := []roomSample{{RoomID: "a", Signals: map[string]float64{"ap": -10}}}
+	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, samples)
+	if got := res.APs[0].P0Used; got != reachP0TwoFour+reachNudgeClamp {
+		t.Fatalf("p0 = %.1f, want %.1f", got, reachP0TwoFour+reachNudgeClamp)
+	}
+	if res.APs[0].AdjustedBy != 1 {
+		t.Fatalf("adjusted_by = %d, want 1", res.APs[0].AdjustedBy)
+	}
+	weak := []roomSample{{RoomID: "a", Signals: map[string]float64{"ap": -95}}}
+	res = estimateReach(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, weak)
+	if got := res.APs[0].P0Used; got != reachP0TwoFour-reachNudgeClamp {
+		t.Fatalf("weak p0 = %.1f, want %.1f", got, reachP0TwoFour-reachNudgeClamp)
+	}
+}
+
+func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 200, H: 200}}}
+	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 24, nil)
+	for _, d := range res.APs[0].Rays["weak"] {
+		if d > reachMaxMetres+1e-9 {
+			t.Fatalf("weak ray %.2f exceeds the cap", d)
+		}
+		if d < reachMaxMetres-0.1 {
+			t.Fatalf("weak ray %.2f should reach the cap", d)
+		}
+	}
+}
+
+func TestEstimateReachStaysSmallAndFast(t *testing.T) {
+	rooms := make([]floorRoom, 60)
+	for i := range rooms {
+		rooms[i] = floorRoom{ID: "r" + strconv.Itoa(i), Name: "Room", X: float64(i%10) * 5, Y: float64(i/10) * 5, W: 5, H: 5}
+	}
+	aps := make([]reachAPInput, 20)
+	for i := range aps {
+		aps[i] = reachAPInput{ID: "ap" + strconv.Itoa(i), X: float64(i%5)*10 + 2, Y: float64(i/5)*10 + 2}
+	}
+	layout := floorLayout{Rooms: rooms}
+	start := time.Now()
+	res := estimateReach(layout, aps, 5, nil)
+	elapsed := time.Since(start)
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("estimate took %v for 20 APs and 60 rooms", elapsed)
+	}
+	body, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) > 100*1024 {
+		t.Fatalf("response is %d bytes, want under 100 KB", len(body))
+	}
+}
+
+func BenchmarkEstimateReach(b *testing.B) {
+	rooms := make([]floorRoom, 60)
+	for i := range rooms {
+		rooms[i] = floorRoom{ID: "r" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Name: "Room", X: float64(i%10) * 5, Y: float64(i/10) * 5, W: 5, H: 5}
+	}
+	aps := make([]reachAPInput, 20)
+	for i := range aps {
+		aps[i] = reachAPInput{ID: "ap" + string(rune('a'+i)), X: float64(i%5)*10 + 2, Y: float64(i/5)*10 + 2}
+	}
+	layout := floorLayout{Rooms: rooms}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		estimateReach(layout, aps, 5, nil)
+	}
+}

@@ -1,10 +1,10 @@
 import type { RefObject } from "react";
 import { Trash2 } from "lucide-react";
-import { Button, Field, TextInput } from "../ui";
+import { Button, Field, Select, TextInput } from "../ui";
 import type { FloorPlan as Plan, FloorRoom } from "../../types";
 import PictureControls from "./PictureControls";
 import SizeInput from "./SizeInput";
-import { inRoom, latch } from "./geometry";
+import { inRoom, latch, wallChoices, wallMaterial, wallSideName, WALL_SIDES } from "./geometry";
 import type { Sel } from "./useDragEdit";
 import { areaText } from "./units";
 import type { Unit } from "./units";
@@ -72,6 +72,27 @@ export default function Inspector({
             Area <b>{areaText(room.w, room.h, unit)}</b> · Arrow keys move the room, Alt+arrows
             resize it, Delete removes it.
           </p>
+          <div className="fp-walls-editor">
+            <b>Walls</b>
+            <p className="fp-note">
+              Wall type. Used only to estimate Wi-Fi reach. Estimates are a guide, not a
+              measurement.
+            </p>
+            <div className="fp-wall-grid">
+              {WALL_SIDES.map((side) => (
+                <Field key={side} label={wallSideName[side]}>
+                  <Select
+                    value={wallMaterial(room, side)}
+                    onChange={(value) =>
+                      patchRoom(room.id, { walls: { ...room.walls, [side]: value } })
+                    }
+                    options={wallChoices}
+                    ariaLabel={room.name + " " + wallSideName[side] + " wall"}
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
           <Button variant="ghost" onClick={() => deleteRoom(room.id)} icon={<Trash2 size={14} />}>
             Delete room
           </Button>

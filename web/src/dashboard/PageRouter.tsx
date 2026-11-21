@@ -282,6 +282,7 @@ export default function PageRouter({
           devices={devices}
           role={role}
           onChanged={onChanged}
+          simple={simple}
           presence={
             <div className="audit-section">
               <div className="section-head">

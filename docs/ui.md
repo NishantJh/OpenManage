@@ -12,7 +12,6 @@ Contents:
 - [Design system (v2)](#design-system-v2)
 - [Working on the UI](#working-on-the-ui)
 
-
 ## Design principles
 
 The 14 UI design principles. Each is a rule for every `web/` change.
@@ -81,7 +80,7 @@ The 14 UI design principles. Each is a rule for every `web/` change.
 Engineering rules that apply to every UI change. Build standard and how-to: [Working on the UI](#ui-build-standard-was-s0).
 
 0. **Same job, same component.** One job has one kit component and one look on every page: dropdown `Select`, text `TextInput`, search `SearchInput`, on/off setting `Toggle`, list/ack tick `Checkbox`, 2-5 options `Segmented`, filters with counts `Chips`, row actions `Menu`, status `StatusPill`, buttons `Button`, lists `DataTable`, messages `Callout`, confirms `ConfirmDialog`. No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If the kit lacks the control, add it to `components/ui` first. Pages never restyle kit controls. Inventory and migration: S15 in the review file.
-0a. **Field vs FieldRow.** `Field` (class `ui-field`, `ui.css`) is a label over one control with help under it, used inside `.ui-controls-row` (fields wrap, min 200 px, never squeeze). `FieldRow` (class `ui-fieldrow`, `parts.css`) is a settings-editor row, label and help left, control right. The class names must stay different: they once clashed and squeezed every form row (audit P1). A grid or flex parent that holds a form must use `minmax(0, 1fr)` columns so a long select cannot widen the page (audit P2).
+   0a. **Field vs FieldRow.** `Field` (class `ui-field`, `ui.css`) is a label over one control with help under it, used inside `.ui-controls-row` (fields wrap, min 200 px, never squeeze). `FieldRow` (class `ui-fieldrow`, `parts.css`) is a settings-editor row, label and help left, control right. The class names must stay different: they once clashed and squeezed every form row (audit P1). A grid or flex parent that holds a form must use `minmax(0, 1fr)` columns so a long select cannot widen the page (audit P2).
 1. **Design system.** No hex colours, rgba, pixel font sizes below 11 px or z-index numbers in new code. Use theme tokens. Reuse `components/ui` before writing markup. Use an 8 pt spacing scale. Build mobile first with `rem`, `%`, `dvh`. Use container queries for reusable widgets.
 2. **Structure.** Keep components under 150-200 lines (and under 12 KB). Separate presentational components (props in, callbacks out) from containers and hooks that call the API. Type all props explicitly: no `any`, no spreading unvalidated `...rest` onto DOM elements. Do not add new dependencies without approval.
 3. **State.** Model multi-step flows as a union (`idle | loading | success | error`), not overlapping booleans. Keep server data out of global stores. Put shareable UI state (tab, filter, range, search) in the URL.
@@ -122,76 +121,77 @@ The v2 mocks (home, devices, device, firmware, wifi) were removed once built; sc
 
 ### 1. Decisions
 
-| # | Decision | Why |
-|---|---|---|
-| D1 | **Light theme by default.** Dark stays as a toggle (top bar moon icon, saved in localStorage). | Both references are light. Reopens the "light theme deferred" note from #272. |
-| D2 | **One font: Plus Jakarta Sans** via `@fontsource/plus-jakarta-sans`. Drop DM Sans and Space Grotesk. | Matches the references. No CDN. |
-| D3 | **Blue `#3b5bfd` for actions, plus one colour per section** (section hue on its nav tile, page icon and card icons). Status colours mean status only. | His ask: more colour and icons, without colour noise on buttons. |
-| D4 | **Every colour is a token.** No hex in components or page CSS. | Needed for D1; today `styles.css` has ~520 hard-coded colours. |
-| D5 | **Keep his structure and labels from #272** (Firmware updates, device tab "Firmware", Wi-Fi tabs, People own entry). Firmware updates is split into **Firmware updates · Rollouts · Software · Extra packages**. Add **Usage** (B1c), **Guest Wi-Fi** and **Settings**. Sidebar groups: Overview (Home, Devices, Map, Usage) · Manage (Firmware updates, Wi-Fi, Guest Wi-Fi, People, Activity, Settings). | Builds on his work; each firmware job gets its own tab and guests get their own page. |
-| D6 | **Top bar = search + theme + "Needs you" bell + account menu** (Password, Sign out). | Frees the bar; reference pattern. |
-| D7 | **Each page answers one job; each setting lives in one place** (see section 2). | Flow audit. |
-| D8 | No feature removed; moving is fine. Safety rules unchanged (typed device name, no forced disconnect, SSIDs and passwords never change silently). | Project rules. |
-| D9 | **App Settings lives at `/preferences`.** `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. | F2 keeps those device URLs, so reusing `/settings` for the app page would collide with the device tab and break bookmarks. |
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                                  | Why                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Light theme by default.** Dark stays as a toggle (top bar moon icon, saved in localStorage).                                                                                                                                                                                                                                                                                                            | Both references are light. Reopens the "light theme deferred" note from #272.                                              |
+| D2  | **One font: Plus Jakarta Sans** via `@fontsource/plus-jakarta-sans`. Drop DM Sans and Space Grotesk.                                                                                                                                                                                                                                                                                                      | Matches the references. No CDN.                                                                                            |
+| D3  | **Blue `#3b5bfd` for actions, plus one colour per section** (section hue on its nav tile, page icon and card icons). Status colours mean status only.                                                                                                                                                                                                                                                     | His ask: more colour and icons, without colour noise on buttons.                                                           |
+| D4  | **Every colour is a token.** No hex in components or page CSS.                                                                                                                                                                                                                                                                                                                                            | Needed for D1; today `styles.css` has ~520 hard-coded colours.                                                             |
+| D5  | **Keep his structure and labels from #272** (Firmware updates, device tab "Firmware", Wi-Fi tabs, People own entry). Firmware updates is split into **Firmware updates · Rollouts · Software · Extra packages**. Add **Usage** (B1c), **Guest Wi-Fi** and **Settings**. Sidebar groups: Overview (Home, Devices, Map, Usage) · Manage (Firmware updates, Wi-Fi, Guest Wi-Fi, People, Activity, Settings). | Builds on his work; each firmware job gets its own tab and guests get their own page.                                      |
+| D6  | **Top bar = search + theme + "Needs you" bell + account menu** (Password, Sign out).                                                                                                                                                                                                                                                                                                                      | Frees the bar; reference pattern.                                                                                          |
+| D7  | **Each page answers one job; each setting lives in one place** (see section 2).                                                                                                                                                                                                                                                                                                                           | Flow audit.                                                                                                                |
+| D8  | No feature removed; moving is fine. Safety rules unchanged (typed device name, no forced disconnect, SSIDs and passwords never change silently).                                                                                                                                                                                                                                                          | Project rules.                                                                                                             |
+| D9  | **App Settings lives at `/preferences`.** `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups.                                                                                                                                                                                                                                                      | F2 keeps those device URLs, so reusing `/settings` for the app page would collide with the device tab and break bookmarks. |
 
 ### 2. Flow audit (demo walk-through of every page, 2026-11-09)
 
 What blocks "anyone can use it":
 
-| # | Problem today | Fix in v2 |
-|---|---|---|
-| F1 | **Settings are scattered**: check interval on Checks, backup schedule and snapshots on Backups, timezone/NTP and Home Assistant under Wi-Fi > Advanced, device alerts (ntfy/Gotify/Telegram) under Wi-Fi > Guests. | New **Settings** page with tabs: General (timezone, NTP for all devices), Schedules (backups, snapshots, checks), Notifications (alerts and chat destinations), Integrations (Home Assistant). Old places show a one-line link "Change in Settings". |
-| F2 | **Device settings and Backups tabs open with an empty device picker**, duplicating the device page tabs. | Devices section tabs become **Devices · Checks · Addresses**. Settings and Backups live on the device page only. `/settings` and `/backups` open a "Pick a device" card grid (not a dropdown), then go to that device's tab; each card is the mockup Devices card: art panel, name with status pill, model and role, address and firmware. The app-wide Settings page is separate at `/preferences` (D9). |
-| F3 | **Wi-Fi page has no Wi-Fi in its Overview** (shows device counts), and the same "turn on fast roaming" advice appears in three panels (roaming check, learned settings, advisor). Advanced mixes unrelated things. | Wi-Fi rework, section 7. |
-| F4 | **Devices table actions are four unlabeled icons** (check, key, backup, delete) with delete next to them. | Row click opens the device. One labelled "Open" button. Delete moves to the device page ⋯ menu with typed confirm. |
-| F5 | **Activity shows raw codes** (`device.create`, `snapshot.capture`, `{}`, `device d1`). | Plain sentences with names and an icon per kind ("Nishant added **Living room AP**"), grouped by day, filter chips. |
-| F6 | **Machine dates** (`11/9/2026, 12:06:14 PM`). | Relative time ("2 min ago"), full date in a tooltip. |
-| F7 | **Off switches styled as primary** ("Disable monitoring", "Disable scheduled backups" in the accent colour). | Toggles with a label and state ("Scheduled backups: On"). Primary colour only for the main forward action. |
-| F8 | **Empty states are dead ends** ("No inventory yet", "No router is marked as the DHCP host", "No roles yet"). | Every empty state names the next step and has a button for it ("Read from device", "Mark the DHCP host", "Add a role"). |
-| F9 | **Long paragraphs under every title** and repeated "Nothing is changed". | One line per card. Safety facts move to the confirm step, where they matter. |
-| F10 | **Demo mode crashes** on the device page, Map, Rollouts & software and the device Firmware tab (mock data missing for operations, room calibration and package sources). | U0 fixed the demo data (2026-11-09), so every slice can show before/after screenshots. Demo-only; real API unaffected. |
-| F11 | Footer "Early development", Password/Sign out buttons in the bar, page subtitle repeated as card subtitle. | Removed / moved into the account menu. |
+| #   | Problem today                                                                                                                                                                                                      | Fix in v2                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | **Settings are scattered**: check interval on Checks, backup schedule and snapshots on Backups, timezone/NTP and Home Assistant under Wi-Fi > Advanced, device alerts (ntfy/Gotify/Telegram) under Wi-Fi > Guests. | New **Settings** page with tabs: General (timezone, NTP for all devices), Schedules (backups, snapshots, checks), Notifications (alerts and chat destinations), Integrations (Home Assistant). Old places show a one-line link "Change in Settings".                                                                                                                                                      |
+| F2  | **Device settings and Backups tabs open with an empty device picker**, duplicating the device page tabs.                                                                                                           | Devices section tabs become **Devices · Checks · Addresses**. Settings and Backups live on the device page only. `/settings` and `/backups` open a "Pick a device" card grid (not a dropdown), then go to that device's tab; each card is the mockup Devices card: art panel, name with status pill, model and role, address and firmware. The app-wide Settings page is separate at `/preferences` (D9). |
+| F3  | **Wi-Fi page has no Wi-Fi in its Overview** (shows device counts), and the same "turn on fast roaming" advice appears in three panels (roaming check, learned settings, advisor). Advanced mixes unrelated things. | Wi-Fi rework, section 7.                                                                                                                                                                                                                                                                                                                                                                                  |
+| F4  | **Devices table actions are four unlabeled icons** (check, key, backup, delete) with delete next to them.                                                                                                          | Row click opens the device. One labelled "Open" button. Delete moves to the device page ⋯ menu with typed confirm.                                                                                                                                                                                                                                                                                        |
+| F5  | **Activity shows raw codes** (`device.create`, `snapshot.capture`, `{}`, `device d1`).                                                                                                                             | Plain sentences with names and an icon per kind ("Nishant added **Living room AP**"), grouped by day, filter chips.                                                                                                                                                                                                                                                                                       |
+| F6  | **Machine dates** (`11/9/2026, 12:06:14 PM`).                                                                                                                                                                      | Relative time ("2 min ago"), full date in a tooltip.                                                                                                                                                                                                                                                                                                                                                      |
+| F7  | **Off switches styled as primary** ("Disable monitoring", "Disable scheduled backups" in the accent colour).                                                                                                       | Toggles with a label and state ("Scheduled backups: On"). Primary colour only for the main forward action.                                                                                                                                                                                                                                                                                                |
+| F8  | **Empty states are dead ends** ("No inventory yet", "No router is marked as the DHCP host", "No roles yet").                                                                                                       | Every empty state names the next step and has a button for it ("Read from device", "Mark the DHCP host", "Add a role").                                                                                                                                                                                                                                                                                   |
+| F9  | **Long paragraphs under every title** and repeated "Nothing is changed".                                                                                                                                           | One line per card. Safety facts move to the confirm step, where they matter.                                                                                                                                                                                                                                                                                                                              |
+| F10 | **Demo mode crashes** on the device page, Map, Rollouts & software and the device Firmware tab (mock data missing for operations, room calibration and package sources).                                           | U0 fixed the demo data (2026-11-09), so every slice can show before/after screenshots. Demo-only; real API unaffected.                                                                                                                                                                                                                                                                                    |
+| F11 | Footer "Early development", Password/Sign out buttons in the bar, page subtitle repeated as card subtitle.                                                                                                         | Removed / moved into the account menu.                                                                                                                                                                                                                                                                                                                                                                    |
 
 Main user journeys, after v2 (each must work in at most 3 clicks from Home):
-1. *Is everything OK?* Home: KPIs + Needs you list, each item with one button.
-2. *Fix a device that changed or went offline:* Needs you item → Review / Check → device page.
-3. *Update firmware:* Firmware updates → 4-step strip, one primary button per step, typed name at the end.
-4. *Restore a backup:* Devices → device → Backups tab → Restore (password).
-5. *Give a guest Wi-Fi:* Guest Wi-Fi → Show QR (or send it to a chat).
-6. *Fix bad roaming:* Wi-Fi → Suggestions card → Preview fix → confirm.
-7. *Reserve an address:* Devices → Addresses → Reserve.
-8. *Change a schedule or alert:* Settings.
+
+1. _Is everything OK?_ Home: KPIs + Needs you list, each item with one button.
+2. _Fix a device that changed or went offline:_ Needs you item → Review / Check → device page.
+3. _Update firmware:_ Firmware updates → 4-step strip, one primary button per step, typed name at the end.
+4. _Restore a backup:_ Devices → device → Backups tab → Restore (password).
+5. _Give a guest Wi-Fi:_ Guest Wi-Fi → Show QR (or send it to a chat).
+6. _Fix bad roaming:_ Wi-Fi → Suggestions card → Preview fix → confirm.
+7. _Reserve an address:_ Devices → Addresses → Reserve.
+8. _Change a schedule or alert:_ Settings.
 
 ### 3. Tokens
 
 Light values (dark: today's `theme.css` palette mapped to the same names).
 
-| Group | Tokens |
-|---|---|
-| Surfaces | `--bg #f4f6fb` · `--surface #fff` · `--surface-2 #f8fafc` · `--surface-3 #f1f4f9` |
-| Lines | `--line #e7eaf0` · `--line-strong #d5dae3` |
-| Text | `--text #101828` · `--text-2 #344054` · `--muted #667085` · `--faint #98a2b3` |
-| Action | `--primary #3b5bfd` · `--primary-hover #2f4be0` · `--primary-soft #eef1ff` |
-| Status (fg / soft) | ok `#12b76a/#e8f8ef` · warn `#f79009/#fff4e5` · bad `#f04438/#feeceb` · info `#2e90fa/#eaf4ff` |
-| Palette (tiles, charts, avatars) | indigo `#6366f1` · violet `#7a5af8` · pink `#ee46bc` · orange `#f97316` · teal `#0e9384` · cyan `#06aed4`, each with a `-soft` tint |
-| Section hues | Home blue · Devices indigo · Map teal · Usage cyan · Firmware updates orange · Wi-Fi violet · Guest Wi-Fi amber · People pink · Activity slate `#475467` · Settings grey `#667085` |
-| Shape | `--r-card 16px` · `--r-ctl 10px` · `--r-pill 999px` · `--ctl-h 40px` (32 small) |
-| Shadow | `--shadow-card 0 1px 2px rgba(16,24,40,.04), 0 6px 20px -8px rgba(16,24,40,.08)` · `--shadow-pop 0 20px 48px -12px rgba(16,24,40,.22)` |
-| Spacing | 4 8 12 16 20 24 32. Card padding 20, grid gap 20, page padding 32 (16 phone). |
+| Group                            | Tokens                                                                                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surfaces                         | `--bg #f4f6fb` · `--surface #fff` · `--surface-2 #f8fafc` · `--surface-3 #f1f4f9`                                                                                                  |
+| Lines                            | `--line #e7eaf0` · `--line-strong #d5dae3`                                                                                                                                         |
+| Text                             | `--text #101828` · `--text-2 #344054` · `--muted #667085` · `--faint #98a2b3`                                                                                                      |
+| Action                           | `--primary #3b5bfd` · `--primary-hover #2f4be0` · `--primary-soft #eef1ff`                                                                                                         |
+| Status (fg / soft)               | ok `#12b76a/#e8f8ef` · warn `#f79009/#fff4e5` · bad `#f04438/#feeceb` · info `#2e90fa/#eaf4ff`                                                                                     |
+| Palette (tiles, charts, avatars) | indigo `#6366f1` · violet `#7a5af8` · pink `#ee46bc` · orange `#f97316` · teal `#0e9384` · cyan `#06aed4`, each with a `-soft` tint                                                |
+| Section hues                     | Home blue · Devices indigo · Map teal · Usage cyan · Firmware updates orange · Wi-Fi violet · Guest Wi-Fi amber · People pink · Activity slate `#475467` · Settings grey `#667085` |
+| Shape                            | `--r-card 16px` · `--r-ctl 10px` · `--r-pill 999px` · `--ctl-h 40px` (32 small)                                                                                                    |
+| Shadow                           | `--shadow-card 0 1px 2px rgba(16,24,40,.04), 0 6px 20px -8px rgba(16,24,40,.08)` · `--shadow-pop 0 20px 48px -12px rgba(16,24,40,.22)`                                             |
+| Spacing                          | 4 8 12 16 20 24 32. Card padding 20, grid gap 20, page padding 32 (16 phone).                                                                                                      |
 
 v3 kit parts (UX1, [ui-redesign.md](ui-redesign.md) 3.6), in `components/ui/`, styles in `parts.css`: `DeviceArt` (`artKind(role, model)` picks the drawing (access points are desk boxes unless the model name clearly says ceiling: EAP###, UniFi U6/U7/nanoHD/AC Pro, "ceiling", "disc"; whole words only, so part numbers like JIDU6801 never match); LEDs follow online, attention, offline), `Illustration`, `Sparkline`, `SignalBars` (helpers in `chart.ts`), `GuidedCard` (Later moves on, never dismisses), `Drawer` and `BottomSheet` (use `useDialog`), `Toast` (`ToastProvider` + `useToast`; errors stay until closed), `FieldRow` (label, help, technical name, state marks), `BasketBar`. Not used by pages yet. Forms: in a row of several fields (`.ui-controls-row`) each `Field` stacks label over control with help under it, min 200 px, and wraps to a new line instead of shrinking; label beside control only in a one-field-per-line settings list ([audit](reviews/ui-v3-audit-2026-11-17.md) P1). One card style (kit `Card` header); no card nested more than 2 deep. Demo-only gallery at `/kit` (`VITE_DEMO=1`, lazy loaded, absent from real builds).
 
 v3 foundation (UX0, [ui-redesign.md](ui-redesign.md) 3.2 and 3.5), in `theme.css` for both themes:
 
-| Group | Tokens |
-|---|---|
-| Changed | `--bg` light `#f2f4fb`, dark `#0a0f1e` · dark `--surface #121930`, `--surface-2 #172040`, `--surface-3 #1c274a`, `--line #232e52` · `--r-card 18px` · `--r-ctl 11px` |
-| Hero | `--hero-a` `--hero-b` `--hero-c` · `--r-hero 24px` (one hero per page at most) |
-| Glass | `--glass` with `backdrop-filter: var(--glass-blur)`; floating things only, never cards |
-| Depth | `--shadow-1` card · `--shadow-2` floating |
-| Device art | `--art-body` `--art-body2` `--art-line` |
-| Density | `--row-h 44px` · `--card-pad 20px`; `data-density="compact"` on a parent gives 32 and 14 |
-| Motion | `--dur-1 120ms` · `--dur-2 200ms` · `--dur-3 320ms` · `--dur-4 600ms` · `--ease-out` · `--ease-spring` |
+| Group      | Tokens                                                                                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changed    | `--bg` light `#f2f4fb`, dark `#0a0f1e` · dark `--surface #121930`, `--surface-2 #172040`, `--surface-3 #1c274a`, `--line #232e52` · `--r-card 18px` · `--r-ctl 11px` |
+| Hero       | `--hero-a` `--hero-b` `--hero-c` · `--r-hero 24px` (one hero per page at most)                                                                                       |
+| Glass      | `--glass` with `backdrop-filter: var(--glass-blur)`; floating things only, never cards                                                                               |
+| Depth      | `--shadow-1` card · `--shadow-2` floating                                                                                                                            |
+| Device art | `--art-body` `--art-body2` `--art-line`                                                                                                                              |
+| Density    | `--row-h 44px` · `--card-pad 20px`; `data-density="compact"` on a parent gives 32 and 14                                                                             |
+| Motion     | `--dur-1 120ms` · `--dur-2 200ms` · `--dur-3 320ms` · `--dur-4 600ms` · `--ease-out` · `--ease-spring`                                                               |
 
 Motion helpers are classes in `components/ui/motion.css`: `m-enter` (fade in and rise), `m-stagger` (children one after another, six at most), `m-press`, `m-lift`, `m-shimmer`. Only `transform` and `opacity` animate. With the system "reduce motion" setting, or `data-motion="reduce"` on the root, only fades are left and loops stop (`motion.test.ts`). Do not write new keyframes on a page; add a helper.
 
@@ -204,26 +204,26 @@ h1 26/700 · KPI 30/700 · card title 16/700 · body 14/400 · secondary 13 · l
 
 ### 5. Components (`web/src/components/ui/`, no new deps)
 
-| Component | Spec |
-|---|---|
-| **PageHeader** | 52px section-hue icon tile (white icon, soft shadow) + h1 + one line; actions right, max one primary. |
-| **Card** | white, 1px line, radius 16, shadow. Header: 32px coloured icon tile + title + optional one-line subtitle; one action right. |
-| **KpiTile** | label + 40px coloured icon tile; value; footer = delta pill, note, progress bar or split meter. Variant **hero**: blue→violet gradient, white text (one per page). Compact variant for list pages. |
-| **StatusPill** | dot + text, soft bg. ok/warn/bad/info/mute + palette colours for roles and bands. |
-| **Button** | primary, secondary, ghost, danger. Icon left. Busy keeps width, `aria-disabled`. |
-| **Toggle** | switch + label + state text. Replaces Enable/Disable button pairs (F7). |
-| **Tabs** | segmented, `--surface-3` track, active white; icon + label + optional count pill. |
-| **Chips** | filter pills with counts; active dark. |
-| **DataTable** | soft header, 14px rows, hover tint, first column icon/avatar + name + sub-line, row click opens, footer count + pager. Phone: stacked cards. |
-| **ListRow** | coloured icon tile + title/sub + action(s). Needs you, Suggestions. |
-| **ActivityFeed** | coloured avatar or kind icon + sentence + relative time. |
-| **Stepper** | numbered circles with connecting line; done/current/next. |
-| **Disclosure** | inset box, icon + title + count, blue "Show ⌄ / Hide ⌃" (as #273 started). |
-| **Callout** | warn/info soft bg, icon, bold first sentence. |
-| **EmptyState** | coloured icon tile, one line, one button (F8). |
-| **DevicePicker** | card grid of devices (icon, name, status) for pages that need a device (F2). |
-| **Charts** | hand-rolled SVG: area line with gradient, dashed grid, dark tooltip, legend pills; bar strip; split meter. Series colours from the palette. |
-| **Modal** | white, radius 20, shadow-pop. Typed-name confirm unchanged. |
+| Component        | Spec                                                                                                                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **PageHeader**   | 52px section-hue icon tile (white icon, soft shadow) + h1 + one line; actions right, max one primary.                                                                                              |
+| **Card**         | white, 1px line, radius 16, shadow. Header: 32px coloured icon tile + title + optional one-line subtitle; one action right.                                                                        |
+| **KpiTile**      | label + 40px coloured icon tile; value; footer = delta pill, note, progress bar or split meter. Variant **hero**: blue→violet gradient, white text (one per page). Compact variant for list pages. |
+| **StatusPill**   | dot + text, soft bg. ok/warn/bad/info/mute + palette colours for roles and bands.                                                                                                                  |
+| **Button**       | primary, secondary, ghost, danger. Icon left. Busy keeps width, `aria-disabled`.                                                                                                                   |
+| **Toggle**       | switch + label + state text. Replaces Enable/Disable button pairs (F7).                                                                                                                            |
+| **Tabs**         | segmented, `--surface-3` track, active white; icon + label + optional count pill.                                                                                                                  |
+| **Chips**        | filter pills with counts; active dark.                                                                                                                                                             |
+| **DataTable**    | soft header, 14px rows, hover tint, first column icon/avatar + name + sub-line, row click opens, footer count + pager. Phone: stacked cards.                                                       |
+| **ListRow**      | coloured icon tile + title/sub + action(s). Needs you, Suggestions.                                                                                                                                |
+| **ActivityFeed** | coloured avatar or kind icon + sentence + relative time.                                                                                                                                           |
+| **Stepper**      | numbered circles with connecting line; done/current/next.                                                                                                                                          |
+| **Disclosure**   | inset box, icon + title + count, blue "Show ⌄ / Hide ⌃" (as #273 started).                                                                                                                         |
+| **Callout**      | warn/info soft bg, icon, bold first sentence.                                                                                                                                                      |
+| **EmptyState**   | coloured icon tile, one line, one button (F8).                                                                                                                                                     |
+| **DevicePicker** | card grid of devices (icon, name, status) for pages that need a device (F2).                                                                                                                       |
+| **Charts**       | hand-rolled SVG: area line with gradient, dashed grid, dark tooltip, legend pills; bar strip; split meter. Series colours from the palette.                                                        |
+| **Modal**        | white, radius 20, shadow-pop. Typed-name confirm unchanged.                                                                                                                                        |
 
 Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, list rows, empty states. 18px nav/tiles, 16px buttons/tabs.
 
@@ -239,43 +239,43 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 
 ### 7. Page plan
 
-| Page | v2 |
-|---|---|
-| **Home** | Greeting + "N things need you". Left: Needs you (one button each), Your devices list (art, model, clients, status pill), Network usage chart. Right: tiles Online x/y, Wi-Fi clients, Data today with sparkline (hidden until usage data), Updates N ready; Do something; Recent activity with kind icons. |
-| **Devices** | Tabs Devices · Checks · Addresses. Compact KPIs (Total, Online, Changed outside, Firmware update). Chips + search + role filter; row opens device (F4). |
-| **Checks** | KPI uptime %, history as bar strip per device, table with plain results. Interval moves to Settings. |
-| **Addresses** | KPIs per subnet (used/free bar), conflicts as Callouts with a button, plan and reservations as tables; empty states with actions. |
-| **Device** | Header card (icon, name, status + role pills, model · IP · release · uptime; Back up now, Run check, ⋯ with Remove). Tabs Overview · Settings · Backups · Firmware. Overview: CPU, Memory, Clients, Signal KPIs; Connected clients (wired rows name the port, signal uses kit bars); Details; Checks 24h strip; drift Review card when changed; the "No Wi-Fi on this device?" card appears only when the stored snapshot has no radios. |
-| **Firmware updates** | Tabs **Firmware updates · Rollouts · Software · Extra packages**. Firmware updates: stepper card, plan card with mini stats, Package details Disclosure, warn Callout, Back / Next, device list with Latest / In plan / Waiting pills. Rollouts: plans/dashboard. Software: installed software, desired package set and "Software you installed" with Remove (section 10A). Extra packages: third-party sources and installs. |
-| **Wi-Fi** | (planned, decision 7c: one "Let OpenManage manage steering" switch installs and sets up usteer on every Wi-Fi device, with a per-device status list and a fail/partial card; decision 7b: Suggestions card also offers usteer values with one-click apply; per-network "Auto-tune" switch, off, with a tuning history list and Undo per step) Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3; the snapshot banner is on Networks only and other tabs show one muted line with a link). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type); advisor with "Exact radio changes" (admin, advanced; section 10B). Channels: auto channel card with a per-radio table; a radio row shows one muted line per radar channel it saw ("Radar seen 3 times on channel 52, last 2 min ago", "at least" above 100), hidden when none. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
-| **Guest Wi-Fi** | Sidebar page at `/guest-wifi`: QR for an existing guest network, guest-pass preview, send to a chat; one-line link to Settings > Notifications for destinations. E4's create-guest-network card lands here. |
-| **Map** | Canvas stays; tools in card header (Edit map, legend pills); "Who is where" ListRow card. |
-| **Usage (B1c)** | Range tabs, area chart, per-device cards in one even grid (`repeat(auto-fill, minmax(340px, 1fr))`), each with its port strip and a one-line device meta that truncates with the full text on hover, top clients; names in the tables and port lists are kit link buttons that open the map. No data: one empty state, tracking off with one Turn-on action. |
-| **People** | Table with coloured avatars and role pills; Add user primary. |
-| **Activity** | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5). |
-| **Settings** (`/preferences`) | Tabs General · Schedules · Notifications · Integrations · People (F1). Simple/Expert depth is set from the top bar `ModeSwitch` — the one switch; General keeps the "Advanced pages" list with one plain sentence ("Pages shown in Expert mode."). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu. |
-| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): blue gradient card with greeting, two-line verdict, fact line, white primary button and glass tiles for internet, router and access points (name, connected count, status dot; offline dimmed with dashed link); Simple shows one needs-you item at a time with "See all"; no page header on Home; a small "Do something" card holds Add a device. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13). |
+| Page                               | v2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home**                           | Greeting + "N things need you". Left: Needs you (one button each), Your devices list (art, model, clients, status pill), Network usage chart. Right: tiles Online x/y, Wi-Fi clients, Data today with sparkline (hidden until usage data), Updates N ready; Do something; Recent activity with kind icons.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Devices**                        | Tabs Devices · Checks · Addresses. Compact KPIs (Total, Online, Changed outside, Firmware update). Chips + search + role filter; row opens device (F4).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Checks**                         | KPI uptime %, history as bar strip per device, table with plain results. Interval moves to Settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Addresses**                      | KPIs per subnet (used/free bar), conflicts as Callouts with a button, plan and reservations as tables; empty states with actions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Device**                         | Header card (icon, name, status + role pills, model · IP · release · uptime; Back up now, Run check, ⋯ with Remove). Tabs Overview · Settings · Backups · Firmware. Overview: CPU, Memory, Clients, Signal KPIs; Connected clients (wired rows name the port, signal uses kit bars); Details; Checks 24h strip; drift Review card when changed; the "No Wi-Fi on this device?" card appears only when the stored snapshot has no radios.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Firmware updates**               | Tabs **Firmware updates · Rollouts · Software · Extra packages**. Firmware updates: stepper card, plan card with mini stats, Package details Disclosure, warn Callout, Back / Next, device list with Latest / In plan / Waiting pills. Rollouts: plans/dashboard. Software: installed software, desired package set and "Software you installed" with Remove (section 10A). Extra packages: third-party sources and installs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Wi-Fi**                          | (planned, decision 7c: one "Let OpenManage manage steering" switch installs and sets up usteer on every Wi-Fi device, with a per-device status list and a fail/partial card; decision 7b: Suggestions card also offers usteer values with one-click apply; per-network "Auto-tune" switch, off, with a tuning history list and Undo per step) Tabs **Networks · Clients · Roaming · Channels** (Advanced dissolved, F1/F3; the snapshot banner is on Networks only and other tabs show one muted line with a link). Networks: KPIs (networks, APs, clients with band split, roaming state); one card per SSID (security, bands, roaming pills, per-AP table: channel, clients, fast roaming, signal); **one Suggestions card** merging roaming check, learned roaming, advisor and Wi-Fi best-practice items, each with Preview fix / Why? / Dismiss; clients per AP bars. Clients: table (name, AP, band, signal, room, today). Roaming: roaming profile + evidence (learned before/after, by device type); advisor with "Exact radio changes" (admin, advanced; section 10B). Channels: auto channel card with a per-radio table; a radio row shows one muted line per radar channel it saw ("Radar seen 3 times on channel 52, last 2 min ago", "at least" above 100), hidden when none. RADIUS sign-in: a card on Networks ("Wi-Fi sign-in: Off · Set up"), steps use Stepper; RADIUS users stay on People. |
+| **Guest Wi-Fi**                    | Sidebar page at `/guest-wifi`: QR for an existing guest network, guest-pass preview, send to a chat; one-line link to Settings > Notifications for destinations. E4's create-guest-network card lands here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| **Map**                            | Canvas stays; tools in card header (Edit map, legend pills); "Who is where" ListRow card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **Usage (B1c)**                    | Range tabs, area chart, per-device cards in one even grid (`repeat(auto-fill, minmax(340px, 1fr))`), each with its port strip and a one-line device meta that truncates with the full text on hover, top clients; names in the tables and port lists are kit link buttons that open the map. No data: one empty state, tracking off with one Turn-on action.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **People**                         | Table with coloured avatars and role pills; Add user primary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Activity**                       | Feed grouped by day, filter chips (Devices, Backups, Firmware, Wi-Fi, People), plain sentences (F5).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Settings** (`/preferences`)      | Tabs General · Schedules · Notifications · Integrations · People (F1). Simple/Expert depth is set from the top bar `ModeSwitch` — the one switch; General keeps the "Advanced pages" list with one plain sentence ("Pages shown in Expert mode."). Toggles, not Enable/Disable buttons. Planned (ui-redesign 1.4): General gets the OpenManage update line, its own backup and the emergency sheet; Notifications lists chat destinations as alert targets; Integrations gets API tokens. Two-step login and API tokens also sit in the account menu.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Login, modals, settings editor** | Tokens + Card/Modal only. Login: centred card, brand mark. First run (N1a): same card as `Setup`, two steps (setup code + administrator, then recovery key shown once). Home top card (UX4): blue gradient card with greeting, two-line verdict, fact line, white primary button and glass tiles for internet, router and access points (name, connected count, status dot; offline dimmed with dashed link); Simple shows one needs-you item at a time with "See all"; no page header on Home; a small "Do something" card holds Add a device. After the first device: Home shows a "Finish setting up" card (backups, alerts, map, guest Wi-Fi; ticks from stored data, can be hidden) until all four are done (UX13).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### 8. Room for future features
 
 The layout must take every planned feature without a new menu shape. Rule: a feature that acts on **one device** is a device-page tab or card; a feature that acts on **the whole network** is a sidebar section or a tab inside one; a **setting** goes to Settings. The sidebar grows to at most 12 items; past that, new things are tabs.
 
-| Planned feature (plan.md) | Where it goes |
-|---|---|
-| B1b per-client Wi-Fi bytes, B1c Usage, flows | **Usage** section (tabs Overview · Devices · Clients · Flows later); "Today" column in Wi-Fi > Clients and device Overview. |
-| Pillar 7 shared settings, S2 drift Adopt/Revert, fleet profiles | **Settings > General** grows into "Shared settings" with a fleet preview; drift Adopt/Revert stays in the Needs you → Review flow. |
-| Section 9 secret writes (SSID/passphrase change) | Wi-Fi > Networks SSID card **Settings** button → edit drawer with the encrypted change path. |
-| Per-device pages, raw UCI editor, Software page | Device page tabs: Settings (with "Raw" toggle for admins), **Software** tab next to Firmware. |
-| Guest Wi-Fi E4 (guest network) | **Guest Wi-Fi** page: "Create guest network" card (refused on APs until VLANs). |
-| Wi-Fi on-times, Pause now, smart-home network (wifi R10, R11) | Wi-Fi > Networks card line and drawer; "Pause guest Wi-Fi" on the Guest Wi-Fi page. Placement detail: [ui-redesign](ui-redesign.md) 1.4. |
-| Pillar 8 VLANs | New **Network** sidebar item (Manage group), tabs Topology · VLANs · Ports guide; device page gets a "Ports" card. |
-| Pillar 9 Mobile UI | Built on this system: bottom bar = Home, Devices, Wi-Fi, Firmware, More; tables already become cards. |
-| Pillar 10 RADIUS | Wi-Fi > Networks "Wi-Fi sign-in" card; users on People (tab Wi-Fi users). |
-| IPAM I5 role suggestions | Devices > Addresses, inline suggestion pills. |
-| Idea pool: port forwarding, VPN, dual WAN | **Network** section tabs (router-only). |
-| Idea pool: USB storage, extend Wi-Fi (mesh/repeater) | Device page cards ("Storage") / Wi-Fi > Networks per-AP "Add repeater". |
-| Idea pool: traffic monitor | Usage > Flows. |
-| Alerts, chat bots, integrations | Settings > Notifications / Integrations. |
+| Planned feature (plan.md)                                       | Where it goes                                                                                                                            |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| B1b per-client Wi-Fi bytes, B1c Usage, flows                    | **Usage** section (tabs Overview · Devices · Clients · Flows later); "Today" column in Wi-Fi > Clients and device Overview.              |
+| Pillar 7 shared settings, S2 drift Adopt/Revert, fleet profiles | **Settings > General** grows into "Shared settings" with a fleet preview; drift Adopt/Revert stays in the Needs you → Review flow.       |
+| Section 9 secret writes (SSID/passphrase change)                | Wi-Fi > Networks SSID card **Settings** button → edit drawer with the encrypted change path.                                             |
+| Per-device pages, raw UCI editor, Software page                 | Device page tabs: Settings (with "Raw" toggle for admins), **Software** tab next to Firmware.                                            |
+| Guest Wi-Fi E4 (guest network)                                  | **Guest Wi-Fi** page: "Create guest network" card (refused on APs until VLANs).                                                          |
+| Wi-Fi on-times, Pause now, smart-home network (wifi R10, R11)   | Wi-Fi > Networks card line and drawer; "Pause guest Wi-Fi" on the Guest Wi-Fi page. Placement detail: [ui-redesign](ui-redesign.md) 1.4. |
+| Pillar 8 VLANs                                                  | New **Network** sidebar item (Manage group), tabs Topology · VLANs · Ports guide; device page gets a "Ports" card.                       |
+| Pillar 9 Mobile UI                                              | Built on this system: bottom bar = Home, Devices, Wi-Fi, Firmware, More; tables already become cards.                                    |
+| Pillar 10 RADIUS                                                | Wi-Fi > Networks "Wi-Fi sign-in" card; users on People (tab Wi-Fi users).                                                                |
+| IPAM I5 role suggestions                                        | Devices > Addresses, inline suggestion pills.                                                                                            |
+| Idea pool: port forwarding, VPN, dual WAN                       | **Network** section tabs (router-only).                                                                                                  |
+| Idea pool: USB storage, extend Wi-Fi (mesh/repeater)            | Device page cards ("Storage") / Wi-Fi > Networks per-AP "Add repeater".                                                                  |
+| Idea pool: traffic monitor                                      | Usage > Flows.                                                                                                                           |
+| Alerts, chat bots, integrations                                 | Settings > Notifications / Integrations.                                                                                                 |
 
 ### 9. Rules for implementers
 
@@ -293,6 +293,7 @@ Design for review slice W10 ([code review](reviews/code-review-2026-11-15.md), d
 **Where:** Firmware updates > **Software** tab (`/firmware/software`, `DeviceFirmware view="advanced"`), for the device in the picker. New card directly under the facts grid, above the package lists. Not on the device page Firmware tab and not in simple mode: Software is already an advanced page (`advancedPages` in `nav.ts`), and removal is an expert, no-undo action. When the device page gets its own Software tab (section 8), the card moves there unchanged.
 
 **Card** (icon `PackageMinus`, orange, like the other firmware cards):
+
 - Title "Software you installed". Subtitle "Packages added after the firmware. You can remove them one at a time. Packages that came with the firmware are never offered."
 - One `ListRow` per name in `user_installed` from the inventory (not the stock diff, which may list dependencies): name, version in `code`, secondary small button **Remove** (admins only).
 - Empty: "Nothing to remove. Everything on this device came with the firmware."
@@ -301,12 +302,14 @@ Design for review slice W10 ([code review](reviews/code-review-2026-11-15.md), d
 - `Disclosure` "Recent removals" under the rows, only when `GET` returns any: `DataTable` Package · Result (`StatusPill`: Removed green, Failed red, Running blue) · When (relative time) · Detail.
 
 **Remove dialog** (`Modal`, one guided card, title "Remove {package} from {device}?"):
+
 1. Warning `Callout` (tone warn): "This removes **{package}** from **{device}** now. Its removal script runs as root on the device. There is no undo: to get it back, install it again from Extra packages. Settings it added may stay on the device."
 2. Info line (muted): "If another package still needs it, nothing is removed and we tell you which one."
 3. `Field` "Type the package name to confirm" + `TextInput` (exact, case-sensitive) -> `confirm_package_name`.
 4. `Field` "Type the device name to confirm" + `TextInput` -> `confirm_name`.
 5. `Checkbox` "I understand its removal script runs as root on {device}." -> `acknowledge_scripts`.
 6. Buttons: Cancel (ghost) · **Remove package** (danger primary), disabled until both names match exactly and the box is ticked.
+
 - On press: `askAdminPassword("Removing {package} runs its removal script as root on {device}.")`, then `POST` with `package_name` (the row), the typed names, `apply_now: true`, `acknowledge_scripts`, `admin_password`.
 - After start the same modal shows a `Stepper`: Checking the device -> Removing -> Checking the result (map `step`: empty/other = 1, `removing …` = 2, `verifying the result` = 3). Poll `GET` every 2 s while `status` is `running`. Closing the modal does not stop the job; the card keeps polling.
 - Done: success `Callout` "{package} is gone from {device}." Reload the inventory so the row disappears. Button **Close**.
@@ -318,6 +321,7 @@ Design for review slice W10 ([code review](reviews/code-review-2026-11-15.md), d
 **Where:** Wi-Fi > **Roaming** tab, inside the "Roaming advisor" section, below the suggestion list. Admins only (route is admin-only) and hidden in simple mode (D4: simple mode keeps "Make my Wi-Fi better" and Auto channel only). It is a **read-only preview**: no apply button of its own. Applying stays in "Make my Wi-Fi better", which already includes this plan with backup and undo, so there is still one way to change radios.
 
 **Layout:** `Disclosure` titled "Exact radio changes", summary "Which channels and power levels Make my Wi-Fi better would change. Nothing changes here."
+
 - Loads on first open, not with the page. `RefreshButton` in the header. Muted line "Built from the last saved settings, {relative generated_at}."
 - One block per batch: device name + role pill (Access point / Router), then `DataTable` Setting (`label`) · Now (`old_value`) · Suggested (`new_value`). Phone: rows become cards (kit default).
 - `skipped`: info `Callout` "Not changed" with one line each: "{device_name}: {item}. {reason}".
@@ -335,22 +339,22 @@ Both routes have a caller in `web/src` (route/caller test from A1 passes); demo 
 
 Slices U0-U13 are all built and merged (2026-11-09 to 2026-11-10); the later review slices are in [reviews.md](reviews.md). One slice was one PR with before/after screenshots at 1440 and 390 px in demo mode and no feature removed.
 
-| # | Slice |
-|---|---|
-| U0 | Demo data fix (F10): every page renders with `VITE_DEMO=1` |
-| U1 | Tokenize colours (hex only in token blocks) |
-| U2 | Light palette, font and theme toggle |
-| U3 | UI kit (components above) incl. Toggle, DevicePicker, relative-time helper |
-| U4 | Shell: coloured sidebar, groups, Usage and Settings entries, top bar, PageHeader |
-| U5 | Settings page at `/preferences` (F1) |
-| U6 | Home |
-| U7 | Devices section: list, Checks, Addresses; `/settings` and `/backups` use DevicePicker |
-| U8 | Device page |
-| U9 | Firmware updates restyle (flash confirm unchanged) |
-| U10 | Wi-Fi rework: Networks, Clients, merged Suggestions, Advanced dissolved |
-| U11 | Activity sentences and feed, People |
-| U12 | Map, settings editor, modals, login |
-| U13 | Cleanup, phone and dark pass |
+| #   | Slice                                                                                 |
+| --- | ------------------------------------------------------------------------------------- |
+| U0  | Demo data fix (F10): every page renders with `VITE_DEMO=1`                            |
+| U1  | Tokenize colours (hex only in token blocks)                                           |
+| U2  | Light palette, font and theme toggle                                                  |
+| U3  | UI kit (components above) incl. Toggle, DevicePicker, relative-time helper            |
+| U4  | Shell: coloured sidebar, groups, Usage and Settings entries, top bar, PageHeader      |
+| U5  | Settings page at `/preferences` (F1)                                                  |
+| U6  | Home                                                                                  |
+| U7  | Devices section: list, Checks, Addresses; `/settings` and `/backups` use DevicePicker |
+| U8  | Device page                                                                           |
+| U9  | Firmware updates restyle (flash confirm unchanged)                                    |
+| U10 | Wi-Fi rework: Networks, Clients, merged Suggestions, Advanced dissolved               |
+| U11 | Activity sentences and feed, People                                                   |
+| U12 | Map, settings editor, modals, login                                                   |
+| U13 | Cleanup, phone and dark pass                                                          |
 
 Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.md` for the sidebar link.
 
@@ -370,10 +374,11 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 2. **People** moves into Settings as a tab (with the phone UI work). Replaces the older People note.
 3. **Guest Wi-Fi QR sending** moves into the Guest Wi-Fi page, likely as a tab.
 4. **Map bug:** selecting a room draws a very thick black oval. Change to a subtle selection style.
-5. **Map: Wi-Fi coverage from wall types (planned, not built; slices UX10b + UX10c in [ui-redesign](ui-redesign.md)).** The range estimate uses the walls on the floor plan. The user marks each room side with a material (drywall, brick, concrete, glass, and so on). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map; they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (add a `floor_plan` wall material row there). Estimates are a guide, not a measurement; the page says so. The coverage estimate is computed server-side by a backend module that reads the wall data from the store (never in the UI). The UI only draws the result it receives.
-6. **Map: coverage drawn as radial arcs and heat (planned, not built; slice UX10d).** Nishant prefers coverage as fading arcs that move outward from each AP plus a background colour heat, with a strength indication (legend in words, dBm readout on hover), not the current fixed glow circle. Each arc shows one signal band (for example strong, usable, weak), so the reach reads at a glance. Design the arcs with the wall-type estimate (item 5) in mind, and check the look in both themes at 1440 and 390 px.
+5. **Map: Wi-Fi coverage from wall types (built 2026-11-19; slices UX10b + UX10c in [ui-redesign](ui-redesign.md)).** The range estimate uses the walls on the floor plan. The user marks each room side with a material (open, glass, drywall, wood, brick, concrete; drywall is the default, a shared edge keeps the stronger of the two rooms). Each material has a typical attenuation, and the estimate uses it. The user enters these wall types on the map (room panel, "Walls"); they are user-layer data, stored per [device-data section 8](device-data.md#8-user-entered-data-and-merge-rules) (the `floor_plan` wall material row). Estimates are a guide, not a measurement; the page says so. The coverage estimate is computed server-side by a backend module that reads the wall data from the store (never in the UI); the UI only draws the result it receives.
+6. **Map: coverage drawn as radial arcs and heat (built 2026-11-19; slice UX10d).** Nishant prefers coverage as fading arcs that move outward from each AP plus a background colour heat, with a strength indication (legend in words, dBm readout on hover), not the current fixed glow circle (gone). Each arc shows one signal band (strong, usable, weak), so the reach reads at a glance. The arcs use the wall-type estimate (item 5); both themes were checked at 1440 and 390 px, and the pulse stops with reduced motion or more than eight access points.
 7. **Map backend items (planned, not built; ask before building).** Floors (Ground, First): a `floor` field on rooms and placements plus a migration, shown as tabs ([ui-redesign](ui-redesign.md) mentions floors as tabs). L-shaped rooms: polygon rooms in the API and the overlap check. Per-room colour saved on the server (today colour comes from the room order).
 8. **UX6/UX7 mockup follow-ups (built 2026-11-19 without these; each needs backend data or new routes, ask before building).** Device page: Status, Tools and Software tabs; firmware-ready banner with Review update; Wi-Fi radios card (channel, width, clients); Health numbers (processor, memory, storage). Wi-Fi page: Show QR on main networks (the passphrase is never stored); Air around you channel-crowding bar chart; connected count per network (clients carry no SSID); saturated page-header icon tile (shared header).
+9. **Map reach mockup follow-ups (UX10d, deferred 2026-11-20; legend is a floating pill over the canvas, built).** Floor tabs in the page header (needs the floors backend in item 7). Heat drawn per access point as soft round gradients instead of nested band polygons (today the polygons follow the wall ray model and look blocky where several overlap). Band names "Strong, Good, Weak" (the build says Usable; the handoff fixed that word). A Walls tab with a room picker in the side panel (today wall types are set in the room editor). The mockup's icon tool rail and "Weak Wi-Fi in the corner" suggestion card need new backend data.
 
 ### 12. One-button setup screens (planned, not built)
 
@@ -408,36 +413,41 @@ Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, *
 The process for any future UI slice. Do not start a slice without Nishant assigning it.
 
 ### Live data rule
+
 Pages reload when `state_version` moves (`ReloadOnStateChange`), not on their own 30 s timers. Only a running job polls (2-4 s). Dashboard and Software sources follow this since store review R30; Map, access-point poll status and ports keep a timer for values the version does not carry.
 
 ### Read first
+
 1. The Design system above: decisions, flow audit (F1-F11), tokens, components, page plan, future-feature homes.
 2. The running demo (`VITE_DEMO=1 npm run dev`) and the screenshots in project files `designs/ui-v2/*.png` (2x).
 3. Repo rules: AGENTS.md and plan.md.
-
 
 ### UI build standard (was S0)
 
 Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-11-13). Every UI change must meet these in the files it touches. Slice ids (S1, S5.4 and so on) name items in the [UI review](reviews.md#ui-review-against-docsuimd-2026-11-13) (bodies in git, see its Status line). Do not add new third-party UI or icon packages without his approval.
 
 **Design system (rule 1)**
+
 - No new hex colours, px font sizes or z-index numbers in touched code. Use tokens from `theme.css` (for example `styles.css` has literals today: `grep -nE "#[0-9a-f]{6}" web/src/styles.css` lists them for a later token slice, S12.4).
 - Reuse `components/ui` (kit `Button`, `Callout`, `DataTable`, `Field`, `ConfirmDialog`) before writing new markup.
 - Use the 8 pt spacing scale. No negative margins, no fixed heights on text, no `position:absolute` outside overlays, badges and tooltips.
 - Mobile first with `rem`, `%`, `dvh`. Reusable widgets (KPI tiles, cards, tables) use container queries, not only the viewport (feeds S1).
 
 **Component size and structure (rule 2)**
+
 - Keep each component under 150-200 lines. Many files here pack several statements per line, so also treat a file over ~12 KB as over the limit (`wc -c`). Files over that today and to split when touched: `NetworkPlan.tsx` 526, `FloorPlan.tsx` 374, `Usage.tsx` 266, `DeviceSettings.tsx` 244, `FirmwareRollouts.tsx` 246, `NetworkTopologyGraph.tsx` 254, `NetworkTopology.tsx` 274, `Ipam.tsx` 181 (near limit), `DevicePage.tsx` 150 (ok).
 - Split presentational views from containers and hooks (API calls live in hooks such as `useDeviceRoute` pattern).
 - Co-locate by feature only for new code. Do not move existing files in a UI slice.
 - Props typed explicitly. No `any`. No spreading unvalidated `...rest` onto DOM nodes (check `kit.tsx` `Button` and `Field`).
 
 **State (rule 3)**
+
 - Replace overlapping booleans with a discriminated union in touched flows. Examples: `ActivityWindow` (`open`, `failed`, `running`), `DeviceSettings` apply/confirm flow, `WifiPassphraseCard`, `IpamPoolSuggest` (`busy`, `needsAck`, `record`). Use `IDLE | LOADING | SUCCESS | ERROR`.
 - Server data stays in components or hooks, not a global store. (The app has no global store today; keep it that way.)
 - Shareable UI state goes in the URL. Already done for Addresses (`?tab=`), Settings (`?tab=`) and Wi-Fi (`/wifi?tab=`). Add to device tabs (already in path), Usage range (`?range=24h`), Activity filter (`?kind=`), Checks range, Map room focus.
 
 **Four UI states on every data view (rule 4)**
+
 - Loading: layout-matched skeleton, not a spinner. Add `Skeleton` to `ui/kit.tsx` (new file-level primitive, no dependency) and use it on Home KPIs, device table, Wi-Fi roaming check, Usage chart.
 - Empty: message plus one primary CTA. Covered by S8.3, S11.2, S7.4; check every `DataTable` `empty` prop.
 - Error: human message plus a Retry button, inside an error boundary per widget. New `WidgetBoundary` (class component with `componentDidCatch`) in `components/ui/`; wrap each card in `Home`, `DevicePage` sections, `WifiPage` sections, `Usage`, `FloorPlan`. Today one thrown error blanks the whole page. Check: `grep -rn ErrorBoundary web/src` returns nothing.
@@ -446,6 +456,7 @@ Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-1
 - Destructive actions: in-app confirm only (S3).
 
 **Accessibility (rule 5)**
+
 - No `onClick` on `div`/`span`. Known: `kit.tsx:144` (`tr` with `role="link"`, keyboard handled, acceptable for now; prefer a real link in the first cell), `Ipam.tsx:128` and `:133` (fix in S2.4). Run `grep -rn "<div[^>]*onClick\|<span[^>]*onClick" web/src` before each PR.
 - Contrast: 4.5:1 text, 3:1 large text and interactive borders. Borders on inputs and chips must pass 3:1 (check `--line` against `--surface` in `theme.css`; add to S2).
 - `:focus-visible` on every interactive element. Check `theme.css` for `:focus-visible` coverage on `.ui-chip`, `.ui-tabs button`, `.ui-table-wrap tr`.
@@ -453,12 +464,14 @@ Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-1
 - `aria-label` on every icon-only button. Check `grep -rn "<button[^>]*>\s*<[A-Z][a-zA-Z]* size" web/src` for icon-only buttons without `aria-label`; fix in the slice that touches the file.
 
 **Workflow (rule 6)**
+
 - Spec before code for any new view or multi-component feature: write a short component tree, state union and edge-case list in the PR body. S5.1 (Networks tab), S6.2 (header), S11.5 (Activity) need this.
 - No new dependencies. Use lucide-react and existing utilities only.
 - Before each PR: `cd web && npx tsc -b` (type check), `npm run build`, lint if configured (none today: say so in the PR), no unused imports, no `console.log`, no `TODO` left in touched lines. Use `grep -rn "console.log\|TODO" web/src` to confirm.
 - Component tests: the web app has no test runner today. Add one only with Nishant's approval (it is a new dependency). Until then the PR states that the check is manual, with before/after screenshots.
 
 **Done when (whole standard)**
+
 - Each touched file meets rules 1-6 above, or the PR lists the exception with a reason.
 - The grep checks in this section return nothing new.
 
@@ -467,6 +480,7 @@ Source: Nishant's "UI Development Rules for Large, Complex Applications" (2026-1
 Use this for every UI change. Do the steps in order. If a step says STOP, stop and report.
 
 #### Per-PR checklist (copy into the PR body)
+
 1. `git fetch origin && git checkout -b <branch> origin/main`. Branch name is the function, no "claude" (for example `fix/ui-contrast-keyboard`).
 2. Open only the files named in the slice. Do not refactor other files.
 3. Make the change in the smallest form that meets done-when.
@@ -480,50 +494,92 @@ Use this for every UI change. Do the steps in order. If a step says STOP, stop a
 #### Primitive signatures (add these to `web/src/components/ui/` only if a slice needs them)
 
 `Skeleton` (file `ui/kit.tsx`, export):
+
 ```tsx
-export function Skeleton({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
-  return <div className="ui-skeleton" role="status" aria-label={label}>
-    {Array.from({ length: rows }, (_, i) => <span key={i} className="ui-skeleton-bar" />)}
-  </div>;
+export function Skeleton({
+  rows = 3,
+  label = "Loading",
+}: {
+  rows?: number;
+  label?: string;
+}) {
+  return (
+    <div className="ui-skeleton" role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="ui-skeleton-bar" />
+      ))}
+    </div>
+  );
 }
 ```
+
 CSS (add to `ui/ui.css`): `.ui-skeleton{display:grid;gap:8px}` and `.ui-skeleton-bar{display:block;height:1rem;border-radius:8px;background:var(--surface-2);animation:ui-pulse 1.2s ease-in-out infinite}`; `@keyframes ui-pulse{50%{opacity:.5}}`; wrap in `@media (prefers-reduced-motion: reduce){.ui-skeleton-bar{animation:none}}`. No new tokens; `--surface-2` already exists.
 
 `Field` (file `ui/kit.tsx`, export):
+
 ```tsx
-export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: ReactNode }) {
-  return <label className="ui-field">
-    <span className="ui-field-label">{label}</span>
-    {children}
-    {help && <span className="ui-field-help">{help}</span>}
-  </label>;
+export function Field({
+  label,
+  help,
+  children,
+}: {
+  label: ReactNode;
+  help?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <label className="ui-field">
+      <span className="ui-field-label">{label}</span>
+      {children}
+      {help && <span className="ui-field-help">{help}</span>}
+    </label>
+  );
 }
 ```
+
 Use it in S10.1. Placeholders become examples only. Do not put `aria-label` on a control that already has a visible `Field` label.
 
 `WidgetBoundary` (new file `ui/WidgetBoundary.tsx`):
+
 ```tsx
 import { Component } from "react";
 import type { ReactNode } from "react";
 
-export class WidgetBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+export class WidgetBoundary extends Component<
+  { name: string; children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: unknown) { console.error(this.props.name, error); }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error(this.props.name, error);
+  }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <div className="ui-card-body" role="alert">
-      <p>{this.props.name} could not load.</p>
-      <button type="button" className="ui-btn ui-btn-secondary" onClick={() => this.setState({ failed: false })}>Retry</button>
-    </div>;
+    return (
+      <div className="ui-card-body" role="alert">
+        <p>{this.props.name} could not load.</p>
+        <button
+          type="button"
+          className="ui-btn ui-btn-secondary"
+          onClick={() => this.setState({ failed: false })}
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 }
 ```
+
 `console.error` in `componentDidCatch` is the one allowed console call (rule 6 bans `console.log`, not error reporting from a boundary). Each boundary resets on Retry; if the child throws again it shows the error again. Wrap each card body in S0 rule 4 (Home, WifiPage sections, Usage, FloorPlan, DevicePage sections).
 
 `ConfirmDialog` (S3.1): use `Modal` and `useDialog` from `ui/kit.tsx` and `ui/dialog.ts`. Props: `{ title: string; body: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }`. Cancel button is the first focusable element. Confirm button text is the action name.
 
 #### Worked example: S2.1 (avatar contrast)
+
 Problem: `.ui-avatar` text `--pink` (#ee46bc) on `--pink-soft` (#fdeaf7) = 2.93:1.
 
 1. Open `web/src/theme.css`. In the light block (`:root`, near line 83) add `--pink-ink: #a3157a;` on the line after `--pink:`. In the dark block (`[data-theme="dark"]`, near line 472) add `--pink-ink: #f9a8d4;`.
@@ -537,12 +593,14 @@ Problem: `.ui-avatar` text `--pink` (#ee46bc) on `--pink-soft` (#fdeaf7) = 2.93:
 If a value above fails the 4.5:1 check on its soft background, use a darker value and re-run axe. Do not change backgrounds to pass.
 
 #### Rules for weaker models
+
 - Do not invent tokens. Only add a token when a slice names it, and add it to both light and dark blocks.
 - Do not change behaviour in a styling slice. If a slice needs a behaviour change, STOP and report.
 - Do not add a dependency. If one seems needed, STOP and report.
 - One slice per PR. Do not fix other things you notice; list them in the PR body under "Noticed, not changed".
 
 ### One slice = one thread = one PR
+
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
 - Each slice assumes earlier ones are merged.
 - Branch from latest main. Run `cd web && npm ci && npm run build`.
@@ -552,9 +610,11 @@ If a value above fails the 4.5:1 check on its soft background, use a darker valu
 - Ask Nishant before merging (not docs-only).
 
 ### Prompt template for a slice thread
+
 > Build UI slice <name> for OpenManage. Read docs/ui.md (Design system and Build history). Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
 
 ### Known facts
+
 - App Settings route is `/preferences` (D9). `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups. Use the `settings` nav key for `/preferences` and rename the existing `/settings` page key (for example `deviceSettings`) in `nav.ts`; `useDeviceRoute` keeps `/settings/<id>`.
 - Themes: light is the default; dark is `[data-theme="dark"]`, set by the top-bar toggle and saved as `om_theme` in localStorage. Everyone uses Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Colours come from the token blocks in `theme.css`; `styles.css` has no literals.
 - Demo mode renders every page and tab (U0 merged 2026-11-09). The crash came from the desired package set (`/api/devices/{id}/package-set`), not package sources.
