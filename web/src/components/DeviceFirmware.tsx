@@ -19,7 +19,9 @@ import {
   Button,
   Callout,
   DataTable,
+  EmptyState,
   Select,
+  StatusPill,
   FlowShell,
   shortTime,
 } from "./ui";
@@ -69,14 +71,18 @@ export default function DeviceFirmware({
   view,
   devices,
   role,
+  ready = new Set<string>(),
   onChanged,
 }: {
   view: "update" | "advanced";
   devices: Device[];
   role: Role;
+  // Devices with a newer release the store already knows about (from the attention items).
+  ready?: Set<string>;
   onChanged: () => void;
 }) {
   const enrolled = devices.filter((d) => d.status !== "unknown");
+  const [picked, setPicked] = useState(view !== "update");
   const [deviceId, setDeviceId] = useState(""),
     [inventory, setInventory] = useState<FirmwareInventory | null>(null),
     [loading, setLoading] = useState(false),
@@ -99,8 +105,8 @@ export default function DeviceFirmware({
     device = enrolled.find((d) => d.id === deviceId) ?? null,
     canRead = role === "admin" || role === "operator";
   useEffect(() => {
-    if (!device && enrolled.length) setDeviceId(rememberedDevice(enrolled));
-  }, [enrolled.map((d) => d.id).join()]);
+    if (picked && !device && enrolled.length) setDeviceId(rememberedDevice(enrolled));
+  }, [picked, enrolled.map((d) => d.id).join()]);
   async function load() {
     if (!deviceId) return;
     const id = deviceId;
@@ -197,6 +203,11 @@ export default function DeviceFirmware({
   const added = new Set(stock?.added ?? []);
   const controls = (
     <div className="ui-controls-row">
+      {view === "update" && (
+        <Button variant="ghost" onClick={() => setPicked(false)}>
+          All devices
+        </Button>
+      )}
       {devices.length > 1 && (
         <Select
           label="Device"
@@ -468,6 +479,48 @@ export default function DeviceFirmware({
     </>
   );
   if (view !== "update") return <div className="device-firmware">{content}</div>;
+  if (!picked) {
+    return (
+      <div className="device-firmware">
+        <div className="section-head">
+          <div>
+            <h2>Update one device</h2>
+            <p>Pick a device. Nothing installs until you review its plan and type the name.</p>
+          </div>
+        </div>
+        {enrolled.length === 0 ? (
+          <EmptyState picture="devices" title="Enroll a device to update its firmware." />
+        ) : (
+          <div className="firmware-device-cards">
+            {enrolled.map((d) => {
+              const hasUpdate = ready.has(d.id),
+                label = hasUpdate ? "Update ready" : d.firmware ? "Latest" : "Old";
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  className="firmware-device-card"
+                  onClick={() => {
+                    rememberDevice(d.id);
+                    setDeviceId(d.id);
+                    setFlowStep(1);
+                    setPicked(true);
+                  }}
+                >
+                  <DeviceArt kind={artKind(d.role, d.model)} size={56} />
+                  <span className="firmware-device-name">{d.name}</span>
+                  <span className="firmware-device-model">{d.model || d.address}</span>
+                  <StatusPill tone={hasUpdate ? "warn" : d.firmware ? "ok" : "mute"}>
+                    {label}
+                  </StatusPill>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="device-firmware">
       <FlowShell

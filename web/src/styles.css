@@ -1992,6 +1992,44 @@ tr.selected td {
 .device-firmware .section-head select {
   max-width: 220px;
 }
+.firmware-device-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.firmware-device-card {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.firmware-device-card:hover,
+.firmware-device-card:focus-visible {
+  border-color: var(--primary);
+}
+.firmware-device-name {
+  font-weight: 600;
+}
+.firmware-device-model {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  .firmware-device-cards {
+    grid-template-columns: 1fr;
+  }
+}
 .empty-line {
   display: flex;
   align-items: center;

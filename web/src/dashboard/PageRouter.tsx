@@ -161,6 +161,15 @@ export default function PageRouter({
   const page = usePage();
   const deviceRoute = useDeviceRoute();
   useFocusTarget();
+  const firmwareReady = new Set(
+    attention.state.phase === "ready"
+      ? attention.state.data.items
+          .filter((i) => i.source === "firmware")
+          .flatMap((i) => i.devices ?? [])
+          .map((d) => d.id)
+          .filter((id): id is string => Boolean(id))
+      : [],
+  );
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (
@@ -337,7 +346,13 @@ export default function PageRouter({
         />
       )}
       {page === "firmware" && (
-        <DeviceFirmware view="update" devices={devices} role={role} onChanged={onChanged} />
+        <DeviceFirmware
+          view="update"
+          devices={devices}
+          role={role}
+          ready={firmwareReady}
+          onChanged={onChanged}
+        />
       )}
       {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
       {page === "firmwareRollouts" && (
