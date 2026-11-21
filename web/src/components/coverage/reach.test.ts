@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReachView } from "../../types";
-import { pointDBM, reachAt, reachPolygon, reachRadius, rayAt } from "./reach";
+import { heatID, heatStops, pointDBM, reachAt, reachPolygon, reachRadius, rayAt } from "./reach";
 
 const floorRays = (d: number) => Array.from({ length: 72 }, () => d);
 
@@ -63,7 +63,7 @@ describe("reachAt", () => {
     ];
     expect(reachAt(view(), placements, 1, 0)).toMatchObject({ label: "Strong", device_id: "ap1" });
     expect(reachAt(view(), placements, 19, 0)).toMatchObject({ device_id: "ap2" });
-    expect(reachAt(view(), placements, 6, 0)?.label).toBe("Usable");
+    expect(reachAt(view(), placements, 6, 0)?.label).toBe("Good");
     expect(reachAt(view(), placements, 60, 0)?.label).toBe("Weak");
     expect(reachAt(view(), [], 6, 0)).toBeNull();
     // An access point with no placement is ignored.
@@ -75,5 +75,25 @@ describe("reachRadius", () => {
   it("averages the rays of one band", () => {
     expect(reachRadius([2, 4, 6])).toBe(4);
     expect(reachRadius([])).toBe(0);
+  });
+});
+
+describe("heat gradient", () => {
+  it("fades from the access point outward and keeps the bands ordered", () => {
+    for (const band of ["strong", "usable", "weak"] as const) {
+      const stops = heatStops(band);
+      expect(stops[0].offset).toBe(0);
+      expect(stops.at(-1)?.offset).toBe(1);
+      expect(stops[0].opacity).toBe(1);
+      expect(stops.at(-1)!.opacity).toBeLessThan(1);
+      for (let i = 1; i < stops.length; i++) {
+        expect(stops[i].opacity).toBeLessThan(stops[i - 1].opacity);
+      }
+    }
+    expect(heatStops("strong")[1].opacity).toBeGreaterThan(heatStops("weak")[1].opacity);
+  });
+  it("names one gradient per access point and band", () => {
+    expect(heatID("ap-1", "strong")).toBe("fp-reach-heat-ap-1-strong");
+    expect(heatID("ap-1", "strong")).not.toBe(heatID("ap-1", "weak"));
   });
 });

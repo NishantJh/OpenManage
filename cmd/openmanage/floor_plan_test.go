@@ -103,6 +103,109 @@ func TestFloorLayoutOldJSONKeepsWallsAbsent(t *testing.T) {
 	}
 }
 
+func TestFloorLayoutFloors(t *testing.T) {
+	good := floorLayout{
+		Floors: []floor{{ID: "ground", Name: " Ground "}, {ID: "first", Name: "First"}},
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", W: 4, H: 4, Floor: "ground"},
+			{ID: "b", Name: "B", W: 4, H: 4, Floor: "first"},
+			// The same rectangle on another floor is allowed.
+			{ID: "c", Name: "C", W: 4, H: 4, Floor: "first"},
+		},
+	}
+	good.Rooms[2].X = 4
+	if err := good.validate(); err != nil {
+		t.Fatalf("valid floors rejected: %v", err)
+	}
+	if good.Floors[0].Name != "Ground" {
+		t.Fatalf("floor name not trimmed: %q", good.Floors[0].Name)
+	}
+	// Rooms without a floor belong to the first one, so this overlaps room a.
+	missing := floorLayout{
+		Floors: []floor{{ID: "ground", Name: "Ground"}},
+		Rooms:  []floorRoom{{ID: "a", Name: "A", W: 4, H: 4}, {ID: "b", Name: "B", X: 2, W: 4, H: 4}},
+	}
+	if err := missing.validate(); err == nil {
+		t.Fatal("overlap on the first floor with a missing floor field was accepted")
+	}
+	bad := map[string]floorLayout{
+		"duplicate floor": {Floors: []floor{{ID: "a", Name: "A"}, {ID: "a", Name: "B"}}},
+		"blank floor":     {Floors: []floor{{ID: "a", Name: " "}}},
+		"bad floor id":    {Floors: []floor{{ID: "a b", Name: "A"}}},
+		"seven floors": {Floors: []floor{
+			{ID: "1", Name: "1"}, {ID: "2", Name: "2"}, {ID: "3", Name: "3"}, {ID: "4", Name: "4"},
+			{ID: "5", Name: "5"}, {ID: "6", Name: "6"}, {ID: "7", Name: "7"},
+		}},
+		"unknown room floor": {Floors: []floor{{ID: "a", Name: "A"}},
+			Rooms: []floorRoom{{ID: "r", Name: "R", W: 1, H: 1, Floor: "nope"}}},
+		"unknown placement floor": {Floors: []floor{{ID: "a", Name: "A"}},
+			Placements: []floorPlacement{{DeviceID: "11111111-1111-4111-8111-111111111111", Floor: "nope"}}},
+		"floor without floors": {Rooms: []floorRoom{{ID: "r", Name: "R", W: 1, H: 1, Floor: "ground"}}},
+	}
+	for name, l := range bad {
+		if err := l.validate(); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+}
+
+func TestFloorLayoutOnFloor(t *testing.T) {
+	l := floorLayout{
+		Floors: []floor{{ID: "ground", Name: "Ground"}, {ID: "first", Name: "First"}},
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", W: 4, H: 4},
+			{ID: "b", Name: "B", W: 4, H: 4, Floor: "first"},
+		},
+		Placements: []floorPlacement{
+			{DeviceID: "11111111-1111-4111-8111-111111111111", X: 1, Y: 1},
+			{DeviceID: "22222222-2222-4222-8222-222222222222", X: 2, Y: 2, Floor: "first"},
+		},
+	}
+	first, err := l.onFloor("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Rooms) != 1 || first.Rooms[0].ID != "b" || len(first.Placements) != 1 {
+		t.Fatalf("first floor = %+v", first)
+	}
+	ground, err := l.onFloor("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ground.Rooms) != 1 || ground.Rooms[0].ID != "a" || len(ground.Placements) != 1 {
+		t.Fatalf("default floor = %+v", ground)
+	}
+	if _, err := l.onFloor("attic"); err == nil {
+		t.Fatal("unknown floor accepted")
+	}
+	// A plan with no floors list has one unnamed Ground floor.
+	plain := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 4}}}
+	if out, err := plain.onFloor(""); err != nil || len(out.Rooms) != 1 {
+		t.Fatalf("plain plan default floor = %+v, %v", out, err)
+	}
+	if _, err := plain.onFloor("first"); err == nil {
+		t.Fatal("floor on a plan without floors accepted")
+	}
+}
+
+func TestFloorLayoutOldJSONKeepsFloorsAbsent(t *testing.T) {
+	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
+	var l floorLayout
+	if err := json.Unmarshal([]byte(old), &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.validate(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "floors") || strings.Contains(string(out), `"floor"`) {
+		t.Fatalf("old plan gained a floor field: %s", out)
+	}
+}
+
 func TestFloorLayoutImageValidate(t *testing.T) {
 	ok := floorLayout{Image: &floorImage{X: 1, Y: 2, WidthM: 20}}
 	if err := ok.validate(); err != nil {

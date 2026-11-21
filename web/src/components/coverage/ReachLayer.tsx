@@ -1,6 +1,6 @@
 import { Button } from "../ui";
 import type { FloorPlacement, ReachView } from "../../types";
-import { reachPolygon } from "./reach";
+import { heatID, heatStops, reachPolygon } from "./reach";
 
 const FADE_COPIES = 3;
 
@@ -20,12 +20,34 @@ export default function ReachLayer({
   animate: boolean;
   clip: { w: number; h: number };
 }) {
+  const bands = ["weak", "usable", "strong"] as const;
   return (
     <g className="fp-reach-layer" pointerEvents="none">
       <defs>
         <clipPath id="fp-reach-clip">
           <rect x={-1} y={-1} width={clip.w + 2} height={clip.h + 2} />
         </clipPath>
+        {view.aps.map((ap) =>
+          bands.map((band) => (
+            <radialGradient
+              key={heatID(ap.device_id, band)}
+              id={heatID(ap.device_id, band)}
+              gradientUnits="userSpaceOnUse"
+              cx={0}
+              cy={0}
+              r={Math.max(1, ...ap.rays[band])}
+            >
+              {heatStops(band).map((s) => (
+                <stop
+                  key={s.offset}
+                  offset={s.offset}
+                  stopColor={`var(--reach-${band})`}
+                  stopOpacity={s.opacity}
+                />
+              ))}
+            </radialGradient>
+          )),
+        )}
       </defs>
       {view.aps.map((ap) => {
         const at = placements.find((p) => p.device_id === ap.device_id);
@@ -39,9 +61,21 @@ export default function ReachLayer({
             transform={`translate(${at.x} ${at.y})`}
             clipPath="url(#fp-reach-clip)"
           >
-            <polygon points={weak} className="fp-reach-heat fp-reach-heat-weak" />
-            <polygon points={usable} className="fp-reach-heat fp-reach-heat-usable" />
-            <polygon points={strong} className="fp-reach-heat fp-reach-heat-strong" />
+            <polygon
+              points={weak}
+              className="fp-reach-heat fp-reach-heat-weak"
+              fill={`url(#${heatID(ap.device_id, "weak")})`}
+            />
+            <polygon
+              points={usable}
+              className="fp-reach-heat fp-reach-heat-usable"
+              fill={`url(#${heatID(ap.device_id, "usable")})`}
+            />
+            <polygon
+              points={strong}
+              className="fp-reach-heat fp-reach-heat-strong"
+              fill={`url(#${heatID(ap.device_id, "strong")})`}
+            />
             <polygon points={usable} className="fp-reach-arc fp-reach-arc-usable" />
             <polygon points={weak} className="fp-reach-arc fp-reach-arc-weak" />
             {animate &&
@@ -71,8 +105,8 @@ export function ReachLegend({
 }) {
   const bands = [
     { key: "strong", label: "Strong", detail: "about -60 dBm or better" },
-    { key: "usable", label: "Usable", detail: "-60 to -67 dBm" },
-    { key: "weak", label: "Weak", detail: "-67 to -75 dBm" },
+    { key: "usable", label: "Good", detail: "about -67 dBm or better" },
+    { key: "weak", label: "Weak", detail: "about -75 dBm or worse" },
   ] as const;
   return (
     <div className="fp-reach-legend" aria-label="Wi-Fi reach legend">
