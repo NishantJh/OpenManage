@@ -91,6 +91,37 @@ func TestEstimateReachNudgeClamps(t *testing.T) {
 	}
 }
 
+func TestEstimateReachStaysOnItsFloor(t *testing.T) {
+	layout := floorLayout{
+		Floors: []floor{{ID: "ground", Name: "Ground"}, {ID: "first", Name: "First"}},
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", W: 10, H: 10},
+			{ID: "b", Name: "B", W: 10, H: 10, Floor: "first"},
+		},
+		Placements: []floorPlacement{
+			{DeviceID: "ap1", X: 5, Y: 5},
+			{DeviceID: "ap2", X: 5, Y: 5, Floor: "first"},
+		},
+	}
+	ground, err := layout.onFloor("ground")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := estimateReach(ground, []reachAPInput{{ID: "ap1", X: 5, Y: 5}}, 5, nil)
+	if len(res.APs) != 1 || res.APs[0].DeviceID != "ap1" {
+		t.Fatalf("ground reach = %+v", res)
+	}
+	// Nothing from the first floor appears on the ground floor, even when the share same rectangle.
+	if _, err := layout.onFloor("first"); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range ground.Rooms {
+		if r.ID == "b" {
+			t.Fatal("a first-floor room leaked into the ground floor")
+		}
+	}
+}
+
 func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 200, H: 200}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 24, nil)

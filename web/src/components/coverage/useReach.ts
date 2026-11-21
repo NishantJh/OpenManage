@@ -12,7 +12,7 @@ export type ReachBand = "5" | "2.4";
 
 // The reach estimate is read once per band when the layer is on, and again after the map is
 // saved. It never polls: walls and placements change only when the user saves them.
-export function useReach(enabled: boolean, band: ReachBand) {
+export function useReach(enabled: boolean, band: ReachBand, floor = "") {
   const [state, setState] = useState<ReachLoad>({ phase: "idle" });
   const seq = useRef(0);
   const mounted = useRef(true);
@@ -29,7 +29,7 @@ export function useReach(enabled: boolean, band: ReachBand) {
     setState((prev) => (prev.phase === "ready" ? prev : { phase: "loading" }));
     try {
       const data = await apiJSON<ReachView>(
-        "/api/floor-plan/reach?band=" + band,
+        "/api/floor-plan/reach?band=" + band + (floor ? "&floor=" + encodeURIComponent(floor) : ""),
         "GET",
         undefined,
         "Could not estimate Wi-Fi reach",
@@ -43,7 +43,7 @@ export function useReach(enabled: boolean, band: ReachBand) {
         });
       }
     }
-  }, [band]);
+  }, [band, floor]);
 
   useEffect(() => {
     if (enabled) void reload();

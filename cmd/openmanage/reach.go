@@ -301,6 +301,11 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the floor plan")
 		return
 	}
+	// An access point only reaches its own floor in this round; there is no cross-floor loss.
+	if layout, err = layout.onFloor(r.URL.Query().Get("floor")); err != nil {
+		writeError(w, http.StatusBadRequest, "unknown floor")
+		return
+	}
 	samples, err := a.loadRoomSamples(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load calibration samples")

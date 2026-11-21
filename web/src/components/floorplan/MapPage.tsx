@@ -20,6 +20,7 @@ import type {
   FloorPlan as Plan,
   FloorRoom,
   ImageCrop,
+  MapFloor,
   MonitoringSettings,
   Role,
   UsageView,
@@ -28,7 +29,9 @@ import type {
 } from "../../types";
 import DevicesPanel from "./DevicesPanel";
 import EditorToolbar from "./EditorToolbar";
+import FloorBar from "./FloorBar";
 import Inspector from "./Inspector";
+import WallsTab from "./WallsTab";
 import SetupWizard from "./SetupWizard";
 import CalibrateDialog from "./CalibrateDialog";
 import RoomDetail from "./RoomDetail";
@@ -126,9 +129,15 @@ export default function MapPage({
   const [wallsOn, setWallsOn] = useState(false);
   const [reachOn, setReachOn] = useState(true);
   const [band, setBand] = useState<ReachBand>("5");
+  const [floorId, setFloorId] = useState(
+    () => new URLSearchParams(window.location.search).get("floor") ?? "",
+  );
+  const [sideTab, setSideTabState] = useState<"room" | "walls">(() =>
+    new URLSearchParams(window.location.search).get("side") === "walls" ? "walls" : "room",
+  );
+  const [wallRoom, setWallRoom] = useState("");
   const [visible, setVisible] = useState(() => !document.hidden);
   const coverage = useCoverage(coverageOn);
-  const reach = useReach(reachOn && !editing, band);
   // Coverage is a view of the map only; the editor has its own handles.
   const coverageShown = coverageOn && !editing;
   const svg = useRef<SVGSVGElement>(null),
@@ -155,31 +164,41 @@ export default function MapPage({
     retry,
     flush,
   } = usePlan(canEdit, onChanged);
-  const zoomedRoom = plan.rooms.find((r) => r.id === zoomRoom),
+  // One floor at a time. A plan with no floors list is one Ground floor whose id is empty, so the
+  // old document and its saved JSON stay as they were until the user adds a floor.
+  const firstFloor = plan.floors?.[0]?.id ?? "";
+  const floors: MapFloor[] = plan.floors?.length ? plan.floors : [{ id: "", name: "Ground" }];
+  const activeFloor = floors.some((f) => f.id === floorId) ? floorId : floors[0].id;
+  const view: Plan = {
+    ...plan,
+    rooms: plan.rooms.filter((r) => (r.floor || firstFloor) === activeFloor),
+    placements: plan.placements.filter((a) => (a.floor || firstFloor) === activeFloor),
+  };
+  const zoomedRoom = view.rooms.find((r) => r.id === zoomRoom),
     zoomWasOn = useRef(false);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reach = useReach(reachOn && !editing, band, activeFloor);
   const reachData = !editing && reach.state.phase === "ready" ? reach.state.data : null;
   // Motion only where it helps: fewer than nine access points, a visible tab, no reduced-motion.
   const reachAnimate =
-    Boolean(reachData) && visible && plan.placements.length <= 8 && !reduceMotion;
+    Boolean(reachData) && visible && view.placements.length <= 8 && !reduceMotion;
   const readoutAt =
     reachData && reachOn
       ? (x: number, y: number) => {
-          const hit = reachAt(reachData, plan.placements, x, y);
+          const hit = reachAt(reachData, view.placements, x, y);
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
         }
       : undefined;
-  // The legend's "Set wall types" opens the room editor where the four selects live.
-  function openWalls() {
-    const room =
-      (zoomedRoom ? plan.rooms.find((r) => r.id === zoomedRoom.id) : undefined) ?? plan.rooms[0];
+  const roomCount = (id: string) => plan.rooms.filter((r) => (r.floor || firstFloor) === id).length;
+  // The legend's "Set wall types" opens the Walls tab with that room selected.
+  function openWalls(roomID?: string) {
+    setSideTab("walls");
+    const room = roomID ? view.rooms.find((r) => r.id === roomID) : (zoomedRoom ?? view.rooms[0]);
     if (!room) {
       setWizard(true);
       return;
     }
-    setSel({ kind: "room", id: room.id });
-    if (phone) setEditPrompt(true);
-    else setEditing(true);
+    setWallRoom(room.id);
   }
 
   async function loadClients() {
@@ -310,6 +329,90 @@ export default function MapPage({
     u.searchParams.delete("device");
     window.history.replaceState(null, "", u.pathname + u.search);
   }
+  function selectFloor(id: string) {
+    setFloorId(id);
+    setCoverageRoom(null);
+    if (zoomRef.current) clearRoom();
+    const u = new URL(window.location.href);
+    if (id) u.searchParams.set("floor", id);
+    else u.searchParams.delete("floor");
+    window.history.replaceState(null, "", u.pathname + u.search);
+  }
+  function setSideTab(next: "room" | "walls") {
+    setSideTabState(next);
+    const u = new URL(window.location.href);
+    if (next === "walls") u.searchParams.set("side", "walls");
+    else u.searchParams.delete("side");
+    window.history.replaceState(null, "", u.pathname + u.search);
+  }
+  // Adding the first floor turns the implicit Ground floor into a real one and leaves every
+  // existing room on it; the saved JSON only changes when this runs.
+  function addFloor() {
+    if (floors.length >= 6) {
+      setMessage({ tone: "error", text: "A plan can have at most six floors." });
+      return;
+    }
+    const names = ["Ground", "First", "Second", "Third", "Fourth", "Fifth"];
+    const id = "f" + Date.now().toString(36);
+    const existing = plan.floors ?? [];
+    const list = existing.length
+      ? [...existing, { id, name: names[existing.length] ?? "Floor " + (existing.length + 1) }]
+      : [
+          { id: "ground", name: "Ground" },
+          { id, name: "First" },
+        ];
+    // Every room and placement now names its floor, so the per-floor overlap check is exact.
+    const ground = existing[0]?.id ?? "ground";
+    function onGround<T extends { floor?: string }>(x: T): T {
+      return x.floor ? x : { ...x, floor: ground };
+    }
+    change({
+      ...plan,
+      floors: list,
+      rooms: plan.rooms.map(onGround),
+      placements: plan.placements.map(onGround),
+    });
+    selectFloor(id);
+    setMessage({ tone: "notice", text: "Floor added. Draw its rooms with Edit map." });
+  }
+  function renameFloor(id: string, name: string) {
+    change({ ...plan, floors: (plan.floors ?? []).map((f) => (f.id === id ? { ...f, name } : f)) });
+  }
+  async function removeFloor(id: string) {
+    const list = plan.floors ?? [];
+    if (list.length <= 1) return;
+    const found = list.find((f) => f.id !== id);
+    if (!found) return;
+    const target: MapFloor = found;
+    const count = roomCount(id);
+    if (
+      !(await confirm({
+        title: "Remove this floor?",
+        body:
+          count > 0
+            ? "Its " +
+              count +
+              (count === 1 ? " room moves" : " rooms move") +
+              " to " +
+              target.name +
+              ". This cannot be undone."
+            : "The floor has no rooms. This cannot be undone.",
+        confirmLabel: "Remove floor",
+        danger: true,
+      }))
+    )
+      return;
+    function move<T extends { floor?: string }>(x: T): T {
+      return (x.floor || firstFloor) === id ? { ...x, floor: target.id } : x;
+    }
+    change({
+      ...plan,
+      floors: list.filter((f) => f.id !== id),
+      rooms: plan.rooms.map(move),
+      placements: plan.placements.map(move),
+    });
+    if (activeFloor === id) selectFloor(target.id);
+  }
   function toggleCoverage(next: boolean) {
     setCoverageOn(next);
     setCoverageRoom(null);
@@ -341,6 +444,16 @@ export default function MapPage({
   useEffect(() => {
     const on = () =>
       setCoverageOn(new URLSearchParams(window.location.search).get("layer") === "coverage");
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+  // Back and forward move between floors too, so the tabs can never drift from the address bar.
+  useEffect(() => {
+    const on = () => {
+      const q = new URLSearchParams(window.location.search);
+      setFloorId(q.get("floor") ?? "");
+      setSideTabState(q.get("side") === "walls" ? "walls" : "room");
+    };
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
@@ -423,14 +536,14 @@ export default function MapPage({
     x: Math.max(
       6,
       cropping && img ? img.fullX + img.fullW + 1 : 0,
-      ...plan.rooms.map((r) => r.x + r.w + 1),
-      ...plan.placements.map((a) => a.x + 1),
+      ...view.rooms.map((r) => r.x + r.w + 1),
+      ...view.placements.map((a) => a.x + 1),
       img ? img.x + img.width_m + 1 : 0,
     ),
     y: Math.max(
       4,
-      ...plan.rooms.map((r) => r.y + r.h + 1),
-      ...plan.placements.map((a) => a.y + 1),
+      ...view.rooms.map((r) => r.y + r.h + 1),
+      ...view.placements.map((a) => a.y + 1),
       cropping && img ? img.fullY + img.fullH + 1 : 0,
       img ? img.y + img.h + 1 : 0,
     ),
@@ -459,7 +572,7 @@ export default function MapPage({
       saveUnit(u);
     };
   const scaleLen = scaleChoices(unit).find((f) => toMetres(f, unit) / px <= 150) ?? 1;
-  const cal = useCalibration(plan.rooms, canEdit);
+  const cal = useCalibration(view.rooms, canEdit);
   const ed = useDragEdit({
     svg,
     pz,
@@ -522,7 +635,7 @@ export default function MapPage({
       zoomWasOn.current = false;
       pz.home();
     }
-  }, [planReady, zoomRoom, plan.rooms.length]);
+  }, [planReady, zoomRoom, view.rooms.length]);
   useEffect(() => {
     if (editing && zoomRef.current) clearRoom();
   }, [editing]);
@@ -537,7 +650,7 @@ export default function MapPage({
     );
     focusBackTo.current = "";
     el?.focus();
-  }, [zoomRoom, plan.rooms.length]);
+  }, [zoomRoom, view.rooms.length]);
   useEffect(() => {
     const on = () => {
       const id = new URLSearchParams(window.location.search).get("room") ?? "";
@@ -603,13 +716,18 @@ export default function MapPage({
   }
   function addRoom(r?: Omit<FloorRoom, "id" | "name">) {
     const id = "r" + Date.now().toString(36),
-      n = plan.rooms.length + 1,
-      x = Math.min(MAX - 12 * FT, Math.max(0, ...plan.rooms.map((r) => r.x + r.w)));
+      n = view.rooms.length + 1,
+      x = Math.min(MAX - 12 * FT, Math.max(0, ...view.rooms.map((r) => r.x + r.w)));
     change({
       ...plan,
       rooms: [
         ...plan.rooms,
-        { id, name: "Room " + n, ...(r ?? { x, y: 0, w: 12 * FT, h: 10 * FT }) },
+        {
+          id,
+          name: "Room " + n,
+          ...(activeFloor ? { floor: activeFloor } : {}),
+          ...(r ?? { x, y: 0, w: 12 * FT, h: 10 * FT }),
+        },
       ],
     });
     setEditing(true);
@@ -675,7 +793,7 @@ export default function MapPage({
   // The old address /floor-plan?tab=calibration opens the first room that still needs calibrating.
   const calLink = useRef(new URLSearchParams(window.location.search).get("tab") === "calibration");
   useEffect(() => {
-    if (!calLink.current || !planReady || !canEdit || !cal.loaded || !plan.rooms.length) return;
+    if (!calLink.current || !planReady || !canEdit || !cal.loaded || !view.rooms.length) return;
     calLink.current = false;
     const u = new URL(window.location.href);
     u.searchParams.delete("tab");
@@ -702,10 +820,16 @@ export default function MapPage({
     change({ ...plan, rooms: next });
   }
   function placeDevice(id: string) {
-    const load = (r: FloorRoom) => plan.placements.filter((a) => inRoom(r, a.x, a.y, EPS)).length,
-      r = [...plan.rooms].sort((a, b) => load(a) - load(b))[0],
+    const load = (r: FloorRoom) => view.placements.filter((a) => inRoom(r, a.x, a.y, EPS)).length,
+      r = [...view.rooms].sort((a, b) => load(a) - load(b))[0],
       pos = r ? { x: r.x + r.w / 2, y: r.y } : { x: 1, y: 1 };
-    change({ ...plan, placements: [...plan.placements, { device_id: id, ...pos }] });
+    change({
+      ...plan,
+      placements: [
+        ...plan.placements,
+        { device_id: id, ...pos, ...(activeFloor ? { floor: activeFloor } : {}) },
+      ],
+    });
     setSel({ kind: "ap", id });
   }
   // Uploading stores the picture on the server at once; only its facts are merged here so
@@ -780,22 +904,22 @@ export default function MapPage({
     }
   }
 
-  const apOf = (id: string) => plan.placements.find((a) => a.device_id === id);
+  const apOf = (id: string) => view.placements.find((a) => a.device_id === id);
   const apFor = (c: WifiClient) => apOf(placedAt(c)) ?? apOf(c.device_id);
   // A calibrated match, an HA area mapping or a pin forces the room (R6); the dot then needs no
   // access point on the plan. The pin is a manual choice and applies while the device is connected
   // too. Otherwise the device name can suggest a room before falling back to the room of its access
   // point.
   const pinnedRoom = (c: WifiClient) =>
-    c.pinned_room_id ? plan.rooms.find((r) => r.id === c.pinned_room_id) : undefined;
+    c.pinned_room_id ? view.rooms.find((r) => r.id === c.pinned_room_id) : undefined;
   // Same order as the server's room presence: a Home Assistant area is authoritative, then a
   // manual pin, then the calibrated room. The pin still wins over calibration and the old AP anchor.
   const forcedRoom = (c: WifiClient) => {
     const fromSource =
-      c.room_source && c.room_id ? plan.rooms.find((r) => r.id === c.room_id) : undefined;
+      c.room_source && c.room_id ? view.rooms.find((r) => r.id === c.room_id) : undefined;
     return c.room_source === "home_assistant" ? fromSource : (pinnedRoom(c) ?? fromSource);
   };
-  const namedRoom = (c: WifiClient) => (forcedRoom(c) ? undefined : guessedRoom(c, plan.rooms));
+  const namedRoom = (c: WifiClient) => (forcedRoom(c) ? undefined : guessedRoom(c, view.rooms));
   const roomFor = (c: WifiClient) => forcedRoom(c) ?? namedRoom(c);
   const dotAnchor = (c: WifiClient) => {
     const r = roomFor(c);
@@ -803,7 +927,7 @@ export default function MapPage({
   };
   const onMap = clients.filter((c) => !c.hidden && dotAnchor(c));
   const placed = placeDots(
-      plan.rooms,
+      view.rooms,
       onMap.map((c) => ({ id: c.id, ap: dotAnchor(c)!, room: roomFor(c)?.id })),
       P(16),
     ),
@@ -811,11 +935,11 @@ export default function MapPage({
   // A wired device sits in the room of the device it is plugged into; usagePages resolve the
   // id to that device and port before this point.
   const wiredAnchor = wiredFocus
-    ? plan.placements.find((a) => a.device_id === wiredFocus.deviceId)
+    ? view.placements.find((a) => a.device_id === wiredFocus.deviceId)
     : undefined;
   const wiredPos =
     wiredFocus && wiredAnchor
-      ? placeDots(plan.rooms, [{ id: wiredFocus.id, ap: wiredAnchor }], P(16)).get(wiredFocus.id)
+      ? placeDots(view.rooms, [{ id: wiredFocus.id, ap: wiredAnchor }], P(16)).get(wiredFocus.id)
       : undefined;
   const wiredDot = wiredFocus && wiredPos ? { ...wiredFocus, ...wiredPos } : undefined;
   const focusWiredName = wiredFocus ? wiredFocus.name || wiredFocus.macHint : undefined;
@@ -905,6 +1029,16 @@ export default function MapPage({
       )}
       <div className="fp-grid">
         <div className="fp-card fp-map">
+          <FloorBar
+            floors={floors}
+            active={activeFloor}
+            canManage={isAdmin && !editing}
+            roomCount={roomCount}
+            onSelect={selectFloor}
+            onAdd={addFloor}
+            onRename={renameFloor}
+            onRemove={(id) => void removeFloor(id)}
+          />
           {editing ? (
             <EditorToolbar
               {...{
@@ -1023,7 +1157,7 @@ export default function MapPage({
             <PlanCanvas
               {...{
                 svg,
-                plan,
+                plan: view,
                 img,
                 adjust,
                 cropping,
@@ -1064,13 +1198,14 @@ export default function MapPage({
               drawing={ed.draw}
               zoomRoom={zoomRoom}
               zoom={zoomToRoom}
+              onRoomPick={sideTab === "walls" ? setWallRoom : undefined}
               wallsOn={wallsOn}
               reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
               readoutAt={reachOn ? readoutAt : undefined}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
             {reachOn && !editing && reachData && (
-              <ReachLegend view={reachData} onSetWalls={openWalls} floorNote={!simple} />
+              <ReachLegend view={reachData} onSetWalls={() => openWalls()} floorNote={!simple} />
             )}
           </div>
           {coverageShown && coverage.state.phase === "ready" && (
@@ -1098,23 +1233,25 @@ export default function MapPage({
               </Button>
             </Callout>
           )}
-          {canEdit && !editing && plan.rooms.length > 0 && (
+          {canEdit && !editing && view.rooms.length > 0 && (
             <RoomsBar
-              rooms={plan.rooms}
+              rooms={view.rooms}
               ready={cal.readyIds}
               calibrate={setCalRoom}
               reset={resetCal}
             />
           )}
-          {plan.rooms.length === 0 &&
+          {view.rooms.length === 0 &&
             !editing &&
             (canEdit ? (
               <EmptyState
                 icon={<MapPinned size={22} />}
                 title={
-                  coverageOn
-                    ? "Draw your rooms first to see coverage"
-                    : "Set up your map in 2 minutes"
+                  plan.rooms.length
+                    ? "No rooms on this floor yet"
+                    : coverageOn
+                      ? "Draw your rooms first to see coverage"
+                      : "Set up your map in 2 minutes"
                 }
                 action={
                   <div className="fp-empty-actions">
@@ -1169,59 +1306,77 @@ export default function MapPage({
               removeImage,
             }}
           />
-        ) : coverageShown && coverageRoom ? (
-          <CoveragePanel
-            room={coverageRoom}
-            onClose={() => setCoverageRoom(null)}
-            onCalibrate={() => calibrateFromCoverage(coverageRoom)}
-            onZoom={() => {
-              const id = coverageRoom.id;
-              setCoverageRoom(null);
-              zoomToRoom(id);
-            }}
-          />
-        ) : zoomedRoom ? (
-          <RoomDetail
-            room={zoomedRoom}
-            unit={unit}
-            aps={plan.placements
-              .filter((a) => inRoom(zoomedRoom, a.x, a.y, EPS))
-              .map((a) => ({ id: a.device_id, name: nameOf(a.device_id) }))}
-            devices={dots
-              .filter((d) => inRoom(zoomedRoom, d.x, d.y, EPS))
-              .map((d) => ({
-                id: d.c.id,
-                name: d.c.label || d.c.name || "Unknown device",
-                connected: d.c.connected,
-              }))}
-            canEdit={canEdit}
-            onCalibrate={() => setCalRoom(zoomedRoom.id)}
-            onEditWalls={() => {
-              setSel({ kind: "room", id: zoomedRoom.id });
-              if (phone) setEditPrompt(true);
-              else setEditing(true);
-            }}
-          />
         ) : (
-          <DevicesPanel
-            {...{
-              clients,
-              events,
-              devices,
-              plan,
-              tracking,
-              isAdmin,
-              canEdit,
-              nameOf,
-              namedRoom,
-              patchClient,
-              clearClients,
-            }}
-            phone={phone}
-            calibrated={{ done: cal.readyCount, total: plan.rooms.length }}
-            calibrateNext={cal.next ? () => setCalRoom(cal.next!.id) : undefined}
-            reach={reachOn && reachData ? { view: reachData, unit } : null}
-          />
+          <div className="fp-side-stack">
+            <Segmented
+              label="Side panel view"
+              value={sideTab}
+              onChange={setSideTab}
+              options={[
+                { value: "room", label: "Room" },
+                { value: "walls", label: "Walls" },
+              ]}
+            />
+            {sideTab === "walls" ? (
+              <WallsTab
+                rooms={view.rooms}
+                roomId={wallRoom}
+                canEdit={canEdit}
+                onPick={setWallRoom}
+                patchRoom={patchRoom}
+                onAddRoom={() => addRoom()}
+              />
+            ) : coverageShown && coverageRoom ? (
+              <CoveragePanel
+                room={coverageRoom}
+                onClose={() => setCoverageRoom(null)}
+                onCalibrate={() => calibrateFromCoverage(coverageRoom)}
+                onZoom={() => {
+                  const id = coverageRoom.id;
+                  setCoverageRoom(null);
+                  zoomToRoom(id);
+                }}
+              />
+            ) : zoomedRoom ? (
+              <RoomDetail
+                room={zoomedRoom}
+                unit={unit}
+                aps={view.placements
+                  .filter((a) => inRoom(zoomedRoom, a.x, a.y, EPS))
+                  .map((a) => ({ id: a.device_id, name: nameOf(a.device_id) }))}
+                devices={dots
+                  .filter((d) => inRoom(zoomedRoom, d.x, d.y, EPS))
+                  .map((d) => ({
+                    id: d.c.id,
+                    name: d.c.label || d.c.name || "Unknown device",
+                    connected: d.c.connected,
+                  }))}
+                canEdit={canEdit}
+                onCalibrate={() => setCalRoom(zoomedRoom.id)}
+                onEditWalls={() => openWalls(zoomedRoom.id)}
+              />
+            ) : (
+              <DevicesPanel
+                {...{
+                  clients: onMap,
+                  events,
+                  devices,
+                  plan: view,
+                  tracking,
+                  isAdmin,
+                  canEdit,
+                  nameOf,
+                  namedRoom,
+                  patchClient,
+                  clearClients,
+                }}
+                phone={phone}
+                calibrated={{ done: cal.readyCount, total: view.rooms.length }}
+                calibrateNext={cal.next ? () => setCalRoom(cal.next!.id) : undefined}
+                reach={reachOn && reachData ? { view: reachData, unit } : null}
+              />
+            )}
+          </div>
         )}
       </div>
       {presence}
@@ -1248,9 +1403,9 @@ export default function MapPage({
           onClose={() => setWizard(false)}
         />
       )}
-      {calRoom && plan.rooms.find((r) => r.id === calRoom) && (
+      {calRoom && view.rooms.find((r) => r.id === calRoom) && (
         <CalibrateDialog
-          room={plan.rooms.find((r) => r.id === calRoom)!}
+          room={view.rooms.find((r) => r.id === calRoom)!}
           clients={clients}
           cal={cal}
           saving={dirty || status === "saving"}

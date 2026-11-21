@@ -1581,9 +1581,9 @@ tr.selected td {
   --cov-ink-none: #b42318;
   --cov-ink-unknown: #5b6474;
   /* One hue ramp for estimated reach; the arcs and the legend carry the band meaning too. */
-  --reach-strong: rgba(8, 105, 88, 0.2);
-  --reach-usable: rgba(8, 105, 88, 0.1);
-  --reach-weak: rgba(8, 105, 88, 0.045);
+  --reach-strong: rgba(8, 105, 88, 0.12);
+  --reach-usable: rgba(8, 105, 88, 0.06);
+  --reach-weak: rgba(8, 105, 88, 0.03);
   --reach-arc: rgba(8, 105, 88, 0.9);
   --reach-arc-weak: rgba(8, 105, 88, 0.6);
 }
@@ -1808,15 +1808,9 @@ tr.selected td {
 }
 .fp-reach-heat {
   stroke: none;
-}
-.fp-reach-heat-weak {
-  fill: var(--reach-weak);
-}
-.fp-reach-heat-usable {
-  fill: var(--reach-usable);
-}
-.fp-reach-heat-strong {
-  fill: var(--reach-strong);
+  /* Multiply keeps a soft overlap where several access points meet; the map surface is white in
+     both themes, so the result stays the same tint. */
+  mix-blend-mode: multiply;
 }
 .fp-reach-arc {
   fill: none;
@@ -4768,6 +4762,62 @@ td:nth-child(4) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+.fp-wall-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fp-wall-choice .ui-select-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fp-wall-tab {
+  display: grid;
+  gap: 12px;
+}
+.fp-floor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+.fp-floor-bar .ui-tabs {
+  min-width: 0;
+  overflow-x: auto;
+  flex: 1 1 240px;
+  scrollbar-width: thin;
+}
+.fp-floor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fp-floor-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.fp-side-stack {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.fp-side-stack > .ui-segment {
+  padding: 0 2px;
+  width: fit-content;
+}
+@media (max-width: 560px) {
+  .fp-wall-grid {
+    grid-template-columns: 1fr;
+  }
+  .fp-floor-bar {
+    padding: 8px 12px 0;
+  }
 }
 .fp-wall-list {
   list-style: none;
