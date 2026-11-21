@@ -188,7 +188,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 
 - Editor batches rise from 12 options / 4 sections to 64 / 16 (one firewall page can be saved at once). Fleet runs keep their own limits.
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
-- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused for now; L0d adds a longer window for radio-only changes so DFS is not refused for good (goal review decision 4, 2026-11-17).
+- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused for now; L0d made the window a spec parameter (`Rollback`), so a longer window for radio-only changes can come later and DFS is not refused for good (goal review decision 4, 2026-11-17).
 
 ### 5.7 Security rules for these slices (security review 2026-11-16, P1-P12)
 
@@ -302,8 +302,8 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 | L0a **done** | PR A: stuck `applying` rows; recovery before the listener starts; `applied_at`; one age-bounded busy check per table | `shared_wifi.go`, `wifi_secret.go`, `config_change_batch.go`, `config_changes.go`, `dhcp_reservation_changes.go`, new migration | DB tests in the safety plan pass; no row is `applying` after a restart. No device needed. |
 | L0b **done** | PR C: lease-time, country, channel/width-vs-band validators; Wi-Fi `network` and interface `device` become choices; drop `dhcp.lan.interface` | `settings_schema.go`, `settings_guards.go` | Unit tests in the safety plan. No device needed. |
 | L0c **done** | P2-8 firewall fields by zone name; P2-9 redaction; P2-7 router move guard; P3-2 apply detached from the request | `settings_schema.go`, `uci.go`, `settings_guards.go`, `config_change_batch.go` | Fixture with zones in another order shows right names; redaction tests; closing the tab mid-apply still ends `applied`. |
-| L0d | PR B: hold-off and double verify inside `runStagedApply` (all callers get it) | `staged_apply.go`, `config_changes.go` (constants), lab script | Lab first: timings recorded. Lab: wrong netmask on the management interface ends `rolled_back`; hostname batch `applied` under 30 s. |
-| L0e | PR D: radio channel list read, service health before confirm, DFS refusal | `staged_apply.go`, new `apply_health.go`, `settings_guards.go` | Lab: batch that stops dnsmasq is `rolled_back`. Radio: bad channel refused at preview; radio-down rolled back. |
+| L0d **built** (lab timings pending) | PR B: hold-off (5 s) and second verify (12 s after apply, fresh connection, only for network, wireless, firewall, dropbear) inside `runStagedApply`, so every caller gets it; confirm deadline = window minus 15 s; the window is the spec `Rollback` parameter. Unit tests with a fake clock. | `staged_apply.go`, `config_changes.go` (constants), lab script | Lab first: timings recorded. Lab: wrong netmask on the management interface ends `rolled_back`; hostname batch `applied` under 30 s. |
+| L0e **built** (lab proof pending) | PR D: live channel list per radio at preview and apply (existing `acInfoOperation`; disabled and "no IR" channels count as not allowed; unreadable list refuses; a batch that also changes the country is not judged against the old list), service health inside `runStagedApply` (dnsmasq and radios that were up before must be up again, polled to the confirm deadline), DFS refused at preview (5 GHz 52-144). | `staged_apply.go`, new `apply_health.go`, `settings_guards.go` | Lab: batch that stops dnsmasq is `rolled_back`. Radio: bad channel refused at preview; radio-down rolled back. |
 
 ### Phase 1: engine
 
