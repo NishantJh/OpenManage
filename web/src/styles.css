@@ -4777,6 +4777,34 @@ td:nth-child(4) {
   display: grid;
   gap: 12px;
 }
+.welcome-step {
+  display: grid;
+  gap: 14px;
+}
+.welcome-step h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.welcome-step p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .welcome-actions {
+    justify-content: stretch;
+  }
+  .welcome-actions .ui-btn {
+    flex: 1 1 auto;
+  }
+}
 .fp-floor-bar {
   display: flex;
   flex-wrap: wrap;

@@ -1014,6 +1014,15 @@
   margin: 0;
   max-width: 420px;
 }
+@media (max-width: 560px) {
+  .ui-empty {
+    padding: 20px 12px;
+  }
+  .ui-empty .ui-ill {
+    width: 76px;
+    height: 76px;
+  }
+}
 
 .ui-inline-actions {
   display: flex;
@@ -2308,4 +2317,49 @@ details.table-card > .ui-table-wrap {
 }
 .wifi-ap-count {
   text-align: right;
+}
+
+/* One coach mark per page: a corner card so it never moves the page or covers the header. */
+.ui-coach {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.ui-coach p {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: var(--fs-small);
+}
+.ui-coach-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (max-width: 700px) {
+  .ui-coach {
+    right: 12px;
+    left: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-coach {
+    transition: none;
+  }
 }

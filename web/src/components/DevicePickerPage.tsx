@@ -1,7 +1,7 @@
 import { DatabaseBackup, SlidersHorizontal } from "lucide-react";
 import type { Device } from "../types";
 import { navigate } from "../nav";
-import { Card, DevicePicker, EmptyState } from "./ui";
+import { Button, Card, DevicePicker, EmptyState } from "./ui";
 
 export default function DevicePickerPage({
   kind,
@@ -26,9 +26,9 @@ export default function DevicePickerPage({
     >
       {enrolled.length === 0 ? (
         <EmptyState
-          icon={<DatabaseBackup size={20} />}
+          picture="devices"
           title="No enrolled devices yet."
-          action={undefined}
+          action={<Button onClick={() => navigate("/devices")}>Open Devices</Button>}
         />
       ) : (
         <DevicePicker

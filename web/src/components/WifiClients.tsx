@@ -6,6 +6,7 @@ import type { Device, WifiClient } from "../types";
 import { useNetworkState } from "../networkState";
 import { Button, Callout, Card, DataTable, EmptyState, StatusPill, timeAgo } from "./ui";
 import WhyDrawer from "./clients/WhyDrawer";
+import { navigate } from "../nav";
 
 // The client list comes from the shared network snapshot, not a page-specific fetch, so it is
 // the same data the Map and the device page read (plan.md Section 18).
@@ -43,9 +44,14 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
         empty={
           clients ? (
             <EmptyState
-              icon={<Users size={20} />}
+              picture="devices"
               tone="violet"
               title="No Wi-Fi clients tracked yet. Turn on client tracking on the Map page."
+              action={
+                <Button variant="secondary" onClick={() => navigate("/floor-plan")}>
+                  Open the Map
+                </Button>
+              }
             />
           ) : (
             <div className="muted">Loading clients.</div>
