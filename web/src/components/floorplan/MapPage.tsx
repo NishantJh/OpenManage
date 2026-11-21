@@ -4,7 +4,6 @@ import {
   Disclosure,
   EmptyState,
   Segmented,
-  Tabs,
   Toggle,
   useConfirm,
   useMediaQuery,
@@ -355,16 +354,24 @@ export default function MapPage({
     }
     const names = ["Ground", "First", "Second", "Third", "Fourth", "Fifth"];
     const id = "f" + Date.now().toString(36);
-    const list = plan.floors?.length
-      ? [
-          ...plan.floors,
-          { id, name: names[plan.floors.length] ?? "Floor " + (plan.floors.length + 1) },
-        ]
+    const existing = plan.floors ?? [];
+    const list = existing.length
+      ? [...existing, { id, name: names[existing.length] ?? "Floor " + (existing.length + 1) }]
       : [
           { id: "ground", name: "Ground" },
           { id, name: "First" },
         ];
-    change({ ...plan, floors: list });
+    // Every room and placement now names its floor, so the per-floor overlap check is exact.
+    const ground = existing[0]?.id ?? "ground";
+    function onGround<T extends { floor?: string }>(x: T): T {
+      return x.floor ? x : { ...x, floor: ground };
+    }
+    change({
+      ...plan,
+      floors: list,
+      rooms: plan.rooms.map(onGround),
+      placements: plan.placements.map(onGround),
+    });
     selectFloor(id);
     setMessage({ tone: "notice", text: "Floor added. Draw its rooms with Edit map." });
   }
@@ -1301,13 +1308,13 @@ export default function MapPage({
           />
         ) : (
           <div className="fp-side-stack">
-            <Tabs
+            <Segmented
               label="Map side panel"
               value={sideTab}
               onChange={setSideTab}
-              items={[
-                { key: "room", label: "Room" },
-                { key: "walls", label: "Walls" },
+              options={[
+                { value: "room", label: "Room" },
+                { value: "walls", label: "Walls" },
               ]}
             />
             {sideTab === "walls" ? (
@@ -1351,7 +1358,7 @@ export default function MapPage({
             ) : (
               <DevicesPanel
                 {...{
-                  clients,
+                  clients: onMap,
                   events,
                   devices,
                   plan: view,

@@ -92,19 +92,19 @@ export function heatStops(band: "strong" | "usable" | "weak"): HeatStop[] {
       return [
         { offset: 0, opacity: 1 },
         { offset: 0.6, opacity: 0.72 },
-        { offset: 1, opacity: 0.34 },
+        { offset: 1, opacity: 0 },
       ];
     case "usable":
       return [
         { offset: 0, opacity: 1 },
         { offset: 0.6, opacity: 0.62 },
-        { offset: 1, opacity: 0.26 },
+        { offset: 1, opacity: 0 },
       ];
     default:
       return [
         { offset: 0, opacity: 1 },
         { offset: 0.6, opacity: 0.55 },
-        { offset: 1, opacity: 0.2 },
+        { offset: 1, opacity: 0 },
       ];
   }
 }

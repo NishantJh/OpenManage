@@ -4807,8 +4807,9 @@ td:nth-child(4) {
   gap: 8px;
   min-width: 0;
 }
-.fp-side-stack > .ui-tabs {
+.fp-side-stack > .ui-segment {
   padding: 0 2px;
+  width: fit-content;
 }
 @media (max-width: 560px) {
   .fp-wall-grid {

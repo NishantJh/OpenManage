@@ -215,6 +215,7 @@ let floor: T.FloorPlan = {
       y: 0,
       w: 6,
       h: 4,
+      floor: "ground",
       walls: { n: "glass", e: "drywall", s: "drywall", w: "brick" },
     },
     {
@@ -224,6 +225,7 @@ let floor: T.FloorPlan = {
       y: 0,
       w: 4,
       h: 4,
+      floor: "ground",
       walls: { n: "glass", e: "concrete", s: "drywall", w: "drywall" },
     },
     {
@@ -238,8 +240,8 @@ let floor: T.FloorPlan = {
     },
   ],
   placements: [
-    { device_id: "d1", x: 5, y: 3 },
-    { device_id: "d2", x: 3, y: 2 },
+    { device_id: "d1", x: 5, y: 3, floor: "ground" },
+    { device_id: "d2", x: 3, y: 2, floor: "ground" },
     { device_id: "d3", x: 2.5, y: 6, floor: "first" },
   ],
 };
@@ -1135,7 +1137,16 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
   }
   if (p === "/api/floor-plan")
     // d5 is placed, d6 stays unplaced so the "not placed" list is exercised.
-    return [200, { ...d, placements: [...d.placements, { device_id: "d5", x: 8, y: 2 }] }];
+    return [
+      200,
+      {
+        ...d,
+        placements: [
+          ...d.placements,
+          { device_id: "d5", x: 8, y: 2, floor: d.floors?.[0]?.id ?? "" },
+        ],
+      },
+    ];
   if (p === "/api/floor-plan/reach") {
     const band = (d as T.ReachView).band,
       rays = (r: number) => Array.from({ length: 72 }, () => r),

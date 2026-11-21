@@ -64,8 +64,9 @@ export const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), hi);
 export const EPS = 0.01;
 export const overlaps = (a: FloorRoom, b: FloorRoom) =>
   a.x < b.x + b.w - EPS && a.x + a.w > b.x + EPS && a.y < b.y + b.h - EPS && a.y + a.h > b.y + EPS;
+// Rooms only need to stay apart on the same floor; two floors may share the same rectangle.
 export const isFree = (r: FloorRoom, rooms: FloorRoom[]) =>
-  !rooms.some((o) => o.id !== r.id && overlaps(r, o));
+  !rooms.some((o) => o.id !== r.id && (o.floor ?? "") === (r.floor ?? "") && overlaps(r, o));
 export const inRoom = (r: FloorRoom, x: number, y: number, e = 0) =>
   x >= r.x - e && x <= r.x + r.w + e && y >= r.y - e && y <= r.y + r.h + e;
 // The AP whose room holds the dot: the strongest-signal estimate, else the AP the device is on.
