@@ -396,6 +396,8 @@ Design: [one-button-setup](one-button-setup.md). One guided card at a time, reco
 
 ### 13. Full device settings screens (planned, not built)
 
+L0d/L0e (built, no screen change): an apply takes 5 to 15 s longer because the engine waits for the device to reload before confirming; a bad channel or DFS channel is refused at preview with a plain line.
+
 L0b/L0c (built): firewall zone, network and device fields are choices (by name), not free text; secret values stay hidden in the editor; an apply keeps running if the tab closes.
 
 Design: [settings-full](settings-full.md#4-ux). Device page tabs **Settings**, **Status**, **Tools**.

@@ -637,6 +637,7 @@ func applyStagedReservation(deps reservationDeps, session *deviceSession, plan r
 	status, detail := runStagedApply(stagedApplySpec{
 		Session:      session,
 		Grants:       [][]string{{"dhcp", "read"}, {"dhcp", "write"}},
+		Touched:      []string{"dhcp"},
 		GrantFailMsg: "could not grant access to the DHCP settings; nothing was applied",
 		Open:         deps.open,
 		Stage: func(rpcID string) string {

@@ -310,6 +310,14 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := dfsChannelGuard(cfg, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	needsName := false
 	for i := range items {
 		f, ok := settingsField(items[i].Setting)
@@ -729,6 +737,9 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
+	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
 	// Meshing may only be switched off while the cable to the router is proven, and the
 	// preview-time proof can be stale by now, so check again on the live device.
 	if status, msg := a.meshGateLive(ctx, batch.DeviceID, cfg, batch.Changes); status != 0 {
@@ -757,7 +768,11 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	defer session.Close()
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:       batchGrantObjects(fields),
+		Grants:  batchGrantObjects(fields),
+		Touched: batchConfigs(fields),
+		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
+		// longer than the confirm deadline: do not judge the radios by "up" for it.
+		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
@@ -929,5 +944,18 @@ func batchRemovals(fields []settingField, changes []configBatchItem) []batchUCIR
 		}
 		return out[i].Option < out[j].Option
 	})
+	return out
+}
+
+// batchConfigs lists the UCI configs a batch writes.
+func batchConfigs(fields []settingField) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range fields {
+		if !seen[f.Config] {
+			seen[f.Config] = true
+			out = append(out, f.Config)
+		}
+	}
 	return out
 }

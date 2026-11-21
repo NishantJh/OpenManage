@@ -32,6 +32,7 @@ var ingestReaderNotStored = map[string]string{
 	"pollWifiSwap":           "Wi-Fi package upgrade: manifests reach ingestManifest through the run hook h.Inventory",
 	"runWifiPackageUpgrade":  "Wi-Fi package upgrade: manifests reach ingestManifest through the run hook h.Inventory",
 	"wifiPackagePreflight":   "Wi-Fi package upgrade: both callers store pf.Manifest (ingestManifest, h.Inventory)",
+	"readApplyHealth":        "safety re-check around one apply: running state before and after is compared and dropped; the apply stores its own read after confirm",
 }
 
 func isIngestCall(name string) bool {
@@ -254,6 +255,7 @@ var readOperationBucket = map[string]string{
 	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",
 	"usageOperation":              "usage_* tables (Traffic bucket)",
 	"nlbwOperation":               "usage_* tables (Traffic bucket)",
+	"applyHealthOperation":        "not stored: dnsmasq and radio running state compared before and after one apply (safety re-check); outcome is the change's status and detail",
 	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
 	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
 	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",
