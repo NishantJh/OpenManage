@@ -91,7 +91,7 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 	if !strings.Contains(aops.StageNew.command, "apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-mbedtls") || !strings.Contains(aops.StageNew.command, "/lib/apk/db/installed") {
 		t.Errorf("apk new staging: %q", aops.StageNew.command)
 	}
-	if want := "cd " + wifiPkgDir + "/old && apk fetch --pkgname-spec '${name}_${version}.apk' wpad-basic-mbedtls=2025.08.26~ca266cc2-r7 </dev/null >/dev/null 2>&1"; aops.StageOld.command != want {
+	if want := "cd " + wifiPkgDir + "/old && apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-basic-mbedtls=2025.08.26~ca266cc2-r7 </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = 'wpad-basic-mbedtls_2025.08.26~ca266cc2-r7.apk' ] || rm -f \"$f\"; done"; aops.StageOld.command != want {
 		t.Errorf("apk old staging = %q", aops.StageOld.command)
 	}
 	for _, op := range []operation{aops.Feeds, aops.StageNew, aops.StageOld} {

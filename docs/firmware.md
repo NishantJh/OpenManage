@@ -451,7 +451,7 @@ Already-full builds are reported as nothing to do. Zero or several wpad packages
 
 opkg (OpenWrt 24.10) is hardware-validated. apk (25.12 and later, apk-tools 3.0.5) is built but **not yet validated on hardware** (roadmap section 4): a full build such as `wpad-openssl` needs no swap, so a device needs a basic wpad first. Differences:
 
-- Staging: `apk fetch --recursive` for the full build, then files for packages the device already has at that version are deleted (using `/lib/apk/db/installed`); the old build is fetched alone at its installed version. Files are named `<name>_<version>.apk`. `apk fetch` checks each package against the signed index.
+- Staging: `apk fetch --recursive` for the full build, then files for packages the device already has at that version are deleted (using `/lib/apk/db/installed`); the old build is fetched at its installed version (apk 3.0.5 refuses a versioned name without `--recursive`), then every other file is deleted. Files are named `<name>_<version>.apk`. `apk fetch` checks each package against the signed index.
 - Swap: one `apk add --no-network --allow-untrusted <staged files> '!<old>'` transaction, so nothing the new build needs (`hostapd-common`) is removed on the way. `--allow-untrusted` is needed because OpenWrt signs the index, not each package; the staged files are checked against hashes recorded at staging before the script runs.
 - apk pins a local file in `/etc/apk/world` by checksum (`name>><hash>`), which would block later upgrades, so the script rewrites those entries to the bare name and deletes the leftover `!name` line.
 - Rollback is the same transaction in reverse from the staged old build.

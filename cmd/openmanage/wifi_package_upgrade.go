@@ -390,14 +390,14 @@ func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageO
 		// apk fetch checks each package against the signed index it came from. --recursive
 		// returns the whole closure, so files for packages the device already has at that
 		// version are deleted: installing those would only pin them in /etc/apk/world. The
-		// old build is fetched alone, at its installed version. Files are named
+		// old build is fetched at its installed version (apk 3.0.5 refuses a versioned name without --recursive), then every other file is deleted. Files are named
 		// <name>_<version>.apk so they can be matched to the inventory.
 		const spec = " --pkgname-spec '${name}_${version}.apk' "
 		prune := ` && awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"_"v".apk";p=v=""} END{if(p!="")print p"_"v".apk"}' /lib/apk/db/installed | while read -r f; do rm -f "$f"; done`
 		return wifiStageOps{
 			Feeds:    packageOperation("wifi_package_feeds_apk", "Refresh package lists", "apk update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
 			StageNew: packageOperation("wifi_package_stage_new_apk", "Download the full Wi-Fi package", "cd "+newDir+" && apk fetch --recursive"+spec+newPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
-			StageOld: packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+			StageOld: packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = '"+oldPkg+"_"+oldVersion+".apk' ] || rm -f \"$f\"; done", wifiPkgStageTimout),
 		}, true
 	}
 	return wifiStageOps{
