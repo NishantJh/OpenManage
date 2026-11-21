@@ -285,23 +285,6 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 		})
 	}
 
-	t.Run("apk device", func(t *testing.T) {
-		f := newFakeWifiAP("apk")
-		res := runFakeWifi(t, f, wifiUpgradeHooks{})
-		if res.Status != "failed" || f.called("mkdir") || f.called("cleanup") {
-			t.Fatalf("%+v calls=%v", res, f.calls)
-		}
-		found := false
-		for _, ch := range res.Checks {
-			if ch.Status == "failed" && ch.Name == "package manager" && strings.Contains(ch.Detail, "apk") {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("want a failed package manager check naming apk: %+v", res.Checks)
-		}
-	})
-
 	t.Run("already full", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapped = true

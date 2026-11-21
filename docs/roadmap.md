@@ -43,7 +43,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
 
 **4. Wi-Fi and floor plan**
-- R1b apk: swap needs a lab device with a basic wpad build (#470 draft; probe notes in docs/firmware.md).
+- R1b apk: swap built (unit tests with stub apk); needs a lab device with a basic wpad build (probe notes in docs/firmware.md).
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
 - R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
@@ -119,7 +119,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 - [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant.
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert (2026-11-08 AX23 run: planner correct, nothing applied).
 - [ ] R5 "Apply all suggestions" on real APs.
-- [ ] R1b apk swap (#470): needs a lab router with a basic (non-full) wpad on apk (25.12+); unknowns: `--pkgname-spec` output names, apk's world rewrite for `!name`, `apk fetch` verification. Run swap, failure and rollback cases on hardware.
+- [ ] R1b apk swap: needs a lab router with a basic (non-full) wpad on apk (25.12+); unknowns: `--pkgname-spec` output names, apk's world rewrite for `!name`, `apk fetch` verification. Run swap, failure and rollback cases on hardware.
 
 #### 4.5 Guest Wi-Fi
 

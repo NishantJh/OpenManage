@@ -32,6 +32,12 @@ func TestWifiPackageAllowlist(t *testing.T) {
 	m := func(manager string, pkgs ...firmwarePackage) firmwareManifest {
 		return firmwareManifest{PackageManager: manager, Packages: pkgs}
 	}
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || v.Target != "wpad-mbedtls" {
+		t.Errorf("apk basic build should be upgradable: %+v %+v", v, checks)
+	}
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || !v.Full {
+		t.Errorf("apk full build should be reported as already full: %+v %+v", v, checks)
+	}
 	v, checks := wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2024.03.12-r1"}))
 	if checksFailed(checks) || v.Target != "wpad-mbedtls" || v.Full {
 		t.Fatalf("basic mbedtls: %+v %+v", v, checks)
@@ -48,7 +54,6 @@ func TestWifiPackageAllowlist(t *testing.T) {
 		"unknown wpad":   m("opkg", firmwarePackage{Name: "wpad-custom", Version: "1"}),
 		"no version":     m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls"}),
 		"bad manager":    m("rpm", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}),
-		"apk (25.12)":    m("apk", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}),
 		"hostile string": m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1; reboot"}),
 	} {
 		if _, checks := wifiVariantFor(mf); !checksFailed(checks) {
@@ -79,8 +84,20 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 			t.Errorf("staging command can change the device or misplace files: %q", op.command)
 		}
 	}
-	if _, ok := wifiStageOperations("apk", "wpad-basic-mbedtls", "1", "wpad-mbedtls"); ok {
-		t.Error("apk staging must be refused")
+	aops, ok := wifiStageOperations("apk", "wpad-basic-mbedtls", "2025.08.26~ca266cc2-r7", "wpad-mbedtls")
+	if !ok {
+		t.Fatal("apk pair refused")
+	}
+	if !strings.Contains(aops.StageNew.command, "apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-mbedtls") || !strings.Contains(aops.StageNew.command, "/lib/apk/db/installed") {
+		t.Errorf("apk new staging: %q", aops.StageNew.command)
+	}
+	if want := "cd " + wifiPkgDir + "/old && apk fetch --pkgname-spec '${name}_${version}.apk' wpad-basic-mbedtls=2025.08.26~ca266cc2-r7 </dev/null >/dev/null 2>&1"; aops.StageOld.command != want {
+		t.Errorf("apk old staging = %q", aops.StageOld.command)
+	}
+	for _, op := range []operation{aops.Feeds, aops.StageNew, aops.StageOld} {
+		if strings.Contains(op.command, "--allow-untrusted") || strings.Contains(op.command, " add ") || strings.Contains(op.command, " del ") {
+			t.Errorf("apk staging must not change packages: %q", op.command)
+		}
 	}
 	for _, op := range []operation{ops.Feeds, ops.StageNew, ops.StageOld, opWifiPkgCleanup, opWifiPkgMkdir, opWifiPkgHash, opWifiPkgWriteScript, opWifiPkgStart, opWifiPkgRollback} {
 		if op.Class != operationWrite || len(op.Roles) != 1 || op.Roles[0] != "admin" {
@@ -269,11 +286,12 @@ remove|del)
   [ -e "$S/fail_remove" ] && exit 1
   echo none > "$S/variant"; exit 0;;
 install|add)
-  for last; do :; done
-  case "$last" in
-  */new/*) [ -e "$S/fail_install_new" ] && exit 1; echo new > "$S/variant";;
-  */old/*) [ -e "$S/fail_install_old" ] && exit 1; echo old > "$S/variant";;
+  for a in "$@"; do
+  case "$a" in
+  */new/*) [ -e "$S/fail_install_new" ] && exit 1; echo new > "$S/variant"; exit 0;;
+  */old/*) [ -e "$S/fail_install_old" ] && exit 1; echo old > "$S/variant"; exit 0;;
   esac
+  done
   exit 0;;
 esac
 exit 0
@@ -299,7 +317,7 @@ exit 0
 `
 
 type wifiScriptRun struct {
-	dir, state, bin string
+	dir, state, bin, world string
 }
 
 func newWifiScriptRun(t *testing.T, manager string) wifiScriptRun {
@@ -317,8 +335,13 @@ func newWifiScriptRun(t *testing.T, manager string) wifiScriptRun {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(r.dir, "new", "wpad-mbedtls-1."+ext), "new package", 0o644)
-	write(filepath.Join(r.dir, "old", "wpad-basic-mbedtls-1."+ext), "old package", 0o644)
+	write(filepath.Join(r.dir, "new", "wpad-mbedtls_1."+ext), "new package", 0o644)
+	write(filepath.Join(r.dir, "old", "wpad-basic-mbedtls_1."+ext), "old package", 0o644)
+	r.world = filepath.Join(root, "world")
+	write(r.world, "base-files\nhostapd-common\n", 0o644)
+	old := wifiApkWorld
+	wifiApkWorld = r.world
+	t.Cleanup(func() { wifiApkWorld = old })
 	write(filepath.Join(r.bin, manager), wifiStubManager, 0o755)
 	write(filepath.Join(r.bin, "ubus"), wifiStubUbus, 0o755)
 	write(filepath.Join(r.bin, "wifi"), "#!/bin/sh\nexit 0\n", 0o755)
@@ -362,10 +385,7 @@ func (r wifiScriptRun) flag(t *testing.T, name string) {
 }
 
 func TestWifiSwapScript(t *testing.T) {
-	if _, ok := wifiSwapScript(wifiPkgDir, "apk", "wpad-basic-mbedtls", "wpad-mbedtls"); ok {
-		t.Error("apk swap script must be refused")
-	}
-	for _, manager := range []string{"opkg"} {
+	for _, manager := range []string{"opkg", "apk"} {
 		manager := manager
 		t.Run(manager, func(t *testing.T) {
 			if _, err := exec.LookPath("sh"); err != nil {
@@ -380,10 +400,10 @@ func TestWifiSwapScript(t *testing.T) {
 			}{
 				{"success", func(r wifiScriptRun) {}, "ok", "new", []string{"wpad-basic-mbedtls", "/new/"}},
 				{"install of the new package fails", func(r wifiScriptRun) { r.flag(t, "fail_install_new") }, "rolled-back", "old", nil},
-				{"removal fails", func(r wifiScriptRun) { r.flag(t, "fail_remove") }, "rolled-back", "old", nil},
+				{"removal fails", func(r wifiScriptRun) { r.flag(t, "fail_remove") }, map[string]string{"opkg": "rolled-back", "apk": "ok"}[manager], map[string]string{"opkg": "old", "apk": "new"}[manager], nil},
 				{"no BSS transition after the swap", func(r wifiScriptRun) { r.flag(t, "nobss") }, "rolled-back", "old", nil},
 				{"wifi stays down with the new package", func(r wifiScriptRun) { r.flag(t, "wifi_down_new") }, "rolled-back", "old", nil},
-				{"new fails and the old cannot be put back", func(r wifiScriptRun) { r.flag(t, "fail_install_new"); r.flag(t, "fail_install_old") }, "rollback-failed", "none", nil},
+				{"new fails and the old cannot be put back", func(r wifiScriptRun) { r.flag(t, "fail_install_new"); r.flag(t, "fail_install_old") }, "rollback-failed", map[string]string{"opkg": "none", "apk": "old"}[manager], nil},
 				{"wifi does not come back after rollback", func(r wifiScriptRun) { r.flag(t, "nobss"); r.flag(t, "wifi_down_old") }, "rollback-failed", "old", nil},
 			}
 			for _, c := range cases {
@@ -408,7 +428,7 @@ func TestWifiSwapScript(t *testing.T) {
 			t.Run("staged file changed after hashing", func(t *testing.T) {
 				r := newWifiScriptRun(t, manager)
 				ext := map[string]string{"opkg": "ipk", "apk": "apk"}[manager]
-				if err := os.WriteFile(filepath.Join(r.dir, "new", "wpad-mbedtls-1."+ext), []byte("tampered"), 0o644); err != nil {
+				if err := os.WriteFile(filepath.Join(r.dir, "new", "wpad-mbedtls_1."+ext), []byte("tampered"), 0o644); err != nil {
 					t.Fatal(err)
 				}
 				r.run(t)
@@ -436,12 +456,12 @@ func TestWifiSwapScript(t *testing.T) {
 }
 
 func TestWifiSwapScriptHasNoNetworkCommandsOrUserText(t *testing.T) {
-	for _, manager := range []string{"opkg"} {
+	for _, manager := range []string{"opkg", "apk"} {
 		script, ok := wifiSwapScript(wifiPkgDir, manager, "wpad-basic-wolfssl", "wpad-wolfssl")
 		if !ok {
 			t.Fatal("script refused")
 		}
-		for _, banned := range []string{"update", "fetch", "wget", "curl", "uclient", "--download-only", "--force-reinstall", "@DIR@", "@OLD@", "@NEW@", "@ADD@", "@REMOVE@", "@READBACK@"} {
+		for _, banned := range []string{"update", "fetch", "wget", "curl", "uclient", "--download-only", "--force-reinstall", "@DIR@", "@OLD@", "@NEW@", "@SWAP@", "@BACK@", "@WORLD@", "@READBACK@"} {
 			if strings.Contains(script, banned) {
 				t.Errorf("%s script contains %q", manager, banned)
 			}
