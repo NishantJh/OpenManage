@@ -399,7 +399,8 @@ func (a *app) runConfigChange(ctx context.Context, change configChangeRecord, se
 
 	status, detail := runStagedApply(stagedApplySpec{
 		Target: target, Session: session,
-		Grants: [][]string{{setting.Config, "read"}, {setting.Config, "write"}},
+		Grants:  [][]string{{setting.Config, "read"}, {setting.Config, "write"}},
+		Touched: []string{setting.Config},
 		Stage: func(rpcID string) string {
 			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": setting.Config, "section": setting.Section,
 				"values": map[string]string{setting.Option: change.NewValue}}); res.Status != "ok" {

@@ -758,6 +758,7 @@ func (a *app) runConfigChangeBatch(ctx context.Context, batch configChangeBatch,
 	spec := stagedApplySpec{
 		Target: target, Session: session,
 		Grants:       batchGrantObjects(fields),
+		Touched:      batchConfigs(fields),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
@@ -929,5 +930,18 @@ func batchRemovals(fields []settingField, changes []configBatchItem) []batchUCIR
 		}
 		return out[i].Option < out[j].Option
 	})
+	return out
+}
+
+// batchConfigs lists the UCI configs a batch writes.
+func batchConfigs(fields []settingField) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range fields {
+		if !seen[f.Config] {
+			seen[f.Config] = true
+			out = append(out, f.Config)
+		}
+	}
 	return out
 }
