@@ -26,7 +26,7 @@ const (
 	// Space rules (KiB). An installed package takes more than its file: the expansion
 	// factor is a deliberately conservative guess for ipk/apk to unpacked size.
 	wifiPkgInstallExpansion = 3
-	wifiPkgFlashMarginKB    = 2048
+	wifiPkgFlashMarginKB    = 1024
 	wifiPkgTmpMarginKB      = 4096
 	// Before anything is downloaded the sizes are unknown, so these floors apply.
 	wifiPkgMinFlashKB = 4096
@@ -114,10 +114,11 @@ func wifiPackagePreSpace(overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
 	return checks
 }
 
-// wifiPackageFlashNeedKB is the flash room both sets need: the new packages once
-// installed, plus the old ones in case they have to be put back, plus a margin.
+// wifiPackageFlashNeedKB is the flash room the swap needs. Staged files live in /tmp, so
+// flash holds only the installed set: the new one, or after a rollback the old one (the
+// new one is removed first), so the larger of the two plus a margin is the peak.
 func wifiPackageFlashNeedKB(newKB, oldKB int64) int64 {
-	return wifiPkgInstallExpansion*(newKB+oldKB) + wifiPkgFlashMarginKB
+	return wifiPkgInstallExpansion*max(newKB, oldKB) + wifiPkgFlashMarginKB
 }
 
 // wifiPackageStagedSpace is the exact check made once both sets are staged. tmpFreeKB
@@ -127,10 +128,10 @@ func wifiPackageStagedSpace(newKB, oldKB, overlayFreeKB, tmpFreeKB int64) []upgr
 	checks := []upgradeCheck{}
 	need := wifiPackageFlashNeedKB(newKB, oldKB)
 	if overlayFreeKB < need {
-		checks = append(checks, upgradeCheck{Name: "flash space for both sets", Status: "failed",
-			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed (new %d KiB + old %d KiB staged, installed size estimated at %dx, %d KiB margin)", overlayFreeKB, need, newKB, oldKB, wifiPkgInstallExpansion, wifiPkgFlashMarginKB)})
+		checks = append(checks, upgradeCheck{Name: "flash space for the swap", Status: "failed",
+			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed (largest of new %d KiB and old %d KiB staged, installed size estimated at %dx, %d KiB margin)", overlayFreeKB, need, newKB, oldKB, wifiPkgInstallExpansion, wifiPkgFlashMarginKB)})
 	} else {
-		checks = append(checks, upgradeCheck{Name: "flash space for both sets", Status: "ok",
+		checks = append(checks, upgradeCheck{Name: "flash space for the swap", Status: "ok",
 			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed", overlayFreeKB, need)})
 	}
 	if tmpFreeKB < wifiPkgTmpMarginKB {

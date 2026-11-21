@@ -131,8 +131,8 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 }
 
 func TestWifiPackageSpaceMaths(t *testing.T) {
-	// Flash need = 3 x (new + old) + 2048 KiB margin.
-	if got := wifiPackageFlashNeedKB(500, 300); got != 3*800+2048 {
+	// Flash need = 3 x the larger of new and old + 1024 KiB margin.
+	if got := wifiPackageFlashNeedKB(500, 300); got != 3*500+1024 {
 		t.Fatalf("flash need = %d", got)
 	}
 	need := wifiPackageFlashNeedKB(500, 300)
@@ -140,7 +140,7 @@ func TestWifiPackageSpaceMaths(t *testing.T) {
 		t.Errorf("exact fit should pass: %+v", c)
 	}
 	c := wifiPackageStagedSpace(500, 300, need-1, wifiPkgTmpMarginKB)
-	if !checksFailed(c) || c[0].Name != "flash space for both sets" || c[0].Status != "failed" || !strings.Contains(c[0].Detail, "needed") {
+	if !checksFailed(c) || c[0].Name != "flash space for the swap" || c[0].Status != "failed" || !strings.Contains(c[0].Detail, "needed") {
 		t.Errorf("one KiB short in flash must fail with a reason: %+v", c)
 	}
 	c = wifiPackageStagedSpace(500, 300, need, wifiPkgTmpMarginKB-1)

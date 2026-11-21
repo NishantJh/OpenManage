@@ -212,7 +212,7 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 		"not enough flash": {func(f *fakeWifiAP) {
 			f.newKB, f.oldKB = 3000, 1000
 			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
-		}, "flash space for both sets"},
+		}, "flash space for the swap"},
 		"not enough /tmp left": {func(f *fakeWifiAP) { f.tmpAfterKB = wifiPkgTmpMarginKB - 1 }, "temporary space"},
 	} {
 		t.Run("no change: "+name, func(t *testing.T) {
