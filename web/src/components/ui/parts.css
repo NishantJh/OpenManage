@@ -1160,3 +1160,96 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* ---------- CopyBlock, SubSteps, CheckButton (UX8) ---------- */
+.ui-copy-block {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-copy-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-copy-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-3);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-copy-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ui-substeps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-substep {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+.ui-substep.done {
+  color: var(--text-soft);
+}
+.ui-substep.current {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+.ui-substep-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: var(--fs-label);
+}
+.ui-substep.done .ui-substep-dot {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.ui-substep.current .ui-substep-dot {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.ui-check-button {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.ui-check-ok {
+  margin: 0;
+  color: var(--ok-ink);
+  font-size: var(--fs-small);
+}
+.ui-check-reason {
+  margin: 0;
+  color: var(--bad-ink);
+  font-size: var(--fs-small);
+}

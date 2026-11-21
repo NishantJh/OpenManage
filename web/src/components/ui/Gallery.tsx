@@ -13,6 +13,9 @@ import { ToastProvider, useToast } from "./Toast";
 import { FieldRow } from "./FieldRow";
 import { BasketBar } from "./BasketBar";
 import MeshWpadCard from "../mesh/MeshWpadCard";
+import { CopyBlock } from "./CopyBlock";
+import { SubSteps } from "./SubSteps";
+import { CheckButton } from "./CheckButton";
 
 const kinds: ArtKind[] = ["router", "ap-disc", "ap-desk", "switch", "unknown"];
 const states: ArtState[] = ["online", "attention", "offline"];
@@ -158,6 +161,47 @@ export default function Gallery() {
         <Section title="BasketBar">
           <Button onClick={() => setCount(count + 1)}>Add change</Button>
           <Button onClick={() => setCount(0)}>Clear</Button>
+        </Section>
+        <Section title="CopyBlock">
+          <div className="kit-wide">
+            <CopyBlock
+              tabs={[
+                {
+                  key: "command",
+                  label: "One command",
+                  text: "ssh root@192.168.1.1 sh /tmp/prepare.sh",
+                },
+                {
+                  key: "luci",
+                  label: "LuCI paste",
+                  text: "Network > Interfaces > LAN > Edit\nChange the IPv4 address, then Save & Apply.",
+                },
+              ]}
+            />
+          </div>
+        </Section>
+        <Section title="SubSteps">
+          <div className="kit-wide">
+            <SubSteps
+              steps={[
+                { label: "Copy the command", state: "done" },
+                { label: "Unplug this computer", state: "current" },
+                { label: "Run it and check", state: "todo" },
+              ]}
+            />
+          </div>
+        </Section>
+        <Section title="CheckButton">
+          <div className="kit-wide">
+            <CheckButton
+              label="Check the device"
+              onCheck={() => new Promise((ok) => setTimeout(ok, 600))}
+            />
+            <CheckButton
+              label="Check that fails"
+              onCheck={() => Promise.reject(new Error("The device did not answer."))}
+            />
+          </div>
         </Section>
       </div>
       <BasketBar count={count} onReview={() => setCount(count)} onDiscard={() => setCount(0)} />
