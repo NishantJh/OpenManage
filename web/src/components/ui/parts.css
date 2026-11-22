@@ -812,6 +812,10 @@
   background: var(--surface-2, var(--surface-3));
   border-right: 1px solid var(--line-soft);
 }
+
+.ui-flow-rail:focus-visible {
+  outline-offset: -3px;
+}
 .ui-flow-art {
   display: grid;
   place-items: center;

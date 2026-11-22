@@ -5,18 +5,24 @@
 // template-literal prefix builds it (`` `ui-pill ui-pill-${tone}` `` keeps every `ui-pill-*`).
 // "Only via a prefix" classes are listed separately so a dynamic name is never removed by mistake.
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const cssFiles = ["web/src/styles.css", "web/src/components/ui/parts.css", "web/src/components/ui/motion.css"];
+const cssFiles = [
+  "web/src/styles.css",
+  "web/src/components/ui/parts.css",
+  "web/src/components/ui/motion.css",
+];
 const sourceRoot = resolve(root, "web/src");
 const asJson = process.argv.includes("--json");
 
 // --- CSS: class selectors with their line numbers -------------------------------------------
 // Comments are blanked out (keeping newlines) so a class named in prose never counts.
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ""));
+  return text.replace(/\/\*[\s\S]*?\*\//g, (block) =>
+    block.replace(/[^\n]/g, ""),
+  );
 }
 
 function classSelectors(text) {
@@ -30,9 +36,18 @@ function classSelectors(text) {
     if (ch === "\n") line++;
     if (ch === "{") {
       const sel = prelude.trim();
-      if (sel && !sel.startsWith("@") && !/^[0-9%]/.test(sel) && !/^(from|to)$/.test(sel)) {
+      if (
+        sel &&
+        !sel.startsWith("@") &&
+        !/^[0-9%]/.test(sel) &&
+        !/^(from|to)$/.test(sel)
+      ) {
         for (const m of sel.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) {
-          found.push({ name: m[1], line: preludeLine + (sel.slice(0, m.index).match(/\n/g)?.length ?? 0) });
+          found.push({
+            name: m[1],
+            line:
+              preludeLine + (sel.slice(0, m.index).match(/\n/g)?.length ?? 0),
+          });
         }
       }
       prelude = "";
@@ -62,22 +77,30 @@ const tokens = new Set();
 const prefixes = [];
 for (const file of sources(sourceRoot)) {
   const text = readFileSync(file, "utf8");
-  // Template literals: a static head is a prefix ("ui-pill ui-pill-" keeps ui-pill-*).
+  // Template literals: extract static words around interpolations and dynamic prefixes.
   for (const m of text.matchAll(/`((?:[^`\\]|\\.)*)`/g)) {
     const raw = m[1];
-    const head = raw.split("${")[0];
-    const words = head.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
-    const last = words[words.length - 1] ?? "";
-    if (raw.includes("${") && last.length >= 3 && /[-_]$/.test(last)) prefixes.push(last);
-    for (const w of words) tokens.add(w);
+    const staticParts = raw.replace(/\$\{[^}]*\}/g, " ");
+    for (const w of staticParts.split(/[^A-Za-z0-9_-]+/)) {
+      if (w) tokens.add(w);
+    }
+    for (const pm of raw.matchAll(/([A-Za-z0-9_-]{2,}[-_])\$\{/g)) {
+      prefixes.push(pm[1]);
+    }
   }
   // Plain quoted strings (JSX attributes, arrays, ternaries).
-  for (const m of text.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g)) {
-    for (const w of (m[1] ?? m[2] ?? "").split(/[^A-Za-z0-9_-]+/)) if (w) tokens.add(w);
+  for (const m of text.matchAll(
+    /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g,
+  )) {
+    for (const w of (m[1] ?? m[2] ?? "").split(/[^A-Za-z0-9_-]+/))
+      if (w) tokens.add(w);
   }
   // Concatenation: "fp-cov-" + verdict keeps every fp-cov-* class.
   for (const m of text.matchAll(/(["'])((?:[^"'\\\n]|\\.)*)\1\s*\+/g)) {
-    const words = m[2].trimEnd().split(/[^A-Za-z0-9_-]+/).filter(Boolean);
+    const words = m[2]
+      .trimEnd()
+      .split(/[^A-Za-z0-9_-]+/)
+      .filter(Boolean);
     const last = words[words.length - 1] ?? "";
     if (last.length >= 3 && /[-_]$/.test(last)) prefixes.push(last);
   }
@@ -88,7 +111,9 @@ const files = [];
 for (const rel of cssFiles) {
   const selectors = classSelectors(readFileSync(resolve(root, rel), "utf8"));
   const seen = new Set();
-  const unique = selectors.filter((s) => (seen.has(s.name) ? false : seen.add(s.name)));
+  const unique = selectors.filter((s) =>
+    seen.has(s.name) ? false : seen.add(s.name),
+  );
   const dead = [];
   const dynamic = [];
   for (const s of unique) {
@@ -103,16 +128,30 @@ for (const rel of cssFiles) {
 if (asJson) {
   console.log(JSON.stringify(files, null, 2));
 } else {
-  console.log(`Dead CSS report (read-only) - checked against web/src/**/*.{ts,tsx}\n`);
+  console.log(
+    `Dead CSS report (read-only) - checked against web/src/**/*.{ts,tsx}\n`,
+  );
   let deadTotal = 0;
   let dynamicTotal = 0;
   for (const f of files) {
     deadTotal += f.dead.length;
     dynamicTotal += f.dynamic.length;
-    console.log(`${f.file}: ${f.total} class selectors, ${f.dead.length} unused`);
-    for (const s of f.dead) console.log(`  dead  ${f.file.replace(/^web\/src\//, "")}:${s.line} .${s.name}`);
-    for (const s of f.dynamic) console.log(`  prefix ${f.file.replace(/^web\/src\//, "")}:${s.line} .${s.name} (built by "${s.prefix}")`);
+    console.log(
+      `${f.file}: ${f.total} class selectors, ${f.dead.length} unused`,
+    );
+    for (const s of f.dead)
+      console.log(
+        `  dead  ${f.file.replace(/^web\/src\//, "")}:${s.line} .${s.name}`,
+      );
+    for (const s of f.dynamic)
+      console.log(
+        `  prefix ${f.file.replace(/^web\/src\//, "")}:${s.line} .${s.name} (built by "${s.prefix}")`,
+      );
   }
-  console.log(`\n${deadTotal} unused class selectors, ${dynamicTotal} used through a template prefix.`);
-  console.log("Remove only the 'dead' lines, after `grep -rn \"<name>\" web/` confirms no other file uses the name.");
+  console.log(
+    `\n${deadTotal} unused class selectors, ${dynamicTotal} used through a template prefix.`,
+  );
+  console.log(
+    "Remove only the 'dead' lines, after `grep -rn \"<name>\" web/` confirms no other file uses the name.",
+  );
 }

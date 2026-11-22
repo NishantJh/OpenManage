@@ -2345,7 +2345,7 @@ details.table-card > .ui-table-wrap {
   right: 20px;
   bottom: 20px;
   /* Above the Map phone sheet (19), below modals (50), so its button is never covered. */
-  z-index: 30;
+  z-index: var(--z-coach);
   display: flex;
   align-items: center;
   gap: 10px;

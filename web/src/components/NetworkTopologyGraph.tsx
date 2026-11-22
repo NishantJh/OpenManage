@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { navigate } from "../nav";
 import type {
   NetworkDevice,
@@ -58,6 +58,7 @@ export default function NetworkTopologyGraph({
   clients: WifiClient[];
   usage: UsageInterface[];
 }) {
+  const idPrefix = useId();
   const [picked, setPicked] = useState<string | null>(null);
   const router = devices.find((d) => d.role === "router");
   const others = devices.filter((d) => d !== router);
@@ -411,7 +412,7 @@ export default function NetworkTopologyGraph({
             ...(more > 0 ? [clientChip(null, x, start + visible.length * (CH + CGAP), more)] : []),
           ];
         })}
-        {nodes.map((n) => {
+        {nodes.map((n, idx) => {
           const count = n.device ? (clientsByDevice.get(n.device.device_id)?.length ?? 0) : 0;
           const tone =
             n.kind === "internet"
@@ -425,7 +426,7 @@ export default function NetworkTopologyGraph({
               className="topo-node"
               role="button"
               tabIndex={0}
-              aria-labelledby={`topo-${n.id}-name topo-${n.id}-sub${count > 0 ? ` topo-${n.id}-count` : ""}`}
+              aria-labelledby={`topo-${idPrefix}-${idx}-name topo-${idPrefix}-${idx}-sub${count > 0 ? ` topo-${idPrefix}-${idx}-count` : ""}`}
               aria-pressed={picked === n.id}
               onClick={() => setPicked(picked === n.id ? null : n.id)}
               onKeyDown={(ev) => {
@@ -480,7 +481,7 @@ export default function NetworkTopologyGraph({
                 transform={`translate(${n.x + 5} ${n.y + NH / 2 - 12})`}
               />
               <text
-                id={`topo-${n.id}-name`}
+                id={`topo-${idPrefix}-${idx}-name`}
                 x={n.x + 34}
                 y={n.y + 21}
                 fill="var(--text)"
@@ -488,16 +489,16 @@ export default function NetworkTopologyGraph({
                 fontWeight="600"
               >
                 {clip(n.label, 18)}
-              </text>{" "}
+              </text>
               <text
-                id={`topo-${n.id}-sub`}
+                id={`topo-${idPrefix}-${idx}-sub`}
                 x={n.x + 34}
                 y={n.y + 35}
                 fill="var(--muted)"
                 fontSize="9"
               >
                 {clip(n.sub, 30)}
-              </text>{" "}
+              </text>
               {count > 0 && (
                 <g>
                   <title>
@@ -513,7 +514,7 @@ export default function NetworkTopologyGraph({
                     stroke="var(--faint)"
                   />
                   <text
-                    id={`topo-${n.id}-count`}
+                    id={`topo-${idPrefix}-${idx}-count`}
                     x={n.x + NW - 25}
                     y={n.y + 19}
                     fill="var(--text-soft)"
