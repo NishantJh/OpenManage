@@ -564,7 +564,7 @@ export default function Ipam({ role }: { role: Role }) {
                         <Button
                           variant="link"
                           linkTone="primary"
-                          ariaLabel={"Add a name for " + a.ip}
+                          ariaLabel={"Add name for " + a.ip}
                           onClick={() => addName(a)}
                         >
                           Add name

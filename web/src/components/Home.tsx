@@ -51,6 +51,7 @@ import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
+import { nextItemLabel } from "./attention/nextItem";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
@@ -254,12 +255,32 @@ export default function Home({
               {simple && !showAll && heroItems.length > 0 ? (
                 <>
                   <GuidedCard
-                    items={heroItems.map((item) => ({
-                      id: item.key,
-                      title: item.title,
-                      body: <p>{item.detail}</p>,
-                      primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
-                    }))}
+                    items={heroItems.map((item, at) => {
+                      const first = item.devices?.[0];
+                      const dev = first
+                        ? devices.find((d) =>
+                            first.id ? d.id === first.id : d.name === first.name,
+                          )
+                        : undefined;
+                      return {
+                        id: item.key,
+                        title: item.title,
+                        body: <p>{item.detail}</p>,
+                        art: dev ? (
+                          <DeviceArt
+                            kind={artKind(dev.role, dev.model)}
+                            state={dev.status === "offline" ? "offline" : "attention"}
+                            size={40}
+                            label={dev.name}
+                          />
+                        ) : undefined,
+                        next: nextItemLabel(heroItems, at),
+                        primary: {
+                          label: item.action.label || "Open",
+                          onClick: () => fixItem(item),
+                        },
+                      };
+                    })}
                   />
                   {heroItems.length > 1 && (
                     <Button variant="link" onClick={() => setShowAll(true)}>
