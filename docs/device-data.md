@@ -147,6 +147,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 - Prepare a new device (OB0b) reads the address plan (`ipamView`) only. It stores nothing: the device does not exist in OpenManage until it is added, and what it learns then goes through the normal add and read path.
 - Home hero and network picture (UX4) read only the device list, client list and attention feed Home already holds; no fetch added.
 - Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card and go to the server only as the keys to skip at apply. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
+- Mesh `wpad-mesh-*` package check (OB6a, `mesh_wpad_check.go`) reads only stored `device/package` records (`Facts` bucket) across enrolled APs; it never contacts a device and stores nothing new.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.
@@ -261,7 +262,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
-UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor).
+UX6 (device page), UX7 (Wi-Fi page), and OB6a (`MeshWpadCard`) store nothing new: they read existing buckets (`device/package` in `Facts` for OB6a, and existing routes for UX6/UX7).
 
 ### 9.2 Rules
 

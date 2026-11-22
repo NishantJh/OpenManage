@@ -1989,6 +1989,35 @@ tr.selected td {
 .device-firmware {
   margin-bottom: 24px;
 }
+.mesh-wpad-choice {
+  margin-bottom: var(--space-3);
+}
+.mesh-wpad-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.mesh-wpad-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.mesh-wpad-list li:last-child {
+  border-bottom: 0;
+}
+.mesh-wpad-list li > span:first-child {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.mesh-wpad-list small {
+  color: var(--muted);
+}
 .device-firmware .section-head select {
   max-width: 220px;
 }
