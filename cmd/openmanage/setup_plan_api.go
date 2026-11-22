@@ -106,13 +106,17 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := setupPlanResponse{Plan: buildSetupPlan(role, sc.Cfg, users, in), Conflicts: []string{}}
 	if role == setupRoleAP && in.Mesh {
-		if nodes, err := a.meshNodes(r.Context()); err == nil {
-			m := meshWpadCheck(nodes)
-			resp.MeshWpad = &m
+		nodes, err := a.meshNodes(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the stored mesh packages")
+			return
+		}
+		m := meshWpadCheck(nodes)
+		resp.MeshWpad = &m
+		if reason := meshBlockReason(m); reason != "" {
+			resp.Plan.Blocked = append(resp.Plan.Blocked, reason)
+		} else {
 			resp.Plan.Notes = append(resp.Plan.Notes, m.Message)
-			if reason := meshBlockReason(m); reason != "" {
-				resp.Plan.Blocked = append(resp.Plan.Blocked, reason)
-			}
 		}
 	}
 	if role == setupRoleAP {

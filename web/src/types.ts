@@ -1743,6 +1743,7 @@ export type MeshWpad = {
   message: string;
   target?: string;
   target_build?: string;
+  target_choices?: string[];
 };
 export type ReachView = {
   band: "5" | "2.4";

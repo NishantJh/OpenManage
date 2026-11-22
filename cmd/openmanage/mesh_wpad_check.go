@@ -2,12 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 )
 
-// OB6a: every node that joins a mesh must run the same full wpad build, name and version.
+// OB6a: every node that joins a mesh must run the same full wpad-mesh-* build, name and version.
 // Mixed wpad builds broke the SAE data path in the lab (2026-11-21). This is a read-only check
 // over the stored package bucket: no device is contacted and nothing is installed.
 
@@ -30,48 +29,140 @@ type meshWpadResult struct {
 	Ready   bool           `json:"ready"`
 	Nodes   []meshWpadNode `json:"nodes"`
 	Message string         `json:"message"`
-	// Target is the build the others run (or the first full build) for the upgrade action.
-	Target      string `json:"target,omitempty"`
-	TargetBuild string `json:"target_build,omitempty"`
+	// Target is the single wpad-mesh-* build all nodes should run, empty when nodes disagree
+	// on SSL library (in which case TargetChoices lists the candidate builds to pick from).
+	Target        string   `json:"target,omitempty"`
+	TargetBuild   string   `json:"target_build,omitempty"`
+	TargetChoices []string `json:"target_choices,omitempty"`
 }
 
-// meshWpadCheck classifies every node and requires one identical full build on all of them.
+// meshWpadFull lists the OpenWrt wpad packages built with 802.11s SAE mesh support.
+var meshWpadFull = map[string]bool{
+	"wpad-mesh-mbedtls": true,
+	"wpad-mesh-wolfssl": true,
+	"wpad-mesh-openssl": true,
+}
+
+func meshTLSLib(pkg string) string {
+	for _, lib := range tlsLibraries {
+		if strings.HasSuffix(pkg, "-"+lib) {
+			return lib
+		}
+	}
+	return ""
+}
+
+func meshTargetFor(pkg string) string {
+	if meshWpadFull[pkg] {
+		return pkg
+	}
+	if lib := meshTLSLib(pkg); lib != "" {
+		return "wpad-mesh-" + lib
+	}
+	if pkg == "wpad-mini" || pkg == "wpad" {
+		return "wpad-mesh-mbedtls"
+	}
+	return ""
+}
+
+// meshWpadCheck classifies every node in two passes and requires at least two nodes running
+// the exact same wpad-mesh-* build (name and version). It never auto-picks across SSL libraries.
 func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	out := meshWpadResult{Nodes: []meshWpadNode{}}
 	if len(nodes) == 0 {
 		out.Message = "Add the access points that will join the mesh first."
 		return out
 	}
-	reference := ""
-	referenceVersion := ""
+
+	// Pass 1: inspect all nodes to choose a reference full mesh build (majority, tie-broken
+	// by first occurrence) and detect SSL library disagreements.
+	type buildKey struct{ pkg, ver string }
+	fullCounts := map[buildKey]int{}
+	var fullOrder []buildKey
+	tlsSeen := map[string]bool{}
+	var nonMeshTargets []string
+
 	for _, n := range nodes {
+		pkg := strings.TrimSpace(n.Wpad)
+		ver := strings.TrimSpace(n.Version)
+		if !n.Known || pkg == "" || ver == "" {
+			continue
+		}
+		if lib := meshTLSLib(pkg); lib != "" {
+			tlsSeen[lib] = true
+		}
+		if meshWpadFull[pkg] {
+			k := buildKey{pkg: pkg, ver: ver}
+			if fullCounts[k] == 0 {
+				fullOrder = append(fullOrder, k)
+			}
+			fullCounts[k]++
+		} else if t := meshTargetFor(pkg); t != "" {
+			nonMeshTargets = append(nonMeshTargets, t)
+		}
+	}
+
+	reference, referenceVersion := "", ""
+	bestCount := 0
+	for _, k := range fullOrder {
+		if fullCounts[k] > bestCount {
+			bestCount = fullCounts[k]
+			reference, referenceVersion = k.pkg, k.ver
+		}
+	}
+
+	var choices []string
+	if len(tlsSeen) > 1 {
+		for _, lib := range tlsLibraries {
+			if tlsSeen[lib] {
+				choices = append(choices, "wpad-mesh-"+lib)
+			}
+		}
+		sort.Strings(choices)
+		out.TargetChoices = choices
+	} else if reference != "" {
+		out.Target = reference
+		out.TargetBuild = referenceVersion
+	} else if len(nonMeshTargets) > 0 {
+		out.Target = nonMeshTargets[0]
+	}
+
+	// Pass 2: classify every node against the resolved reference.
+	allUnknown := true
+	for _, n := range nodes {
+		pkg := strings.TrimSpace(n.Wpad)
+		ver := strings.TrimSpace(n.Version)
 		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name}
 		switch {
-		case !n.Known || n.Wpad == "":
+		case !n.Known || pkg == "":
 			node.State = "unknown"
 			node.Detail = "the stored packages do not name a Wi-Fi package yet; refresh this device"
-		case !wifiPackageFull[n.Wpad]:
+		case ver == "":
+			node.State = "unknown"
+			node.Detail = "the stored package version is missing; refresh this device"
+		case !meshWpadFull[pkg]:
+			allUnknown = false
 			node.State = "basic_or_mini"
-			node.Detail = n.Wpad + " is not a full build"
-			if reference == "" {
-				reference, referenceVersion = fullTargetFor(n.Wpad), ""
-			}
+			node.Detail = pkg + " " + ver + " is not a full mesh build"
 		default:
-			if reference == "" {
-				reference, referenceVersion = n.Wpad, n.Version
-			}
-			if n.Wpad == reference && n.Version == referenceVersion {
+			allUnknown = false
+			if pkg == reference && ver == referenceVersion {
 				node.State = "ok"
-				node.Detail = n.Wpad + " " + n.Version
+				node.Detail = pkg + " " + ver
 			} else {
 				node.State = "mixed_build"
-				node.Detail = n.Wpad + " " + n.Version + ", others run " + reference + " " + referenceVersion
+				node.Detail = pkg + " " + ver + ", others run " + reference + " " + referenceVersion
 			}
 		}
 		out.Nodes = append(out.Nodes, node)
 	}
-	out.Target = reference
-	out.TargetBuild = referenceVersion
+
+	if len(nodes) < 2 {
+		out.Ready = false
+		out.Message = "A mesh needs at least two access points."
+		return out
+	}
+
 	out.Ready = true
 	for _, n := range out.Nodes {
 		if n.State != "ok" {
@@ -83,30 +174,36 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 		out.Message = "All mesh nodes run " + reference + " " + referenceVersion + "."
 		return out
 	}
-	if reference == "" {
-		out.Message = "Both access points must run the same full Wi-Fi package. Neither node has a full build yet; pick one build for both."
-	} else {
-		bad := ""
-		for _, n := range out.Nodes {
-			if n.State != "ok" {
-				bad = n.Name + " has " + n.Detail
-				break
-			}
-		}
-		out.Message = "Both access points must run the same full Wi-Fi package. " + bad + "."
+
+	lead := "Every mesh access point must run the same full mesh Wi-Fi package."
+	if len(nodes) == 2 {
+		lead = "Both access points must run the same full mesh Wi-Fi package."
 	}
+	if allUnknown {
+		out.Message = lead + " Refresh each device to read its installed packages first."
+		return out
+	}
+
+	var parts []string
+	for _, n := range nodes {
+		pkg := strings.TrimSpace(n.Wpad)
+		ver := strings.TrimSpace(n.Version)
+		if !n.Known || pkg == "" || ver == "" {
+			parts = append(parts, n.Name+" has unknown packages")
+		} else {
+			parts = append(parts, n.Name+" has "+pkg+" "+ver)
+		}
+	}
+	msg := lead + " " + strings.Join(parts, "; ") + "."
+	if len(out.TargetChoices) > 1 {
+		msg += " Pick one SSL library build for all nodes."
+	}
+	out.Message = msg
 	return out
 }
 
-func fullTargetFor(name string) string {
-	if target, ok := wifiPackageVariants[name]; ok {
-		return target
-	}
-	return ""
-}
-
-// meshNodes reads every access point's stored wpad package. A node with no stored package is
-// unknown, never assumed fine.
+// meshNodes reads every access point's stored wpad package in one query. A node with zero or
+// multiple stored wpad packages is marked unknown, never assumed fine.
 func (a *app) meshNodes(ctx context.Context) ([]nodePackages, error) {
 	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices
 		WHERE role IN ('ap','access_point') ORDER BY name, id`)
@@ -115,30 +212,52 @@ func (a *app) meshNodes(ctx context.Context) ([]nodePackages, error) {
 	}
 	defer rows.Close()
 	var nodes []nodePackages
+	var ids []string
 	for rows.Next() {
 		var n nodePackages
 		if err := rows.Scan(&n.DeviceID, &n.Name); err != nil {
 			return nil, err
 		}
 		nodes = append(nodes, n)
+		ids = append(ids, n.DeviceID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if len(nodes) == 0 {
+		return nodes, nil
+	}
+
+	pkgRows, err := a.db.Query(ctx, `SELECT device_id::text, key, COALESCE(fields->>'version', '')
+		FROM device_records
+		WHERE device_id = ANY($1::uuid[]) AND category = 'device' AND entity = 'package'
+			AND (key = 'wpad' OR key LIKE 'wpad-%')
+		ORDER BY device_id, key`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer pkgRows.Close()
+
+	type pkgHit struct{ key, ver string }
+	byDevice := map[string][]pkgHit{}
+	for pkgRows.Next() {
+		var devID, key, ver string
+		if err := pkgRows.Scan(&devID, &key, &ver); err != nil {
+			return nil, err
+		}
+		byDevice[devID] = append(byDevice[devID], pkgHit{key: key, ver: strings.TrimSpace(ver)})
+	}
+	if err := pkgRows.Err(); err != nil {
+		return nil, err
+	}
+
 	for i := range nodes {
-		var name string
-		var fields []byte
-		err := a.db.QueryRow(ctx, `SELECT key, fields FROM device_records
-			WHERE device_id=$1 AND category='device' AND entity='package' AND key LIKE 'wpad-%'
-			ORDER BY key LIMIT 1`, nodes[i].DeviceID).Scan(&name, &fields)
-		if err != nil {
-			continue
+		hits := byDevice[nodes[i].DeviceID]
+		if len(hits) == 1 && hits[0].ver != "" {
+			nodes[i].Wpad = hits[0].key
+			nodes[i].Version = hits[0].ver
+			nodes[i].Known = true
 		}
-		var doc struct {
-			Version string `json:"version"`
-		}
-		_ = json.Unmarshal(fields, &doc)
-		nodes[i].Wpad, nodes[i].Version, nodes[i].Known = name, doc.Version, true
 	}
 	sort.Slice(nodes, func(i, j int) bool {
 		if nodes[i].Name == nodes[j].Name {
@@ -156,7 +275,7 @@ func meshBlockReason(r meshWpadResult) string {
 	}
 	msg := strings.TrimSpace(r.Message)
 	if msg == "" {
-		msg = "mesh nodes do not all run the same full Wi-Fi package"
+		msg = "mesh nodes do not all run the same full mesh Wi-Fi package"
 	}
 	return msg
 }

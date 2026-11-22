@@ -57,29 +57,33 @@ export default function Gallery() {
             </div>
           ))}
         </Section>
-        <Section title="Mesh Wi-Fi package">
-          <MeshWpadCard
-            view={{
-              ready: false,
-              message:
-                "Both access points must run the same full Wi-Fi package. Upstairs has wpad-basic-mbedtls.",
-              target: "wpad-mbedtls",
-              nodes: [
-                {
-                  device_id: "a",
-                  name: "Living room",
-                  state: "ok",
-                  detail: "wpad-mbedtls 2025.01.1",
-                },
-                {
-                  device_id: "b",
-                  name: "Upstairs",
-                  state: "basic_or_mini",
-                  detail: "wpad-basic-mbedtls is not a full build",
-                },
-              ],
-            }}
-          />
+        <Section title="MeshWpadCard (OB6a)">
+          <div className="kit-wide">
+            <MeshWpadCard
+              view={{
+                ready: false,
+                message:
+                  "Both access points must run the same full mesh Wi-Fi package. Living room has wpad-mesh-mbedtls 2025.01.1; Upstairs has wpad-basic-mbedtls 2025.01.1.",
+                target: "wpad-mesh-mbedtls",
+                target_build: "2025.01.1",
+                nodes: [
+                  {
+                    device_id: "a",
+                    name: "Living room",
+                    state: "ok",
+                    detail: "wpad-mesh-mbedtls 2025.01.1",
+                  },
+                  {
+                    device_id: "b",
+                    name: "Upstairs",
+                    state: "basic_or_mini",
+                    detail: "wpad-basic-mbedtls 2025.01.1 is not a full mesh build",
+                  },
+                ],
+              }}
+              onUpgrade={() => {}}
+            />
+          </div>
         </Section>
         <Section title="Illustration">
           {pics.map((p) => (
