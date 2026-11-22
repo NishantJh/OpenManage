@@ -16,6 +16,26 @@ describe("CopyBlock", () => {
     expect(html).toContain("LuCI paste");
     expect(html).toContain("ssh root@192.168.1.1");
     expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('class="sr-only"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('role="region"');
+  });
+
+  it("hides the switcher for a single tab and clamps out-of-bounds index", () => {
+    const single = renderToStaticMarkup(createElement(CopyBlock, { tabs: [tabs[0]] }));
+    expect(single).toContain("ssh root@192.168.1.1");
+    expect(single).not.toContain('role="radiogroup"');
+
+    const clamped = renderToStaticMarkup(
+      createElement(CopyBlockView, {
+        tabs: [tabs[0]],
+        at: 3,
+        copied: false,
+        onPick: () => {},
+        onCopy: () => {},
+      }),
+    );
+    expect(clamped).toContain("ssh root@192.168.1.1");
   });
 
   it("shows the block for the picked tab", () => {
@@ -30,7 +50,7 @@ describe("CopyBlock", () => {
     );
     expect(html).toContain("Network &gt; Interfaces");
     expect(html).not.toContain("ssh root@");
-    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
   });
 
   it("switches tabs by key and falls back to the first", () => {

@@ -5,18 +5,22 @@ import { Check } from "lucide-react";
 export type SubStepState = "done" | "current" | "todo";
 
 export function SubSteps({ steps }: { steps: { label: string; state: SubStepState }[] }) {
+  if (steps.length === 0) return null;
   return (
     <ol className="ui-substeps">
       {steps.map((step, i) => (
         <li
-          key={step.label}
+          key={`${i}-${step.label}`}
           className={`ui-substep ${step.state}`}
           aria-current={step.state === "current" ? "step" : undefined}
         >
-          <span className="ui-substep-dot" aria-hidden>
+          <span className="ui-substep-dot" aria-hidden="true">
             {step.state === "done" ? <Check size={12} /> : i + 1}
           </span>
-          <span>{step.label}</span>
+          <span>
+            {step.label}
+            {step.state === "done" && <span className="sr-only"> (done)</span>}
+          </span>
         </li>
       ))}
     </ol>

@@ -1190,14 +1190,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.ui-copy-live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .ui-substeps {
   display: grid;
   gap: var(--space-2);
@@ -1243,13 +1235,17 @@
   gap: var(--space-2);
   justify-items: start;
 }
-.ui-check-ok {
+.ui-check-ok,
+.ui-check-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   margin: 0;
-  color: var(--ok-ink);
   font-size: var(--fs-small);
 }
+.ui-check-ok {
+  color: var(--ok-ink);
+}
 .ui-check-reason {
-  margin: 0;
   color: var(--bad-ink);
-  font-size: var(--fs-small);
 }
