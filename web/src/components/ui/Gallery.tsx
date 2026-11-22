@@ -192,16 +192,16 @@ export default function Gallery() {
           </div>
         </Section>
         <Section title="CheckButton">
-          <div className="kit-wide">
-            <CheckButton
-              label="Check the device"
-              onCheck={() => new Promise((ok) => setTimeout(ok, 600))}
-            />
-            <CheckButton
-              label="Check that fails"
-              onCheck={() => Promise.reject(new Error("The device did not answer."))}
-            />
-          </div>
+          <CheckButton
+            variant="primary"
+            label="Check the device"
+            onCheck={() => new Promise((ok) => setTimeout(ok, 600))}
+          />
+          <CheckButton
+            variant="secondary"
+            label="Check that fails"
+            onCheck={() => Promise.reject(new Error("The device did not answer."))}
+          />
         </Section>
       </div>
       <BasketBar count={count} onReview={() => setCount(count)} onDiscard={() => setCount(0)} />

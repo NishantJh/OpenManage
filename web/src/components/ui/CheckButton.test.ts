@@ -10,6 +10,13 @@ const view = (state: CheckState) =>
   );
 
 describe("CheckButton", () => {
+  it("renders idle state without status messages", () => {
+    const html = view({ phase: "idle" });
+    expect(html).toContain("Check the device");
+    expect(html).not.toContain("Check passed.");
+    expect(html).not.toContain('role="alert"');
+  });
+
   it("runs the callback once and passes", async () => {
     const check = vi.fn(async () => {});
     await expect(runCheck(check)).resolves.toEqual({ phase: "ok" });
@@ -34,10 +41,10 @@ describe("CheckButton", () => {
     expect(check).toHaveBeenCalledTimes(1);
   });
 
-  it("has a plain reason when the failure carries no message", async () => {
+  it("has a plain reason when the failure carries no message or whitespace", async () => {
     await expect(
       runCheck(async () => {
-        throw new Error("");
+        throw new Error("   ");
       }),
     ).resolves.toEqual({ phase: "failed", reason: "The check did not finish. Try again." });
   });
@@ -46,10 +53,11 @@ describe("CheckButton", () => {
     const ok = view({ phase: "ok" });
     expect(ok).toContain("Check passed.");
     expect(ok).toContain("Check again");
+    expect(ok).toContain('role="status"');
 
     const failed = view({ phase: "failed", reason: "The device did not answer." });
     expect(failed).toContain("The device did not answer.");
     expect(failed).toContain("Check again");
-    expect(failed).toContain('role="status"');
+    expect(failed).toContain('role="alert"');
   });
 });

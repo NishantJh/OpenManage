@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, TriangleAlert } from "lucide-react";
 import { Button } from "./kit";
 import { plainError } from "../../plainError";
 
@@ -14,7 +14,7 @@ export async function runCheck(check: () => Promise<void>): Promise<CheckState> 
     await check();
     return { phase: "ok" };
   } catch (e) {
-    const reason = e instanceof Error ? e.message : "";
+    const reason = (e instanceof Error ? e.message : typeof e === "string" ? e : "").trim();
     return {
       phase: "failed",
       reason: plainError(reason) || "The check did not finish. Try again.",
@@ -25,30 +25,27 @@ export async function runCheck(check: () => Promise<void>): Promise<CheckState> 
 export function CheckButtonView({
   state,
   label,
+  variant = "secondary",
   onCheck,
 }: {
   state: CheckState;
   label: string;
+  variant?: "primary" | "secondary";
   onCheck: () => void;
 }) {
   return (
     <div className="ui-check-button">
-      <Button
-        variant="primary"
-        busy={state.phase === "running"}
-        icon={state.phase === "ok" ? <Check size={15} /> : undefined}
-        onClick={onCheck}
-      >
+      <Button variant={variant} busy={state.phase === "running"} onClick={onCheck}>
         {state.phase === "idle" ? label : state.phase === "running" ? "Checking" : "Check again"}
       </Button>
       {state.phase === "ok" && (
         <p className="ui-check-ok" role="status">
-          Check passed.
+          <Check size={14} aria-hidden="true" /> Check passed.
         </p>
       )}
       {state.phase === "failed" && (
-        <p className="ui-check-reason" role="status">
-          {state.reason}
+        <p className="ui-check-reason" role="alert">
+          <TriangleAlert size={14} aria-hidden="true" /> {state.reason}
         </p>
       )}
     </div>
@@ -58,15 +55,30 @@ export function CheckButtonView({
 export function CheckButton({
   onCheck,
   label = "Check",
+  variant = "secondary",
 }: {
   onCheck: () => Promise<void>;
   label?: string;
+  variant?: "primary" | "secondary";
 }) {
   const [state, setState] = useState<CheckState>({ phase: "idle" });
+  const mounted = useRef(true);
+  const running = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   async function run() {
-    if (state.phase === "running") return;
+    if (running.current) return;
+    running.current = true;
     setState({ phase: "running" });
-    setState(await runCheck(onCheck));
+    const next = await runCheck(onCheck);
+    running.current = false;
+    if (mounted.current) setState(next);
   }
-  return <CheckButtonView state={state} label={label} onCheck={() => void run()} />;
+  return (
+    <CheckButtonView state={state} label={label} variant={variant} onCheck={() => void run()} />
+  );
 }

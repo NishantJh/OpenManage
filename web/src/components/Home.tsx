@@ -256,8 +256,12 @@ export default function Home({
                 <>
                   <GuidedCard
                     items={heroItems.map((item, at) => {
-                      const id = item.devices?.[0]?.id;
-                      const dev = id ? devices.find((d) => d.id === id) : undefined;
+                      const first = item.devices?.[0];
+                      const dev = first
+                        ? devices.find((d) =>
+                            first.id ? d.id === first.id : d.name === first.name,
+                          )
+                        : undefined;
                       return {
                         id: item.key,
                         title: item.title,
@@ -265,7 +269,7 @@ export default function Home({
                         art: dev ? (
                           <DeviceArt
                             kind={artKind(dev.role, dev.model)}
-                            state="attention"
+                            state={dev.status === "offline" ? "offline" : "attention"}
                             size={40}
                             label={dev.name}
                           />
