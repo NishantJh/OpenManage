@@ -2,7 +2,7 @@ import "./software.css";
 import { startPoll } from "../useApi";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
-import { Download, PackagePlus, Trash2 } from "lucide-react";
+import { Download, FileCheck2, PackageCheck, PackagePlus, RotateCcw, Trash2 } from "lucide-react";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 import { apiJSON, csrfToken } from "../api";
 import type {
@@ -296,7 +296,12 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         </Callout>
       )}
       {admin && (
-        <Card title="Add a package" subtitle=".ipk or .apk, up to 32 MiB" tone="blue">
+        <Card
+          icon={<PackagePlus size={16} aria-hidden="true" />}
+          title="Add a package"
+          subtitle=".ipk or .apk, up to 32 MiB"
+          tone="blue"
+        >
           <div className="upgrade-body">
             <div className="snapshot-controls">
               <FileInput
@@ -330,6 +335,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
       {review && (
         <Card
           className="review-card"
+          icon={<FileCheck2 size={16} aria-hidden="true" />}
           title={"Review " + review.name + " " + review.version}
           subtitle="pending, expires after an hour"
           tone="amber"
@@ -409,6 +415,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         </p>
       )}
       <Card
+        icon={<PackageCheck size={16} aria-hidden="true" />}
         title={"Confirmed packages (" + confirmed.length + ")"}
         tone="blue"
         action={<RefreshButton onRefresh={loadSources} />}
@@ -515,12 +522,11 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         </div>
       </div>
       {pick && device && (
-        <div className="table-card">
-          <div className="table-meta">
-            <span>
-              ● &nbsp; Install {pick.name} {pick.version} on {device.name}
-            </span>
-          </div>
+        <Card
+          icon={<Download size={16} aria-hidden="true" />}
+          tone="blue"
+          title={"Install " + pick.name + " " + pick.version + " on " + device.name}
+        >
           <div className="upgrade-body">
             <p>
               The device is checked first (format, architecture, free space, and that nothing it
@@ -555,15 +561,14 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
       {all && device && (
-        <div className="table-card">
-          <div className="table-meta">
-            <span>
-              ● &nbsp; Reinstall {fitting.length} packages on {device.name}
-            </span>
-          </div>
+        <Card
+          icon={<RotateCcw size={16} aria-hidden="true" />}
+          tone="blue"
+          title={"Reinstall " + fitting.length + " packages on " + device.name}
+        >
           <div className="upgrade-body">
             <p>
               They are installed one after another, each with the same checks and hash verification
@@ -605,7 +610,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
       {lastBatch && (
         <p className="empty-line">
@@ -619,17 +624,16 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         </p>
       )}
       {reinstalls.length > 0 && (
-        <div className="table-card">
-          <div className="table-meta">
-            <span>
-              ● &nbsp; Needs reinstalling &nbsp; <b>{reinstalls.length}</b>
-            </span>
-            <span>nothing is reinstalled automatically</span>
-          </div>
-          {admin && fitting.length > 1 && !all && (
-            <div className="upgrade-body">
+        <Card
+          icon={<RotateCcw size={16} aria-hidden="true" />}
+          tone="amber"
+          title={"Needs reinstalling (" + reinstalls.length + ")"}
+          subtitle="Nothing is reinstalled automatically."
+          action={
+            admin && fitting.length > 1 && !all ? (
               <Button
                 variant="primary"
+                size="sm"
                 disabled={busy || running}
                 onClick={() => {
                   setAll(true);
@@ -640,8 +644,9 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               >
                 Reinstall all ({fitting.length})…
               </Button>
-            </div>
-          )}
+            ) : undefined
+          }
+        >
           <DataTable<(typeof reinstalls)[number]>
             rowKey={(r) => r.name}
             rows={reinstalls}
@@ -683,14 +688,13 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
               },
             ]}
           />
-        </div>
+        </Card>
       )}
-      <div className="table-card">
-        <div className="table-meta">
-          <span>
-            ● &nbsp; Installs on {device?.name ?? "this device"} &nbsp; <b>{installs.length}</b>
-          </span>
-        </div>
+      <Card
+        icon={<PackageCheck size={16} aria-hidden="true" />}
+        tone="slate"
+        title={"Installs on " + (device?.name ?? "this device") + " (" + installs.length + ")"}
+      >
         {installs.length === 0 ? (
           <p className="empty-line">No packages installed from a source yet.</p>
         ) : (
@@ -726,7 +730,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
             ))}
           </div>
         )}
-      </div>
+      </Card>
       {dialog}
     </div>
   );

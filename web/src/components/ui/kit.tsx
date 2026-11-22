@@ -341,6 +341,7 @@ export function ActivityFeed({
     text: ReactNode;
     time: ReactNode;
     tone?: string;
+    action?: ReactNode;
   }[];
 }) {
   return (
@@ -352,6 +353,7 @@ export function ActivityFeed({
             <p>{item.text}</p>
             <small>{item.time}</small>
           </div>
+          {item.action}
         </div>
       ))}
     </div>

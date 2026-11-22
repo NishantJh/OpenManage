@@ -245,23 +245,46 @@ export function TextArea({
   onChange,
   label,
   help,
+  id: idProp,
   rows = 5,
   maxLength,
   placeholder,
   disabled = false,
+  invalid = false,
+  spellCheck,
   ariaLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: ReactNode;
   help?: ReactNode;
+  id?: string;
   rows?: number;
   maxLength?: number;
   placeholder?: string;
   disabled?: boolean;
+  invalid?: boolean;
+  spellCheck?: boolean;
   ariaLabel?: string;
 }) {
-  const id = useId();
+  const autoId = useId();
+  const id = idProp ?? autoId;
+  const control = (
+    <textarea
+      id={id}
+      className={invalid ? "ui-input ui-textarea invalid" : "ui-input ui-textarea"}
+      value={value}
+      rows={rows}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      disabled={disabled}
+      spellCheck={spellCheck}
+      aria-invalid={invalid || undefined}
+      aria-label={label ? undefined : ariaLabel}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+  if (!label && !help) return control;
   return (
     <span className="ui-field">
       {label && (
@@ -269,17 +292,7 @@ export function TextArea({
           {label}
         </label>
       )}
-      <textarea
-        id={id}
-        className="ui-input ui-textarea"
-        value={value}
-        rows={rows}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        disabled={disabled}
-        aria-label={label ? undefined : ariaLabel}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {control}
       {help && <span className="ui-field-help">{help}</span>}
     </span>
   );
@@ -306,7 +319,11 @@ export function FileInput({
         disabled={disabled}
         tabIndex={-1}
         aria-hidden="true"
-        onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = "";
+          onFile(f);
+        }}
       />
       <Button variant="secondary" disabled={disabled} onClick={() => ref.current?.click()}>
         {label}

@@ -1,3 +1,4 @@
+import { History, Package } from "lucide-react";
 import { Button, Callout, Card, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
@@ -237,12 +238,17 @@ export default function DesiredPackageSet({
         </Callout>
       )}
       {loading ? (
-        <div className="table-card">
+        <Card
+          icon={<Package size={16} aria-hidden="true" />}
+          tone="blue"
+          title="Packages for the next firmware"
+        >
           <p className="empty-line">Loading desired package set…</p>
-        </div>
+        </Card>
       ) : (
         <>
           <Card
+            icon={<Package size={16} aria-hidden="true" />}
             title="Packages for the next firmware"
             subtitle={current ? "Revision " + current.revision : "Initial revision"}
             tone="blue"
@@ -378,6 +384,7 @@ export default function DesiredPackageSet({
           </Card>
           <Card
             className="desired-history"
+            icon={<History size={16} aria-hidden="true" />}
             title={"Revision history (" + (data?.revisions.length ?? 0) + ")"}
             subtitle="Latest 50 revisions"
             tone="slate"

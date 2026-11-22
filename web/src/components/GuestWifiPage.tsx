@@ -8,15 +8,6 @@ export default function GuestWifiPage({ devices, role }: { devices: Device[]; ro
     <div>
       {canWrite ? (
         <section className="audit-section">
-          <div className="section-head">
-            <div>
-              <h2>Guest Wi-Fi QR</h2>
-              <p>
-                Show a code visitors can scan to join your guest Wi-Fi, or send it to a chat. This
-                only reads the saved configuration.
-              </p>
-            </div>
-          </div>
           <GuestWifiQR devices={devices} role={role} />
         </section>
       ) : (

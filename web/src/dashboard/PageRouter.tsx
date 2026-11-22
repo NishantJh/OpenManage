@@ -316,15 +316,14 @@ export default function PageRouter({
         />
       )}
       {page === "activity" && (
-        <>
-          <AuditLog
-            audit={audit}
-            devices={devices}
-            auditLoading={auditLoading}
-            auditError={auditError}
-            onRefresh={onChanged}
-          />
-        </>
+        <AuditLog
+          audit={audit}
+          devices={devices}
+          role={role}
+          auditLoading={auditLoading}
+          auditError={auditError}
+          onRefresh={onChanged}
+        />
       )}
       {page === "home" && (
         <Home

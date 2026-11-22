@@ -118,9 +118,18 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
     }
   }
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
+  const configured = Boolean(s?.host);
   return (
     <form className="table-card settings-form" onSubmit={(e) => void save(e)}>
-      <details className="ha-guide" open={!s?.host}>
+      <details
+        key={s ? "loaded" : "loading"}
+        className="ha-guide"
+        open={s ? (guideOpen ?? !configured) : false}
+        onToggle={(e) => {
+          if (s) setGuideOpen(e.currentTarget.open);
+        }}
+      >
         <summary>How to set up MQTT in Home Assistant (5 steps)</summary>
         <ol>
           <li>
