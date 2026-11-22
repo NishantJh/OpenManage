@@ -2021,6 +2021,86 @@ tr.selected td {
 .device-firmware .section-head select {
   max-width: 220px;
 }
+.firmware-device-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+.ui-btn.ui-btn-tile.firmware-device-card {
+  display: grid;
+  justify-items: start;
+  align-items: start;
+  justify-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ui-btn.ui-btn-tile.firmware-device-card:hover,
+.ui-btn.ui-btn-tile.firmware-device-card:focus-visible {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+.firmware-device-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.firmware-device-name {
+  font-weight: var(--fw-semibold);
+}
+.firmware-device-model {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.firmware-facts-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+.firmware-facts-dl > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.firmware-facts-dl dt {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+}
+.firmware-facts-dl dd {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.firmware-facts-dl dd b {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.firmware-facts-dl dd span {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .firmware-device-cards {
+    grid-template-columns: 1fr;
+  }
+}
 .empty-line {
   display: flex;
   align-items: center;
@@ -3764,6 +3844,10 @@ td:nth-child(4) {
 .ui-feed-row.tone-people .ui-feed-avatar {
   background: rgba(247, 144, 9, 0.15);
   color: var(--warn);
+}
+.ui-feed-row.tone-changed .ui-feed-avatar {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
 }
 .danger-confirm {
   display: flex;

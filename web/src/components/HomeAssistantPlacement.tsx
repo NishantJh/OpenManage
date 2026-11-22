@@ -124,10 +124,19 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
       true,
     );
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
+  const configured = Boolean(s?.token_set);
   const areaName = new Map((s?.areas ?? []).map((a) => [a.area_id, a.name]));
   return (
     <form className="table-card settings-form" onSubmit={save}>
-      <details className="ha-guide" open={!s?.token_set}>
+      <details
+        key={s ? "loaded" : "loading"}
+        className="ha-guide"
+        open={s ? (guideOpen ?? !configured) : false}
+        onToggle={(e) => {
+          if (s) setGuideOpen(e.currentTarget.open);
+        }}
+      >
         <summary>How to connect Home Assistant (3 steps)</summary>
         <ol>
           <li>

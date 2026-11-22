@@ -220,7 +220,22 @@
   height: auto;
   min-height: 72px;
   padding: 9px 11px;
-  resize: vertical;
+  resize: none;
+}
+.ui-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 .ui-input::placeholder {
   color: var(--muted);
@@ -1373,7 +1388,8 @@
   display: block;
 }
 .settings-form > .notice,
-.settings-form > .error {
+.settings-form > .error,
+.settings-form > .ui-callout {
   margin: 12px 16px;
 }
 .settings-form > details {
