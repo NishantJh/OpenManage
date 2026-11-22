@@ -24,6 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       packages: write
       id-token: write # keyless cosign signing and build provenance
@@ -55,6 +56,36 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "is_main_tip=$([[ $sha == "$main_sha" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Require successful CI and security checks for the exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ steps.tip.outputs.sha }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${EXPECTED_SHA}&per_page=100")"
+          for workflow in ci.yml security-checks.yml; do
+            path=".github/workflows/${workflow}"
+            run="$(jq -c --arg path "$path" --arg sha "$EXPECTED_SHA" '
+              [.workflow_runs[]
+                | select(.path == $path
+                    and .event == "push"
+                    and .head_branch == "main"
+                    and .head_sha == $sha)]
+              | sort_by(.created_at)
+              | last // empty
+            ' <<<"$runs")"
+            if [[ -z "$run" ]]; then
+              echo "::error::No main-branch push run for $workflow on $EXPECTED_SHA; refusing to publish."
+              exit 1
+            fi
+            status="$(jq -r '.status' <<<"$run")"
+            conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
+            if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
+              echo "::error::$workflow for $EXPECTED_SHA is $status/$conclusion; refusing to publish."
+              exit 1
+            fi
+            echo "$workflow passed for $EXPECTED_SHA"
+          done
       # Third-party actions are pinned to full commit SHAs (AGENTS.md).
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
