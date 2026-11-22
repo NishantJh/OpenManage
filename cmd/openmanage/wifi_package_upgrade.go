@@ -83,6 +83,18 @@ func wifiApkDrift(output string, installed []firmwarePackage, skip string) []wif
 	return out
 }
 
+ 
+// wifiApkDriftCheck fails closed when apk cannot simulate the dependency changes.
+// An empty drift list is meaningful only after a successful simulation.
+func wifiApkDriftCheck(status, output string, installed []firmwarePackage, skip string) ([]wifiPackageChange, upgradeCheck) {
+	if status != "ok" {
+		return nil, upgradeCheck{Name: "package dependency simulation", Status: "failed",
+			Detail: "the package manager could not check additional package changes; the upgrade is blocked"}
+	}
+	return wifiApkDrift(output, installed, skip), upgradeCheck{Name: "package dependency simulation", Status: "ok",
+		Detail: "additional package changes were checked"}
+}
+
 // wifiPackageVariants is the only source of package names for this job: installed basic
 // or mini build -> full build with the same TLS library. Mini builds have no TLS
 // library, so they map to the default mbedtls full build. Names never come from a
