@@ -5,6 +5,27 @@
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 
+// The shell reads devices and clients from the network state snapshot (N5), so a test that wants
+// its own device or client list overlays them on the real snapshot.
+const snapshotOverlays = new WeakMap();
+async function resetRoutes(ctx) {
+  snapshotOverlays.delete(ctx); // unrouteAll removes the overlay route too
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+}
+async function overlaySnapshot(ctx, patch) {
+  let cur = snapshotOverlays.get(ctx);
+  if (!cur) {
+    cur = {};
+    snapshotOverlays.set(ctx, cur);
+    await ctx.route("**/api/network-state", async r => {
+      if (r.request().method() !== "GET") return r.continue();
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), ...cur } });
+    });
+  }
+  Object.assign(cur, patch);
+}
+
 const [baseUrl, username, password] = process.argv.slice(2);
 if (!baseUrl || !username || !password) {
   console.error("usage: ui-nav-test.mjs <base-url> <username> <password>");
@@ -122,6 +143,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   const deviceJson = [{ id: "d1", name: "Hall AP", address: "192.168.1.9", model: "Test Model", firmware: "OpenWrt 25.12.6", status: "online", last_seen_at: new Date().toISOString(), enrollable: true, config_drift: true, role: "access_point", dhcp_host: false, has_key: false, wifi_absent: false }];
   await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
+  await overlaySnapshot(page, { devices: deviceJson });
   await page.goto(baseUrl + "/devices");
   await page.getByText("Hall AP", { exact: true }).first().click();
   await page.locator("h1", { hasText: "Hall AP" }).waitFor();
@@ -137,7 +159,7 @@ try {
   await page.locator(".device-page .page-tabs a.on", { hasText: "Backups" }).waitFor();
   await page.getByRole("link", { name: "All devices" }).click();
   await page.locator("h2", { hasText: "All devices" }).waitFor();
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(page);
   console.log("PASS: device page with Overview, Settings, Backups and Firmware tabs");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
   // acknowledgement, and preview/apply send only the edited curated field.
@@ -164,6 +186,7 @@ try {
   ] } } });
   const batchRecord = (status, id = 41) => ({ id, device_id: settingsDeviceId, setting: "settings.batch", label: "Settings batch", old_value: "", new_value: "", status, detail: "", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString(), finished_at: null, disruption_acknowledged: true, changes: [{ setting: "wireless.@wifi-iface[0].ssid", label: "SSID", old_value: "old-network", new_value: "new-network" }] });
   await page.route("**/api/devices", r => r.fulfill(settingsJson([settingsDevice])));
+  await overlaySnapshot(page, { devices: [settingsDevice] });
   await page.route("**/api/config-schema", r => r.fulfill(settingsJson(settingsPages)));
   await page.route(`**/api/devices/${settingsDeviceId}/settings`, r => r.fulfill(settingsJson(settingsResponse())));
   await page.route(`**/api/devices/${settingsDeviceId}/config-change-batches`, async r => {
@@ -206,7 +229,7 @@ try {
   await page.getByText("Settings were applied, verified over a fresh connection, and confirmed.").waitFor();
   await page.getByRole("textbox", { name: "SSID", exact: true }).waitFor();
   assert.equal(await page.getByRole("textbox", { name: "SSID", exact: true }).inputValue(), "new-network");
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(page);
   console.log("PASS: settings batch preview, disruption acknowledgement, secret redaction and apply flow");
   // Floor plan rooms: sizes in feet (units follow the browser language), rename from the map, canvas follows the rooms (nothing is saved).
   await page.goto(baseUrl + "/floor-plan");
@@ -332,10 +355,12 @@ try {
   const clients = [];
   for (let i = 0; i < 8; i++) clients.push({ id: "c" + i, label: "", name: "Phone " + i, mac_hint: "aa:0" + i, hidden: false, device_id: i < 4 ? "1" : "2", interface: "wlan0", signal_dbm: -50, connected: true, last_seen: new Date().toISOString() });
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One"), dev("2", "AP-Two")] });
   await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
     placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
+  await overlaySnapshot(mocked, { clients: clients });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
@@ -374,7 +399,7 @@ try {
     for (let i = 0; i < 20 && !moved; i++) { const n = await split(); moved = n[0] === 4 && n[1] === 4; if (!moved) await mocked.waitForTimeout(250); }
   }
   assert.ok(moved, `dragging AP-Two into Office moves its clients with it, got ${await split()}`);
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: client dots follow their AP into its room, shared-wall AP spreads over both rooms");
   // A device name can suggest a room (br1 -> Bedroom 1, a name ending in br2 -> Bedroom 2) until the
   // administrator pins another room (API answers are mocked).
@@ -384,10 +409,12 @@ try {
     { id: "n3", label: "", name: "kitchen-radio", mac_hint: "aa:13", hidden: false, device_id: "1", interface: "wlan0", signal_dbm: -50, connected: false, last_seen: new Date().toISOString(), room_source: "calibrated", room_id: "living" },
   ];
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One")] });
   await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "living", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b1", name: "Bedroom 1", x: 6, y: 0, w: 4, h: 5 }, { id: "b2", name: "Bedroom 2", x: 10, y: 0, w: 4, h: 5 }],
     placements: [{ device_id: "1", x: 3, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(namedClients)));
+  await overlaySnapshot(mocked, { clients: namedClients });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.locator("circle.fp-client").first().waitFor();
@@ -422,12 +449,14 @@ try {
   await mocked.locator(".fp-devices li", { hasText: "kitchen-radio" }).getByText(/Bedroom 2/).waitFor();
   console.log("PASS: moving a device to another room moves its dot");
   await mocked.getByText("Room guessed from its name").first().waitFor();
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: device names suggest a bedroom until the user pins a room");
   // An empty map offers the setup wizard: a layout template, then access points named after a room land in it (API answers are mocked).
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "Living room AP"), dev("2", "AP-Two")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "Living room AP"), dev("2", "AP-Two")] });
   await mocked.route("**/api/floor-plan", planRoute({ rooms: [], placements: [] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await overlaySnapshot(mocked, { clients: [] });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
   await mocked.getByText("Set up your map in 2 minutes").waitFor();
@@ -440,12 +469,14 @@ try {
   await mocked.getByRole("button", { name: "View map" }).click();
   await mocked.waitForFunction(() => document.querySelectorAll("rect.fp-room").length === 4);
   assert.equal(await mocked.locator(".fp-ap-g").count(), 1, "only the access point named after a room is placed");
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: setup wizard builds rooms from a template and places the named access point");
   // The old /floor-plan?tab=calibration address opens the dialog of the first room that is not calibrated yet (API answers are mocked).
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One")] });
   await mocked.route("**/api/floor-plan", planRoute({ rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }], placements: [{ device_id: "1", x: 3, y: 2 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await overlaySnapshot(mocked, { clients: [] });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([{ room_id: "a", room_name: "Living", samples: 3, last_at: null, ready: true }])));
   await mocked.goto(baseUrl + "/floor-plan?tab=calibration");
@@ -453,16 +484,18 @@ try {
   assert.ok(!mocked.url().includes("tab=calibration"), "the old tab address is dropped once the dialog opens");
   await mocked.keyboard.press("Escape");
   await mocked.getByText("1 of 2 rooms calibrated").waitFor();
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: calibration opens as a dialog from the old address and the panel counts calibrated rooms");
   // Phone: the map is view-only, the device panel is a bottom sheet, and a pinch zooms the plan
   // (API answers are mocked).
   await mocked.setViewportSize({ width: 390, height: 800 });
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One"), dev("2", "AP-Two")] });
   await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
     placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
+  await overlaySnapshot(mocked, { clients: clients });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
@@ -496,15 +529,17 @@ try {
   assert.equal(await mocked.getByRole("button", { name: "Done" }).count(), 0, "the editor stays closed on a phone");
   await mocked.getByRole("button", { name: "Edit anyway" }).click();
   await mocked.getByRole("button", { name: "Done" }).waitFor();
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   await mocked.setViewportSize({ width: 1280, height: 900 });
   console.log("PASS: phone map pinches, warns before editing and opens the editor only on request");
   // S16a: a room name zooms the camera to that room; Escape, the breadcrumb, Back and Fit return home.
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One"), dev("2", "AP-Two")] });
   await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
     placements: [{ device_id: "1", x: 3, y: 0 }, { device_id: "2", x: 6, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json(clients)));
+  await overlaySnapshot(mocked, { clients: clients });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
   await mocked.goto(baseUrl + "/floor-plan");
@@ -552,15 +587,17 @@ try {
   await mocked.keyboard.press("Escape");
   await mocked.locator(".fp-crumb").waitFor({ state: "detached" });
   await mocked.emulateMedia({ reducedMotion: "no-preference" });
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: room names zoom, Escape/breadcrumb/Back/Fit return, keyboard focus stays on the room");
   // Dark theme: the map surface stays light, so labels must keep their dark ink and the range
   // discs must never fall back to black. Coverage tints stay visible on the light surface.
   await mocked.route("**/api/devices", r => r.fulfill(json([dev("1", "AP-One"), dev("2", "AP-Two")])));
+  await overlaySnapshot(mocked, { devices: [dev("1", "AP-One"), dev("2", "AP-Two")] });
   await mocked.route("**/api/floor-plan", planRoute({
     rooms: [{ id: "a", name: "Living", x: 0, y: 0, w: 6, h: 5 }, { id: "b", name: "Office", x: 6, y: 0, w: 4, h: 5 }],
     placements: [{ device_id: "1", x: 3, y: 2.5 }, { device_id: "2", x: 8, y: 2.5 }] }));
   await mocked.route("**/api/wifi-clients", r => r.fulfill(json([])));
+  await overlaySnapshot(mocked, { clients: [] });
   await mocked.route("**/api/wifi-client-events**", r => r.fulfill(json([])));
   await mocked.route("**/api/wifi/calibration", r => r.fulfill(json([])));
   await mocked.route("**/api/wifi/coverage", r => r.fulfill(json({ source: "Test estimate", hints: [], rooms: [
@@ -581,13 +618,14 @@ try {
   await mocked.locator(".fp-coverage-legend").getByText("Good", { exact: true }).waitFor();
   await mocked.evaluate(() => localStorage.setItem("om_theme", "light"));
   await mocked.reload();
-  await mocked.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(mocked);
   console.log("PASS: dark map labels and coverage tints stay readable");
   // An AP whose Wi-Fi poll failed is named in the Devices panel instead of silently having no devices
   // (API answers are mocked).
   const mockJson = body => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   const apDev = (id, name) => ({ id, name, address: "192.0.2." + id, model: "", firmware: "", status: "online", last_seen_at: new Date().toISOString(), enrollable: false, config_drift: false, role: "access_point", dhcp_host: false, has_key: true });
   await page.route("**/api/devices", r => r.fulfill(mockJson([apDev("1", "AP-One"), apDev("2", "AP-Two")])));
+  await overlaySnapshot(page, { devices: [apDev("1", "AP-One"), apDev("2", "AP-Two")] });
   await page.route("**/api/monitoring/settings", r => r.fulfill(mockJson({ enabled: true, interval_seconds: 300, client_tracking_enabled: true, client_poll_interval_seconds: 300 })));
   await page.route("**/api/wifi-clients/status", r => r.fulfill(mockJson([
     { device_id: "1", polled_at: new Date().toISOString(), ok: true, clients: 4 },
@@ -597,7 +635,7 @@ try {
   await problems.waitFor();
   assert.match(await problems.innerText(), /AP-Two could not be read: poll failed: device output exceeded/);
   assert.ok(!/AP-One/.test(await problems.innerText()), "a healthy AP is not listed");
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await resetRoutes(page);
   console.log("PASS: an AP whose Wi-Fi poll failed is shown in the Devices panel");
   assert.deepEqual(errors, [], "uncaught page errors");
   console.log("PASS: back button, deep link, no page errors");
