@@ -3,9 +3,8 @@ package main
 import (
 	"context"
 	"net"
-	"regexp"
-	"sort"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/addressplan"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -22,8 +21,6 @@ const (
 	planMaxTagsPerRouter  = 500
 	planBodyLimit         = 1024
 )
-
-var planRoleName = regexp.MustCompile(`^[a-z0-9][a-z0-9 _-]{0,23}$`)
 
 type planRole struct {
 	Name       string
@@ -48,114 +45,55 @@ type planProposal struct {
 	Reason string `json:"reason,omitempty"` // set (and IP empty) when no address could be proposed
 }
 
-// validatePlanRole checks a role name and range against the router's subnets. It returns the
-// numeric bounds or a message safe to show. The range must lie in one static subnet of the
-// router, on usable host addresses, and must not touch that subnet's DHCP pool: an address in
-// the pool may be leased to any client at any time.
-func validatePlanRole(name, start, end string, subnets []ipamSubnet) (lo, hi uint32, msg string) {
-	if !planRoleName.MatchString(name) {
-		return 0, 0, "role name: 1 to 24 lower-case letters, digits, spaces, dashes or underscores"
-	}
-	a, ok1 := strictIPv4(start)
-	b, ok2 := strictIPv4(end)
-	if !ok1 || !ok2 {
-		return 0, 0, "start and end must be IPv4 addresses"
-	}
-	lo, _ = ip4Uint(a)
-	hi, _ = ip4Uint(b)
-	if lo > hi {
-		return 0, 0, "start must not be after end"
-	}
+// planPackageSubnets adapts the loaded view to the pure address planner.
+func planPackageSubnets(subnets []ipamSubnet) []addressplan.Subnet {
+	out := make([]addressplan.Subnet, 0, len(subnets))
 	for _, s := range subnets {
-		if s.network == nil || !s.network.Contains(a) {
-			continue
-		}
-		if !s.network.Contains(b) {
-			return 0, 0, "start and end must be in the same subnet"
-		}
-		netw, _ := ip4Uint(s.network.IP)
-		ones, _ := s.network.Mask.Size()
-		bcast := netw | ^uint32(0)>>uint(ones)
-		if lo <= netw || hi >= bcast {
-			return 0, 0, "the range must use host addresses, not the network or broadcast address"
-		}
-		if s.hasPool && lo <= s.poolHi && hi >= s.poolLo {
-			return 0, 0, "the range must not overlap the DHCP pool (" + s.PoolStart + " to " + s.PoolEnd + ")"
-		}
-		if r, ok := ip4Uint(net.ParseIP(s.Router)); ok && r >= lo && r <= hi {
-			return 0, 0, "the range must not contain the router address"
-		}
-		return lo, hi, ""
+		out = append(out, addressplan.Subnet{DeviceID: s.DeviceID, CIDR: s.CIDR, Router: s.Router,
+			PoolStart: s.PoolStart, PoolEnd: s.PoolEnd})
 	}
-	return 0, 0, "the range is not in a subnet of this router"
+	return out
+}
+
+func planPackageAddresses(addresses []ipamAddress) []addressplan.Address {
+	out := make([]addressplan.Address, 0, len(addresses))
+	for _, a := range addresses {
+		out = append(out, addressplan.Address{IP: a.IP, NoteOnly: noteOnly(a.Sources)})
+	}
+	return out
+}
+
+func planPackageRoles(roles []planRole) []addressplan.Role {
+	out := make([]addressplan.Role, 0, len(roles))
+	for _, r := range roles {
+		out = append(out, addressplan.Role{Name: r.Name, Start: r.Start, End: r.End, Lo: r.lo, Hi: r.hi})
+	}
+	return out
+}
+
+// validatePlanRole checks a role name and range against the router's subnets.
+func validatePlanRole(name, start, end string, subnets []ipamSubnet) (lo, hi uint32, msg string) {
+	return addressplan.ValidateRole(name, start, end, planPackageSubnets(subnets))
 }
 
 // planRangesOverlap reports the name of an existing role (other than skip) whose range
 // intersects [lo, hi].
 func planRangesOverlap(roles []planRole, skip string, lo, hi uint32) string {
-	for _, r := range roles {
-		if r.Name != skip && lo <= r.hi && hi >= r.lo {
-			return r.Name
-		}
-	}
-	return ""
+	return addressplan.RangesOverlap(planPackageRoles(roles), skip, lo, hi)
 }
 
-// planProposals proposes a reservation address for each tagged client that has none. A
-// client already inside its role's range is proposed at its current address, which moves
-// nothing. Otherwise the first free address in the range is used (the same search as the
-// free-address hint); two clients never get the same proposal.
+// planProposals proposes a reservation address for each tagged client that has none.
 func planProposals(v ipamView, deviceID string, roles []planRole, clients []planClient, reserved map[string]bool) []planProposal {
-	byName := map[string]planRole{}
-	for _, r := range roles {
-		byName[r.Name] = r
+	pkgClients := make([]addressplan.Client, 0, len(clients))
+	for _, c := range clients {
+		pkgClients = append(pkgClients, addressplan.Client{MAC: c.MAC, IP: c.IP, Role: c.Role})
 	}
-	sorted := append([]planClient(nil), clients...)
-	// Clients already inside their range come first so a mover never takes their address.
-	inRange := func(c planClient) bool {
-		r, ok := byName[c.Role]
-		cur := ipSortKey(c.IP)
-		return ok && cur >= r.lo && cur <= r.hi
-	}
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if a, b := inRange(sorted[i]), inRange(sorted[j]); a != b {
-			return a
-		}
-		return ipSortKey(sorted[i].IP) < ipSortKey(sorted[j].IP)
-	})
-	work := v
-	work.Addresses = append([]ipamAddress(nil), v.Addresses...)
-	out := []planProposal{}
-	for _, c := range sorted {
-		role, ok := byName[c.Role]
-		if !ok || reserved[c.MAC] {
-			continue
-		}
-		p := planProposal{DeviceID: deviceID, Role: c.Role, CurrentIP: c.IP, MACHint: maskMAC(c.MAC)}
-		if cur, ok := ip4Uint(net.ParseIP(c.IP)); ok && cur >= role.lo && cur <= role.hi {
-			p.IP = c.IP
-			work.Addresses = append(work.Addresses, ipamAddress{IP: c.IP})
-			out = append(out, p)
-			continue
-		}
-		cidr := ""
-		for _, s := range v.Subnets {
-			if s.DeviceID == deviceID && s.network != nil && s.network.Contains(uintIP(role.lo)) {
-				cidr = s.CIDR
-				break
-			}
-		}
-		ip, _, errMsg := ipamFreeAddress(work, cidr, role.Start, role.End)
-		switch {
-		case errMsg != "":
-			p.Reason = "the role range no longer matches a subnet of this router"
-		case ip == "":
-			p.Reason = "no free address is left in the " + role.Name + " range"
-		default:
-			p.IP, p.Moves = ip, true
-			work.Addresses = append(work.Addresses, ipamAddress{IP: ip})
-		}
-		out = append(out, p)
+	got := addressplan.Proposals(planPackageSubnets(v.Subnets), planPackageAddresses(v.Addresses), deviceID,
+		planPackageRoles(roles), pkgClients, reserved)
+	out := make([]planProposal, 0, len(got))
+	for _, p := range got {
+		out = append(out, planProposal{DeviceID: p.DeviceID, Role: p.Role, CurrentIP: p.CurrentIP, IP: p.IP,
+			MACHint: p.MACHint, Moves: p.Moves, Reason: p.Reason})
 	}
 	return out
 }
