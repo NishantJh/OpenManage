@@ -132,7 +132,7 @@ api() { # method path [json-body] -> sets $status, response in $body
   status="$(curl "${args[@]}" "$base_url$2")"
 }
 enroll_body() { # key-file fingerprint
-  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2]}))' "$1" "$2"
+  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2],"admin_password":sys.argv[3]}))' "$1" "$2" lab-admin-password-123
 }
 expect_code() { # http-status error-code label
   [[ "$status" == "$1" ]] || { cat "$body" >&2; fail "$3: HTTP $status (expected $1)"; }
