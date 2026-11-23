@@ -18,16 +18,19 @@ import {
   Stethoscope,
   Trash2,
   Users,
-  Wifi,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
 import type {
+  AttentionItem,
   BackupResult,
+  ClientUsage,
+  ClientUsageView,
   DeviceBackup,
   Device,
+  HealthDetail,
   MonitoringCheck,
   MonitoringSettings,
   Role,
@@ -38,6 +41,8 @@ import type {
 import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
+import DeviceHealthCard from "./DeviceHealthCard";
+import DeviceRadiosCard from "./DeviceRadiosCard";
 import DeviceSettings from "./DeviceSettings";
 import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
@@ -45,7 +50,6 @@ import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
-  BarStrip,
   SignalBars,
   Button,
   Callout,
@@ -56,8 +60,9 @@ import {
   StatusPill,
   Tabs,
   timeAgo,
-  wifiLabel,
 } from "./ui";
+import { bytesText } from "./ui/format";
+import { firmwareReadyFromAttention } from "./deviceFirmwareReady";
 import { showWifiAbsentCard } from "./wifiAbsent";
 
 const tabs: { key: DeviceTab; label: string; icon: ReactNode }[] = [
@@ -94,6 +99,8 @@ type Props = {
   devices: Device[];
   savedSettings: MonitoringSettings | null;
   healthBusy: boolean;
+  healthDetail?: HealthDetail;
+  attentionItems: AttentionItem[];
   simple: boolean;
   onHealthCheck: (d: Device) => void;
   onEnroll: (d: Device) => void;
@@ -111,6 +118,8 @@ export default function DevicePage({
   devices,
   savedSettings,
   healthBusy,
+  healthDetail,
+  attentionItems,
   simple,
   onHealthCheck,
   onEnroll,
@@ -121,6 +130,7 @@ export default function DevicePage({
 }: Props) {
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [usage, setUsage] = useState<UsageInterface[]>([]);
+  const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
   const [usageEnabled, setUsageEnabled] = useState(false);
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
@@ -165,6 +175,17 @@ export default function DevicePage({
           if (live) setUsageEnabled(u.enabled);
         } catch {
           /* wired clients need usage tracking */
+        }
+        try {
+          const uc = await apiJSON<ClientUsageView>(
+            "/api/usage/clients?hours=24",
+            "GET",
+            undefined,
+            "Could not load client usage",
+          );
+          if (live) setUsageClients(uc.clients);
+        } catch {
+          /* the Today column stays empty without usage */
         }
       }
       if (role === "admin") {
@@ -239,28 +260,35 @@ export default function DevicePage({
     }
   }
   const canWrite = role === "admin" || role === "operator";
-  const recent = checks.slice(0, 24).reverse();
   type ClientRow = {
     key: string;
     name: string;
-    mac: string;
-    iface: string;
-    ifaceRaw: string;
+    how: string;
     signal: number | null;
-    lastSeen: string | null;
+    today: number | null;
     wired: boolean;
+  };
+  const usageBytes = new Map<string, number>();
+  for (const u of usageClients) {
+    const total = u.up_bytes + u.down_bytes;
+    usageBytes.set(u.mac_hint, total);
+    usageBytes.set(u.name.toLowerCase(), total);
+  }
+  const todayFor = (mac: string, name: string) =>
+    usageBytes.get(mac) ?? usageBytes.get(name.toLowerCase()) ?? null;
+  const bandText = (label: string | undefined, fallback: string) => {
+    const band = label?.split(" · ").pop();
+    return band || fallback;
   };
   const wifiRows: ClientRow[] = clients.map((c) => ({
     key: "w-" + c.id,
     name: c.label || c.name || "Unnamed device",
-    mac: c.mac_hint,
-    iface: c.interface_label ? wifiLabel(c.interface_label) : c.interface || "-",
-    ifaceRaw: c.interface || "",
+    how: bandText(c.interface_label, "Wi-Fi"),
     signal: c.signal_dbm,
-    lastSeen: c.last_seen,
+    today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,
   }));
-  const known = new Set(wifiRows.map((r) => r.mac));
+  const known = new Set(clients.map((c) => c.mac_hint));
   const wiredRows: ClientRow[] = [];
   for (const row of usage) {
     if (row.kind !== "port") continue;
@@ -270,11 +298,9 @@ export default function DevicePage({
       wiredRows.push({
         key: "e-" + c.mac_hint,
         name: c.name || "Unnamed device",
-        mac: c.mac_hint,
-        iface: row.name,
-        ifaceRaw: row.label,
+        how: "Cable · " + row.name.toUpperCase(),
         signal: null,
-        lastSeen: null,
+        today: todayFor(c.mac_hint, c.name || ""),
         wired: true,
       });
     }
@@ -288,6 +314,7 @@ export default function DevicePage({
       radiosKnown: usageEnabled && usage.length > 0,
       radios: radioCount,
     });
+  const readyUpdate = firmwareReadyFromAttention(attentionItems, device.id);
   const compactHeader = tab === "settings";
   const readSource =
     settingsRead?.source === "backup"
@@ -307,7 +334,10 @@ export default function DevicePage({
   return (
     <div className="device-page">
       {back}
-      <div className={"ui-device-header" + (compactHeader ? " ui-device-header-compact" : "")}>
+      <section
+        className={"ui-card ui-device-header" + (compactHeader ? " ui-device-header-compact" : "")}
+        aria-labelledby="device-title"
+      >
         <span className="ui-device-art">
           <DeviceArt
             kind={artKind(device.role, device.model)}
@@ -320,13 +350,13 @@ export default function DevicePage({
                   ? "offline"
                   : "attention"
             }
-            size={compactHeader ? 48 : 88}
+            size={compactHeader ? 48 : 112}
             label={device.name}
           />
         </span>
         <div className="ui-device-title">
           <div className="ui-device-name">
-            <h1>{device.name}</h1>
+            <h1 id="device-title">{device.name}</h1>
             <StatusPill tone={statusTone[device.status]}>{statusText[device.status]}</StatusPill>
             {!compactHeader && device.config_drift && <StatusPill tone="warn">Changed</StatusPill>}
             {!compactHeader && (
@@ -335,38 +365,34 @@ export default function DevicePage({
               </StatusPill>
             )}
           </div>
-          {compactHeader ? (
-            <p className="ui-device-meta">{compactMeta}</p>
-          ) : (
-            <>
-              {device.model && <p>{device.model}</p>}
-              <dl className="ui-device-facts">
+          <p className="ui-device-meta">
+            {compactHeader
+              ? compactMeta
+              : (device.model || "Model not set") + " · Last seen " + timeAgo(device.last_seen_at)}
+          </p>
+          {!compactHeader && (
+            <dl className="ui-device-facts">
+              <div>
+                <dt>Address</dt>
+                <dd className="mono">{device.address}</dd>
+              </div>
+              <div>
+                <dt>Firmware</dt>
+                <dd>{device.firmware || "Not set"}</dd>
+              </div>
+              <div>
+                <dt>Connected</dt>
+                <dd>
+                  {connectedRows.length} client{connectedRows.length === 1 ? "" : "s"}
+                </dd>
+              </div>
+              {role === "admin" && device.has_key && (
                 <div>
-                  <dt>Address</dt>
-                  <dd className="mono">{device.address}</dd>
+                  <dt>Last backup</dt>
+                  <dd>{lastBackup ? timeAgo(lastBackup) : "None yet"}</dd>
                 </div>
-                <div>
-                  <dt>Firmware</dt>
-                  <dd>{device.firmware || "Not set"}</dd>
-                </div>
-                <div>
-                  <dt>Connected</dt>
-                  <dd>
-                    {connectedRows.length} client{connectedRows.length === 1 ? "" : "s"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Last seen</dt>
-                  <dd>{device.has_key ? timeAgo(device.last_seen_at) : "Never"}</dd>
-                </div>
-                {role === "admin" && device.has_key && (
-                  <div>
-                    <dt>Last backup</dt>
-                    <dd>{lastBackup ? timeAgo(lastBackup) : "None yet"}</dd>
-                  </div>
-                )}
-              </dl>
-            </>
+              )}
+            </dl>
           )}
         </div>
         {compactHeader ? (
@@ -432,6 +458,14 @@ export default function DevicePage({
                         },
                       ]
                     : []),
+                  ...(showWifiCard
+                    ? [
+                        {
+                          label: device.wifi_absent ? "Show Wi-Fi warnings" : "Hide Wi-Fi warnings",
+                          onSelect: () => onSetWifiAbsent(device, !device.wifi_absent),
+                        },
+                      ]
+                    : []),
                   ...(role === "admin"
                     ? [
                         {
@@ -446,7 +480,7 @@ export default function DevicePage({
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {backupMsg && (
         <Callout tone={backupMsg.tone} className="ui-gap-bottom">
@@ -529,9 +563,28 @@ export default function DevicePage({
               </p>
             </Card>
           )}
-          {role === "admin" && device.has_key && <SetupPreview device={device} />}
           <div className="ui-home-split ui-device-split">
             <div className="ui-device-col">
+              {readyUpdate && (
+                <div className="ui-firmware-ready">
+                  <span className="ui-tile ui-tile-blue">
+                    <Download size={18} />
+                  </span>
+                  <div>
+                    <b>Firmware {readyUpdate.version} is ready for this device</b>
+                    <p>
+                      Takes about 4 minutes. Wi-Fi here is off while it restarts. A backup is taken
+                      first.
+                    </p>
+                  </div>
+                  <Button
+                    variant="primary"
+                    onClick={() => navigate(deviceTabPath(device.id, "updates"))}
+                  >
+                    Review update
+                  </Button>
+                </div>
+              )}
               {(role === "admin" || role === "operator") && (
                 <DevicePortsCard device={device} role={role} />
               )}
@@ -546,131 +599,93 @@ export default function DevicePage({
                 }
                 action={
                   <Button size="sm" variant="ghost" onClick={() => navigate("/wifi?tab=clients")}>
-                    Open Wi-Fi
+                    All clients
                   </Button>
                 }
               >
-                <DataTable
-                  rows={connectedRows}
-                  rowKey={(r) => r.key}
-                  empty={
-                    <EmptyState
-                      icon={<Users size={20} />}
-                      tone="green"
-                      title={
-                        device.wifi_absent
-                          ? "This device has no Wi-Fi radios or wired clients."
-                          : "No connected clients in the last poll."
-                      }
-                    />
-                  }
-                  columns={[
-                    {
-                      key: "client",
-                      label: "Client",
-                      render: (r) => (
-                        <div>
-                          <b>{r.name}</b>
-                          <small className="muted mono">{r.mac}</small>
-                        </div>
-                      ),
-                    },
-                    {
-                      key: "interface",
-                      label: "Interface",
-                      render: (r) => (
-                        <div>
-                          <b>{r.iface}</b>
-                          {r.ifaceRaw && <small className="muted mono">{r.ifaceRaw}</small>}
-                        </div>
-                      ),
-                    },
-                    {
-                      key: "signal",
-                      label: "Signal",
-                      render: (r) =>
-                        r.wired ? (
-                          <span className="muted">Wired</span>
-                        ) : r.signal === null ? (
-                          "-"
-                        ) : (
-                          <span className="ui-signal-text">
-                            <SignalBars dbm={r.signal} />
-                            <span>{r.signal} dBm</span>
-                          </span>
-                        ),
-                    },
-                    {
-                      key: "seen",
-                      label: "Last seen",
-                      render: (r) =>
-                        r.wired ? <span className="muted">now</span> : timeAgo(r.lastSeen ?? ""),
-                    },
-                  ]}
-                />
-              </Card>
-            </div>
-            <div className="ui-device-col">
-              <Card
-                icon={<Stethoscope size={16} />}
-                tone="teal"
-                title="Health"
-                subtitle={
-                  checks.length
-                    ? "Checks, last 24 hours: " +
-                      checks.filter((c) => c.status === "online").length +
-                      " of " +
-                      checks.length +
-                      " passed. Last check " +
-                      timeAgo(checks[0].finished_at)
-                    : "No checks recorded yet"
-                }
-              >
-                {recent.length >= 6 ? (
-                  <>
-                    <BarStrip
-                      values={recent.map((c) =>
-                        c.status === "online" ? 1 : c.status === "degraded" ? 0.55 : 0.15,
-                      )}
-                      tone="teal"
-                    />
-                    <div className="ui-home-legend">
-                      <StatusPill tone="ok">Passed</StatusPill>
-                      <StatusPill tone="warn">Warning</StatusPill>
-                      <StatusPill tone="bad">Failed</StatusPill>
-                    </div>
-                  </>
-                ) : recent.length ? (
-                  <p className="muted">
-                    {recent.filter((c) => c.status === "online").length} of {recent.length} passed.
-                    The history chart appears after 6 checks.
-                  </p>
+                {phone ? (
+                  <div className="ui-client-list">
+                    {connectedRows.map((r) => (
+                      <div className="ui-client-row" key={r.key}>
+                        <b>{r.name}</b>
+                        <span className="ui-client-today num">
+                          {r.today === null ? "—" : bytesText(r.today)}
+                        </span>
+                        <span className="ui-client-how">
+                          {r.how}
+                          {!r.wired && r.signal !== null && (
+                            <>
+                              {" · "}
+                              <SignalBars dbm={r.signal} />
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
-                  <EmptyState
-                    icon={<Stethoscope size={20} />}
-                    tone="teal"
-                    title="Run a check to start this device's history."
-                    action={<Button onClick={() => onHealthCheck(device)}>Run check</Button>}
+                  <DataTable
+                    rows={connectedRows}
+                    rowKey={(r) => r.key}
+                    empty={
+                      <EmptyState
+                        icon={<Users size={20} />}
+                        tone="green"
+                        title={
+                          device.wifi_absent
+                            ? "This device has no Wi-Fi radios or wired clients."
+                            : "No connected clients in the last poll."
+                        }
+                      />
+                    }
+                    columns={[
+                      {
+                        key: "client",
+                        label: "Device",
+                        render: (r) => <b>{r.name}</b>,
+                      },
+                      {
+                        key: "how",
+                        label: "How",
+                        render: (r) => <span className="muted">{r.how}</span>,
+                      },
+                      {
+                        key: "signal",
+                        label: "Signal",
+                        render: (r) =>
+                          r.wired ? (
+                            <span className="muted">Wired</span>
+                          ) : r.signal === null ? (
+                            <span className="muted">—</span>
+                          ) : (
+                            <SignalBars dbm={r.signal} />
+                          ),
+                      },
+                      {
+                        key: "today",
+                        label: "Today",
+                        render: (r) =>
+                          r.today === null ? (
+                            <span className="muted">—</span>
+                          ) : (
+                            <span className="num">{bytesText(r.today)}</span>
+                          ),
+                      },
+                    ]}
                   />
                 )}
               </Card>
-              <ChangesCard deviceId={device.id} role={role} limit={10} />
-              {showWifiCard && (
-                <Card
-                  icon={<Wifi size={16} />}
-                  tone="violet"
-                  title="No Wi-Fi on this device?"
-                  subtitle={
-                    device.wifi_absent
-                      ? "Wi-Fi warnings are hidden for this device"
-                      : "Hide Wi-Fi warnings for a device that has no radios. You can turn them back on."
-                  }
-                >
-                  <Button size="sm" onClick={() => onSetWifiAbsent(device, !device.wifi_absent)}>
-                    {device.wifi_absent ? "Show Wi-Fi warnings" : "Hide Wi-Fi warnings"}
-                  </Button>
-                </Card>
-              )}
+            </div>
+            <div className="ui-device-col">
+              <DeviceRadiosCard deviceId={device.id} clients={clients} role={role} />
+              <DeviceHealthCard
+                checks={checks}
+                detail={healthDetail}
+                busy={healthBusy}
+                onRun={() => onHealthCheck(device)}
+              />
+              <ChangesCard deviceId={device.id} role={role} limit={4} />
+              {role === "admin" && device.has_key && <SetupPreview device={device} compact />}
               {canWrite && <MaintenanceCard device={device} />}
             </div>
           </div>
