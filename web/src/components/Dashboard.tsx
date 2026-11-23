@@ -22,7 +22,6 @@ import { ApiTokensModal, TwoStepModal } from "./AccountSecurity";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import { Button, Modal, useAutoClear } from "./ui";
 import { useUIPrefs } from "../useUIPrefs";
-import { NetworkStateProvider } from "../networkState";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 
 // Owns the app-wide state (devices, audit, checks, notice and the device dialogs) and hands it to
@@ -70,7 +69,6 @@ export default function Dashboard({
   const addDevice = useAddDevice(shared);
   const removal = useRemoveDevice(shared);
   useEffect(() => {
-    void load();
     void loadAudit();
     void loadMonitoring();
   }, []);
@@ -99,7 +97,7 @@ export default function Dashboard({
   const [showPrepare, setShowPrepare] = useState(false);
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
-    <NetworkStateProvider>
+    <>
       <ReloadOnStateChange
         onChange={() => {
           void load(true);
@@ -317,6 +315,6 @@ export default function Dashboard({
           onChanged={() => void loadAudit()}
         />
       </AppShell>
-    </NetworkStateProvider>
+    </>
   );
 }
