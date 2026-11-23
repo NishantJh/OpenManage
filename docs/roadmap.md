@@ -38,7 +38,6 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 **2. Firmware.** Later: self-hosted ASU mode. Hardware qualification record (firmware.md §6c) deliberately not recorded; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
 
 **3. IPAM**
-- Manual undo of a manually applied DHCP pool change (until then the previous `start`/`limit` is re-applied by hand).
 - v2 Part 0 improvements P1-P10 (order P9, P2, P1, P3, P5, P6, P7, P4, P8, P10), then slices A1-A5, B1-B5, C1-C3 (new-device alert, one name everywhere, free probe, history, scan, rogue DHCP, per-device options, wake): [docs/addresses.md](addresses.md).
 - Larger MAC-maker table for device guesses (v2).
 - Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
@@ -111,10 +110,8 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
-- [ ] Real-router check of I3, I3b, I5 Auto and the stale-reservation rule: lab router first, then the main router with Nishant at the desk. Writers are only proven on fake routers.
-- [ ] Guided "Fix…" cards (#516): each conflict kind goes option -> preview -> result on a real router (several MACs on one address, reserved address used by another device, duplicate entries, one name on two addresses).
-- [ ] "Add name" and device guess (#517): rename of a no-name reservation previews and applies on a real router.
-- [ ] "Check my DHCP" cleanup and DHCP pool suggestion.
+- [x] Lab router: I3, I3b (reservation and pool exclusion), I5 Auto, stale rule with undo, Fix cards (each kind), Add name and device guess, Check my DHCP cleanup, pool suggestion apply and manual pool undo proven 2026-11-23 ([lab item 3](tests/lab-item3-2026-11-23.md)). Open: Check my DHCP card fix on LuCI-made entries retest, UI pool Undo button in a browser, identical-duplicate wording.
+- [ ] Same checks on the main router with Nishant at the desk.
 
 #### 4.4 Wi-Fi
 

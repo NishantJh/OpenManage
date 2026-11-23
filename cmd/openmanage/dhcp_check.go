@@ -39,6 +39,11 @@ type dhcpCheckFix struct {
 	Section string `json:"section"`
 	IP      string `json:"ip,omitempty"`
 	Name    string `json:"name,omitempty"`
+	// TargetIP, TargetMAC and TargetName name an entry made by hand (LuCI), whose section id
+	// is a position (@host[n]) the preview refuses; they replace Section for such an entry.
+	TargetIP   string `json:"target_ip,omitempty"`
+	TargetMAC  string `json:"target_mac,omitempty"`
+	TargetName string `json:"target_name,omitempty"`
 	// NeedsName is true when the page must ask for the name before previewing.
 	NeedsName bool `json:"needs_name,omitempty"`
 }
@@ -359,7 +364,27 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 	if len(cards) > checkMaxCards {
 		cards = cards[:checkMaxCards]
 	}
+	targetAnonymousFixes(cards, res)
 	return cards
+}
+
+// targetAnonymousFixes rewrites fixes that name an anonymous host entry by position
+// (@host[n]) to name it by its values, which is how the preview finds such entries.
+func targetAnonymousFixes(cards []dhcpCheckCard, res []ipamReservation) {
+	bySection := map[string]ipamReservation{}
+	for _, r := range res {
+		bySection[r.Section] = r
+	}
+	for i := range cards {
+		for j := range cards[i].Fixes {
+			f := &cards[i].Fixes[j]
+			r, ok := bySection[f.Section]
+			if !strings.HasPrefix(f.Section, "@") || !ok || r.IP == "" || len(r.MACs) == 0 {
+				continue
+			}
+			f.Section, f.TargetIP, f.TargetMAC, f.TargetName = "", r.IP, r.MACs[0], r.Name
+		}
+	}
 }
 
 // getDHCPCheck serves GET /api/devices/{id}/dhcp-check?stale_days=N (administrators only).
