@@ -208,7 +208,7 @@ The store holds two layers for each fact: what the devices report (discovered) a
 | Map layout (built 2026-11-19, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5; floors built 2026-11-21) | wall material per room side (open, glass, drywall, wood, brick, concrete) and optional floors (id, name; rooms and placements carry a floor id, a missing one is the first floor) inside the `floor_plan` JSON document, used for the Wi-Fi reach estimate; the user enters walls in the Map Walls tab and floors as tabs. The reach result itself is derived on request, never stored |
 | Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
 | Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
-| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `wifi_usteer_settings`, `best_practice_dismissals`, `attention_dismissals` |
+| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `wifi_usteer_settings`, `wifi_schedules`, `best_practice_dismissals`, `attention_dismissals` |
 
 App settings (users, chat, firmware settings, monitoring) are not network facts and stay out of scope.
 
@@ -312,7 +312,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored and used by advisor) |
 | services | usteer setup (device) **built** | status (`ok`, `partial`, `failed`), `usteer_installed`, `usteer_running`, `nrsyncd_installed`, `nrsyncd_running`, `config_applied` | `wifi_usteer_setup` + `services / usteer setup` & `wifi / neighbour sync` (`POST /api/wifi/usteer/setup`) |
 | wifi | usteer tuning (global) **built** | setting, old value, new value, source (`suggestion`, `auto_tune`, `undo`), status, undo reference | `wifi_usteer_settings`, `wifi_usteer_tuning_history` |
-| wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |
+| wifi | schedule (SSID) **built** | enabled, weekday windows, paused_until, per-device crontab apply status (`wifi_schedules`, `wifi_schedule_applies`) | user (R10), `wifi_schedules_api.go` |
 | firewall | client block or pause (client) | kind (block, pause until), rule section or AP deny-list entry, who set it | UCI `firewall` / `wireless` tagged rule, user (L18, N7, planned) |
 | wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
 | wifi | client on AP (client, device) | signal, link rates, retries (planned, G7a), connected, room, since | client poll, rooms |

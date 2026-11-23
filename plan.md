@@ -43,7 +43,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): remaining security hardening, SSH key and encryption-key rotation, "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), watchcat auto-restart, optional device HTTPS certificate, WireGuard as the only VPN, opt-in IGMP snooping.
 - **Firmware** ([firmware](docs/firmware.md)): self-hosted ASU mode. Fleet flashing stays off on purpose; hardware recovery is not part of OpenManage.
 - **Addresses** ([addresses](docs/addresses.md)): improvements to the built features, then new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
-- **Wi-Fi** ([wifi](docs/wifi.md)): on-times per network with "Pause now", smart-home network preset.
+- **Wi-Fi** ([wifi](docs/wifi.md)): R10 (on-times per network & Pause now), R11 (smart-home preset & tuning advice), R7 (Zigbee hints), R12 (DFS radar advisor), WPA3/OWE, and 802.11k/`usteer` are built (real-device AP lab checks remain).
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): shared guest network with no VLAN (E5, both modes, said plainly that guests share the home network); bot-created guest networks.
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): live connection view.
 - **Central settings** ([settings](docs/settings.md), [reviews](docs/reviews.md)): rework of the settings editor, safety fixes from its review, raw UCI writes, Software page.

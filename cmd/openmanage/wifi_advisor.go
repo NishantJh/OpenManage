@@ -259,6 +259,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, dfsRadarHits(in)...)
+	rep.Suggestions = append(rep.Suggestions, smartHomeTuningAdvice(in)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
 	// The web page reads these as arrays; a nil slice would serialize as null and blank the page.
@@ -1056,4 +1057,111 @@ func dfsRadarHits(in advisorInput) []advisorSuggestion {
 		out = append(out, s)
 	}
 	return out
+}
+
+// smartHomeTuningAdvice raises one plain suggestion when stored 2.4 GHz or smart-home SSIDs
+// use settings known to break smart-home / IoT devices (WPA3-only, required PMF, 802.11r, or
+// disabled 802.11b/g legacy rates).
+func smartHomeTuningAdvice(in advisorInput) []advisorSuggestion {
+	smartClients := 0
+	for _, t := range in.ClientTypes {
+		if t == clientTypeSmart {
+			smartClients++
+		}
+	}
+	issues := map[string]bool{}
+	devs := map[string]bool{}
+	ssids := map[string]bool{}
+	has2G := false
+	for _, dev := range in.Devices {
+		if dev.Cfg == nil {
+			continue
+		}
+		for path, typ := range dev.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+				continue
+			}
+			if m := dev.Cfg[path+".mode"]; m != "" && m != "ap" {
+				continue
+			}
+			if dev.Cfg[path+".disabled"] == "1" {
+				continue
+			}
+			ssid := dev.Cfg[path+".ssid"]
+			if ssid == "" {
+				continue
+			}
+			band := radioBand(dev.Cfg, "wireless."+dev.Cfg[path+".device"])
+			lowSSID := strings.ToLower(ssid)
+			isSmartNamed := strings.Contains(lowSSID, "iot") || strings.Contains(lowSSID, "smart") ||
+				strings.Contains(lowSSID, "sensor")
+			if band != "2g" && !isSmartNamed {
+				continue
+			}
+			if smartClients == 0 && !isSmartNamed {
+				continue
+			}
+			enc := strings.SplitN(dev.Cfg[path+".encryption"], "+", 2)[0]
+			found := false
+			if enc == "sae" {
+				issues["WPA3-only (sae)"] = true
+				found = true
+			}
+			if dev.Cfg[path+".ieee80211w"] == "2" {
+				issues["required PMF (ieee80211w=2)"] = true
+				found = true
+			}
+			if dev.Cfg[path+".ieee80211r"] == "1" {
+				issues["fast roaming (802.11r)"] = true
+				found = true
+			}
+			if band == "2g" && dev.Cfg["wireless."+dev.Cfg[path+".device"]+".legacy_rates"] == "0" {
+				issues["legacy 802.11b/g rates disabled"] = true
+				found = true
+			}
+			if found {
+				if band == "2g" {
+					has2G = true
+				}
+				devs[dev.Name] = true
+				ssids[ssid] = true
+			}
+		}
+	}
+	if len(issues) == 0 {
+		return nil
+	}
+	issueList := advisorKeys(issues)
+	ssidList := advisorKeys(ssids)
+	devList := advisorKeys(devs)
+	sev := "note"
+	if smartClients > 0 {
+		sev = "warning"
+	}
+	plural := ""
+	if len(ssidList) != 1 {
+		plural = "s"
+	}
+	prefix := "Smart-home network"
+	if has2G {
+		prefix = "2.4 GHz network"
+	}
+	return []advisorSuggestion{{
+		Code:     "smart_home_tuning",
+		Kind:     "setting",
+		Severity: sev,
+		Title:    "Wi-Fi settings may block smart-home devices",
+		Detail: fmt.Sprintf("%s%s (%s) currently use %s, which many plugs, bulbs, and sensors fail to join. Use a separate 2.4 GHz smart-home network on Wi-Fi > Networks (WPA2, PMF optional, fast roaming off, DTIM 3).",
+			prefix, plural, strings.Join(ssidList, ", "), strings.Join(issueList, ", ")),
+		Setting: "Add a smart-home network in Wi-Fi > Networks (2.4 GHz, WPA2, PMF optional, 802.11r/v off, DTIM 3).",
+		Devices: devList,
+		Evidence: advisorEvidence{
+			Clients: []advisorClientRef{},
+			Figures: []advisorFigure{
+				{Label: "Smart-home clients seen", Value: float64(smartClients), Unit: ""},
+				{Label: "Affected SSIDs", Value: float64(len(ssidList)), Unit: ""},
+			},
+		},
+	}}
 }

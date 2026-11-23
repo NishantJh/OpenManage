@@ -53,6 +53,24 @@ let usteerDemoState: T.UsteerState = {
   },
   history: [],
 };
+let wifiSchedulesDemo: T.WifiSchedule[] = [
+  {
+    ssid: "Guest",
+    enabled: true,
+    windows: [{ days: [1, 2, 3, 4, 5, 6, 0], start: "08:00", end: "22:00" }],
+    summary: "Sun/Mon/Tue/Wed/Thu/Fri/Sat 08:00–22:00",
+    consent: "Devices on this network lose Wi-Fi at the off time.",
+    devices: [
+      {
+        device_id: "d2",
+        device_name: "Living room AP",
+        status: "ok",
+        detail: "Applied to root crontab",
+        applied_at: ago(20),
+      },
+    ],
+  },
+];
 const mk = (
   id: string,
   name: string,
@@ -2155,6 +2173,150 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           error: d.status === "online" ? "" : "unreachable (demo)",
         })),
     ];
+  if (p === "/api/wifi/schedules" && method === "GET") {
+    return [200, wifiSchedulesDemo];
+  }
+  if (p.startsWith("/api/wifi/schedules/")) {
+    const rest = p.slice("/api/wifi/schedules/".length);
+    const parts = rest.split("/");
+    const ssid = decodeURIComponent(parts[0] || "");
+    const action = parts[1] || "";
+    const cur = wifiSchedulesDemo.find((s) => s.ssid === ssid) ?? {
+      ssid,
+      enabled: false,
+      windows: [],
+      summary: "Always on (no schedule)",
+      consent: "Devices on this network lose Wi-Fi at the off time.",
+      devices: [],
+    };
+    const summarizeDemoSchedule = (enabled: boolean, windows: T.WifiScheduleWindow[]) => {
+      if (!enabled || windows.length === 0) return "Always on (no schedule)";
+      const dn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      return windows
+        .map((w) => `${w.days.map((d) => dn[d] ?? "").join("/")} ${w.start}–${w.end}`)
+        .join("; ");
+    };
+    let next: T.WifiSchedule = cur;
+    if (method === "PUT" && body) {
+      const enabled = Boolean(body.enabled);
+      const windows = (body.windows as T.WifiScheduleWindow[]) ?? [];
+      next = {
+        ...cur,
+        enabled,
+        windows,
+        summary: summarizeDemoSchedule(enabled, windows),
+      };
+    } else if (method === "DELETE") {
+      wifiSchedulesDemo = wifiSchedulesDemo.filter((s) => s.ssid !== ssid);
+      return [
+        200,
+        {
+          ssid,
+          enabled: false,
+          windows: [],
+          summary: "Always on (no schedule)",
+          consent: cur.consent,
+          devices: [],
+        },
+      ];
+    } else if (action === "pause" && method === "POST") {
+      const mins = Number(body?.duration_minutes ?? 60);
+      const until = new Date(Date.now() + mins * 60_000).toISOString();
+      next = { ...cur, paused_until: until, summary: `Paused (${mins}m)` };
+    } else if (action === "resume" && method === "POST") {
+      next = {
+        ...cur,
+        paused_until: undefined,
+        summary: summarizeDemoSchedule(cur.enabled, cur.windows),
+      };
+    } else if (action === "apply" && method === "POST") {
+      next = {
+        ...cur,
+        devices: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            status: "ok",
+            detail: cur.summary,
+            applied_at: now(),
+          },
+        ],
+      };
+    }
+    const idx = wifiSchedulesDemo.findIndex((s) => s.ssid === ssid);
+    wifiSchedulesDemo =
+      idx < 0
+        ? [...wifiSchedulesDemo, next]
+        : wifiSchedulesDemo.map((s, i) => (i === idx ? next : s));
+    return [200, next];
+  }
+  if (p === "/api/wifi/smart-home/preview" && method === "POST") {
+    const ssid = String(body?.ssid || "Home-IoT");
+    const mode = body?.mode === "apply_existing" ? "apply_existing" : "create";
+    if (mode === "apply_existing" && ssid === "HomeWiFi") {
+      return [
+        400,
+        {
+          error:
+            "HomeWiFi looks like your main Wi-Fi network; create a dedicated smart-home SSID instead",
+        },
+      ];
+    }
+    return [
+      200,
+      {
+        mode,
+        ssid,
+        network: String(body?.network || "lan"),
+        settings: {
+          band: "2.4 GHz only",
+          encryption: "psk2",
+          ieee80211w: "1",
+          ieee80211r: "0",
+          bss_transition: "0",
+          dtim_period: "3",
+        },
+        devices: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            radio: "radio0",
+            summary: `Create 2.4 GHz AP interface on radio0 (${String(body?.network || "lan")}) with WPA2, PMF optional, DTIM 3, roaming off.`,
+          },
+        ],
+        warnings: [],
+      } satisfies T.SmartHomePreview,
+    ];
+  }
+  if (p === "/api/wifi/smart-home/apply" && method === "POST") {
+    const ssid = String(body?.ssid || "Home-IoT");
+    const mode = body?.mode === "apply_existing" ? "apply_existing" : "create";
+    if (mode === "apply_existing" && ssid === "HomeWiFi") {
+      return [
+        400,
+        {
+          error:
+            "HomeWiFi looks like your main Wi-Fi network; create a dedicated smart-home SSID instead",
+        },
+      ];
+    }
+    return [
+      200,
+      {
+        mode,
+        ssid,
+        generated_password: mode === "create" ? "SmartDemoPass98765432" : undefined,
+        devices: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            status: "ok",
+            detail: "Applied smart-home 2.4 GHz preset.",
+          },
+        ],
+      } satisfies T.SmartHomeApplyResult,
+    ];
+  }
   if (p === "/api/wifi/usteer") {
     if (method === "PUT" && body) {
       const hardKick = Boolean(body.hard_kick);
