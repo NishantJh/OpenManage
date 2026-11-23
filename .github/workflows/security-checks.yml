@@ -38,6 +38,10 @@ jobs:
         uses: ./.github/actions/change-scope
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
+      - name: Lint workflows
+        if: steps.scope.outputs.workflows == 'true'
+        # Workflow-only PRs run just this (pinned image), not the heavy suites.
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
       - name: Queue gate
         id: queue
         # Merge-queue ordering: PR runs start only for the PR labelled `ci-go` (see AGENTS.md).
@@ -53,7 +57,7 @@ jobs:
 
   go-vulnerability-scan:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.go != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -77,7 +81,7 @@ jobs:
 
   frontend-dependency-audit:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.web != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -118,7 +122,7 @@ jobs:
     # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
     # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.go != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
