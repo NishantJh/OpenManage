@@ -34,7 +34,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 | Central settings | Per-device Settings (interfaces, DHCP and DNS, Wireless, System, Firewall, read-only raw UCI), fleet settings with drift, shared Wi-Fi keys and passphrases, best-practice checks with undo, new device from a template. | [settings](docs/settings.md) |
 | VLANs | Discovery, plan, tagged-path test, router and AP apply with undo, SSID mapping. Switches are never configured; OpenManage prints instructions. | [vlans](docs/vlans.md) |
 | Interface | Redesigned light and dark UI, reviewed and polished page by page, phone-friendly layouts. | [ui](docs/ui.md) |
-| Guided care | Attention feed on the Home page, simple mode. | [guided-care](docs/guided-care.md) |
+| Guided care | Attention feed, simple mode, optimize, coverage, client verdicts, guest share codes, guest wizard preview (apply waits for lab). | [guided-care](docs/guided-care.md) |
 | Unified network state | One shared snapshot of devices and clients; first page moved onto it. | [development](docs/development.md) |
 | RADIUS (optional) | Built-in server at lab stage, parked. | [radius](docs/radius.md) |
 

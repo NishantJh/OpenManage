@@ -539,12 +539,12 @@ without its tests and, for device writes, real-device or lab evidence.
 | Workstream | Status | PRs | Evidence / notes |
 |---|---|---|---|
 | G1 attention feed | Built (backend, Home card, advisor source) | #437, #454, #460 | `GET /api/attention` + per-user dismissals + Home `AttentionCard` + Wi-Fi advisor source; advisor items link to the Wi-Fi page |
-| G2 combined optimize | Not started | | |
-| G3 trial-and-keep | Not started | | |
-| G4 autopilot + digest | Not started | | Blocked by G3 |
-| G5 coverage | Not started | | |
-| G6 guest wizard | Not started | | Needs VLAN applies verified on hardware |
-| G7 client verdict + runbooks | Not started | | |
+| G2 combined optimize | Built | #513, #519, #522 | S2a-S2c |
+| G3 trial-and-keep | Read-only home score built (S3a) | #514 | Trials blocked until a week of score data (D4) |
+| G4 autopilot + digest | Digest built (S4a) | #530 | Notify rules blocked by G3 |
+| G5 coverage | Built | #512 | S5a, S5b |
+| G6 guest wizard | S6a read-only readiness + steps built; S6c share flow built | #531 | `POST /api/guest-network/preview`. Apply/undo (S6b) need VLAN applies verified on the lab |
+| G7 client verdict + runbooks | Built | #511, #524, #528 | S7a-S7d |
 | G8 simple mode | Simple mode built | #464, #466, #509, #510 | `GET/PUT /api/preferences/ui` + nav filtering, advanced-page notice and Settings toggle, first-run default, outcome wording and glossary |
 | G9 presets / replace | Not started | | |
 
@@ -708,7 +708,8 @@ Read-only first (most value, no risk), then writes. Slice ids are local to this 
 | 17 | S3b-S3d | Trials | S3a + a week of data reviewed by Nishant | BLOCKED |
 | 18 | S4a | Weekly digest | S1a | built (#530) |
 | 19 | S4b | Autopilot notify rules (no power, D5) | S3d | BLOCKED |
-| 20 | S6a-S6b | Guest VLAN wizard | VLAN applies verified on hardware lab | BLOCKED |
+| 20 | S6a | Guest VLAN wizard: readiness + step list (read-only) | - | built |
+| 20b | S6b | Guest VLAN wizard: apply, undo, UI | VLAN applies verified on hardware lab | BLOCKED |
 | 21 | S6c | Share guest QR codes (existing guest network) | - | built (#531) |
 | 22 | S9 | Presets, replace/retire | S2c | later |
 
@@ -1019,7 +1020,9 @@ Notify only (D5): rules raise attention items and digest lines; they never write
 
 ---
 
-### S6a-S6b. Guest VLAN wizard — BLOCKED
+### S6a-S6b. Guest VLAN wizard
+
+S6a built: `guest_wizard.go`, `POST /api/guest-network/preview`. It reuses the guest VLAN plan and adds the gates below (refuse with a pointer to S6c; wireless-backhaul APs skipped and listed; no SSID step before the path test). S6b (apply, undo, run table, UI) is BLOCKED:
 
 Blocked until VLAN router/AP/SSID applies pass on the hardware lab (spare router + AX23,
 `docs/development.md`). VLAN-only (D6): no VLAN-capable router → refuse and offer S6c instead. Spec fixes to carry (A6, A24, A25):
