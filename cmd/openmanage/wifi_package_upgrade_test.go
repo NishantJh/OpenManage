@@ -570,3 +570,13 @@ func TestWifiOpkgListsHashCheck(t *testing.T) {
 		t.Error("an empty staging directory must be refused")
 	}
 }
+
+func TestWifiApkDriftOperationRemovesInstalledBuild(t *testing.T) {
+	op, ok := wifiApkDriftOperation("wpad-mbedtls", "wpad-basic-mbedtls")
+	if !ok || !strings.Contains(op.command, "apk add --simulate wpad-mbedtls '!wpad-basic-mbedtls'") {
+		t.Fatalf("op = %+v ok = %v", op, ok)
+	}
+	if _, ok := wifiApkDriftOperation("wpad-mbedtls", "bad name; rm"); ok {
+		t.Fatal("an invalid installed name must be refused")
+	}
+}

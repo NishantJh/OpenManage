@@ -39,14 +39,14 @@ const (
 var wifiApkWorld = "/etc/apk/world"
 
 // wifiApkDriftOperation asks apk what installing the full build would change, without
-// fetching or installing anything. A device whose apk cannot simulate prints nothing, so
-// the preview stays usable and simply lists no extra packages.
-func wifiApkDriftOperation(pkg string) (operation, bool) {
-	if !validPackageName(pkg) {
+// fetching or installing anything. It removes the installed build in the same transaction,
+// exactly like the real swap, because the two builds conflict and a plain add would fail.
+func wifiApkDriftOperation(pkg, old string) (operation, bool) {
+	if !validPackageName(pkg) || !validPackageName(old) {
 		return operation{}, false
 	}
 	return readOperation("wifi_package_apk_drift", "Check the package set",
-		"apk add --simulate "+pkg+" </dev/null 2>/dev/null"), true
+		"apk add --simulate "+pkg+" '!"+old+"' </dev/null 2>/dev/null"), true
 }
 
 var wifiApkSimLine = regexp.MustCompile(`(?i)^\s*(?:installing|upgrading)\s+([A-Za-z0-9+._~:-]{1,80})(?:\s+\(([^)]{1,40})\))?`)

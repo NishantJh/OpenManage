@@ -112,7 +112,7 @@ func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
 		return pf, ""
 	}
 	if manifest.PackageManager == "apk" {
-		op, ok := wifiApkDriftOperation(variant.Target)
+		op, ok := wifiApkDriftOperation(variant.Target, variant.Current)
 		if !ok {
 			pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "package dependency simulation", Status: "failed",
 				Detail: "the package manager could not check additional package changes; the upgrade is blocked"})
