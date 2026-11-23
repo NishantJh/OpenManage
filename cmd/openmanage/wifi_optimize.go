@@ -616,8 +616,7 @@ func reapWifiOptimizeRuns(ctx context.Context, q interface {
 func (a *app) failOptimizeRun(runID int64, detail string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := a.db.Exec(ctx, `UPDATE wifi_optimize_runs SET status='failed',detail=$2,finished_at=NOW()
-		WHERE id=$1 AND status='previewing'`, runID, detail); err != nil {
+	if err := failFleetRunRow(ctx, a.db, "wifi_optimize_runs", runID, []string{"previewing"}, detail); err != nil {
 		log.Printf("wifi optimize run %d: could not record the failure", runID)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/addressplan"
 )
 
 // Conflict detection and the free-address hint (plan.md Section 11, phases I2 and I2b).
@@ -24,12 +26,12 @@ const (
 	severityWarning = "warning"
 	severityNote    = "note"
 
-	ipamFreeScanLimit        = 65536
+	ipamFreeScanLimit        = addressplan.FreeScanLimit
 	ipamConflictListedIPsMax = 6
 
-	ipamFreeReasonFull          = "No free address was found outside the DHCP pool in this range."
-	ipamFreeReasonScanLimit     = "The range is too large to scan; narrow it with from and to."
-	ipamFreeReasonNoUsableRange = "This subnet has no usable host addresses."
+	ipamFreeReasonFull          = addressplan.ReasonFull
+	ipamFreeReasonScanLimit     = addressplan.ReasonScanLimit
+	ipamFreeReasonNoUsableRange = addressplan.ReasonNoUsableRange
 )
 
 type ipamConflict struct {
@@ -221,83 +223,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 // addresses. The result is a hint only and nothing is reserved or written. A non-empty reason
 // explains an empty result; errMsg describes invalid input.
 func ipamFreeAddress(v ipamView, cidr, from, to string) (ip, reason, errMsg string) {
-	var matching []ipamSubnet
-	for _, s := range v.Subnets {
-		if s.CIDR == cidr {
-			matching = append(matching, s)
-		}
-	}
-	if len(matching) == 0 {
-		return "", "", "unknown subnet"
-	}
-	n := matching[0].network
-	netw, _ := ip4Uint(n.IP)
-	ones, _ := n.Mask.Size()
-	bcast := netw | ^uint32(0)>>uint(ones)
-	lo, hi := netw+1, bcast-1
-	bound := func(raw string, dst *uint32) bool {
-		if raw == "" {
-			return true
-		}
-		p := net.ParseIP(raw)
-		x, ok := ip4Uint(p)
-		if !ok || !n.Contains(p) {
-			return false
-		}
-		*dst = x
-		return true
-	}
-	if !bound(from, &lo) || !bound(to, &hi) {
-		return "", "", "from and to must be IPv4 addresses inside the subnet"
-	}
-	if lo > hi {
-		return "", "", "from must not be after to"
-	}
-	if ones > 30 {
-		return "", ipamFreeReasonNoUsableRange, ""
-	}
-	if lo <= netw {
-		lo = netw + 1
-	}
-	if hi >= bcast {
-		hi = bcast - 1
-	}
-	used := map[uint32]bool{}
-	for _, s := range matching {
-		if r, ok := ip4Uint(net.ParseIP(s.Router)); ok {
-			used[r] = true
-		}
-	}
-	for _, a := range v.Addresses {
-		if noteOnly(a.Sources) {
-			continue
-		}
-		if x, ok := ip4Uint(net.ParseIP(a.IP)); ok {
-			used[x] = true
-		}
-	}
-	steps := 0
-	for x := uint64(lo); x <= uint64(hi); steps++ {
-		if steps >= ipamFreeScanLimit {
-			return "", ipamFreeReasonScanLimit, ""
-		}
-		cur := uint32(x)
-		skipped := false
-		for _, s := range matching {
-			if s.hasPool && cur >= s.poolLo && cur <= s.poolHi {
-				x, skipped = uint64(s.poolHi)+1, true
-				break
-			}
-		}
-		if skipped {
-			continue
-		}
-		if !used[cur] {
-			return uintIP(cur).String(), "", ""
-		}
-		x++
-	}
-	return "", ipamFreeReasonFull, ""
+	return addressplan.FreeAddress(planPackageSubnets(v.Subnets), planPackageAddresses(v.Addresses), cidr, from, to)
 }
 
 // ipamFreeAddress serves GET /api/ipam/free?subnet=<cidr>&from=<ip>&to=<ip>. Read-only. The

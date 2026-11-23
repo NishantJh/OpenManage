@@ -724,41 +724,6 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
-// previewAutoChannel serves POST /api/wifi/auto-channel/preview: a dry run that scans (which
-// briefly leaves each radio's channel) and reports what would happen. It writes nothing.
-func (a *app) previewAutoChannel(w http.ResponseWriter, r *http.Request) {
-	if !require(w, r, "preview_auto_channel") {
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), acRequestTimeout)
-	defer cancel()
-	set, err := a.loadACSettings(ctx)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load auto channel settings")
-		return
-	}
-	if msg := acPreflight(set, time.Now(), false); msg != "" {
-		writeError(w, http.StatusConflict, msg)
-		return
-	}
-	if a.optimizeChangeRunning(ctx) {
-		writeError(w, http.StatusConflict, "a Wi-Fi change is running; try again when it finishes")
-		return
-	}
-	if !acRunning.CompareAndSwap(false, true) {
-		writeError(w, http.StatusConflict, "a check is already running")
-		return
-	}
-	defer acRunning.Store(false)
-	rep, err := a.runAutoChannelCycle(ctx, set, *set.AcknowledgedBy, true)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	sort.SliceStable(rep.Radios, func(i, j int) bool { return rep.Radios[i].DeviceName < rep.Radios[j].DeviceName })
-	writeJSON(w, http.StatusOK, rep)
-}
-
 // revertAutoChannel serves POST /api/wifi/auto-channel/changes/{id}/revert.
 func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "revert_auto_channel") {

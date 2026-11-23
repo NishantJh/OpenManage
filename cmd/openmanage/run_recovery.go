@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -126,6 +127,10 @@ type runResultExec interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 }
 
+// errRunNotActive means another path already settled the run, so the finish has nothing to
+// record and must not add an audit event for work it did not end.
+var errRunNotActive = errors.New("run is no longer active")
+
 // finishRun saves a run's final status and its audit event in one transaction. If the audit
 // insert fails, PostgreSQL aborts the transaction and the commit fails, which used to leave the
 // run "applying" for good. In that case the status update is retried alone, without the audit
@@ -143,6 +148,9 @@ func (a *app) finishRun(ctx context.Context, what string, update func(context.Co
 		if err != nil {
 			_ = tx.Rollback(ctx)
 		}
+	}
+	if errors.Is(err, errRunNotActive) {
+		return
 	}
 	if err == nil {
 		return

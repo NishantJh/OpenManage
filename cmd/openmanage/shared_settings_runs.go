@@ -393,16 +393,15 @@ func (a *app) claimSharedRun(ctx context.Context, runID int64, userID string, ac
 	if preparing > 0 {
 		return run, http.StatusConflict, "an undo is being prepared; wait for it to finish"
 	}
-	err = scanSharedRun(tx.QueryRow(ctx, `UPDATE shared_settings_runs SET status='applying',started_at=NOW(),applied_by=$2
-		WHERE id=$1 AND kind='apply' AND status='previewed' RETURNING `+sharedRunColumns, runID, userID), &run)
-	var pgErr *pgconn.PgError
-	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == "23505":
-		return run, http.StatusConflict, "another shared settings run is in progress"
-	case errors.Is(err, pgx.ErrNoRows):
-		return run, http.StatusConflict, "this preview was already used or has expired; preview again"
-	case err != nil:
-		return run, http.StatusInternalServerError, "could not start the shared settings run"
+	run, status, msg := claimFleetPreview(ctx, tx, "shared_settings_runs", sharedRunColumns,
+		" AND kind='apply' AND status='previewed'", ",applied_by=$2", []any{userID}, runID,
+		fleetClaimRules{
+			ConflictRunning: "another shared settings run is in progress",
+			ConflictUsed:    "this preview was already used or has expired; preview again",
+			Internal:        "could not start the shared settings run",
+		}, scanSharedRun)
+	if status != 0 {
+		return run, status, msg
 	}
 	for _, e := range run.Entries {
 		if e.Status == entryUnreadable {
@@ -513,21 +512,11 @@ func (a *app) startSharedUndo(ctx context.Context, runID int64, userID string) (
 	if err != nil {
 		return source, undo, http.StatusInternalServerError, "could not start the undo"
 	}
-	found := false
-	for _, r := range runs {
-		if r.ID == runID && r.Kind == "apply" {
-			source, found = r, true
-		}
-	}
-	if !found {
-		return source, undo, http.StatusNotFound, "shared settings run not found"
-	}
-	if !source.CanUndo {
-		msg := source.UndoBlocked
-		if msg == "" {
-			msg = "This run changed no device, so there is nothing to undo."
-		}
-		return source, undo, http.StatusConflict, msg
+	source, status, msg := findFleetUndoSource(runs, runID, func(r sharedRun) fleetRunRef {
+		return fleetRunRef{ID: r.ID, Kind: r.Kind, CanUndo: &r.CanUndo, Blocked: &r.UndoBlocked}
+	}, "shared settings run not found", "This run changed no device, so there is nothing to undo.")
+	if status != 0 {
+		return source, undo, status, msg
 	}
 	err = scanSharedRun(tx.QueryRow(ctx, `INSERT INTO shared_settings_runs (kind,status,source_run_id,created_by,applied_by)
 		VALUES('undo','preparing',$1,$2,$2) RETURNING `+sharedRunColumns, source.ID, userID), &undo)
