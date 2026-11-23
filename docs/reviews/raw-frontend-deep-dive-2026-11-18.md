@@ -1,6 +1,6 @@
 # RAW frontend deep-dive report — 2026-11-18 (verbatim subagent output)
 
-Provenance: read-only exploration agent, session `ses_e1096b92affdChNodCcO3R7brb`, repo at commit `703914cc`, branch `ext/radar-line`. Distilled into [frontend-structure-review-2026-11-18.md](frontend-structure-review-2026-11-18.md); this file keeps the full detail.
+Provenance: read-only exploration agent, session `ses_e1096b92affdChNodCcO3R7brb`, repo at commit `703914cc`, branch `ext/radar-line`. Distilled into [frontend-structure-2026-11-18.md](frontend-structure-2026-11-18.md); this file keeps the full detail.
 
 ---
 

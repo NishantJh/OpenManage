@@ -21,6 +21,11 @@ var (
 
 // permissions maps an action (the handler it guards, in snake case) to the roles allowed.
 var permissions = map[string][]string{
+	"create_api_token":                          rolesAdmin,
+	"list_api_tokens":                           rolesAdmin,
+	"manage_own_two_step":                       rolesAll,
+	"revoke_api_token":                          rolesAdmin,
+	"view_own_two_step":                         rolesAll,
 	"add_calibration":                           rolesOperate,
 	"adopt_shared_setting":                      rolesAdmin,
 	"advance_firmware_rollout":                  rolesAdmin,

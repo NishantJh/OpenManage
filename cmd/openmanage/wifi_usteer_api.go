@@ -281,11 +281,10 @@ func (a *app) checkUsteerDeviceIdle(ctx context.Context, deviceID string) string
 		return "could not check device state"
 	}
 	defer tx.Rollback(ctx)
-	var locked int
-	if err := tx.QueryRow(ctx, lockDeviceSQL, deviceID).Scan(&locked); err != nil {
+	msg, err := claimDevice(ctx, tx, deviceID, nil)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return "device not found"
 	}
-	msg, err := deviceBusy(ctx, tx, deviceID)
 	if err != nil {
 		return "could not check device state"
 	}

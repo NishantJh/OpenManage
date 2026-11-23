@@ -775,17 +775,11 @@ func (a *app) startFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var locked int
-	err = tx.QueryRow(r.Context(), lockDeviceSQL, deviceID).Scan(&locked)
+	busy, err := claimDevice(r.Context(), tx, deviceID, nil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
-		return
-	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the upgrade")
 		return

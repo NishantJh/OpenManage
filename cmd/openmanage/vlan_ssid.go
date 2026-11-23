@@ -393,11 +393,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err := tx.Exec(r.Context(), lockDeviceSQL, run.APDeviceID); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
-		return
-	}
-	if msg, err := deviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+	if msg, err := claimDevice(r.Context(), tx, run.APDeviceID, nil); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi change")
 		return
 	} else if msg != "" {

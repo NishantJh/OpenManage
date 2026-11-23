@@ -48,3 +48,21 @@ func TestAuditListPagingAndFilters(t *testing.T) {
 		t.Fatalf("bad cursor: %d", code)
 	}
 }
+
+func TestPruneAuditEventsKeepsNinetyDays(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	ctx := context.Background()
+	for _, age := range []string{"1 day", "89 days", "91 days", "400 days"} {
+		if _, err := db.Exec(ctx, `INSERT INTO audit_events(action,resource_type,resource_id,created_at) VALUES('test.event','test','x', NOW() - $1::interval)`, age); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := &app{db: db}
+	if n := a.pruneAuditEvents(ctx); n != 2 {
+		t.Fatalf("pruned %d rows, want 2", n)
+	}
+	var left int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE action='test.event'`).Scan(&left); err != nil || left != 2 {
+		t.Fatalf("left %d, %v", left, err)
+	}
+}

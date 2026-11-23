@@ -241,9 +241,12 @@ export default function UsersSection({
             key: "status",
             label: "Status",
             render: (u) => (
-              <StatusPill tone={u.disabled ? "bad" : "ok"}>
-                {u.disabled ? "Disabled" : "Active"}
-              </StatusPill>
+              <>
+                <StatusPill tone={u.disabled ? "bad" : "ok"}>
+                  {u.disabled ? "Disabled" : "Active"}
+                </StatusPill>
+                {u.two_step && <StatusPill tone="ok">Two-step on</StatusPill>}
+              </>
             ),
           },
           { key: "created", label: "Created", render: (u) => timeAgo(u.created_at) },

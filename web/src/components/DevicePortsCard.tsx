@@ -4,12 +4,12 @@ import { Cable, Pencil, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, Role, UsageInterface, UsageView } from "../types";
-import { physicalPorts } from "./PortTiles";
+import { portTileCount } from "./PortTiles";
 import DeviceWiringCard from "./DeviceWiringCard";
 import PortGrid from "./ports/PortGrid";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
-import { Button, Card, EmptyState, useAutoClear } from "./ui";
+import { Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
@@ -110,31 +110,41 @@ export default function DevicePortsCard({
     }
   }
 
-  const physical = physicalPorts(rows);
+  const bayRows = rows.filter((r) => r.kind !== "wifi");
   const portCount = rows[0]?.port_count ?? 0;
+  const connected = (r: UsageInterface) =>
+    (r.clients?.length ?? 0) > 0 || r.rx_bytes + r.tx_bytes > 0;
+  const isAP = !bayRows.some((r) => r.kind === "wan");
+  const inUse =
+    bayRows.filter((r) => r.kind !== "bridge" && connected(r)).length +
+    (isAP && bayRows.some((r) => r.kind === "bridge" && connected(r)) ? 1 : 0);
+  const portTotal = portCount || portTileCount(bayRows);
   return (
     <Card
       icon={<Cable size={16} />}
       tone="indigo"
       title="Ports"
       action={
-        canEdit ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Pencil size={14} />}
-            ariaExpanded={wiringOpen}
-            onClick={() => setWiringOpen((o) => !o)}
-          >
-            {wiringOpen ? "Close wiring" : "Edit wiring"}
-          </Button>
-        ) : undefined
+        <div className="ui-cluster">
+          {portTotal > 0 && (
+            <StatusPill tone="mute" dot={false}>
+              {inUse} of {portTotal} in use
+            </StatusPill>
+          )}
+          {canEdit && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Pencil size={14} />}
+              ariaExpanded={wiringOpen}
+              onClick={() => setWiringOpen((o) => !o)}
+            >
+              {wiringOpen ? "Close wiring" : "Edit wiring"}
+            </Button>
+          )}
+        </div>
       }
-      subtitle={
-        canEdit
-          ? "What is plugged into each port. Click a port to name it."
-          : "What is plugged into each port."
-      }
+      subtitle="What is plugged in where."
     >
       {wiringOpen && (
         <div className="ports-wiring">
@@ -169,20 +179,13 @@ export default function DevicePortsCard({
       ) : (
         <>
           <PortGrid
-            rows={rows}
+            rows={bayRows}
             onEdit={canEdit ? beginEdit : undefined}
             liveNames={liveNames}
             footer={
-              <>
-                <span>
-                  {portCount
-                    ? `${physical.length} of ${portCount} port${portCount === 1 ? "" : "s"} readable.`
-                    : "Only readable ports are shown."}
-                </span>
-                <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>
-                  Open Network ports
-                </Button>
-              </>
+              <Button variant="link" linkTone="primary" onClick={() => navigate("/network")}>
+                Open Network ports
+              </Button>
             }
           />
           {edit.phase !== "idle" && (
