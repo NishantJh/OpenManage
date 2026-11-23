@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNetworkState } from "../networkState";
 import { startPoll } from "../useApi";
 import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -40,7 +41,7 @@ function statusTone(s: string) {
 // and one wired AP, pings across, then rolls both back within 60 seconds. Admin only.
 export default function NetworkPathTest({ role }: { role: Role }) {
   const isAdmin = role === "admin";
-  const [devices, setDevices] = useState<Device[]>([]);
+  const devices: Device[] = useNetworkState().state?.devices ?? [];
   const [vlanID, setVLANID] = useState("");
   const [apID, setAPID] = useState("");
   const [preview, setPreview] = useState<PathTest | null>(null);
@@ -55,8 +56,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
   async function load() {
     if (!isAdmin) return;
     try {
-      const [d, list] = await Promise.all([
-        apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices"),
+      const [list] = await Promise.all([
         apiJSON<PathTest[]>(
           "/api/network/vlan-path-tests",
           "GET",
@@ -64,7 +64,6 @@ export default function NetworkPathTest({ role }: { role: Role }) {
           "Could not load path tests",
         ),
       ]);
-      setDevices(d);
       setTests(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the network state");

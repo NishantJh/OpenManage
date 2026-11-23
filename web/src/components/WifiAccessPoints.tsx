@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import { Antenna, AudioLines } from "lucide-react";
-import { apiJSON } from "../api";
+import { useNetworkState } from "../networkState";
 import { navigate } from "../nav";
-import type { Device, RoamingReport, WifiClient } from "../types";
+import type { Device, RoamingReport } from "../types";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import WifiSnapshotNotice from "./WifiSnapshotNotice";
 import { Button, Card, EmptyState } from "./ui";
@@ -18,16 +17,8 @@ export default function WifiAccessPoints({
   report: RoamingReport | null;
   onCaptured: () => void;
 }) {
-  const [clients, setClients] = useState<WifiClient[]>([]);
-  useEffect(() => {
-    let live = true;
-    apiJSON<WifiClient[]>("/api/wifi-clients", "GET", undefined, "")
-      .then((l) => live && setClients(l.filter((c) => c.connected)))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
+  const snapshotClients = useNetworkState().state?.clients;
+  const clients = (snapshotClients ?? []).filter((c) => c.connected);
   const ids = new Set<string>();
   const channels = new Map<string, Set<string>>();
   for (const n of report?.networks ?? [])

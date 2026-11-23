@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNetworkState } from "../networkState";
 import { startPoll } from "../useApi";
 import {
   AlertTriangle,
@@ -115,7 +116,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [applying, setApplying] = useState(false);
   const [apTarget, setAPTarget] = useState("");
   const [routerRunID, setRouterRunID] = useState("");
-  const [devices, setDevices] = useState<Device[]>([]);
+  const devices: Device[] = useNetworkState().state?.devices ?? [];
   const [apApply, setAPApply] = useState<VlanAPApplyRun | null>(null);
   const [apApplies, setAPApplies] = useState<VlanAPApplyRun[]>([]);
   const [apAck, setAPAck] = useState(false);
@@ -139,7 +140,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   async function loadApplies() {
     if (!isAdmin) return;
     try {
-      const [router, ap, devs, ssids] = await Promise.all([
+      const [router, ap, ssids] = await Promise.all([
         apiJSON<VlanApplyRun[]>(
           "/api/network/vlan-applies",
           "GET",
@@ -152,7 +153,6 @@ export default function NetworkPlan({ role }: { role: Role }) {
           undefined,
           "Could not load AP applies",
         ),
-        apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices"),
         apiJSON<VlanSSIDRun[]>(
           "/api/network/vlan-ssid-applies",
           "GET",
@@ -162,7 +162,6 @@ export default function NetworkPlan({ role }: { role: Role }) {
       ]);
       setApplies(router);
       setAPApplies(ap);
-      setDevices(devs);
       setSSIDApplies(ssids);
     } catch {
       /* the page still works without history */
