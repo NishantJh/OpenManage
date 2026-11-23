@@ -598,3 +598,13 @@ func TestRestartRecoveryKeepsDeviceLockedUntilScriptEnds(t *testing.T) {
 		t.Fatalf("pre-swap job status=%s", status)
 	}
 }
+
+func TestWifiExtraAckProblem(t *testing.T) {
+	extra := []wifiPackageChange{{Name: "libucode"}}
+	if wifiExtraAckProblem(extra, false) == "" {
+		t.Fatal("unacknowledged drift must be refused")
+	}
+	if wifiExtraAckProblem(extra, true) != "" || wifiExtraAckProblem(nil, false) != "" {
+		t.Fatal("acknowledged drift or no drift must pass")
+	}
+}
