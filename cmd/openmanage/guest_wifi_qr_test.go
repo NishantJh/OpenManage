@@ -110,7 +110,7 @@ func TestWifiSecurityMapping(t *testing.T) {
 }
 
 func TestGuestDetection(t *testing.T) {
-	aps := guestAccessPoints(guestCfg(nil))
+	aps := guestAccessPoints(guestCfg(nil), "", nil)
 	if len(aps) != 2 {
 		t.Fatalf("got %d guest APs, want 2: %+v", len(aps), aps)
 	}
@@ -128,25 +128,25 @@ func TestGuestDetection(t *testing.T) {
 	}
 
 	// main network, missing network section, station mode and bad names are all rejected.
-	if n := len(guestAccessPoints(guestCfg(map[string]string{"network.guest": "", "wireless.@wifi-iface[2].network": "lan"}))); n != 0 {
+	if n := len(guestAccessPoints(guestCfg(map[string]string{"network.guest": "", "wireless.@wifi-iface[2].network": "lan"}), "", nil)); n != 0 {
 		// network.guest set to "" is treated as missing
 		t.Errorf("missing network section accepted: %d", n)
 	}
 	cfg := guestCfg(map[string]string{"wireless.gw0.mode": "sta"})
 	delete(cfg, "wireless.@wifi-iface[2]")
-	if n := len(guestAccessPoints(cfg)); n != 0 {
+	if n := len(guestAccessPoints(cfg, "", nil)); n != 0 {
 		t.Errorf("sta mode accepted: %d", n)
 	}
 	for _, bad := range []string{"lan", "wan", "guest-1", "Guest", "myguest", "guest" + strings.Repeat("a", 28)} {
 		cfg := guestCfg(map[string]string{"network." + bad: "interface", "wireless.gw0.network": bad})
 		delete(cfg, "wireless.@wifi-iface[2]")
-		if n := len(guestAccessPoints(cfg)); n != 0 {
+		if n := len(guestAccessPoints(cfg, "", nil)); n != 0 {
 			t.Errorf("network name %q accepted", bad)
 		}
 	}
 	cfg = guestCfg(map[string]string{"wireless.gw0.network": "lan\nguest2", "network.guest2": "interface"})
 	delete(cfg, "wireless.@wifi-iface[2]")
-	if aps := guestAccessPoints(cfg); len(aps) != 1 || aps[0].Network != "guest2" {
+	if aps := guestAccessPoints(cfg, "", nil); len(aps) != 1 || aps[0].Network != "guest2" {
 		t.Errorf("list value not handled: %+v", aps)
 	}
 }
@@ -154,13 +154,13 @@ func TestGuestDetection(t *testing.T) {
 func TestGuestUnsupportedAndHidden(t *testing.T) {
 	cfg := guestCfg(map[string]string{"wireless.gw0.encryption": "wpa2", "wireless.gw0.hidden": "1", "wireless.gw0.disabled": "1"})
 	delete(cfg, "wireless.@wifi-iface[2]")
-	ap := guestAccessPoints(cfg)[0]
+	ap := guestAccessPoints(cfg, "", nil)[0]
 	if ap.QRSupported || ap.Reason == "" || !ap.Hidden || !ap.Disabled {
 		t.Fatalf("unexpected %+v", ap)
 	}
 	cfg = guestCfg(map[string]string{"wireless.gw0.key": ""})
 	delete(cfg, "wireless.@wifi-iface[2]")
-	if ap := guestAccessPoints(cfg)[0]; ap.QRSupported {
+	if ap := guestAccessPoints(cfg, "", nil)[0]; ap.QRSupported {
 		t.Fatal("WPA without passphrase must be unsupported")
 	}
 }
@@ -168,7 +168,7 @@ func TestGuestUnsupportedAndHidden(t *testing.T) {
 func TestGuestListJSONHasNoPassphrase(t *testing.T) {
 	// The listing struct has no passphrase field; marshal it to prove nothing leaks.
 	rec := httptest.NewRecorder()
-	writeJSON(rec, http.StatusOK, guestWifiList{Networks: guestAccessPoints(guestCfg(nil))})
+	writeJSON(rec, http.StatusOK, guestWifiList{Networks: guestAccessPoints(guestCfg(nil), "", nil)})
 	body := rec.Body.String()
 	for _, secret := range []string{"correct-horse", "sae-pass-1", "passphrase"} {
 		if strings.Contains(body, secret) {
@@ -178,7 +178,7 @@ func TestGuestListJSONHasNoPassphrase(t *testing.T) {
 }
 
 func TestGuestQRSVGWellFormedAndOpaque(t *testing.T) {
-	payload, err := guestWifiPayload(guestAccessPoints(guestCfg(nil))[1])
+	payload, err := guestWifiPayload(guestAccessPoints(guestCfg(nil), "", nil)[1])
 	if err != nil {
 		t.Fatal(err)
 	}

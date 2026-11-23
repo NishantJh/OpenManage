@@ -304,7 +304,7 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	if !found {
 		return guestPassCreated{}, http.StatusConflict, "no saved configuration for this device yet; capture a snapshot first"
 	}
-	n, ok := findGuestPassNetwork(guestPassNetworks(cfg), section)
+	n, ok := findGuestPassNetwork(guestPassNetworks(cfg, a.guestLabelsFor(ctx, deviceID)), section)
 	if !ok {
 		return guestPassCreated{}, http.StatusNotFound, "guest network not found"
 	}
