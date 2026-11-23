@@ -281,6 +281,12 @@ export default function SharedWifiSettings({
           Save network
         </Button>
       </div>
+      {encryption === "sae" && (
+        <Callout tone="info">
+          WPA3-only stops older phones and smart-home devices that only support WPA2 from joining.
+          Prefer WPA2/WPA3 mixed unless every client supports WPA3.
+        </Callout>
+      )}
       <small>
         <LockKeyhole size={12} /> 8 to 63 printable characters. The passphrase is never shown again;
         change it on the all-devices entry. A router- or device-scoped entry can reuse the saved

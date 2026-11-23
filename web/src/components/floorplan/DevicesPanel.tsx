@@ -126,7 +126,7 @@ export default function DevicesPanel({
               <Button
                 variant="ghost"
                 size="sm"
-                ariaLabel="Clear device data"
+                ariaLabel="Clear tracked devices"
                 title="Clear device data"
                 onClick={() => void clearClients()}
               >

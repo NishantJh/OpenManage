@@ -26,6 +26,18 @@ type wifiUpgradeHooks struct {
 	// Inventory receives every package inventory the job read from the device (before the swap,
 	// and after it with own set), so the store keeps it (docs/device-data.md S4).
 	Inventory func(m firmwareManifest, own bool)
+	// AcknowledgedExtra is the request's acknowledge_extra_packages. The job enforces it
+	// against its own fresh preflight, so the page's tick is not the only gate.
+	AcknowledgedExtra bool
+}
+
+// wifiExtraAckProblem refuses a start when the dependency set also changes other
+// packages and the caller did not acknowledge that.
+func wifiExtraAckProblem(alsoUpgraded []wifiPackageChange, acknowledged bool) string {
+	if len(alsoUpgraded) > 0 && !acknowledged {
+		return "not changed: other packages would be upgraded too and that was not acknowledged"
+	}
+	return ""
 }
 
 type wifiUpgradeResult struct {
@@ -200,6 +212,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	}
 	if !pf.Preview.Eligible {
 		return stopped("not changed: a safety check failed")
+	}
+	if m := wifiExtraAckProblem(pf.Preview.AlsoUpgraded, h.AcknowledgedExtra); m != "" {
+		return stopped(m)
 	}
 	ops, ok := wifiStageOperations(pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.CurrentVersion, pf.Variant.Target)
 	if !ok {

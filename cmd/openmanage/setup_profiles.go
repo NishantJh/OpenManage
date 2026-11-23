@@ -62,6 +62,7 @@ type setupAnswers struct {
 	CPUCores      int    `json:"cpu_cores"`      // router: from stored facts
 	SQMChosen     bool   `json:"sqm_chosen"`     // router: keeps flow offloading off
 	FullWpad      bool   `json:"full_wpad"`      // wpad supports 11k/11v/11r
+	Mesh          bool   `json:"mesh"`           // this AP will join a mesh; all nodes need one full wpad
 	UplinkInWAN   bool   `json:"uplink_in_wan"`  // an AP cabled into its WAN port
 	UplinkChecked bool   `json:"uplink_checked"` // false: the check has not been made
 }

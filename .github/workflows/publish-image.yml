@@ -24,6 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       packages: write
       id-token: write # keyless cosign signing and build provenance
@@ -73,6 +74,45 @@ jobs:
             echo "Image for $TIP_SHA already published; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Require successful CI and security checks for the exact commit
+        if: steps.seen.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ steps.tip.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid commit SHA '$EXPECTED_SHA'; refusing to publish."
+            exit 1
+          fi
+          for workflow in ci.yml security-checks.yml; do
+            path=".github/workflows/${workflow}"
+            runs="$(gh api --paginate --jq '.workflow_runs[]' \
+              "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${EXPECTED_SHA}&branch=main&per_page=100" \
+              | jq -s '.')"
+            run="$(jq -c --arg path "$path" --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              [.[]
+                | select(.path == $path
+                    and (.event == "push" or .event == "workflow_dispatch" or .event == "schedule")
+                    and .head_branch == "main"
+                    and .head_sha == $sha
+                    and (.head_repository.full_name // "") == $repo)]
+              | sort_by([(.run_started_at // .created_at), .id])
+              | last // empty
+            ' <<<"$runs")"
+            if [[ -z "$run" ]]; then
+              echo "::error::No main-branch run for $workflow on $EXPECTED_SHA; refusing to publish."
+              exit 1
+            fi
+            status="$(jq -r '.status' <<<"$run")"
+            conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
+            run_url="$(jq -r '.html_url // ""' <<<"$run")"
+            if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
+              echo "::error::$workflow for $EXPECTED_SHA is $status/$conclusion ($run_url); refusing to publish."
+              exit 1
+            fi
+            echo "$workflow passed for $EXPECTED_SHA ($run_url)"
+          done
       - name: Choose tags
         if: steps.seen.outputs.skip != 'true'
         id: tags

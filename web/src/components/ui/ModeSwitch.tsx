@@ -33,6 +33,7 @@ export function ModeSwitch({
           key={it.label}
           type="button"
           role="radio"
+          aria-label={it.label}
           aria-checked={simple === it.simple}
           tabIndex={simple === it.simple ? 0 : -1}
           disabled={busy}

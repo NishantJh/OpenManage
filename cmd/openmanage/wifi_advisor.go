@@ -54,6 +54,9 @@ const (
 	// closer than this overlap. 5 and 6 GHz count only the same channel number.
 	advisorBand24Spacing = 5
 
+	// DFS radar hits seen at least this many times on a 5 GHz DFS channel suggest moving off it.
+	advisorRadarMinHits = 3
+
 	advisorMaxClientRefs = 10
 )
 
@@ -90,10 +93,18 @@ type advisorRadio struct {
 	CapturedAt time.Time
 }
 
+type advisorRadarEvent struct {
+	DeviceID string
+	Channel  int
+	Count    int
+	LastSeen string
+}
+
 type advisorInput struct {
 	Hours       []advisorHour
 	Roams       []advisorRoam
 	Radios      []advisorRadio
+	Radar       []advisorRadarEvent
 	Devices     []roamingDevice // latest stored snapshots, for the combined apply plan
 	DeviceNames map[string]string
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
@@ -136,8 +147,9 @@ type advisorSuggestion struct {
 	clientIDs []string
 	// deviceIDs and the radio pair are filled by the rules for the combined apply plan; they
 	// are never serialised, so a client cannot pick a different target.
-	deviceIDs []string
-	radioPair *advisorRadioPair
+	deviceIDs  []string
+	radioPair  *advisorRadioPair
+	radarRadio *advisorRadio
 }
 
 // advisorRadioPair is the two radios a channel-clash suggestion is about.
@@ -246,6 +258,8 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, apOverlap(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, dfsRadarHits(in)...)
+	rep.Suggestions = append(rep.Suggestions, smartHomeTuningAdvice(in)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
 	// The web page reads these as arrays; a nil slice would serialize as null and blank the page.
@@ -931,4 +945,223 @@ func advisorRadios(devices []roamingDevice, key []byte) []advisorRadio {
 		}
 	}
 	return out
+}
+
+// dfsRadarHits raises a warning when stored hostapd logs show repeated radar detections
+// (at least advisorRadarMinHits) on a 5 GHz DFS channel. Nothing moves on its own; when the
+// radio is known, Apply-all can plan a move to a free non-DFS channel.
+func dfsRadarHits(in advisorInput) []advisorSuggestion {
+	if len(in.Radar) == 0 {
+		return nil
+	}
+	devByID := map[string]roamingDevice{}
+	for _, d := range in.Devices {
+		devByID[d.ID] = d
+	}
+	events := append([]advisorRadarEvent(nil), in.Radar...)
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].DeviceID != events[j].DeviceID {
+			return events[i].DeviceID < events[j].DeviceID
+		}
+		return events[i].Channel < events[j].Channel
+	})
+	seen := map[string]bool{}
+	var out []advisorSuggestion
+	for _, ev := range events {
+		if ev.Count < advisorRadarMinHits || !advisorDFSChannel("5g", ev.Channel) {
+			continue
+		}
+		k := ev.DeviceID + "|" + strconv.Itoa(ev.Channel)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		var matched *advisorRadio
+		for i := range in.Radios {
+			r := in.Radios[i]
+			if r.DeviceID != ev.DeviceID || r.Band != "5g" {
+				continue
+			}
+			if r.Channel == ev.Channel {
+				cp := r
+				matched = &cp
+				break
+			}
+			if matched == nil && advisorDFSChannel("5g", r.Channel) {
+				cp := r
+				matched = &cp
+			}
+		}
+		if matched == nil {
+			if dev, ok := devByID[ev.DeviceID]; ok && dev.Cfg != nil {
+				has5g, hasDFSorAuto := false, false
+				var autoRadio string
+				for _, radio := range wirelessRadios(dev.Cfg) {
+					if dev.Cfg["wireless."+radio+".disabled"] == "1" {
+						continue
+					}
+					if radioBand(dev.Cfg, "wireless."+radio) != "5g" {
+						continue
+					}
+					has5g = true
+					rawCh := strings.TrimSpace(dev.Cfg["wireless."+radio+".channel"])
+					ch, err := strconv.Atoi(rawCh)
+					if rawCh == "" || rawCh == "auto" || err != nil || ch <= 0 {
+						hasDFSorAuto = true
+						if autoRadio == "" {
+							autoRadio = radio
+						}
+					} else if advisorDFSChannel("5g", ch) {
+						hasDFSorAuto = true
+					}
+				}
+				if has5g && !hasDFSorAuto {
+					// Already on a fixed non-DFS 5 GHz channel; do not keep warning about old ring-buffer lines.
+					continue
+				}
+				if autoRadio != "" {
+					matched = &advisorRadio{
+						DeviceID:   ev.DeviceID,
+						Radio:      autoRadio,
+						Band:       "5g",
+						Channel:    ev.Channel,
+						CapturedAt: dev.CapturedAt,
+					}
+				}
+			}
+		}
+		var at time.Time
+		if ev.LastSeen != "" {
+			at, _ = time.Parse(time.RFC3339, ev.LastSeen)
+		}
+		devName := in.name(ev.DeviceID)
+		s := advisorSuggestion{
+			Code: "dfs_radar", Kind: "setting", Severity: "warning",
+			Title: fmt.Sprintf("Radar hit %s on channel %d", devName, ev.Channel),
+			Detail: fmt.Sprintf("%s saw radar at least %d times on DFS channel %d. Radar forces the radio quiet for about a minute during checks and drops clients while it switches channels.",
+				devName, ev.Count, ev.Channel),
+			Setting:    "Move the 5 GHz radio to a non-DFS channel (36 to 48 or 149 to 165).",
+			Devices:    []string{devName},
+			deviceIDs:  []string{ev.DeviceID},
+			radarRadio: matched,
+			Evidence: advisorEvidence{
+				From:    at,
+				To:      at,
+				Clients: []advisorClientRef{},
+				Figures: []advisorFigure{
+					{Label: "Radar hits", Value: float64(ev.Count), Unit: "at least"},
+					{Label: "Channel", Value: float64(ev.Channel), Unit: ""},
+				},
+			},
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// smartHomeTuningAdvice raises one plain suggestion when stored 2.4 GHz or smart-home SSIDs
+// use settings known to break smart-home / IoT devices (WPA3-only, required PMF, 802.11r, or
+// disabled 802.11b/g legacy rates).
+func smartHomeTuningAdvice(in advisorInput) []advisorSuggestion {
+	smartClients := 0
+	for _, t := range in.ClientTypes {
+		if t == clientTypeSmart {
+			smartClients++
+		}
+	}
+	issues := map[string]bool{}
+	devs := map[string]bool{}
+	ssids := map[string]bool{}
+	has2G := false
+	for _, dev := range in.Devices {
+		if dev.Cfg == nil {
+			continue
+		}
+		for path, typ := range dev.Cfg {
+			parts := strings.Split(path, ".")
+			if len(parts) != 2 || parts[0] != "wireless" || typ != "wifi-iface" {
+				continue
+			}
+			if m := dev.Cfg[path+".mode"]; m != "" && m != "ap" {
+				continue
+			}
+			if dev.Cfg[path+".disabled"] == "1" {
+				continue
+			}
+			ssid := dev.Cfg[path+".ssid"]
+			if ssid == "" {
+				continue
+			}
+			band := radioBand(dev.Cfg, "wireless."+dev.Cfg[path+".device"])
+			lowSSID := strings.ToLower(ssid)
+			isSmartNamed := strings.Contains(lowSSID, "iot") || strings.Contains(lowSSID, "smart") ||
+				strings.Contains(lowSSID, "sensor")
+			if band != "2g" && !isSmartNamed {
+				continue
+			}
+			if smartClients == 0 && !isSmartNamed {
+				continue
+			}
+			enc := strings.SplitN(dev.Cfg[path+".encryption"], "+", 2)[0]
+			found := false
+			if enc == "sae" {
+				issues["WPA3-only (sae)"] = true
+				found = true
+			}
+			if dev.Cfg[path+".ieee80211w"] == "2" {
+				issues["required PMF (ieee80211w=2)"] = true
+				found = true
+			}
+			if dev.Cfg[path+".ieee80211r"] == "1" {
+				issues["fast roaming (802.11r)"] = true
+				found = true
+			}
+			if band == "2g" && dev.Cfg["wireless."+dev.Cfg[path+".device"]+".legacy_rates"] == "0" {
+				issues["legacy 802.11b/g rates disabled"] = true
+				found = true
+			}
+			if found {
+				if band == "2g" {
+					has2G = true
+				}
+				devs[dev.Name] = true
+				ssids[ssid] = true
+			}
+		}
+	}
+	if len(issues) == 0 {
+		return nil
+	}
+	issueList := advisorKeys(issues)
+	ssidList := advisorKeys(ssids)
+	devList := advisorKeys(devs)
+	sev := "note"
+	if smartClients > 0 {
+		sev = "warning"
+	}
+	plural := ""
+	if len(ssidList) != 1 {
+		plural = "s"
+	}
+	prefix := "Smart-home network"
+	if has2G {
+		prefix = "2.4 GHz network"
+	}
+	return []advisorSuggestion{{
+		Code:     "smart_home_tuning",
+		Kind:     "setting",
+		Severity: sev,
+		Title:    "Wi-Fi settings may block smart-home devices",
+		Detail: fmt.Sprintf("%s%s (%s) currently use %s, which many plugs, bulbs, and sensors fail to join. Use a separate 2.4 GHz smart-home network on Wi-Fi > Networks (WPA2, PMF optional, fast roaming off, DTIM 3).",
+			prefix, plural, strings.Join(ssidList, ", "), strings.Join(issueList, ", ")),
+		Setting: "Add a smart-home network in Wi-Fi > Networks (2.4 GHz, WPA2, PMF optional, 802.11r/v off, DTIM 3).",
+		Devices: devList,
+		Evidence: advisorEvidence{
+			Clients: []advisorClientRef{},
+			Figures: []advisorFigure{
+				{Label: "Smart-home clients seen", Value: float64(smartClients), Unit: ""},
+				{Label: "Affected SSIDs", Value: float64(len(ssidList)), Unit: ""},
+			},
+		},
+	}}
 }
