@@ -291,6 +291,9 @@ export type NetworkState = {
   clients: WifiClient[];
   // What the user entered, with who and when (docs/device-data.md section 8).
   user_facts?: { kind: string; key: string; updated_at: string; updated_by?: string }[];
+  // Last 24 h of interface traffic with each interface's clients (N3). Null for roles that may
+  // not see traffic and when the server could not read it.
+  usage?: UsageView | null;
 };
 export type CalibrationRoom = {
   room_id: string;
