@@ -16,11 +16,10 @@ import {
   TriangleAlert,
   Wifi,
 } from "lucide-react";
-import { apiJSON } from "../api";
 import { activityKind, activityParts } from "../activity";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
-import { useSharedUsage } from "../networkState";
+import { useNetworkState, useSharedUsage } from "../networkState";
 import type {
   AttentionItem,
   AuditEvent,
@@ -110,7 +109,8 @@ export default function Home({
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
 }) {
-  const [clients, setClients] = useState<WifiClient[] | null>(null);
+  // Clients come from the shared snapshot (N6); null until it has loaded.
+  const clients: WifiClient[] | null = useNetworkState().state?.clients ?? null;
   const usage = useSharedUsage();
   const [helpOpen, setHelpOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -127,25 +127,6 @@ export default function Home({
     }
     if (shouldShowWelcome({ role, deviceCount: devices.length, loading, stored })) setWelcome(true);
   }, [loading, devices.length, role]);
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      try {
-        const list = await apiJSON<WifiClient[]>(
-          "/api/wifi-clients",
-          "GET",
-          undefined,
-          "Could not load clients",
-        );
-        if (live) setClients(list);
-      } catch {
-        /* the home page still works without client data */
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;

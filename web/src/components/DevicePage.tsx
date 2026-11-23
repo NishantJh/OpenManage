@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
-import { useSharedUsage } from "../networkState";
+import { useNetworkState, useSharedUsage } from "../networkState";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
 import type {
@@ -35,7 +35,6 @@ import type {
   MonitoringCheck,
   MonitoringSettings,
   Role,
-  WifiClient,
 } from "../types";
 import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
@@ -127,7 +126,8 @@ export default function DevicePage({
   onSetWifiAbsent,
   onChanged,
 }: Props) {
-  const [clients, setClients] = useState<WifiClient[]>([]);
+  const snapshotClients = useNetworkState().state?.clients;
+  const clients = (snapshotClients ?? []).filter((c) => c.device_id === device?.id && c.connected);
   const sharedUsage = useSharedUsage();
   const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
@@ -152,17 +152,6 @@ export default function DevicePage({
     if (!device) return;
     let live = true;
     void (async () => {
-      try {
-        const list = await apiJSON<WifiClient[]>(
-          "/api/wifi-clients",
-          "GET",
-          undefined,
-          "Could not load clients",
-        );
-        if (live) setClients(list.filter((c) => c.device_id === device.id && c.connected));
-      } catch {
-        /* the page works without live clients */
-      }
       if (role !== "readonly") {
         try {
           const uc = await apiJSON<ClientUsageView>(
