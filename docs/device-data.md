@@ -208,7 +208,7 @@ The store holds two layers for each fact: what the devices report (discovered) a
 | Map layout (built 2026-11-19, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5; floors built 2026-11-21) | wall material per room side (open, glass, drywall, wood, brick, concrete) and optional floors (id, name; rooms and placements carry a floor id, a missing one is the first floor) inside the `floor_plan` JSON document, used for the Wi-Fi reach estimate; the user enters walls in the Map Walls tab and floors as tabs. The reach result itself is derived on request, never stored |
 | Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
 | Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
-| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
+| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `wifi_usteer_settings`, `best_practice_dismissals`, `attention_dismissals` |
 
 App settings (users, chat, firmware settings, monitoring) are not network facts and stay out of scope.
 
@@ -262,7 +262,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
-UX6 (device page), UX7 (Wi-Fi page), OB6a (`MeshWpadCard`), UX12 page polish (Updates cards, Software/Extra packages kit, Guest Wi-Fi, Activity unified feed, Integrations how-tos), DFS radar advisor suggestions (`wifi_advisor.go`), and WPA3/OWE security choices (`settings_view.go`, `settings_guards.go`) store nothing new: they read existing buckets (`device/package` in `Facts` for OB6a, `wifi / radar event`, `wifi / network`, `firmware_inventories`, `wifi_clients`, and existing routes for UX6/UX7/UX12).
+UX6 (device page), UX7 (Wi-Fi page), OB6a (`MeshWpadCard`), UX12 page polish (Updates cards, Software/Extra packages kit, Guest Wi-Fi, Activity unified feed, Integrations how-tos), DFS radar advisor suggestions (`wifi_advisor.go`), WPA3/OWE security choices (`settings_view.go`, `settings_guards.go`), and 802.11k/usteer setup (`wifi_usteer*.go`, storing `wifi_usteer_settings`, `wifi_usteer_setup`, `wifi_usteer_tuning_history`, `services / usteer setup`, and `wifi / neighbour sync`) keep existing buckets cleanly updated without duplicating store ownership.
 
 ### 9.2 Rules
 
@@ -310,8 +310,8 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
 | wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored and used by advisor) |
 | wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored and used by advisor) |
-| services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
-| wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
+| services | usteer setup (device) **built** | status (`ok`, `partial`, `failed`), `usteer_installed`, `usteer_running`, `nrsyncd_installed`, `nrsyncd_running`, `config_applied` | `wifi_usteer_setup` + `services / usteer setup` & `wifi / neighbour sync` (`POST /api/wifi/usteer/setup`) |
+| wifi | usteer tuning (global) **built** | setting, old value, new value, source (`suggestion`, `auto_tune`, `undo`), status, undo reference | `wifi_usteer_settings`, `wifi_usteer_tuning_history` |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |
 | firewall | client block or pause (client) | kind (block, pause until), rule section or AP deny-list entry, who set it | UCI `firewall` / `wireless` tagged rule, user (L18, N7, planned) |
 | wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
@@ -332,7 +332,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | services | watchcat (device) | enabled, ping address, check every, wait before restart, restart limit, restarts in 24 h, last restart | UCI `watchcat`, restart log (L19, planned) |
 | system | device certificate (device) | subject name, issuer, expiry, source (self-made, own, ACME); **no key** (sealed path 5.4) | `uhttpd` config and certificate file read (L11, planned) |
 | services | WireGuard interface (device, name) | address, port, peer count, last handshake per peer; keys never stored (digest only) | UCI `network`, `wg show` (L21, planned) |
-| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
+| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check, usteer setup |
 | system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
 | system | offload (device) | engines present and active (NSS/ECM, SFE, PPE, WED), `flow_offloading` flags, Wi-Fi offload, build support, SQM active; recommendation is derived, not stored | offload read (NO0, planned) |
 | traffic | counters (device/iface/client, hour) | rx, tx | usage poll |

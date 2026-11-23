@@ -3,6 +3,56 @@
 import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+let usteerDemoState: T.UsteerState = {
+  settings: {
+    enabled: true,
+    band_steering: false,
+    ask_to_move: true,
+    hard_kick: false,
+    auto_tune: false,
+    roam_scan_snr: 25,
+    roam_trigger_snr: 20,
+    min_snr: 0,
+    band_steering_min_snr: -60,
+  },
+  devices: [
+    {
+      device_id: "d2",
+      device_name: "Living room AP",
+      status: "ok",
+      usteer_installed: true,
+      usteer_running: true,
+      nrsyncd_installed: true,
+      nrsyncd_running: true,
+      config_applied: true,
+      detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+      checked_at: ago(5),
+    },
+    {
+      device_id: "d1",
+      device_name: "Main router",
+      status: "partial",
+      usteer_installed: true,
+      usteer_running: true,
+      nrsyncd_installed: false,
+      nrsyncd_running: false,
+      config_applied: true,
+      detail: "Incomplete setup: nrsyncd (802.11k sync) not ready.",
+      checked_at: ago(5),
+    },
+  ],
+  suggestion: {
+    setting: "roam_trigger_snr",
+    label: "Roaming trigger SNR",
+    old_value: 20,
+    new_value: 18,
+    unit: "dB",
+    reason:
+      "Clients bounced back and forth 4 times in the last 6 days. Lowering the roaming trigger from 20 dB to 18 dB avoids pushing clients prematurely.",
+    evidence: [],
+  },
+  history: [],
+};
 const mk = (
   id: string,
   name: string,
@@ -1042,6 +1092,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/floor-plan") return [200, { rooms: [], placements: [] }];
     if (p === "/api/guest-wifi") return [200, { groups: [] }];
     if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
+    if (p === "/api/wifi/usteer")
+      return [200, { ...d, devices: [], history: [], suggestion: undefined }];
     if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
     if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
     if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
@@ -1050,6 +1102,35 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     return res;
   }
   if (!stress) return res;
+  if (p === "/api/wifi/usteer") {
+    const extra: T.UsteerDeviceSetup[] = [
+      {
+        device_id: "d5",
+        device_name: stressNames[0],
+        status: "ok",
+        usteer_installed: true,
+        usteer_running: true,
+        nrsyncd_installed: true,
+        nrsyncd_running: true,
+        config_applied: true,
+        detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+        checked_at: ago(5),
+      },
+      {
+        device_id: "d6",
+        device_name: stressNames[1],
+        status: "failed",
+        usteer_installed: false,
+        usteer_running: false,
+        nrsyncd_installed: false,
+        nrsyncd_running: false,
+        config_applied: false,
+        detail: "Timed out reaching access point over SSH.",
+        checked_at: ago(2),
+      },
+    ];
+    return [200, { ...d, devices: [...(d.devices ?? []), ...extra] }];
+  }
   if (p === "/api/wifi-clients") return [200, [...d, ...stressClients]];
   if (p === "/api/network-state") return [200, { ...d, clients: [...d.clients, ...stressClients] }];
   if (p === "/api/usage" && d.interfaces) {
@@ -2008,6 +2089,109 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           error: d.status === "online" ? "" : "unreachable (demo)",
         })),
     ];
+  if (p === "/api/wifi/usteer") {
+    if (method === "PUT" && body) {
+      const hardKick = Boolean(body.hard_kick);
+      usteerDemoState = {
+        ...usteerDemoState,
+        settings: {
+          ...usteerDemoState.settings,
+          enabled: Boolean(body.enabled),
+          band_steering: Boolean(body.band_steering),
+          ask_to_move: Boolean(body.ask_to_move),
+          hard_kick: hardKick,
+          hard_kick_acknowledged_at: hardKick
+            ? body.acknowledge_hard_kick || !usteerDemoState.settings.hard_kick_acknowledged_at
+              ? now()
+              : usteerDemoState.settings.hard_kick_acknowledged_at
+            : undefined,
+          auto_tune: Boolean(body.auto_tune),
+          roam_scan_snr: Number(body.roam_scan_snr ?? 25),
+          roam_trigger_snr: Number(body.roam_trigger_snr ?? 20),
+          min_snr: Number(body.min_snr ?? 0),
+          band_steering_min_snr: Number(body.band_steering_min_snr ?? -60),
+        },
+      };
+    }
+    return [200, usteerDemoState];
+  }
+  if (p === "/api/wifi/usteer/setup" && method === "POST") {
+    const devId = typeof body?.device_id === "string" ? body.device_id : "";
+    usteerDemoState = {
+      ...usteerDemoState,
+      devices: usteerDemoState.devices.map((d) =>
+        devId && d.device_id !== devId
+          ? d
+          : {
+              ...d,
+              status: "ok",
+              usteer_installed: true,
+              usteer_running: true,
+              nrsyncd_installed: true,
+              nrsyncd_running: true,
+              config_applied: true,
+              detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+              checked_at: now(),
+            },
+      ),
+    };
+    return [200, usteerDemoState];
+  }
+  if (p === "/api/wifi/usteer/tune/apply" && method === "POST") {
+    const oldVal = usteerDemoState.settings.roam_trigger_snr;
+    const nextVal = Number(body?.new_value ?? oldVal - 2);
+    usteerDemoState = {
+      ...usteerDemoState,
+      settings: { ...usteerDemoState.settings, roam_trigger_snr: nextVal },
+      suggestion: undefined,
+      history: [
+        {
+          id: usteerDemoState.history.length + 1,
+          source: "suggestion",
+          setting: String(body?.setting ?? "roam_trigger_snr"),
+          old_value: String(oldVal),
+          new_value: String(nextVal),
+          reason: String(body?.reason ?? ""),
+          status: "applied",
+          created_at: now(),
+        },
+        ...usteerDemoState.history,
+      ],
+    };
+    return [200, usteerDemoState];
+  }
+  if (p.startsWith("/api/wifi/usteer/tune/") && p.endsWith("/undo") && method === "POST") {
+    const id = Number(p.split("/")[5]);
+    const target = usteerDemoState.history.find((h) => h.id === id && h.status === "applied");
+    if (target) {
+      const undoId = usteerDemoState.history.reduce((m, h) => Math.max(m, h.id), 0) + 1;
+      const oldVal = Number(target.old_value);
+      const nextSettings = { ...usteerDemoState.settings };
+      if (target.setting === "roam_trigger_snr") nextSettings.roam_trigger_snr = oldVal;
+      if (target.setting === "roam_scan_snr") nextSettings.roam_scan_snr = oldVal;
+      if (target.setting === "band_steering_min_snr") nextSettings.band_steering_min_snr = oldVal;
+      usteerDemoState = {
+        ...usteerDemoState,
+        settings: nextSettings,
+        history: [
+          {
+            id: undoId,
+            source: "undo",
+            setting: target.setting,
+            old_value: target.new_value,
+            new_value: target.old_value,
+            reason: "Administrator undid previous tuning step",
+            status: "applied",
+            created_at: now(),
+          },
+          ...usteerDemoState.history.map((h) =>
+            h.id === target.id ? { ...h, status: "undone", undone_by_id: undoId } : h,
+          ),
+        ],
+      };
+    }
+    return [200, usteerDemoState];
+  }
   if (p === "/api/wifi/roaming-learned")
     return [
       200,

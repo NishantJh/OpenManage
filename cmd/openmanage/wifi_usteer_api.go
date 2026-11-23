@@ -1,0 +1,778 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// usteer + 802.11k neighbour sharing HTTP handlers, store persistence, and daily auto-tune scheduler.
+
+const usteerDeviceTimeout = 45 * time.Second
+
+func (a *app) loadUsteerSettings(ctx context.Context) (usteerSettings, error) {
+	s := defaultUsteerSettings()
+	var updatedAt time.Time
+	err := a.db.QueryRow(ctx, `SELECT enabled, band_steering, ask_to_move, hard_kick, hard_kick_acknowledged_at,
+		auto_tune, roam_scan_snr, roam_trigger_snr, min_snr, band_steering_min_snr, updated_at, last_auto_tune_at
+		FROM wifi_usteer_settings WHERE id=TRUE`).
+		Scan(&s.Enabled, &s.BandSteering, &s.AskToMove, &s.HardKick, &s.HardKickAcknowledgedAt,
+			&s.AutoTune, &s.RoamScanSNR, &s.RoamTriggerSNR, &s.MinSNR, &s.BandSteeringMinSNR, &updatedAt, &s.LastAutoTuneAt)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return s, nil
+		}
+		return s, err
+	}
+	s.UpdatedAt = &updatedAt
+	return s, nil
+}
+
+func (a *app) deviceHasWifiRadios(ctx context.Context, deviceID string) bool {
+	sc, ok, _ := a.stateConfigOf(ctx, deviceID)
+	if !ok {
+		return true
+	}
+	return len(wirelessRadios(sc.Cfg)) > 0
+}
+
+func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, error) {
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, COALESCE(s.status, 'pending'),
+		COALESCE(s.usteer_installed, FALSE), COALESCE(s.usteer_running, FALSE),
+		COALESCE(s.nrsyncd_installed, FALSE), COALESCE(s.nrsyncd_running, FALSE),
+		COALESCE(s.config_applied, FALSE), COALESCE(s.detail, ''), s.checked_at
+		FROM devices d
+		LEFT JOIN wifi_usteer_setup s ON s.device_id=d.id
+		WHERE d.enrolled
+		ORDER BY CASE WHEN d.role='router' THEN 1 ELSE 0 END, d.name`)
+	if err != nil {
+		return nil, err
+	}
+	all := []usteerDeviceSetup{}
+	for rows.Next() {
+		var r usteerDeviceSetup
+		if err := rows.Scan(&r.DeviceID, &r.DeviceName, &r.Status,
+			&r.UsteerInstalled, &r.UsteerRunning, &r.NrsyncdInstalled, &r.NrsyncdRunning,
+			&r.ConfigApplied, &r.Detail, &r.CheckedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		all = append(all, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	out := make([]usteerDeviceSetup, 0, len(all))
+	for _, r := range all {
+		if !a.deviceHasWifiRadios(ctx, r.DeviceID) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func (a *app) loadUsteerTuningHistory(ctx context.Context) ([]usteerTuningStep, error) {
+	rows, err := a.db.Query(ctx, `SELECT id, source, setting, old_value, new_value, reason, trouble_before, status, undone_by_id, created_at
+		FROM wifi_usteer_tuning_history ORDER BY created_at DESC, id DESC LIMIT 30`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []usteerTuningStep{}
+	for rows.Next() {
+		var s usteerTuningStep
+		if err := rows.Scan(&s.ID, &s.Source, &s.Setting, &s.OldValue, &s.NewValue, &s.Reason, &s.TroubleBefore, &s.Status, &s.UndoneByID, &s.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (a *app) loadLastUsteerPause(ctx context.Context) (*time.Time, string) {
+	var at time.Time
+	var raw []byte
+	err := a.db.QueryRow(ctx, `SELECT created_at, details FROM audit_events
+		WHERE action='wifi.usteer.auto_tune_paused' AND resource_type='wifi_usteer'
+		ORDER BY created_at DESC LIMIT 1`).Scan(&at, &raw)
+	if err != nil {
+		return nil, ""
+	}
+	var det struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.Unmarshal(raw, &det)
+	return &at, det.Reason
+}
+
+func (a *app) buildUsteerState(ctx context.Context) (usteerStateResponse, error) {
+	set, err := a.loadUsteerSettings(ctx)
+	if err != nil {
+		return usteerStateResponse{}, err
+	}
+	devices, err := a.loadUsteerDeviceSetups(ctx)
+	if err != nil {
+		return usteerStateResponse{}, err
+	}
+	history, err := a.loadUsteerTuningHistory(ctx)
+	if err != nil {
+		return usteerStateResponse{}, err
+	}
+	resp := usteerStateResponse{Settings: set, Devices: devices, History: history}
+	if set.Enabled {
+		now := time.Now()
+		pausedAt, pausedReason := a.loadLastUsteerPause(ctx)
+		if !set.AutoTune && pausedAt != nil && (set.UpdatedAt == nil || pausedAt.Add(2*time.Second).After(*set.UpdatedAt)) {
+			resp.AutoTunePaused = pausedReason
+		}
+		if in, err := a.loadLearnedInput(ctx, now); err == nil {
+			resp.Suggestion = suggestUsteerTuning(in, set, latestAppliedTuneAt(history), now)
+			if set.AutoTune {
+				if paused, reason := shouldStopAutoTune(history, pausedAt, in, now); paused {
+					resp.AutoTunePaused = reason
+				}
+			}
+		}
+	}
+	return resp, nil
+}
+
+func (a *app) getWifiUsteer(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_wifi_usteer") {
+		return
+	}
+	resp, err := a.buildUsteerState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load usteer steering settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+type usteerSettingsPutRequest struct {
+	Enabled            bool `json:"enabled"`
+	BandSteering       bool `json:"band_steering"`
+	AskToMove          bool `json:"ask_to_move"`
+	HardKick           bool `json:"hard_kick"`
+	AcknowledgeKick    bool `json:"acknowledge_hard_kick"`
+	AutoTune           bool `json:"auto_tune"`
+	RoamScanSNR        int  `json:"roam_scan_snr"`
+	RoamTriggerSNR     int  `json:"roam_trigger_snr"`
+	MinSNR             int  `json:"min_snr"`
+	BandSteeringMinSNR int  `json:"band_steering_min_snr"`
+}
+
+func (a *app) putWifiUsteer(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "put_wifi_usteer") {
+		return
+	}
+	var in usteerSettingsPutRequest
+	if err := decodeJSONBody(w, r, 16*1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid usteer settings")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save usteer settings")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	var curHardKick bool
+	var curAckAt *time.Time
+	if err := tx.QueryRow(r.Context(), `SELECT hard_kick, hard_kick_acknowledged_at FROM wifi_usteer_settings WHERE id=TRUE FOR UPDATE`).
+		Scan(&curHardKick, &curAckAt); err != nil && err != pgx.ErrNoRows {
+		writeError(w, http.StatusInternalServerError, "could not read usteer settings")
+		return
+	}
+	ack := in.AcknowledgeKick || (curHardKick && curAckAt != nil)
+	next := usteerSettings{
+		Enabled:            in.Enabled,
+		BandSteering:       in.BandSteering,
+		AskToMove:          in.AskToMove,
+		HardKick:           in.HardKick,
+		AutoTune:           in.AutoTune,
+		RoamScanSNR:        in.RoamScanSNR,
+		RoamTriggerSNR:     in.RoamTriggerSNR,
+		MinSNR:             in.MinSNR,
+		BandSteeringMinSNR: in.BandSteeringMinSNR,
+	}
+	if msg := validateUsteerSettings(next, ack); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+
+	switch {
+	case !in.HardKick:
+		_, err = tx.Exec(r.Context(), `UPDATE wifi_usteer_settings SET
+			enabled=$1, band_steering=$2, ask_to_move=$3, hard_kick=FALSE,
+			hard_kick_acknowledged_by=NULL, hard_kick_acknowledged_at=NULL,
+			auto_tune=$4, roam_scan_snr=$5, roam_trigger_snr=$6, min_snr=$7, band_steering_min_snr=$8,
+			updated_by=$9, updated_at=NOW() WHERE id=TRUE`,
+			in.Enabled, in.BandSteering, in.AskToMove,
+			in.AutoTune, in.RoamScanSNR, in.RoamTriggerSNR, in.MinSNR, in.BandSteeringMinSNR, user.ID)
+	case in.AcknowledgeKick && (curAckAt == nil || !curHardKick):
+		_, err = tx.Exec(r.Context(), `UPDATE wifi_usteer_settings SET
+			enabled=$1, band_steering=$2, ask_to_move=$3, hard_kick=TRUE,
+			hard_kick_acknowledged_by=$4, hard_kick_acknowledged_at=NOW(),
+			auto_tune=$5, roam_scan_snr=$6, roam_trigger_snr=$7, min_snr=$8, band_steering_min_snr=$9,
+			updated_by=$4, updated_at=NOW() WHERE id=TRUE`,
+			in.Enabled, in.BandSteering, in.AskToMove, user.ID,
+			in.AutoTune, in.RoamScanSNR, in.RoamTriggerSNR, in.MinSNR, in.BandSteeringMinSNR)
+	default:
+		_, err = tx.Exec(r.Context(), `UPDATE wifi_usteer_settings SET
+			enabled=$1, band_steering=$2, ask_to_move=$3, hard_kick=TRUE,
+			auto_tune=$4, roam_scan_snr=$5, roam_trigger_snr=$6, min_snr=$7, band_steering_min_snr=$8,
+			updated_by=$9, updated_at=NOW() WHERE id=TRUE`,
+			in.Enabled, in.BandSteering, in.AskToMove,
+			in.AutoTune, in.RoamScanSNR, in.RoamTriggerSNR, in.MinSNR, in.BandSteeringMinSNR, user.ID)
+	}
+	if err == nil {
+		err = setUserFact(r.Context(), tx, ufWifiUsteer, "settings", user.ID, false)
+	}
+	if err == nil {
+		err = insertAuditEvent(r.Context(), tx, user.ID, "wifi.usteer.settings", "wifi_usteer", "global", map[string]any{
+			"enabled": in.Enabled, "band_steering": in.BandSteering, "ask_to_move": in.AskToMove,
+			"hard_kick": in.HardKick, "auto_tune": in.AutoTune,
+			"roam_scan_snr": in.RoamScanSNR, "roam_trigger_snr": in.RoamTriggerSNR,
+			"min_snr": in.MinSNR, "band_steering_min_snr": in.BandSteeringMinSNR,
+		})
+	}
+	if err != nil || tx.Commit(r.Context()) != nil {
+		writeError(w, http.StatusInternalServerError, "could not save usteer settings")
+		return
+	}
+	a.invalidateNetworkState()
+	resp, err := a.buildUsteerState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "saved settings, could not reload state")
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (a *app) saveUsteerDeviceSetup(ctx context.Context, setup usteerDeviceSetup) {
+	_, _ = a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup(device_id, status, usteer_installed, usteer_running, nrsyncd_installed, nrsyncd_running, config_applied, detail, checked_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+		ON CONFLICT (device_id) DO UPDATE SET
+			status=EXCLUDED.status, usteer_installed=EXCLUDED.usteer_installed, usteer_running=EXCLUDED.usteer_running,
+			nrsyncd_installed=EXCLUDED.nrsyncd_installed, nrsyncd_running=EXCLUDED.nrsyncd_running,
+			config_applied=EXCLUDED.config_applied, detail=EXCLUDED.detail, checked_at=NOW()`,
+		setup.DeviceID, setup.Status, setup.UsteerInstalled, setup.UsteerRunning,
+		setup.NrsyncdInstalled, setup.NrsyncdRunning, setup.ConfigApplied, setup.Detail)
+}
+
+func (a *app) checkUsteerDeviceIdle(ctx context.Context, deviceID string) string {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return "could not check device state"
+	}
+	defer tx.Rollback(ctx)
+	var locked int
+	if err := tx.QueryRow(ctx, lockDeviceSQL, deviceID).Scan(&locked); err != nil {
+		return "device not found"
+	}
+	msg, err := deviceBusy(ctx, tx, deviceID)
+	if err != nil {
+		return "could not check device state"
+	}
+	return msg
+}
+
+func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, userID string, set usteerSettings) (usteerDeviceSetup, error) {
+	now := time.Now().UTC()
+	setup := usteerDeviceSetup{DeviceID: deviceID, DeviceName: name, Status: "failed", CheckedAt: &now}
+	if busyMsg := a.checkUsteerDeviceIdle(ctx, deviceID); busyMsg != "" {
+		setup.Detail = "Skipped: " + busyMsg + "."
+		a.saveUsteerDeviceSetup(ctx, setup)
+		return setup, errors.New(setup.Detail)
+	}
+	dctx, cancel := context.WithTimeout(ctx, usteerDeviceTimeout)
+	defer cancel()
+
+	target, err := a.loadDeviceTarget(dctx, deviceID)
+	if err != nil {
+		_, setup.Detail = targetError(err)
+		a.saveUsteerDeviceSetup(ctx, setup)
+		return setup, errors.New(setup.Detail)
+	}
+	session, err := openDeviceSession(dctx, target, usteerDeviceTimeout)
+	if err != nil {
+		setup.Detail = "Could not open a verified SSH session to the device."
+		a.saveUsteerDeviceSetup(ctx, setup)
+		return setup, errors.New(setup.Detail)
+	}
+	defer session.Close()
+
+	op := usteerSetupOperation(usteerConfigValues(set))
+	res := session.runWriteFixed(op)
+	if res.Status != "ok" {
+		setup.Detail = res.Error
+		if setup.Detail == "" {
+			setup.Detail = "usteer setup command failed."
+		}
+	} else {
+		parsed := parseUsteerSetupOutput(res.Output)
+		parsed.DeviceID = deviceID
+		parsed.DeviceName = name
+		checkedAt := time.Now().UTC()
+		parsed.CheckedAt = &checkedAt
+		setup = parsed
+		if setup.ConfigApplied {
+			// Read back the live export as OpenManage's own change so the outside-change check
+			// never flags /etc/config/usteer drift on the next status poll.
+			exp := session.run(withTimeout(10*time.Second, settingsExportOperation))
+			if exp.Status == "ok" {
+				a.ingestLiveExport(ctx, ingestSourceApply, deviceID, userID, true, exp.Output)
+			}
+		}
+	}
+
+	// Record both services/usteer setup and wifi/neighbour sync in the device-data store.
+	a.ingestNeighSync(ctx, source, deviceID, setup.NrsyncdRunning, nil)
+	a.ingestRecords(ctx, source, deviceID, recordWrite{
+		Records: []deviceRecord{{
+			Category: "services",
+			Entity:   entityUsteerSetup,
+			Key:      "usteer",
+			Fields: map[string]string{
+				"status":            setup.Status,
+				"usteer_installed":  strconv.FormatBool(setup.UsteerInstalled),
+				"usteer_running":    strconv.FormatBool(setup.UsteerRunning),
+				"nrsyncd_installed": strconv.FormatBool(setup.NrsyncdInstalled),
+				"nrsyncd_running":   strconv.FormatBool(setup.NrsyncdRunning),
+				"config_applied":    strconv.FormatBool(setup.ConfigApplied),
+			},
+		}},
+		Replace:   func(c, e string) bool { return c == "services" && e == entityUsteerSetup },
+		OwnChange: true,
+	})
+	a.saveUsteerDeviceSetup(ctx, setup)
+	if setup.Status != "ok" {
+		return setup, errors.New(setup.Detail)
+	}
+	return setup, nil
+}
+
+func (a *app) pushUsteerConfigToDevices(ctx context.Context, source, userID string, set usteerSettings) string {
+	setups, err := a.loadUsteerDeviceSetups(ctx)
+	if err != nil {
+		return "Saved in OpenManage, but could not load access points to update."
+	}
+	var failed []string
+	for _, d := range setups {
+		if !d.UsteerInstalled {
+			continue
+		}
+		if _, err := a.setupOneUsteerDevice(ctx, d.DeviceID, d.DeviceName, source, userID, set); err != nil {
+			failed = append(failed, d.DeviceName)
+		}
+	}
+	if len(failed) > 0 {
+		return "Updated settings in OpenManage, but could not push to: " + strings.Join(failed, ", ") + ". Check per-device status and retry."
+	}
+	return ""
+}
+
+func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "setup_wifi_usteer") {
+		return
+	}
+	var in struct {
+		DeviceID string `json:"device_id"`
+	}
+	if r.ContentLength > 0 {
+		if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request")
+			return
+		}
+	}
+	if in.DeviceID != "" && !validUUID(in.DeviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	set, err := a.loadUsteerSettings(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read usteer settings")
+		return
+	}
+	if !set.Enabled {
+		writeError(w, http.StatusBadRequest, "enable usteer steering first")
+		return
+	}
+	if in.DeviceID == "" && a.optimizeChangeRunning(r.Context()) {
+		writeError(w, http.StatusConflict, "another Wi-Fi optimization run is already in progress")
+		return
+	}
+
+	type devRow struct{ ID, Name string }
+	var targets []devRow
+	if in.DeviceID != "" {
+		var name string
+		if err := a.db.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 AND enrolled`, in.DeviceID).Scan(&name); err != nil {
+			writeError(w, http.StatusNotFound, "enrolled device not found")
+			return
+		}
+		if !a.deviceHasWifiRadios(r.Context(), strings.ToLower(in.DeviceID)) {
+			writeError(w, http.StatusBadRequest, "this device has no Wi-Fi radios")
+			return
+		}
+		targets = append(targets, devRow{ID: strings.ToLower(in.DeviceID), Name: name})
+	} else {
+		rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load devices")
+			return
+		}
+		var rawDevs []devRow
+		for rows.Next() {
+			var d devRow
+			if err := rows.Scan(&d.ID, &d.Name); err != nil {
+				rows.Close()
+				writeError(w, http.StatusInternalServerError, "could not load devices")
+				return
+			}
+			rawDevs = append(rawDevs, d)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			writeError(w, http.StatusInternalServerError, "could not load devices")
+			return
+		}
+		rows.Close()
+		for _, d := range rawDevs {
+			if !a.deviceHasWifiRadios(r.Context(), d.ID) {
+				continue
+			}
+			targets = append(targets, d)
+		}
+	}
+
+	user := r.Context().Value(userContextKey).(authUser)
+	var failed []string
+	for _, d := range targets {
+		if _, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set); err != nil {
+			failed = append(failed, d.Name)
+		}
+	}
+	if tx, err := a.db.Begin(r.Context()); err == nil {
+		_ = insertAuditEvent(r.Context(), tx, user.ID, "wifi.usteer.setup", "wifi_usteer", "setup", map[string]any{
+			"devices": len(targets), "device_id": in.DeviceID, "failed": failed,
+		})
+		_ = tx.Commit(r.Context())
+	}
+	resp, err := a.buildUsteerState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "setup finished, could not reload state")
+		return
+	}
+	if len(failed) > 0 {
+		resp.Warning = "Setup incomplete on: " + strings.Join(failed, ", ") + "."
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+type statusErr struct {
+	code int
+	msg  string
+}
+
+func (e *statusErr) Error() string { return e.msg }
+
+func (a *app) applyUsteerTuneStep(ctx context.Context, userID, source, setting string, nextVal int, reason string, pushDevices bool) (string, error) {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+
+	set := defaultUsteerSettings()
+	var updatedAt time.Time
+	err = tx.QueryRow(ctx, `SELECT enabled, band_steering, ask_to_move, hard_kick, hard_kick_acknowledged_at,
+		auto_tune, roam_scan_snr, roam_trigger_snr, min_snr, band_steering_min_snr, updated_at, last_auto_tune_at
+		FROM wifi_usteer_settings WHERE id=TRUE FOR UPDATE`).
+		Scan(&set.Enabled, &set.BandSteering, &set.AskToMove, &set.HardKick, &set.HardKickAcknowledgedAt,
+			&set.AutoTune, &set.RoamScanSNR, &set.RoamTriggerSNR, &set.MinSNR, &set.BandSteeringMinSNR, &updatedAt, &set.LastAutoTuneAt)
+	if err != nil {
+		return "", err
+	}
+	set.UpdatedAt = &updatedAt
+
+	if !set.Enabled {
+		return "", &statusErr{http.StatusBadRequest, "enable usteer steering before tuning thresholds"}
+	}
+	if source == "auto_tune" && !set.AutoTune {
+		return "", &statusErr{http.StatusConflict, "auto-tune was turned off before the step could apply"}
+	}
+	oldVal, errMsg := applyUsteerSettingValue(&set, setting, nextVal)
+	if errMsg != "" {
+		return "", &statusErr{http.StatusBadRequest, errMsg}
+	}
+
+	var troubleBefore *float64
+	if in, lerr := a.loadLearnedInput(ctx, time.Now()); lerr == nil {
+		m := learnedMeasure(in.Advisor, time.Now().Add(-learnedBeforeWindow), time.Now())
+		if m.Days > 0 {
+			v := m.TroublePerDay
+			troubleBefore = &v
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE wifi_usteer_settings SET roam_scan_snr=$1, roam_trigger_snr=$2, band_steering_min_snr=$3,
+		updated_by=NULLIF($4,'')::uuid, updated_at=NOW(),
+		last_auto_tune_at=CASE WHEN $5='auto_tune' THEN NOW() ELSE last_auto_tune_at END
+		WHERE id=TRUE`, set.RoamScanSNR, set.RoamTriggerSNR, set.BandSteeringMinSNR, userID, source); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO wifi_usteer_tuning_history(source, setting, old_value, new_value, reason, trouble_before, status, created_by)
+		VALUES($1,$2,$3,$4,$5,$6,'applied',NULLIF($7,'')::uuid)`,
+		source, setting, strconv.Itoa(oldVal), strconv.Itoa(nextVal), reason, troubleBefore, userID); err != nil {
+		return "", err
+	}
+	if err := setUserFact(ctx, tx, ufWifiUsteer, "settings", userID, false); err != nil {
+		return "", err
+	}
+	if err := insertAuditEvent(ctx, tx, userID, "wifi.usteer.tune", "wifi_usteer", setting, map[string]any{
+		"source": source, "old_value": oldVal, "new_value": nextVal,
+	}); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	a.invalidateNetworkState()
+
+	if pushDevices {
+		ingestSrc := ingestSourceManual
+		if source == "auto_tune" {
+			ingestSrc = ingestSourceScheduled
+		}
+		return a.pushUsteerConfigToDevices(ctx, ingestSrc, userID, set), nil
+	}
+	return "", nil
+}
+
+func (a *app) applyWifiUsteerTune(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "apply_wifi_usteer_tune") {
+		return
+	}
+	var in struct {
+		Setting  string `json:"setting"`
+		NewValue int    `json:"new_value"`
+		Reason   string `json:"reason"`
+	}
+	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid tuning request")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	warn, err := a.applyUsteerTuneStep(r.Context(), user.ID, "suggestion", in.Setting, in.NewValue, in.Reason, true)
+	if err != nil {
+		if se, ok := err.(*statusErr); ok {
+			writeError(w, se.code, se.msg)
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not apply tuning step")
+		return
+	}
+	resp, err := a.buildUsteerState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "applied tuning step, could not reload state")
+		return
+	}
+	resp.Warning = warn
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (a *app) undoWifiUsteerTune(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "undo_wifi_usteer_tune") {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid tuning step ID")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not undo tuning step")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	set := defaultUsteerSettings()
+	var updatedAt time.Time
+	err = tx.QueryRow(r.Context(), `SELECT enabled, band_steering, ask_to_move, hard_kick, hard_kick_acknowledged_at,
+		auto_tune, roam_scan_snr, roam_trigger_snr, min_snr, band_steering_min_snr, updated_at, last_auto_tune_at
+		FROM wifi_usteer_settings WHERE id=TRUE FOR UPDATE`).
+		Scan(&set.Enabled, &set.BandSteering, &set.AskToMove, &set.HardKick, &set.HardKickAcknowledgedAt,
+			&set.AutoTune, &set.RoamScanSNR, &set.RoamTriggerSNR, &set.MinSNR, &set.BandSteeringMinSNR, &updatedAt, &set.LastAutoTuneAt)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read usteer settings")
+		return
+	}
+	set.UpdatedAt = &updatedAt
+	if !set.Enabled {
+		writeError(w, http.StatusBadRequest, "enable usteer steering before undoing a threshold change")
+		return
+	}
+
+	var step usteerTuningStep
+	err = tx.QueryRow(r.Context(), `SELECT id, source, setting, old_value, new_value, status, created_at
+		FROM wifi_usteer_tuning_history WHERE id=$1 FOR UPDATE`, id).
+		Scan(&step.ID, &step.Source, &step.Setting, &step.OldValue, &step.NewValue, &step.Status, &step.CreatedAt)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "tuning step not found")
+		return
+	}
+	if step.Source == "undo" {
+		writeError(w, http.StatusBadRequest, "undo steps cannot be undone")
+		return
+	}
+	if step.Status != "applied" {
+		writeError(w, http.StatusConflict, "only applied tuning steps can be undone")
+		return
+	}
+	var hasNewer bool
+	if err := tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM wifi_usteer_tuning_history WHERE id>$1 AND status='applied')`, step.ID).
+		Scan(&hasNewer); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not verify tuning history")
+		return
+	}
+	if hasNewer {
+		writeError(w, http.StatusConflict, "a newer tuning step exists; undo the latest applied step instead")
+		return
+	}
+	if updatedAt.After(step.CreatedAt.Add(time.Second)) {
+		writeError(w, http.StatusConflict, "steering settings were edited manually after this step; adjust thresholds directly")
+		return
+	}
+
+	oldInt, err := strconv.Atoi(step.OldValue)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "stored old value cannot be restored")
+		return
+	}
+	if _, msg := applyUsteerSettingValue(&set, step.Setting, oldInt); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+
+	var undoID int64
+	if err := tx.QueryRow(r.Context(), `INSERT INTO wifi_usteer_tuning_history(source, setting, old_value, new_value, reason, status, created_by)
+		VALUES('undo',$1,$2,$3,'Administrator undid previous tuning step','applied',$4) RETURNING id`,
+		step.Setting, step.NewValue, step.OldValue, user.ID).Scan(&undoID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record undo step")
+		return
+	}
+	if _, err := tx.Exec(r.Context(), `UPDATE wifi_usteer_tuning_history SET status='undone', undone_by_id=$2 WHERE id=$1`, step.ID, undoID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update tuning history")
+		return
+	}
+	if _, err := tx.Exec(r.Context(), `UPDATE wifi_usteer_settings SET roam_scan_snr=$1, roam_trigger_snr=$2, band_steering_min_snr=$3,
+		updated_by=$4, updated_at=NOW() WHERE id=TRUE`, set.RoamScanSNR, set.RoamTriggerSNR, set.BandSteeringMinSNR, user.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not restore setting")
+		return
+	}
+	if err := setUserFact(r.Context(), tx, ufWifiUsteer, "settings", user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record setting change")
+		return
+	}
+	if err := insertAuditEvent(r.Context(), tx, user.ID, "wifi.usteer.undo", "wifi_usteer", step.Setting, map[string]any{"step_id": step.ID, "restored": oldInt}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not audit tuning undo")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not undo tuning step")
+		return
+	}
+	a.invalidateNetworkState()
+
+	warn := a.pushUsteerConfigToDevices(r.Context(), ingestSourceManual, user.ID, set)
+	resp, err := a.buildUsteerState(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "undone, could not reload state")
+		return
+	}
+	resp.Warning = warn
+	writeJSON(w, http.StatusOK, resp)
+}
+
+var usteerAutoTuneRunning atomic.Bool
+
+// maybeRunUsteerAutoTune claims at most one 24 h slot in PostgreSQL from the monitoring scheduler
+// when enabled and auto_tune is opted in. It stops (and pauses auto_tune) if trouble rose.
+func (a *app) maybeRunUsteerAutoTune(ctx context.Context) {
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	set, err := a.loadUsteerSettings(cctx)
+	if err != nil || !set.Enabled || !set.AutoTune {
+		return
+	}
+	if a.optimizeChangeRunning(cctx) {
+		return
+	}
+	if !usteerAutoTuneRunning.CompareAndSwap(false, true) {
+		return
+	}
+	tag, err := a.db.Exec(cctx, `UPDATE wifi_usteer_settings SET last_auto_tune_at=NOW()
+		WHERE id=TRUE AND enabled AND auto_tune
+		AND (last_auto_tune_at IS NULL OR last_auto_tune_at <= NOW() - ($1 * INTERVAL '1 second'))`,
+		int(usteerAutoTuneInterval.Seconds())-60)
+	if err != nil || tag.RowsAffected() == 0 {
+		usteerAutoTuneRunning.Store(false)
+		return
+	}
+
+	go func() {
+		defer usteerAutoTuneRunning.Store(false)
+		rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer rcancel()
+		history, err := a.loadUsteerTuningHistory(rctx)
+		if err != nil {
+			return
+		}
+		now := time.Now()
+		in, err := a.loadLearnedInput(rctx, now)
+		if err != nil {
+			return
+		}
+		pausedAt, _ := a.loadLastUsteerPause(rctx)
+		if stop, reason := shouldStopAutoTune(history, pausedAt, in, now); stop {
+			if tx, terr := a.db.Begin(rctx); terr == nil {
+				_, err1 := tx.Exec(rctx, `UPDATE wifi_usteer_settings SET auto_tune=FALSE, updated_at=NOW() WHERE id=TRUE AND auto_tune`)
+				if err1 == nil {
+					err1 = insertAuditEvent(rctx, tx, "", "wifi.usteer.auto_tune_paused", "wifi_usteer", "auto_tune", map[string]any{"reason": reason})
+				}
+				if err1 == nil {
+					_ = tx.Commit(rctx)
+				} else {
+					_ = tx.Rollback(rctx)
+				}
+			}
+			log.Printf("usteer auto-tune paused: %s", reason)
+			return
+		}
+		sug := suggestUsteerTuning(in, set, latestAppliedTuneAt(history), now)
+		if sug == nil {
+			return
+		}
+		if _, err := a.applyUsteerTuneStep(rctx, "", "auto_tune", sug.Setting, sug.NewValue, sug.Reason, true); err != nil {
+			log.Printf("usteer auto-tune step failed: %v", err)
+		}
+	}()
+}

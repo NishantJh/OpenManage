@@ -988,6 +988,61 @@ export type LearnedMetrics = {
   trouble_per_day: number;
   weak_share: number;
 };
+export type UsteerSettings = {
+  enabled: boolean;
+  band_steering: boolean;
+  ask_to_move: boolean;
+  hard_kick: boolean;
+  hard_kick_acknowledged_at?: string;
+  auto_tune: boolean;
+  roam_scan_snr: number;
+  roam_trigger_snr: number;
+  min_snr: number;
+  band_steering_min_snr: number;
+  updated_at?: string;
+  last_auto_tune_at?: string;
+};
+export type UsteerDeviceSetup = {
+  device_id: string;
+  device_name: string;
+  status: "ok" | "partial" | "failed" | "pending";
+  usteer_installed: boolean;
+  usteer_running: boolean;
+  nrsyncd_installed: boolean;
+  nrsyncd_running: boolean;
+  config_applied: boolean;
+  detail: string;
+  checked_at: string | null;
+};
+export type UsteerTuningSuggestion = {
+  setting: string;
+  label: string;
+  old_value: number;
+  new_value: number;
+  unit: string;
+  reason: string;
+  evidence: AdvisorFigure[];
+};
+export type UsteerTuningStep = {
+  id: number;
+  source: string;
+  setting: string;
+  old_value: string;
+  new_value: string;
+  reason: string;
+  trouble_before?: number;
+  status: string;
+  undone_by_id?: number;
+  created_at: string;
+};
+export type UsteerState = {
+  settings: UsteerSettings;
+  devices: UsteerDeviceSetup[];
+  suggestion?: UsteerTuningSuggestion;
+  history: UsteerTuningStep[];
+  auto_tune_paused?: string;
+  warning?: string;
+};
 export type LearnedReport = {
   generated_at: string;
   progress: {

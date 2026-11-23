@@ -229,6 +229,11 @@ var permissions = map[string][]string{
 	"wifi_coverage":                             rolesAll,
 	"wifi_roaming_excluded":                     rolesOperate,
 	"wifi_roaming_learned":                      rolesOperate,
+	"get_wifi_usteer":                           rolesAll,
+	"put_wifi_usteer":                           rolesAdmin,
+	"setup_wifi_usteer":                         rolesAdmin,
+	"apply_wifi_usteer_tune":                    rolesAdmin,
+	"undo_wifi_usteer_tune":                     rolesAdmin,
 	"wifi_score":                                rolesOperate,
 	// Rules inside handlers that are not a route's gate (visibility, rollout membership).
 	"acknowledge_rollout_result":  rolesAdmin,
