@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshnessText, userFactText, versionMoved } from "./stateRefresh";
+import { coalescedRunner, freshnessText, userFactText, versionMoved } from "./stateRefresh";
 
 const now = Date.parse("2026-11-15T12:00:00Z");
 
@@ -50,5 +50,32 @@ describe("userFactText", () => {
     expect(userFactText(facts, "ipam_note", "192.168.1.10", "sam")).toBe("");
     expect(userFactText(undefined, "ipam_note", "x")).toBe("");
     expect(userFactText([{ kind: "a", key: "b", updated_at: "garbage" }], "a", "b")).toBe("");
+  });
+});
+
+describe("coalescedRunner", () => {
+  it("runs once more, not in parallel, when asked during a run", async () => {
+    let active = 0;
+    let maxActive = 0;
+    let runs = 0;
+    let release: () => void = () => {};
+    const call = coalescedRunner(async () => {
+      runs++;
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise<void>((r) => (release = r));
+      active--;
+    });
+    const first = call();
+    void call();
+    void call();
+    expect(runs).toBe(1);
+    release();
+    await first;
+    await Promise.resolve();
+    expect(runs).toBe(2);
+    release();
+    await Promise.resolve();
+    expect(maxActive).toBe(1);
   });
 });

@@ -365,6 +365,6 @@ Failure modes:
 - Devices are required: without them the snapshot would silently look empty. A failure returns 500 and the page shows its normal error, never a half snapshot presented as complete.
 - Clients are required too, for the same reason: an empty list would read as "no clients" rather than "could not read".
 - A failed build is remembered for two seconds, so callers queued behind it fail fast instead of each starting a fresh attempt against a struggling database. The build itself is bounded at ten seconds, under the server write timeout.
-- The 10 second TTL bounds the cost of many tabs. Until mutations invalidate the cache (N5), a page can still see a snapshot up to 10 seconds older than a write it just made; `refresh()` fetches immediately but does not bypass the server cache.
+- The 10 second TTL bounds the cost of many tabs. Writes drop the cache on the server (`invalidateNetworkState`, called by ingest and by the write handlers), so a read after a write is rebuilt. In the browser (N5, built) `NetworkStateProvider` mounts once above `Dashboard` in `App`, the dashboard device list (`useDevices`) follows the snapshot instead of fetching `/api/devices` itself, and `refresh()` is coalesced: a call made while a read runs makes it go once more afterwards, so it is never answered by a read that began before the write.
 
 What this is not: a second service, a WebSocket, an event bus or a cache in the browser. It is one read-only endpoint over the tables the polls already maintain.
