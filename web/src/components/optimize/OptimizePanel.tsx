@@ -76,7 +76,15 @@ function ItemRow({
 
 // One guided card: preview, tick individual changes, acknowledge the restart, apply on the
 // server, watch each access point, and undo everything if needed.
-export default function OptimizePanel({ role }: { role: Role }) {
+export default function OptimizePanel({
+  role,
+  autoTrigger = 0,
+  onAutoTriggered,
+}: {
+  role: Role;
+  autoTrigger?: number;
+  onAutoTriggered?: () => void;
+}) {
   const { state, preview, apply, undo, reload, reset } = useOptimizeRun();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [ack, setAck] = useState(false);
@@ -86,6 +94,13 @@ export default function OptimizePanel({ role }: { role: Role }) {
   const run = state.run;
   const busy = state.phase === "loading";
   const isAdmin = role === "admin";
+
+  useEffect(() => {
+    if (autoTrigger > 0 && isAdmin && !run && state.phase === "idle") {
+      onAutoTriggered?.();
+      void preview();
+    }
+  }, [autoTrigger, isAdmin, run, state.phase, preview, onAutoTriggered]);
 
   useEffect(() => {
     if (run?.status === "previewed") {

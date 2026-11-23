@@ -12,7 +12,17 @@ const when = (s: string) => shortTime(s);
 // Read-only roaming advisor: suggestions with their evidence, computed on the server from
 // hourly signal summaries, roaming history and the live radio settings. Applying them goes
 // through the server optimize run, which changes one access point at a time and can undo.
-export default function WifiAdvisor({ role, simple = false }: { role: Role; simple?: boolean }) {
+export default function WifiAdvisor({
+  role,
+  simple = false,
+  autoFixTrigger = 0,
+  onAutoFixTriggered,
+}: {
+  role: Role;
+  simple?: boolean;
+  autoFixTrigger?: number;
+  onAutoFixTriggered?: () => void;
+}) {
   const [report, setReport] = useState<AdvisorReport | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -44,7 +54,11 @@ export default function WifiAdvisor({ role, simple = false }: { role: Role; simp
       {/* The advisor's own guided panel leads the tab: its primary action sits in a plain
           header row, not a tinted card (audit P9). */}
       <div id="optimize-panel" tabIndex={-1}>
-        <OptimizePanel role={role} />
+        <OptimizePanel
+          role={role}
+          autoTrigger={autoFixTrigger}
+          onAutoTriggered={onAutoFixTriggered}
+        />
       </div>
       <div className="table-meta">
         <span>
