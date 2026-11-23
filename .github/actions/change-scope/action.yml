@@ -35,20 +35,36 @@ runs:
         BASE_SHA: ${{ inputs.base-sha }}
         BASE_REF: ${{ inputs.base-ref }}
         HEAD_SHA: ${{ inputs.head-sha }}
+        GH_TOKEN: ${{ github.token }}
+        API: ${{ github.api_url }}
+        REPO: ${{ github.repository }}
       run: |
         docs=false; web=true; go=true; wf=false
         if [ -n "$BASE_SHA" ]; then
-          # Only the PR's own files: three-dot diff from the merge-base of the CURRENT base tip and
-          # the PR head. The PR's recorded base sha is stale and a two-dot diff against the tip
-          # would list files main changed since the branch point. If the merge-base is out of
-          # reach the diff is empty and everything runs (never hides a check).
-          if [ -n "$BASE_REF" ] && [ -n "$HEAD_SHA" ] &&
-             git fetch --no-tags --depth=300 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" "$HEAD_SHA"; then
-            changed="$(git diff --name-only "origin/$BASE_REF...$HEAD_SHA" || true)"
-          else
+          # Only the PR's own files: GitHub's compare API diffs from the merge-base of the CURRENT
+          # base tip and the PR head (three-dot). The PR's recorded base sha is stale, and a
+          # two-dot diff would list files main changed since the branch point. No git needed, so a
+          # corrupt object in the persistent runner's workspace cannot break it. Any API problem
+          # leaves the list empty, which runs everything (never hides a check).
+          changed=""
+          if [ -n "$BASE_REF" ] && [ -n "$HEAD_SHA" ] && [ -n "$GH_TOKEN" ]; then
+            page=1
+            while [ "$page" -le 3 ]; do
+              resp="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$API/repos/$REPO/compare/$BASE_REF...$HEAD_SHA?per_page=100&page=$page" || true)"
+              names="$(printf '%s' "$resp" | grep -o '"filename": *"[^"]*"' | sed 's/^"filename": *"//; s/"$//' || true)"
+              [ -n "$names" ] || break
+              changed="$changed$names"$'\n'
+              [ "$(printf '%s\n' "$names" | wc -l)" -ge 100 ] || break
+              [ "$page" -lt 3 ] || changed=""   # 300+ files: just run everything
+              page=$((page + 1))
+            done
+          fi
+          if [ -z "$changed" ]; then
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
             changed="$(git diff --name-only "$BASE_SHA" HEAD)"
           fi
+          changed="$(printf '%s' "$changed" | sed '/^$/d')"
           printf 'Changed files:\n%s\n' "$changed"
           docs=true; web=false; go=false
           while IFS= read -r f; do
