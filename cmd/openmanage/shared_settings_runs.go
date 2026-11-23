@@ -596,7 +596,7 @@ func (a *app) completeSharedUndo(ctx context.Context, key []byte, userID string,
 		undo.Status = entryReady
 		versions := settingsVersionMap(cfg, key)
 		inputs := sharedInputs(items)
-		if _, msg := validateConfigBatchLimits(configBatchRequest{BaseVersions: versions, Changes: inputs}, configBatchMaxItems, configBatchMaxGroups); msg != "" {
+		if _, msg := validateConfigBatchLimits(configBatchRequest{BaseVersions: versions, Changes: inputs, AcknowledgeDisruption: true}, configBatchMaxItems, configBatchMaxGroups); msg != "" {
 			return run, http.StatusConflict, e.DeviceName + ": the original values cannot be restored (" + msg + ")"
 		}
 		built, status, msg := buildConfigBatchItems(cfg, inputs)
