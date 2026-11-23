@@ -266,6 +266,13 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/setup", a.setupFirstRun)
 	handle("GET /api/auth/me", a.me)
 	handle("POST /api/auth/logout", a.logout)
+	handle("GET /api/auth/totp", a.totpStatus)
+	handle("POST /api/auth/totp/setup", a.startTOTP)
+	handle("POST /api/auth/totp/enable", a.enableTOTP)
+	handle("POST /api/auth/totp/disable", a.disableTOTP)
+	handle("GET /api/api-tokens", a.listAPITokens)
+	handle("POST /api/api-tokens", a.createAPIToken)
+	handle("DELETE /api/api-tokens/{id}", a.revokeAPIToken)
 	handle("GET /api/preferences/ui", a.getUIPrefs)
 	handle("PUT /api/preferences/ui", a.putUIPrefs)
 	handle("GET /api/audit", a.listAudit)
@@ -722,6 +729,10 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		}
 		cookie, err := r.Cookie("om_session")
 		if err != nil || cookie.Value == "" {
+			if tu, ok := a.tokenUser(r); ok && apiTokenMayRead(r.Method, r.URL.Path) {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userContextKey, tu)))
+				return
+			}
 			writeError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
@@ -755,6 +766,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := decodeJSONBody(w, r, loginBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
@@ -787,6 +799,19 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(300 * time.Millisecond)
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
+	}
+	if a.totpEnabled(r.Context(), user.ID) {
+		if strings.TrimSpace(in.Code) == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "two-step code required", "totp_required": true})
+			return
+		}
+		if !a.checkSecondFactor(r.Context(), user.ID, in.Code) {
+			loginAttempts.recordFailure(clientIP, time.Now())
+			loginAttempts.recordFailure(nameKey, time.Now())
+			time.Sleep(300 * time.Millisecond)
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "that two-step code is not valid", "totp_required": true})
+			return
+		}
 	}
 	loginAttempts.clear(clientIP)
 	loginAttempts.clear(nameKey)
