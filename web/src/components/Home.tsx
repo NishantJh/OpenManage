@@ -14,11 +14,11 @@ import {
   Zap,
   Router,
   TriangleAlert,
-  Users,
   Wifi,
 } from "lucide-react";
 import { apiJSON } from "../api";
 import { activityKind, activityParts } from "../activity";
+import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
 import type {
   AttentionItem,
@@ -637,15 +637,8 @@ export default function Home({
   );
 }
 
-const kindIcon = {
-  backups: <ShieldCheck size={15} />,
-  firmware: <Download size={15} />,
-  wifi: <Wifi size={15} />,
-  people: <Users size={15} />,
-  devices: <Router size={15} />,
-};
 function activityIcon(action: string) {
-  return kindIcon[activityKind(action)];
+  return activityKindIcon[activityKind(action)];
 }
 
 function AreaLine({ values }: { values: number[] }) {

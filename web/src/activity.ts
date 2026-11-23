@@ -59,7 +59,8 @@ export function activityText(e: AuditEvent, names: Record<string, string> = {}):
   return `${before}${subject ? " " + subject : ""}`;
 }
 
-export type ActivityKind = "all" | "devices" | "backups" | "firmware" | "wifi" | "people";
+export type ActivityKind =
+  "all" | "devices" | "backups" | "firmware" | "wifi" | "people" | "changed";
 
 export function activityKind(action: string): Exclude<ActivityKind, "all"> {
   if (action.startsWith("backup.") || action.startsWith("snapshot.")) return "backups";
@@ -84,5 +85,7 @@ export function activityKind(action: string): Exclude<ActivityKind, "all"> {
 }
 
 export function activityCategoryLabel(kind: Exclude<ActivityKind, "all">): string {
-  return kind === "wifi" ? "Wi-Fi" : kind[0].toUpperCase() + kind.slice(1);
+  if (kind === "wifi") return "Wi-Fi";
+  if (kind === "changed") return "Changed outside";
+  return kind[0].toUpperCase() + kind.slice(1);
 }

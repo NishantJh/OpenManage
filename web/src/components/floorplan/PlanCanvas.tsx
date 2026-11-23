@@ -461,6 +461,20 @@ export default function PlanCanvas({
             }}
           />
         )}
+        {/* Room outlines above the reach heat, so walls and labels stay readable. */}
+        <g pointerEvents="none">
+          {plan.rooms.map((r) => (
+            <rect
+              key={"outline-" + r.id}
+              x={r.x}
+              y={r.y}
+              width={r.w}
+              height={r.h}
+              rx={P(6)}
+              className="fp-room-outline"
+            />
+          ))}
+        </g>
         {plan.rooms.map((r, ri) => {
           const clipId = "fp-room-" + ri,
             wpx = r.w / px,

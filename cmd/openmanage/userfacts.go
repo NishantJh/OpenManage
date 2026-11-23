@@ -33,6 +33,7 @@ const (
 	ufHomeAssist  = "home_assist"  // Home Assistant area and anchor choices
 	ufSharedSet   = "shared_set"   // fleet wanted settings and Wi-Fi
 	ufPackageSet  = "package_set"  // wanted software per device
+	ufWifiUsteer  = "wifi_usteer"  // usteer steering and tuning preferences
 )
 
 // setUserFact records one user edit inside tx. removed true drops the ledger row (the user

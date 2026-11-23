@@ -3,6 +3,56 @@
 import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+let usteerDemoState: T.UsteerState = {
+  settings: {
+    enabled: true,
+    band_steering: false,
+    ask_to_move: true,
+    hard_kick: false,
+    auto_tune: false,
+    roam_scan_snr: 25,
+    roam_trigger_snr: 20,
+    min_snr: 0,
+    band_steering_min_snr: -60,
+  },
+  devices: [
+    {
+      device_id: "d2",
+      device_name: "Living room AP",
+      status: "ok",
+      usteer_installed: true,
+      usteer_running: true,
+      nrsyncd_installed: true,
+      nrsyncd_running: true,
+      config_applied: true,
+      detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+      checked_at: ago(5),
+    },
+    {
+      device_id: "d1",
+      device_name: "Main router",
+      status: "partial",
+      usteer_installed: true,
+      usteer_running: true,
+      nrsyncd_installed: false,
+      nrsyncd_running: false,
+      config_applied: true,
+      detail: "Incomplete setup: nrsyncd (802.11k sync) not ready.",
+      checked_at: ago(5),
+    },
+  ],
+  suggestion: {
+    setting: "roam_trigger_snr",
+    label: "Roaming trigger SNR",
+    old_value: 20,
+    new_value: 18,
+    unit: "dB",
+    reason:
+      "Clients bounced back and forth 4 times in the last 6 days. Lowering the roaming trigger from 20 dB to 18 dB avoids pushing clients prematurely.",
+    evidence: [],
+  },
+  history: [],
+};
 const mk = (
   id: string,
   name: string,
@@ -244,6 +294,21 @@ let floor: T.FloorPlan = {
     { device_id: "d1", x: 5, y: 3, floor: "ground" },
     { device_id: "d2", x: 3, y: 2, floor: "ground" },
     { device_id: "d3", x: 2.5, y: 6, floor: "first" },
+  ],
+  room_hints: [
+    {
+      room_id: "r1",
+      occupied: true,
+      sensor_count: 1,
+      active_sensors: ["Living room Zigbee motion"],
+      last_changed: ago(2),
+    },
+    {
+      room_id: "r2",
+      occupied: false,
+      sensor_count: 1,
+      last_changed: ago(45),
+    },
   ],
 };
 let calibration: T.CalibrationRoom[] = [
@@ -671,6 +736,43 @@ const roaming: T.RoamingReport = {
         mobility_domain: "4f57",
       })),
     },
+    {
+      ssid: "HomeWiFi-IoT",
+      uniform: true,
+      excluded: true,
+      issues: [],
+      members: devices.slice(1, 3).map((d, i) => ({
+        device_id: d.id,
+        device_name: d.name,
+        section: "iot_radio" + i,
+        band: "2g",
+        channel: i ? "11" : "6",
+        encryption: "psk2",
+        disabled: false,
+        fast_roaming: false,
+        neighbor_reports: true,
+        bss_transition: true,
+        mobility_domain: "4f57",
+      })),
+    },
+    {
+      ssid: "Guests",
+      uniform: true,
+      issues: [],
+      members: devices.slice(1, 3).map((d, i) => ({
+        device_id: d.id,
+        device_name: d.name,
+        section: "guest_radio" + i,
+        band: i ? "5g" : "2g",
+        channel: i ? "36" : "1",
+        encryption: "psk2",
+        disabled: false,
+        fast_roaming: true,
+        neighbor_reports: true,
+        bss_transition: true,
+        mobility_domain: "4f57",
+      })),
+    },
   ],
   devices_without_snapshot: ["Garage AP"],
   oldest_snapshot_at: ago(300),
@@ -778,6 +880,13 @@ function deviceSettings(id: string): T.DeviceSettings {
     captured_at: now(),
     read_at: now(),
     read_source: "poll",
+    wifi_capabilities: {
+      wpad_variant: "full",
+      wpad_package: "wpad-mbedtls",
+      supports_wpa3: true,
+      supports_owe: true,
+      smart_home_clients: 2,
+    },
     packages: {
       system: {
         version: "1",
@@ -1045,9 +1154,13 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/usage" && d.interfaces) return [200, { ...d, enabled: false, interfaces: [] }];
     if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
     if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
-    if (p === "/api/floor-plan") return [200, { rooms: [], placements: [] }];
+    if (p === "/api/floor-plan") return [200, { rooms: [], placements: [], room_hints: [] }];
+    if (p === "/api/home-assistant/api")
+      return [200, { ...d, areas: [], anchors: [], zigbee_hints: [] }];
     if (p === "/api/guest-wifi") return [200, { groups: [] }];
     if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
+    if (p === "/api/wifi/usteer")
+      return [200, { ...d, devices: [], history: [], suggestion: undefined }];
     if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
     if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
     if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
@@ -1056,6 +1169,35 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     return res;
   }
   if (!stress) return res;
+  if (p === "/api/wifi/usteer") {
+    const extra: T.UsteerDeviceSetup[] = [
+      {
+        device_id: "d5",
+        device_name: stressNames[0],
+        status: "ok",
+        usteer_installed: true,
+        usteer_running: true,
+        nrsyncd_installed: true,
+        nrsyncd_running: true,
+        config_applied: true,
+        detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+        checked_at: ago(5),
+      },
+      {
+        device_id: "d6",
+        device_name: stressNames[1],
+        status: "failed",
+        usteer_installed: false,
+        usteer_running: false,
+        nrsyncd_installed: false,
+        nrsyncd_running: false,
+        config_applied: false,
+        detail: "Timed out reaching access point over SSH.",
+        checked_at: ago(2),
+      },
+    ];
+    return [200, { ...d, devices: [...(d.devices ?? []), ...extra] }];
+  }
   if (p === "/api/wifi-clients") return [200, [...d, ...stressClients]];
   if (p === "/api/network-state") return [200, { ...d, clients: [...d.clients, ...stressClients] }];
   if (p === "/api/usage" && d.interfaces) {
@@ -1135,6 +1277,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
       device_id: id,
       device_name: stressNames[i],
       channel: i ? "149" : "40",
+      // Vary the roaming state so the stress view does not repeat one status sentence.
+      fast_roaming: i === 0,
     }));
     return [
       200,
@@ -1157,6 +1301,16 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
         placements: [
           ...d.placements,
           { device_id: "d5", x: 8, y: 2, floor: d.floors?.[0]?.id ?? "" },
+        ],
+        room_hints: [
+          ...(d.room_hints ?? []),
+          {
+            room_id: "r3",
+            occupied: true,
+            sensor_count: 2,
+            active_sensors: ["Master bedroom ceiling Zigbee occupancy", "Bedside motion sensor"],
+            last_changed: ago(1),
+          },
         ],
       },
     ];
@@ -2014,6 +2168,109 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           error: d.status === "online" ? "" : "unreachable (demo)",
         })),
     ];
+  if (p === "/api/wifi/usteer") {
+    if (method === "PUT" && body) {
+      const hardKick = Boolean(body.hard_kick);
+      usteerDemoState = {
+        ...usteerDemoState,
+        settings: {
+          ...usteerDemoState.settings,
+          enabled: Boolean(body.enabled),
+          band_steering: Boolean(body.band_steering),
+          ask_to_move: Boolean(body.ask_to_move),
+          hard_kick: hardKick,
+          hard_kick_acknowledged_at: hardKick
+            ? body.acknowledge_hard_kick || !usteerDemoState.settings.hard_kick_acknowledged_at
+              ? now()
+              : usteerDemoState.settings.hard_kick_acknowledged_at
+            : undefined,
+          auto_tune: Boolean(body.auto_tune),
+          roam_scan_snr: Number(body.roam_scan_snr ?? 25),
+          roam_trigger_snr: Number(body.roam_trigger_snr ?? 20),
+          min_snr: Number(body.min_snr ?? 0),
+          band_steering_min_snr: Number(body.band_steering_min_snr ?? -60),
+        },
+      };
+    }
+    return [200, usteerDemoState];
+  }
+  if (p === "/api/wifi/usteer/setup" && method === "POST") {
+    const devId = typeof body?.device_id === "string" ? body.device_id : "";
+    usteerDemoState = {
+      ...usteerDemoState,
+      devices: usteerDemoState.devices.map((d) =>
+        devId && d.device_id !== devId
+          ? d
+          : {
+              ...d,
+              status: "ok",
+              usteer_installed: true,
+              usteer_running: true,
+              nrsyncd_installed: true,
+              nrsyncd_running: true,
+              config_applied: true,
+              detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+              checked_at: now(),
+            },
+      ),
+    };
+    return [200, usteerDemoState];
+  }
+  if (p === "/api/wifi/usteer/tune/apply" && method === "POST") {
+    const oldVal = usteerDemoState.settings.roam_trigger_snr;
+    const nextVal = Number(body?.new_value ?? oldVal - 2);
+    usteerDemoState = {
+      ...usteerDemoState,
+      settings: { ...usteerDemoState.settings, roam_trigger_snr: nextVal },
+      suggestion: undefined,
+      history: [
+        {
+          id: usteerDemoState.history.length + 1,
+          source: "suggestion",
+          setting: String(body?.setting ?? "roam_trigger_snr"),
+          old_value: String(oldVal),
+          new_value: String(nextVal),
+          reason: String(body?.reason ?? ""),
+          status: "applied",
+          created_at: now(),
+        },
+        ...usteerDemoState.history,
+      ],
+    };
+    return [200, usteerDemoState];
+  }
+  if (p.startsWith("/api/wifi/usteer/tune/") && p.endsWith("/undo") && method === "POST") {
+    const id = Number(p.split("/")[5]);
+    const target = usteerDemoState.history.find((h) => h.id === id && h.status === "applied");
+    if (target) {
+      const undoId = usteerDemoState.history.reduce((m, h) => Math.max(m, h.id), 0) + 1;
+      const oldVal = Number(target.old_value);
+      const nextSettings = { ...usteerDemoState.settings };
+      if (target.setting === "roam_trigger_snr") nextSettings.roam_trigger_snr = oldVal;
+      if (target.setting === "roam_scan_snr") nextSettings.roam_scan_snr = oldVal;
+      if (target.setting === "band_steering_min_snr") nextSettings.band_steering_min_snr = oldVal;
+      usteerDemoState = {
+        ...usteerDemoState,
+        settings: nextSettings,
+        history: [
+          {
+            id: undoId,
+            source: "undo",
+            setting: target.setting,
+            old_value: target.new_value,
+            new_value: target.old_value,
+            reason: "Administrator undid previous tuning step",
+            status: "applied",
+            created_at: now(),
+          },
+          ...usteerDemoState.history.map((h) =>
+            h.id === target.id ? { ...h, status: "undone", undone_by_id: undoId } : h,
+          ),
+        ],
+      };
+    }
+    return [200, usteerDemoState];
+  }
   if (p === "/api/wifi/roaming-learned")
     return [
       200,
@@ -2662,16 +2919,43 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [
       200,
       {
-        enabled: false,
-        url: "",
+        enabled: true,
+        url: "http://192.168.1.20:8123",
         ca_pem: "",
-        token_set: false,
-        status: "",
-        message: "",
-        last_sync_at: null,
-        areas: [],
+        token_set: true,
+        status: "ok",
+        message: "Read 3 areas and 2 Zigbee presence hints.",
+        last_sync_at: ago(12 * 60_000),
+        areas: [
+          { area_id: "living", name: "Living room", room_id: "r1", devices: 1 },
+          { area_id: "kitchen", name: "Kitchen", room_id: "r2", devices: 0 },
+        ],
         anchors: [],
-        rooms: [],
+        zigbee_hints: [
+          {
+            entity_id: "binary_sensor.living_motion",
+            device_name: "Living room Zigbee motion",
+            area_id: "living",
+            room_id: "r1",
+            sensor_kind: "motion",
+            occupied: true,
+            last_changed: ago(2),
+          },
+          {
+            entity_id: "binary_sensor.kitchen_occ",
+            device_name: "Kitchen Zigbee occupancy",
+            area_id: "kitchen",
+            room_id: "r2",
+            sensor_kind: "occupancy",
+            occupied: false,
+            last_changed: ago(45),
+          },
+        ],
+        rooms: [
+          { id: "r1", name: "Living room" },
+          { id: "r2", name: "Kitchen" },
+          { id: "r3", name: "Bedroom" },
+        ],
       },
     ];
   if (p === "/api/wifi/roaming-profile/preview") {

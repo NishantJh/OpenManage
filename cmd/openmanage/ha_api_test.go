@@ -72,7 +72,7 @@ func TestHAWSFetcherProtocol(t *testing.T) {
 			return
 		}
 		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_ok"}`))
-		for i := 0; i < 2; i++ {
+		for i := 0; i < 4; i++ {
 			var req struct {
 				ID   int    `json:"id"`
 				Type string `json:"type"`
@@ -81,15 +81,20 @@ func TestHAWSFetcherProtocol(t *testing.T) {
 				return
 			}
 			res := `[{"area_id":"lr","name":"Living room"}]`
-			if req.Type == "config/device_registry/list" {
-				res = `[{"name":"TV","area_id":"lr","disabled_by":null,"connections":[["mac","aa:bb:cc:00:00:01"]]}]`
+			switch req.Type {
+			case "config/device_registry/list":
+				res = `[{"id":"dev1","name":"TV","area_id":"lr","disabled_by":null,"connections":[["mac","aa:bb:cc:00:00:01"]]},{"id":"dev2","name":"Motion","area_id":"lr","disabled_by":null,"connections":[["zigbee","00:15:8d:00"]],"identifiers":[["zha","00:15:8d:00"]]}]`
+			case "config/entity_registry/list":
+				res = `[{"entity_id":"binary_sensor.lr_motion","device_id":"dev2","area_id":"","disabled_by":null,"platform":"zha","device_class":"motion"}]`
+			case "get_states":
+				res = `[{"entity_id":"binary_sensor.lr_motion","state":"on","last_changed":"2026-11-23T06:00:00Z","attributes":{"device_class":"motion","friendly_name":"LR Motion"}}]`
 			}
 			_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":`+itoaTest(req.ID)+`,"type":"result","success":true,"result":`+res+`}`))
 		}
 	}))
 	defer srv.Close()
 	reg, err := haWSFetcher{}.Fetch(context.Background(), srv.URL, "", "good-token")
-	if err != nil || len(reg.Areas) != 1 || len(reg.Devices) != 1 || reg.Devices[0].Name != "TV" {
+	if err != nil || len(reg.Areas) != 1 || len(reg.Devices) != 2 || reg.Devices[0].Name != "TV" || len(reg.Entities) != 1 || len(reg.States) != 1 {
 		t.Fatalf("%v %+v", err, reg)
 	}
 	if _, err := (haWSFetcher{}).Fetch(context.Background(), srv.URL, "", "wrong"); err == nil || !strings.Contains(err.Error(), "refused the token") {
@@ -264,13 +269,13 @@ func TestHAStoreDropsFingerprintsOfVanishedAreas(t *testing.T) {
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	k := []byte("k1-0123456789abcdef0123456789abc")
-	if err := a.storeHARegistry(ctx, []haArea{{ID: "old", Name: "Old"}}, []haAnchorEntry{{MACKey: k, AreaID: "old", Name: "TV"}}); err != nil {
+	if err := a.storeHARegistry(ctx, []haArea{{ID: "old", Name: "Old"}}, []haAnchorEntry{{MACKey: k, AreaID: "old", Name: "TV"}}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.db.Exec(ctx, `INSERT INTO wifi_room_samples(room_id,room_name,signals,anchor_key) VALUES('hall','Hall','{"a":-50,"b":-60}',$1)`, k); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.storeHARegistry(ctx, []haArea{{ID: "new", Name: "New"}}, []haAnchorEntry{{MACKey: k, AreaID: "new", Name: "TV"}}); err != nil {
+	if err := a.storeHARegistry(ctx, []haArea{{ID: "new", Name: "New"}}, []haAnchorEntry{{MACKey: k, AreaID: "new", Name: "TV"}}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	var n int
@@ -317,5 +322,226 @@ func TestHAFetcherRejectsNullRegistry(t *testing.T) {
 	defer srv.Close()
 	if _, err := (haWSFetcher{}).Fetch(context.Background(), srv.URL, "", "t"); err == nil {
 		t.Fatal("a null registry must be refused")
+	}
+}
+
+func TestZigbeeHintsFromRegistry(t *testing.T) {
+	off := "user"
+	stAttr := haStateEntry{EntityID: "binary_sensor.hall_presence", State: "on", LastChanged: "2026-11-23T05:30:00Z"}
+	stAttr.Attributes.DeviceClass = "presence"
+	stAttr.Attributes.FriendlyName = "Hall Radar Friendly"
+	reg := haRegistry{
+		Areas: []haArea{{ID: "kitchen", Name: "Kitchen"}, {ID: "hall", Name: "Hallway"}},
+		Devices: []haDeviceEntry{
+			{ID: "d-z", Name: "Kitchen Occupancy", AreaID: "kitchen", Identifiers: [][]string{{"zha", "00:11"}}},
+			{ID: "d-mqtt", Name: "Hall Motion", AreaID: "", Identifiers: [][]string{{"mqtt", "zigbee2mqtt_0x123"}}},
+			{ID: "d-ovr", Name: "Overridden Sensor", AreaID: "kitchen", Identifiers: [][]string{{"zha", "00:55"}}},
+			{ID: "d-attr", Name: "", AreaID: "hall", Identifiers: [][]string{{"zha", "00:66"}}},
+			{ID: "d-wifi", Name: "WiFi Motion", AreaID: "kitchen", Connections: [][]string{{"mac", "aa:bb:cc:dd:ee:01"}}, Identifiers: [][]string{{"zha", "00:22"}}},
+			{ID: "d-off", Name: "Off Sensor", AreaID: "kitchen", DisabledBy: &off, Identifiers: [][]string{{"zha", "00:33"}}},
+			{ID: "d-noarea", Name: "No Area", AreaID: "missing", Identifiers: [][]string{{"deconz", "00:44"}}},
+		},
+		Entities: []haEntityEntry{
+			{EntityID: "binary_sensor.kitchen_occ", DeviceID: "d-z", Platform: "zha", DeviceClass: "occupancy"},
+			{EntityID: "binary_sensor.kitchen_door", DeviceID: "d-z", Platform: "zha", DeviceClass: "door"},
+			{EntityID: "sensor.kitchen_temp", DeviceID: "d-z", Platform: "zha", DeviceClass: "temperature"},
+			{EntityID: "binary_sensor.kitchen_dis", DeviceID: "d-z", Platform: "zha", DeviceClass: "motion", DisabledBy: &off},
+			{EntityID: "binary_sensor.hall_motion", DeviceID: "d-mqtt", AreaID: "hall", OriginalDeviceClass: "motion"},
+			{EntityID: "binary_sensor.ovr_hall", DeviceID: "d-ovr", AreaID: "hall", Platform: "zha", DeviceClass: "motion"},
+			{EntityID: "binary_sensor.ovr_missing", DeviceID: "d-ovr", AreaID: "unknown-area", Platform: "zha", DeviceClass: "motion"},
+			{EntityID: "binary_sensor.hall_presence", DeviceID: "d-attr", Platform: "zha"},
+			{EntityID: "binary_sensor.wifi_occ", DeviceID: "d-wifi", Platform: "zha", DeviceClass: "occupancy"},
+			{EntityID: "binary_sensor.off_occ", DeviceID: "d-off", Platform: "zha", DeviceClass: "presence"},
+			{EntityID: "binary_sensor.noarea_occ", DeviceID: "d-noarea", Platform: "deconz", DeviceClass: "presence"},
+		},
+		States: []haStateEntry{
+			{EntityID: "binary_sensor.kitchen_occ", State: "on", LastChanged: "2026-11-23T05:00:00Z"},
+			{EntityID: "binary_sensor.hall_motion", State: "off", LastChanged: "2026-11-23T04:00:00Z"},
+			stAttr,
+		},
+	}
+	hints := haZigbeeHintsFromRegistry(reg)
+	if len(hints) != 4 {
+		t.Fatalf("got %d hints (%+v), want 4", len(hints), hints)
+	}
+	if hints[0].EntityID != "binary_sensor.hall_motion" || hints[0].AreaID != "hall" || hints[0].Occupied || hints[0].SensorKind != "motion" {
+		t.Fatalf("unexpected hall_motion hint: %+v", hints[0])
+	}
+	if hints[1].EntityID != "binary_sensor.hall_presence" || hints[1].DeviceName != "Hall Radar Friendly" || hints[1].SensorKind != "presence" || !hints[1].Occupied {
+		t.Fatalf("unexpected hall_presence hint: %+v", hints[1])
+	}
+	if hints[2].EntityID != "binary_sensor.kitchen_occ" || !hints[2].Occupied || hints[2].LastChanged == nil || hints[2].SensorKind != "occupancy" {
+		t.Fatalf("unexpected kitchen_occ hint: %+v", hints[2])
+	}
+	if hints[3].EntityID != "binary_sensor.ovr_hall" || hints[3].AreaID != "hall" {
+		t.Fatalf("unexpected ovr_hall hint: %+v", hints[3])
+	}
+
+	// Optional entity_registry / get_states failures must degrade gracefully and flag HintsIncomplete.
+	up := websocket.Upgrader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_required"}`))
+		var auth map[string]any
+		_ = c.ReadJSON(&auth)
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_ok"}`))
+		// Send an event frame before results to ensure non-result frames are skipped cleanly.
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"event","event":{}}`))
+		for i := 0; i < 4; i++ {
+			var req struct {
+				ID   int    `json:"id"`
+				Type string `json:"type"`
+			}
+			if c.ReadJSON(&req) != nil {
+				return
+			}
+			if req.ID <= 2 {
+				res := `[{"area_id":"lr","name":"Living room"}]`
+				if req.ID == 2 {
+					res = `[{"id":"d1","name":"TV","area_id":"lr","connections":[["mac","aa:bb:cc:00:00:01"]]}]`
+				}
+				_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":`+itoaTest(req.ID)+`,"type":"result","success":true,"result":`+res+`}`))
+			} else {
+				_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":`+itoaTest(req.ID)+`,"type":"result","success":false}`))
+			}
+		}
+	}))
+	defer srv.Close()
+	gotReg, err := haWSFetcher{}.Fetch(context.Background(), srv.URL, "", "tok")
+	if err != nil || !gotReg.HintsIncomplete || len(gotReg.Areas) != 1 || len(gotReg.Devices) != 1 || len(gotReg.Entities) != 0 {
+		t.Fatalf("graceful degradation failed: err=%v reg=%+v", err, gotReg)
+	}
+
+	// If IDs 3 and 4 arrive first and connection drops before ID 2, Fetch MUST fail (not wipe DB).
+	dropSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_required"}`))
+		var auth map[string]any
+		_ = c.ReadJSON(&auth)
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"auth_ok"}`))
+		for i := 0; i < 4; i++ {
+			var req struct {
+				ID int `json:"id"`
+			}
+			_ = c.ReadJSON(&req)
+		}
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":3,"type":"result","success":true,"result":[]}`))
+		_ = c.WriteMessage(websocket.TextMessage, []byte(`{"id":4,"type":"result","success":true,"result":[]}`))
+	}))
+	defer dropSrv.Close()
+	if _, err := (haWSFetcher{}).Fetch(context.Background(), dropSrv.URL, "", "tok"); err == nil {
+		t.Fatal("incomplete read missing area/device registries must fail")
+	}
+}
+
+func TestHAZigbeeHintsEndToEnd(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	putTestLayout(t, a, ids)
+	ctx := context.Background()
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('admin-z','not-a-real-hash','admin') RETURNING id::text`).Scan(&calUserID); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeRegistry{reg: haRegistry{
+		Areas: []haArea{{ID: "bedroom", Name: "Bedroom"}},
+		Devices: []haDeviceEntry{
+			{ID: "z1", Name: "Bedroom Presence", AreaID: "bedroom", Identifiers: [][]string{{"zha", "00:11:22"}}},
+			{ID: "z2", Name: "Bedside Clear", AreaID: "bedroom", Identifiers: [][]string{{"zigbee2mqtt", "0x22"}}},
+		},
+		Entities: []haEntityEntry{
+			{EntityID: "binary_sensor.bedroom_presence", DeviceID: "z1", Platform: "zha", DeviceClass: "occupancy"},
+			{EntityID: "binary_sensor.bedroom_motion_dup", DeviceID: "z1", Platform: "zha", DeviceClass: "motion"},
+			{EntityID: "binary_sensor.bedside_clear", DeviceID: "z2", Platform: "zigbee2mqtt", DeviceClass: "motion"},
+		},
+		States: []haStateEntry{
+			{EntityID: "binary_sensor.bedroom_presence", State: "on", LastChanged: "2026-11-23T06:00:00Z"},
+			{EntityID: "binary_sensor.bedroom_motion_dup", State: "on", LastChanged: "2026-11-23T05:55:00Z"},
+			{EntityID: "binary_sensor.bedside_clear", State: "off", LastChanged: "2026-11-23T05:00:00Z"},
+		},
+	}}
+	a.haAPI = fake
+	rec := httptest.NewRecorder()
+	a.putHAAPI(rec, haAPIReq("PUT", "/api/home-assistant/api", "admin", `{"url":"http://ha.local:8123","token":"tok-123"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("put settings: %d %s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	a.syncHAAPI(rec, haAPIReq("POST", "/api/home-assistant/api/sync", "admin", ""))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"zigbee_hints"`) || !strings.Contains(rec.Body.String(), `"Bedroom Presence"`) {
+		t.Fatalf("sync zigbee hints: %d %s", rec.Code, rec.Body)
+	}
+	var anchorCount int
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM ha_anchors`).Scan(&anchorCount)
+	if anchorCount != 0 {
+		t.Fatalf("Zigbee-only devices must never populate ha_anchors, got %d", anchorCount)
+	}
+
+	// Incomplete re-sync preserves existing Zigbee hints instead of wiping or zeroing them.
+	savedReg := fake.reg
+	fake.reg = haRegistry{Areas: savedReg.Areas, Devices: savedReg.Devices, HintsIncomplete: true}
+	if err := a.syncHA(ctx); err != nil {
+		t.Fatalf("incomplete hints sync: %v", err)
+	}
+	var hintCount int
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM ha_zigbee_hints`).Scan(&hintCount)
+	if hintCount != 3 {
+		t.Fatalf("incomplete sync must preserve 3 hints, got %d", hintCount)
+	}
+	fake.reg = savedReg
+
+	// Map bedroom area -> "bed".
+	rArea := haAPIReq("PUT", "/api/home-assistant/api/areas/bedroom", "admin", `{"room_id":"bed"}`)
+	rArea.SetPathValue("id", "bedroom")
+	rec = httptest.NewRecorder()
+	a.putHAAPIArea(rec, rArea)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("map area: %d %s", rec.Code, rec.Body)
+	}
+
+	// Disabled: floor plan omits room_hints.
+	rec = httptest.NewRecorder()
+	a.getFloorPlan(rec, haAPIReq("GET", "/api/floor-plan", "readonly", ""))
+	if strings.Contains(rec.Body.String(), `"room_hints"`) {
+		t.Fatalf("room_hints must be hidden while HA link is disabled: %s", rec.Body)
+	}
+
+	// Enabled: floor plan includes deduplicated room_hints, PUT /api/floor-plan preserves them, and calibration stays 0.
+	rec = httptest.NewRecorder()
+	a.putHAAPI(rec, haAPIReq("PUT", "/api/home-assistant/api", "admin", `{"enabled":true}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	a.getFloorPlan(rec, haAPIReq("GET", "/api/floor-plan", "readonly", ""))
+	body := rec.Body.String()
+	if !strings.Contains(body, `"room_hints"`) || !strings.Contains(body, `"sensor_count":3`) ||
+		strings.Count(body, `"Bedroom Presence"`) != 1 {
+		t.Fatalf("expected deduplicated multi-sensor room_hints: %s", body)
+	}
+	rec = httptest.NewRecorder()
+	a.putFloorPlan(rec, haAPIReq("PUT", "/api/floor-plan", "admin", `{"rooms":[{"id":"bed","name":"Bedroom","x":0,"y":0,"w":4,"h":4}],"placements":[]}`))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"room_hints"`) {
+		t.Fatalf("PUT /api/floor-plan must preserve room_hints: %d %s", rec.Code, rec.Body)
+	}
+	var calSamples int
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM wifi_room_samples`).Scan(&calSamples)
+	if calSamples != 0 {
+		t.Fatalf("Zigbee hints must never create wifi_room_samples, got %d", calSamples)
+	}
+	// Complete re-sync with no Zigbee entities prunes stale rows.
+	fake.reg.Entities = nil
+	if err := a.syncHA(ctx); err != nil {
+		t.Fatalf("prune sync: %v", err)
+	}
+	_ = a.db.QueryRow(ctx, `SELECT count(*) FROM ha_zigbee_hints`).Scan(&hintCount)
+	if hintCount != 0 {
+		t.Fatalf("expected stale Zigbee hints pruned to 0, got %d", hintCount)
 	}
 }

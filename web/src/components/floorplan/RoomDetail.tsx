@@ -1,6 +1,6 @@
 import { Wifi } from "lucide-react";
-import { Button } from "../ui";
-import type { FloorRoom } from "../../types";
+import { Button, StatusPill } from "../ui";
+import type { FloorRoom, RoomPresenceHint } from "../../types";
 import { wallMaterial, wallSideName, WALL_SIDES } from "./geometry";
 import { areaText } from "./units";
 import type { Unit } from "./units";
@@ -12,6 +12,7 @@ export default function RoomDetail({
   unit,
   aps,
   devices,
+  presenceHint,
   canEdit,
   onCalibrate,
   onEditWalls,
@@ -20,6 +21,7 @@ export default function RoomDetail({
   unit: Unit;
   aps: { id: string; name: string }[];
   devices: { id: string; name: string; connected: boolean }[];
+  presenceHint?: RoomPresenceHint;
   canEdit: boolean;
   onCalibrate: () => void;
   onEditWalls: () => void;
@@ -66,6 +68,24 @@ export default function RoomDetail({
           <p className="fp-detail-empty">No tracked device is in this room right now.</p>
         )}
       </div>
+      {presenceHint && (
+        <div className="fp-detail-block">
+          <b>Zigbee presence hint</b>
+          <div className="tools">
+            <StatusPill tone={presenceHint.occupied ? "ok" : "mute"}>
+              {presenceHint.occupied ? "Motion or occupancy detected" : "No motion detected"}
+            </StatusPill>
+          </div>
+          {presenceHint.active_sensors && presenceHint.active_sensors.length > 0 && (
+            <p className="fp-detail-empty">{presenceHint.active_sensors.join(", ")}</p>
+          )}
+          <p className="fp-detail-empty">
+            From Home Assistant ({presenceHint.sensor_count} sensor
+            {presenceHint.sensor_count === 1 ? "" : "s"}). Presence hint only; not used for Wi-Fi
+            calibration.
+          </p>
+        </div>
+      )}
       <div className="fp-detail-block">
         <b>Wall types</b>
         <ul className="fp-wall-list">
