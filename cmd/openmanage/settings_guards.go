@@ -297,11 +297,10 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 }
 
 // wifiSecurityGuard refuses WPA3 (SAE / SAE-mixed) or open-encrypted (OWE) when the
-// stored package inventory proves the device runs a -mini or -basic hostapd/wpad build.
-func wifiSecurityGuard(wpad hostapdVariant, items []configBatchItem) string {
-	if wpad != variantMini && wpad != variantBasic {
-		return ""
-	}
+// stored package inventory proves the device runs a -mini or -basic hostapd/wpad build,
+// and prevents switching a passwordless interface (open / OWE) to PSK/SAE without a passphrase.
+func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchItem) string {
+	restricted := wpad == variantMini || wpad == variantBasic
 	for _, item := range items {
 		if item.Remove {
 			continue
@@ -310,9 +309,20 @@ func wifiSecurityGuard(wpad hostapdVariant, items []configBatchItem) string {
 		if !ok || f.Config != "wireless" || f.Option != "encryption" {
 			continue
 		}
-		switch strings.ToLower(strings.TrimSpace(item.NewValue)) {
-		case "sae", "sae-mixed", "owe":
-			return "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package first."
+		next := strings.ToLower(strings.TrimSpace(item.NewValue))
+		if restricted {
+			switch next {
+			case "sae", "sae-mixed", "owe":
+				return "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package first."
+			}
+		}
+		cur := strings.ToLower(strings.TrimSpace(cfg["wireless."+f.Section+".encryption"]))
+		if (cur == "" || cur == "none" || cur == "owe") && next != "" && next != "none" && next != "owe" {
+			hasKey := strings.TrimSpace(cfg["wireless."+f.Section+".key"]) != "" ||
+				strings.TrimSpace(cfg["wireless."+f.Section+".sae_password"]) != ""
+			if !hasKey {
+				return "switching from open or OWE to a password-protected mode needs a passphrase; set one on the device first"
+			}
 		}
 	}
 	return ""

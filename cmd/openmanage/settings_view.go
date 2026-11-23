@@ -299,7 +299,7 @@ func applyWifiSecurityCapabilities(fields []settingField, cfg uciConfig, info wi
 			filtered = append(filtered, opt)
 		}
 		f.Options = filtered
-		if !strings.Contains(f.Help, "full wpad package") {
+		if !strings.Contains(f.Help, "are hidden because") {
 			f.Help = strings.TrimSpace(f.Help) + " WPA3 and open encrypted (OWE) are hidden because this device runs a limited wpad package."
 		}
 	}

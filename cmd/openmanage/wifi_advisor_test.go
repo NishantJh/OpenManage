@@ -424,4 +424,28 @@ func TestAdvisorDFSRadarHits(t *testing.T) {
 	if len(s.Evidence.Figures) != 2 || s.Evidence.Figures[0].Value != 3 || s.Evidence.Figures[1].Value != 52 {
 		t.Fatalf("figures = %+v", s.Evidence.Figures)
 	}
+
+	// Radio already moved off DFS to a fixed non-DFS channel: stale radar log must not warn.
+	inNonDFS := advInput(nil)
+	inNonDFS.Devices = []roamingDevice{{
+		ID: "ap1", Name: "Hall",
+		Cfg: uciConfig{"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "36"},
+	}}
+	inNonDFS.Radios = []advisorRadio{{DeviceID: "ap1", Radio: "radio1", Band: "5g", Channel: 36, CapturedAt: advBase}}
+	inNonDFS.Radar = []advisorRadarEvent{{DeviceID: "ap1", Channel: 52, Count: 4, LastSeen: advBase.Format(time.RFC3339)}}
+	if got := findCode(analyzeAdvisor(inNonDFS, advBase), "dfs_radar"); len(got) != 0 {
+		t.Fatalf("expected stale radar on fixed non-DFS radio to be suppressed, got %+v", got)
+	}
+
+	// 5 GHz radio on 'auto': still warn and populate radarRadio so Apply-all can pin a non-DFS channel.
+	inAuto := advInput(nil)
+	inAuto.Devices = []roamingDevice{{
+		ID: "ap1", Name: "Hall",
+		Cfg: uciConfig{"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "auto"},
+	}}
+	inAuto.Radar = []advisorRadarEvent{{DeviceID: "ap1", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)}}
+	autoHits := findCode(analyzeAdvisor(inAuto, advBase), "dfs_radar")
+	if len(autoHits) != 1 || autoHits[0].radarRadio == nil || autoHits[0].radarRadio.Radio != "radio1" {
+		t.Fatalf("auto-channel dfs_radar = %+v", autoHits)
+	}
 }

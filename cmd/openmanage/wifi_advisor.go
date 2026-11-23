@@ -953,6 +953,10 @@ func dfsRadarHits(in advisorInput) []advisorSuggestion {
 	if len(in.Radar) == 0 {
 		return nil
 	}
+	devByID := map[string]roamingDevice{}
+	for _, d := range in.Devices {
+		devByID[d.ID] = d
+	}
 	events := append([]advisorRadarEvent(nil), in.Radar...)
 	sort.Slice(events, func(i, j int) bool {
 		if events[i].DeviceID != events[j].DeviceID {
@@ -985,6 +989,44 @@ func dfsRadarHits(in advisorInput) []advisorSuggestion {
 			if matched == nil && advisorDFSChannel("5g", r.Channel) {
 				cp := r
 				matched = &cp
+			}
+		}
+		if matched == nil {
+			if dev, ok := devByID[ev.DeviceID]; ok && dev.Cfg != nil {
+				has5g, hasDFSorAuto := false, false
+				var autoRadio string
+				for _, radio := range wirelessRadios(dev.Cfg) {
+					if dev.Cfg["wireless."+radio+".disabled"] == "1" {
+						continue
+					}
+					if radioBand(dev.Cfg, "wireless."+radio) != "5g" {
+						continue
+					}
+					has5g = true
+					rawCh := strings.TrimSpace(dev.Cfg["wireless."+radio+".channel"])
+					ch, err := strconv.Atoi(rawCh)
+					if rawCh == "" || rawCh == "auto" || err != nil || ch <= 0 {
+						hasDFSorAuto = true
+						if autoRadio == "" {
+							autoRadio = radio
+						}
+					} else if advisorDFSChannel("5g", ch) {
+						hasDFSorAuto = true
+					}
+				}
+				if has5g && !hasDFSorAuto {
+					// Already on a fixed non-DFS 5 GHz channel; do not keep warning about old ring-buffer lines.
+					continue
+				}
+				if autoRadio != "" {
+					matched = &advisorRadio{
+						DeviceID:   ev.DeviceID,
+						Radio:      autoRadio,
+						Band:       "5g",
+						Channel:    ev.Channel,
+						CapturedAt: dev.CapturedAt,
+					}
+				}
 			}
 		}
 		var at time.Time

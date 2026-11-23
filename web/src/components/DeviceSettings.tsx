@@ -412,28 +412,24 @@ export default function DeviceSettings({
   const securityWarning = (() => {
     if (!settings) return "";
     let hasWPA3Only = false,
-      hasOWE = false,
-      hasRequiredPMF = false;
+      hasOWE = false;
     for (const f of changedFields) {
       const v = drafts[f.key] ?? "";
       if (f.config === "wireless" && f.option === "encryption") {
         if (v === "sae") hasWPA3Only = true;
         if (v === "owe") hasOWE = true;
       }
-      if (f.config === "wireless" && f.option === "ieee80211w" && v === "2") {
-        hasRequiredPMF = true;
-      }
     }
-    if (!hasWPA3Only && !hasOWE && !hasRequiredPMF) return "";
+    if (!hasWPA3Only && !hasOWE) return "";
     const smart = settings.wifi_capabilities?.smart_home_clients ?? 0;
     const parts: string[] = [];
-    if (hasWPA3Only || hasRequiredPMF) {
+    if (hasWPA3Only) {
       parts.push(
-        "WPA3-only and required management-frame protection (802.11w) can block older phones, printers, and smart-home devices" +
+        "WPA3-only can block older phones, printers, and smart-home devices" +
           (smart > 0
             ? ` (${smart} smart-home ${smart === 1 ? "client is" : "clients are"} on this network)`
             : "") +
-          ". Prefer WPA2/WPA3 mixed with optional 802.11w for main networks.",
+          ". Prefer WPA2/WPA3 mixed for main networks.",
       );
     }
     if (hasOWE) {

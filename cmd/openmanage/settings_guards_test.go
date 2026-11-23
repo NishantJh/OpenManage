@@ -204,22 +204,32 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 	items := []configBatchItem{
 		{Setting: "wireless.w0.encryption", NewValue: "sae"},
 	}
-	if msg := wifiSecurityGuard(variantFull, items); msg != "" {
+	pskCfg := uciConfig{"wireless.w0.encryption": "psk2", "wireless.w0.key": "secretpass"}
+	if msg := wifiSecurityGuard(variantFull, pskCfg, items); msg != "" {
 		t.Fatalf("variantFull unexpected error: %q", msg)
 	}
-	if msg := wifiSecurityGuard(variantUnknown, items); msg != "" {
+	if msg := wifiSecurityGuard(variantUnknown, pskCfg, items); msg != "" {
 		t.Fatalf("variantUnknown unexpected error: %q", msg)
 	}
 	for _, v := range []hostapdVariant{variantMini, variantBasic} {
-		if msg := wifiSecurityGuard(v, items); !strings.Contains(msg, "full wpad package") {
+		if msg := wifiSecurityGuard(v, pskCfg, items); !strings.Contains(msg, "full wpad package") {
 			t.Fatalf("%s expected full wpad guard, got %q", v, msg)
 		}
-		if msg := wifiSecurityGuard(v, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "owe"}}); !strings.Contains(msg, "full wpad package") {
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "owe"}}); !strings.Contains(msg, "full wpad package") {
 			t.Fatalf("%s OWE expected full wpad guard, got %q", v, msg)
 		}
-		if msg := wifiSecurityGuard(v, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
 			t.Fatalf("%s psk2 unexpected error: %q", v, msg)
 		}
+	}
+	// Switching from passwordless OWE/open to PSK/SAE without a key must be refused.
+	oweNoKey := uciConfig{"wireless.w0.encryption": "owe"}
+	if msg := wifiSecurityGuard(variantFull, oweNoKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); !strings.Contains(msg, "needs a passphrase") {
+		t.Fatalf("owe -> psk2 with empty key expected passphrase refusal, got %q", msg)
+	}
+	oweWithKey := uciConfig{"wireless.w0.encryption": "owe", "wireless.w0.key": "secretpass"}
+	if msg := wifiSecurityGuard(variantFull, oweWithKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+		t.Fatalf("owe -> psk2 with key unexpected error: %q", msg)
 	}
 
 	cfg := uciConfig{
@@ -236,8 +246,8 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 					t.Fatalf("basic wpad must not expose %q in %v", opt, f.Options)
 				}
 			}
-			if !strings.Contains(f.Help, "full wpad package") {
-				t.Fatalf("expected upgrade reason in help: %q", f.Help)
+			if !strings.Contains(f.Help, "are hidden because") {
+				t.Fatalf("expected hidden-options explanation in help: %q", f.Help)
 			}
 		}
 	}
