@@ -109,10 +109,8 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
-- [ ] Real-router check of I3, I3b, I5 Auto and the stale-reservation rule: lab router first, then the main router with Nishant at the desk. Writers are only proven on fake routers.
-- [ ] Guided "Fix…" cards (#516): each conflict kind goes option -> preview -> result on a real router (several MACs on one address, reserved address used by another device, duplicate entries, one name on two addresses).
-- [ ] "Add name" and device guess (#517): rename of a no-name reservation previews and applies on a real router.
-- [ ] "Check my DHCP" cleanup and DHCP pool suggestion.
+- [x] Lab router: I3, I3b (reservation and pool exclusion), I5 Auto, stale rule with undo, Fix cards (each kind), Add name and device guess, Check my DHCP cleanup, pool suggestion apply and manual pool undo proven 2026-11-23 ([lab item 3](tests/lab-item3-2026-11-23.md)). Open: Check my DHCP card fix on LuCI-made entries retest, UI pool Undo button in a browser, identical-duplicate wording.
+- [ ] Same checks on the main router with Nishant at the desk.
 
 #### 4.4 Wi-Fi
 
