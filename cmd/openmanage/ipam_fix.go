@@ -344,7 +344,13 @@ func (p fixPlanner) macTwoEntries(mac string) *ipamFix {
 	if len(entries) != 2 {
 		return f
 	}
+	// Two identical entries (same address, name and MAC) are one choice: removing either
+	// leaves the other, so a single "remove the duplicate" option is offered.
+	identical := entries[0].IP == entries[1].IP && entries[0].Name == entries[1].Name && sameStrings(entries[0].MACs, entries[1].MACs)
 	for i, keep := range entries {
+		if identical && i == 1 {
+			break
+		}
 		drop := entries[1-i]
 		if len(drop.MACs) != 1 {
 			continue // never remove an entry that also holds another device's MAC
