@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -41,14 +42,24 @@ type settingsPackage struct {
 	Sections []settingsSection `json:"sections"`
 }
 
+type deviceWifiCapabilities struct {
+	WpadVariant      string `json:"wpad_variant"`
+	WpadPackage      string `json:"wpad_package,omitempty"`
+	SupportsWPA3     bool   `json:"supports_wpa3"`
+	SupportsOWE      bool   `json:"supports_owe"`
+	WpadReason       string `json:"wpad_reason,omitempty"`
+	SmartHomeClients int    `json:"smart_home_clients,omitempty"`
+}
+
 type deviceSettings struct {
 	DeviceID   string    `json:"device_id"`
 	CapturedAt time.Time `json:"captured_at"`
 	// ReadAt is when a device last returned this configuration; ReadSource is who read it
 	// (poll, backup, refresh, apply, outside_change). The page shows both as a freshness line.
-	ReadAt     time.Time                  `json:"read_at"`
-	ReadSource string                     `json:"read_source"`
-	Packages   map[string]settingsPackage `json:"packages"`
+	ReadAt           time.Time                  `json:"read_at"`
+	ReadSource       string                     `json:"read_source"`
+	Packages         map[string]settingsPackage `json:"packages"`
+	WifiCapabilities *deviceWifiCapabilities    `json:"wifi_capabilities,omitempty"`
 	// Fields are the per-device Wi-Fi fields that the fixed schema cannot list.
 	Fields []settingField `json:"fields"`
 	// InterfaceFields are the live network interfaces, with management-address edits held back.
@@ -98,7 +109,12 @@ func (a *app) getDeviceSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	writeJSON(w, http.StatusOK, buildDeviceSettings(deviceID, sc, address, key, canDo(user.Role, "edit_settings_fields")))
+	ds := buildDeviceSettings(deviceID, sc, address, key, canDo(user.Role, "edit_settings_fields"))
+	info := a.deviceWifiPackageInfo(ctx, deviceID)
+	smartHome := a.deviceSmartHomeClientCount(ctx)
+	ds.Fields = applyWifiSecurityCapabilities(ds.Fields, sc.Cfg, info)
+	ds.WifiCapabilities = deviceWifiCapabilitiesFor(info, smartHome)
+	writeJSON(w, http.StatusOK, ds)
 }
 
 // buildDeviceSettings turns a stored configuration into the settings view. It is pure: no
@@ -209,4 +225,83 @@ func packageSettingsVersion(cfg uciConfig, pkg string, key []byte) string {
 		canonical.WriteString(value)
 	}
 	return keyedDigest(key, "openmanage:settings-version:v2", canonical.String())
+}
+
+func (a *app) deviceWifiPackageInfo(ctx context.Context, deviceID string) wifiPackageInfo {
+	if a == nil || a.db == nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	var raw []byte
+	if err := a.db.QueryRow(ctx, `SELECT manifest FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&raw); err != nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	var m firmwareManifest
+	if json.Unmarshal(raw, &m) != nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	names := make([]string, 0, len(m.Packages))
+	for _, p := range m.Packages {
+		names = append(names, p.Name)
+	}
+	return classifyHostapd(names)
+}
+
+func (a *app) deviceSmartHomeClientCount(ctx context.Context) int {
+	if a == nil || a.db == nil {
+		return 0
+	}
+	rows, err := a.db.Query(ctx, `SELECT COALESCE(NULLIF(label,''),dhcp_name) FROM wifi_clients WHERE NOT hidden`)
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var name string
+		if rows.Scan(&name) == nil && classifyClientType(name) == clientTypeSmart {
+			count++
+		}
+	}
+	return count
+}
+
+func deviceWifiCapabilitiesFor(info wifiPackageInfo, smartHomeClients int) *deviceWifiCapabilities {
+	restricted := info.Variant == variantMini || info.Variant == variantBasic
+	caps := &deviceWifiCapabilities{
+		WpadVariant:      string(info.Variant),
+		WpadPackage:      info.Package,
+		SupportsWPA3:     !restricted,
+		SupportsOWE:      !restricted,
+		SmartHomeClients: smartHomeClients,
+	}
+	if restricted {
+		caps.WpadReason = "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package on the Updates page."
+	}
+	return caps
+}
+
+func applyWifiSecurityCapabilities(fields []settingField, cfg uciConfig, info wifiPackageInfo) []settingField {
+	if info.Variant != variantMini && info.Variant != variantBasic {
+		return fields
+	}
+	out := append([]settingField(nil), fields...)
+	for i := range out {
+		f := &out[i]
+		if f.Config != "wireless" || f.Option != "encryption" {
+			continue
+		}
+		cur := strings.TrimSpace(cfg["wireless."+f.Section+".encryption"])
+		filtered := make([]string, 0, len(f.Options))
+		for _, opt := range f.Options {
+			if (opt == "sae" || opt == "sae-mixed" || opt == "owe") && opt != cur {
+				continue
+			}
+			filtered = append(filtered, opt)
+		}
+		f.Options = filtered
+		if !strings.Contains(f.Help, "full wpad package") {
+			f.Help = strings.TrimSpace(f.Help) + " WPA3 and open encrypted (OWE) are hidden because this device runs a limited wpad package."
+		}
+	}
+	return out
 }

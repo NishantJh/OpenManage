@@ -142,3 +142,31 @@ func TestAdvisorRadioPlanListsPhysical(t *testing.T) {
 		t.Fatalf("physical = %+v", plan.Physical)
 	}
 }
+
+func TestBuildAdvisorRadioPlanDFSRadar(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio1":         "wifi-device",
+		"wireless.radio1.band":    "5g",
+		"wireless.radio1.channel": "52",
+		"wireless.radio1.htmode":  "VHT80",
+		"wireless.w1":             "wifi-iface",
+		"wireless.w1.device":      "radio1",
+		"wireless.w1.mode":        "ap",
+		"wireless.w1.ssid":        "Home",
+	}
+	dev := planTestDevice("d2", "Hall AP", cfg)
+	rep := analyzeAdvisor(advisorInput{
+		Radios:      []advisorRadio{{DeviceID: "d2", Radio: "radio1", Band: "5g", Channel: 52, CapturedAt: advBase}},
+		Radar:       []advisorRadarEvent{{DeviceID: "d2", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)}},
+		Devices:     []roamingDevice{dev},
+		DeviceNames: map[string]string{"d2": "Hall AP"},
+	}, advBase)
+	plan := buildAdvisorRadioPlan(rep, []roamingDevice{dev}, map[string]string{"d2": "access_point"}, time.Now())
+	if len(plan.Batches) != 1 || len(plan.Batches[0].Changes) != 1 {
+		t.Fatalf("plan batches = %+v, skipped = %+v", plan.Batches, plan.Skipped)
+	}
+	ch := plan.Batches[0].Changes[0]
+	if ch.Setting != "wireless.radio1.channel" || ch.Value == "52" || ch.Value == "" {
+		t.Fatalf("planned DFS fix = %+v", ch)
+	}
+}

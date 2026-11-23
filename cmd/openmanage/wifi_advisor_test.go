@@ -397,3 +397,31 @@ func TestAdvisorSuggestionsNeverHaveNullArrays(t *testing.T) {
 		t.Fatalf("report JSON contains null: %s", raw)
 	}
 }
+
+func TestAdvisorDFSRadarHits(t *testing.T) {
+	in := advInput(nil)
+	in.Radios = []advisorRadio{
+		{DeviceID: "ap1", Radio: "radio1", Band: "5g", Channel: 52, CapturedAt: advBase},
+		{DeviceID: "ap2", Radio: "radio1", Band: "5g", Channel: 36, CapturedAt: advBase},
+	}
+	in.Radar = []advisorRadarEvent{
+		{DeviceID: "ap1", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)},
+		{DeviceID: "ap2", Channel: 60, Count: 2, LastSeen: advBase.Format(time.RFC3339)}, // below threshold
+		{DeviceID: "ap2", Channel: 36, Count: 5, LastSeen: advBase.Format(time.RFC3339)}, // non-DFS channel
+	}
+	rep := analyzeAdvisor(in, advBase)
+	hits := findCode(rep, "dfs_radar")
+	if len(hits) != 1 {
+		t.Fatalf("dfs_radar suggestions = %d, want 1: %+v", len(hits), hits)
+	}
+	s := hits[0]
+	if s.Kind != "setting" || s.Severity != "warning" || s.radarRadio == nil || s.radarRadio.Radio != "radio1" {
+		t.Fatalf("unexpected dfs_radar suggestion: %+v", s)
+	}
+	if len(s.Devices) != 1 || s.Devices[0] != "Hall" {
+		t.Fatalf("devices = %+v, want [Hall]", s.Devices)
+	}
+	if len(s.Evidence.Figures) != 2 || s.Evidence.Figures[0].Value != 3 || s.Evidence.Figures[1].Value != 52 {
+		t.Fatalf("figures = %+v", s.Evidence.Figures)
+	}
+}

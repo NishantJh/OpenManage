@@ -295,3 +295,25 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 	}
 	return dhcpPoolRangeGuard(cfg, items)
 }
+
+// wifiSecurityGuard refuses WPA3 (SAE / SAE-mixed) or open-encrypted (OWE) when the
+// stored package inventory proves the device runs a -mini or -basic hostapd/wpad build.
+func wifiSecurityGuard(wpad hostapdVariant, items []configBatchItem) string {
+	if wpad != variantMini && wpad != variantBasic {
+		return ""
+	}
+	for _, item := range items {
+		if item.Remove {
+			continue
+		}
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || f.Option != "encryption" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(item.NewValue)) {
+		case "sae", "sae-mixed", "owe":
+			return "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package first."
+		}
+	}
+	return ""
+}

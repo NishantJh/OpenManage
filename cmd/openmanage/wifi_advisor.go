@@ -54,6 +54,9 @@ const (
 	// closer than this overlap. 5 and 6 GHz count only the same channel number.
 	advisorBand24Spacing = 5
 
+	// DFS radar hits seen at least this many times on a 5 GHz DFS channel suggest moving off it.
+	advisorRadarMinHits = 3
+
 	advisorMaxClientRefs = 10
 )
 
@@ -90,10 +93,18 @@ type advisorRadio struct {
 	CapturedAt time.Time
 }
 
+type advisorRadarEvent struct {
+	DeviceID string
+	Channel  int
+	Count    int
+	LastSeen string
+}
+
 type advisorInput struct {
 	Hours       []advisorHour
 	Roams       []advisorRoam
 	Radios      []advisorRadio
+	Radar       []advisorRadarEvent
 	Devices     []roamingDevice // latest stored snapshots, for the combined apply plan
 	DeviceNames map[string]string
 	Rooms       map[string]string // device ID -> floor plan room name, when the AP is placed
@@ -136,8 +147,9 @@ type advisorSuggestion struct {
 	clientIDs []string
 	// deviceIDs and the radio pair are filled by the rules for the combined apply plan; they
 	// are never serialised, so a client cannot pick a different target.
-	deviceIDs []string
-	radioPair *advisorRadioPair
+	deviceIDs  []string
+	radioPair  *advisorRadioPair
+	radarRadio *advisorRadio
 }
 
 // advisorRadioPair is the two radios a channel-clash suggestion is about.
@@ -246,6 +258,7 @@ func analyzeAdvisor(in advisorInput, now time.Time) advisorReport {
 	rep.Suggestions = append(rep.Suggestions, apOverlap(in, idx)...)
 	rep.Suggestions = append(rep.Suggestions, pingPong(in)...)
 	rep.Suggestions = append(rep.Suggestions, channelClashes(in, idx)...)
+	rep.Suggestions = append(rep.Suggestions, dfsRadarHits(in)...)
 	rep.Suggestions = append(rep.Suggestions, typeSuggestions...)
 	rep.Suggestions = append(rep.Suggestions, neighborSyncMissing(in)...)
 	// The web page reads these as arrays; a nil slice would serialize as null and blank the page.
@@ -929,6 +942,76 @@ func advisorRadios(devices []roamingDevice, key []byte) []advisorRadio {
 			seen[k] = true
 			out = append(out, advisorRadio{DeviceID: d.ID, Radio: d.Cfg["wireless."+m.Section+".device"], Band: m.Band, Channel: ch, CapturedAt: d.CapturedAt})
 		}
+	}
+	return out
+}
+
+// dfsRadarHits raises a warning when stored hostapd logs show repeated radar detections
+// (at least advisorRadarMinHits) on a 5 GHz DFS channel. Nothing moves on its own; when the
+// radio is known, Apply-all can plan a move to a free non-DFS channel.
+func dfsRadarHits(in advisorInput) []advisorSuggestion {
+	if len(in.Radar) == 0 {
+		return nil
+	}
+	events := append([]advisorRadarEvent(nil), in.Radar...)
+	sort.Slice(events, func(i, j int) bool {
+		if events[i].DeviceID != events[j].DeviceID {
+			return events[i].DeviceID < events[j].DeviceID
+		}
+		return events[i].Channel < events[j].Channel
+	})
+	seen := map[string]bool{}
+	var out []advisorSuggestion
+	for _, ev := range events {
+		if ev.Count < advisorRadarMinHits || !advisorDFSChannel("5g", ev.Channel) {
+			continue
+		}
+		k := ev.DeviceID + "|" + strconv.Itoa(ev.Channel)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		var matched *advisorRadio
+		for i := range in.Radios {
+			r := in.Radios[i]
+			if r.DeviceID != ev.DeviceID || r.Band != "5g" {
+				continue
+			}
+			if r.Channel == ev.Channel {
+				cp := r
+				matched = &cp
+				break
+			}
+			if matched == nil && advisorDFSChannel("5g", r.Channel) {
+				cp := r
+				matched = &cp
+			}
+		}
+		var at time.Time
+		if ev.LastSeen != "" {
+			at, _ = time.Parse(time.RFC3339, ev.LastSeen)
+		}
+		devName := in.name(ev.DeviceID)
+		s := advisorSuggestion{
+			Code: "dfs_radar", Kind: "setting", Severity: "warning",
+			Title: fmt.Sprintf("Radar hit %s on channel %d", devName, ev.Channel),
+			Detail: fmt.Sprintf("%s saw radar at least %d times on DFS channel %d. Radar forces the radio quiet for about a minute during checks and drops clients while it switches channels.",
+				devName, ev.Count, ev.Channel),
+			Setting:    "Move the 5 GHz radio to a non-DFS channel (36 to 48 or 149 to 165).",
+			Devices:    []string{devName},
+			deviceIDs:  []string{ev.DeviceID},
+			radarRadio: matched,
+			Evidence: advisorEvidence{
+				From:    at,
+				To:      at,
+				Clients: []advisorClientRef{},
+				Figures: []advisorFigure{
+					{Label: "Radar hits", Value: float64(ev.Count), Unit: "at least"},
+					{Label: "Channel", Value: float64(ev.Channel), Unit: ""},
+				},
+			},
+		}
+		out = append(out, s)
 	}
 	return out
 }

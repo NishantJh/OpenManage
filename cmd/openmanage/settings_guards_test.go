@@ -199,3 +199,62 @@ func TestExistingNamesAndRadioBandGuards(t *testing.T) {
 		t.Errorf("interface device field: kind=%s options=%v", device.Kind, device.Options)
 	}
 }
+
+func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
+	items := []configBatchItem{
+		{Setting: "wireless.w0.encryption", NewValue: "sae"},
+	}
+	if msg := wifiSecurityGuard(variantFull, items); msg != "" {
+		t.Fatalf("variantFull unexpected error: %q", msg)
+	}
+	if msg := wifiSecurityGuard(variantUnknown, items); msg != "" {
+		t.Fatalf("variantUnknown unexpected error: %q", msg)
+	}
+	for _, v := range []hostapdVariant{variantMini, variantBasic} {
+		if msg := wifiSecurityGuard(v, items); !strings.Contains(msg, "full wpad package") {
+			t.Fatalf("%s expected full wpad guard, got %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "owe"}}); !strings.Contains(msg, "full wpad package") {
+			t.Fatalf("%s OWE expected full wpad guard, got %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+			t.Fatalf("%s psk2 unexpected error: %q", v, msg)
+		}
+	}
+
+	cfg := uciConfig{
+		"wireless.w0":            "wifi-iface",
+		"wireless.w0.device":     "radio0",
+		"wireless.w0.mode":       "ap",
+		"wireless.w0.encryption": "psk2",
+	}
+	fields := applyWifiSecurityCapabilities(wirelessFields(cfg), cfg, wifiPackageInfo{Variant: variantBasic, Package: "wpad-basic-mbedtls"})
+	for _, f := range fields {
+		if f.Key == "wireless.w0.encryption" {
+			for _, opt := range f.Options {
+				if opt == "sae" || opt == "sae-mixed" || opt == "owe" {
+					t.Fatalf("basic wpad must not expose %q in %v", opt, f.Options)
+				}
+			}
+			if !strings.Contains(f.Help, "full wpad package") {
+				t.Fatalf("expected upgrade reason in help: %q", f.Help)
+			}
+		}
+	}
+	// Preserve current value when the interface already uses sae-mixed.
+	cfg["wireless.w0.encryption"] = "sae-mixed"
+	fields = applyWifiSecurityCapabilities(wirelessFields(cfg), cfg, wifiPackageInfo{Variant: variantBasic, Package: "wpad-basic-mbedtls"})
+	foundCurrent := false
+	for _, f := range fields {
+		if f.Key == "wireless.w0.encryption" {
+			for _, opt := range f.Options {
+				if opt == "sae-mixed" {
+					foundCurrent = true
+				}
+			}
+		}
+	}
+	if !foundCurrent {
+		t.Fatal("expected current sae-mixed option to remain in choices")
+	}
+}

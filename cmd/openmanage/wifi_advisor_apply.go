@@ -218,6 +218,38 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		plannedChannel[id+"\x00"+radio] = true
 	}
 
+	// DFS radar hits: move a 5 GHz radio with repeated hits off DFS onto a free non-DFS channel.
+	for _, s := range rep.Suggestions {
+		if s.Code != "dfs_radar" || s.radarRadio == nil {
+			continue
+		}
+		if cfg := cfgByID[s.radarRadio.DeviceID]; cfg != nil {
+			if radio := advisorRadioSection(cfg, *s.radarRadio); radio != "" && plannedChannel[s.radarRadio.DeviceID+"\x00"+radio] {
+				continue
+			}
+		}
+		id, radio, target, why := advisorChannelTarget(*s.radarRadio, cfgByID, fleet, plannedChannel)
+		if target == 0 {
+			deviceName := nameByID[s.radarRadio.DeviceID]
+			if deviceName == "" && len(s.Devices) > 0 {
+				deviceName = s.Devices[0]
+			}
+			if deviceName == "" {
+				deviceName = "an access point"
+			}
+			skip(deviceName, "Channel (5 GHz)", why)
+			continue
+		}
+		cfg := cfgByID[id]
+		f, ok := wirelessField(radio, "channel")
+		if !ok || f.Validate(strconv.Itoa(target)) != "" {
+			skip(nameByID[id], "Channel (5 GHz)", "The new channel is not accepted by the field validator.")
+			continue
+		}
+		add(id, "wireless."+radio+".channel", "Channel ("+radio+", 5 GHz)", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
+		plannedChannel[id+"\x00"+radio] = true
+	}
+
 	// Batch engine limits, and router last so its Wi-Fi (if any) is changed after the APs.
 	for _, id := range order {
 		b := batches[id]

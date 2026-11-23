@@ -767,6 +767,13 @@ function deviceSettings(id: string): T.DeviceSettings {
     captured_at: now(),
     read_at: now(),
     read_source: "poll",
+    wifi_capabilities: {
+      wpad_variant: "full",
+      wpad_package: "wpad-mbedtls",
+      supports_wpa3: true,
+      supports_owe: true,
+      smart_home_clients: 2,
+    },
     packages: {
       system: {
         version: "1",

@@ -312,6 +312,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, deviceID).Variant, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if msg := dfsChannelGuard(cfg, items); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -749,6 +753,9 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChang
 		return "failed", "could not read the device role; nothing was applied"
 	}
 	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
+	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
