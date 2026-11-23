@@ -11,6 +11,7 @@ import DevicePage from "../components/DevicePage";
 import { can } from "../permissions";
 import MonitoringHistory from "../components/MonitoringHistory";
 import DeviceTable from "../components/DeviceTable";
+import { updateReadyIds } from "../components/devices/deviceFilters";
 import DevicePickerPage from "../components/DevicePickerPage";
 import AuditLog from "../components/AuditLog";
 import SettingsLink from "../components/SettingsLink";
@@ -32,7 +33,7 @@ import { Button, Callout, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
-  devices: ["Devices", "Every device OpenManage looks after."],
+  devices: ["Devices", "Every OpenWrt device you manage."],
   floorplan: ["Map", "Where your access points and devices sit, room by room."],
   wifi: ["Wi-Fi", "Your Wi-Fi networks, who is connected, roaming and channels."],
   guestWifi: [
@@ -258,6 +259,11 @@ export default function PageRouter({
           filtered={filtered}
           loading={loading}
           query={query}
+          updateReady={
+            attention.state.phase === "ready"
+              ? updateReadyIds(attention.state.data.items)
+              : new Set<string>()
+          }
           error={error}
           onRefresh={onRefreshDevices}
           onAdd={onAdd}

@@ -1095,6 +1095,7 @@
 /* Same card as the mockup Devices page: art panel, name + status, model line, facts. */
 .ui-device-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
   padding: 14px;
@@ -1127,11 +1128,15 @@
   min-width: 0;
 }
 .ui-device-card .ui-device-name {
+  min-width: 0;
   font-weight: 600;
   font-size: var(--fs-body);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ui-device-card .ui-pill {
+  flex: none;
 }
 .ui-device-name {
   font-weight: 600;
@@ -1171,9 +1176,27 @@
   color: var(--muted);
 }
 .ui-device-fact > :last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Firmware value plus its small Latest / Update ready / Old pill. */
+.ui-device-fact > .ui-device-fact-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: visible;
+}
+.ui-device-fact-value > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-device-fact-value .ui-pill {
+  flex: none;
 }
 
 .ui-modal-overlay {
@@ -1537,6 +1560,115 @@
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+}
+/* Cards | Table (UX5). */
+.devices-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+.devices-toolbar .ui-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.devices-toolbar .ui-segment {
+  flex: none;
+  margin-left: auto;
+}
+.device-cards {
+  display: grid;
+  gap: var(--space-5);
+}
+.device-cards .ui-device-picker {
+  gap: var(--space-5);
+}
+.device-cards .ui-device-card {
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-radius: var(--r-card);
+}
+.device-cards .ui-device-art {
+  width: 100%;
+  height: calc(var(--space-8) * 4);
+  margin-bottom: var(--space-1);
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: linear-gradient(180deg, var(--primary-soft), var(--surface-2));
+}
+.device-cards .ui-device-art .ui-art {
+  width: calc(var(--space-8) * 3);
+  height: calc(var(--space-8) * 3);
+}
+.device-cards .ui-device-card .ui-device-name {
+  font-size: var(--fs-h3);
+}
+.device-cards .ui-device-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.device-cards .ui-device-fact > :last-child {
+  font-weight: 600;
+}
+.device-setup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.device-setup-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-8) * 3);
+}
+.device-setup-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.device-setup-text h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
+}
+.device-setup-text p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.device-setup .ui-btn {
+  flex: none;
+}
+.ui-card-action .devices-table-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  width: 27rem;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .device-setup {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .device-setup-art {
+    width: auto;
+  }
+  .device-setup .ui-btn {
+    width: 100%;
+  }
+  .ui-card-action .devices-table-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
 }
 .ui-row-open {
   display: inline-flex;

@@ -1,49 +1,25 @@
-import { useState } from "react";
-import StateFreshness from "./StateFreshness";
-import {
-  ChevronRight,
-  CircleCheck,
-  GitCompareArrows,
-  Plus,
-  Router,
-  Search,
-  TriangleAlert,
-  Wifi,
-} from "lucide-react";
+import { useEffect, useState } from "react";
 import { navigate } from "../nav";
 import type { Device } from "../types";
+import { useNetworkState } from "../networkState";
+import DeviceCards from "./devices/DeviceCards";
+import DevicesTable from "./devices/DevicesTable";
 import {
-  Button,
-  Card,
-  Chips,
-  DataTable,
-  EmptyState,
-  KpiTile,
-  RefreshButton,
-  StatusPill,
-  timeAgo,
-} from "./ui";
-
-type StatusFilter = "all" | "online" | "offline" | "needs";
-type RoleFilter = "all" | "router" | "access_point";
-const statusText: Record<Device["status"], string> = {
-  online: "Online",
-  offline: "Offline",
-  degraded: "Degraded",
-  unknown: "Not checked yet",
-};
-const statusTone: Record<Device["status"], "ok" | "bad" | "warn" | "mute"> = {
-  online: "ok",
-  offline: "bad",
-  degraded: "warn",
-  unknown: "mute",
-};
+  chipCounts,
+  deviceChips,
+  filterByChip,
+  parseDevicesView,
+  type DeviceChip,
+  type DevicesView,
+} from "./devices/deviceFilters";
+import { Chips, Segmented } from "./ui";
 
 export default function DeviceTable({
   devices,
   filtered,
   loading,
   query,
+  updateReady,
   error,
   onRefresh,
   onAdd,
@@ -53,200 +29,89 @@ export default function DeviceTable({
   filtered: Device[];
   loading: boolean;
   query: string;
+  updateReady: Set<string>;
   error?: string;
   onRefresh?: () => void;
   onAdd: () => void;
   onQuery: (query: string) => void;
 }) {
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const needs = (d: Device) => d.status === "offline" || d.status === "degraded" || d.config_drift;
-  const visible = filtered
-    .filter((d) => status === "all" || (status === "needs" ? needs(d) : d.status === status))
-    .filter((d) => roleFilter === "all" || d.role === roleFilter);
-  const online = devices.filter((d) => d.status === "online").length,
-    offline = devices.filter((d) => d.status === "offline").length,
-    changed = devices.filter((d) => d.config_drift).length,
-    needsCount = devices.filter(needs).length;
+  const [status, setStatus] = useState<DeviceChip>("all");
+  const [view, setViewState] = useState<DevicesView>(() =>
+    parseDevicesView(window.location.search, window.matchMedia("(max-width: 760px)").matches),
+  );
+  const { state: networkState } = useNetworkState();
+
+  // The width picks the default; an explicit ?view= sticks. Back/forward re-reads the URL.
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 760px)");
+    const onWidth = () => {
+      if (!new URLSearchParams(window.location.search).get("view"))
+        setViewState(phone.matches ? "cards" : "table");
+    };
+    const onPop = () => setViewState(parseDevicesView(window.location.search, phone.matches));
+    phone.addEventListener("change", onWidth);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      phone.removeEventListener("change", onWidth);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+
+  function chooseView(next: DevicesView) {
+    setViewState(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", next);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+
+  const counts = chipCounts(devices, updateReady);
+
   return (
     <div>
-      <div className="ui-home-kpis">
-        <KpiTile
-          compact
-          label="Total"
-          value={devices.length}
-          icon={<Router size={16} />}
-          tone="blue"
+      <div className="devices-toolbar">
+        <Chips
+          items={deviceChips.map((chip) => ({ ...chip, count: counts[chip.key] }))}
+          value={status}
+          onChange={setStatus}
         />
-        <KpiTile
-          compact
-          label="Online"
-          value={online}
-          icon={<CircleCheck size={16} />}
-          tone="green"
-          footer={<span>{offline ? offline + " offline" : "All reachable"}</span>}
-        />
-        <KpiTile
-          compact
-          label="Changed outside"
-          value={changed}
-          icon={<GitCompareArrows size={16} />}
-          tone="amber"
-          footer={<span>{changed ? "Review before the next change" : "Nothing drifted"}</span>}
-        />
-        <KpiTile
-          compact
-          label="Needs you"
-          value={needsCount}
-          icon={<TriangleAlert size={16} />}
-          tone={needsCount ? "red" : "gray"}
-          footer={<span>{needsCount ? "Offline, degraded or changed" : "All clear"}</span>}
+        <Segmented
+          label="View"
+          value={view}
+          onChange={chooseView}
+          options={[
+            { value: "cards", label: "Cards" },
+            { value: "table", label: "Table" },
+          ]}
         />
       </div>
 
-      <Card
-        icon={<Router size={16} />}
-        tone="indigo"
-        title="All devices"
-        subtitle={
-          loading ? "Loading inventory." : visible.length + " of " + devices.length + " devices"
-        }
-        action={
-          <div className="ui-card-actions" style={{ alignItems: "center" }}>
-            <div className="search">
-              <Search size={16} />
-              <input
-                aria-label="Search devices"
-                placeholder="Search by name, model or IP"
-                value={query}
-                onChange={(e) => onQuery(e.target.value)}
-              />
-            </div>
-            {onRefresh && <RefreshButton readDevices onRefresh={() => onRefresh()} />}
-          </div>
-        }
-      >
-        <StateFreshness />
-        <div className="ui-device-filters">
-          <Chips
-            items={[
-              { key: "all", label: "All", count: devices.length },
-              { key: "online", label: "Online", count: online },
-              { key: "offline", label: "Offline", count: offline },
-              { key: "needs", label: "Needs you", count: needsCount },
-            ]}
-            value={status}
-            onChange={setStatus}
-          />
-          <Chips
-            items={[
-              { key: "all", label: "All roles" },
-              { key: "router", label: "Routers" },
-              { key: "access_point", label: "Access points" },
-            ]}
-            value={roleFilter}
-            onChange={setRoleFilter}
-          />
-        </div>
-        <DataTable
-          rows={visible}
-          rowKey={(d) => d.id}
-          onRowClick={(d) => navigate("/devices/" + d.id)}
-          columns={[
-            {
-              key: "device",
-              label: "Device",
-              render: (d) => (
-                <div className="ui-home-device">
-                  <span
-                    className={
-                      "ui-tile " + (d.role === "router" ? "ui-tile-blue" : "ui-tile-violet")
-                    }
-                  >
-                    {d.role === "router" ? <Router size={16} /> : <Wifi size={16} />}
-                  </span>
-                  <span>
-                    <b>{d.name}</b>
-                    <small>{d.model || "Model not set"}</small>
-                  </span>
-                </div>
-              ),
-            },
-            {
-              key: "role",
-              label: "Role",
-              render: (d) => (
-                <StatusPill tone={d.role === "router" ? "info" : "mute"} dot={false}>
-                  {d.role === "router" ? "Main router" : "Access point"}
-                </StatusPill>
-              ),
-            },
-            {
-              key: "status",
-              label: "Status",
-              render: (d) =>
-                d.config_drift ? (
-                  <StatusPill tone="warn">Changed</StatusPill>
-                ) : d.status === "offline" ? (
-                  <StatusPill tone="bad">
-                    Offline{d.last_seen_at ? " · " + timeAgo(d.last_seen_at) : ""}
-                  </StatusPill>
-                ) : (
-                  <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
-                ),
-            },
-            { key: "address", label: "IP address", className: "mono", render: (d) => d.address },
-            {
-              key: "firmware",
-              label: "Firmware",
-              className: "mono",
-              render: (d) => d.firmware || "-",
-            },
-            {
-              key: "seen",
-              label: "Last seen",
-              render: (d) => (d.status === "unknown" ? "Never" : timeAgo(d.last_seen_at)),
-            },
-            {
-              key: "open",
-              label: "",
-              render: () => (
-                <span className="ui-row-open">
-                  Open <ChevronRight size={14} />
-                </span>
-              ),
-            },
-          ]}
-          empty={
-            loading ? (
-              <div>Loading inventory.</div>
-            ) : (
-              <EmptyState
-                picture="devices"
-                tone="indigo"
-                title={
-                  query
-                    ? "No devices match that search."
-                    : "No devices yet. Add your first OpenWrt router or access point."
-                }
-                action={
-                  query ? undefined : (
-                    <Button variant="primary" icon={<Plus size={16} />} onClick={onAdd}>
-                      Add device
-                    </Button>
-                  )
-                }
-              />
-            )
-          }
-          footer={
-            <span>
-              Showing <b>{visible.length}</b> of <b>{devices.length}</b> devices
-            </span>
-          }
+      {view === "cards" ? (
+        <DeviceCards
+          devices={devices}
+          visible={filterByChip(devices, status, updateReady)}
+          ready={updateReady}
+          clients={networkState?.clients ?? []}
+          loading={loading}
+          filterActive={status !== "all"}
+          onOpen={(id) => navigate("/devices/" + id)}
+          onAdd={onAdd}
+          onShowAll={() => setStatus("all")}
         />
-        {error && <div className="error">{error}</div>}
-      </Card>
+      ) : (
+        <DevicesTable
+          devices={devices}
+          filtered={filtered}
+          loading={loading}
+          query={query}
+          chip={status}
+          updateReady={updateReady}
+          onChip={setStatus}
+          onRefresh={onRefresh}
+          onAdd={onAdd}
+          onQuery={onQuery}
+        />
+      )}
+      {error && <div className="error">{error}</div>}
     </div>
   );
 }
