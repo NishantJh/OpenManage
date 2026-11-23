@@ -3,16 +3,18 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Shared parts of the fleet run engines (roaming profile and shared settings). Each feature
-// keeps its own table and its own request handlers; what both did the same way lives here,
-// with the differences passed in. Shared Wi-Fi, the device template and optimize still have
-// their own copies (code review C4 steps 2 and 3).
+// Shared parts of the fleet run engines (roaming profile, shared settings, shared Wi-Fi, the
+// device template and optimize). Each feature keeps its own table, its own order rules and its
+// own request handlers; the lifecycle steps that are the same everywhere live here, with the
+// differences passed in. Code review C4.
 
 // readyEntryChangeIDs lists the stored change of every entry that is ready to apply.
 func readyEntryChangeIDs(entries []roamingEntry) []int64 {
@@ -45,7 +47,7 @@ func hasAppliedEntries(entries []roamingEntry) bool {
 }
 
 // decodeRunJSON reads the entries and warnings columns of a run row.
-func decodeRunJSON(entries, warnings []byte, outEntries *[]roamingEntry, outWarnings *[]string) error {
+func decodeRunJSON[T any](entries, warnings []byte, outEntries *[]T, outWarnings *[]string) error {
 	if err := json.Unmarshal(entries, outEntries); err != nil {
 		return err
 	}
@@ -146,25 +148,93 @@ func (a *app) finishFleetRun(table, label string, runID int64, status, detail st
 	userID, action, entity, target string, details map[string]any) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return
-	}
-	defer tx.Rollback(ctx)
 	data, _ := json.Marshal(entries)
-	if _, err = tx.Exec(ctx, `UPDATE `+table+` SET status=$2,detail=$3,entries=$4,finished_at=NOW() WHERE id=$1`,
-		runID, status, detail, data); err != nil {
-		return
-	}
 	results := []map[string]any{}
 	for _, e := range entries {
 		results = append(results, map[string]any{"device_id": e.DeviceID, "result": e.Status})
 	}
 	details["results"] = results
-	if err = insertAuditEvent(ctx, tx, userID, action, entity, target, details); err != nil {
-		return
+	a.finishRun(ctx, label, func(ctx context.Context, q runResultExec) error {
+		_, err := q.Exec(ctx, `UPDATE `+table+` SET status=$2,detail=$3,entries=$4,finished_at=NOW() WHERE id=$1`,
+			runID, status, detail, data)
+		return err
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		return insertAuditEvent(ctx, tx, userID, action, entity, target, details)
+	})
+}
+
+// failFleetRunRow ends a run that could not be prepared or claimed. from lists the transient
+// statuses that may still be failed; a run in any other state is left alone.
+func failFleetRunRow(ctx context.Context, q runResultExec, table string, runID int64, from []string, detail string) error {
+	_, err := q.Exec(ctx, `UPDATE `+table+` SET status='failed',detail=$2,finished_at=NOW()
+		WHERE id=$1 AND status=ANY($3)`, runID, detail, from)
+	return err
+}
+
+// fleetClaimRules words the three ways claiming a preview can go wrong.
+type fleetClaimRules struct {
+	ConflictRunning string
+	ConflictUsed    string
+	NotFound        string // when set, a missing row reads as 404 instead of a used preview
+	Internal        string
+}
+
+// claimFleetPreview moves a previewed run to applying and returns its row. extraWhere and
+// extraSet are trusted SQL fragments supplied by the feature; args follow the run id. The
+// update is the only writer, so two clicks cannot both claim one preview.
+func claimFleetPreview[T any](ctx context.Context, tx pgx.Tx, table, columns, extraWhere, extraSet string,
+	args []any, runID int64, rules fleetClaimRules, scan func(pgx.Row, *T) error) (T, int, string) {
+	var out T
+	query := `UPDATE ` + table + ` SET status='applying',started_at=NOW()` + extraSet + ` WHERE id=$1` + extraWhere +
+		` RETURNING ` + columns
+	all := append([]any{runID}, args...)
+	err := scan(tx.QueryRow(ctx, query, all...), &out)
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr) && pgErr.Code == "23505":
+		return out, http.StatusConflict, rules.ConflictRunning
+	case errors.Is(err, pgx.ErrNoRows):
+		if rules.NotFound != "" {
+			var exists bool
+			if qerr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM `+table+` WHERE id=$1)`, runID).Scan(&exists); qerr != nil {
+				return out, http.StatusInternalServerError, rules.Internal
+			}
+			if !exists {
+				return out, http.StatusNotFound, rules.NotFound
+			}
+		}
+		return out, http.StatusConflict, rules.ConflictUsed
+	case err != nil:
+		return out, http.StatusInternalServerError, rules.Internal
 	}
-	commitRunFinish(ctx, tx, label)
+	return out, 0, ""
+}
+
+// findFleetUndoSource returns the apply run with runID when it can be undone now. The runs must
+// already be annotated; notFound and nothing word the two ways the source is not usable.
+func findFleetUndoSource[T any](runs []T, runID int64, ref func(T) fleetRunRef, notFound, nothing string) (T, int, string) {
+	var zero T
+	for _, r := range runs {
+		f := ref(r)
+		if f.ID != runID {
+			continue
+		}
+		if f.Kind != "apply" {
+			return zero, http.StatusNotFound, notFound
+		}
+		if f.CanUndo != nil && *f.CanUndo {
+			return r, 0, ""
+		}
+		msg := ""
+		if f.Blocked != nil {
+			msg = *f.Blocked
+		}
+		if msg == "" {
+			msg = nothing
+		}
+		return zero, http.StatusConflict, msg
+	}
+	return zero, http.StatusNotFound, notFound
 }
 
 // loadFleetRuns reads the newest runs of one table, newest first.

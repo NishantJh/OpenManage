@@ -198,8 +198,7 @@ func (a *app) newRoamingRun(ctx context.Context, kind, ssid, status, userID stri
 func (a *app) failRoamingRun(runID int64, detail string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = a.db.Exec(ctx, `UPDATE roaming_profile_runs SET status='failed',detail=$2,finished_at=NOW()
-		WHERE id=$1 AND status IN ('previewing','preparing')`, runID, detail)
+	_ = failFleetRunRow(ctx, a.db, "roaming_profile_runs", runID, []string{"previewing", "preparing"}, detail)
 }
 
 // readRoamingLiveAll reads the given devices over verified SSH with bounded concurrency. The
@@ -403,16 +402,15 @@ func (a *app) claimRoamingRun(ctx context.Context, runID int64, userID string) (
 	if err = reapRoamingRuns(ctx, tx); err != nil {
 		return run, http.StatusInternalServerError, "could not start the roaming profile"
 	}
-	err = scanRoamingRun(tx.QueryRow(ctx, `UPDATE roaming_profile_runs SET status='applying',started_at=NOW(),applied_by=$2
-		WHERE id=$1 AND kind='apply' AND status='previewed' RETURNING `+roamingRunColumns, runID, userID), &run)
-	var pgErr *pgconn.PgError
-	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == "23505":
-		return run, http.StatusConflict, "another roaming profile run is in progress"
-	case errors.Is(err, pgx.ErrNoRows):
-		return run, http.StatusConflict, "this preview was already used or has expired; preview the roaming profile again"
-	case err != nil:
-		return run, http.StatusInternalServerError, "could not start the roaming profile"
+	run, status, msg := claimFleetPreview(ctx, tx, "roaming_profile_runs", roamingRunColumns,
+		" AND kind='apply' AND status='previewed'", ",applied_by=$2", []any{userID}, runID,
+		fleetClaimRules{
+			ConflictRunning: "another roaming profile run is in progress",
+			ConflictUsed:    "this preview was already used or has expired; preview the roaming profile again",
+			Internal:        "could not start the roaming profile",
+		}, scanRoamingRun)
+	if status != 0 {
+		return run, status, msg
 	}
 	for _, e := range run.Entries {
 		if e.Status == entryUnreadable {
@@ -631,21 +629,11 @@ func (a *app) startRoamingUndo(ctx context.Context, runID int64, userID string) 
 		return out, http.StatusInternalServerError, "could not start the undo"
 	}
 	annotateRoamingRuns(runs)
-	var source *roamingRun
-	for i := range runs {
-		if runs[i].ID == runID {
-			source = &runs[i]
-		}
-	}
-	if source == nil || source.Kind != "apply" {
-		return out, http.StatusNotFound, "roaming profile run not found"
-	}
-	if !source.CanUndo {
-		msg := source.UndoBlocked
-		if msg == "" {
-			msg = "This run changed no access point, so there is nothing to undo."
-		}
-		return out, http.StatusConflict, msg
+	source, status, msg := findFleetUndoSource(runs, runID, func(r roamingRun) fleetRunRef {
+		return fleetRunRef{ID: r.ID, Kind: r.Kind, CanUndo: &r.CanUndo, Blocked: &r.UndoBlocked}
+	}, "roaming profile run not found", "This run changed no access point, so there is nothing to undo.")
+	if status != 0 {
+		return out, status, msg
 	}
 	err = scanRoamingRun(tx.QueryRow(ctx, `INSERT INTO roaming_profile_runs (kind,ssid,status,source_run_id,created_by,applied_by)
 		VALUES('undo',$1,'preparing',$2,$3,$3) RETURNING `+roamingRunColumns, source.SSID, source.ID, userID), &out.undo)
@@ -655,7 +643,7 @@ func (a *app) startRoamingUndo(ctx context.Context, runID int64, userID string) 
 	if err != nil {
 		return out, http.StatusInternalServerError, "could not start the undo"
 	}
-	out.run = *source
+	out.run = source
 	return out, 0, ""
 }
 

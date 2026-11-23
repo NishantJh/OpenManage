@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func (a *app) auditSharedWifi(ctx context.Context, userID, action, resourceID string, details any) {
@@ -63,6 +65,20 @@ type sharedWifiRun struct {
 
 type sharedWifiPreviewRequest struct {
 	Key string `json:"key"`
+}
+
+const sharedWifiRunColumns = `id,status,entries,warnings,detail,created_at,started_at,finished_at`
+
+func scanSharedWifiRun(row pgx.Row, run *sharedWifiRun) error {
+	var entries, warnings []byte
+	if err := row.Scan(&run.ID, &run.Status, &entries, &warnings, &run.Detail, &run.CreatedAt, &run.StartedAt, &run.FinishedAt); err != nil {
+		return err
+	}
+	return decodeRunJSON(entries, warnings, &run.Entries, &run.Warnings)
+}
+
+func (a *app) loadSharedWifiRuns(ctx context.Context) ([]sharedWifiRun, error) {
+	return loadFleetRuns(ctx, a.db, "shared_wifi_runs", sharedWifiRunColumns, scanSharedWifiRun)
 }
 
 func sharedWifiKey(ssid, band string) string {
@@ -388,8 +404,7 @@ func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
 	fail := func(msg string) {
 		sctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
-		_, _ = a.db.Exec(sctx, `UPDATE shared_wifi_runs SET status='failed',detail=$2,finished_at=NOW()
-			WHERE id=$1 AND status='previewing'`, runID, msg)
+		_ = failFleetRunRow(sctx, a.db, "shared_wifi_runs", runID, []string{"previewing"}, msg)
 	}
 	ssid, band, ok := parseSharedWifiKey(profileKey)
 	if !ok {
@@ -529,24 +544,10 @@ func (a *app) listSharedWifiRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.sweepSharedWifiRuns(r.Context())
-	rows, err := a.db.Query(r.Context(), `SELECT id,status,entries,warnings,detail,created_at,started_at,finished_at
-		FROM shared_wifi_runs ORDER BY created_at DESC, id DESC LIMIT 50`)
+	out, err := a.loadSharedWifiRuns(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load shared Wi-Fi history")
 		return
-	}
-	defer rows.Close()
-	out := []sharedWifiRun{}
-	for rows.Next() {
-		var run sharedWifiRun
-		var entries, warnings []byte
-		if err := rows.Scan(&run.ID, &run.Status, &entries, &warnings, &run.Detail, &run.CreatedAt, &run.StartedAt, &run.FinishedAt); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not load shared Wi-Fi history")
-			return
-		}
-		_ = json.Unmarshal(entries, &run.Entries)
-		_ = json.Unmarshal(warnings, &run.Warnings)
-		out = append(out, run)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -589,30 +590,25 @@ func (a *app) applySharedWifi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var status string
-	var entries []byte
-	if err = tx.QueryRow(r.Context(), `SELECT status,entries FROM shared_wifi_runs WHERE id=$1 FOR UPDATE`, runID).Scan(&status, &entries); err != nil {
-		writeError(w, http.StatusNotFound, "shared Wi-Fi run not found")
+	run, status, msg := claimFleetPreview(r.Context(), tx, "shared_wifi_runs", sharedWifiRunColumns,
+		" AND status='previewed'", "", nil, runID,
+		fleetClaimRules{
+			ConflictUsed: "this preview was already used or expired; preview again",
+			NotFound:     "shared Wi-Fi run not found",
+			Internal:     "could not start the shared Wi-Fi run",
+		}, scanSharedWifiRun)
+	if status != 0 {
+		writeError(w, status, msg)
 		return
 	}
-	if status != "previewed" {
-		writeError(w, http.StatusConflict, "this preview was already used or expired; preview again")
-		return
-	}
-	var prepared []sharedWifiRunEntry
-	_ = json.Unmarshal(entries, &prepared)
 	ready := false
-	for _, e := range prepared {
+	for _, e := range run.Entries {
 		if e.Status == "ready" && e.ChangeID != 0 {
 			ready = true
 		}
 	}
 	if !ready {
 		writeError(w, http.StatusConflict, "no device needs this change; preview again")
-		return
-	}
-	if _, err = tx.Exec(r.Context(), `UPDATE shared_wifi_runs SET status='applying',started_at=NOW() WHERE id=$1`, runID); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the shared Wi-Fi run")
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "shared_settings.wifi_network.apply", "shared_settings", "",
@@ -715,10 +711,23 @@ func (a *app) runSharedWifiRun(runID int64, userID string) {
 	case failed:
 		status, detail = "partial", "stopped after a device failed"
 	}
-	data, _ := json.Marshal(run.Entries)
-	_, _ = a.db.Exec(ctx, `UPDATE shared_wifi_runs SET status=$2,entries=$3,detail=$4,finished_at=NOW() WHERE id=$1`, runID, status, data, detail)
-	a.auditSharedWifi(ctx, userID, "shared_settings.wifi_network.apply", "",
-		map[string]any{"run_id": runID, "phase": "finished", "status": status})
+	a.finishSharedWifiRun(runID, userID, status, detail, run.Entries)
+}
+
+// finishSharedWifiRun stores the run's final status and entries and writes the audit event in
+// one transaction.
+func (a *app) finishSharedWifiRun(runID int64, userID, status, detail string, entries []sharedWifiRunEntry) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	data, _ := json.Marshal(entries)
+	a.finishRun(ctx, "shared Wi-Fi run", func(ctx context.Context, q runResultExec) error {
+		_, err := q.Exec(ctx, `UPDATE shared_wifi_runs SET status=$2,entries=$3,detail=$4,finished_at=NOW() WHERE id=$1`,
+			runID, status, data, detail)
+		return err
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		return insertAuditEvent(ctx, tx, userID, "shared_settings.wifi_network.apply", "shared_settings", "",
+			map[string]any{"run_id": runID, "phase": "finished", "status": status})
+	})
 }
 
 type sharedWifiDriftItem struct {

@@ -484,19 +484,9 @@ func (a *app) persistOptimizeBatch(itemID, batchID int64) {
 func (a *app) finishWifiOptimizeRun(runID int64, userID, action, status, detail string, items []optimizeApplyItem, results []optimizeApplyResult) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return
-	}
-	defer tx.Rollback(ctx)
 	want := "applying"
 	if action == "undo" {
 		want = "undoing"
-	}
-	tag, err := tx.Exec(ctx, `UPDATE wifi_optimize_runs SET status=$2,detail=$3,finished_at=NOW()
-		WHERE id=$1 AND status=$4`, runID, status, detail, want)
-	if err != nil || tag.RowsAffected() == 0 {
-		return
 	}
 	itemIDs := make([]int64, 0, len(items))
 	kinds := make([]string, 0, len(items))
@@ -508,13 +498,23 @@ func (a *app) finishWifiOptimizeRun(runID int64, userID, action, status, detail 
 	for _, result := range results {
 		outcomes = append(outcomes, result.Status)
 	}
-	if userID != "" {
-		if err = insertAuditEvent(ctx, tx, userID, "wifi.optimize."+action, "wifi_optimize", strconv.FormatInt(runID, 10),
-			map[string]any{"run_id": runID, "items": itemIDs, "kinds": kinds, "outcomes": outcomes, "status": status}); err != nil {
-			return
+	a.finishRun(ctx, "optimize apply", func(ctx context.Context, q runResultExec) error {
+		tag, err := q.Exec(ctx, `UPDATE wifi_optimize_runs SET status=$2,detail=$3,finished_at=NOW()
+			WHERE id=$1 AND status=$4`, runID, status, detail, want)
+		if err != nil {
+			return err
 		}
-	}
-	commitRunFinish(ctx, tx, "optimize apply")
+		if tag.RowsAffected() == 0 {
+			return errRunNotActive
+		}
+		return nil
+	}, func(ctx context.Context, tx pgx.Tx) error {
+		if userID == "" {
+			return nil
+		}
+		return insertAuditEvent(ctx, tx, userID, "wifi.optimize."+action, "wifi_optimize", strconv.FormatInt(runID, 10),
+			map[string]any{"run_id": runID, "items": itemIDs, "kinds": kinds, "outcomes": outcomes, "status": status})
+	})
 }
 
 func (a *app) runWifiOptimizeUndo(runID int64, userID string) {
