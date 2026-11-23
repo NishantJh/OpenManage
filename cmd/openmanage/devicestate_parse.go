@@ -2,10 +2,9 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
 // recordsVersion names the rules that turn a UCI export into typed records. Bump it whenever
@@ -26,9 +25,37 @@ type deviceRecord struct {
 
 func (r deviceRecord) id() string { return r.Category + "\x00" + r.Entity + "\x00" + r.Key }
 
-func secretOptionName(opt string) bool { return ucicfg.SecretOptionName(opt) }
+// secretExactOptions are secret options the name test misses: SIM PIN, SNMP community, the
+// DDNS fields that carry a token or password (store review R8), and the 802.11r key holder
+// lists, which carry the roaming keys.
+var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "community": true, "param_opt": true, "param_enc": true,
+	"r0kh": true, "r1kh": true}
 
-func hasURLCredentials(v string) bool { return ucicfg.HasURLCredentials(v) }
+// plainOptions look secret to the name test but are not: readers need them (RADIUS server and
+// port, DHCP authoritative, rekey and keepalive timers).
+var plainOptions = map[string]bool{
+	"auth_server": true, "auth_port": true, "acct_server": true, "acct_port": true, "auth_cache": true,
+	"authoritative": true, "keepalive": true, "persistent_keepalive": true, "rsn_preauth": true,
+	"wpa_group_rekey": true, "wpa_pair_rekey": true, "wpa_master_rekey": true,
+}
+
+// secretOptionName says whether an option's value must never be stored or shown readable.
+func secretOptionName(opt string) bool {
+	o := strings.ToLower(opt)
+	switch {
+	case secretExactOptions[o] || strings.HasSuffix(o, "_pin"):
+		return true
+	case plainOptions[o]:
+		return false
+	}
+	return secretOption.MatchString(o)
+}
+
+// urlCredentials matches a password inside a URL (scheme://user:password@host).
+var urlCredentials = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
+
+// hasURLCredentials says whether a value of any option carries a URL password.
+func hasURLCredentials(v string) bool { return urlCredentials.MatchString(v) }
 
 // recordClass says where one UCI section type lives in the category tree.
 func recordClass(pkg, typ string) (category, entity string) {

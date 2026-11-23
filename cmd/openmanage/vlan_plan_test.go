@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 const vlanPlanRouterConfig = `package network
@@ -340,12 +338,12 @@ func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
 
 func TestZoneBlocksValue(t *testing.T) {
 	for _, v := range []string{"", "REJECT", "reject", " DROP ", "drop"} {
-		if !vlanplan.ZoneBlocksValue(v) {
+		if !zoneBlocksValue(v) {
 			t.Errorf("%q must block", v)
 		}
 	}
 	for _, v := range []string{"ACCEPT", "accept", "pass"} {
-		if vlanplan.ZoneBlocksValue(v) {
+		if zoneBlocksValue(v) {
 			t.Errorf("%q must not block", v)
 		}
 	}
@@ -548,18 +546,18 @@ func TestVLANPlanPresetsAndPools(t *testing.T) {
 		t.Fatalf("presets %#v", vlanPresets)
 	}
 	_, n20, _ := net.ParseCIDR("192.168.20.0/24")
-	if start, limit := vlanplan.DHCPPool(n20); start != 100 || limit != 100 {
+	if start, limit := dhcpPool(n20); start != 100 || limit != 100 {
 		t.Fatalf("pool /24 %d %d", start, limit)
 	}
 	_, n28, _ := net.ParseCIDR("192.168.20.0/28")
-	if start, limit := vlanplan.DHCPPool(n28); start < 2 || limit < 1 || start+limit > 14 {
+	if start, limit := dhcpPool(n28); start < 2 || limit < 1 || start+limit > 14 {
 		t.Fatalf("pool /28 %d %d", start, limit)
 	}
-	if vlanplan.SubnetForID(300).String() != "10.1.44.0/24" {
-		t.Fatalf("subnet for 300: %s", vlanplan.SubnetForID(300))
+	if vlanSubnetForID(300).String() != "10.1.44.0/24" {
+		t.Fatalf("subnet for 300: %s", vlanSubnetForID(300))
 	}
-	if vlanplan.FirstHost(n20) != "192.168.20.1" {
-		t.Fatalf("gateway %s", vlanplan.FirstHost(n20))
+	if firstHost(n20) != "192.168.20.1" {
+		t.Fatalf("gateway %s", firstHost(n20))
 	}
 }
 

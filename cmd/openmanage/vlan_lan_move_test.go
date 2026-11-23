@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 const vlanBareLanConfig = `package network
@@ -45,7 +43,7 @@ func TestPlanVLAN1MovesBareBridgeInterfaces(t *testing.T) {
 	in := bareLanDevice(t)
 	after := cloneUCI(in.Cfg)
 	var d vlanPlanDevice
-	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: after, Net: in.Net, Bridge: "br-lan"}, &d)
+	planVLAN1(vlanPlanTarget{cfg: after, net: in.Net, bridge: "br-lan"}, &d)
 	for _, name := range []string{"lan", "mgmt"} {
 		if after["network."+name+".device"] != "br-lan.1" {
 			t.Fatalf("%s not moved: %q", name, after["network."+name+".device"])
@@ -86,7 +84,7 @@ config interface 'lan'
 	}
 	after := cloneUCI(cfg)
 	var d vlanPlanDevice
-	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: after, Net: parseNetworkConfig(cfg), Bridge: "br-lan"}, &d)
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
 	if after["network.lan.device"] != "br-lan" {
 		t.Fatalf("a bridge that already filters must not be touched: %q", after["network.lan.device"])
 	}
@@ -131,7 +129,7 @@ config interface 'spare'
 	}
 	after := cloneUCI(cfg)
 	var d vlanPlanDevice
-	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: after, Net: parseNetworkConfig(cfg), Bridge: "br-lan"}, &d)
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
 	if after["network.lan.device"] != "br-lan.1" {
 		t.Fatalf("the addressed interface must move: %q", after["network.lan.device"])
 	}
@@ -164,7 +162,7 @@ config interface 'lan'
 	}
 	after := cloneUCI(cfg)
 	var d vlanPlanDevice
-	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: after, Net: parseNetworkConfig(cfg), Bridge: "br-lan"}, &d)
+	planVLAN1(vlanPlanTarget{cfg: after, net: parseNetworkConfig(cfg), bridge: "br-lan"}, &d)
 	if after["network.lan.device"] != "br-lan.1" {
 		t.Fatalf("legacy ifname interface not moved: %q", after["network.lan.device"])
 	}

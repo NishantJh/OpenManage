@@ -2,15 +2,17 @@ package main
 
 import (
 	"errors"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
-// uciConfig maps UCI paths to values, the way `uci show` names them; the type lives in
-// ucicfg so the pure planners can share it without importing the main package.
-type uciConfig = ucicfg.Config
+// uciConfig maps UCI paths to values, the way `uci show` names them:
+// "network.lan" is a section's type, "network.lan.proto" an option, and anonymous
+// sections are numbered per type ("wireless.@wifi-iface[0].ssid"). A list option
+// joins its values with "\n", in order.
+type uciConfig map[string]string
 
 var errNotUCIExport = errors.New("output is not a UCI export")
 
@@ -124,10 +126,42 @@ func uciFields(line string) ([]string, error) {
 	return fields, nil
 }
 
-type configChange = ucicfg.Change
+type configChange struct {
+	Path string `json:"path"`
+	Kind string `json:"kind"` // added, removed, changed
+	Old  string `json:"old,omitempty"`
+	New  string `json:"new,omitempty"`
+	// Redacted is true when the option looks secret; Old and New are then omitted.
+	Redacted bool `json:"redacted,omitempty"`
+}
 
-var secretOption = ucicfg.SecretOption
+// secretOption matches option names whose values must never leave the server in a
+// diff: Wi-Fi keys, passwords, RADIUS secrets, private keys, tokens. It is the broad name test;
+// secretOptionName (devicestate_parse.go) adds the names it misses and the ones it over-matches.
+var secretOption = regexp.MustCompile(`(?i)(key|pass|secret|psk|token|private|auth|cred)`)
 
+// diffUCI lists every path that differs, sorted, with secret-looking values redacted.
 func diffUCI(before, after uciConfig) []configChange {
-	return ucicfg.Diff(before, after)
+	changes := []configChange{}
+	add := func(path, kind, old, new string) {
+		c := configChange{Path: path, Kind: kind, Old: old, New: new}
+		if parts := strings.Split(path, "."); len(parts) == 3 && (secretOptionName(parts[2]) || hasURLCredentials(old) || hasURLCredentials(new)) {
+			c.Old, c.New, c.Redacted = "", "", true
+		}
+		changes = append(changes, c)
+	}
+	for path, old := range before {
+		if new, ok := after[path]; !ok {
+			add(path, "removed", old, "")
+		} else if new != old {
+			add(path, "changed", old, new)
+		}
+	}
+	for path, new := range after {
+		if _, ok := before[path]; !ok {
+			add(path, "added", "", new)
+		}
+	}
+	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
+	return changes
 }

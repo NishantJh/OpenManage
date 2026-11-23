@@ -10,8 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
 // Read-only IPAM (plan.md Section 11, phase I1). Everything here is derived from data
@@ -77,7 +75,15 @@ func uintIP(v uint32) net.IP {
 // uciSections returns the section ids of the given package whose type matches, sorted so the
 // output is deterministic.
 func uciSections(cfg uciConfig, pkg, typ string) []string {
-	return ucicfg.Sections(cfg, pkg, typ)
+	var out []string
+	prefix := pkg + "."
+	for k, v := range cfg {
+		if v == typ && strings.HasPrefix(k, prefix) && !strings.Contains(k[len(prefix):], ".") {
+			out = append(out, k[len(prefix):])
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // parseUCIInt reads a small non-negative decimal; ok is false for anything else.
