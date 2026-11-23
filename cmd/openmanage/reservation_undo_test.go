@@ -54,7 +54,7 @@ func TestReservationUndoRequestFor(t *testing.T) {
 	}
 
 	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpPool}, reservationSecret{}); why == "" {
-		t.Fatal("pool changes must not be undoable here")
+		t.Fatal("a pool change without stored values must refuse")
 	}
 	if _, _, why = reservationUndoRequestFor(reservationStored{Op: reservationOpEdit}, reservationSecret{}); why == "" {
 		t.Fatal("missing old values must refuse")
@@ -213,5 +213,27 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	}
 	if strings.Count(listRes(), `"can_undo":true`) != 1 {
 		t.Fatalf("expected only the newest change undoable: %s", listRes())
+	}
+}
+
+func TestPoolUndoRestoresOldValuesAndRefusesAfterHandEdit(t *testing.T) {
+	pc := dhcpPoolChange{Section: "lan", Interface: "lan", CIDR: "192.168.2.0/24",
+		Old: dhcpPoolValues{Start: 100, Limit: 150}, New: dhcpPoolValues{Start: 101, Limit: 149}}
+	req, verify, why := reservationUndoRequestFor(reservationStored{Op: reservationOpPool, Section: "lan", Pool: &pc}, reservationSecret{})
+	if why != "" || verify != nil {
+		t.Fatalf("pool undo: why=%q", why)
+	}
+	if req.Op != reservationOpPool || req.Interface != "lan" || req.PoolStart != 100 || req.PoolLimit != 150 {
+		t.Fatalf("undo request = %+v", req)
+	}
+	live := func(start, limit int) []dhcpPoolSection {
+		return []dhcpPoolSection{{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: start, Limit: limit}}}
+	}
+	check := poolUndoVerify(pc)
+	if got := check(live(101, 149)); got != "" {
+		t.Fatalf("live pool equals the change, got %q", got)
+	}
+	if got := check(live(120, 100)); got == "" {
+		t.Fatal("a hand-edited pool must refuse the undo")
 	}
 }

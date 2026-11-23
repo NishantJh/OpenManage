@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -19,6 +20,9 @@ const networkStateBuildTimeout = 10 * time.Second
 // queued request start its own attempt against a database that is already struggling.
 const networkStateRetryDelay = 2 * time.Second
 
+// networkStateUsageHours is the usage window every page of the shell shares.
+const networkStateUsageHours = 24
+
 // networkState is the canonical snapshot pages read instead of fetching and re-deriving the
 // same facts. GeneratedAt is when the snapshot was built, not when it was served.
 type networkState struct {
@@ -33,6 +37,9 @@ type networkState struct {
 	Clients    []wifiClientView `json:"clients"`
 	// UserFacts is the newest user edits (who and when), so pages can print "You set this, 3 Nov".
 	UserFacts []userFactView `json:"user_facts"`
+	// Usage is the last 24 hours of interface traffic with each interface's clients (N3). Null
+	// when a read failed and for roles that may not see traffic (the handler removes it).
+	Usage *usageView `json:"usage"`
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
@@ -74,6 +81,12 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	st.ReadAt, st.ReadSource = readAt, source
 	if st.UserFacts, err = a.loadUserFacts(ctx); err != nil {
 		return networkState{}, err
+	}
+	// Traffic is best effort: a failed usage read must not blank every page that only needs devices.
+	if u, uerr := a.loadUsageView(ctx, networkStateUsageHours); uerr == nil {
+		st.Usage = &u
+	} else {
+		log.Printf("network state: usage could not be read")
 	}
 	return st, nil
 }
@@ -125,6 +138,11 @@ func (a *app) getNetworkState(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not build the network state")
 		return
+	}
+	// The cached snapshot is shared by every user, so traffic is removed per request for roles
+	// that may not read it (the same rule as GET /api/usage).
+	if user, ok := r.Context().Value(userContextKey).(authUser); !ok || !canDo(user.Role, "get_usage") {
+		state.Usage = nil
 	}
 	writeJSON(w, http.StatusOK, state)
 }

@@ -216,3 +216,22 @@ func TestDHCPCheckDuplicateMACThreeWay(t *testing.T) {
 		t.Fatalf("want one duplicate_ip and one duplicate_mac card, got %v", kinds)
 	}
 }
+
+func TestAnonymousFixesAreNamedByValues(t *testing.T) {
+	res := []ipamReservation{
+		{Section: "@host[0]", Name: "pcA", MACs: []string{"aa:bb:cc:00:00:01"}, IP: "192.168.2.50"},
+		{Section: "om_1", Name: "pcB", MACs: []string{"aa:bb:cc:00:00:02"}, IP: "192.168.2.51"},
+	}
+	cards := []dhcpCheckCard{{Fixes: []dhcpCheckFix{
+		{Op: reservationOpRemove, Section: "@host[0]"},
+		{Op: reservationOpRemove, Section: "om_1"},
+	}}}
+	targetAnonymousFixes(cards, res)
+	a, b := cards[0].Fixes[0], cards[0].Fixes[1]
+	if a.Section != "" || a.TargetIP != "192.168.2.50" || a.TargetMAC != "aa:bb:cc:00:00:01" || a.TargetName != "pcA" {
+		t.Fatalf("anonymous fix = %+v", a)
+	}
+	if b.Section != "om_1" || b.TargetIP != "" {
+		t.Fatalf("named fix changed: %+v", b)
+	}
+}

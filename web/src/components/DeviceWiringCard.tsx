@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Cable, Check, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device, UsageView } from "../types";
+import type { Device } from "../types";
+import { useSharedUsage } from "../networkState";
 import { Button, Callout, Card, Field, Select, TextInput, useAutoClear } from "./ui";
 
 type Wiring = {
@@ -62,24 +63,15 @@ export default function DeviceWiringCard({
       live = false;
     };
   }, [device.id]);
+  const sharedUsage = useSharedUsage();
   useEffect(() => {
-    let live = true;
-    apiJSON<UsageView>("/api/usage?hours=24", "GET", undefined, "Could not load ports")
-      .then((u) => {
-        if (live)
-          setPorts(
-            u.interfaces
-              .filter((i) => i.device_id === device.id && (i.kind === "port" || i.kind === "wan"))
-              .map((i) => i.name),
-          );
-      })
-      .catch(() => {
-        /* free text still works */
-      });
-    return () => {
-      live = false;
-    };
-  }, [device.id]);
+    if (!sharedUsage) return;
+    setPorts(
+      sharedUsage.interfaces
+        .filter((i) => i.device_id === device.id && (i.kind === "port" || i.kind === "wan"))
+        .map((i) => i.name),
+    );
+  }, [sharedUsage, device.id]);
   const portOptions = [
     { value: "", label: device.role === "router" ? "Not set" : "Use the LAN bridge" },
     ...ports.map((p) => ({ value: p, label: p })),

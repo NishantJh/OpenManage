@@ -178,3 +178,32 @@ func TestStatusAndClientChangesMoveStateVersion(t *testing.T) {
 	step("disconnect", true, ids["AP2"], nil)
 	step("empty poll again", false, ids["AP2"], nil)
 }
+
+// N3: the snapshot carries 24 h of usage for roles that may see traffic; a readonly user gets
+// the same cached snapshot with usage removed, and never sees interface data.
+func TestNetworkStateUsageIsRoleGated(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	if _, err := a.db.Exec(ctx, `INSERT INTO usage_hourly(device_id,iface,hour,rx_bytes,tx_bytes) VALUES($1,'br-lan',date_trunc('hour',NOW()),10,20)`, ids["AP1"]); err != nil {
+		t.Fatal(err)
+	}
+	get := func(role string) networkState {
+		rec := httptest.NewRecorder()
+		a.getNetworkState(rec, attentionTestRequest(http.MethodGet, "/api/network-state", "u1", role, ""))
+		var st networkState
+		if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	op := get("operator")
+	if op.Usage == nil || op.Usage.Hours != 24 || len(op.Usage.Interfaces) != 1 || op.Usage.Interfaces[0].RX != 10 {
+		t.Fatalf("operator usage = %+v", op.Usage)
+	}
+	if ro := get("readonly"); ro.Usage != nil {
+		t.Fatalf("readonly must not receive usage: %+v", ro.Usage)
+	}
+	if again := get("operator"); again.Usage == nil {
+		t.Fatal("removing usage for one user changed the cached snapshot")
+	}
+}
