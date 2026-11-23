@@ -81,6 +81,7 @@ Audit security-sensitive operations with initiator, device, operation type, life
 - Keep SSH operations time-bounded and cancellation-aware. Bound command output and concurrency, and ensure cancellations release sessions and connections.
 - Resource budgets in Compose are intentional; any background polling or concurrency feature must have explicit limits.
 - Poll cost on the device is part of "lightweight": measure CPU time, peak memory and bytes per status and client poll on the AX23 (lab run, roadmap 4.2) and record the numbers here. A new read added to a poll states its cost in the PR.
+  Measured 2026-11-23 on the lab AX23 ([lab item 2](tests/lab-item2-2026-11-23.md)): base reads 5-7 ms CPU and 1.0 MB peak each; wifi_clients 109 ms; usage counters 218 ms; health_detail 1.5 s (about 10 init-script probes, the outlier); about 2.5 KB stdout per client or usage poll; SSH session overhead about 5.7 KB each way.
 
 ## CI runners
 

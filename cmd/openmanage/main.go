@@ -463,6 +463,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PATCH /api/network/switches/{id}", a.updateNetworkSwitch)
 	handle("DELETE /api/network/switches/{id}", a.deleteNetworkSwitch)
 	handle("POST /api/network/vlan-plan", a.postVLANPlan)
+	handle("POST /api/guest-network/preview", a.postGuestWizardPreview)
 	handle("POST /api/network/vlan-path-tests/preview", a.previewVLANPathTest)
 	handle("POST /api/network/vlan-path-tests/{id}/run", a.runVLANPathTest)
 	handle("GET /api/network/vlan-path-tests", a.listVLANPathTests)

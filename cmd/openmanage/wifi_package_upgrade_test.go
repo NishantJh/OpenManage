@@ -32,6 +32,16 @@ Installing ucode-mod-ubus (2025.02.1)
 	}
 }
 
+func TestWifiApkDriftCheckFailsClosed(t *testing.T) {
+	installed := []firmwarePackage{{Name: "ucode", Version: "1.0"}}
+	if drift, check := wifiApkDriftCheck("error", "", installed, "wpad-mbedtls"); check.Status != "failed" || len(drift) != 0 {
+		t.Fatalf("failed simulation must block with no inferred drift: drift=%+v check=%+v", drift, check)
+	}
+	if drift, check := wifiApkDriftCheck("ok", "Installing ucode-mod-ubus (1.1)\\n", installed, "wpad-mbedtls"); check.Status != "ok" || len(drift) != 1 || drift[0].Name != "ucode-mod-ubus" {
+		t.Fatalf("successful simulation must expose additional packages: drift=%+v check=%+v", drift, check)
+	}
+}
+
 func TestWifiPackageAllowlist(t *testing.T) {
 	for old, full := range wifiPackageVariants {
 		if !validPackageName(old) || !validPackageName(full) {
@@ -558,5 +568,15 @@ func TestWifiOpkgListsHashCheck(t *testing.T) {
 	}
 	if run() == nil {
 		t.Error("an empty staging directory must be refused")
+	}
+}
+
+func TestWifiApkDriftOperationRemovesInstalledBuild(t *testing.T) {
+	op, ok := wifiApkDriftOperation("wpad-mbedtls", "wpad-basic-mbedtls")
+	if !ok || !strings.Contains(op.command, "apk add --simulate wpad-mbedtls '!wpad-basic-mbedtls'") {
+		t.Fatalf("op = %+v ok = %v", op, ok)
+	}
+	if _, ok := wifiApkDriftOperation("wpad-mbedtls", "bad name; rm"); ok {
+		t.Fatal("an invalid installed name must be refused")
 	}
 }

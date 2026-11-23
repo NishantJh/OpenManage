@@ -452,3 +452,21 @@ func TestReservationVerifiedRemoveRenumbered(t *testing.T) {
 		t.Fatal("entry still present must not verify")
 	}
 }
+
+// Removing one of two identical anonymous entries: the second renumbers into the removed
+// section's id with the same values, so the read-back must count by values.
+func TestReservationVerifiedIdenticalRemove(t *testing.T) {
+	v := dhcpHostValues{Name: "a", IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:01"}}
+	plan := reservationPlan{Op: "remove", Section: "cfg0a1b2c", Old: &v, oldCount: 2}
+	one := []dhcpHost{{Section: "cfg0a1b2c", dhcpHostValues: v}}
+	if !reservationVerified(one, plan) {
+		t.Fatal("one remaining identical entry not verified")
+	}
+	two := []dhcpHost{{Section: "cfg0a1b2c", dhcpHostValues: v}, {Section: "cfg0a1b2d", dhcpHostValues: v}}
+	if reservationVerified(two, plan) {
+		t.Fatal("nothing removed but verified")
+	}
+	if reservationVerified(nil, plan) {
+		t.Fatal("both removed but verified")
+	}
+}
