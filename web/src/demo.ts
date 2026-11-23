@@ -1557,6 +1557,16 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
 }
 function route(path: string, method: string, body: any): [number, unknown] | null {
   const res = routeBase(path, method, body);
+  if (res && method === "GET" && path.split("?")[0] === "/api/network-state" && res[0] === 200) {
+    // N3: the snapshot carries the 24 h usage the pages used to fetch themselves, shaped the same
+    // way (empty and stress modes) as the stand-alone usage answer.
+    const u = routeBase("/api/usage?hours=24", "GET", undefined);
+    const shaped = u ? shapeDemo("/api/usage", "GET", u) : null;
+    return shapeDemo("/api/network-state", method, [
+      200,
+      { ...(res[1] as object), usage: shaped ? shaped[1] : null },
+    ]);
+  }
   return res ? shapeDemo(path.split("?")[0], method, res) : res;
 }
 

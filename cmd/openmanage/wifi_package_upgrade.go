@@ -39,14 +39,14 @@ const (
 var wifiApkWorld = "/etc/apk/world"
 
 // wifiApkDriftOperation asks apk what installing the full build would change, without
-// fetching or installing anything. A device whose apk cannot simulate prints nothing, so
-// the preview stays usable and simply lists no extra packages.
-func wifiApkDriftOperation(pkg string) (operation, bool) {
-	if !validPackageName(pkg) {
+// fetching or installing anything. It removes the installed build in the same transaction,
+// exactly like the real swap, because the two builds conflict and a plain add would fail.
+func wifiApkDriftOperation(pkg, old string) (operation, bool) {
+	if !validPackageName(pkg) || !validPackageName(old) {
 		return operation{}, false
 	}
 	return readOperation("wifi_package_apk_drift", "Check the package set",
-		"apk add --simulate "+pkg+" </dev/null 2>/dev/null"), true
+		"apk add --simulate "+pkg+" '!"+old+"' </dev/null 2>/dev/null"), true
 }
 
 var wifiApkSimLine = regexp.MustCompile(`(?i)^\s*(?:installing|upgrading)\s+([A-Za-z0-9+._~:-]{1,80})(?:\s+\(([^)]{1,40})\))?`)
@@ -81,6 +81,17 @@ func wifiApkDrift(output string, installed []firmwarePackage, skip string) []wif
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// wifiApkDriftCheck fails closed when apk cannot simulate the dependency changes.
+// An empty drift list is meaningful only after a successful simulation.
+func wifiApkDriftCheck(status, output string, installed []firmwarePackage, skip string) ([]wifiPackageChange, upgradeCheck) {
+	if status != "ok" {
+		return nil, upgradeCheck{Name: "package dependency simulation", Status: "failed",
+			Detail: "the package manager could not check additional package changes; the upgrade is blocked"}
+	}
+	return wifiApkDrift(output, installed, skip), upgradeCheck{Name: "package dependency simulation", Status: "ok",
+		Detail: "additional package changes were checked"}
 }
 
 // wifiPackageVariants is the only source of package names for this job: installed basic

@@ -636,6 +636,13 @@ func runReservationOnDevice(deps reservationDeps, key []byte, plan reservationPl
 			return "failed", reservationLANChangedDetail
 		}
 	}
+	if plan.Op == reservationOpRemove && plan.Old != nil {
+		for _, h := range hosts {
+			if sameHostValues(h.dhcpHostValues, *plan.Old) {
+				plan.oldCount++
+			}
+		}
+	}
 	return applyStagedReservation(deps, session, plan)
 }
 

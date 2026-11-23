@@ -443,13 +443,23 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		}
 		hours = n
 	}
-	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
-	out.OffloadSoftware, out.OffloadHardware = a.usageOffload.any()
-	if err := a.db.QueryRow(r.Context(), `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
+	out, err := a.loadUsageView(r.Context(), hours)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
+	writeJSON(w, http.StatusOK, out)
+}
+
+// loadUsageView builds the usage answer for the last `hours`. Shared by GET /api/usage and the
+// network state snapshot (N3), so the two cannot drift.
+func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
+	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
+	out.OffloadSoftware, out.OffloadHardware = a.usageOffload.any()
+	if err := a.db.QueryRow(ctx, `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
+		return usageView{}, err
+	}
+	rows, err := a.db.Query(ctx, `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
 			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(NULLIF(pl.label, ''), c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
 		LEFT JOIN usage_counters c ON c.device_id=u.device_id AND c.iface=u.iface
@@ -459,8 +469,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		WHERE u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'
 		ORDER BY d.name, u.device_id, u.iface, u.hour`, hours)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read usage")
-		return
+		return usageView{}, err
 	}
 	defer rows.Close()
 	var cur *usageInterface
@@ -471,8 +480,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		var portCount int
 		var uplinkKind, uplinkName, uplinkPort, uplinkLocalPort, label string
 		if err := rows.Scan(&id, &name, &iface, &p.Hour, &p.RX, &p.TX, &isWAN, &portCount, &uplinkKind, &uplinkName, &uplinkPort, &uplinkLocalPort, &label); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not read usage")
-			return
+			return usageView{}, err
 		}
 		if cur == nil || cur.DeviceID != id || cur.Name != iface {
 			out.Interfaces = append(out.Interfaces, usageInterface{DeviceID: id, DeviceName: name, Name: iface, Kind: usageKind(iface, isWAN),
@@ -484,12 +492,11 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		cur.Series = append(cur.Series, p)
 	}
 	if err := rows.Err(); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read usage")
-		return
+		return usageView{}, err
 	}
-	a.fillPortClients(r.Context(), out.Interfaces)
-	a.fillWifiClients(r.Context(), out.Interfaces)
-	writeJSON(w, http.StatusOK, out)
+	a.fillPortClients(ctx, out.Interfaces)
+	a.fillWifiClients(ctx, out.Interfaces)
+	return out, nil
 }
 
 // clearUsage deletes all stored usage data (admin, audited).

@@ -20,13 +20,13 @@ import { apiJSON } from "../api";
 import { activityKind, activityParts } from "../activity";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
+import { useSharedUsage } from "../networkState";
 import type {
   AttentionItem,
   AuditEvent,
   Device,
   MonitoringCheck,
   Role,
-  UsageView,
   WifiClient,
 } from "../types";
 import { bytesText, wanHours } from "./Usage";
@@ -111,7 +111,7 @@ export default function Home({
   onReviewChanges: (d: Device) => void;
 }) {
   const [clients, setClients] = useState<WifiClient[] | null>(null);
-  const [usage, setUsage] = useState<UsageView | null>(null);
+  const usage = useSharedUsage();
   const [helpOpen, setHelpOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [welcome, setWelcome] = useState(false);
@@ -141,23 +141,11 @@ export default function Home({
       } catch {
         /* the home page still works without client data */
       }
-      if (!canSeeUsage) return;
-      try {
-        const view = await apiJSON<UsageView>(
-          "/api/usage?hours=24",
-          "GET",
-          undefined,
-          "Could not load usage",
-        );
-        if (live) setUsage(view);
-      } catch {
-        /* usage is optional */
-      }
     })();
     return () => {
       live = false;
     };
-  }, [canSeeUsage]);
+  }, []);
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;

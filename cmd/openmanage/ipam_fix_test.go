@@ -520,3 +520,17 @@ func TestAddMACsRequest(t *testing.T) {
 		t.Fatalf("a fifth MAC must be refused, got %q", msg)
 	}
 }
+
+// Two identical entries (same name, address and MAC) are one choice: remove the duplicate.
+func TestFixIdenticalDuplicateOffersOneOption(t *testing.T) {
+	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
+		host("cfg0a1b2d", "a", "192.168.1.30", labStable)
+	l.anon["cfg0a1b2c"], l.anon["cfg0a1b2d"] = true, true
+	c := l.conflict(conflictMACMultipleRes, "192.168.1.30", fixMACTwoEntries)
+	if len(c.Fix.Options) != 1 {
+		t.Fatalf("fix = %+v", c.Fix)
+	}
+	if _, msg := l.try(c.Fix.Options[0], ""); msg != "" {
+		t.Fatalf("removal refused: %s", msg)
+	}
+}

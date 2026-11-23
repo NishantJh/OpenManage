@@ -81,6 +81,7 @@ Audit security-sensitive operations with initiator, device, operation type, life
 - Keep SSH operations time-bounded and cancellation-aware. Bound command output and concurrency, and ensure cancellations release sessions and connections.
 - Resource budgets in Compose are intentional; any background polling or concurrency feature must have explicit limits.
 - Poll cost on the device is part of "lightweight": measure CPU time, peak memory and bytes per status and client poll on the AX23 (lab run, roadmap 4.2) and record the numbers here. A new read added to a poll states its cost in the PR.
+  Measured 2026-11-23 on the lab AX23 ([lab item 2](tests/lab-item2-2026-11-23.md)): base reads 5-7 ms CPU and 1.0 MB peak each; wifi_clients 109 ms; usage counters 218 ms; health_detail 1.5 s (about 10 init-script probes, the outlier); about 2.5 KB stdout per client or usage poll; SSH session overhead about 5.7 KB each way.
 
 ## CI runners
 
@@ -354,7 +355,7 @@ Why: pages used to answer the same question from different sources. The Usage ra
 
 Shape:
 
-- `GET /api/network-state` → `{generated_at, devices, clients}`. `clients` is the same shape as `/api/wifi-clients` (signal, placement, room, connected and last seen), so a page can move over without translating fields.
+- `GET /api/network-state` → `{generated_at, state_version, devices, clients, user_facts, usage}`. `usage` (N3, built) is the 24 hour answer of `GET /api/usage` (`loadUsageView`, shared by both): interfaces with series and their clients. The cached snapshot is shared, so the handler removes `usage` for roles without `get_usage` (readonly); a failed usage read gives `null` and does not fail the snapshot. Home, the device page, the topology card and the wiring card read it through `useSharedUsage()`; pages that need another window (Usage, Map, device ports: 1 h) still call `/api/usage?hours=`. `clients` is the same shape as `/api/wifi-clients` (signal, placement, room, connected and last seen), so a page can move over without translating fields.
 - `generated_at` is when the snapshot was built, not when it was served. A page can say "as of" without guessing; a later slice can flag a snapshot that is older than a few poll intervals.
 - The cache is one mutex-guarded struct on `app`, like the attention feed. It is built with a detached context so a browser that disconnects mid-build does not leave the cache empty for the next caller.
 - Both loaders (`loadDevices`, `loadWifiClients`) are shared with the existing handlers, so the old endpoints and the snapshot cannot drift apart. N6 removes the duplicate handlers only after their last caller is gone.

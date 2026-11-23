@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { startPoll } from "./useApi";
 import type { ReactNode } from "react";
 import { apiFetch } from "./api";
-import type { NetworkState } from "./types";
+import type { NetworkState, UsageView } from "./types";
 import { STATE_REFRESHED_EVENT, versionMoved } from "./stateRefresh";
 
 type NetworkStateValue = {
@@ -78,6 +78,12 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
       {children}
     </NetworkStateContext.Provider>
   );
+}
+
+// The shared 24 hour usage view (N3). Null while loading, for roles that may not see traffic, or
+// when the server could not read it. Pages that need another window still call /api/usage.
+export function useSharedUsage(): UsageView | null {
+  return useNetworkState().state?.usage ?? null;
 }
 
 export function useNetworkState(): NetworkStateValue {

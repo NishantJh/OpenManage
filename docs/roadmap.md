@@ -46,6 +46,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - R1b apk: swap and rollback proven on lab AX23 2026-11-21.
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
+- **Wi-Fi quality score** (planned, slices QS1-QS4 in [guided-care](guided-care.md)): one word for the whole Wi-Fi on Home (good, fair, poor) with the main reason. Coverage and stability from the S3a score; speed (link rate) and retries need `iw station dump` in the client poll (QS2).
 - R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
 - Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
@@ -86,7 +87,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **11. Guided care.** S1a advisor source and S1b Home card are built; S8c, S8d, G2 optimize and G5 coverage merged 2026-11-14 (#509, #510, #513, #519, #512); next G3 trials, G6 guest wizard, G7 client verdict (with a good/fair/poor quality word per client). Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
 
-**12. Unified network state.** S14 board facts (**built**: `/etc/board.json` and LEDs as typed facts, capabilities derived, readers still to move over; [docs/device-data.md](device-data.md) 9.3). N3 usage (interfaces with their clients join the snapshot); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
+**12. Unified network state.** S14 board facts (**built**: `/etc/board.json` and LEDs as typed facts, capabilities derived, readers still to move over; [docs/device-data.md](device-data.md) 9.3). N3 usage (**built**: 24 h interfaces with their clients join the snapshot; Usage page and 1 h readers stay on `/api/usage`); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
 
 **Idea pool (do not add yet).** Dual WAN, guest network page, traffic monitor, extend Wi-Fi, USB storage, VPN, port forwarding, SQM cake on WAN, per-device speed cap (nft policer; flow offloading skips it, so it is unreliable on most routers), per-client time limits (firewall rule with weekdays and times). PostgreSQL 18 optional, not scheduled (Dependabot #206); production stays on 17.
 
@@ -104,8 +105,8 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.2 Device management
 
-- [ ] Real-device check: health detail and named maintenance operations.
-- [ ] Poll cost on the AX23: CPU time, peak memory and bytes per status poll and client poll; record in [docs/development.md](development.md#operational-cautions).
+- [x] Real-device check: health detail and named maintenance operations ([lab item 2](tests/lab-item2-2026-11-23.md)). `reload_firewall` retest: proven on lab router (offered and works; hidden after stop; back after start).
+- [x] Poll cost on the AX23 (measured 2026-11-23): CPU time, peak memory and bytes per status poll and client poll; record in [docs/development.md](development.md#operational-cautions).
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
