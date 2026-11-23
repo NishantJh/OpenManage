@@ -150,7 +150,12 @@ func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureRes
 			out.Changed = true
 			if prevText, derr := openSecret(key, prevCiphertext, configSnapshotAAD(deviceID)); derr == nil {
 				if prevCfg, perr := parseUCIExport(string(prevText)); perr == nil {
-					out.ChangeCount = len(diffUCI(prevCfg, cfg))
+					diffs := diffUCI(prevCfg, cfg)
+					out.ChangeCount = len(diffs)
+					if source == ingestSourceOutsideChange && onlyScheduledWifiToggle(ctx, tx, prevCfg, cfg, diffs) {
+						source = ingestSourceScheduled
+						ownChange = true
+					}
 					_ = tx.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&devName)
 					changes = diffDeviceRecords(devName, buildDeviceRecords(prevCfg, key), newRecords)
 				}
@@ -207,6 +212,42 @@ func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureRes
 	}
 	a.invalidateNetworkState()
 	return out, nil
+}
+
+// onlyScheduledWifiToggle reports whether every changed UCI option between prevCfg and cfg is
+// wireless.<sec>.disabled for an SSID currently governed by a Wi-Fi schedule or pause. When true,
+// the change came from OpenManage's cron block rather than an unrecorded outside edit.
+func onlyScheduledWifiToggle(ctx context.Context, tx pgx.Tx, prevCfg, cfg uciConfig, diffs []configChange) bool {
+	if len(diffs) == 0 {
+		return false
+	}
+	checked := map[string]bool{}
+	for _, d := range diffs {
+		parts := strings.Split(d.Path, ".")
+		if len(parts) != 3 || parts[0] != "wireless" || parts[2] != "disabled" {
+			return false
+		}
+		secPath := parts[0] + "." + parts[1]
+		ssid := cfg[secPath+".ssid"]
+		if ssid == "" {
+			ssid = prevCfg[secPath+".ssid"]
+		}
+		if ssid == "" {
+			return false
+		}
+		if checked[ssid] {
+			continue
+		}
+		var active bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(
+			SELECT 1 FROM wifi_schedules
+			WHERE ssid=$1 AND (enabled OR (paused_until IS NOT NULL AND paused_until > NOW() - INTERVAL '1 hour'))
+		)`, ssid).Scan(&active); err != nil || !active {
+			return false
+		}
+		checked[ssid] = true
+	}
+	return true
 }
 
 // fullUCIExport says whether a parsed export looks like a whole device configuration. Every

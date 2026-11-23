@@ -176,24 +176,17 @@ Slices 1 to 3 can be one backend PR, slice 4 a second.
 
 ## Wi-Fi schedules and smart-home preset (R10, R11)
 
-Status: planned, not built. From the [openUF review](ideas/openuf-ideas.md) (ideas 3, 4, 5). Owner of both is **Wi-Fi > Networks** (one place per Wi-Fi network, every AP the same).
+Status: built (`093_wifi_schedules.sql`, `wifi_schedules*.go`, `wifi_smarthome.go`, `WifiScheduleDrawer.tsx`, `SmartHomeNetworkDrawer.tsx`, `wifi_advisor.go`). Owner of both is **Wi-Fi > Networks** (one place per Wi-Fi network, every AP the same).
 
-### R10: on-times per network and "Pause now"
+### R10: on-times per network and "Pause now" (built)
 
-- **What.** A Wi-Fi network (mostly guest or kids) has on-times per weekday; outside them it is off on every AP that carries it. "Pause guest Wi-Fi now" turns it off until a chosen time.
-- **Opt-in.** Off for every network until the user sets times. The card says plainly: "Devices on this network lose Wi-Fi at the off time." Saving is the consent; the same line stays under the schedule. SSID and password never change.
-- **Where it runs.** On the device, as one tagged block in the root crontab, so it keeps working when OpenManage is down (goal review A6). Written through the L20 typed file op (diff preview, backup, undo); L20 shows the block locked. The schedule itself is a user-layer fact (`wifi / schedule`), written to each AP carrying the SSID with the batch engine order (APs, then router).
-- **How it toggles.** Lab decides, in this order: a runtime switch that leaves UCI unchanged; else `wireless.<iface>.disabled` with ingest marking a change that matches the stored schedule as "by schedule" (not an outside change, no attention card). Every command stock BusyBox, word-list test.
-- **Checks.** Device clock must be synced (NTP check) and in the right zone, else the card warns before saving. A device added later to the SSID gets the block in its next apply. Removing the schedule removes the block.
-- **Done when.** Lab: off and on at the set times on the AX23; no outside-change card; OpenManage stopped and the schedule still runs; undo removes the block.
-- **Needs first.** L20 (crontab typed op), L14 (network fields).
+- **What.** Each Wi-Fi network has weekday on-times (`GET/PUT/DELETE /api/wifi/schedules/{ssid}`, `POST .../apply`), plus timed `"Pause now"` (`POST .../pause`) and `"Resume"` (`POST .../resume`) inside the On-times drawer.
+- **Opt-in & consent.** Off until set; the drawer displays `"Devices on this network lose Wi-Fi at the off time."` Saving writes the user-layer schedule (`ufWifiSchedule` + audit); applying writes one tagged block (`# BEGIN OPENMANAGE WIFI SCHEDULE <slug>`) into `/etc/crontabs/root` using stock BusyBox tools (`awk` + `uci` + `/sbin/wifi reload`) so it runs autonomously even if OpenManage is offline. Pause/Resume immediately toggles `wireless.<sec>.disabled` and ingests the live `uci export` via `ingestLiveExport(ingestSourceApply, ownChange=true)` so no false outside-change drift alert is raised. NTP/timezone warnings are surfaced from stored `system` config and live device clock checks.
 
-### R11: smart-home preset and plain tuning advice
+### R11: smart-home preset and plain tuning advice (built)
 
-- **Preset.** "Make a network for smart-home devices": 2.4 GHz only, WPA2 (PMF optional), fast roaming off (same as "never add roaming", #582), 802.11v off, DTIM 3. Default: creates a **new** network with a generated password (L14 add network, L5 sealed password); the main network keeps its security. Editing an existing network with the preset is offered only when it is not the main one, with the diff and the reconnect tick. When VLANs exist, the VLAN IoT preset offers the same Wi-Fi values. Guided test for clients that cannot join (802.11r, WPA3-only or PMF required as suspects).
-- **Tuning advice.** The advisor reads stored values of the L14 tuning fields and raises one card when a value is risky for the clients the store has seen (for example minimum rate too high for 2.4 GHz-only clients). Simple shows the card only; Expert shows the fields.
-- **Done when.** Radio: preset network created, a 2.4 GHz-only test device joins, main network unchanged; advisor card fixtures.
-- **Needs first.** L14, L5.
+- **Preset.** `"Add smart-home network"` on **Wi-Fi > Networks** (`POST /api/wifi/smart-home/preview`, `POST /api/wifi/smart-home/apply`): 2.4 GHz only, WPA2 (`psk2`), PMF optional (`ieee80211w=1`), fast roaming off (`ieee80211r=0`, `bss_transition=0`), DTIM 3. Default creates a new 2.4 GHz network with a 20-character generated password passed over SSH stdin (`runWriteRaw`, never in argv/logs/DB) and displayed once via `SecretOnceCard`. Applying to an existing network refuses the detected primary home SSID, warns before disabling 5/6 GHz sections, and automatically excludes the smart-home SSID from `wifi_roaming_excluded`.
+- **Tuning advice.** `smartHomeTuningAdvice` in `wifi_advisor.go` checks stored 2.4 GHz and smart-home SSIDs for risky settings (`sae`, `ieee80211w=2`, `ieee80211r=1`, `legacy_rates=0`) and surfaces one clear `smart_home_tuning` suggestion when found.
 
 ## Device location map: design
 

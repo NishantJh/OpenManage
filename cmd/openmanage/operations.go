@@ -244,8 +244,8 @@ func (s *deviceSession) runWriteFixed(op operation) operationResult {
 	return s.execute(op, nil)
 }
 
-// runWriteRaw executes a write operation with raw bytes on stdin (a backup archive being
-// uploaded to a fixed path). Only the restore workflow calls it.
+// runWriteRaw executes a write operation with raw bytes on stdin (for example a backup archive,
+// tagged crontab block, or passphrase sent out of argv). Only controlled server workflows call it.
 func (s *deviceSession) runWriteRaw(op operation, stdin []byte) operationResult {
 	if op.Class != operationWrite {
 		return operationResult{Name: op.Name, Label: op.Label, Status: "error", Error: "not a write operation"}

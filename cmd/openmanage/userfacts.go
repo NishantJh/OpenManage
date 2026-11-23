@@ -17,23 +17,24 @@ import (
 
 // userFactKind names a group of user-entered facts. Keep these short and stable: they are stored.
 const (
-	ufDevice      = "device"       // device added or removed
-	ufDeviceClaim = "device_claim" // role, dhcp_host, wifi_absent
-	ufWiring      = "wiring"       // uplinks and port labels
-	ufSwitch      = "switch"       // switches on the wiring card
-	ufIPAMNote    = "ipam_note"    // label and note per address
-	ufIPAMPlan    = "ipam_plan"    // address plan roles and tags
-	ufIPAMRule    = "ipam_rule"    // auto and stale-address rules
-	ufRoamingSkip = "roaming_skip" // SSIDs left out of roaming
-	ufAutoChannel = "auto_channel" // auto channel settings
-	ufDismissal   = "dismissal"    // best practice and attention dismissals
-	ufClient      = "client"       // client label, hidden, pinned room
-	ufPerson      = "person"       // People (guest Wi-Fi users)
-	ufFloorPlan   = "floor_plan"   // rooms, walls, placements, image
-	ufHomeAssist  = "home_assist"  // Home Assistant area and anchor choices
-	ufSharedSet   = "shared_set"   // fleet wanted settings and Wi-Fi
-	ufPackageSet  = "package_set"  // wanted software per device
-	ufWifiUsteer  = "wifi_usteer"  // usteer steering and tuning preferences
+	ufDevice       = "device"        // device added or removed
+	ufDeviceClaim  = "device_claim"  // role, dhcp_host, wifi_absent
+	ufWiring       = "wiring"        // uplinks and port labels
+	ufSwitch       = "switch"        // switches on the wiring card
+	ufIPAMNote     = "ipam_note"     // label and note per address
+	ufIPAMPlan     = "ipam_plan"     // address plan roles and tags
+	ufIPAMRule     = "ipam_rule"     // auto and stale-address rules
+	ufRoamingSkip  = "roaming_skip"  // SSIDs left out of roaming
+	ufAutoChannel  = "auto_channel"  // auto channel settings
+	ufDismissal    = "dismissal"     // best practice and attention dismissals
+	ufClient       = "client"        // client label, hidden, pinned room
+	ufPerson       = "person"        // People (guest Wi-Fi users)
+	ufFloorPlan    = "floor_plan"    // rooms, walls, placements, image
+	ufHomeAssist   = "home_assist"   // Home Assistant area and anchor choices
+	ufSharedSet    = "shared_set"    // fleet wanted settings and Wi-Fi
+	ufPackageSet   = "package_set"   // wanted software per device
+	ufWifiUsteer   = "wifi_usteer"   // usteer steering and tuning preferences
+	ufWifiSchedule = "wifi_schedule" // Wi-Fi on-times per network
 )
 
 // setUserFact records one user edit inside tx. removed true drops the ledger row (the user

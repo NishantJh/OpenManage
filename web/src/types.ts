@@ -1051,6 +1051,49 @@ export type UsteerState = {
   auto_tune_paused?: string;
   warning?: string;
 };
+export type WifiScheduleWindow = { days: number[]; start: string; end: string };
+export type WifiScheduleApplyStatus = {
+  device_id: string;
+  device_name: string;
+  status: "ok" | "failed" | "removed";
+  detail: string;
+  clock_warning?: string;
+  applied_at?: string;
+};
+export type WifiSchedule = {
+  ssid: string;
+  enabled: boolean;
+  windows: WifiScheduleWindow[];
+  paused_until?: string;
+  summary: string;
+  consent: string;
+  clock_warning?: string;
+  warnings?: string[];
+  updated_at?: string;
+  devices: WifiScheduleApplyStatus[];
+};
+export type SmartHomePreview = {
+  mode: "create" | "apply_existing";
+  ssid: string;
+  network: string;
+  settings: Record<string, string>;
+  devices: {
+    device_id: string;
+    device_name: string;
+    radio?: string;
+    sections_2g?: string[];
+    disable_5g?: string[];
+    summary: string;
+  }[];
+  warnings: string[];
+};
+export type SmartHomeApplyResult = {
+  mode: "create" | "apply_existing";
+  ssid: string;
+  generated_password?: string;
+  devices: { device_id: string; device_name: string; status: string; detail: string }[];
+  warnings?: string[];
+};
 export type LearnedReport = {
   generated_at: string;
   progress: {

@@ -449,3 +449,54 @@ func TestAdvisorDFSRadarHits(t *testing.T) {
 		t.Fatalf("auto-channel dfs_radar = %+v", autoHits)
 	}
 }
+
+func TestSmartHomeTuningAdvice(t *testing.T) {
+	in := advisorInput{
+		ClientTypes: map[string]string{"c1": clientTypeSmart},
+		Devices: []roamingDevice{{
+			ID: "ap1", Name: "Living AP",
+			Cfg: uciConfig{
+				"wireless.radio0":                    "wifi-device",
+				"wireless.radio0.band":               "2g",
+				"wireless.default_radio0":            "wifi-iface",
+				"wireless.default_radio0.device":     "radio0",
+				"wireless.default_radio0.ssid":       "SmartDevices",
+				"wireless.default_radio0.encryption": "sae",
+				"wireless.default_radio0.ieee80211w": "2",
+				"wireless.default_radio0.ieee80211r": "1",
+			},
+		}},
+	}
+	sugs := smartHomeTuningAdvice(in)
+	if len(sugs) != 1 || sugs[0].Code != "smart_home_tuning" || sugs[0].Severity != "warning" || sugs[0].Kind != "setting" {
+		t.Fatalf("unexpected smartHomeTuningAdvice: %+v", sugs)
+	}
+	if !strings.Contains(sugs[0].Detail, "WPA3-only") || !strings.Contains(sugs[0].Detail, "PMF") || !strings.Contains(sugs[0].Detail, "802.11r") || !strings.HasPrefix(sugs[0].Detail, "2.4 GHz network") {
+		t.Fatalf("expected 2.4 GHz phrasing and all 3 issues in detail, got %q", sugs[0].Detail)
+	}
+
+	// A 5 GHz network named "HomeWiFi" must NOT be misclassified as a smart-home network,
+	// whereas a 5 GHz smart-named SSID uses "Smart-home network" wording rather than "2.4 GHz network".
+	in5Only := advisorInput{
+		ClientTypes: map[string]string{"c1": clientTypeSmart},
+		Devices: []roamingDevice{{
+			ID: "ap1", Name: "Living AP",
+			Cfg: uciConfig{
+				"wireless.radio1":                    "wifi-device",
+				"wireless.radio1.band":               "5g",
+				"wireless.default_radio1":            "wifi-iface",
+				"wireless.default_radio1.device":     "radio1",
+				"wireless.default_radio1.ssid":       "HomeWiFi",
+				"wireless.default_radio1.encryption": "sae",
+			},
+		}},
+	}
+	if got := smartHomeTuningAdvice(in5Only); len(got) != 0 {
+		t.Fatalf("5 GHz HomeWiFi should not trigger smartHomeTuningAdvice, got %+v", got)
+	}
+	in5Only.Devices[0].Cfg["wireless.default_radio1.ssid"] = "IoT-5G"
+	gotSmart5 := smartHomeTuningAdvice(in5Only)
+	if len(gotSmart5) != 1 || !strings.HasPrefix(gotSmart5[0].Detail, "Smart-home network") {
+		t.Fatalf("expected non-2.4 GHz smart-home prefix, got %+v", gotSmart5)
+	}
+}
