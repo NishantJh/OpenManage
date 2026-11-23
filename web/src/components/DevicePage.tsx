@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
+import { useSharedUsage } from "../networkState";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
 import type {
@@ -34,8 +35,6 @@ import type {
   MonitoringCheck,
   MonitoringSettings,
   Role,
-  UsageInterface,
-  UsageView,
   WifiClient,
 } from "../types";
 import ActivityWindow from "./ActivityWindow";
@@ -129,9 +128,10 @@ export default function DevicePage({
   onChanged,
 }: Props) {
   const [clients, setClients] = useState<WifiClient[]>([]);
-  const [usage, setUsage] = useState<UsageInterface[]>([]);
+  const sharedUsage = useSharedUsage();
+  const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
-  const [usageEnabled, setUsageEnabled] = useState(false);
+  const usageEnabled = sharedUsage?.enabled ?? false;
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -164,18 +164,6 @@ export default function DevicePage({
         /* the page works without live clients */
       }
       if (role !== "readonly") {
-        try {
-          const u = await apiJSON<UsageView>(
-            "/api/usage?hours=24",
-            "GET",
-            undefined,
-            "Could not load wired clients",
-          );
-          if (live) setUsage(u.interfaces.filter((i) => i.device_id === device.id));
-          if (live) setUsageEnabled(u.enabled);
-        } catch {
-          /* wired clients need usage tracking */
-        }
         try {
           const uc = await apiJSON<ClientUsageView>(
             "/api/usage/clients?hours=24",
