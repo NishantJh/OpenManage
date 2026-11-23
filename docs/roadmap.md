@@ -105,8 +105,8 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.2 Device management
 
-- [ ] Real-device check: health detail and named maintenance operations.
-- [ ] Poll cost on the AX23: CPU time, peak memory and bytes per status poll and client poll; record in [docs/development.md](development.md#operational-cautions).
+- [x] Real-device check: health detail and named maintenance operations ([lab item 2](tests/lab-item2-2026-11-23.md)). `reload_firewall` retest: proven on lab router (offered and works; hidden after stop; back after start).
+- [x] Poll cost on the AX23 (measured 2026-11-23): CPU time, peak memory and bytes per status poll and client poll; record in [docs/development.md](development.md#operational-cautions).
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
