@@ -323,6 +323,8 @@ export type DeviceBackup = {
   release: string;
   hardware_id: string;
   host_key_fingerprint: string;
+  /** Plain reason this backup can never be restored by OpenManage; absent when it can. */
+  cannot_restore?: string;
 };
 export type BackupResult = { backup: DeviceBackup; unchanged: boolean };
 export type DeviceRestore = {

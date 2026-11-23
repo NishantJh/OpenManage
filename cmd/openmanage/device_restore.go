@@ -148,7 +148,7 @@ func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liv
 		return refuse(http.StatusConflict, "lockout_key", "restoring this backup would remove OpenManage's SSH key (as a plain, unrestricted entry) from the device and lock OpenManage out")
 	}
 	if info.HostKeyFingerprint == "" || info.HostKeyFingerprint != target.Fingerprint {
-		return refuse(http.StatusConflict, "lockout_host_key", "this backup does not carry the SSH host key OpenManage has pinned for the device; restoring it would make the device fail host-key verification")
+		return refuse(http.StatusConflict, "lockout_host_key", "this backup does not carry the Ed25519 SSH host key OpenManage has pinned for the device (a device with only RSA or ECDSA host keys cannot be restored); restoring it would make the device fail host-key verification")
 	}
 	return nil
 }
