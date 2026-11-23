@@ -110,14 +110,26 @@ type deviceBackup struct {
 	Release            string    `json:"release"`
 	HardwareID         string    `json:"hardware_id"`
 	HostKeyFingerprint string    `json:"host_key_fingerprint"`
+	// CannotRestore is a plain reason when this backup can never be restored by OpenManage,
+	// else empty. Restore pins the device's Ed25519 host key; a backup without that key
+	// (a device with only RSA or ECDSA host keys) is refused at restore time (S11).
+	CannotRestore string `json:"cannot_restore,omitempty"`
 }
+
+const cannotRestoreNoEd25519 = "This backup has no Ed25519 SSH host key (the device may use RSA or ECDSA only), so OpenManage cannot restore it. It can still be downloaded."
 
 const deviceBackupColumns = `id::text, device_id::text, captured_at, last_verified_at, scheduled, pinned, size_bytes, file_count,
 	board_name, target, release, hardware_id, hostkey_fingerprint`
 
 func scanDeviceBackup(row pgx.Row, b *deviceBackup) error {
-	return row.Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled, &b.Pinned, &b.SizeBytes, &b.FileCount,
-		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint)
+	if err := row.Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled, &b.Pinned, &b.SizeBytes, &b.FileCount,
+		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint); err != nil {
+		return err
+	}
+	if b.HostKeyFingerprint == "" {
+		b.CannotRestore = cannotRestoreNoEd25519
+	}
+	return nil
 }
 
 type backupResult struct {

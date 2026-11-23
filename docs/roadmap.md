@@ -32,7 +32,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 ### 3. Planned, not built
 
 **1. Device management**
-- Security follow-ups: C2 status-list DB test; C3 job-runner refactor before Pillar 11 apply paths; S11 RSA/ECDSA host keys and "cannot be restored" flag; S12 remove key after failed bootstrap; S13 key rotation doc written ([key-rotation](key-rotation.md); tool not built; before first paid release); audit retention choice; password re-check on enroll and reboot.
+- Security follow-ups: C2, C3, S11, S12, audit retention (90 days) and password re-check on enroll and reboot are built. Left: S13 key rotation tool (procedure written in [key-rotation](key-rotation.md); before first paid release).
 - Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
 **2. Firmware.** Later: self-hosted ASU mode. Hardware qualification record (firmware.md §6c) deliberately not recorded; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
@@ -99,7 +99,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 - [ ] Deploy to production: VLAN (#417), security fixes, #482 calibration, UI slices.
 - [ ] Run **Publish image** by hand once and `cosign verify` (S6). Make the GHCR image public.
-- [ ] C2 status-list DB test.
+- [x] C2 status-list DB test.
 - [ ] Test lab (#430): spare OpenWrt router WAN into the main LAN, lab LAN 192.168.2.0/24, spare switch + AX23 behind it ([docs/development.md](development.md)). Then run the AX23 full-run plan (project Library: `tests/ax23-full-run-plan.md`).
 - [ ] AX23 leftovers (from project notes): health detail lacks /tmp and services; remove SSID OM-Guest-Test; release pinned backup d7ee746f; delete the temporary admin user.
 

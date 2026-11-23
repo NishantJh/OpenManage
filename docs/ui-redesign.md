@@ -105,7 +105,7 @@ Sidebar, 11 items in three groups:
 - Phone: bottom bar Home · Devices · Wi-Fi · Map · More. "More" opens a sheet with the rest.
 - Top bar: search (opens the palette) · Simple/Expert switch · theme · bell · account. Account menu: Change password · Two-step login · API tokens (Admin) · Sign out.
 
-Device page tabs: Overview · Settings · _Status_ · _Tools_ · Backups · Firmware · _Software_. Simple shows four tabs, Expert seven. Same URLs either way.
+Device page tabs: Overview · Settings · _Status_ · _Tools_ · Backups · Firmware · _Software_. Simple shows four tabs, Expert seven. Same URLs either way. Backups rows show a CANNOT RESTORE tag (Restore disabled, reason as title) when the backup has no Ed25519 host key; enrolling, adding an access point and rebooting ask for the user's password through `askAdminPassword`.
 
 ### 1.4 Where each planned feature goes
 

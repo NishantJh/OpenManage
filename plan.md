@@ -40,7 +40,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 
 ## 3. Planned, not built
 
-- **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): remaining security hardening, SSH key and encryption-key rotation ([procedure](docs/key-rotation.md), tool not built), "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), watchcat auto-restart, optional device HTTPS certificate, WireGuard as the only VPN, opt-in IGMP snooping.
+- **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): security follow-ups built 2026-11-23 (C2, C3, S11, S12, audit 90 days, password re-check on enroll/reboot); left: SSH key and encryption-key rotation ([procedure](docs/key-rotation.md), tool not built), "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), watchcat auto-restart, optional device HTTPS certificate, WireGuard as the only VPN, opt-in IGMP snooping.
 - **Firmware** ([firmware](docs/firmware.md)): self-hosted ASU mode. Fleet flashing stays off on purpose; hardware recovery is not part of OpenManage.
 - **Addresses** ([addresses](docs/addresses.md)): improvements to the built features, then new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
 - **Wi-Fi** ([wifi](docs/wifi.md)): R10 (on-times per network & Pause now), R11 (smart-home preset & tuning advice), R7 (Zigbee hints), R12 (DFS radar advisor), WPA3/OWE, and 802.11k/`usteer` are built (real-device AP lab checks remain).

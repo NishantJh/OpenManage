@@ -156,7 +156,7 @@ Main user journeys, after v2 (each must work in at most 3 clicks from Home):
 1. _Is everything OK?_ Home: KPIs + Needs you list, each item with one button.
 2. _Fix a device that changed or went offline:_ Needs you item → Review / Check → device page.
 3. _Update firmware:_ Firmware updates → 4-step strip, one primary button per step, typed name at the end.
-4. _Restore a backup:_ Devices → device → Backups tab → Restore (password).
+4. _Restore a backup:_ Devices → device → Backups tab → Restore (password). A backup without an Ed25519 host key shows a CANNOT RESTORE tag and a disabled Restore button with the reason as its title. Giving OpenManage a login for a device, adding an access point and rebooting a device each ask for your OpenManage password first (`askAdminPassword`, sent as `admin_password`).
 5. _Give a guest Wi-Fi:_ Guest Wi-Fi → Show QR (or send it to a chat).
 6. _Fix bad roaming:_ Wi-Fi → Suggestions card → Preview fix → confirm.
 7. _Reserve an address:_ Devices → Addresses → Reserve.
