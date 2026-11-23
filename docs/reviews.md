@@ -87,7 +87,7 @@ Severity: **High** = fix before wider use. **Medium** = fix soon. **Low** = fix 
 | C1 | Smell | Auth | Role checks are opt-in per handler; nothing fails if one is forgotten |
 | C2 | Smell | Migrations | Four duplicate migration numbers; status lists live in both SQL CHECKs and Go |
 | C3 | Smell | Structure | 133 files in one package; same claim/busy/audit block copied into about 14 files |
-| C4 | Smell | Audit | Audit list returns the newest 100 only; no paging, no retention |
+| C4 | Smell | Audit | Audit list returns the newest 100 only; no paging, no retention (paging and 90-day retention since built) |
 
 ### High
 
@@ -232,7 +232,7 @@ Severity: **High** = fix before wider use. **Medium** = fix soon. **Low** = fix 
 ### Fix status (2026-11-13)
 
 Fixed in PRs #445 (S1), #446 (S3, S10), #447 (S2), #448 (S5, S9, S14), #449 (S4, C2 number check), #450 (S6), #451 (S8, S13), #452 (S11 part, S12 part), #455 (S7, C1, C4).
-Not done: C2 status-list DB test, C3 structure, S11 RSA/ECDSA host keys and backup flag, S12 key cleanup after a failed bootstrap, S13 rotation procedure, audit retention, password re-check on enroll and reboot (S2 list).
+Follow-ups built 2026-11-23: C2 (`status_lists_db_test.go`: every status value a Go query names must be allowed by a SQL CHECK), C3 (the lock-then-busy block is `claimDevice` in `device_gate.go` for flash prepare, restore, template, the three VLAN applies, path tests and usteer; the Wi-Fi, config and DHCP claims keep their own stale sweeps and call `deviceBusy`), S11 (a backup without an Ed25519 host key carries `cannot_restore`; the list shows CANNOT RESTORE and disables Restore), S12 (a bootstrap that installed the key but could not verify or save takes it off the device again, over the same password login), audit retention 90 days (`pruneAuditEvents`, daily with the monitoring prune), password re-check on enroll, add-access-point and reboot (`admin_password`). Not done: S13 rotation procedure.
 Deviations: S4 re-runs every file once on an existing database before recording; S12 uses an advisory lock, not a unique index (production may hold duplicates).
 New setting: `OPENMANAGE_TRUSTED_PROXY` ([docs/operations.md](operations.md#https-deployment-recommended-default)).
 
