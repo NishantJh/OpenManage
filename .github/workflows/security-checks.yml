@@ -2,7 +2,7 @@ name: Security Checks
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
   schedule:
@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: openmanage-security-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A label other than ci-go must not kill a running check.
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci-go' }}
 
 jobs:
   scope:
@@ -30,16 +31,29 @@ jobs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
       web: ${{ steps.scope.outputs.web }}
       go: ${{ steps.scope.outputs.go }}
+      queued: ${{ steps.queue.outputs.queued }}
     steps:
       - uses: actions/checkout@v7
       - id: scope
         uses: ./.github/actions/change-scope
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
+      - name: Queue gate
+        id: queue
+        # Merge-queue ordering: PR runs start only for the PR labelled `ci-go` (see AGENTS.md).
+        # Non-PR events (push, schedule, dispatch) always go.
+        env:
+          QUEUED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-go') }}
+        run: echo "queued=$QUEUED" >> "$GITHUB_OUTPUT"
+      - name: Fail until queued
+        if: steps.queue.outputs.queued != 'true' && steps.scope.outputs.docs_only != 'true'
+        run: |
+          echo "::error::Not queued: heavy jobs are skipped. The merge-queue owner adds label ci-go to start CI for this PR."
+          exit 1
 
   go-vulnerability-scan:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -63,7 +77,7 @@ jobs:
 
   frontend-dependency-audit:
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -104,7 +118,7 @@ jobs:
     # gosec + Semgrep CE, fully local: no Semgrep login, no telemetry, no SARIF upload.
     # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
