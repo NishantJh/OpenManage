@@ -347,6 +347,10 @@ L2 added typed records for the settings catalog (`recordsVersion` 3): `system / 
 
 UCI packages with no category yet (e.g. `snmpd`, `ddns`) are stored as raw sections under `other / uci section (device, package, section)` so nothing is dropped; a new category is added when a feature needs it.
 
+### 10.2a Login data (not device facts)
+
+No device data. `user_totp` (sealed secret, last used step), `user_recovery_codes` (hashes) and `api_tokens` (hash, expiry, last use) are OpenManage's own account tables (migration 094); the store has no bucket for them.
+
 ### 10.3 Slice
 
 | Slice             | What                                                                                                                                    | Done when                                                                                                                                                                            |

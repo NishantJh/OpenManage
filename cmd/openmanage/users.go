@@ -31,6 +31,7 @@ type userRecord struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	Disabled   bool       `json:"disabled"`
 	DisabledAt *time.Time `json:"disabled_at"`
+	TwoStep    bool       `json:"two_step"`
 }
 
 const userColumns = `id::text, username, role, created_at, disabled_at IS NOT NULL, disabled_at`
@@ -71,6 +72,10 @@ func (a *app) listUsers(w http.ResponseWriter, r *http.Request) {
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "could not read users")
 		return
+	}
+	two := a.twoStepUsers(r.Context())
+	for i := range out {
+		out[i].TwoStep = two[out[i].ID]
 	}
 	writeJSON(w, http.StatusOK, out)
 }

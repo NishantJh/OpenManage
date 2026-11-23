@@ -1217,6 +1217,7 @@
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  white-space: pre-line;
   user-select: all;
 }
 
@@ -1307,4 +1308,65 @@
 }
 .ui-check-reason {
   color: var(--bad-ink);
+}
+
+/* Account security modals (two-step login, API tokens) */
+.acct-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: stretch;
+}
+.acct-sec > button,
+.acct-sec > .acct-qr,
+.acct-sec > .ui-secret-once {
+  align-self: flex-start;
+}
+.acct-sec p {
+  margin: 0;
+}
+.acct-sec > * {
+  max-width: 100%;
+}
+.acct-qr {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 8px;
+}
+.acct-key {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+.acct-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.acct-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.acct-list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.acct-list-main small {
+  opacity: 0.7;
+}
+.acct-sec > .ui-secret-once + button {
+  margin-top: 6px;
 }
