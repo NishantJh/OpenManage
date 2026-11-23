@@ -294,6 +294,21 @@ let floor: T.FloorPlan = {
     { device_id: "d2", x: 3, y: 2, floor: "ground" },
     { device_id: "d3", x: 2.5, y: 6, floor: "first" },
   ],
+  room_hints: [
+    {
+      room_id: "r1",
+      occupied: true,
+      sensor_count: 1,
+      active_sensors: ["Living room Zigbee motion"],
+      last_changed: ago(2),
+    },
+    {
+      room_id: "r2",
+      occupied: false,
+      sensor_count: 1,
+      last_changed: ago(45),
+    },
+  ],
 };
 let calibration: T.CalibrationRoom[] = [
   { room_id: "r1", room_name: "Living room", samples: 3, last_at: ago(30), ready: true },
@@ -1089,7 +1104,9 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/usage" && d.interfaces) return [200, { ...d, enabled: false, interfaces: [] }];
     if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
     if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
-    if (p === "/api/floor-plan") return [200, { rooms: [], placements: [] }];
+    if (p === "/api/floor-plan") return [200, { rooms: [], placements: [], room_hints: [] }];
+    if (p === "/api/home-assistant/api")
+      return [200, { ...d, areas: [], anchors: [], zigbee_hints: [] }];
     if (p === "/api/guest-wifi") return [200, { groups: [] }];
     if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
     if (p === "/api/wifi/usteer")
@@ -1232,6 +1249,16 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
         placements: [
           ...d.placements,
           { device_id: "d5", x: 8, y: 2, floor: d.floors?.[0]?.id ?? "" },
+        ],
+        room_hints: [
+          ...(d.room_hints ?? []),
+          {
+            room_id: "r3",
+            occupied: true,
+            sensor_count: 2,
+            active_sensors: ["Master bedroom ceiling Zigbee occupancy", "Bedside motion sensor"],
+            last_changed: ago(1),
+          },
         ],
       },
     ];
@@ -2845,11 +2872,38 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ca_pem: "",
         token_set: true,
         status: "ok",
-        message: "Read 3 areas",
+        message: "Read 3 areas and 2 Zigbee presence hints.",
         last_sync_at: ago(12 * 60_000),
-        areas: [],
+        areas: [
+          { area_id: "living", name: "Living room", room_id: "r1", devices: 1 },
+          { area_id: "kitchen", name: "Kitchen", room_id: "r2", devices: 0 },
+        ],
         anchors: [],
-        rooms: [],
+        zigbee_hints: [
+          {
+            entity_id: "binary_sensor.living_motion",
+            device_name: "Living room Zigbee motion",
+            area_id: "living",
+            room_id: "r1",
+            sensor_kind: "motion",
+            occupied: true,
+            last_changed: ago(2),
+          },
+          {
+            entity_id: "binary_sensor.kitchen_occ",
+            device_name: "Kitchen Zigbee occupancy",
+            area_id: "kitchen",
+            room_id: "r2",
+            sensor_kind: "occupancy",
+            occupied: false,
+            last_changed: ago(45),
+          },
+        ],
+        rooms: [
+          { id: "r1", name: "Living room" },
+          { id: "r2", name: "Kitchen" },
+          { id: "r3", name: "Bedroom" },
+        ],
       },
     ];
   if (p === "/api/wifi/roaming-profile/preview") {

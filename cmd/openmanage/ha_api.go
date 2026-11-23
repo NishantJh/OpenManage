@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,16 +31,17 @@ import (
 // the keyed hash the Wi-Fi client list already uses.
 
 const (
-	haAPITokenAAD     = "openmanage:home-assistant-api:v1"
-	haAPIBodyLimit    = 32 << 10
-	haAPITimeout      = 25 * time.Second
-	haAPIReadLimit    = 8 << 20 // the device registry of a big home is a few hundred KB
-	haAPISyncEvery    = time.Hour
-	haAPIMaxDevices   = 5000
-	haAnchorRefresh   = 10 * time.Minute // an anchor's fingerprint is rewritten at most this often
-	haAPITokenMaxLen  = 2048
-	haAPINameMaxLen   = 100
-	haAPIStatusMaxLen = 300
+	haAPITokenAAD       = "openmanage:home-assistant-api:v1"
+	haAPIBodyLimit      = 32 << 10
+	haAPITimeout        = 25 * time.Second
+	haAPIReadLimit      = 8 << 20 // the device registry of a big home is a few hundred KB
+	haAPISyncEvery      = time.Hour
+	haAPIMaxDevices     = 5000
+	haAnchorRefresh     = 10 * time.Minute // an anchor's fingerprint is rewritten at most this often
+	haAPITokenMaxLen    = 2048
+	haAPINameMaxLen     = 100
+	haAPIStatusMaxLen   = 300
+	haAPIMaxZigbeeHints = 500
 )
 
 var errHAToken = errors.New("the stored Home Assistant token could not be read (check OPENMANAGE_ENCRYPTION_KEY)")
@@ -52,16 +54,41 @@ type haArea struct {
 }
 
 type haDeviceEntry struct {
+	ID          string     `json:"id"`
 	Name        string     `json:"name"`
 	NameByUser  string     `json:"name_by_user"`
 	AreaID      string     `json:"area_id"`
 	DisabledBy  *string    `json:"disabled_by"`
 	Connections [][]string `json:"connections"`
+	Identifiers [][]string `json:"identifiers"`
+}
+
+type haEntityEntry struct {
+	EntityID            string  `json:"entity_id"`
+	DeviceID            string  `json:"device_id"`
+	AreaID              string  `json:"area_id"`
+	DisabledBy          *string `json:"disabled_by"`
+	Platform            string  `json:"platform"`
+	DeviceClass         string  `json:"device_class"`
+	OriginalDeviceClass string  `json:"original_device_class"`
+}
+
+type haStateEntry struct {
+	EntityID    string `json:"entity_id"`
+	State       string `json:"state"`
+	LastChanged string `json:"last_changed"`
+	Attributes  struct {
+		DeviceClass  string `json:"device_class"`
+		FriendlyName string `json:"friendly_name"`
+	} `json:"attributes"`
 }
 
 type haRegistry struct {
-	Areas   []haArea
-	Devices []haDeviceEntry
+	Areas           []haArea
+	Devices         []haDeviceEntry
+	Entities        []haEntityEntry
+	States          []haStateEntry
+	HintsIncomplete bool
 }
 
 // haRegistryFetcher reads the registries; the WebSocket client is the real one, tests use a fake.
@@ -139,34 +166,71 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 	if f, err := read(); err != nil || f.Type != "auth_ok" {
 		return reg, errors.New("the Home Assistant server refused the token (it must be a long-lived access token of an administrator)")
 	}
-	for id, typ := range map[int]string{1: "config/area_registry/list", 2: "config/device_registry/list"} {
-		if err := conn.WriteJSON(map[string]any{"id": id, "type": typ}); err != nil {
+	cmds := []struct {
+		id  int
+		typ string
+	}{
+		{1, "config/area_registry/list"},
+		{2, "config/device_registry/list"},
+		{3, "config/entity_registry/list"},
+		{4, "get_states"},
+	}
+	for _, c := range cmds {
+		if err := conn.WriteJSON(map[string]any{"id": c.id, "type": c.typ}); err != nil {
 			return reg, errors.New("could not talk to Home Assistant")
 		}
 	}
-	for got := 0; got < 2; {
+	seen := map[int]bool{}
+	for len(seen) < len(cmds) {
 		f, err := read()
 		if err != nil {
-			return reg, errors.New("the Home Assistant server did not answer in time")
+			if seen[1] && seen[2] {
+				reg.HintsIncomplete = true
+				break
+			}
+			return haRegistry{}, errors.New("the Home Assistant server did not answer in time")
 		}
-		if f.Type != "result" || (f.ID != 1 && f.ID != 2) {
+		if f.Type != "result" || f.ID < 1 || f.ID > len(cmds) || seen[f.ID] {
 			continue
 		}
+		seen[f.ID] = true
 		if !f.Success {
-			return reg, errors.New("the Home Assistant server would not list areas and devices (the token must belong to an administrator)")
+			if f.ID <= 2 {
+				return haRegistry{}, errors.New("the Home Assistant server would not list areas and devices (the token must belong to an administrator)")
+			}
+			reg.HintsIncomplete = true
+			continue
 		}
-		if r := bytes.TrimSpace(f.Result); len(r) == 0 || r[0] != '[' {
-			return reg, errors.New("the Home Assistant server sent an unexpected answer")
+		r := bytes.TrimSpace(f.Result)
+		if len(r) == 0 || r[0] != '[' {
+			if f.ID <= 2 {
+				return haRegistry{}, errors.New("the Home Assistant server sent an unexpected answer")
+			}
+			reg.HintsIncomplete = true
+			continue
 		}
-		if f.ID == 1 {
+		switch f.ID {
+		case 1:
 			err = json.Unmarshal(f.Result, &reg.Areas)
-		} else {
+		case 2:
 			err = json.Unmarshal(f.Result, &reg.Devices)
+		case 3:
+			if err = json.Unmarshal(f.Result, &reg.Entities); err != nil {
+				reg.Entities = nil
+				reg.HintsIncomplete = true
+			}
+		case 4:
+			if err = json.Unmarshal(f.Result, &reg.States); err != nil {
+				reg.States = nil
+				reg.HintsIncomplete = true
+			}
 		}
-		if err != nil {
-			return reg, errors.New("the Home Assistant server sent an unexpected answer")
+		if err != nil && f.ID <= 2 {
+			return haRegistry{}, errors.New("the Home Assistant server sent an unexpected answer")
 		}
-		got++
+	}
+	if !seen[1] || !seen[2] {
+		return haRegistry{}, errors.New("the Home Assistant server did not answer in time")
 	}
 	return reg, nil
 }
@@ -218,6 +282,139 @@ func haAnchorsFromRegistry(reg haRegistry, key []byte) ([]haArea, []haAnchorEntr
 		}
 	}
 	return areas, anchors
+}
+
+// ---- Zigbee presence hints (read-only hints only; never calibration anchors) ----
+
+type haZigbeeHint struct {
+	EntityID    string
+	AreaID      string
+	DeviceName  string
+	SensorKind  string
+	Occupied    bool
+	LastChanged *time.Time
+}
+
+func haDeviceHasMAC(d haDeviceEntry) bool {
+	for _, c := range d.Connections {
+		if len(c) == 2 && c[0] == "mac" {
+			if _, ok := normalizeMAC(c[1]); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func haDeviceIsZigbee(d haDeviceEntry, platform string) bool {
+	for _, c := range d.Connections {
+		if len(c) >= 1 && strings.EqualFold(c[0], "zigbee") {
+			return true
+		}
+	}
+	for _, id := range d.Identifiers {
+		if len(id) == 0 {
+			continue
+		}
+		dom := strings.ToLower(id[0])
+		if dom == "zha" || dom == "zigbee2mqtt" || dom == "deconz" {
+			return true
+		}
+		if dom == "mqtt" && len(id) > 1 && strings.Contains(strings.ToLower(id[1]), "zigbee2mqtt") {
+			return true
+		}
+	}
+	switch strings.ToLower(platform) {
+	case "zha", "zigbee2mqtt", "deconz":
+		return true
+	}
+	return false
+}
+
+// haZigbeeHintsFromRegistry extracts room occupancy/motion/presence hints from enabled Zigbee
+// binary sensors in known areas. Pure. Never produces Wi-Fi calibration anchors.
+func haZigbeeHintsFromRegistry(reg haRegistry) []haZigbeeHint {
+	knownAreas := map[string]bool{}
+	for _, ar := range reg.Areas {
+		if ar.ID != "" && len(ar.ID) <= 100 {
+			knownAreas[ar.ID] = true
+		}
+	}
+	devices := map[string]haDeviceEntry{}
+	for _, d := range reg.Devices {
+		if d.ID == "" || d.DisabledBy != nil || haDeviceHasMAC(d) {
+			continue
+		}
+		devices[d.ID] = d
+	}
+	states := map[string]haStateEntry{}
+	for _, st := range reg.States {
+		if st.EntityID != "" {
+			states[st.EntityID] = st
+		}
+	}
+	hints := []haZigbeeHint{}
+	seen := map[string]bool{}
+	for _, e := range reg.Entities {
+		if e.DisabledBy != nil || !strings.HasPrefix(e.EntityID, "binary_sensor.") || len(e.EntityID) > 160 || seen[e.EntityID] {
+			continue
+		}
+		dev, hasDev := devices[e.DeviceID]
+		if !hasDev || !haDeviceIsZigbee(dev, e.Platform) {
+			continue
+		}
+		areaID := dev.AreaID
+		if e.AreaID != "" {
+			areaID = e.AreaID
+		}
+		if !knownAreas[areaID] {
+			continue
+		}
+		st := states[e.EntityID]
+		kind := strings.ToLower(strings.TrimSpace(e.DeviceClass))
+		if kind == "" {
+			kind = strings.ToLower(strings.TrimSpace(e.OriginalDeviceClass))
+		}
+		if kind == "" {
+			kind = strings.ToLower(strings.TrimSpace(st.Attributes.DeviceClass))
+		}
+		switch kind {
+		case "occupancy", "motion", "presence":
+		default:
+			continue
+		}
+		name := clip(dev.NameByUser, haAPINameMaxLen)
+		if name == "" {
+			name = clip(dev.Name, haAPINameMaxLen)
+		}
+		if name == "" {
+			name = clip(st.Attributes.FriendlyName, haAPINameMaxLen)
+		}
+		if name == "" {
+			name = clip(e.EntityID, haAPINameMaxLen)
+		}
+		var changed *time.Time
+		if st.LastChanged != "" {
+			if t, err := time.Parse(time.RFC3339Nano, st.LastChanged); err == nil {
+				u := t.UTC()
+				changed = &u
+			}
+		}
+		seen[e.EntityID] = true
+		hints = append(hints, haZigbeeHint{
+			EntityID:    e.EntityID,
+			AreaID:      areaID,
+			DeviceName:  name,
+			SensorKind:  kind,
+			Occupied:    strings.EqualFold(strings.TrimSpace(st.State), "on"),
+			LastChanged: changed,
+		})
+	}
+	sort.Slice(hints, func(i, j int) bool { return hints[i].EntityID < hints[j].EntityID })
+	if len(hints) > haAPIMaxZigbeeHints {
+		hints = hints[:haAPIMaxZigbeeHints]
+	}
+	return hints
 }
 
 // ---- Settings ----
@@ -314,16 +511,25 @@ func (a *app) syncHA(ctx context.Context) error {
 		return errHAToken
 	}
 	areas, anchors := haAnchorsFromRegistry(reg, key)
-	if err := a.storeHARegistry(ctx, areas, anchors); err != nil {
+	var hints []haZigbeeHint
+	updateHints := !reg.HintsIncomplete
+	if updateHints {
+		hints = haZigbeeHintsFromRegistry(reg)
+	}
+	if err := a.storeHARegistry(ctx, areas, anchors, hints, updateHints); err != nil {
 		log.Printf("home assistant registry could not be stored")
 		a.recordHAAPIStatus(ctx, false, "could not store the areas and devices", false)
 		return errors.New("could not store the areas and devices")
 	}
-	a.recordHAAPIStatus(ctx, true, "Read "+strconv.Itoa(len(areas))+" areas and "+strconv.Itoa(len(anchors))+" devices with a hardware address.", true)
+	msg := "Read " + strconv.Itoa(len(areas)) + " areas and " + strconv.Itoa(len(anchors)) + " devices with a hardware address"
+	if updateHints && len(hints) > 0 {
+		msg += " plus " + strconv.Itoa(len(hints)) + " Zigbee presence hints"
+	}
+	a.recordHAAPIStatus(ctx, true, msg+".", true)
 	return nil
 }
 
-func (a *app) storeHARegistry(ctx context.Context, areas []haArea, anchors []haAnchorEntry) error {
+func (a *app) storeHARegistry(ctx context.Context, areas []haArea, anchors []haAnchorEntry, hints []haZigbeeHint, updateHints bool) error {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -363,6 +569,23 @@ func (a *app) storeHARegistry(ctx context.Context, areas []haArea, anchors []haA
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM wifi_room_samples WHERE anchor_key IS NOT NULL AND NOT (anchor_key = ANY($1::bytea[]))`, keys); err != nil {
 		return err
+	}
+	if updateHints {
+		entityIDs := make([]string, 0, len(hints))
+		for _, h := range hints {
+			entityIDs = append(entityIDs, h.EntityID)
+			if _, err := tx.Exec(ctx, `INSERT INTO ha_zigbee_hints(entity_id,area_id,device_name,sensor_kind,occupied,last_changed,updated_at)
+				VALUES($1,$2,$3,$4,$5,$6,NOW())
+				ON CONFLICT (entity_id) DO UPDATE SET
+					area_id=EXCLUDED.area_id, device_name=EXCLUDED.device_name, sensor_kind=EXCLUDED.sensor_kind,
+					occupied=EXCLUDED.occupied, last_changed=EXCLUDED.last_changed, updated_at=NOW()`,
+				h.EntityID, h.AreaID, h.DeviceName, h.SensorKind, h.Occupied, h.LastChanged); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM ha_zigbee_hints WHERE NOT (entity_id = ANY($1::text[]))`, entityIDs); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }
@@ -470,17 +693,36 @@ type haRoomView struct {
 	Name string `json:"name"`
 }
 
+type haAPIZigbeeHintView struct {
+	EntityID    string     `json:"entity_id"`
+	DeviceName  string     `json:"device_name"`
+	AreaID      string     `json:"area_id"`
+	RoomID      *string    `json:"room_id"`
+	SensorKind  string     `json:"sensor_kind"`
+	Occupied    bool       `json:"occupied"`
+	LastChanged *time.Time `json:"last_changed,omitempty"`
+}
+
+type roomPresenceHint struct {
+	RoomID        string     `json:"room_id"`
+	Occupied      bool       `json:"occupied"`
+	SensorCount   int        `json:"sensor_count"`
+	ActiveSensors []string   `json:"active_sensors,omitempty"`
+	LastChanged   *time.Time `json:"last_changed,omitempty"`
+}
+
 type haAPIView struct {
-	Enabled    bool              `json:"enabled"`
-	URL        string            `json:"url"`
-	CAPEM      string            `json:"ca_pem"`
-	TokenSet   bool              `json:"token_set"`
-	Status     string            `json:"status"`
-	Message    string            `json:"message"`
-	LastSyncAt *time.Time        `json:"last_sync_at"`
-	Areas      []haAPIAreaView   `json:"areas"`
-	Anchors    []haAPIAnchorView `json:"anchors"`
-	Rooms      []haRoomView      `json:"rooms"`
+	Enabled     bool                  `json:"enabled"`
+	URL         string                `json:"url"`
+	CAPEM       string                `json:"ca_pem"`
+	TokenSet    bool                  `json:"token_set"`
+	Status      string                `json:"status"`
+	Message     string                `json:"message"`
+	LastSyncAt  *time.Time            `json:"last_sync_at"`
+	Areas       []haAPIAreaView       `json:"areas"`
+	Anchors     []haAPIAnchorView     `json:"anchors"`
+	ZigbeeHints []haAPIZigbeeHintView `json:"zigbee_hints"`
+	Rooms       []haRoomView          `json:"rooms"`
 }
 
 func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
@@ -489,7 +731,8 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 		return haAPIView{}, err
 	}
 	v := haAPIView{Enabled: s.Enabled, URL: s.URL, CAPEM: s.CAPEM, TokenSet: len(s.Token) > 0, Status: s.LastStatus,
-		Message: s.LastMessage, LastSyncAt: s.LastSyncAt, Areas: []haAPIAreaView{}, Anchors: []haAPIAnchorView{}, Rooms: []haRoomView{}}
+		Message: s.LastMessage, LastSyncAt: s.LastSyncAt, Areas: []haAPIAreaView{}, Anchors: []haAPIAnchorView{},
+		ZigbeeHints: []haAPIZigbeeHintView{}, Rooms: []haRoomView{}}
 	layout, err := a.loadFloorLayout(ctx)
 	if err != nil {
 		return v, err
@@ -521,15 +764,101 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 	if err != nil {
 		return v, err
 	}
-	defer arows.Close()
 	for arows.Next() {
 		var an haAPIAnchorView
 		if err := arows.Scan(&an.ID, &an.Name, &an.AreaID, &an.Excluded, &an.Matched); err != nil {
+			arows.Close()
 			return v, err
 		}
 		v.Anchors = append(v.Anchors, an)
 	}
-	return v, arows.Err()
+	if err := arows.Err(); err != nil {
+		arows.Close()
+		return v, err
+	}
+	arows.Close()
+
+	zrows, err := a.db.Query(ctx, `SELECT h.entity_id, h.device_name, h.area_id, ar.room_id, h.sensor_kind, h.occupied, h.last_changed
+		FROM ha_zigbee_hints h JOIN ha_areas ar USING (area_id)
+		ORDER BY lower(h.device_name), h.entity_id`)
+	if err != nil {
+		return v, err
+	}
+	defer zrows.Close()
+	for zrows.Next() {
+		var zh haAPIZigbeeHintView
+		if err := zrows.Scan(&zh.EntityID, &zh.DeviceName, &zh.AreaID, &zh.RoomID, &zh.SensorKind, &zh.Occupied, &zh.LastChanged); err != nil {
+			return v, err
+		}
+		if zh.RoomID != nil && !known[*zh.RoomID] {
+			zh.RoomID = nil
+		}
+		v.ZigbeeHints = append(v.ZigbeeHints, zh)
+	}
+	return v, zrows.Err()
+}
+
+// loadRoomPresenceHints summarizes read-only Zigbee occupancy/motion hints per floor-plan room
+// when the Home Assistant API placement integration is enabled.
+func (a *app) loadRoomPresenceHints(ctx context.Context, layout floorLayout) ([]roomPresenceHint, error) {
+	s, err := a.loadHAAPISettings(ctx)
+	if err != nil || !s.Enabled || len(layout.Rooms) == 0 {
+		return nil, nil
+	}
+	known := map[string]bool{}
+	for _, r := range layout.Rooms {
+		known[r.ID] = true
+	}
+	rows, err := a.db.Query(ctx, `SELECT ar.room_id, h.device_name, h.occupied, h.last_changed
+		FROM ha_zigbee_hints h
+		JOIN ha_areas ar USING (area_id)
+		WHERE ar.room_id IS NOT NULL
+		ORDER BY ar.room_id, lower(h.device_name), h.entity_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byRoom := map[string]*roomPresenceHint{}
+	seenActive := map[string]map[string]bool{}
+	var order []string
+	for rows.Next() {
+		var roomID, devName string
+		var occ bool
+		var changed *time.Time
+		if err := rows.Scan(&roomID, &devName, &occ, &changed); err != nil {
+			return nil, err
+		}
+		if !known[roomID] {
+			continue
+		}
+		rp := byRoom[roomID]
+		if rp == nil {
+			rp = &roomPresenceHint{RoomID: roomID}
+			byRoom[roomID] = rp
+			seenActive[roomID] = map[string]bool{}
+			order = append(order, roomID)
+		}
+		rp.SensorCount++
+		if occ {
+			rp.Occupied = true
+			if !seenActive[roomID][devName] {
+				seenActive[roomID][devName] = true
+				rp.ActiveSensors = append(rp.ActiveSensors, devName)
+			}
+		}
+		if changed != nil && (rp.LastChanged == nil || changed.After(*rp.LastChanged)) {
+			t := *changed
+			rp.LastChanged = &t
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]roomPresenceHint, 0, len(order))
+	for _, id := range order {
+		out = append(out, *byRoom[id])
+	}
+	return out, nil
 }
 
 func (a *app) writeHAAPIView(w http.ResponseWriter, r *http.Request, code int) {

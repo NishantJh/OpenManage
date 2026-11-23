@@ -1351,6 +1351,7 @@ export default function MapPage({
                     name: d.c.label || d.c.name || "Unknown device",
                     connected: d.c.connected,
                   }))}
+                presenceHint={plan?.room_hints?.find((h) => h.room_id === zoomedRoom.id)}
                 canEdit={canEdit}
                 onCalibrate={() => setCalRoom(zoomedRoom.id)}
                 onEditWalls={() => openWalls(zoomedRoom.id)}
