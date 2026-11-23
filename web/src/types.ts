@@ -166,6 +166,14 @@ export type ConfigChangeBatchRecord = ConfigChangeRecord & {
 export type DeviceSettingsOption = { name: string; value?: string; secret: boolean };
 export type DeviceSettingsSection = { name: string; type: string; options: DeviceSettingsOption[] };
 export type DeviceSettingsPackage = { version: string; sections: DeviceSettingsSection[] };
+export type DeviceWifiCapabilities = {
+  wpad_variant: string;
+  wpad_package?: string;
+  supports_wpa3: boolean;
+  supports_owe: boolean;
+  wpad_reason?: string;
+  smart_home_clients?: number;
+};
 export type DeviceSettings = {
   device_id: string;
   captured_at: string;
@@ -173,6 +181,7 @@ export type DeviceSettings = {
   read_at: string;
   read_source: string;
   packages: Record<string, DeviceSettingsPackage>;
+  wifi_capabilities?: DeviceWifiCapabilities;
   fields?: SettingField[];
   interface_fields?: SettingField[];
   dhcp_fields?: SettingField[];

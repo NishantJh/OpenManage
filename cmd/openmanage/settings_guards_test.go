@@ -199,3 +199,72 @@ func TestExistingNamesAndRadioBandGuards(t *testing.T) {
 		t.Errorf("interface device field: kind=%s options=%v", device.Kind, device.Options)
 	}
 }
+
+func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
+	items := []configBatchItem{
+		{Setting: "wireless.w0.encryption", NewValue: "sae"},
+	}
+	pskCfg := uciConfig{"wireless.w0.encryption": "psk2", "wireless.w0.key": "secretpass"}
+	if msg := wifiSecurityGuard(variantFull, pskCfg, items); msg != "" {
+		t.Fatalf("variantFull unexpected error: %q", msg)
+	}
+	if msg := wifiSecurityGuard(variantUnknown, pskCfg, items); msg != "" {
+		t.Fatalf("variantUnknown unexpected error: %q", msg)
+	}
+	for _, v := range []hostapdVariant{variantMini, variantBasic} {
+		if msg := wifiSecurityGuard(v, pskCfg, items); !strings.Contains(msg, "full wpad package") {
+			t.Fatalf("%s expected full wpad guard, got %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "owe"}}); !strings.Contains(msg, "full wpad package") {
+			t.Fatalf("%s OWE expected full wpad guard, got %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+			t.Fatalf("%s psk2 unexpected error: %q", v, msg)
+		}
+	}
+	// Switching from passwordless OWE/open to PSK/SAE without a key must be refused.
+	oweNoKey := uciConfig{"wireless.w0.encryption": "owe"}
+	if msg := wifiSecurityGuard(variantFull, oweNoKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); !strings.Contains(msg, "needs a passphrase") {
+		t.Fatalf("owe -> psk2 with empty key expected passphrase refusal, got %q", msg)
+	}
+	oweWithKey := uciConfig{"wireless.w0.encryption": "owe", "wireless.w0.key": "secretpass"}
+	if msg := wifiSecurityGuard(variantFull, oweWithKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+		t.Fatalf("owe -> psk2 with key unexpected error: %q", msg)
+	}
+
+	cfg := uciConfig{
+		"wireless.w0":            "wifi-iface",
+		"wireless.w0.device":     "radio0",
+		"wireless.w0.mode":       "ap",
+		"wireless.w0.encryption": "psk2",
+	}
+	fields := applyWifiSecurityCapabilities(wirelessFields(cfg), cfg, wifiPackageInfo{Variant: variantBasic, Package: "wpad-basic-mbedtls"})
+	for _, f := range fields {
+		if f.Key == "wireless.w0.encryption" {
+			for _, opt := range f.Options {
+				if opt == "sae" || opt == "sae-mixed" || opt == "owe" {
+					t.Fatalf("basic wpad must not expose %q in %v", opt, f.Options)
+				}
+			}
+			if !strings.Contains(f.Help, "are hidden because") {
+				t.Fatalf("expected hidden-options explanation in help: %q", f.Help)
+			}
+		}
+	}
+	// Preserve current value when the interface already uses sae-mixed.
+	cfg["wireless.w0.encryption"] = "sae-mixed"
+	fields = applyWifiSecurityCapabilities(wirelessFields(cfg), cfg, wifiPackageInfo{Variant: variantBasic, Package: "wpad-basic-mbedtls"})
+	foundCurrent := false
+	for _, f := range fields {
+		if f.Key == "wireless.w0.encryption" {
+			for _, opt := range f.Options {
+				if opt == "sae-mixed" {
+					foundCurrent = true
+				}
+			}
+		}
+	}
+	if !foundCurrent {
+		t.Fatal("expected current sae-mixed option to remain in choices")
+	}
+}

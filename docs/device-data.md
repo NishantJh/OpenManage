@@ -255,14 +255,14 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Observations | Leases, neighbours (ARP), bridge FDB, swconfig switch ARL (planned, C3p), port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
 | Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
 | Clients | Wi-Fi clients, signal, roams, rooms; planned: link rates and retries from `iw station dump` (G7a quality word) | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
-| Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored; shown later) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
+| Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored and used by advisor) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
 | Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
-UX6 (device page), UX7 (Wi-Fi page), OB6a (`MeshWpadCard`), and UX12 page polish (Updates cards, Software/Extra packages kit, Guest Wi-Fi, Activity unified feed, Integrations how-tos) store nothing new: they read existing buckets (`device/package` in `Facts` for OB6a, and existing routes for UX6/UX7/UX12).
+UX6 (device page), UX7 (Wi-Fi page), OB6a (`MeshWpadCard`), UX12 page polish (Updates cards, Software/Extra packages kit, Guest Wi-Fi, Activity unified feed, Integrations how-tos), DFS radar advisor suggestions (`wifi_advisor.go`), and WPA3/OWE security choices (`settings_view.go`, `settings_guards.go`) store nothing new: they read existing buckets (`device/package` in `Facts` for OB6a, `wifi / radar event`, `wifi / network`, `firmware_inventories`, `wifi_clients`, and existing routes for UX6/UX7/UX12).
 
 ### 9.2 Rules
 
@@ -308,8 +308,8 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | network (SSID) | security (WPA2, WPA2/3, WPA3, OWE, open), roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
 | wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
-| wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored, shown later) |
-| wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored, shown later) |
+| wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored and used by advisor) |
+| wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored and used by advisor) |
 | services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
 | wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |

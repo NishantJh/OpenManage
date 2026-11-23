@@ -11,6 +11,7 @@ const securityLabel: Record<string, string> = {
   psk: "WPA",
   sae: "WPA3",
   "sae-mixed": "WPA2/WPA3",
+  owe: "Open encrypted (OWE)",
   none: "Open (no password)",
 };
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
