@@ -19,6 +19,7 @@ var userTableWrite = regexp.MustCompile(`(?is)\b(?:insert\s+into|update|delete\s
 	`ipam_plan_roles|ipam_plan_tags|wifi_roaming_excluded|ipam_auto_rules|ipam_stale_rules|` +
 	`wifi_auto_channel_settings|best_practice_dismissals|attention_dismissals|ha_areas|ha_anchors|` +
 	`floor_plan|floor_plan_image|shared_settings|shared_wifi_secrets|device_package_sets|wifi_usteer_settings|` +
+	`wifi_schedules|` +
 	`devices\s+set[^;]*?\b(?:role|dhcp_host|wifi_absent|name)\s*=|` +
 	`(?:insert\s+into|delete\s+from)\s+devices)\b`)
 
