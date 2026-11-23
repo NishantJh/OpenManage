@@ -111,6 +111,7 @@ export type UserRecord = {
   created_at: string;
   disabled: boolean;
   disabled_at: string | null;
+  two_step?: boolean;
 };
 export type WritableSetting = { key: string; label: string; help: string };
 export type ConfigChangeRecord = {

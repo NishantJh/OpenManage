@@ -18,6 +18,7 @@ import AddDeviceModal from "./AddDeviceModal";
 import PrepareDevice from "./PrepareDevice";
 import ConfigModal from "./ConfigModal";
 import PasswordModal from "./PasswordModal";
+import { ApiTokensModal, TwoStepModal } from "./AccountSecurity";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import { Button, Modal, useAutoClear } from "./ui";
 import { useUIPrefs } from "../useUIPrefs";
@@ -40,7 +41,9 @@ export default function Dashboard({
     [showWizard, setShowWizard] = useState(false),
     [wizardDevice, setWizardDevice] = useState<Device | null>(null),
     [configDevice, setConfigDevice] = useState<Device | null>(null),
-    [changingPassword, setChangingPassword] = useState(false);
+    [changingPassword, setChangingPassword] = useState(false),
+    [twoStepOpen, setTwoStepOpen] = useState(false),
+    [tokensOpen, setTokensOpen] = useState(false);
   const uiPrefs = useUIPrefs();
   useAutoClear(Boolean(notice), () => setNotice(""), 9000);
   // A failed Simple/Expert save used to surface on the Settings page's toggle; the toggle is
@@ -115,6 +118,8 @@ export default function Dashboard({
         simpleBusy={uiPrefs.busy}
         onLogout={onLogout}
         onChangePassword={() => setChangingPassword(true)}
+        onTwoStep={() => setTwoStepOpen(true)}
+        onApiTokens={() => setTokensOpen(true)}
         onAddDevice={() => openWizard(null)}
         overlays={
           <>
@@ -169,6 +174,16 @@ export default function Dashboard({
               </Modal>
             )}
             <AdminPasswordPrompt />
+            {twoStepOpen && (
+              <TwoStepModal
+                onClose={() => setTwoStepOpen(false)}
+                onDone={(text) => {
+                  setTwoStepOpen(false);
+                  setNotice(text);
+                }}
+              />
+            )}
+            {tokensOpen && <ApiTokensModal onClose={() => setTokensOpen(false)} />}
             {changingPassword && (
               <PasswordModal
                 target={null}

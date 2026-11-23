@@ -22,6 +22,8 @@ export default function AppShell({
   simpleBusy = false,
   onLogout,
   onChangePassword,
+  onTwoStep,
+  onApiTokens,
   onAddDevice,
   children,
   overlays,
@@ -36,6 +38,8 @@ export default function AppShell({
   simpleBusy?: boolean;
   onLogout: () => void;
   onChangePassword: () => void;
+  onTwoStep: () => void;
+  onApiTokens: () => void;
   onAddDevice: () => void;
   children: ReactNode;
   overlays: ReactNode;
@@ -258,6 +262,28 @@ export default function AppShell({
                   >
                     <KeyRound size={14} /> Change password
                   </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      onTwoStep();
+                    }}
+                  >
+                    <KeyRound size={14} /> Two-step login
+                  </button>
+                  {role === "admin" && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        onApiTokens();
+                      }}
+                    >
+                      <KeyRound size={14} /> API tokens
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
