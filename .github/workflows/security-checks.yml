@@ -20,10 +20,10 @@ concurrency:
 
 jobs:
   scope:
-    # GitHub-hosted on purpose: this takes seconds, so docs-only PRs finish without queueing
-    # for the persistent runners. Only the heavy jobs below use CI_RUNNER.
+    # Persistent runner only (owner rule): this takes seconds; docs-only PRs skip the heavy jobs below
+    # so they do not hold a runner long.
     name: security-scope
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
