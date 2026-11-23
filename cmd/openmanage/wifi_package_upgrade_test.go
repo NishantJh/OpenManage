@@ -32,7 +32,6 @@ Installing ucode-mod-ubus (2025.02.1)
 	}
 }
 
-
 func TestWifiApkDriftCheckFailsClosed(t *testing.T) {
 	installed := []firmwarePackage{{Name: "ucode", Version: "1.0"}}
 	if drift, check := wifiApkDriftCheck("error", "", installed, "wpad-mbedtls"); check.Status != "failed" || len(drift) != 0 {

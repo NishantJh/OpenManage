@@ -83,7 +83,6 @@ func wifiApkDrift(output string, installed []firmwarePackage, skip string) []wif
 	return out
 }
 
- 
 // wifiApkDriftCheck fails closed when apk cannot simulate the dependency changes.
 // An empty drift list is meaningful only after a successful simulation.
 func wifiApkDriftCheck(status, output string, installed []firmwarePackage, skip string) ([]wifiPackageChange, upgradeCheck) {
