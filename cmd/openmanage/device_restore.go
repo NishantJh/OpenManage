@@ -305,14 +305,10 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	// Serialised with config changes and firmware upgrades on this device.
-	_, err = tx.Exec(r.Context(), lockDeviceSQL, deviceID)
-	if err == nil {
-		_, err = tx.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
-	}
-	var busy string
-	if err == nil {
-		busy, err = deviceBusy(r.Context(), tx, deviceID)
-	}
+	busy, err := claimDevice(r.Context(), tx, deviceID, func() error {
+		_, e := tx.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
+		return e
+	})
 	if err == nil && busy != "" {
 		writeError(w, http.StatusConflict, busy)
 		return

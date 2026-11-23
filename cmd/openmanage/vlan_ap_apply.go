@@ -294,12 +294,7 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var locked int
-	if err := tx.QueryRow(r.Context(), lockDeviceSQL, run.APDeviceID).Scan(&locked); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the AP change")
-		return
-	}
-	if msg, err := deviceBusy(r.Context(), tx, run.APDeviceID); err != nil {
+	if msg, err := claimDevice(r.Context(), tx, run.APDeviceID, nil); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the AP change")
 		return
 	} else if msg != "" {

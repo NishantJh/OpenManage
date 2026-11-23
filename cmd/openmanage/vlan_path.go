@@ -581,12 +581,7 @@ func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 	lockIDs := []string{plan.Router.DeviceID, plan.AP.DeviceID}
 	sort.Strings(lockIDs)
 	for _, id := range lockIDs {
-		var locked int
-		if err := tx.QueryRow(r.Context(), lockDeviceSQL, id).Scan(&locked); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not start the path test")
-			return
-		}
-		if msg, err := deviceBusy(r.Context(), tx, id); err != nil {
+		if msg, err := claimDevice(r.Context(), tx, id, nil); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not start the path test")
 			return
 		} else if msg != "" {

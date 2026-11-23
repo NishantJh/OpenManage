@@ -500,16 +500,15 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), lockDeviceSQL, targetID); err != nil {
+	busy, err := claimDevice(r.Context(), tx, targetID, func() error {
+		_, e := tx.Exec(r.Context(), `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+			WHERE target_id=$1 AND status='applying' AND started_at < NOW() - INTERVAL '1 hour'`, targetID)
+		return e
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "target device not found")
 		return
 	}
-	if _, err = tx.Exec(r.Context(), `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
-		WHERE target_id=$1 AND status='applying' AND started_at < NOW() - INTERVAL '1 hour'`, targetID); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the template run")
-		return
-	}
-	busy, err := deviceBusy(r.Context(), tx, targetID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the template run")
 		return

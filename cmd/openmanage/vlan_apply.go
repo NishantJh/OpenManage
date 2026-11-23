@@ -592,12 +592,7 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var locked int
-	if err := tx.QueryRow(r.Context(), lockDeviceSQL, run.RouterDeviceID).Scan(&locked); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not start the change")
-		return
-	}
-	if msg, err := deviceBusy(r.Context(), tx, run.RouterDeviceID); err != nil {
+	if msg, err := claimDevice(r.Context(), tx, run.RouterDeviceID, nil); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	} else if msg != "" {
