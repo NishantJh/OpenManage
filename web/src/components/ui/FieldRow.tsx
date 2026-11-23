@@ -16,7 +16,7 @@ export function FieldRow({
   help?: string;
   technical?: string;
   showTechnical?: boolean;
-  state?: "changed" | "locked";
+  state?: "changed" | "edited" | "outside" | "locked";
   error?: string;
   render: (ids: { labelId: string; describedBy: string }) => ReactNode;
 }) {
@@ -24,7 +24,8 @@ export function FieldRow({
     labelId = `${base}-l`,
     helpId = `${base}-h`,
     errId = `${base}-e`,
-    describedBy = [help ? helpId : "", error ? errId : ""].filter(Boolean).join(" ");
+    hasHelp = Boolean(help || (showTechnical && technical)),
+    describedBy = [hasHelp ? helpId : "", error ? errId : ""].filter(Boolean).join(" ");
   return (
     <div className={`ui-fieldrow${error ? " ui-fieldrow-error" : ""}`}>
       <div className="ui-fieldrow-text">
@@ -33,14 +34,20 @@ export function FieldRow({
           {state === "changed" && (
             <span className="ui-fieldrow-mark ui-fieldrow-changed">Changed</span>
           )}
+          {state === "edited" && (
+            <span className="ui-fieldrow-mark ui-fieldrow-edited">Edited</span>
+          )}
+          {state === "outside" && (
+            <span className="ui-fieldrow-mark ui-fieldrow-outside">Changed outside</span>
+          )}
           {state === "locked" && <span className="ui-fieldrow-mark">Locked</span>}
         </span>
-        {help && (
+        {hasHelp && (
           <span id={helpId} className="ui-fieldrow-help">
             {help}
+            {showTechnical && technical && <code className="ui-fieldrow-tech">{technical}</code>}
           </span>
         )}
-        {showTechnical && technical && <code className="ui-fieldrow-tech">{technical}</code>}
         {error && (
           <span id={errId} className="ui-fieldrow-err" role="alert">
             {error}

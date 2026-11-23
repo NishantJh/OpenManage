@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { apiJSON } from "../api";
-import type { Device, HealthResponse } from "../types";
+import type { Device, HealthDetail, HealthResponse } from "../types";
 
 export function useHealthCheck({
   setDevices,
@@ -16,6 +16,9 @@ export function useHealthCheck({
 }) {
   const [healthDevice, setHealthDevice] = useState<Device | null>(null),
     [healthResult, setHealthResult] = useState<HealthResponse | null>(null),
+    // Kept per device for this tab, so the Overview Health card shows the numbers a check read
+    // without asking the device again. Nothing is persisted.
+    [healthDetails, setHealthDetails] = useState<Record<string, HealthDetail>>({}),
     [healthBusy, setHealthBusy] = useState(false);
   async function runHealthCheck(d: Device) {
     setHealthDevice(d);
@@ -30,6 +33,8 @@ export function useHealthCheck({
         "Health check failed",
       );
       setHealthResult(data);
+      const detail = data.detail;
+      if (detail) setHealthDetails((prev) => ({ ...prev, [d.id]: detail }));
       setDevices((prev) =>
         prev.map((item) =>
           item.id === d.id
@@ -51,6 +56,7 @@ export function useHealthCheck({
     setHealthDevice,
     healthResult,
     setHealthResult,
+    healthDetails,
     healthBusy,
     runHealthCheck,
   };
