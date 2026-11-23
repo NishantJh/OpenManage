@@ -1342,6 +1342,7 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/home-assistant/api")
       return [200, { ...d, areas: [], anchors: [], zigbee_hints: [] }];
     if (p === "/api/guest-wifi") return [200, { groups: [] }];
+    if (p === "/api/guest-wifi/shared/runs") return [200, []];
     if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
     if (p === "/api/wifi/usteer")
       return [200, { ...d, devices: [], history: [], suggestion: undefined }];
@@ -1708,6 +1709,88 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.GuestWifiGroups,
     ];
+  if (p === "/api/guest-wifi/shared/runs") return [200, []];
+  if (p === "/api/guest-wifi/shared" && method === "POST") {
+    const picks = (body?.device_ids || []) as string[];
+    return [
+      201,
+      {
+        id: Date.now(),
+        status: "previewed",
+        ssid: body?.ssid || "Guests",
+        entries: picks.map((id: string, i: number) => ({
+          device_id: id,
+          device_name: ["Main router", "Living room AP", "Upstairs AP", "Garage AP"][i] || id,
+          role: i === 0 ? "router" : "access_point",
+          status: "ready",
+          radios: [
+            { band: "2g", radio: "radio0", section: "om_guest_radio0" },
+            { band: "5g", radio: "radio1", section: "om_guest_radio1" },
+          ],
+        })),
+        summary: picks.length + (picks.length === 1 ? " device changes" : " devices change") + ", 0 already match",
+        created_at: now(),
+        undone: false,
+        can_undo: false,
+        disruptive: true,
+      } satisfies T.GuestNetworkRun,
+    ];
+  }
+  m = p.match(/^\/api\/guest-wifi\/shared\/(\d+)\/apply$/);
+  if (m && method === "POST") {
+    return [
+      200,
+      {
+        id: Number(m[1]),
+        status: "applied",
+        ssid: "Guests",
+        entries: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            role: "access_point",
+            status: "applied",
+            radios: [
+              { band: "2g", radio: "radio0", section: "om_guest_radio0" },
+              { band: "5g", radio: "radio1", section: "om_guest_radio1" },
+            ],
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            role: "router",
+            status: "applied",
+            radios: [{ band: "5g", radio: "radio1", section: "om_guest_radio1" }],
+          },
+        ],
+        summary: "2 devices change",
+        created_at: now(),
+        started_at: now(),
+        finished_at: now(),
+        undone: false,
+        can_undo: true,
+        disruptive: true,
+      } satisfies T.GuestNetworkRun,
+    ];
+  }
+  m = p.match(/^\/api\/guest-wifi\/shared\/(\d+)\/undo$/);
+  if (m && method === "POST") {
+    return [
+      200,
+      {
+        id: Number(m[1]),
+        status: "undone",
+        ssid: "Guests",
+        entries: [],
+        created_at: now(),
+        started_at: now(),
+        finished_at: now(),
+        undone: true,
+        can_undo: false,
+        disruptive: true,
+      } satisfies T.GuestNetworkRun,
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/wifi-secret$/);
   if (m && method === "POST")
     return [
