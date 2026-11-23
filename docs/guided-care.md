@@ -991,6 +991,32 @@ type dayScore struct { Day time.Time; ClientHours float64; BadHoursPct, PingPong
 UI: a small `DataTable` in a `Disclosure` "Wi-Fi score (test)" on the Wi-Fi page. Nothing else.
 Done when: tests on synthetic rows; one week of his real data reviewed by Nishant (D4) before S3b.
 
+### QS. Wi-Fi quality score on Home (planned, builds on S3a)
+
+**Why.** One plain answer on Home: is my Wi-Fi good, and if not, why. S3a measures the bad part; QS turns it into one word with one reason. It changes no setting and starts no trial.
+**Plain words.** Simple: "Wi-Fi: fair. Phones in the back room are far from an access point." Expert: the four part scores and the numbers behind them.
+**Parts** (each 0-100; formulas and thresholds in one Go file, with tests):
+
+| Part | Measured from | Rule |
+| --- | --- | --- |
+| Coverage | `wifi_signal_hourly`: share of connected client-hours with median signal below -72 dBm | = S3a `BadHoursPct` |
+| Stability | `wifi_client_events`: drops back within 5 min and ping-pong roams, per 100 client-hours | = S3a drops and ping-pong |
+| Speed | `iw station dump` negotiated link rate per client (QS2) | not in S3a; no data until QS2 |
+| Retries | `iw station dump` tx retries and failed frames per client (QS2) | no data until QS2 |
+
+- **Overall word:** weighted mean of the parts that have data (coverage 40, stability 40, speed 10, retries 10). Good, fair or poor; cut-offs set after the D4 week review. A part with no data is left out and the card says "based on coverage and stability", so a partial score never reads as a full one.
+- **Reason:** the weakest part's plain cause, with the same cause words as the client quality word (G7).
+- **Map is not an input.** The reach estimate is a guess from wall types; the score uses what clients measured. Map and score may point at the same weak room.
+- **Derived, never stored** ([device-data](device-data.md) 9.2 rule 5). Reads buckets only. No device writes, no passphrases, MACs stay keyed-hashed.
+
+**Slices**
+- **QS1 (read-only).** Extend `wifi_score.go` to the four-part model with coverage and stability only; partial flag; synthetic-row tests. Wi-Fi page keeps its "Wi-Fi score (test)" table; it becomes the Expert detail. Done when: tests pass and Nishant reviews one week of QS1 data (same gate as S3a).
+- **QS2 (data).** Client poll adds link rate, tx retries and failed frames from `iw station dump` into the Clients bucket (this is G7a). Readers go through ingest. Done when: lab AX23 shows values for a connected client; a device without `iw` shows "no data" for both parts.
+- **QS3 (Home).** Wi-Fi clients tile shows the word under the count; hero fact line "Wi-Fi: good"; a poor score adds one Needs you item, primary "Make Wi-Fi better" (opens the Wi-Fi Suggestions card; trials stay blocked by D4). Needs QS1. UI rule: side-by-side mockup and build in Library `designs/ui-v3/wifi-quality/`, empty "Differs from mockup" list.
+- **QS4 (Expert).** "Why?" drawer lists the four parts, their numbers and the time window. Needs QS3.
+
+**Gates.** Lab proof for QS2 waits for a free lab slot (one run at a time). Cut-offs wait for the D4 week review.
+
 ### S3b-S3d. Trials — BLOCKED (D4, a week of S3a data)
 
 Build only after D4. Use design-section G3 with these fixes already decided:
