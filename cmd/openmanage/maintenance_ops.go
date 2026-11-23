@@ -135,6 +135,7 @@ type maintenanceRequest struct {
 	Op                string `json:"op"`
 	ConfirmDisruptive bool   `json:"confirm_disruptive"`
 	ConfirmName       string `json:"confirm_name"`
+	AdminPassword     string `json:"admin_password"` // reboot only: re-check of the signed-in user's password
 }
 
 // checkMaintenanceRequest says why a request must be refused before touching the device.
@@ -191,6 +192,15 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
+	if m.Name == "reboot" {
+		if !canDo(user.Role, "run_admin_maintenance") {
+			writeError(w, http.StatusForbidden, "insufficient role for this action")
+			return
+		}
+		if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*maintenanceTimeout)
 	defer cancel()
 	target, err := a.loadDeviceTarget(ctx, deviceID)

@@ -311,6 +311,11 @@ export default function DeviceBackups({
                       <td>{b.file_count}</td>
                       <td>
                         {b.scheduled ? "Scheduled" : "Manual"}
+                        {b.cannot_restore && (
+                          <span className="drift-tag" title={b.cannot_restore}>
+                            CANNOT RESTORE
+                          </span>
+                        )}
                         {b.pinned && (
                           <span
                             className="drift-tag"
@@ -335,10 +340,10 @@ export default function DeviceBackups({
                           {isAdmin && device && (
                             <button
                               className="row-action"
-                              title="Restore this backup"
+                              title={b.cannot_restore ?? "Restore this backup"}
                               aria-label={"Restore backup from " + shortTime(b.captured_at)}
                               onClick={() => setRestoring(b)}
-                              disabled={running}
+                              disabled={running || !!b.cannot_restore}
                             >
                               <RotateCcw size={15} />
                             </button>

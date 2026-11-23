@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
+import { askAdminPassword } from "./AdminPasswordPrompt";
 import type { Device } from "../types";
 
 type Op = {
@@ -69,6 +70,12 @@ export default function MaintenanceCard({ device }: { device: Device }) {
     setError("");
   }
   async function run(o: Op) {
+    let adminPassword: string | undefined;
+    if (o.name === "reboot") {
+      const p = await askAdminPassword("Restarting " + device.name + " takes it offline.");
+      if (p === null) return;
+      adminPassword = p;
+    }
     setBusy(true);
     setMsg("");
     setError("");
@@ -76,7 +83,12 @@ export default function MaintenanceCard({ device }: { device: Device }) {
       await apiJSON(
         "/api/devices/" + device.id + "/maintenance",
         "POST",
-        { op: o.name, confirm_disruptive: tick, confirm_name: typed },
+        {
+          op: o.name,
+          confirm_disruptive: tick,
+          confirm_name: typed,
+          admin_password: adminPassword,
+        },
         "Action failed",
       );
       setMsg(o.label + ": sent.");

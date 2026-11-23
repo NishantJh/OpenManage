@@ -1,6 +1,6 @@
 # Backend structure review, 2026-11-18
 
-Part of the [plan](../plan.md) · [all reviews](../reviews.md) · companion: [project](project-structure-review-2026-11-18.md), [frontend](frontend-structure-review-2026-11-18.md)
+Part of the [plan](../../plan.md) · [all reviews](../reviews.md) · companion: [project](project-structure-2026-11-18.md), [frontend](frontend-structure-2026-11-18.md)
 
 Read-only structure review of `cmd/openmanage` at commit `703914cc`. No code was changed. Raw line counts include blank lines.
 

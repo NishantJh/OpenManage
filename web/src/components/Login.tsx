@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, LockKeyhole } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button } from "./ui";
+import { Button, Field, TextInput } from "./ui";
 import type { Role } from "../types";
 
 export default function Login({
@@ -15,6 +15,8 @@ export default function Login({
 }) {
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
+    [code, setCode] = useState(""),
+    [needCode, setNeedCode] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
@@ -25,14 +27,16 @@ export default function Login({
       const data = await apiJSON<{ user: { username: string; role: string }; actions?: string[] }>(
         "/api/auth/login",
         "POST",
-        { username, password },
+        { username, password, code },
         "Sign-in failed",
         { csrf: false },
       );
       setActions(data.actions);
       onLogin(data.user.username, toRole(data.user.role));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-in failed");
+      const msg = e instanceof Error ? e.message : "Sign-in failed";
+      if (/two-step/i.test(msg)) setNeedCode(true);
+      setError(msg === "two-step code required" ? "" : msg);
     } finally {
       setBusy(false);
     }
@@ -68,6 +72,17 @@ export default function Login({
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {needCode && (
+          <Field label="Two-step code (or a recovery code)">
+            <TextInput
+              autoFocus
+              autoComplete="one-time-code"
+              required
+              value={code}
+              onChange={setCode}
+            />
+          </Field>
+        )}
         <Button
           type="submit"
           variant="primary"

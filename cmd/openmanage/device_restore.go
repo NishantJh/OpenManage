@@ -148,7 +148,7 @@ func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liv
 		return refuse(http.StatusConflict, "lockout_key", "restoring this backup would remove OpenManage's SSH key (as a plain, unrestricted entry) from the device and lock OpenManage out")
 	}
 	if info.HostKeyFingerprint == "" || info.HostKeyFingerprint != target.Fingerprint {
-		return refuse(http.StatusConflict, "lockout_host_key", "this backup does not carry the SSH host key OpenManage has pinned for the device; restoring it would make the device fail host-key verification")
+		return refuse(http.StatusConflict, "lockout_host_key", "this backup does not carry the Ed25519 SSH host key OpenManage has pinned for the device (a device with only RSA or ECDSA host keys cannot be restored); restoring it would make the device fail host-key verification")
 	}
 	return nil
 }
@@ -305,14 +305,10 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	// Serialised with config changes and firmware upgrades on this device.
-	_, err = tx.Exec(r.Context(), lockDeviceSQL, deviceID)
-	if err == nil {
-		_, err = tx.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
-	}
-	var busy string
-	if err == nil {
-		busy, err = deviceBusy(r.Context(), tx, deviceID)
-	}
+	busy, err := claimDevice(r.Context(), tx, deviceID, func() error {
+		_, e := tx.Exec(r.Context(), staleRestoreSQL, deviceID, int(staleRestoreAfter.Seconds()))
+		return e
+	})
 	if err == nil && busy != "" {
 		writeError(w, http.StatusConflict, busy)
 		return

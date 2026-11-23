@@ -6,6 +6,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -179,5 +182,37 @@ func TestStoreBootstrapKeepsDHCPHostWhenOmitted(t *testing.T) {
 	}
 	if !d.DHCPHost {
 		t.Fatal("a request that omits dhcp_host must keep the stored value")
+	}
+}
+
+// removeKeyCommand must undo installKeyCommand exactly: other keys stay, the file stays private.
+func TestRemoveKeyCommandKeepsOtherKeys(t *testing.T) {
+	dir := t.TempDir()
+	fileKeys := filepath.Join(dir, "authorized_keys")
+	if err := os.WriteFile(fileKeys, []byte("ssh-ed25519 AAAAother user@laptop\nssh-ed25519 AAAAmine openmanage\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := strings.ReplaceAll(removeKeyCommand, "/etc/dropbear/authorized_keys", fileKeys)
+	run := func(line string) {
+		cmd := exec.Command("sh", "-c", script)
+		cmd.Stdin = strings.NewReader(line + "\n")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("remove failed: %v %s", err, out)
+		}
+	}
+	run("ssh-ed25519 AAAAmine openmanage")
+	got, _ := os.ReadFile(fileKeys)
+	if string(got) != "ssh-ed25519 AAAAother user@laptop\n" {
+		t.Fatalf("file after remove = %q", got)
+	}
+	run("ssh-ed25519 AAAAother user@laptop") // last key: file becomes empty, still ok
+	if got, _ := os.ReadFile(fileKeys); len(got) != 0 {
+		t.Fatalf("file = %q", got)
+	}
+	if st, _ := os.Stat(fileKeys); st.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v", st.Mode())
+	}
+	if _, err := os.Stat(fileKeys + ".om"); err == nil {
+		t.Fatal("temp file left behind")
 	}
 }

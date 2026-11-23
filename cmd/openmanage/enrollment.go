@@ -27,6 +27,7 @@ type enrollRequest struct {
 	Username            string `json:"username"`
 	PrivateKey          string `json:"private_key"`
 	ExpectedFingerprint string `json:"expected_fingerprint"`
+	AdminPassword       string `json:"admin_password"` // re-check of the signed-in user's password
 }
 
 type enrollResponse struct {
@@ -189,6 +190,11 @@ func (a *app) enrollDevice(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, enrollCodeInvalidRequest, "Username, private key, and an independently verified SHA256 host-key fingerprint are required")
 		return
 	}
+
+	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
+		return
+	}
+	req.AdminPassword = ""
 
 	var address string
 	if err := a.db.QueryRow(r.Context(), "SELECT address FROM devices WHERE id=$1", r.PathValue("id")).Scan(&address); err != nil {

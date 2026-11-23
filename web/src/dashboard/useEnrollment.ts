@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { apiFetch } from "../api";
+import { askAdminPassword } from "../components/AdminPasswordPrompt";
 import type { Device } from "../types";
 
 const emptyForm = { username: "root", private_key: "", expected_fingerprint: "" };
@@ -32,15 +33,18 @@ export function useEnrollment({
   async function enroll(e: FormEvent) {
     e.preventDefault();
     if (!enrollingDevice) return;
+    const adminPassword = await askAdminPassword(
+      "Giving OpenManage a login for " + enrollingDevice.name + " lets it change the device.",
+    );
+    if (adminPassword === null) return;
     setEnrollSaving(true);
     setNotice("");
     setEnrollError(null);
     try {
-      const r = await apiFetch(
-        "/api/devices/" + enrollingDevice.id + "/enroll",
-        "POST",
-        enrollForm,
-      );
+      const r = await apiFetch("/api/devices/" + enrollingDevice.id + "/enroll", "POST", {
+        ...enrollForm,
+        admin_password: adminPassword,
+      });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
         setEnrollError({ message: data.error || "SSH enrollment failed", code: data.code });

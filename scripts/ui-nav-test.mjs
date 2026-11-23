@@ -179,6 +179,7 @@ try {
     return r.fulfill(settingsJson(batchRecord("applied")));
   });
   await page.goto(baseUrl + "/settings/" + settingsDeviceId);
+  await page.getByRole("button", { name: "System", exact: true }).click();
   const timezone = page.getByLabel("Time zone (city or UTC offset)", { exact: true }).first();
   await timezone.fill("UTC+5:30");
   await timezone.press("Tab");
@@ -191,7 +192,8 @@ try {
   assert.ok(await ssidInput.isDisabled(), "existing SSID stays locked until explicit unlock");
   await page.getByLabel("Unlock this existing SSID to edit it").check();
   await page.getByRole("textbox", { name: "SSID", exact: true }).fill("new-network");
-  const previewButton = page.getByRole("button", { name: /Review 1 change/ });
+  await page.getByRole("button", { name: "Review and apply" }).click(); // the basket bar opens the review form
+  const previewButton = page.getByRole("button", { name: /Preview 1 change/ });
   assert.ok(await previewButton.isDisabled(), "disruptive edit requires an explicit acknowledgement");
   await page.getByLabel(/I understand these changes/).check();
   await previewButton.click();
