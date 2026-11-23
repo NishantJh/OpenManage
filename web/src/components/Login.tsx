@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, LockKeyhole } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button } from "./ui";
+import { Button, Field, TextInput } from "./ui";
 import type { Role } from "../types";
 
 export default function Login({
@@ -73,16 +73,15 @@ export default function Login({
           />
         </label>
         {needCode && (
-          <label>
-            Two-step code (or a recovery code)
-            <input
+          <Field label="Two-step code (or a recovery code)">
+            <TextInput
               autoFocus
               autoComplete="one-time-code"
               required
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={setCode}
             />
-          </label>
+          </Field>
         )}
         <Button
           type="submit"

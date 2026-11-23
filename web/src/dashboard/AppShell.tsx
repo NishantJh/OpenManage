@@ -252,38 +252,25 @@ export default function AppShell({
               {accountOpen && (
                 <div className="account-menu" role="menu">
                   <span className="account-role">{roleText}</span>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      onChangePassword();
-                    }}
-                  >
-                    <KeyRound size={14} /> Change password
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      onTwoStep();
-                    }}
-                  >
-                    <KeyRound size={14} /> Two-step login
-                  </button>
-                  {role === "admin" && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setAccountOpen(false);
-                        onApiTokens();
-                      }}
-                    >
-                      <KeyRound size={14} /> API tokens
-                    </button>
-                  )}
+                  {[
+                    { label: "Change password", run: onChangePassword, show: true },
+                    { label: "Two-step login", run: onTwoStep, show: true },
+                    { label: "API tokens", run: onApiTokens, show: role === "admin" },
+                  ]
+                    .filter((item) => item.show)
+                    .map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          item.run();
+                        }}
+                      >
+                        <KeyRound size={14} /> {item.label}
+                      </button>
+                    ))}
                   <button
                     type="button"
                     role="menuitem"
