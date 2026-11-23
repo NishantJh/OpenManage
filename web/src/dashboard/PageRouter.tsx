@@ -193,9 +193,6 @@ export default function PageRouter({
         </Callout>
       )}
       <SectionTabs role={role} simple={simple} />
-      {coach[page] && (
-        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
-      )}
       {notice && (
         <div className="notice">
           {notice}
@@ -364,6 +361,9 @@ export default function PageRouter({
       )}
       {page === "wifi" && role !== "admin" && (
         <div className="notice">Only administrators can change network configuration.</div>
+      )}
+      {coach[page] && (
+        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
       )}
       <footer>
         OpenManage{" "}

@@ -131,6 +131,8 @@
   --slate: #475467;
   --slate-soft: #eef0f3;
   --white: #ffffff;
+  --attention-soft: #fff8ee;
+  --attention-line: #f4d7ad;
   --ok-ink: #067647;
   --warn-ink: #b54708;
   --bad-ink: #b42318;
@@ -540,6 +542,8 @@
   --slate: #98a2b3;
   --slate-soft: rgba(152, 162, 179, 0.12);
   --white: #fff;
+  --attention-soft: rgba(242, 184, 75, 0.08);
+  --attention-line: rgba(242, 184, 75, 0.3);
   --ok-ink: #4ade9a;
   --warn-ink: #f2b84b;
   --bad-ink: #ff7373;
@@ -983,12 +987,21 @@ nav a.active svg {
 }
 .count {
   margin-left: auto;
-  padding: 3px 7px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--muted);
   font-size: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: 7px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
+}
+.count-attention {
+  background: var(--bad-ink);
+  color: var(--surface);
 }
 
 .sidebar-bottom {

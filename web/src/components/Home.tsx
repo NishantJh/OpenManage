@@ -17,7 +17,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { apiJSON } from "../api";
-import { activityKind, activityText } from "../activity";
+import { activityKind, activityParts } from "../activity";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
 import type {
@@ -40,6 +40,7 @@ import {
   Illustration,
   KpiTile,
   PageHeader,
+  Sparkline,
   StatusPill,
   WidgetBoundary,
   timeAgo,
@@ -51,7 +52,6 @@ import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
 import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
-import { nextItemLabel } from "./attention/nextItem";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
@@ -161,7 +161,16 @@ export default function Home({
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;
-  const clientsNow = clients?.filter((c) => c.connected).length ?? null;
+  const connectedClients = (clients ?? []).filter((c) => c.connected);
+  const clientsNow = clients ? connectedClients.length : null;
+  // The AP reports its band in the interface label ("HomeWiFi · 5 GHz"); split the live count on it.
+  const fiveGhz = connectedClients.filter((c) =>
+    /\b5\s*GHz\b/i.test(c.interface_label ?? ""),
+  ).length;
+  const twoGhz = connectedClients.filter((c) =>
+    /\b2\.4\s*GHz\b/i.test(c.interface_label ?? ""),
+  ).length;
+  const bandSplit = fiveGhz + twoGhz > 0 ? `${fiveGhz} on 5 GHz · ${twoGhz} on 2.4 GHz` : "";
   const heroItems =
     attention.state.phase === "ready"
       ? attention.state.data.items.filter((i) => i.source !== "setup")
@@ -171,6 +180,12 @@ export default function Home({
       item.source === "drift" ? devices.find((d) => d.id === item.devices?.[0]?.id) : undefined;
     if (dev) onReviewChanges(dev);
     else navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
+  }
+  // The device an attention item is about, by id or (for advisor items) by name.
+  function itemDevice(item: AttentionItem): Device | undefined {
+    const first = item.devices?.[0];
+    if (!first) return undefined;
+    return devices.find((d) => (first.id ? d.id === first.id : d.name === first.name));
   }
   const clientsBy: Record<string, number> = {};
   for (const c of clients ?? [])
@@ -184,6 +199,30 @@ export default function Home({
   const hasUsage = Boolean(usage?.enabled && wan.some((d) => d.rx > 0 || d.tx > 0));
   const last = history[0];
   const updatesReady = heroItems.filter((i) => i.source === "firmware");
+  // Device ids the attention feed says have a firmware update ready, for the row pill.
+  const updateReadyIds = new Set(
+    updatesReady.flatMap((i) =>
+      (i.devices ?? [])
+        .map((d) => d.id || devices.find((x) => x.name === d.name)?.id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const recent = audit.slice(0, 5).map((e) => {
+    const parts = activityParts(e, Object.fromEntries(devices.map((d) => [d.id, d.name])));
+    return {
+      id: e.id,
+      icon: activityIcon(e.action),
+      tone: activityKind(e.action),
+      text: parts.subject ? (
+        <>
+          {parts.before} <b>{parts.subject}</b>
+        </>
+      ) : (
+        parts.before
+      ),
+      time: timeAgo(e.created_at),
+    };
+  });
 
   if (!loading && devices.length === 0)
     return (
@@ -253,41 +292,62 @@ export default function Home({
           <div className="home-needs home-o-needs">
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
-                <>
-                  <GuidedCard
-                    items={heroItems.map((item, at) => {
-                      const first = item.devices?.[0];
-                      const dev = first
-                        ? devices.find((d) =>
-                            first.id ? d.id === first.id : d.name === first.name,
-                          )
-                        : undefined;
-                      return {
-                        id: item.key,
-                        title: item.title,
-                        body: <p>{item.detail}</p>,
-                        art: dev ? (
-                          <DeviceArt
-                            kind={artKind(dev.role, dev.model)}
-                            state={dev.status === "offline" ? "offline" : "attention"}
-                            size={40}
-                            label={dev.name}
-                          />
-                        ) : undefined,
-                        next: nextItemLabel(heroItems, at),
-                        primary: {
-                          label: item.action.label || "Open",
-                          onClick: () => fixItem(item),
-                        },
-                      };
-                    })}
-                  />
-                  {heroItems.length > 1 && (
-                    <Button variant="link" onClick={() => setShowAll(true)}>
-                      See all {heroItems.length}
-                    </Button>
+                <GuidedCard
+                  warm
+                  dots="top"
+                  label={(i, n) => (
+                    <>
+                      Needs you · {i + 1} of {n}
+                    </>
                   )}
-                </>
+                  items={heroItems.map((item) => {
+                    const dev = itemDevice(item);
+                    const devicePath = dev ? "/devices/" + dev.id : "";
+                    const primaryPath =
+                      item.action.kind === "navigate" ? attentionPath(item) : item.action.path;
+                    return {
+                      id: item.key,
+                      title: item.title,
+                      body: <p>{item.detail}</p>,
+                      primary: { label: item.action.label || "Open", onClick: () => fixItem(item) },
+                      secondary:
+                        dev && primaryPath !== devicePath
+                          ? { label: "Open device", onClick: () => navigate(devicePath) }
+                          : undefined,
+                      art: dev ? (
+                        <DeviceArt
+                          kind={artKind(dev.role, dev.model)}
+                          state={
+                            dev.status === "offline"
+                              ? "offline"
+                              : dev.config_drift
+                                ? "attention"
+                                : "online"
+                          }
+                          size={88}
+                          label={dev.name}
+                        />
+                      ) : undefined,
+                    };
+                  })}
+                  next={(_item, i, n) => {
+                    const upcoming = heroItems[(i + 1) % n];
+                    if (n < 2 || !upcoming) return null;
+                    return {
+                      title: upcoming.title,
+                      label: "See both",
+                      onClick: () => setShowAll(true),
+                    };
+                  }}
+                  seeAll={
+                    heroItems.length > 2
+                      ? {
+                          label: "See all " + heroItems.length,
+                          onClick: () => setShowAll(true),
+                        }
+                      : undefined
+                  }
+                />
               ) : (
                 <WidgetBoundary name="Needs you">
                   <AttentionCard
@@ -348,8 +408,12 @@ export default function Home({
                             ? (clientsBy[d.id] ?? 0) + " clients"
                             : ""}
                       </span>
-                      {d.config_drift ? (
+                      {d.status === "offline" ? (
+                        <StatusPill tone="bad">Offline</StatusPill>
+                      ) : d.config_drift ? (
                         <StatusPill tone="warn">Changed outside</StatusPill>
+                      ) : updateReadyIds.has(d.id) ? (
+                        <StatusPill tone="info">Update ready</StatusPill>
                       ) : (
                         <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
                       )}
@@ -358,49 +422,6 @@ export default function Home({
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-
-          <Card
-            className="home-o-chart"
-            icon={<ChartColumn size={16} />}
-            tone="cyan"
-            title="Network usage"
-            subtitle="All devices, last 24 hours"
-            action={
-              <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
-                Open Usage <ArrowUpRight size={14} />
-              </Button>
-            }
-          >
-            {hasUsage ? (
-              <>
-                <div className="ui-home-chart">
-                  <AreaLine values={wan.map((d) => d.rx + d.tx)} />
-                </div>
-                <div className="ui-home-legend">
-                  <StatusPill tone="info">Download</StatusPill>
-                  <StatusPill tone="ok">Upload</StatusPill>
-                  <span>
-                    Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour
-                  </span>
-                </div>
-              </>
-            ) : (
-              <EmptyState
-                picture="usage"
-                tone="cyan"
-                title={
-                  canSeeUsage
-                    ? "Usage tracking is off. Turn it on to see traffic for your network."
-                    : "An administrator can turn on usage tracking."
-                }
-                action={
-                  canSeeUsage ? (
-                    <Button onClick={() => navigate("/usage")}>Open Usage</Button>
-                  ) : undefined
-                }
-              />
             )}
           </Card>
 
@@ -448,7 +469,7 @@ export default function Home({
                 <span>
                   {clientsNow === null
                     ? "Client tracking is off"
-                    : "Connected to your access points"}
+                    : bandSplit || "Connected to your access points"}
                 </span>
               }
             />
@@ -458,7 +479,7 @@ export default function Home({
                 value={<>{bytesText(todayRx + todayTx)}</>}
                 icon={<ArrowUpDown size={18} />}
                 tone="teal"
-                footer={<Spark values={wan.map((d) => d.rx + d.tx)} />}
+                footer={<Sparkline values={today.map((d) => d.rx + d.tx)} />}
               />
             )}
             <KpiTile
@@ -484,18 +505,54 @@ export default function Home({
 
           <Card className="home-o-do" icon={<Zap size={16} />} tone="indigo" title="Do something">
             <div className="home-actions">
-              <Button icon={<Plus size={16} />} onClick={onAdd}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-blue">
+                    <Plus size={16} />
+                  </span>
+                }
+                onClick={onAdd}
+              >
                 Add a device
               </Button>
-              <Button icon={<QrCode size={16} />} onClick={() => navigate("/guest-wifi")}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-amber">
+                    <QrCode size={16} />
+                  </span>
+                }
+                onClick={() => navigate("/guest-wifi")}
+              >
                 Share guest Wi-Fi
               </Button>
               {(role === "admin" || role === "operator") && (
-                <Button icon={<Wifi size={16} />} onClick={() => navigate("/wifi?tab=roaming")}>
+                <Button
+                  variant="tile"
+                  className="home-action-tile"
+                  icon={
+                    <span className="ui-tile ui-tile-violet">
+                      <Wifi size={16} />
+                    </span>
+                  }
+                  onClick={() => navigate("/wifi?tab=roaming")}
+                >
                   Make Wi-Fi better
                 </Button>
               )}
-              <Button icon={<ShieldCheck size={16} />} onClick={() => navigate("/backups")}>
+              <Button
+                variant="tile"
+                className="home-action-tile"
+                icon={
+                  <span className="ui-tile ui-tile-green">
+                    <ShieldCheck size={16} />
+                  </span>
+                }
+                onClick={() => navigate("/backups")}
+              >
                 Back up a device
               </Button>
             </div>
@@ -515,14 +572,7 @@ export default function Home({
             {audit.length === 0 ? (
               <EmptyState picture="activity" tone="violet" title="Nothing has happened yet." />
             ) : (
-              <ActivityFeed
-                items={audit.slice(0, 5).map((e) => ({
-                  id: e.id,
-                  icon: activityIcon(e.action),
-                  text: activityText(e, Object.fromEntries(devices.map((d) => [d.id, d.name]))),
-                  time: timeAgo(e.created_at),
-                }))}
-              />
+              <ActivityFeed items={recent} />
             )}
             {last && monitoring && (
               <p className="ui-home-note">
@@ -533,6 +583,48 @@ export default function Home({
           </Card>
         </div>
       </div>
+
+      {/* Under the two columns, so the kept usage chart never makes either column taller. */}
+      <Card
+        className="home-usage"
+        icon={<ChartColumn size={16} />}
+        tone="cyan"
+        title="Network usage"
+        subtitle="All devices, last 24 hours"
+        action={
+          <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
+            Open Usage <ArrowUpRight size={14} />
+          </Button>
+        }
+      >
+        {hasUsage ? (
+          <>
+            <div className="ui-home-chart">
+              <AreaLine values={wan.map((d) => d.rx + d.tx)} />
+            </div>
+            <div className="ui-home-legend">
+              <StatusPill tone="info">Download</StatusPill>
+              <StatusPill tone="ok">Upload</StatusPill>
+              <span>Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour</span>
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            picture="usage"
+            tone="cyan"
+            title={
+              canSeeUsage
+                ? "Usage tracking is off. Turn it on to see traffic for your network."
+                : "An administrator can turn on usage tracking."
+            }
+            action={
+              canSeeUsage ? (
+                <Button onClick={() => navigate("/usage")}>Open Usage</Button>
+              ) : undefined
+            }
+          />
+        )}
+      </Card>
 
       {helpOpen && (
         <Drawer title="Something's wrong?" onClose={() => setHelpOpen(false)}>
@@ -547,24 +639,6 @@ export default function Home({
 
 function activityIcon(action: string) {
   return activityKindIcon[activityKind(action)];
-}
-
-function Spark({ values }: { values: number[] }) {
-  const w = 120,
-    h = 28,
-    max = Math.max(1, ...values),
-    pts = values.length > 1 ? values : [0, 0],
-    line = pts
-      .map(
-        (v, i) =>
-          `${i ? "L" : "M"}${((i / (pts.length - 1)) * w).toFixed(1)} ${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`,
-      )
-      .join(" ");
-  return (
-    <svg className="home-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
-      <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" />
-    </svg>
-  );
 }
 
 function AreaLine({ values }: { values: number[] }) {

@@ -133,6 +133,47 @@
   padding: var(--card-pad);
   border-left: 4px solid var(--warn);
 }
+.ui-guided-warm {
+  border: 1px solid var(--attention-line);
+  background: linear-gradient(100deg, var(--attention-soft), var(--surface) 72%);
+}
+.ui-guided-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.ui-guided-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warn-ink);
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+.ui-guided-label i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.ui-guided-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ui-guided-art {
+  display: none;
+  place-items: center;
+}
+@media (min-width: 761px) {
+  .ui-guided-art {
+    display: grid;
+  }
+}
 .ui-guided h3 {
   margin: 0 0 6px;
   font-size: 16px;
@@ -143,32 +184,27 @@
   color: var(--text-soft);
   font-size: var(--fs-body);
 }
-.ui-guided-head {
+.ui-guided-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.ui-guided-head h3 {
-  margin: 0;
-}
-.ui-guided-art {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--surface-2);
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--attention-line);
 }
 .ui-guided-next {
-  margin: var(--space-2) 0 0;
-  overflow: hidden;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
-  font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--fs-label);
+}
+.ui-guided-next b {
+  color: var(--text-2);
+  font-weight: 700;
 }
 .ui-guided-actions {
   display: flex;
@@ -204,6 +240,9 @@
 .ui-guided-dots button:focus-visible {
   outline: var(--focus-outline);
   outline-offset: 2px;
+}
+.ui-guided-top .ui-guided-dots {
+  margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0;
 }
 
 .ui-sheet-overlay {

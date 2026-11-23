@@ -217,7 +217,8 @@ const clients = [
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",
-  interface_label: "HomeWiFi · 5 GHz",
+  // Two clients on 2.4 GHz so the Home tile shows the same band split as the mockup.
+  interface_label: id === "c4" || id === "c5" ? "HomeWiFi · 2.4 GHz" : "HomeWiFi · 5 GHz",
   signal_dbm: dbm,
   connected: true,
   connected_since: ago(120),
@@ -777,10 +778,20 @@ const roaming: T.RoamingReport = {
   oldest_snapshot_at: ago(300),
   device_count: 4,
 };
+// One action each, so the feed never shows the same sentence twice (layout guard rule k).
 const audit: T.AuditEvent[] = Array.from({ length: 8 }, (_, i) => ({
   id: i + 1,
-  username: "demo",
-  action: ["login", "device.create", "snapshot.capture", "backup.create"][i % 4],
+  username: "Alex",
+  action: [
+    "login",
+    "device.create",
+    "snapshot.capture",
+    "backup.create",
+    "config.apply",
+    "firmware.upgrade",
+    "ipam.reservation.create",
+    "wifi.auto_channel.apply",
+  ][i],
   resource_type: "device",
   resource_id: "d" + (1 + (i % 4)),
   details: {},
@@ -1022,17 +1033,8 @@ function deviceSettings(id: string): T.DeviceSettings {
 }
 
 const attentionDemoItems: T.AttentionItem[] = [
-  {
-    key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
-    severity: "problem",
-    source: "ipam",
-    title: "Address conflict on 192.168.1.40",
-    detail: "Two devices were seen using 192.168.1.40 in the last poll.",
-    evidence: { from: ago(60), to: now() },
-    action: { kind: "navigate", path: "/addresses", label: "Review addresses" },
-    since: ago(60),
-    dismissible: false,
-  },
+  // The mockup leads with a device that needs you, so the demo does too (its guided card shows
+  // that device's drawing). The rest keep the server's problem-first order.
   {
     key: "device_offline:d4",
     severity: "warning",
@@ -1043,6 +1045,17 @@ const attentionDemoItems: T.AttentionItem[] = [
     evidence: { from: ago(190), to: now() },
     action: { kind: "navigate", path: "/devices/d4", label: "Open device" },
     since: ago(190),
+    dismissible: false,
+  },
+  {
+    key: "ipam_conflict:ip_multiple_macs:192.168.1.40:",
+    severity: "problem",
+    source: "ipam",
+    title: "Address conflict on 192.168.1.40",
+    detail: "Two devices were seen using 192.168.1.40 in the last poll.",
+    evidence: { from: ago(60), to: now() },
+    action: { kind: "navigate", path: "/addresses", label: "Review addresses" },
+    since: ago(60),
     dismissible: false,
   },
   {
