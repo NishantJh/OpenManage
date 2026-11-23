@@ -82,7 +82,7 @@ const extraPages = [
   ["addr-reservations", "/addresses?tab=reservations"],
   ["addr-plan", "/addresses?tab=plan"],
   ["addr-auto", "/addresses?tab=auto"],
-  ["device-settings", "/devices/d2/settings"],
+  ["device-settings", "/settings/d2"],
   ["device-backups", "/devices/d2/backups"],
   ["device-firmware", "/devices/d2/updates"],
   ["settings-schedules", "/preferences?tab=schedules"],

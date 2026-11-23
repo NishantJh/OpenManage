@@ -54,7 +54,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
+	return entity == entityLED || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
@@ -249,6 +249,9 @@ func syncDeviceFacts(ctx context.Context, tx pgx.Tx, deviceID string) error {
 // ingestFactsAs stores what the status poll or health check learned about a device. Upsert and
 // merge only: a poll does not know packages, so it must not delete them.
 func (a *app) ingestFactsAs(ctx context.Context, source, deviceID string, inv deviceInventory) {
+	if inv.Layout != nil {
+		a.ingestBoardFacts(ctx, source, deviceID, *inv.Layout)
+	}
 	recs := factsFromInventory(inv)
 	if len(recs) == 0 {
 		return

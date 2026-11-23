@@ -88,6 +88,9 @@ type reservationPlan struct {
 	Pool         *dhcpPoolChange // set only for Op "pool" (phase I3b)
 	Warnings     []string
 	ClientImpact []string
+	// oldCount is how many live entries held exactly the Old values when the remove was
+	// applied (set on the device, never stored). Two identical entries make it 2.
+	oldCount int
 }
 
 func strictIPv4(raw string) (net.IP, bool) {
@@ -627,6 +630,17 @@ func reservationStage(sessionID string, plan reservationPlan) (operation, map[st
 // sections (made by hand or LuCI) are named by position, so deleting one renumbers the
 // ones after it and the old id then points at a different entry (lab 2026-11-21).
 func reservationVerified(hosts []dhcpHost, plan reservationPlan) bool {
+	if plan.Op == reservationOpRemove && plan.Old != nil && plan.oldCount > 0 {
+		// Identical entries renumber into the removed section's id, so count by values:
+		// exactly one entry must be gone.
+		n := 0
+		for _, h := range hosts {
+			if sameHostValues(h.dhcpHostValues, *plan.Old) {
+				n++
+			}
+		}
+		return n == plan.oldCount-1
+	}
 	if plan.Op == reservationOpRemove {
 		for _, h := range hosts {
 			if h.Section == plan.Section && (plan.Old == nil || sameHostValues(h.dhcpHostValues, *plan.Old)) {

@@ -90,7 +90,13 @@ export function groupItems(items: SetupItem[]): [string, SetupItem[]][] {
   return out;
 }
 
-export default function SetupPreview({ device }: { device: Device }) {
+export default function SetupPreview({
+  device,
+  compact = false,
+}: {
+  device: Device;
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [country, setCountry] = useState("");
@@ -200,7 +206,11 @@ export default function SetupPreview({ device }: { device: Device }) {
         icon={<Wand2 size={17} />}
         tone="violet"
         title={"Set up this " + noun}
-        subtitle="See the best settings for it, with a reason for each, then apply them."
+        subtitle={
+          compact
+            ? "Uses what was already read."
+            : "See the best settings for it, with a reason for each, then apply them."
+        }
         action={
           <Button size="sm" onClick={() => void openCard()}>
             See the plan
@@ -208,8 +218,9 @@ export default function SetupPreview({ device }: { device: Device }) {
         }
       >
         <p className="muted">
-          OpenManage uses what it has already read from the device. Read the device first if you
-          have not. Nothing changes until you press Apply.
+          {compact
+            ? "Nothing changes until you press Apply."
+            : "OpenManage uses what it has already read from the device. Read the device first if you have not. Nothing changes until you press Apply."}
         </p>
       </Card>
       {open && (

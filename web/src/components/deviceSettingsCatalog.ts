@@ -1,0 +1,96 @@
+import type { SettingField } from "../types";
+
+// Left catalog and right panel helpers for the device Settings tab. The catalog itself comes
+// from the server; these functions only group, order and search it.
+
+export const catalogGroupOrder = ["System", "Network", "Expert"];
+
+// The server keeps the LuCI groups. The page shows System, Network and Expert, because those
+// are the three places a setting can live from a person's point of view.
+export function catalogGroupName(group: string) {
+  if (group === "Advanced") return "Expert";
+  if (group === "Software") return "System";
+  return group;
+}
+
+export function orderCatalog<T extends { group: string }>(pages: T[]) {
+  const rank = (group: string) => {
+    const at = catalogGroupOrder.indexOf(catalogGroupName(group));
+    return at < 0 ? catalogGroupOrder.length : at;
+  };
+  return pages
+    .map((page, index) => ({ page, index }))
+    .sort((a, b) => rank(a.page.group) - rank(b.page.group) || a.index - b.index)
+    .map((entry) => entry.page);
+}
+
+type SearchablePage = {
+  label: string;
+  group: string;
+  fields: Pick<SettingField, "key" | "label" | "help">[];
+};
+
+// Search matches the page name, its group and every field the device has on that page, so
+// "lease" finds DHCP and DNS even though the page is called something else.
+export function filterCatalog<T extends SearchablePage>(pages: T[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return pages;
+  return pages.filter((page) =>
+    [page.label, page.group, ...page.fields.flatMap((f) => [f.label, f.help ?? "", f.key])].some(
+      (text) => text.toLowerCase().includes(needle),
+    ),
+  );
+}
+
+const knownSections: Record<string, string> = {
+  lan: "LAN",
+  wan: "Internet (WAN)",
+  wan6: "Internet (WAN, IPv6)",
+  guest: "Guest",
+  loopback: "Loopback",
+};
+
+function titleSection(group: string) {
+  return group
+    .replace(/^@/, "")
+    .replace(/\[[^\]]*\]$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
+// A field group on a live device is the UCI section it belongs to. The panel tab uses a plain
+// name for that section; rows stay in the catalog order.
+export function sectionLabel(pageKey: string, group: string) {
+  if (pageKey === "dhcp") {
+    return group.includes("dnsmasq") ? "Names" : "Addresses handed out";
+  }
+  if (pageKey === "wireless") {
+    const radio = /radio(\d+)/.exec(group);
+    if (radio) return "Radio " + (Number(radio[1]) + 1);
+    if (group.startsWith("@wifi-iface")) return "Wi-Fi networks";
+    return titleSection(group);
+  }
+  if (pageKey === "firewall") return (knownSections[group] ?? titleSection(group)) + " zone";
+  return knownSections[group] ?? titleSection(group);
+}
+
+export type PanelSection = { key: string; label: string };
+
+// The right panel gets a tab row only when every field has a section and there are at least
+// two sections, so a page the catalog has not grouped keeps one plain list.
+export function panelSections(pageKey: string, fields: SettingField[]): PanelSection[] {
+  if (!fields.length || fields.some((field) => !field.group)) return [];
+  const keys: string[] = [];
+  for (const field of fields)
+    if (field.group && !keys.includes(field.group)) keys.push(field.group);
+  if (keys.length < 2) return [];
+  keys.sort((a, b) => {
+    if (pageKey !== "dhcp") return 0;
+    return Number(a.includes("dnsmasq")) - Number(b.includes("dnsmasq"));
+  });
+  const labels = keys.map((key) => sectionLabel(pageKey, key));
+  return keys.map((key, index) => ({
+    key,
+    label: labels.indexOf(labels[index]) === index ? labels[index] : labels[index] + " · " + key,
+  }));
+}
