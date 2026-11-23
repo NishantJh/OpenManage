@@ -5,6 +5,10 @@ inputs:
     description: "Pull request base commit (stale once the base branch moves). Fallback only."
     required: false
     default: ""
+  head-sha:
+    description: "Pull request head commit."
+    required: false
+    default: ""
   base-ref:
     description: "Pull request base branch name. Its CURRENT tip is the diff base, so unrelated commits merged to main since the PR opened do not count as changes."
     required: false
@@ -30,18 +34,21 @@ runs:
       env:
         BASE_SHA: ${{ inputs.base-sha }}
         BASE_REF: ${{ inputs.base-ref }}
+        HEAD_SHA: ${{ inputs.head-sha }}
       run: |
         docs=false; web=true; go=true; wf=false
         if [ -n "$BASE_SHA" ]; then
-          # HEAD is the PR merge commit on the CURRENT base tip: diff against that tip, not the
-          # PR's recorded base sha, or every file merged to main since the PR opened counts.
-          if [ -n "$BASE_REF" ] && git fetch --no-tags --depth=1 origin "$BASE_REF"; then
-            base=FETCH_HEAD
+          # Only the PR's own files: three-dot diff from the merge-base of the CURRENT base tip and
+          # the PR head. The PR's recorded base sha is stale and a two-dot diff against the tip
+          # would list files main changed since the branch point. If the merge-base is out of
+          # reach the diff is empty and everything runs (never hides a check).
+          if [ -n "$BASE_REF" ] && [ -n "$HEAD_SHA" ] &&
+             git fetch --no-tags --depth=300 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" "$HEAD_SHA"; then
+            changed="$(git diff --name-only "origin/$BASE_REF...$HEAD_SHA" || true)"
           else
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
-            base="$BASE_SHA"
+            changed="$(git diff --name-only "$BASE_SHA" HEAD)"
           fi
-          changed="$(git diff --name-only "$base" HEAD)"
           printf 'Changed files:\n%s\n' "$changed"
           docs=true; web=false; go=false
           while IFS= read -r f; do
