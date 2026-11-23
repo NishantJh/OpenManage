@@ -32,7 +32,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 ### 3. Planned, not built
 
 **1. Device management**
-- Security follow-ups: C2 status-list DB test; C3 job-runner refactor before Pillar 11 apply paths; S11 RSA/ECDSA host keys and "cannot be restored" flag; S12 remove key after failed bootstrap; S13 key rotation doc (before first paid release); audit retention choice; password re-check on enroll and reboot.
+- Security follow-ups: C2 status-list DB test; C3 job-runner refactor before Pillar 11 apply paths; S11 RSA/ECDSA host keys and "cannot be restored" flag; S12 remove key after failed bootstrap; S13 key rotation doc written ([key-rotation](key-rotation.md); tool not built; before first paid release); audit retention choice; password re-check on enroll and reboot.
 - Later: SSH key rotation and revocation; `OPENMANAGE_ENCRYPTION_KEY` rotation.
 
 **2. Firmware.** Later: self-hosted ASU mode. Hardware qualification record (firmware.md §6c) deliberately not recorded; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
@@ -179,10 +179,10 @@ Order on the AX23 AP and the main router; stop at the first unexpected result an
 
 ### 5. Docs upkeep
 
-From the [docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11-21.md). Not a product slice and not a release blocker; do it between features. Nothing here is applied yet.
+From the [docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11-21.md). Not a product slice and not a release blocker; do it between features. Status 2026-11-23: items marked [x] applied; the rest open.
 
-- [ ] Fix the 13 broken links, and add `reviews/ui-mockup-diff-2026-11-21.md` to the review index.
-- [ ] Add `device-data`, `connections` and `ap-only-mode`, plus the process folders, to the docs map. Add the ownership rules: a feature doc owns design and as-built, `api.md` owns payloads, `ui.md` owns the current pages, `ui-redesign.md` owns slice history, `plan.md` summarizes and this file holds detail.
-- [ ] Label `reviews/error-strings.md` as generated, with the command that rebuilds it.
-- [ ] Link `ideas/forum-ideas.md` and the mockup note from the docs map.
+- [x] Fix broken links (12 found by a local check, all fixed); `reviews/ui-mockup-diff-2026-11-21.md` in the review index: open.
+- [x] Add `device-data`, `connections` and `ap-only-mode` to the docs map; process folders: open. Ownership rules added to the docs map: a feature doc owns design and as-built, `api.md` owns payloads, `ui.md` owns the current pages, `ui-redesign.md` owns slice history, `plan.md` summarizes and this file holds detail.
+- [ ] Label `reviews/error-strings.md` as generated: open; no generator exists, it is a hand audit, so label it as such instead.
+- [x] Link `ideas/forum-ideas.md` from the docs map; mockup note: open.
 - [ ] Move the durable outside-agent rules into `AGENTS.md` or `development.md`, then delete the finished briefs (`glm-tasks`, round 3, round 4) once rounds 5-8 merge.
