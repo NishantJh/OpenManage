@@ -14,6 +14,15 @@ export function shouldShowCoach({
   return enabled && !stored;
 }
 
+// True when two rectangles share pixels. The coach mark hides rather than cover a control
+// the user is typing in (A6; the card is fixed above the phone bottom bar).
+export function rectsOverlap(
+  a: { left: number; right: number; top: number; bottom: number },
+  b: { left: number; right: number; top: number; bottom: number },
+): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
 export function useCoachMark(page: string, enabled: boolean) {
   const [show, setShow] = useState(false);
   useEffect(() => {

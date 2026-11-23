@@ -190,6 +190,25 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 
 	// Channels: move the later AP of a clashing pair when a whole free channel exists.
 	fleet := advisorFleetRadios(cfgByID)
+	updateFleet := func(id, radio, band string, target int) {
+		cfg := cfgByID[id]
+		width := 0
+		if cfg != nil {
+			width = autochannel.Width(cfg["wireless."+radio+".htmode"])
+		}
+		cov := autochannel.Covered(band, target, width)
+		if cov == nil {
+			cov = []int{target}
+		}
+		for i := range fleet {
+			if fleet[i].DeviceID == id && fleet[i].Radio == radio {
+				fleet[i].Channel = target
+				fleet[i].Covered = cov
+				return
+			}
+		}
+		fleet = append(fleet, advisorFleetRadio{DeviceID: id, Radio: radio, Band: band, Channel: target, WidthMHz: width, Covered: cov})
+	}
 	plannedChannel := map[string]bool{}
 	for _, s := range rep.Suggestions {
 		if s.Code != "channel_clash" || s.radioPair == nil {
@@ -216,6 +235,62 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		}
 		add(id, "wireless."+radio+".channel", "Channel ("+radio+", "+bandName(pair.B.Band)+")", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
 		plannedChannel[id+"\x00"+radio] = true
+		updateFleet(id, radio, pair.B.Band, target)
+	}
+
+	// DFS radar hits: move a 5 GHz radio with repeated hits off DFS onto a free non-DFS channel.
+	skippedRadar := map[string]bool{}
+	for _, s := range rep.Suggestions {
+		if s.Code != "dfs_radar" {
+			continue
+		}
+		devID := ""
+		if len(s.deviceIDs) > 0 {
+			devID = s.deviceIDs[0]
+		} else if s.radarRadio != nil {
+			devID = s.radarRadio.DeviceID
+		}
+		deviceName := nameByID[devID]
+		if deviceName == "" && len(s.Devices) > 0 {
+			deviceName = s.Devices[0]
+		}
+		if deviceName == "" {
+			deviceName = "an access point"
+		}
+		if s.radarRadio == nil {
+			if !skippedRadar[devID] {
+				skippedRadar[devID] = true
+				skip(deviceName, "Channel (5 GHz)", "There is no stored configuration snapshot for this radio; move it to a non-DFS channel on the device page.")
+			}
+			continue
+		}
+		if cfg := cfgByID[s.radarRadio.DeviceID]; cfg != nil {
+			if radio := advisorRadioSection(cfg, *s.radarRadio); radio != "" && plannedChannel[s.radarRadio.DeviceID+"\x00"+radio] {
+				continue
+			}
+		}
+		id, radio, target, why := advisorChannelTarget(*s.radarRadio, cfgByID, fleet, plannedChannel)
+		if target == 0 {
+			skipKey := s.radarRadio.DeviceID + "\x00" + s.radarRadio.Radio
+			if !skippedRadar[skipKey] {
+				skippedRadar[skipKey] = true
+				skip(deviceName, "Channel (5 GHz)", why)
+			}
+			continue
+		}
+		cfg := cfgByID[id]
+		f, ok := wirelessField(radio, "channel")
+		if !ok || f.Validate(strconv.Itoa(target)) != "" {
+			skipKey := id + "\x00" + radio
+			if !skippedRadar[skipKey] {
+				skippedRadar[skipKey] = true
+				skip(deviceName, "Channel (5 GHz)", "The new channel is not accepted by the field validator.")
+			}
+			continue
+		}
+		add(id, "wireless."+radio+".channel", "Channel ("+radio+", 5 GHz)", cfg["wireless."+radio+".channel"], strconv.Itoa(target))
+		plannedChannel[id+"\x00"+radio] = true
+		updateFleet(id, radio, "5g", target)
 	}
 
 	// Batch engine limits, and router last so its Wi-Fi (if any) is changed after the APs.

@@ -30,6 +30,7 @@ import TemplateCopy from "./TemplateCopy";
 import {
   BasketBar,
   Button,
+  Callout,
   Checkbox,
   FieldRow,
   PHONE_QUERY,
@@ -186,6 +187,7 @@ const friendly: Record<string, string> = {
   psk: "WPA",
   sae: "WPA3",
   "sae-mixed": "WPA2/WPA3 mixed",
+  owe: "Open encrypted (OWE)",
   none: "Open (no password)",
   HT20: "20 MHz",
   HT40: "40 MHz",
@@ -468,6 +470,36 @@ export default function DeviceSettings({
   // reconnects, so it has its own tick box. The server refuses the preview without it.
   const needsRouterMoveAck =
     hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
+  const securityWarning = (() => {
+    if (!settings) return "";
+    let hasWPA3Only = false,
+      hasOWE = false;
+    for (const f of changedFields) {
+      const v = drafts[f.key] ?? "";
+      if (f.config === "wireless" && f.option === "encryption") {
+        if (v === "sae") hasWPA3Only = true;
+        if (v === "owe") hasOWE = true;
+      }
+    }
+    if (!hasWPA3Only && !hasOWE) return "";
+    const smart = settings.wifi_capabilities?.smart_home_clients ?? 0;
+    const parts: string[] = [];
+    if (hasWPA3Only) {
+      parts.push(
+        "WPA3-only can block older phones, printers, and smart-home devices" +
+          (smart > 0
+            ? ` (${smart} smart-home ${smart === 1 ? "client is" : "clients are"} on this network)`
+            : "") +
+          ". Prefer WPA2/WPA3 mixed for main networks.",
+      );
+    }
+    if (hasOWE) {
+      parts.push(
+        "Open encrypted (OWE) has no password and is intended for guest networks; older clients need WPA2/WPA3.",
+      );
+    }
+    return parts.join(" ");
+  })();
 
   async function refreshSettings() {
     if (!deviceId) return;
@@ -890,6 +922,10 @@ export default function DeviceSettings({
             )}
             {deviceId && settings && current?.key !== "software" && (
               <>
+                {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
+                  <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
+                )}
+                {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
                     {visiblePageFields.map((f, i) => {

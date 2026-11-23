@@ -18,19 +18,21 @@ var userTableWrite = regexp.MustCompile(`(?is)\b(?:insert\s+into|update|delete\s
 	`wifi_clients|device_port_labels|device_port_counts|device_uplinks|ipam_notes|network_users|network_switches|` +
 	`ipam_plan_roles|ipam_plan_tags|wifi_roaming_excluded|ipam_auto_rules|ipam_stale_rules|` +
 	`wifi_auto_channel_settings|best_practice_dismissals|attention_dismissals|ha_areas|ha_anchors|` +
-	`floor_plan|floor_plan_image|shared_settings|shared_wifi_secrets|device_package_sets|` +
+	`floor_plan|floor_plan_image|shared_settings|shared_wifi_secrets|device_package_sets|wifi_usteer_settings|` +
+	`wifi_schedules|` +
 	`devices\s+set[^;]*?\b(?:role|dhcp_host|wifi_absent|name)\s*=|` +
 	`(?:insert\s+into|delete\s+from)\s+devices)\b`)
 
 // userWriteNotUser lists functions that write those tables but not on a user's behalf (discovery,
 // housekeeping) or that are helpers called by a function that does call setUserFact.
 var userWriteNotUser = map[string]string{
-	"storeHARegistry":     "discovery: Home Assistant registry sync",
-	"pinRoom":             "helper: its caller (updateWifiClient) calls setUserFact",
-	"applyClientPoll":     "discovery: first-seen client rows",
-	"applyLeaseNames":     "discovery: DHCP names",
-	"pruneWifiClients":    "housekeeping: unlabelled clients unseen for 30 days",
-	"maybeRunAutoChannel": "housekeeping: last run time",
+	"storeHARegistry":        "discovery: Home Assistant registry sync",
+	"pinRoom":                "helper: its caller (updateWifiClient) calls setUserFact",
+	"applyClientPoll":        "discovery: first-seen client rows",
+	"applyLeaseNames":        "discovery: DHCP names",
+	"pruneWifiClients":       "housekeeping: unlabelled clients unseen for 30 days",
+	"maybeRunAutoChannel":    "housekeeping: last run time",
+	"maybeRunUsteerAutoTune": "housekeeping: atomic slot claim and auto-tune pause",
 }
 
 func TestUserEditsGoThroughSetUserFact(t *testing.T) {

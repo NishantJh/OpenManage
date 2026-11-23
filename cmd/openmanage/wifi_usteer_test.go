@@ -1,0 +1,209 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestValidateUsteerSettingsAndConfigValues(t *testing.T) {
+	def := defaultUsteerSettings()
+	if msg := validateUsteerSettings(def, false); msg != "" {
+		t.Fatalf("default settings must validate, got %q", msg)
+	}
+	vals := usteerConfigValues(def)
+	if vals["assoc_steering"] != "0" || vals["min_snr"] != "0" || vals["roam_kick_delay"] != "0" || vals["band_steering_interval"] != "0" {
+		t.Fatalf("default config must stay non-disruptive observe-only, got %+v", vals)
+	}
+
+	kick := def
+	kick.HardKick = true
+	if msg := validateUsteerSettings(kick, false); !strings.Contains(msg, "acknowledge") {
+		t.Fatalf("hard kick without ack must be refused, got %q", msg)
+	}
+	if msg := validateUsteerSettings(kick, true); msg != "" {
+		t.Fatalf("hard kick with ack unexpected error: %q", msg)
+	}
+	kvals := usteerConfigValues(kick)
+	if kvals["assoc_steering"] != "1" || kvals["min_snr"] != "10" || kvals["roam_kick_delay"] != "5000" {
+		t.Fatalf("hard kick config mismatch: %+v", kvals)
+	}
+
+	bad := def
+	bad.RoamTriggerSNR = 30
+	bad.RoamScanSNR = 20
+	if msg := validateUsteerSettings(bad, false); !strings.Contains(msg, "exceed") {
+		t.Fatalf("trigger > scan expected error, got %q", msg)
+	}
+}
+
+func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
+	now := advBase.Add(4 * 24 * time.Hour)
+	set := defaultUsteerSettings()
+	set.Enabled = true
+
+	// Collecting data: fewer than 3 days / 10 roams -> nil.
+	emptyIn := learnedInput{Advisor: advInput(nil)}
+	if got := suggestUsteerTuning(emptyIn, set, nil, now); got != nil {
+		t.Fatalf("expected nil while collecting data, got %+v", got)
+	}
+
+	// Build 4 days with 4 clients and frequent bounces -> lowers roam_trigger_snr by 2.
+	var hours []advisorHour
+	var roams []advisorRoam
+	for d := 0; d < 4; d++ {
+		hours = append(hours,
+			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: now.Add(-time.Duration(d*24+1) * time.Hour), Stats: statsOf(-60, 4, true).summary()},
+			advisorHour{ClientID: "c2", DeviceID: "ap1", Hour: now.Add(-time.Duration(d*24+2) * time.Hour), Stats: statsOf(-60, 4, true).summary()},
+			advisorHour{ClientID: "c3", DeviceID: "ap1", Hour: now.Add(-time.Duration(d*24+3) * time.Hour), Stats: statsOf(-60, 4, true).summary()},
+		)
+	}
+	for i := 0; i < 4; i++ {
+		base := now.Add(-time.Duration(i+1) * 12 * time.Hour)
+		c := []string{"c1", "c2", "c3", "c4"}[i%4]
+		roams = append(roams,
+			advisorRoam{ClientID: c, From: "ap1", To: "ap2", At: base},
+			advisorRoam{ClientID: c, From: "ap2", To: "ap1", At: base.Add(2 * time.Minute)},
+			advisorRoam{ClientID: c, From: "ap1", To: "ap2", At: base.Add(5 * time.Minute)},
+		)
+	}
+	bounceIn := learnedInput{Advisor: advInput(hours)}
+	bounceIn.Advisor.Roams = roams
+	sug := suggestUsteerTuning(bounceIn, set, nil, now)
+	if sug == nil || sug.Setting != "roam_trigger_snr" || sug.NewValue != 18 {
+		t.Fatalf("bounce suggestion = %+v, want roam_trigger_snr -> 18", sug)
+	}
+
+	// Cooldown: a step applied 24 h ago suppresses repeat suggestion on stale 30-day history.
+	recentStep := now.Add(-24 * time.Hour)
+	if again := suggestUsteerTuning(bounceIn, set, &recentStep, now); again != nil {
+		t.Fatalf("expected cooldown to suppress repeat suggestion, got %+v", again)
+	}
+
+	// Verify applyUsteerSettingValue updates and enforces bounds.
+	old, msg := applyUsteerSettingValue(&set, "roam_trigger_snr", 18)
+	if msg != "" || old != 20 || set.RoamTriggerSNR != 18 {
+		t.Fatalf("applyUsteerSettingValue = (%d, %q), set=%+v", old, msg, set)
+	}
+	if _, msg := applyUsteerSettingValue(&set, "roam_trigger_snr", 99); msg == "" {
+		t.Fatal("expected out-of-range error")
+	}
+
+	// Sticky clients (without bounces): raises roam_trigger_snr by 2.
+	stickySet := defaultUsteerSettings()
+	stickySet.Enabled = true
+	stickySet.RoamTriggerSNR = 18
+	var stickyHours []advisorHour
+	for d := 0; d < 4; d++ {
+		h := now.Add(-time.Duration(d*24+1) * time.Hour)
+		stickyHours = append(stickyHours,
+			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: h, Stats: statsOf(-82, 4, true).summary()},
+			advisorHour{ClientID: "c1", DeviceID: "ap2", Hour: h, Stats: statsOf(-60, 4, false).summary()},
+			advisorHour{ClientID: "c2", DeviceID: "ap1", Hour: h.Add(-time.Hour), Stats: statsOf(-65, 4, true).summary()},
+			advisorHour{ClientID: "c3", DeviceID: "ap1", Hour: h.Add(-2 * time.Hour), Stats: statsOf(-65, 4, true).summary()},
+		)
+	}
+	var calmRoams []advisorRoam
+	for i := 0; i < 10; i++ {
+		calmRoams = append(calmRoams, advisorRoam{ClientID: []string{"c1", "c2", "c3"}[i%3], From: "ap1", To: "ap2", At: now.Add(-time.Duration(i+1) * 5 * time.Hour)})
+	}
+	stickyIn := learnedInput{Advisor: advInput(stickyHours)}
+	stickyIn.Advisor.Roams = calmRoams
+	sug = suggestUsteerTuning(stickyIn, stickySet, nil, now)
+	if sug == nil || sug.Setting != "roam_trigger_snr" || sug.NewValue != 20 {
+		t.Fatalf("sticky suggestion = %+v, want roam_trigger_snr -> 20", sug)
+	}
+
+	// shouldStopAutoTune pauses when post-step trouble rose significantly.
+	stepTime := now.Add(-4 * 24 * time.Hour)
+	worseHours := []advisorHour{}
+	for d := 1; d <= 4; d++ {
+		worseHours = append(worseHours,
+			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: stepTime.Add(-time.Duration(d*24) * time.Hour), Stats: statsOf(-65, 4, true).summary()},
+			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: stepTime.Add(time.Duration(d*24) * time.Hour), Stats: statsOf(-82, 4, true).summary()},
+			advisorHour{ClientID: "c1", DeviceID: "ap2", Hour: stepTime.Add(time.Duration(d*24) * time.Hour), Stats: statsOf(-60, 4, false).summary()},
+		)
+	}
+	stopIn := learnedInput{Advisor: advInput(worseHours)}
+	history := []usteerTuningStep{{
+		ID: 1, Source: "auto_tune", Status: "applied", Setting: "roam_trigger_snr", OldValue: "20", NewValue: "18", CreatedAt: stepTime,
+	}}
+	stop, reason := shouldStopAutoTune(history, nil, stopIn, now)
+	if !stop || !strings.Contains(reason, "Auto-tune paused") {
+		t.Fatalf("shouldStopAutoTune = (%v, %q), want pause", stop, reason)
+	}
+	// If paused after the step, re-enabling auto-tune must not re-fire on that historical step.
+	pausedAt := stepTime.Add(3 * 24 * time.Hour)
+	if stop, _ := shouldStopAutoTune(history, &pausedAt, stopIn, now); stop {
+		t.Fatal("expected historical step before pausedAt to be ignored")
+	}
+}
+
+func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
+	vals := usteerConfigValues(defaultUsteerSettings())
+	vals["bad key; rm -rf"] = "1"
+	vals["roam_scan_snr"] = "25; id"
+	op := usteerSetupOperation(vals)
+	if op.Name != "opUsteerSetup" || len(op.Roles) != 1 || op.Roles[0] != "admin" {
+		t.Fatalf("unexpected operation metadata: %+v", op)
+	}
+	if strings.Contains(op.command, "rm -rf") || strings.Contains(op.command, "id\n") {
+		t.Fatalf("unsafe key/value leaked into command: %s", op.command)
+	}
+	if !strings.Contains(op.command, "opkg update") || !strings.Contains(op.command, "need=\"$need nrsyncd\"") {
+		t.Fatalf("opkg update must run whenever either package is missing: %s", op.command)
+	}
+
+	ok := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=1 config_applied=1")
+	if ok.Status != "ok" || !ok.UsteerRunning || !ok.NrsyncdRunning || !ok.ConfigApplied {
+		t.Fatalf("expected ok, got %+v", ok)
+	}
+	partial := parseUsteerSetupOutput("INSTALL_ERR:nrsyncd\nusteer_installed=1 usteer_running=1 nrsyncd_installed=0 nrsyncd_running=0 config_applied=1")
+	if partial.Status != "partial" || !strings.Contains(partial.Detail, "nrsyncd") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
+		t.Fatalf("expected partial with package install error, got %+v", partial)
+	}
+	failed := parseUsteerSetupOutput("usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0 config_applied=0")
+	if failed.Status != "failed" {
+		t.Fatalf("expected failed, got %+v", failed)
+	}
+}
+
+func TestUsteerHandlerRBAC(t *testing.T) {
+	if !canDo("readonly", "get_wifi_usteer") {
+		t.Fatal("readonly should be allowed to view usteer settings")
+	}
+	for _, action := range []string{"put_wifi_usteer", "setup_wifi_usteer", "apply_wifi_usteer_tune", "undo_wifi_usteer_tune"} {
+		for _, role := range []string{"readonly", "operator"} {
+			if canDo(role, action) {
+				t.Fatalf("role %s must not be allowed to %s", role, action)
+			}
+		}
+		if !canDo("admin", action) {
+			t.Fatalf("admin must be allowed to %s", action)
+		}
+	}
+
+	a := &app{}
+	for _, tc := range []struct {
+		name   string
+		method string
+		body   string
+		fn     http.HandlerFunc
+	}{
+		{"put", http.MethodPut, `{}`, a.putWifiUsteer},
+		{"setup", http.MethodPost, `{}`, a.setupWifiUsteer},
+		{"apply", http.MethodPost, `{}`, a.applyWifiUsteerTune},
+		{"undo", http.MethodPost, ``, a.undoWifiUsteerTune},
+	} {
+		req := httptest.NewRequest(tc.method, "/api/wifi/usteer", strings.NewReader(tc.body))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u1", Role: "operator"}))
+		rec := httptest.NewRecorder()
+		tc.fn(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s for operator returned %d, want 403", tc.name, rec.Code)
+		}
+	}
+}

@@ -19,6 +19,7 @@ Contents:
 - [UI v3 audit, 2026-11-17](reviews/ui-v3-audit-2026-11-17.md) (build vs mockups, gap list G1-G13, why the UI rules failed, stronger rules and the UXG layout guard)
 - [openUF ideas review, 2026-11-17](ideas/openuf-ideas.md) (separate file: 13 ideas from a GPL AP project, verdicts, where each landed, decisions)
 - [Structure reviews, 2026-11-18](reviews/structure-open-items-2026-11-18.md) (open-items list; sources: [project](reviews/project-structure-2026-11-18.md), [frontend](reviews/frontend-structure-2026-11-18.md), [backend](reviews/backend-structure-2026-11-18.md), [raw frontend](reviews/raw-frontend-deep-dive-2026-11-18.md), [raw backend](reviews/raw-backend-deep-dive-2026-11-18.md))
+- [Docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11-21.md) (proposal for review: link fixes, docs-map ownership rules, handoff lifecycle; no files changed by it)
 - [Error strings the server sends](reviews/error-strings.md) (separate file: every `writeError` message, its audience, jargon and plainError coverage; the W7 rewrite list)
 
 
@@ -231,7 +232,7 @@ Severity: **High** = fix before wider use. **Medium** = fix soon. **Low** = fix 
 ### Fix status (2026-11-13)
 
 Fixed in PRs #445 (S1), #446 (S3, S10), #447 (S2), #448 (S5, S9, S14), #449 (S4, C2 number check), #450 (S6), #451 (S8, S13), #452 (S11 part, S12 part), #455 (S7, C1, C4).
-Not done: C2 status-list DB test, C3 structure, S11 RSA/ECDSA host keys and backup flag, S12 key cleanup after a failed bootstrap, S13 rotation procedure, audit retention, password re-check on enroll and reboot (S2 list).
+Not done: C2 status-list DB test, C3 structure, S11 RSA/ECDSA host keys and backup flag, S12 key cleanup after a failed bootstrap, S13 rotation tool (procedure in [key-rotation](key-rotation.md), tool not built), audit retention, password re-check on enroll and reboot (S2 list).
 Deviations: S4 re-runs every file once on an existing database before recording; S12 uses an advisory lock, not a unique index (production may hold duplicates).
 New setting: `OPENMANAGE_TRUSTED_PROXY` ([docs/operations.md](operations.md#https-deployment-recommended-default)).
 

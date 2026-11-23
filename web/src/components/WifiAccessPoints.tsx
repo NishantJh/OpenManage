@@ -4,18 +4,19 @@ import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { Device, RoamingReport, WifiClient } from "../types";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
+import WifiSnapshotNotice from "./WifiSnapshotNotice";
 import { Button, Card, EmptyState } from "./ui";
-
-const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 
 // Right column of the Networks tab (UX7): who carries the Wi-Fi and which channels are in use.
 // Built from the saved snapshots and the live client list; reads only.
 export default function WifiAccessPoints({
   devices,
   report,
+  onCaptured,
 }: {
   devices: Device[];
   report: RoamingReport | null;
+  onCaptured: () => void;
 }) {
   const [clients, setClients] = useState<WifiClient[]>([]);
   useEffect(() => {
@@ -33,10 +34,10 @@ export default function WifiAccessPoints({
     for (const m of n.members) {
       ids.add(m.device_id);
       const set = channels.get(m.device_id) ?? new Set<string>();
-      if (m.channel) set.add((bandLabel[m.band] ?? m.band) + " ch " + m.channel);
+      if (m.channel) set.add(m.channel);
       channels.set(m.device_id, set);
     }
-  const aps = devices.filter((d) => ids.has(d.id));
+  const aps = devices.filter((d) => d.role === "access_point" || ids.has(d.id));
   const max = Math.max(1, ...aps.map((d) => clients.filter((c) => c.device_id === d.id).length));
   return (
     <>
@@ -55,10 +56,13 @@ export default function WifiAccessPoints({
         ) : (
           <ul className="wifi-aps">
             {aps.map((d) => {
+              const chans = [...(channels.get(d.id) ?? [])];
               const sub =
-                d.status === "online"
-                  ? [...(channels.get(d.id) ?? [])].join(" · ") || "Online"
-                  : "Offline";
+                d.status !== "online"
+                  ? "Offline"
+                  : chans.length
+                    ? "Ch " + chans.join(" · ")
+                    : "Online";
               const count = clients.filter((c) => c.device_id === d.id).length;
               return (
                 <li key={d.id}>
@@ -84,6 +88,7 @@ export default function WifiAccessPoints({
             })}
           </ul>
         )}
+        <WifiSnapshotNotice report={report} devices={devices} onCaptured={onCaptured} />
       </Card>
       <Card
         icon={<AudioLines size={16} />}

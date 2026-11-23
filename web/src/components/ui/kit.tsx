@@ -344,6 +344,7 @@ export function ActivityFeed({
     text: ReactNode;
     time: ReactNode;
     tone?: string;
+    action?: ReactNode;
   }[];
 }) {
   return (
@@ -355,6 +356,7 @@ export function ActivityFeed({
             <p>{item.text}</p>
             <small>{item.time}</small>
           </div>
+          {item.action}
         </div>
       ))}
     </div>
@@ -485,6 +487,12 @@ export function DevicePicker({
     firmware?: string;
     status?: string;
     role?: string;
+    // Devices list extras (UX5); the pickers leave them unset.
+    statusLabel?: string;
+    statusTone?: StatusTone;
+    artState?: "online" | "attention" | "offline";
+    connected?: string;
+    firmwarePill?: { label: string; tone: StatusTone };
   }[];
   onPick: (id: string) => void;
 }) {
@@ -504,7 +512,8 @@ export function DevicePicker({
               <DeviceArt
                 kind={artKind(device.role, device.model)}
                 state={
-                  status === "offline" ? "offline" : status === "online" ? "online" : "attention"
+                  device.artState ??
+                  (status === "offline" ? "offline" : status === "online" ? "online" : "attention")
                 }
                 size={84}
               />
@@ -515,31 +524,33 @@ export function DevicePicker({
               </span>
               <StatusPill
                 tone={
-                  status === "online"
+                  device.statusTone ??
+                  (status === "online"
                     ? "ok"
                     : status === "offline"
                       ? "bad"
                       : status === "degraded"
                         ? "warn"
-                        : "mute"
+                        : "mute")
                 }
               >
-                {status === "online"
-                  ? "Online"
-                  : status === "offline"
-                    ? "Offline"
-                    : status === "degraded"
-                      ? "Degraded"
-                      : status === "unknown"
-                        ? "Not checked yet"
-                        : status}
+                {device.statusLabel ??
+                  (status === "online"
+                    ? "Online"
+                    : status === "offline"
+                      ? "Offline"
+                      : status === "degraded"
+                        ? "Degraded"
+                        : status === "unknown"
+                          ? "Not checked yet"
+                          : status)}
               </StatusPill>
             </span>
             <span className="ui-device-model">
               {device.model && <span title={device.model}>{device.model}</span>}
               <span>{kindLabel}</span>
             </span>
-            {(device.address || device.firmware) && (
+            {(device.address || device.connected || device.firmware) && (
               <span className="ui-device-facts">
                 {device.address && (
                   <span className="ui-device-fact">
@@ -547,10 +558,23 @@ export function DevicePicker({
                     <code>{device.address}</code>
                   </span>
                 )}
+                {device.connected && (
+                  <span className="ui-device-fact">
+                    <span>Connected</span>
+                    <span title={device.connected}>{device.connected}</span>
+                  </span>
+                )}
                 {device.firmware && (
                   <span className="ui-device-fact">
                     <span>Firmware</span>
-                    <span title={device.firmware}>{device.firmware}</span>
+                    <span className="ui-device-fact-value">
+                      <span title={device.firmware}>{device.firmware}</span>
+                      {device.firmwarePill && (
+                        <StatusPill tone={device.firmwarePill.tone} dot={false}>
+                          {device.firmwarePill.label}
+                        </StatusPill>
+                      )}
+                    </span>
                   </span>
                 )}
               </span>
@@ -627,7 +651,7 @@ export function DataTable<T>({
   ariaLabel?: string;
 }) {
   return (
-    <div className="ui-table-wrap">
+    <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={ariaLabel || "Table"}>
       <table className="ui-table" aria-label={ariaLabel}>
         <thead>
           <tr>

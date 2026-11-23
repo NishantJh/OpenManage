@@ -1,0 +1,105 @@
+import { Sparkles } from "lucide-react";
+import type { Device, WifiClient } from "../../types";
+import { Button, DeviceArt, DevicePicker, EmptyState, Skeleton, timeAgo } from "../ui";
+import { deviceStatus, firmwarePill, firmwareVersion, newestFirmwareBranch } from "./deviceFilters";
+
+function connectedText(device: Device, clients: WifiClient[]): string {
+  if (device.status === "offline")
+    return device.last_seen_at ? "Last seen " + timeAgo(device.last_seen_at) : "Offline";
+  if (device.status === "unknown") return "Not checked yet";
+  const count = clients.filter((c) => c.connected && c.device_id === device.id).length;
+  return count ? count + (count === 1 ? " client" : " clients") : "No clients seen";
+}
+
+export default function DeviceCards({
+  devices,
+  visible,
+  ready,
+  clients,
+  loading,
+  filterActive,
+  onOpen,
+  onAdd,
+  onShowAll,
+}: {
+  devices: Device[];
+  visible: Device[];
+  ready: Set<string>;
+  clients: WifiClient[];
+  loading: boolean;
+  filterActive: boolean;
+  onOpen: (id: string) => void;
+  onAdd: () => void;
+  onShowAll: () => void;
+}) {
+  const newest = newestFirmwareBranch(devices);
+  const cards = visible.map((device) => {
+    const status = deviceStatus(device);
+    const pill = firmwarePill(device, ready, newest);
+    return {
+      id: device.id,
+      name: device.name,
+      model: device.model,
+      address: device.address,
+      firmware: firmwareVersion(device.firmware),
+      role: device.role,
+      status: device.status,
+      statusLabel: status.label,
+      statusTone: status.tone,
+      artState: device.config_drift
+        ? ("attention" as const)
+        : device.status === "offline"
+          ? ("offline" as const)
+          : device.status === "online"
+            ? ("online" as const)
+            : ("attention" as const),
+      connected: connectedText(device, clients),
+      firmwarePill: pill,
+    };
+  });
+  return (
+    <div className="device-cards">
+      {loading && devices.length === 0 ? (
+        <Skeleton rows={4} label="Loading devices" />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          picture="devices"
+          tone="indigo"
+          title={
+            devices.length === 0
+              ? "No devices yet. Add your first OpenWrt router or access point."
+              : "No devices match this filter."
+          }
+          action={
+            devices.length === 0 ? (
+              <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
+                Add device
+              </Button>
+            ) : filterActive ? (
+              <Button onClick={onShowAll}>Show all devices</Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <DevicePicker devices={cards} onPick={onOpen} />
+      )}
+      {devices.length > 0 && (
+        <section className="device-setup" aria-labelledby="device-setup-title">
+          <span className="device-setup-art" aria-hidden="true">
+            <DeviceArt kind="router" size={88} />
+          </span>
+          <div className="device-setup-text">
+            <h2 id="device-setup-title">Got a new router or access point?</h2>
+            <p>
+              Plug it in. OpenManage finds it, asks up to five plain questions and sets it up to
+              match your network.
+            </p>
+          </div>
+          <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
+            Set up a new device
+          </Button>
+        </section>
+      )}
+    </div>
+  );
+}

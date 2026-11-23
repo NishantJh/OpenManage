@@ -16,6 +16,7 @@ const names: IllustrationName[] = [
   "activity",
   "guest",
   "addresses",
+  "wifi",
 ];
 
 describe("Illustration", () => {

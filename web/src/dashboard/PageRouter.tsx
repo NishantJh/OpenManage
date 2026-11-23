@@ -11,8 +11,8 @@ import DevicePage from "../components/DevicePage";
 import { can } from "../permissions";
 import MonitoringHistory from "../components/MonitoringHistory";
 import DeviceTable from "../components/DeviceTable";
+import { updateReadyIds } from "../components/devices/deviceFilters";
 import DevicePickerPage from "../components/DevicePickerPage";
-import ChangesCard from "../components/ChangesCard";
 import AuditLog from "../components/AuditLog";
 import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
@@ -33,7 +33,7 @@ import { Button, Callout, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
-  devices: ["Devices", "Every device OpenManage looks after."],
+  devices: ["Devices", "Every OpenWrt device you manage."],
   floorplan: ["Map", "Where your access points and devices sit, room by room."],
   wifi: ["Wi-Fi", "Your Wi-Fi networks, who is connected, roaming and channels."],
   guestWifi: [
@@ -161,6 +161,15 @@ export default function PageRouter({
   const page = usePage();
   const deviceRoute = useDeviceRoute();
   useFocusTarget();
+  const firmwareReady = new Set(
+    attention.state.phase === "ready"
+      ? attention.state.data.items
+          .filter((i) => i.source === "firmware")
+          .flatMap((i) => i.devices ?? [])
+          .map((d) => d.id)
+          .filter((id): id is string => Boolean(id))
+      : [],
+  );
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (
@@ -185,9 +194,6 @@ export default function PageRouter({
         </Callout>
       )}
       <SectionTabs role={role} simple={simple} />
-      {coach[page] && (
-        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
-      )}
       {notice && (
         <div className="notice">
           {notice}
@@ -253,6 +259,11 @@ export default function PageRouter({
           filtered={filtered}
           loading={loading}
           query={query}
+          updateReady={
+            attention.state.phase === "ready"
+              ? updateReadyIds(attention.state.data.items)
+              : new Set<string>()
+          }
           error={error}
           onRefresh={onRefreshDevices}
           onAdd={onAdd}
@@ -308,16 +319,14 @@ export default function PageRouter({
         />
       )}
       {page === "activity" && (
-        <>
-          <ChangesCard role={role} limit={30} />
-          <AuditLog
-            audit={audit}
-            devices={devices}
-            auditLoading={auditLoading}
-            auditError={auditError}
-            onRefresh={onChanged}
-          />
-        </>
+        <AuditLog
+          audit={audit}
+          devices={devices}
+          role={role}
+          auditLoading={auditLoading}
+          auditError={auditError}
+          onRefresh={onChanged}
+        />
       )}
       {page === "home" && (
         <Home
@@ -337,7 +346,13 @@ export default function PageRouter({
         />
       )}
       {page === "firmware" && (
-        <DeviceFirmware view="update" devices={devices} role={role} onChanged={onChanged} />
+        <DeviceFirmware
+          view="update"
+          devices={devices}
+          role={role}
+          ready={firmwareReady}
+          onChanged={onChanged}
+        />
       )}
       {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
       {page === "firmwareRollouts" && (
@@ -352,6 +367,9 @@ export default function PageRouter({
       )}
       {page === "wifi" && role !== "admin" && (
         <div className="notice">Only administrators can change network configuration.</div>
+      )}
+      {coach[page] && (
+        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
       )}
       <footer>
         OpenManage{" "}
