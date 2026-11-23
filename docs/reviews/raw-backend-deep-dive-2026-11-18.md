@@ -1,6 +1,6 @@
 # RAW backend deep-dive report — 2026-11-18 (verbatim subagent output)
 
-Provenance: read-only exploration agent, session `ses_e1096b92affegroszFr7Myd4Es`, repo at commit `703914cc`, branch `ext/radar-line`. Distilled into [backend-structure-review-2026-11-18.md](backend-structure-review-2026-11-18.md); this file keeps the full detail (line counts, call-site counts, evidence).
+Provenance: read-only exploration agent, session `ses_e1096b92affegroszFr7Myd4Es`, repo at commit `703914cc`, branch `ext/radar-line`. Distilled into [backend-structure-2026-11-18.md](backend-structure-2026-11-18.md); this file keeps the full detail (line counts, call-site counts, evidence).
 
 ---
 

@@ -927,6 +927,98 @@ function deviceSettings(id: string): T.DeviceSettings {
           },
         ],
       },
+      network: {
+        version: "1",
+        sections: [
+          {
+            name: "lan",
+            type: "interface",
+            options: [
+              { name: "proto", value: "static", secret: false },
+              { name: "ipaddr", value: d?.address ?? "192.168.1.2", secret: false },
+              { name: "netmask", value: "255.255.255.0", secret: false },
+              { name: "gateway", value: "192.168.1.1", secret: false },
+              { name: "device", value: "br-lan", secret: false },
+              { name: "dns", value: "192.168.1.1", secret: false },
+            ],
+          },
+          {
+            name: "guest",
+            type: "interface",
+            options: [
+              { name: "proto", value: "static", secret: false },
+              { name: "ipaddr", value: "192.168.2.1", secret: false },
+            ],
+          },
+        ],
+      },
+      dhcp: {
+        version: "1",
+        sections: [
+          {
+            name: "dnsmasq",
+            type: "dnsmasq",
+            options: [
+              { name: "domain", value: "lan", secret: false },
+              { name: "server", value: "192.168.1.53", secret: false },
+              { name: "rebind_protection", value: "1", secret: false },
+            ],
+          },
+          {
+            name: "lan",
+            type: "dhcp",
+            options: [
+              { name: "ignore", value: "0", secret: false },
+              { name: "start", value: "100", secret: false },
+              { name: "limit", value: "150", secret: false },
+              { name: "leasetime", value: "12h", secret: false },
+            ],
+          },
+        ],
+      },
+      // The two radios the Overview card shows, with the channels and widths the mockup uses.
+      wireless: {
+        version: "1",
+        sections: [
+          {
+            name: "radio0",
+            type: "wifi-device",
+            options: [
+              { name: "band", value: "5g", secret: false },
+              { name: "channel", value: "36", secret: false },
+              { name: "htmode", value: "HE80", secret: false },
+              { name: "disabled", value: "0", secret: false },
+              { name: "txpower", value: "20", secret: false },
+            ],
+          },
+          {
+            name: "radio1",
+            type: "wifi-device",
+            options: [
+              { name: "band", value: "2g", secret: false },
+              { name: "channel", value: "6", secret: false },
+              { name: "htmode", value: "HT20", secret: false },
+              { name: "disabled", value: "0", secret: false },
+              { name: "txpower", value: "20", secret: false },
+            ],
+          },
+        ],
+      },
+      firewall: {
+        version: "1",
+        sections: [
+          {
+            name: "lan",
+            type: "zone",
+            options: [
+              { name: "name", value: "lan", secret: false },
+              { name: "input", value: "REJECT", secret: false },
+              { name: "output", value: "ACCEPT", secret: false },
+              { name: "forward", value: "REJECT", secret: false },
+            ],
+          },
+        ],
+      },
     },
     fields: ["radio0", "radio1"].flatMap((radio, i) => [
       {
@@ -969,6 +1061,7 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "management",
+        group: "lan",
         help: "How this interface gets its address.",
         config: "network",
         section: "lan",
@@ -983,6 +1076,7 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "management",
+        group: "lan",
         help: "Kernel interface or bridge this network uses.",
         config: "network",
         section: "lan",
@@ -996,6 +1090,7 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "disruptive",
+        group: "guest",
         help: "Static IPv4 address of this interface.",
         config: "network",
         section: "guest",
@@ -1011,10 +1106,55 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "safe",
+        group: "dnsmasq",
         help: "DNS search domain handed out by dnsmasq.",
         config: "dhcp",
         section: "dnsmasq",
         option: "domain",
+      },
+      {
+        key: "dhcp.dnsmasq.server",
+        label: "Upstream DNS servers",
+        kind: "list",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        group: "dnsmasq",
+        help: "One DNS server per line, optionally with /domain/.",
+        config: "dhcp",
+        section: "dnsmasq",
+        option: "server",
+      },
+      {
+        key: "dhcp.dnsmasq.rebind_protection",
+        label: "Rebind protection",
+        kind: "bool",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        group: "dnsmasq",
+        help: "Reject upstream DNS answers that point into the local network.",
+        config: "dhcp",
+        section: "dnsmasq",
+        option: "rebind_protection",
+        options: ["0", "1"],
+      },
+      {
+        key: "dhcp.lan.ignore",
+        label: "DHCP server off",
+        kind: "bool",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        group: "lan",
+        help: "Turn on to stop this device handing out addresses on this pool.",
+        config: "dhcp",
+        section: "lan",
+        option: "ignore",
+        options: ["0", "1"],
       },
       {
         key: "dhcp.lan.start",
@@ -1024,6 +1164,7 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "disruptive",
+        group: "lan",
         help: "First address of the DHCP pool.",
         config: "dhcp",
         section: "lan",
@@ -1039,12 +1180,27 @@ function deviceSettings(id: string): T.DeviceSettings {
         secret: false,
         unlock_required: false,
         risk: "disruptive",
+        group: "lan",
         help: "Number of addresses in the DHCP pool.",
         config: "dhcp",
         section: "lan",
         option: "limit",
         min: 1,
         max: 254,
+      },
+      {
+        key: "dhcp.lan.leasetime",
+        label: "Lease time",
+        kind: "string",
+        editable: true,
+        secret: false,
+        unlock_required: false,
+        risk: "disruptive",
+        group: "lan",
+        help: "How long a device keeps its address, e.g. 12h.",
+        config: "dhcp",
+        section: "lan",
+        option: "leasetime",
       },
     ],
   };
@@ -1461,7 +1617,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
   if (p === "/api/auth/login")
     return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
-  if (p.startsWith("/api/auth/")) return [200, { ok: true }];
+  if (p.startsWith("/api/auth/") && !p.startsWith("/api/auth/totp")) return [200, { ok: true }];
   if (p === "/api/devices") {
     if (method === "POST") {
       const d = mk(
@@ -1945,6 +2101,38 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   if (p === "/api/monitoring/history") return [200, history()];
   if (p === "/api/audit") return [200, audit];
+  if (p === "/api/auth/totp") return [200, { enabled: false, recovery_left: 0 }];
+  if (p === "/api/auth/totp/setup")
+    return [
+      200,
+      {
+        secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+        uri: "otpauth://totp/OpenManage:demo?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+        qr_svg:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#fff"/><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h1v1H4zM6 5h1v2H6z"/></svg>',
+      },
+    ];
+  if (p === "/api/auth/totp/enable")
+    return [
+      200,
+      { recovery_codes: ["k3m9-x2pq", "a8d4-n7wz", "q5r2-t9bc", "h6j1-v4yf", "c2s8-m3ld"] },
+    ];
+  if (p === "/api/api-tokens") {
+    if (method === "POST") return [200, { token: "omt_" + "9f2c4a7e".repeat(8), record: {} }];
+    return [
+      200,
+      [
+        {
+          id: "t1",
+          name: "Home Assistant",
+          created_at: ago(4000),
+          expires_at: now(),
+          last_used_at: ago(3),
+        },
+        { id: "t2", name: "Grafana", created_at: ago(900), expires_at: now(), last_used_at: null },
+      ],
+    ];
+  }
   if (p === "/api/users") return [200, users];
   if (p === "/api/wifi-clients") return [200, clients];
   if (p === "/api/network-state")
@@ -2795,8 +2983,18 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         enabled: true,
         hours: 24,
         clients: [
-          { id: "c1", name: "Pixel 8", mac_hint: "…:ab", up_bytes: 120e6, down_bytes: 2.4e9 },
-          { id: "c2", name: "Laptop", mac_hint: "…:3f", up_bytes: 60e6, down_bytes: 900e6 },
+          { id: "c1", name: "Pixel 8", mac_hint: "…:c1:ab", up_bytes: 40e6, down_bytes: 270e6 },
+          {
+            id: "c2",
+            name: "Work laptop",
+            mac_hint: "…:c2:ab",
+            up_bytes: 200e6,
+            down_bytes: 1.2e9,
+          },
+          { id: "c4", name: "Kids tablet", mac_hint: "…:c4:ab", up_bytes: 8e6, down_bytes: 80e6 },
+          { id: "c3", name: "Smart TV", mac_hint: "…:c3:ab", up_bytes: 50e6, down_bytes: 1.15e9 },
+          { id: "c6", name: "Living room TV", mac_hint: ":5e", up_bytes: 40e6, down_bytes: 1.16e9 },
+          { id: "c7", name: "Desk PC", mac_hint: ":7c", up_bytes: 30e6, down_bytes: 110e6 },
         ],
       } satisfies T.ClientUsageView,
     ];
@@ -2869,7 +3067,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             name: "br-lan",
             kind: "bridge",
             label: "LAN bridge",
-            port_count: 0,
+            port_count: 5,
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",
@@ -2885,7 +3083,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             name: "lan1",
             kind: "port",
             label: "Living room TV",
-            port_count: 0,
+            port_count: 5,
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",
@@ -2898,10 +3096,58 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           {
             device_id: "d2",
             device_name: "Living room AP",
+            name: "lan2",
+            kind: "port",
+            label: "Desk PC",
+            port_count: 5,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 1e8,
+            tx_bytes: 3e7,
+            series: ser,
+            clients: [{ name: "Desk PC", mac_hint: ":7c", ip: "192.168.1.30", id: "c7" }],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "lan3",
+            kind: "port",
+            label: "",
+            port_count: 5,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 0,
+            tx_bytes: 0,
+            series: ser,
+            clients: [],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            name: "lan4",
+            kind: "port",
+            label: "",
+            port_count: 5,
+            uplink_kind: "switch",
+            uplink_name: "Garage switch",
+            uplink_port: "port 4",
+            uplink_local_port: "",
+            rx_bytes: 0,
+            tx_bytes: 0,
+            series: ser,
+            clients: [],
+          },
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
             name: "phy0-ap0",
             kind: "wifi",
             label: "HomeWiFi · 5 GHz",
-            port_count: 0,
+            port_count: 5,
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",
@@ -2920,7 +3166,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             name: "phy1-ap0",
             kind: "wifi",
             label: "HomeWiFi · 2.4 GHz",
-            port_count: 0,
+            port_count: 5,
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",

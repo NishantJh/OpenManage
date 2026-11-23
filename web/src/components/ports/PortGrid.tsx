@@ -206,7 +206,11 @@ export default function PortGrid({
         ? meta?.uplink_local_port || uplinkRow.name
         : uplinkRow.name
       : meta?.uplink_local_port || "";
-    cards.push({ key: "uplink", order: order(uplinkName, uplinkRow?.kind), node: uplink });
+    cards.push({
+      key: "uplink",
+      order: isAP ? -1 : order(uplinkName, uplinkRow?.kind),
+      node: uplink,
+    });
   }
   cards.sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
   const all = [

@@ -2,7 +2,7 @@ name: PR Validation
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -11,14 +11,15 @@ permissions:
 
 concurrency:
   group: openmanage-pr-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A label other than ci-go must not kill a running check.
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci-go' }}
 
 jobs:
   scope:
-    # GitHub-hosted on purpose: this takes seconds, so docs-only PRs finish without queueing
-    # for the persistent runners. Only the heavy jobs below use CI_RUNNER.
+    # Persistent runner only (owner rule): this takes seconds; docs-only PRs skip the heavy jobs below
+    # so they do not hold a runner long.
     name: validate-scope
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -26,19 +27,46 @@ jobs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
       web: ${{ steps.scope.outputs.web }}
       go: ${{ steps.scope.outputs.go }}
+      queued: ${{ steps.queue.outputs.queued }}
+      workflows: ${{ steps.scope.outputs.workflows }}
     steps:
       - uses: actions/checkout@v7
       - id: scope
         uses: ./.github/actions/change-scope
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
+          base-ref: ${{ github.event.pull_request.base.ref }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+      - name: Queue gate
+        id: queue
+        # Merge-queue ordering: PR runs start only for the PR labelled `ci-go` (see AGENTS.md).
+        # Non-PR events (push, schedule, dispatch) always go.
+        env:
+          QUEUED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci-go') }}
+        run: echo "queued=$QUEUED" >> "$GITHUB_OUTPUT"
+      - name: Fail until queued
+        if: steps.queue.outputs.queued != 'true' && steps.scope.outputs.docs_only != 'true'
+        run: |
+          echo "::error::Not queued: heavy jobs are skipped. The merge-queue owner adds label ci-go to start CI for this PR."
+          exit 1
+
+  workflow-lint:
+    # Workflow-only PRs run just this (pinned image) on the persistent runners, not the heavy suites.
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.workflows == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
 
   validate:
     # Manual dispatches may use the persistent runner only from trusted main-branch code.
     # Docs-only PRs skip this job (a skipped job counts as passing). If scope itself fails its
     # outputs are empty, so everything runs: it can never hide a real check.
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     # Private repo, PRs only from the owner: use any openmanage-ci runner when CI_RUNNER is set.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
@@ -160,7 +188,7 @@ jobs:
       - name: Test Go package
         if: (needs.scope.outputs.go != 'false')
         env:
-          OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports[5432] }}/openmanage_test?sslmode=disable
+          OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports['5432'] }}/openmanage_test?sslmode=disable
         # The PostgreSQL-backed suite runs in about four minutes alone. Two PR
         # validations sharing the runner host can double that, which is too close
         # to Go's ten-minute default for a mocked timeout to mean a real hang.

@@ -84,7 +84,6 @@ device-firmware simple stress light 390: small target: button.ui-btn""
 device-settings expert stress light 1440: page title is not the sidebar name
 device-settings expert stress light 390: page title is not the sidebar name
 device-settings expert stress light 390: small target: a.device-back"All devices"
-device-settings expert stress light 390: small target: button.ui-btn""
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
 device-settings simple stress light 390: small target: a.device-back"All devices"

@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  ChevronDown,
   Eye,
   Flame,
   History,
@@ -27,17 +28,29 @@ import { deviceTabPath, navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
 import {
+  BasketBar,
   Button,
   Callout,
   Checkbox,
+  FieldRow,
+  PHONE_QUERY,
   RefreshButton,
+  SearchInput,
+  Segmented,
   Select,
   TextInput,
   useAutoClear,
   shortTime,
   useConfirm,
+  useMediaQuery,
 } from "./ui";
 import { normalizeTimezone } from "../timezone";
+import {
+  catalogGroupName,
+  filterCatalog,
+  orderCatalog,
+  panelSections,
+} from "./deviceSettingsCatalog";
 import "../settings.css";
 
 function deviceFromPath() {
@@ -76,11 +89,15 @@ function SettingInput({
   value,
   disabled,
   onChange,
+  inputId,
+  describedBy,
 }: {
   field: SettingField;
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  inputId?: string;
+  describedBy?: string;
 }) {
   if (field.key === "system.timezone")
     return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
@@ -89,6 +106,8 @@ function SettingInput({
     return (
       <Select
         ariaLabel={niceLabel(field.label)}
+        id={inputId}
+        ariaDescribedBy={describedBy}
         value={value}
         disabled={disabled}
         onChange={onChange}
@@ -111,6 +130,8 @@ function SettingInput({
     return (
       <Select
         ariaLabel={niceLabel(field.label)}
+        id={inputId}
+        ariaDescribedBy={describedBy}
         value={value}
         disabled={disabled}
         onChange={onChange}
@@ -124,7 +145,9 @@ function SettingInput({
   if (field.kind === "list")
     return (
       <textarea
+        id={inputId}
         aria-label={niceLabel(field.label)}
+        aria-describedby={describedBy}
         rows={3}
         maxLength={1024}
         value={value}
@@ -135,6 +158,8 @@ function SettingInput({
   return (
     <TextInput
       ariaLabel={niceLabel(field.label)}
+      id={inputId}
+      ariaDescribedBy={describedBy}
       type={field.kind === "int" ? "number" : "text"}
       inputMode={field.kind === "ipv4" ? "decimal" : undefined}
       min={field.min}
@@ -220,18 +245,26 @@ export default function DeviceSettings({
   devices,
   role,
   simple = false,
+  onRead,
 }: {
   devices: Device[];
   role: string;
   simple?: boolean;
+  onRead?: (read: { at: string; source: string } | null) => void;
 }) {
   const [deviceId, setDeviceId] = useState(deviceFromPath),
     [schema, setSchema] = useState<DeviceSettingsSchema | null>(null),
     [settings, setSettings] = useState<DeviceSettings | null>(null);
   const [pageKey, setPageKey] = useState(() => pageFromQuery() || "interfaces"),
+    [sectionKey, setSectionKey] = useState(""),
+    [query, setQuery] = useState(""),
+    [reviewOpen, setReviewOpen] = useState(false),
     [loadingSchema, setLoadingSchema] = useState(true),
     [loadingSettings, setLoadingSettings] = useState(false),
     [error, setError] = useState("");
+  const reviewRef = useRef<HTMLFormElement>(null);
+  const pickerRef = useRef<HTMLDetailsElement>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
@@ -255,6 +288,11 @@ export default function DeviceSettings({
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  useEffect(() => {
+    setSectionKey("");
+    setReviewOpen(false);
+  }, [pageKey]);
 
   useEffect(() => {
     let alive = true;
@@ -282,12 +320,14 @@ export default function DeviceSettings({
     if (!deviceId) {
       setSettings(null);
       setError("");
+      onRead?.(null);
       return;
     }
     const controller = new AbortController();
     setLoadingSettings(true);
     setSettings(null);
     setError("");
+    onRead?.(null);
     setDrafts({});
     setUnlockedFields({});
     setPreview(null);
@@ -303,6 +343,7 @@ export default function DeviceSettings({
     )
       .then((data) => {
         setSettings(data);
+        onRead?.({ at: data.read_at, source: data.read_source });
         // The page shows the stored read at once, then asks the device for a fresh one. The
         // fresh read replaces the settings only; edits already typed stay.
         void apiJSON(
@@ -321,9 +362,10 @@ export default function DeviceSettings({
               { signal: controller.signal },
             ),
           )
-          .then((fresh) =>
-            setSettings((cur) => (cur && cur.read_at === fresh.read_at ? cur : fresh)),
-          )
+          .then((fresh) => {
+            setSettings((cur) => (cur && cur.read_at === fresh.read_at ? cur : fresh));
+            onRead?.({ at: fresh.read_at, source: fresh.read_source });
+          })
           .catch(() => {
             /* offline or unreachable: the stored settings stay, and the freshness line says how old they are */
           });
@@ -336,7 +378,7 @@ export default function DeviceSettings({
         if (!controller.signal.aborted) setLoadingSettings(false);
       });
     return () => controller.abort();
-  }, [deviceId]);
+  }, [deviceId, onRead]);
 
   useEffect(() => {
     if (!deviceId || role !== "admin") return;
@@ -359,10 +401,7 @@ export default function DeviceSettings({
   }, [deviceId, role]);
 
   const rawPages = schema?.pages ?? [];
-  const groupOrder = [...new Set(rawPages.map((p) => p.group))];
-  const allPages = [...rawPages].sort(
-    (x, y) => groupOrder.indexOf(x.group) - groupOrder.indexOf(y.group),
-  );
+  const allPages = orderCatalog(rawPages);
   // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
   const pages = simple ? allPages.filter((p) => p.key !== "advanced") : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
@@ -396,12 +435,34 @@ export default function DeviceSettings({
           return f.editable && v !== null && drafts[f.key] !== undefined && drafts[f.key] !== v;
         }).length
       : 0;
-  const pageEditableFields = pageFields.filter((f) => f.editable);
-  const changedFields = pageEditableFields.filter((f) => {
-    if (!settings) return false;
-    const currentValue = rawFieldValue(settings, f);
-    return currentValue !== null && drafts[f.key] !== undefined && drafts[f.key] !== currentValue;
-  });
+  // The catalog is searched by page name and by every field the device has on that page.
+  const catalogPages = orderCatalog(
+    filterCatalog(
+      pages.map((page) => ({ ...page, fields: fieldsFor(page.key, page.fields) })),
+      query,
+    ),
+  );
+  const sections = current ? panelSections(current.key, pageFields) : [];
+  const activeSection = sections.some((s) => s.key === sectionKey)
+    ? sectionKey
+    : (sections[0]?.key ?? "");
+  const visiblePageFields = activeSection
+    ? pageFields.filter((f) => f.group === activeSection)
+    : pageFields;
+  // One basket for the whole device: edits on any page count, and a review sends them all.
+  const changedFields = settings
+    ? allPages.flatMap((page) =>
+        fieldsFor(page.key, page.fields).filter((f) => {
+          const currentValue = rawFieldValue(settings, f);
+          return (
+            f.editable &&
+            currentValue !== null &&
+            drafts[f.key] !== undefined &&
+            drafts[f.key] !== currentValue
+          );
+        }),
+      )
+    : [];
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const hasManagementMove = changedFields.some((f) => f.management);
@@ -459,9 +520,11 @@ export default function DeviceSettings({
         "Could not refresh device settings",
       );
       setSettings(data);
+      onRead?.({ at: data.read_at, source: data.read_source });
       setDrafts({});
       setUnlockedFields({});
       setPreview(null);
+      setReviewOpen(false);
       setAckDisruption(false);
       setTypedName("");
       setAddressChange(false);
@@ -490,8 +553,8 @@ export default function DeviceSettings({
     }
   }
 
-  async function doPreview(e: FormEvent) {
-    e.preventDefault();
+  async function doPreview(e?: FormEvent) {
+    e?.preventDefault();
     if (!settings || !changedFields.length) return;
     const normalized = new Map<string, string>();
     for (const f of changedFields) {
@@ -535,6 +598,7 @@ export default function DeviceSettings({
       setPreview(data);
       setAddressChange(hasAddressChange);
       setManagementChange(hasManagementMove);
+      setReviewOpen(false);
       await loadHistory();
     } catch (e) {
       setMessage({
@@ -624,6 +688,34 @@ export default function DeviceSettings({
     }
   }
 
+  function discardChanges() {
+    setDrafts({});
+    setUnlockedFields({});
+    setPreview(null);
+    setReviewOpen(false);
+    setAckDisruption(false);
+    setAckRouterMove(false);
+    setTypedName("");
+    setAddressChange(false);
+    setManagementChange(false);
+    setMessage(null);
+  }
+
+  // Plain changes go straight to the preview. Changes that need a tick box or the typed device
+  // name open the review form first; the bar never applies anything by itself.
+  function startReview() {
+    setMessage(null);
+    if (hasDisruptiveChange || needsRouterMoveAck || hasAddressChange) {
+      setReviewOpen(true);
+      return;
+    }
+    void doPreview();
+  }
+
+  useEffect(() => {
+    if (reviewOpen) reviewRef.current?.scrollIntoView({ block: "center" });
+  }, [reviewOpen]);
+
   function selectDevice(id: string) {
     setDrafts({});
     setUnlockedFields({});
@@ -641,6 +733,7 @@ export default function DeviceSettings({
   // The sub-page is part of the address, so Raw UCI (and every other section) can be reloaded,
   // bookmarked and reached with the browser's back button instead of living only in component state.
   function selectPage(key: string) {
+    pickerRef.current?.removeAttribute("open");
     setPageKey(key);
     setPreview(null);
     setUnlockedFields({});
@@ -652,42 +745,60 @@ export default function DeviceSettings({
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
   }
 
+  function catalogList() {
+    return (
+      <div className="settings-menu-list">
+        {catalogPages.map((p, i) => {
+          const Icon = pageIcons[p.key] ?? SlidersHorizontal;
+          const group = catalogGroupName(p.group);
+          const pending = pendingFor(p.key, p.fields);
+          return (
+            <Fragment key={p.key}>
+              {group !== catalogGroupName(catalogPages[i - 1]?.group ?? "") && (
+                <span className="settings-menu-group">{group}</span>
+              )}
+              <Button
+                variant="ghost"
+                className={
+                  "settings-menu-item" + (p.key === (current?.key ?? pageKey) ? " active" : "")
+                }
+                ariaCurrent={p.key === (current?.key ?? pageKey) ? "page" : undefined}
+                onClick={() => selectPage(p.key)}
+              >
+                <Icon size={16} />
+                <span className="settings-menu-name">{p.label}</span>
+                {pending > 0 && (
+                  <span
+                    className="settings-pending"
+                    title={pending + " unsaved change" + (pending === 1 ? "" : "s") + " here"}
+                  >
+                    {pending}
+                  </span>
+                )}
+              </Button>
+            </Fragment>
+          );
+        })}
+        {!catalogPages.length && <span className="settings-menu-empty">No settings match.</span>}
+      </div>
+    );
+  }
+
   return (
-    <div className="device-settings">
-      <div className="settings-toolbar">
-        <div>
-          <h2>Device settings</h2>
-          <p>
-            Change this device's settings here. You see a preview first, and anything that goes
-            wrong is undone automatically within a minute.
-          </p>
-        </div>
-        <div className="ui-controls-row">
-          {!deviceId && (
-            <Select
-              label="Device"
-              value={deviceId}
-              onChange={selectDevice}
-              options={[
-                { value: "", label: "Select an enrolled device" },
-                ...enrolled.map((d) => ({ value: d.id, label: d.name + " · " + d.address })),
-              ]}
-            />
-          )}
-          <span className="read-only-tag">
-            <ShieldCheck size={14} />{" "}
-            {role === "admin" ? "Changes are protected by automatic undo" : "View only"}
-          </span>
-          <RefreshButton
-            onRefresh={() => {
-              setMessage(null);
-              return refreshSettings();
-            }}
-            label="Reload"
-            disabled={!deviceId || loadingSettings || busy}
+    <div className={"device-settings" + (changedFields.length ? " has-basket" : "")}>
+      {!deviceId && (
+        <div className="settings-toolbar">
+          <Select
+            label="Device"
+            value={deviceId}
+            onChange={selectDevice}
+            options={[
+              { value: "", label: "Select an enrolled device" },
+              ...enrolled.map((d) => ({ value: d.id, label: d.name + " · " + d.address })),
+            ]}
           />
         </div>
-      </div>
+      )}
       {!enrolled.length && (
         <div className="notice">Enroll a device before viewing its settings.</div>
       )}
@@ -710,48 +821,84 @@ export default function DeviceSettings({
       {schema && (
         <div className="settings-layout">
           <nav className="settings-menu" aria-label="Device settings sections">
-            {pages.map((p, i) => {
-              const Icon = pageIcons[p.key] ?? SlidersHorizontal;
-              return (
-                <Fragment key={p.key}>
-                  {p.group !== pages[i - 1]?.group && (
-                    <span className="settings-menu-group">{p.group}</span>
+            {phone ? (
+              <details className="settings-picker" ref={pickerRef}>
+                <summary>
+                  <span className="settings-picker-name">{current?.label ?? "Settings"}</span>
+                  {pendingFor(current?.key ?? "", current?.fields) > 0 && (
+                    <span className="settings-pending">
+                      {pendingFor(current?.key ?? "", current?.fields)}
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    aria-current={p.key === (current?.key ?? pageKey) ? "page" : undefined}
-                    className={p.key === (current?.key ?? pageKey) ? "active" : ""}
-                    onClick={() => selectPage(p.key)}
-                  >
-                    <Icon size={16} />
-                    {p.label}
-                    {pendingFor(p.key, p.fields) > 0 && p.key !== current?.key && (
-                      <span className="settings-pending" title="You have unsaved edits here">
-                        {pendingFor(p.key, p.fields)}
-                      </span>
-                    )}
-                  </button>
-                </Fragment>
-              );
-            })}
+                  <ChevronDown size={16} />
+                </summary>
+                <SearchInput
+                  value={query}
+                  onChange={setQuery}
+                  label="Search settings"
+                  placeholder="Search settings"
+                />
+                {catalogList()}
+              </details>
+            ) : (
+              <>
+                <SearchInput
+                  value={query}
+                  onChange={setQuery}
+                  label="Search settings"
+                  placeholder="Search settings"
+                />
+                {catalogList()}
+              </>
+            )}
           </nav>
           <section className="settings-content" aria-label={current?.label ?? "Settings"}>
             <div className="settings-content-head">
-              <div>
+              <div className="settings-content-heading">
                 <h2>{current?.label}</h2>
                 <p>
-                  {current?.key === "software"
-                    ? "Software and package management are available on the Firmware page."
-                    : current?.key === "advanced"
-                      ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
-                      : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
+                  {current?.key === "dhcp"
+                    ? "How this device hands out addresses and looks up names."
+                    : current?.key === "interfaces"
+                      ? "The networks this device serves, and how each one gets its address."
+                      : current?.key === "wireless"
+                        ? "The radios and Wi-Fi networks on this device."
+                        : current?.key === "system"
+                          ? "The device's name, clock and login access."
+                          : current?.key === "firewall"
+                            ? "What each firewall zone lets in and out."
+                            : current?.key === "software"
+                              ? "Software and package management are available on the Firmware page."
+                              : current?.key === "advanced"
+                                ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
+                                : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
                 </p>
+                {settings && (
+                  <div className="settings-read">
+                    <small>
+                      Last read from the device {shortTime(settings.read_at)}
+                      {settings.read_source ? ` (${settings.read_source})` : ""}
+                    </small>
+                    <RefreshButton
+                      onRefresh={() => {
+                        setMessage(null);
+                        return refreshSettings();
+                      }}
+                      label="Reload"
+                      disabled={!deviceId || loadingSettings || busy}
+                    />
+                  </div>
+                )}
               </div>
-              {settings && (
-                <small>
-                  Last read from the device {shortTime(settings.read_at)}
-                  {settings.read_source ? ` (${settings.read_source})` : ""}
-                </small>
+              {sections.length > 1 && (
+                <div className="settings-content-tabs">
+                  <Segmented
+                    label={(current?.label ?? "Settings") + " views"}
+                    value={activeSection}
+                    onChange={setSectionKey}
+                    options={sections.map((s) => ({ value: s.key, label: s.label }))}
+                  />
+                </div>
               )}
             </div>
             {!deviceId ? (
@@ -778,170 +925,91 @@ export default function DeviceSettings({
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
                 )}
+                {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
-                    {pageFields.map((f, i) => {
+                    {visiblePageFields.map((f, i) => {
                       const currentValue = rawFieldValue(settings, f),
                         editable = role === "admin" && f.editable && currentValue !== null;
                       const locked =
                         f.unlock_required && currentValue !== "" && !unlockedFields[f.key];
+                      const edited =
+                        currentValue !== null &&
+                        drafts[f.key] !== undefined &&
+                        drafts[f.key] !== currentValue;
                       return (
                         <Fragment key={f.key}>
-                          {f.group && f.group !== pageFields[i - 1]?.group && (
-                            <div className="settings-field-group">
-                              <b>{f.group}</b>
-                            </div>
-                          )}
-                          <div className="settings-field">
-                            <div>
-                              <b>{niceLabel(f.label)}</b>
-                              <small>{f.help}</small>
-                            </div>
-                            {editable ? (
-                              <div className="settings-editor-control">
-                                <small>
-                                  Current: <output>{fieldValue(settings, f)}</output>
-                                </small>
-                                {f.unlock_required && currentValue !== "" && (
-                                  <Checkbox
-                                    checked={Boolean(unlockedFields[f.key])}
-                                    onChange={(checked) => {
-                                      setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
+                          {!sections.length &&
+                            f.group &&
+                            f.group !== visiblePageFields[i - 1]?.group && (
+                              <div className="settings-field-group">
+                                <b>{f.group}</b>
+                              </div>
+                            )}
+                          <FieldRow
+                            label={niceLabel(f.label)}
+                            help={
+                              edited ? "Was " + fieldValue(settings, f) + ". " + f.help : f.help
+                            }
+                            technical={f.key}
+                            showTechnical={!simple}
+                            state={edited ? "edited" : locked ? "locked" : undefined}
+                            render={({ labelId, describedBy }) =>
+                              editable ? (
+                                <div
+                                  className={
+                                    "settings-editor-control" + (edited ? " is-edited" : "")
+                                  }
+                                >
+                                  {f.unlock_required && currentValue !== "" && (
+                                    <Checkbox
+                                      checked={Boolean(unlockedFields[f.key])}
+                                      onChange={(checked) => {
+                                        setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
+                                        setPreview(null);
+                                        setMessage(null);
+                                        setAckDisruption(false);
+                                        setAckRouterMove(false);
+                                      }}
+                                      label={
+                                        "Unlock this existing " + niceLabel(f.label) + " to edit it"
+                                      }
+                                    />
+                                  )}
+                                  <SettingInput
+                                    field={f}
+                                    value={drafts[f.key] ?? currentValue}
+                                    disabled={busy || locked}
+                                    inputId={labelId}
+                                    describedBy={describedBy}
+                                    onChange={(value) => {
+                                      setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);
                                       setMessage(null);
                                       setAckDisruption(false);
                                       setAckRouterMove(false);
                                     }}
-                                    label={
-                                      "Unlock this existing " + niceLabel(f.label) + " to edit it"
-                                    }
                                   />
-                                )}
-                                <SettingInput
-                                  field={f}
-                                  value={drafts[f.key] ?? currentValue}
-                                  disabled={busy || locked}
-                                  onChange={(value) => {
-                                    setDrafts((d) => ({ ...d, [f.key]: value }));
-                                    setPreview(null);
-                                    setMessage(null);
-                                    setAckDisruption(false);
-                                    setAckRouterMove(false);
-                                  }}
-                                />
-                              </div>
-                            ) : (
-                              <output
-                                className={
-                                  f.secret
-                                    ? "secret-value"
-                                    : fieldValue(settings, f) === "Not on this device"
-                                      ? "na-value"
-                                      : ""
-                                }
-                              >
-                                {fieldValue(settings, f)}
-                              </output>
-                            )}
-                          </div>
+                                </div>
+                              ) : (
+                                <output
+                                  className={
+                                    "settings-row-value" +
+                                    (f.secret
+                                      ? " secret-value"
+                                      : fieldValue(settings, f) === "Not on this device"
+                                        ? " na-value"
+                                        : "")
+                                  }
+                                >
+                                  {fieldValue(settings, f)}
+                                </output>
+                              )
+                            }
+                          />
                         </Fragment>
                       );
                     })}
-                  </div>
-                )}
-                {role === "admin" && pageEditableFields.length > 0 && changedFields.length > 0 && (
-                  <form className="settings-batch-editor" onSubmit={doPreview}>
-                    <div>
-                      <b>Ready to save?</b>
-                      <p>
-                        Only the boxes you changed are sent. You will see a preview before anything
-                        happens. Changing this device's own address also needs you to type its name.
-                      </p>
-                    </div>
-                    {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
-                    {hasDisruptiveChange && (
-                      <Checkbox
-                        checked={ackDisruption}
-                        onChange={setAckDisruption}
-                        label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."
-                      />
-                    )}
-                    {needsRouterMoveAck && (
-                      <Checkbox
-                        checked={ackRouterMove}
-                        onChange={setAckRouterMove}
-                        label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
-                      />
-                    )}
-                    {(hasAddressChange || addressChange) && (
-                      <label className="settings-risk-ack">
-                        Type <code>{selectedDevice?.name || "the device name"}</code> to confirm the
-                        network address change
-                        <input
-                          aria-label="Type the device name"
-                          autoComplete="off"
-                          value={typedName}
-                          onChange={(e) => setTypedName(e.target.value)}
-                        />
-                      </label>
-                    )}
-                    <Button
-                      variant="secondary"
-                      type="submit"
-                      disabled={
-                        busy ||
-                        !changedFields.length ||
-                        (hasDisruptiveChange && !ackDisruption) ||
-                        (needsRouterMoveAck && !ackRouterMove) ||
-                        (hasAddressChange && typedName !== (selectedDevice?.name ?? ""))
-                      }
-                    >
-                      <Eye size={15} /> Review {changedFields.length || ""} change
-                      {changedFields.length === 1 ? "" : "s"}
-                    </Button>
-                  </form>
-                )}
-                {message && <div className={message.tone}>{message.text}</div>}
-                {preview && (
-                  <div className="change-preview settings-batch-preview">
-                    <div>
-                      <b>
-                        {preview.undo_of ? "Undo preview" : "Settings preview"} ·{" "}
-                        {preview.changes.length} change{preview.changes.length === 1 ? "" : "s"}
-                      </b>
-                      <div className="settings-batch-diff">
-                        {preview.changes.map((c) => (
-                          <div key={c.setting}>
-                            <b>{niceLabel(c.label)}</b>
-                            <span className="config-value">
-                              {nice(c.old_value || "(not set)")}
-                            </span>{" "}
-                            → <span className="config-value">{nice(c.new_value || "(empty)")}</span>
-                          </div>
-                        ))}
-                      </div>
-                      <small className="field-help">
-                        Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt
-                        rollback and verifies over a fresh connection.
-                      </small>
-                      {managementChange && (
-                        <div className="notice">
-                          This moves the device. OpenManage reconnects at the new address before
-                          confirming; if it cannot, the rollback timer restores the old address.
-                          This batch cannot be undone from history.
-                        </div>
-                      )}
-                    </div>
-                    <Button
-                      variant="primary"
-                      type="button"
-                      disabled={
-                        busy || (addressChange && typedName !== (selectedDevice?.name ?? ""))
-                      }
-                      onClick={() => void applyPreview()}
-                    >
-                      <ShieldCheck size={15} /> {busy ? "Applying…" : "Apply with rollback"}
-                    </Button>
                   </div>
                 )}
                 {packageNames.length > 0 && (
@@ -1074,14 +1142,106 @@ export default function DeviceSettings({
           </section>
         </div>
       )}
+      {role === "admin" && changedFields.length > 0 && reviewOpen && (
+        <form className="settings-batch-editor" ref={reviewRef} onSubmit={doPreview}>
+          <div>
+            <b>
+              Review {changedFields.length} change{changedFields.length === 1 ? "" : "s"}
+            </b>
+            <p>
+              Only the boxes you changed are sent. You will see a preview before anything happens.
+              Changing this device's own address also needs you to type its name.
+            </p>
+          </div>
+          {hasDisruptiveChange && (
+            <Checkbox
+              checked={ackDisruption}
+              onChange={setAckDisruption}
+              label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."
+            />
+          )}
+          {needsRouterMoveAck && (
+            <Checkbox
+              checked={ackRouterMove}
+              onChange={setAckRouterMove}
+              label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
+            />
+          )}
+          {(hasAddressChange || addressChange) && (
+            <label className="settings-risk-ack">
+              Type <code>{selectedDevice?.name || "the device name"}</code> to confirm the network
+              address change
+              <input
+                aria-label="Type the device name"
+                autoComplete="off"
+                value={typedName}
+                onChange={(e) => setTypedName(e.target.value)}
+              />
+            </label>
+          )}
+          <Button
+            variant="secondary"
+            type="submit"
+            disabled={
+              busy ||
+              !changedFields.length ||
+              (hasDisruptiveChange && !ackDisruption) ||
+              (needsRouterMoveAck && !ackRouterMove) ||
+              (hasAddressChange && typedName !== (selectedDevice?.name ?? ""))
+            }
+          >
+            <Eye size={15} /> Preview {changedFields.length || ""} change
+            {changedFields.length === 1 ? "" : "s"}
+          </Button>
+        </form>
+      )}
+      {message && <div className={message.tone}>{message.text}</div>}
+      {preview && (
+        <div className="change-preview settings-batch-preview">
+          <div>
+            <b>
+              {preview.undo_of ? "Undo preview" : "Settings preview"} · {preview.changes.length}{" "}
+              change{preview.changes.length === 1 ? "" : "s"}
+            </b>
+            <div className="settings-batch-diff">
+              {preview.changes.map((c) => (
+                <div key={c.setting}>
+                  <b>{niceLabel(c.label)}</b>
+                  <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
+                  <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                </div>
+              ))}
+            </div>
+            <small className="field-help">
+              Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt rollback
+              and verifies over a fresh connection.
+            </small>
+            {managementChange && (
+              <div className="notice">
+                This moves the device. OpenManage reconnects at the new address before confirming;
+                if it cannot, the rollback timer restores the old address. This batch cannot be
+                undone from history.
+              </div>
+            )}
+          </div>
+          <Button
+            variant="primary"
+            type="button"
+            disabled={busy || (addressChange && typedName !== (selectedDevice?.name ?? ""))}
+            onClick={() => void applyPreview()}
+          >
+            <ShieldCheck size={15} /> {busy ? "Applying…" : "Apply with rollback"}
+          </Button>
+        </div>
+      )}
       {role === "admin" && selectedDevice && (
         <details className="settings-more">
           <summary>
             <Copy size={16} />{" "}
             <span>
-              <b>Copy setup from another device</b>
+              <b>Use another device as a template</b>
               <small>
-                Use a working device as a template for this one. Secrets are never copied.
+                Copy curated settings from a device that works. Secrets are never copied.
               </small>
             </span>
           </summary>
@@ -1091,6 +1251,15 @@ export default function DeviceSettings({
             onChanged={() => void refreshSettings()}
           />
         </details>
+      )}
+      {role === "admin" && selectedDevice && changedFields.length > 0 && (
+        <BasketBar
+          count={changedFields.length}
+          deviceName={selectedDevice.name}
+          busy={busy}
+          onDiscard={discardChanges}
+          onReview={startReview}
+        />
       )}
       {dialog}
     </div>
