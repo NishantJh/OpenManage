@@ -333,6 +333,7 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 			a.runBackupBatch(ctx, lockConn, settings)
 		}
 		a.maybeRunAutoChannel(ctx)
+		a.maybeRunUsteerAutoTune(ctx)
 		a.maybeSendDigest(ctx)
 	})
 }

@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Field, Select, TextInput, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, Select, StatusPill, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
@@ -124,10 +124,19 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
       true,
     );
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
+  const configured = Boolean(s?.token_set);
   const areaName = new Map((s?.areas ?? []).map((a) => [a.area_id, a.name]));
   return (
     <form className="table-card settings-form" onSubmit={save}>
-      <details className="ha-guide" open={!s?.token_set}>
+      <details
+        key={s ? "loaded" : "loading"}
+        className="ha-guide"
+        open={s ? (guideOpen ?? !configured) : false}
+        onToggle={(e) => {
+          if (s) setGuideOpen(e.currentTarget.open);
+        }}
+      >
         <summary>How to connect Home Assistant (3 steps)</summary>
         <ol>
           <li>
@@ -305,6 +314,34 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
                   {areaName.get(n.area_id) ?? ""}
                   {n.matched ? "" : " · not seen on Wi-Fi"}
                 </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s && (s.zigbee_hints ?? []).length > 0 && (
+        <>
+          <h3 className="ha-block-title">Zigbee presence hints</h3>
+          <p className="ha-block-help">
+            Zigbee motion and occupancy sensors give room presence hints on the Map only. They do
+            not train Wi-Fi room calibration.
+          </p>
+          <ul className="fp-cal-list">
+            {(s.zigbee_hints ?? []).map((z) => (
+              <li key={z.entity_id}>
+                <span>{z.device_name}</span>
+                <small>
+                  {[
+                    areaName.get(z.area_id),
+                    z.sensor_kind,
+                    z.last_changed ? shortTime(z.last_changed) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                <StatusPill tone={z.occupied ? "ok" : "mute"}>
+                  {z.occupied ? "Active" : "Clear"}
+                </StatusPill>
               </li>
             ))}
           </ul>

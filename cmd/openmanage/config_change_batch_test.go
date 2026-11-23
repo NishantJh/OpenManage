@@ -311,7 +311,7 @@ func TestEncryptionChangeRequiresUnlockAndRefusesEnterpriseModes(t *testing.T) {
 			t.Errorf("encryption %q must be refused", mode)
 		}
 	}
-	for _, mode := range []string{"psk2", "sae"} {
+	for _, mode := range []string{"psk2", "sae", "owe"} {
 		if enc.Validate(mode) != "" {
 			t.Errorf("encryption %q must be accepted", mode)
 		}

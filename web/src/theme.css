@@ -74,6 +74,7 @@
   --gutter: 14px;
   --z-search: 40;
   --z-popover: 40;
+  --z-coach: 22;
   /* v3 foundation (docs/ui-redesign.md 3.2, 3.5): hero, glass, depth, device art, density, motion. */
   --hero-a: #2f48e8;
   --hero-b: #6a4cf5;
@@ -115,6 +116,7 @@
   --violet-soft: #f2eeff;
   --violet-ink: #5b3fd9;
   --teal: #0e9384;
+  --teal-ink: #0b7268;
   --teal-soft: #e6f7f5;
   --indigo: #6366f1;
   --indigo-soft: #eef0ff;
@@ -523,6 +525,7 @@
   --violet-soft: rgba(141, 120, 245, 0.14);
   --violet-ink: #c4b5fd;
   --teal: #2dd4bf;
+  --teal-ink: #5eead4;
   --teal-soft: rgba(45, 212, 191, 0.12);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.14);
@@ -1590,7 +1593,7 @@ textarea:focus-visible {
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 50;
   display: grid;
   place-items: center;
   padding: 18px;

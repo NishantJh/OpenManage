@@ -17,6 +17,7 @@ import WifiClients from "./WifiClients";
 import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
+import WifiUsteerCard from "./WifiUsteerCard";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -63,6 +64,7 @@ export default function WifiPage({
 }) {
   const [tab, setTab] = useState<Tab>(tabFromURL),
     [moreOpen, setMoreOpen] = useState(false);
+  const [autoFixTick, setAutoFixTick] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
@@ -147,6 +149,10 @@ export default function WifiPage({
               <WifiSuggestions
                 report={report}
                 onOpenRoaming={() => changeTab("roaming")}
+                onAutoFixRoaming={() => {
+                  setAutoFixTick((n) => n + 1);
+                  changeTab("roaming");
+                }}
                 onOpenChecks={() => {
                   setMoreOpen(true);
                   requestAnimationFrame(() => moreRef.current?.scrollIntoView({ block: "start" }));
@@ -233,7 +239,20 @@ export default function WifiPage({
               desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
             >
               <WidgetBoundary name="Roaming advisor">
-                <WifiAdvisor role={role} simple={simple} />
+                <WifiAdvisor
+                  role={role}
+                  simple={simple}
+                  autoFixTrigger={autoFixTick}
+                  onAutoFixTriggered={() => setAutoFixTick(0)}
+                />
+              </WidgetBoundary>
+            </Section>
+            <Section
+              title="Steering and 802.11k neighbour sharing"
+              desc="Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
+            >
+              <WidgetBoundary name="Steering and 802.11k neighbour sharing">
+                <WifiUsteerCard role={role} onChanged={onChanged} />
               </WidgetBoundary>
             </Section>
             <Section

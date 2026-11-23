@@ -18,10 +18,12 @@ type Suggestion = {
 export default function WifiSuggestions({
   report,
   onOpenRoaming,
+  onAutoFixRoaming,
   onOpenChecks,
 }: {
   report: RoamingReport | null;
   onOpenRoaming: () => void;
+  onAutoFixRoaming?: () => void;
   onOpenChecks: () => void;
 }) {
   const [practice, setPractice] = useState<PracticeReport | null>(null),
@@ -42,15 +44,15 @@ export default function WifiSuggestions({
     };
   }, []);
   const items: Suggestion[] = [];
-  for (const n of report?.networks ?? [])
-    if (!n.excluded && !n.uniform)
-      items.push({
-        id: "differs-" + n.ssid,
-        title: `${n.ssid} is not the same on every access point`,
-        body: "Phones switch access points more smoothly when every one offers the same Wi-Fi. Nothing changes until you choose.",
-        why: "The roaming check compares the saved settings of every access point. This network has a different name, password or security mode on at least one of them, so a phone may refuse to move to that access point.",
-        primary: { label: "Review", onClick: onOpenRoaming },
-      });
+  const nonUniform = (report?.networks ?? []).filter((n) => !n.excluded && !n.uniform);
+  for (const n of nonUniform)
+    items.push({
+      id: "differs-" + n.ssid,
+      title: `${n.ssid} is not the same on every access point`,
+      body: "Phones switch access points more smoothly when every one offers the same Wi-Fi. Nothing changes until you choose.",
+      why: "The roaming check compares the saved settings of every access point. This network has a different name, password or security mode on at least one of them, so a phone may refuse to move to that access point.",
+      primary: { label: "Fix roaming automatically", onClick: onAutoFixRoaming ?? onOpenRoaming },
+    });
   const advice = advisor?.suggestions.filter(
     (s) => s.kind === "setting" || s.severity === "warning",
   );
@@ -64,7 +66,10 @@ export default function WifiSuggestions({
           ? ` ${advice.length - 1} more suggestion${advice.length > 2 ? "s" : ""} on the Roaming tab.`
           : ""),
       why: "The roaming advisor looks at the last week of signal and roaming records from your access points. It suggests a change only where devices kept a weak connection or bounced between access points. It never changes anything by itself.",
-      primary: { label: "See suggestions", onClick: onOpenRoaming },
+      primary: {
+        label: nonUniform.length === 0 ? "Fix roaming automatically" : "See suggestions",
+        onClick: (nonUniform.length === 0 && onAutoFixRoaming) || onOpenRoaming,
+      },
     });
   const findings = practice?.findings ?? [];
   if (findings.length > 0)
