@@ -38,7 +38,6 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 **2. Firmware.** Later: self-hosted ASU mode. Hardware qualification record (firmware.md §6c) deliberately not recorded; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
 
 **3. IPAM**
-- Manual undo of a manually applied DHCP pool change (until then the previous `start`/`limit` is re-applied by hand).
 - v2 Part 0 improvements P1-P10 (order P9, P2, P1, P3, P5, P6, P7, P4, P8, P10), then slices A1-A5, B1-B5, C1-C3 (new-device alert, one name everywhere, free probe, history, scan, rogue DHCP, per-device options, wake): [docs/addresses.md](addresses.md).
 - Larger MAC-maker table for device guesses (v2).
 - Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.

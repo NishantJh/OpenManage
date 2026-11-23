@@ -212,6 +212,8 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 type reservationUndo struct {
 	OfID   int64
 	verify func(hosts []dhcpHost) string
+	// verifyPool is set instead of verify when the undo restores a pool change.
+	verifyPool func(pools []dhcpPoolSection) string
 }
 
 // previewReservation reads the router, plans the request and stores the preview. It answers
@@ -273,7 +275,14 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 		return
 	}
 	if undo != nil {
-		if why := undo.verify(hosts); why != "" {
+		why := ""
+		if undo.verify != nil {
+			why = undo.verify(hosts)
+		}
+		if why == "" && undo.verifyPool != nil {
+			why = undo.verifyPool(pools)
+		}
+		if why != "" {
 			writeError(w, http.StatusConflict, why)
 			return
 		}
@@ -394,7 +403,7 @@ func (a *app) listDHCPReservationChanges(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+reservationColumns+`, undo_of,
-			(status='applied' AND undo_of IS NULL AND reservation_change->>'op' IN ('add','edit') AND NOT EXISTS (SELECT 1 FROM ipam_auto_changes x WHERE x.change_id=c.id OR x.undo_change_id=c.id) AND NOT `+reservationSupersededSQL+` AND finished_at > NOW() - make_interval(secs => $2)
+			(status='applied' AND undo_of IS NULL AND reservation_change->>'op' IN ('add','edit','pool') AND NOT EXISTS (SELECT 1 FROM ipam_auto_changes x WHERE x.change_id=c.id OR x.undo_change_id=c.id) AND NOT `+reservationSupersededSQL+` AND finished_at > NOW() - make_interval(secs => $2)
 			 AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied')))
 		FROM config_changes c
 		WHERE device_id=$1 AND reservation_change IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID, practiceUndoWindow.Seconds())

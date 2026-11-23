@@ -733,7 +733,11 @@ export type DhcpReservationRecord = {
   section: string;
   status: string;
   detail: string;
-  pool?: { old: { start: number; limit: number }; new: { start: number; limit: number } };
+  pool?: {
+    cidr?: string;
+    old: { start: number; limit: number };
+    new: { start: number; limit: number };
+  };
   created_at: string;
   expires_at: string;
   finished_at: string | null;
