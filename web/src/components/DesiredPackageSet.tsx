@@ -1,4 +1,5 @@
-import { Button, Callout, DataTable, Field, Select, shortTime, useConfirm } from "./ui";
+import { History, Package } from "lucide-react";
+import { Button, Callout, Card, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
@@ -237,50 +238,45 @@ export default function DesiredPackageSet({
         </Callout>
       )}
       {loading ? (
-        <div className="table-card">
+        <Card
+          icon={<Package size={16} aria-hidden="true" />}
+          tone="blue"
+          title="Packages for the next firmware"
+        >
           <p className="empty-line">Loading desired package set…</p>
-        </div>
+        </Card>
       ) : (
         <>
-          <div className="table-card">
-            <div className="table-meta">
-              <span>● &nbsp; Packages for the next firmware</span>
-              <span>{current ? "Revision " + current.revision : "Initial revision"}</span>
-            </div>
+          <Card
+            icon={<Package size={16} aria-hidden="true" />}
+            title="Packages for the next firmware"
+            subtitle={current ? "Revision " + current.revision : "Initial revision"}
+            tone="blue"
+          >
             <div className="upgrade-body">
               <p>
                 Enter package names separated by commas, spaces, or new lines. A package cannot be
                 both added and removed.
               </p>
               <div className="desired-set-fields">
-                <Field
+                <TextArea
                   label="Official packages to add"
                   help="Included only when available in the target release's official feeds."
-                >
-                  <textarea
-                    className="ui-input ui-textarea"
-                    aria-label="Official packages to add"
-                    value={official}
-                    onChange={(e) => setOfficial(e.target.value)}
-                    disabled={!admin}
-                    placeholder="luci-app-example"
-                    rows={4}
-                  />
-                </Field>
-                <Field
+                  value={official}
+                  onChange={setOfficial}
+                  disabled={!admin}
+                  placeholder="luci-app-example"
+                  rows={4}
+                />
+                <TextArea
                   label="Firmware defaults to remove"
                   help="Only stock defaults in the target release can be omitted from the image."
-                >
-                  <textarea
-                    className="ui-input ui-textarea"
-                    aria-label="Firmware defaults to remove"
-                    value={removed}
-                    onChange={(e) => setRemoved(e.target.value)}
-                    disabled={!admin}
-                    placeholder="ppp"
-                    rows={4}
-                  />
-                </Field>
+                  value={removed}
+                  onChange={setRemoved}
+                  disabled={!admin}
+                  placeholder="ppp"
+                  rows={4}
+                />
               </div>
               <div className="desired-sources-head">
                 <b>Custom package sources</b>
@@ -385,14 +381,14 @@ export default function DesiredPackageSet({
                 </p>
               )}
             </div>
-          </div>
-          <div className="table-card desired-history">
-            <div className="table-meta">
-              <span>
-                ● &nbsp; Revision history &nbsp; <b>{data?.revisions.length ?? 0}</b>
-              </span>
-              <span>Latest 50 revisions</span>
-            </div>
+          </Card>
+          <Card
+            className="desired-history"
+            icon={<History size={16} aria-hidden="true" />}
+            title={"Revision history (" + (data?.revisions.length ?? 0) + ")"}
+            subtitle="Latest 50 revisions"
+            tone="slate"
+          >
             {!data?.revisions.length ? (
               <p className="empty-line">No revisions recorded yet.</p>
             ) : (
@@ -459,7 +455,7 @@ export default function DesiredPackageSet({
                 ]}
               />
             )}
-          </div>
+          </Card>
         </>
       )}
       {dialog}

@@ -163,6 +163,11 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 			in.Radios = advisorRadios(devices, key)
 		}
 	}
+	for _, ev := range a.loadACRadar(ctx) {
+		in.Radar = append(in.Radar, advisorRadarEvent{
+			DeviceID: ev.DeviceID, Channel: ev.Channel, Count: ev.Count, LastSeen: ev.LastSeen,
+		})
+	}
 	excl, err := a.loadRoamingExcluded(ctx)
 	if err != nil {
 		return in, err

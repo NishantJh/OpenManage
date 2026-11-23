@@ -341,6 +341,7 @@ export function ActivityFeed({
     text: ReactNode;
     time: ReactNode;
     tone?: string;
+    action?: ReactNode;
   }[];
 }) {
   return (
@@ -352,6 +353,7 @@ export function ActivityFeed({
             <p>{item.text}</p>
             <small>{item.time}</small>
           </div>
+          {item.action}
         </div>
       ))}
     </div>
@@ -624,7 +626,7 @@ export function DataTable<T>({
   ariaLabel?: string;
 }) {
   return (
-    <div className="ui-table-wrap">
+    <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={ariaLabel || "Table"}>
       <table className="ui-table" aria-label={ariaLabel}>
         <thead>
           <tr>

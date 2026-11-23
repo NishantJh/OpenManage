@@ -9,6 +9,7 @@ Contents:
 - [2. Done](#2-done)
 - [3. Planned, not built](#3-planned-not-built)
 - [4. Tests remaining](#4-tests-remaining)
+- [5. Docs upkeep](#5-docs-upkeep)
 
 
 ### 2. Done
@@ -176,3 +177,12 @@ Order on the AX23 AP and the main router; stop at the first unexpected result an
 - [ ] RADIUS: iPhone test; Android and Windows untested ([docs/radius.md](radius.md)).
 - [ ] Firmware: nothing open; flashing stays user-started with the device name typed.
 
+### 5. Docs upkeep
+
+From the [docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11-21.md). Not a product slice and not a release blocker; do it between features. Nothing here is applied yet.
+
+- [ ] Fix the 13 broken links, and add `reviews/ui-mockup-diff-2026-11-21.md` to the review index.
+- [ ] Add `device-data`, `connections` and `ap-only-mode`, plus the process folders, to the docs map. Add the ownership rules: a feature doc owns design and as-built, `api.md` owns payloads, `ui.md` owns the current pages, `ui-redesign.md` owns slice history, `plan.md` summarizes and this file holds detail.
+- [ ] Label `reviews/error-strings.md` as generated, with the command that rebuilds it.
+- [ ] Link `ideas/forum-ideas.md` and the mockup note from the docs map.
+- [ ] Move the durable outside-agent rules into `AGENTS.md` or `development.md`, then delete the finished briefs (`glm-tasks`, round 3, round 4) once rounds 5-8 merge.

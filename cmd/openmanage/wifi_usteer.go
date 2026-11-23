@@ -1,0 +1,416 @@
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// usteer + 802.11k neighbour sharing (nrsyncd) steering management and bounded daily auto-tune
+// (docs/wifi.md R11 decisions 7, 7b, 7c). Pure planning, validation, and output parsing live here.
+
+const (
+	usteerMinRoamScanSNR    = 15
+	usteerMaxRoamScanSNR    = 45
+	usteerMinRoamTriggerSNR = 10
+	usteerMaxRoamTriggerSNR = 35
+	usteerMinMinSNR         = 0
+	usteerMaxMinSNR         = 25
+	usteerMinBandSteerSNR   = -80
+	usteerMaxBandSteerSNR   = -45
+	usteerTuneStepDB        = 2
+	usteerAutoTuneInterval  = 24 * time.Hour
+)
+
+type usteerSettings struct {
+	Enabled                bool       `json:"enabled"`
+	BandSteering           bool       `json:"band_steering"`
+	AskToMove              bool       `json:"ask_to_move"`
+	HardKick               bool       `json:"hard_kick"`
+	HardKickAcknowledgedAt *time.Time `json:"hard_kick_acknowledged_at,omitempty"`
+	AutoTune               bool       `json:"auto_tune"`
+	RoamScanSNR            int        `json:"roam_scan_snr"`
+	RoamTriggerSNR         int        `json:"roam_trigger_snr"`
+	MinSNR                 int        `json:"min_snr"`
+	BandSteeringMinSNR     int        `json:"band_steering_min_snr"`
+	UpdatedAt              *time.Time `json:"updated_at,omitempty"`
+	LastAutoTuneAt         *time.Time `json:"last_auto_tune_at,omitempty"`
+}
+
+func defaultUsteerSettings() usteerSettings {
+	return usteerSettings{
+		RoamScanSNR:        25,
+		RoamTriggerSNR:     20,
+		MinSNR:             0,
+		BandSteeringMinSNR: -60,
+	}
+}
+
+type usteerDeviceSetup struct {
+	DeviceID         string     `json:"device_id"`
+	DeviceName       string     `json:"device_name"`
+	Status           string     `json:"status"` // "ok", "partial", "failed", "pending"
+	UsteerInstalled  bool       `json:"usteer_installed"`
+	UsteerRunning    bool       `json:"usteer_running"`
+	NrsyncdInstalled bool       `json:"nrsyncd_installed"`
+	NrsyncdRunning   bool       `json:"nrsyncd_running"`
+	ConfigApplied    bool       `json:"config_applied"`
+	Detail           string     `json:"detail"`
+	CheckedAt        *time.Time `json:"checked_at"`
+}
+
+type usteerTuningSuggestion struct {
+	Setting  string          `json:"setting"`
+	Label    string          `json:"label"`
+	OldValue int             `json:"old_value"`
+	NewValue int             `json:"new_value"`
+	Unit     string          `json:"unit"`
+	Reason   string          `json:"reason"`
+	Evidence []advisorFigure `json:"evidence"`
+}
+
+type usteerTuningStep struct {
+	ID            int64     `json:"id"`
+	Source        string    `json:"source"`
+	Setting       string    `json:"setting"`
+	OldValue      string    `json:"old_value"`
+	NewValue      string    `json:"new_value"`
+	Reason        string    `json:"reason"`
+	TroubleBefore *float64  `json:"trouble_before,omitempty"`
+	Status        string    `json:"status"`
+	UndoneByID    *int64    `json:"undone_by_id,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type usteerStateResponse struct {
+	Settings       usteerSettings          `json:"settings"`
+	Devices        []usteerDeviceSetup     `json:"devices"`
+	Suggestion     *usteerTuningSuggestion `json:"suggestion,omitempty"`
+	History        []usteerTuningStep      `json:"history"`
+	AutoTunePaused string                  `json:"auto_tune_paused,omitempty"`
+	Warning        string                  `json:"warning,omitempty"`
+}
+
+// validateUsteerSettings checks numeric bounds and enforces the hard-kick acknowledgement rule:
+// clients are never disconnected without explicit administrator opt-in.
+func validateUsteerSettings(in usteerSettings, ackHardKick bool) string {
+	if in.RoamScanSNR < usteerMinRoamScanSNR || in.RoamScanSNR > usteerMaxRoamScanSNR {
+		return fmt.Sprintf("roam_scan_snr must be between %d and %d dB", usteerMinRoamScanSNR, usteerMaxRoamScanSNR)
+	}
+	if in.RoamTriggerSNR < usteerMinRoamTriggerSNR || in.RoamTriggerSNR > usteerMaxRoamTriggerSNR {
+		return fmt.Sprintf("roam_trigger_snr must be between %d and %d dB", usteerMinRoamTriggerSNR, usteerMaxRoamTriggerSNR)
+	}
+	if in.RoamTriggerSNR > in.RoamScanSNR {
+		return "roam_trigger_snr cannot exceed roam_scan_snr"
+	}
+	if in.MinSNR < usteerMinMinSNR || in.MinSNR > usteerMaxMinSNR {
+		return fmt.Sprintf("min_snr must be between %d and %d dB", usteerMinMinSNR, usteerMaxMinSNR)
+	}
+	if in.BandSteeringMinSNR < usteerMinBandSteerSNR || in.BandSteeringMinSNR > usteerMaxBandSteerSNR {
+		return fmt.Sprintf("band_steering_min_snr must be between %d and %d dBm", usteerMinBandSteerSNR, usteerMaxBandSteerSNR)
+	}
+	if in.HardKick && !ackHardKick {
+		return "acknowledge that hard kick can briefly disconnect weak clients before enabling it"
+	}
+	return ""
+}
+
+// applyUsteerSettingValue validates and applies a single bounded tuning parameter update.
+func applyUsteerSettingValue(set *usteerSettings, setting string, val int) (int, string) {
+	switch setting {
+	case "roam_trigger_snr":
+		old := set.RoamTriggerSNR
+		set.RoamTriggerSNR = val
+		if msg := validateUsteerSettings(*set, true); msg != "" {
+			set.RoamTriggerSNR = old
+			return 0, msg
+		}
+		return old, ""
+	case "roam_scan_snr":
+		old := set.RoamScanSNR
+		set.RoamScanSNR = val
+		if msg := validateUsteerSettings(*set, true); msg != "" {
+			set.RoamScanSNR = old
+			return 0, msg
+		}
+		return old, ""
+	case "band_steering_min_snr":
+		old := set.BandSteeringMinSNR
+		set.BandSteeringMinSNR = val
+		if msg := validateUsteerSettings(*set, true); msg != "" {
+			set.BandSteeringMinSNR = old
+			return 0, msg
+		}
+		return old, ""
+	default:
+		return 0, "unsupported usteer tuning setting"
+	}
+}
+
+// usteerConfigValues computes validated UCI options for /etc/config/usteer.
+// By default usteer observes and only sends soft 802.11v hints when ask_to_move is enabled;
+// forced disassociation / association denial is only set when hard_kick is explicitly opted in.
+func usteerConfigValues(set usteerSettings) map[string]string {
+	vals := map[string]string{
+		"network":               "lan",
+		"syslog":                "0",
+		"local_mode":            "0",
+		"ipv6":                  "0",
+		"roam_scan_snr":         strconv.Itoa(set.RoamScanSNR),
+		"roam_trigger_snr":      strconv.Itoa(set.RoamTriggerSNR),
+		"band_steering_min_snr": strconv.Itoa(set.BandSteeringMinSNR),
+		"roam_process_timeout":  "5",
+		"signal_diff_threshold": "10",
+		"assoc_steering":        "0",
+		"min_snr":               "0",
+		"roam_kick_delay":       "0",
+	}
+	if set.BandSteering {
+		vals["band_steering_interval"] = "120000"
+	} else {
+		vals["band_steering_interval"] = "0"
+	}
+	if set.AskToMove {
+		vals["roam_scan_tries"] = "3"
+		vals["roam_scan_interval"] = "10000"
+	} else {
+		vals["roam_scan_tries"] = "0"
+		vals["roam_scan_interval"] = "0"
+	}
+	if set.HardKick {
+		vals["assoc_steering"] = "1"
+		minSNR := set.MinSNR
+		if minSNR < 10 {
+			minSNR = 10
+		}
+		vals["min_snr"] = strconv.Itoa(minSNR)
+		vals["roam_kick_delay"] = "5000"
+	}
+	return vals
+}
+
+// latestAppliedTuneAt returns the timestamp of the newest applied tuning (or undo) step.
+func latestAppliedTuneAt(history []usteerTuningStep) *time.Time {
+	for _, s := range history {
+		if s.Status == "applied" {
+			t := s.CreatedAt
+			return &t
+		}
+	}
+	return nil
+}
+
+// suggestUsteerTuning recommends one bounded threshold change when enough data is collected.
+// When a tuning step was applied recently, it waits for the follow-up window (3 days) and only
+// measures events after that step so stale history cannot cause back-to-back daily steps.
+func suggestUsteerTuning(in learnedInput, set usteerSettings, lastStepAt *time.Time, now time.Time) *usteerTuningSuggestion {
+	if !set.Enabled {
+		return nil
+	}
+	windowStart := now.Add(-learnedReadWindow)
+	if lastStepAt != nil {
+		if now.Sub(*lastStepAt) < time.Duration(learnedMinAfterDays)*24*time.Hour {
+			return nil
+		}
+		if lastStepAt.After(windowStart) {
+			windowStart = *lastStepAt
+		}
+	}
+	all := learnedMeasure(in.Advisor, windowStart, now.Add(time.Nanosecond))
+	if all.Days < learnedMinDays || all.Roams < learnedMinRoams || all.Clients < learnedMinClients {
+		return nil
+	}
+	evidence := []advisorFigure{
+		{Label: "Roams", Value: float64(all.Roams), Unit: ""},
+		{Label: "Back-and-forth roams", Value: float64(all.Bounces), Unit: ""},
+		{Label: "Sticky client-hours", Value: float64(all.StickyHours), Unit: "hours"},
+		{Label: "Days of history", Value: float64(all.Days), Unit: "days"},
+	}
+	// Bounce-heavy: lower roam_trigger_snr by 2 dB so usteer waits for a clearer gap before moving.
+	if all.Bounces >= advisorPingPongMinBounces && set.RoamTriggerSNR >= usteerMinRoamTriggerSNR+usteerTuneStepDB {
+		next := set.RoamTriggerSNR - usteerTuneStepDB
+		return &usteerTuningSuggestion{
+			Setting:  "roam_trigger_snr",
+			Label:    "Roaming trigger SNR",
+			OldValue: set.RoamTriggerSNR,
+			NewValue: next,
+			Unit:     "dB",
+			Reason: fmt.Sprintf("Clients bounced back and forth %d times in the last %d days. Lowering the roaming trigger from %d dB to %d dB avoids pushing clients prematurely.",
+				all.Bounces, all.Days, set.RoamTriggerSNR, next),
+			Evidence: evidence,
+		}
+	}
+	// Sticky-heavy: raise roam_trigger_snr by 2 dB (within roam_scan_snr) to hint earlier.
+	if all.StickyHours >= advisorStickyHours && set.RoamTriggerSNR+usteerTuneStepDB <= set.RoamScanSNR && set.RoamTriggerSNR+usteerTuneStepDB <= usteerMaxRoamTriggerSNR {
+		next := set.RoamTriggerSNR + usteerTuneStepDB
+		return &usteerTuningSuggestion{
+			Setting:  "roam_trigger_snr",
+			Label:    "Roaming trigger SNR",
+			OldValue: set.RoamTriggerSNR,
+			NewValue: next,
+			Unit:     "dB",
+			Reason: fmt.Sprintf("Clients stayed on a weak AP for %d client-hours while a stronger AP was in range. Raising the roaming trigger from %d dB to %d dB sends 802.11v hints sooner.",
+				all.StickyHours, set.RoamTriggerSNR, next),
+			Evidence: evidence,
+		}
+	}
+	return nil
+}
+
+// shouldStopAutoTune checks whether the newest applied auto-tune step (since lastPausedAt,
+// if any) worsened roaming trouble after at least 3 days of follow-up history.
+func shouldStopAutoTune(history []usteerTuningStep, lastPausedAt *time.Time, in learnedInput, now time.Time) (bool, string) {
+	for _, step := range history {
+		if step.Source != "auto_tune" || step.Status != "applied" {
+			continue
+		}
+		if lastPausedAt != nil && !step.CreatedAt.After(*lastPausedAt) {
+			return false, ""
+		}
+		before := learnedMeasure(in.Advisor, step.CreatedAt.Add(-learnedBeforeWindow), step.CreatedAt)
+		after := learnedMeasure(in.Advisor, step.CreatedAt, now.Add(time.Nanosecond))
+		status, _ := learnedVerdict(before, after)
+		if status == "worse" {
+			return true, fmt.Sprintf("Roaming trouble rose after changing %s from %s to %s, so Auto-tune paused itself.",
+				step.Setting, step.OldValue, step.NewValue)
+		}
+		return false, ""
+	}
+	return false, ""
+}
+
+var usteerKeyPattern = func(k string) bool {
+	if k == "" || len(k) > 32 {
+		return false
+	}
+	for _, r := range k {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func usteerSafeVal(v string) bool {
+	if v == "lan" {
+		return true
+	}
+	_, err := strconv.Atoi(v)
+	return err == nil
+}
+
+// usteerSetupOperation installs usteer + nrsyncd (if missing), writes validated /etc/config/usteer
+// options, enables/restarts both services when present, and reports structured key=value status.
+// All interpolated keys and values are strictly validated integers or fixed literals.
+func usteerSetupOperation(vals map[string]string) operation {
+	keys := make([]string, 0, len(vals))
+	for k, v := range vals {
+		if usteerKeyPattern(k) && usteerSafeVal(v) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	var uciCmds strings.Builder
+	for _, k := range keys {
+		fmt.Fprintf(&uciCmds, "uci set usteer.@usteer[0].%s=%s\n", k, vals[k])
+	}
+	cmd := "sh -c '\n" +
+		"need=\"\"\n" +
+		"if command -v apk >/dev/null 2>&1; then\n" +
+		"  apk info -e usteer >/dev/null 2>&1 || need=\"$need usteer\"\n" +
+		"  apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
+		"  if [ -n \"$need\" ]; then\n" +
+		"    apk update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
+		"    for p in $need; do apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
+		"  fi\n" +
+		"elif command -v opkg >/dev/null 2>&1; then\n" +
+		"  opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
+		"  opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
+		"  if [ -n \"$need\" ]; then\n" +
+		"    opkg update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
+		"    for p in $need; do opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
+		"  fi\n" +
+		"fi\n" +
+		"cfg_ok=0\n" +
+		"if [ -f /etc/init.d/usteer ]; then\n" +
+		"  [ -f /etc/config/usteer ] || touch /etc/config/usteer\n" +
+		"  uci -q get usteer.@usteer[0] >/dev/null 2>&1 || uci add usteer usteer >/dev/null 2>&1\n" +
+		uciCmds.String() +
+		"  uci commit usteer && cfg_ok=1\n" +
+		"  /etc/init.d/usteer enable >/dev/null 2>&1 || true\n" +
+		"  /etc/init.d/usteer restart >/dev/null 2>&1 || true\n" +
+		"fi\n" +
+		"if [ -f /etc/init.d/nrsyncd ]; then\n" +
+		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
+		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
+		"fi\n" +
+		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
+		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
+		"u_run=0; ubus call usteer local_info >/dev/null 2>&1 && u_run=1\n" +
+		"n_run=0; ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
+		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run config_applied=$cfg_ok\n" +
+		"'"
+	return operation{
+		Name: "opUsteerSetup", Label: "Configure usteer and 802.11k neighbour sync",
+		Class: operationWrite, Roles: rolesAdmin,
+		Timeout: 90 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
+		command: cmd,
+	}
+}
+
+func parseUsteerSetupOutput(out string) usteerDeviceSetup {
+	res := usteerDeviceSetup{Status: "failed"}
+	var installErrs []string
+	fields := strings.Fields(out)
+	for _, f := range fields {
+		if pkg, ok := strings.CutPrefix(f, "INSTALL_ERR:"); ok && pkg != "" {
+			installErrs = append(installErrs, pkg)
+			continue
+		}
+		parts := strings.SplitN(f, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		on := parts[1] == "1"
+		switch parts[0] {
+		case "usteer_installed":
+			res.UsteerInstalled = on
+		case "usteer_running":
+			res.UsteerRunning = on
+		case "nrsyncd_installed":
+			res.NrsyncdInstalled = on
+		case "nrsyncd_running":
+			res.NrsyncdRunning = on
+		case "config_applied":
+			res.ConfigApplied = on
+		}
+	}
+	errSuffix := ""
+	if len(installErrs) > 0 {
+		errSuffix = " Package install errors: " + strings.Join(installErrs, ", ") + "."
+	}
+	switch {
+	case res.UsteerInstalled && res.UsteerRunning && res.NrsyncdInstalled && res.NrsyncdRunning && res.ConfigApplied:
+		res.Status = "ok"
+		res.Detail = "usteer and 802.11k neighbour sync (nrsyncd) are installed and running."
+	case res.UsteerInstalled || res.NrsyncdInstalled || res.UsteerRunning || res.NrsyncdRunning:
+		res.Status = "partial"
+		var missing []string
+		if !res.UsteerInstalled || !res.UsteerRunning {
+			missing = append(missing, "usteer")
+		}
+		if !res.NrsyncdInstalled || !res.NrsyncdRunning {
+			missing = append(missing, "nrsyncd (802.11k sync)")
+		}
+		if !res.ConfigApplied {
+			missing = append(missing, "UCI config")
+		}
+		res.Detail = "Incomplete setup: " + strings.Join(missing, ", ") + " not ready." + errSuffix
+	default:
+		res.Status = "failed"
+		res.Detail = "Could not install or start usteer and nrsyncd on this device." + errSuffix
+	}
+	return res
+}

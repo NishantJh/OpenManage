@@ -19,6 +19,7 @@ Contents:
 - [UI v3 audit, 2026-11-17](reviews/ui-v3-audit-2026-11-17.md) (build vs mockups, gap list G1-G13, why the UI rules failed, stronger rules and the UXG layout guard)
 - [openUF ideas review, 2026-11-17](ideas/openuf-ideas.md) (separate file: 13 ideas from a GPL AP project, verdicts, where each landed, decisions)
 - [Structure reviews, 2026-11-18](reviews/structure-open-items-2026-11-18.md) (open-items list; sources: [project](reviews/project-structure-2026-11-18.md), [frontend](reviews/frontend-structure-2026-11-18.md), [backend](reviews/backend-structure-2026-11-18.md), [raw frontend](reviews/raw-frontend-deep-dive-2026-11-18.md), [raw backend](reviews/raw-backend-deep-dive-2026-11-18.md))
+- [Docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11-21.md) (proposal for review: link fixes, docs-map ownership rules, handoff lifecycle; no files changed by it)
 - [Error strings the server sends](reviews/error-strings.md) (separate file: every `writeError` message, its audience, jargon and plainError coverage; the W7 rewrite list)
 
 

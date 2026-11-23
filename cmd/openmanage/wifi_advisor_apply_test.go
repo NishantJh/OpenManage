@@ -142,3 +142,82 @@ func TestAdvisorRadioPlanListsPhysical(t *testing.T) {
 		t.Fatalf("physical = %+v", plan.Physical)
 	}
 }
+
+func TestBuildAdvisorRadioPlanDFSRadar(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.radio1":         "wifi-device",
+		"wireless.radio1.band":    "5g",
+		"wireless.radio1.channel": "52",
+		"wireless.radio1.htmode":  "VHT80",
+		"wireless.w1":             "wifi-iface",
+		"wireless.w1.device":      "radio1",
+		"wireless.w1.mode":        "ap",
+		"wireless.w1.ssid":        "Home",
+	}
+	dev := planTestDevice("d2", "Hall AP", cfg)
+	rep := analyzeAdvisor(advisorInput{
+		Radios:      []advisorRadio{{DeviceID: "d2", Radio: "radio1", Band: "5g", Channel: 52, CapturedAt: advBase}},
+		Radar:       []advisorRadarEvent{{DeviceID: "d2", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)}},
+		Devices:     []roamingDevice{dev},
+		DeviceNames: map[string]string{"d2": "Hall AP"},
+	}, advBase)
+	plan := buildAdvisorRadioPlan(rep, []roamingDevice{dev}, map[string]string{"d2": "access_point"}, time.Now())
+	if len(plan.Batches) != 1 || len(plan.Batches[0].Changes) != 1 {
+		t.Fatalf("plan batches = %+v, skipped = %+v", plan.Batches, plan.Skipped)
+	}
+	ch := plan.Batches[0].Changes[0]
+	if ch.Setting != "wireless.radio1.channel" || ch.Value == "52" || ch.Value == "" {
+		t.Fatalf("planned DFS fix = %+v", ch)
+	}
+}
+
+func TestBuildAdvisorRadioPlanTwoDFSMovesStayDistinct(t *testing.T) {
+	mkCfg := func(ch string) uciConfig {
+		return uciConfig{
+			"wireless.radio1":         "wifi-device",
+			"wireless.radio1.band":    "5g",
+			"wireless.radio1.channel": ch,
+			"wireless.radio1.htmode":  "VHT80",
+			"wireless.w1":             "wifi-iface",
+			"wireless.w1.device":      "radio1",
+			"wireless.w1.mode":        "ap",
+			"wireless.w1.ssid":        "Home",
+		}
+	}
+	d1 := planTestDevice("d1", "AP 1", mkCfg("52"))
+	d2 := planTestDevice("d2", "AP 2", mkCfg("100"))
+	rep := analyzeAdvisor(advisorInput{
+		Radios: []advisorRadio{
+			{DeviceID: "d1", Radio: "radio1", Band: "5g", Channel: 52, CapturedAt: advBase},
+			{DeviceID: "d2", Radio: "radio1", Band: "5g", Channel: 100, CapturedAt: advBase},
+		},
+		Radar: []advisorRadarEvent{
+			{DeviceID: "d1", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)},
+			{DeviceID: "d2", Channel: 100, Count: 4, LastSeen: advBase.Format(time.RFC3339)},
+		},
+		Devices:     []roamingDevice{d1, d2},
+		DeviceNames: map[string]string{"d1": "AP 1", "d2": "AP 2"},
+	}, advBase)
+	plan := buildAdvisorRadioPlan(rep, []roamingDevice{d1, d2}, map[string]string{"d1": "access_point", "d2": "access_point"}, time.Now())
+	if len(plan.Batches) != 2 {
+		t.Fatalf("batches = %+v, skipped = %+v", plan.Batches, plan.Skipped)
+	}
+	ch1 := plan.Batches[0].Changes[0].Value
+	ch2 := plan.Batches[1].Changes[0].Value
+	if ch1 == ch2 {
+		t.Fatalf("two planned DFS moves collided on channel %s", ch1)
+	}
+}
+
+func TestBuildAdvisorRadioPlanDFSSkipDeduplicated(t *testing.T) {
+	rep := advisorReport{
+		Suggestions: []advisorSuggestion{
+			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, deviceIDs: []string{"d9"}},
+			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, deviceIDs: []string{"d9"}},
+		},
+	}
+	plan := buildAdvisorRadioPlan(rep, nil, nil, time.Now())
+	if len(plan.Skipped) != 1 || !strings.Contains(plan.Skipped[0].Reason, "no stored configuration snapshot") {
+		t.Fatalf("expected 1 deduplicated skip for missing snapshot, got %+v", plan.Skipped)
+	}
+}

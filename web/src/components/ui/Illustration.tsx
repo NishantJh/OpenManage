@@ -13,7 +13,8 @@ export type IllustrationName =
   | "usage"
   | "activity"
   | "guest"
-  | "addresses";
+  | "addresses"
+  | "wifi";
 
 const shapes: Record<IllustrationName, ReactNode> = {
   empty: (
@@ -96,6 +97,17 @@ const shapes: Record<IllustrationName, ReactNode> = {
       <rect className="ui-ill-a" x="24" y="34" width="72" height="52" rx="8" />
       <path className="ui-ill-line" d="M36 50h48M36 64h30" />
       <circle className="ui-ill-b" cx="84" cy="64" r="5" />
+    </>
+  ),
+  wifi: (
+    <>
+      <path className="ui-ill-line" d="M14 34a20 20 0 0 1 28 0M20 43a12 12 0 0 1 16 0" />
+      <path className="ui-ill-line" d="M78 34a20 20 0 0 1 28 0M84 43a12 12 0 0 1 16 0" />
+      <circle className="ui-ill-b" cx="28" cy="60" r="5" />
+      <circle className="ui-ill-b" cx="92" cy="60" r="5" />
+      <path className="ui-ill-line" d="M33 66 52 80M87 66 68 80" strokeDasharray="3 5" />
+      <rect className="ui-ill-a" x="50" y="76" width="20" height="22" rx="5" />
+      <path className="ui-ill-line" d="M57 84h6" />
     </>
   ),
 };

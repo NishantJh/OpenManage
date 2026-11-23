@@ -687,7 +687,13 @@ export default function DevicePage({
       )}
       {tab === "updates" && (
         <>
-          <DeviceFirmware view="update" devices={single} role={role} onChanged={onChanged} />
+          <DeviceFirmware
+            view="update"
+            devices={single}
+            role={role}
+            singleDevice
+            onChanged={onChanged}
+          />
           {role === "admin" && device.has_key && device.role !== "router" && (
             <WifiPackageUpgrade device={device} onChanged={onChanged} />
           )}

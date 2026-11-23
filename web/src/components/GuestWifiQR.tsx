@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { QrCode, EyeOff, AlertTriangle, Send } from "lucide-react";
+import { QrCode, EyeOff, AlertTriangle, KeyRound, Send } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
-import { Button, Checkbox, EmptyState, Field, Select, StatusPill, shortTime } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  EmptyState,
+  Field,
+  Modal,
+  Select,
+  StatusPill,
+  shortTime,
+} from "./ui";
 import { navigate } from "../nav";
 
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
@@ -16,7 +27,8 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [shown, setShown] = useState<{ key: string; url: string } | null>(null),
-    [busy, setBusy] = useState("");
+    [busy, setBusy] = useState(""),
+    [pick, setPick] = useState("");
   const [sendTarget, setSendTarget] = useState<{
       group: GuestWifiGroup;
       deviceID: string;
@@ -155,137 +167,156 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
     }
   }
 
-  const passDevice = groups[0]?.qr_device_id ?? groups[0]?.devices[0]?.device_id;
-  const keyDevices = [
-    ...new Map(groups.flatMap((g) => g.devices).map((d) => [d.device_id, d.device_name])).entries(),
-  ];
+  const chosen = groups.find((g) => g.key === pick) ?? groups[0],
+    shownGroups = groups.length > 1 && chosen ? [chosen] : groups;
+  const passDevice = chosen?.qr_device_id ?? chosen?.devices[0]?.device_id;
+  const keyDevices = chosen
+    ? [...new Map(chosen.devices.map((d) => [d.device_id, d.device_name])).entries()]
+    : [];
   return (
-    <div className="table-card guest-wifi-qr">
-      <div className="table-meta">
-        <span>Guest networks across every device OpenManage manages.</span>
-      </div>
-      <div className="notice">
-        <AlertTriangle size={14} /> Anyone who scans this code gets the Wi-Fi password.
-      </div>
-      {data?.note && <div className="notice">{data.note}</div>}
-      {error && <div className="error">{error}</div>}
-      {loading && <p className="guest-wifi-empty">Reading guest networks from your devices.</p>}
-      {!loading && groups.length === 0 && (
-        <EmptyState
-          picture="guest"
-          title={
+    <>
+      <Card
+        className="guest-wifi-qr"
+        icon={<QrCode size={16} aria-hidden="true" />}
+        tone="amber"
+        title="Guest Wi-Fi QR"
+        subtitle="Show a code visitors can scan to join your guest Wi-Fi, or send it to a chat."
+      >
+        <Callout tone="info">
+          <AlertTriangle size={14} aria-hidden="true" /> Anyone who scans this code gets the Wi-Fi
+          password.
+        </Callout>
+        {groups.length > 1 && (
+          <Select
+            label="Guest network"
+            value={chosen?.key ?? ""}
+            onChange={setPick}
+            options={groups.map((g) => ({ value: g.key, label: g.ssid || "(no name)" }))}
+          />
+        )}
+        {data?.note && <div className="notice">{data.note}</div>}
+        {error && <div className="error">{error}</div>}
+        {loading && <p className="guest-wifi-empty">Reading guest networks from your devices.</p>}
+        {!loading && groups.length === 0 && (
+          <EmptyState
+            picture="guest"
+            title={
+              <>
+                No guest network found. A guest network is an SSID named <code>guest...</code> in
+                the device's saved snapshot.
+              </>
+            }
+            action={<Button onClick={() => navigate("/wifi")}>Open Wi-Fi</Button>}
+          />
+        )}
+        {shownGroups.map((g) => {
+          const member = representative(g),
+            shownHere = shown?.key === g.key;
+          return (
+            <div className="guest-network" key={g.key}>
+              <div className="guest-network-head">
+                <div>
+                  <b>{g.ssid || "(no name)"}</b>
+                  <small>
+                    {g.network} · {g.security}
+                    {g.hidden ? " · hidden" : ""}
+                    {g.disabled ? " · turned off" : ""}
+                  </small>
+                </div>
+                <StatusPill tone={g.uniform ? "ok" : "warn"}>
+                  {g.devices.length} {g.devices.length === 1 ? "device" : "devices"}
+                </StatusPill>
+              </div>
+              {g.devices.length > 1 && (
+                <p className="guest-network-coverage">
+                  {g.uniform
+                    ? "One code works on " + g.devices.map((d) => d.device_name).join(", ") + "."
+                    : "Devices: " + g.devices.map((d) => d.device_name).join(", ") + "."}
+                </p>
+              )}
+              {g.note && <div className="notice">{g.note}</div>}
+              {!g.uniform ? (
+                <div className="notice">
+                  A single QR code cannot be made until this guest network is the same on every
+                  device.
+                </div>
+              ) : !member?.qr_supported ? (
+                <div className="notice">
+                  {member?.qr_unsupported_reason || "A QR code is not available for this network."}
+                </div>
+              ) : shownHere ? (
+                <div className="guest-qr-result">
+                  <img
+                    src={shown.url}
+                    alt={"Wi-Fi QR code for " + g.ssid}
+                    width={256}
+                    height={256}
+                  />
+                  <Button
+                    variant="secondary"
+                    icon={<EyeOff size={14} />}
+                    onClick={() => setShown(null)}
+                  >
+                    Hide QR
+                  </Button>
+                </div>
+              ) : (
+                <div className="tools">
+                  <Button
+                    variant="primary"
+                    icon={<QrCode size={14} />}
+                    disabled={busy !== ""}
+                    onClick={() => void show(g)}
+                  >
+                    {busy === g.key ? "Making…" : "Show QR"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    icon={<Send size={14} />}
+                    onClick={() => void openSend(g)}
+                  >
+                    Send to chat
+                  </Button>
+                </div>
+              )}
+              {member && g.uniform && (
+                <small className="guest-network-from">
+                  Read from {member.device_name}'s latest stored snapshot
+                  {member.snapshot_captured_at ? (
+                    <> ({shortTime(member.snapshot_captured_at)})</>
+                  ) : null}
+                  . If the guest Wi-Fi changed since, capture a new snapshot first.
+                </small>
+              )}
+            </div>
+          );
+        })}
+      </Card>
+      {(passDevice || keyDevices.length > 0) && (
+        <Card
+          icon={<KeyRound size={16} aria-hidden="true" />}
+          tone="amber"
+          title="Temporary guest passes"
+          subtitle="Time-limited visitor keys for this guest network."
+        >
+          {passDevice && <GuestPassPreview deviceID={passDevice} />}
+          {keyDevices.length > 0 && <GuestPassKeys devices={keyDevices} />}
+        </Card>
+      )}
+      {sendTarget && (
+        <Modal
+          title="Send to chat"
+          subtitle={
             <>
-              No guest network found. A guest network is an SSID named <code>guest...</code> in the
-              device's saved snapshot.
+              Sends the join QR code for <b>{sendTarget.group.ssid}</b> from{" "}
+              <b>{sendTarget.deviceName}</b> as a picture.
             </>
           }
-          action={<Button onClick={() => navigate("/wifi")}>Open Wi-Fi</Button>}
-        />
-      )}
-      {groups.map((g) => {
-        const member = representative(g),
-          shownHere = shown?.key === g.key;
-        return (
-          <div className="guest-network" key={g.key}>
-            <div className="guest-network-head">
-              <div>
-                <b>{g.ssid || "(no name)"}</b>
-                <small>
-                  {g.network} · {g.security}
-                  {g.hidden ? " · hidden" : ""}
-                  {g.disabled ? " · turned off" : ""}
-                </small>
-              </div>
-              <StatusPill tone={g.uniform ? "ok" : "warn"}>
-                {g.devices.length} {g.devices.length === 1 ? "device" : "devices"}
-              </StatusPill>
-            </div>
-            {g.devices.length > 1 && (
-              <p className="guest-network-coverage">
-                {g.uniform
-                  ? "One code works on " + g.devices.map((d) => d.device_name).join(", ") + "."
-                  : "Devices: " + g.devices.map((d) => d.device_name).join(", ") + "."}
-              </p>
-            )}
-            {g.note && <div className="notice">{g.note}</div>}
-            {!g.uniform ? (
-              <div className="notice">
-                A single QR code cannot be made until this guest network is the same on every
-                device.
-              </div>
-            ) : !member?.qr_supported ? (
-              <div className="notice">
-                {member?.qr_unsupported_reason || "A QR code is not available for this network."}
-              </div>
-            ) : shownHere ? (
-              <div className="guest-qr-result">
-                <img src={shown.url} alt={"Wi-Fi QR code for " + g.ssid} width={256} height={256} />
-                <Button
-                  variant="secondary"
-                  icon={<EyeOff size={14} />}
-                  onClick={() => setShown(null)}
-                >
-                  Hide QR
-                </Button>
-              </div>
-            ) : (
-              <div className="tools">
-                <Button
-                  variant="primary"
-                  icon={<QrCode size={14} />}
-                  disabled={busy !== ""}
-                  onClick={() => void show(g)}
-                >
-                  {busy === g.key ? "Making…" : "Show QR"}
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon={<Send size={14} />}
-                  onClick={() => void openSend(g)}
-                >
-                  Send to chat
-                </Button>
-              </div>
-            )}
-            {member && g.uniform && (
-              <small className="guest-network-from">
-                Read from {member.device_name}'s latest stored snapshot
-                {member.snapshot_captured_at ? (
-                  <> ({shortTime(member.snapshot_captured_at)})</>
-                ) : null}
-                . If the guest Wi-Fi changed since, capture a new snapshot first.
-              </small>
-            )}
-          </div>
-        );
-      })}
-      {passDevice && <GuestPassPreview deviceID={passDevice} />}
-      {keyDevices.map(([id, name]) => (
-        <GuestPassKeys key={id} deviceID={id} deviceName={name} />
-      ))}
-      {sendTarget && (
-        <div
-          className="overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeSend();
-          }}
+          onClose={closeSend}
         >
-          <form className="modal" onSubmit={doSend}>
-            <div className="modal-head">
-              <div>
-                <div className="eyebrow">GUEST WI-FI</div>
-                <h2>Send to chat</h2>
-                <p>
-                  Sends the join QR code for <b>{sendTarget.group.ssid}</b> from{" "}
-                  <b>{sendTarget.deviceName}</b> as a picture.
-                </p>
-              </div>
-              <button type="button" className="close" aria-label="Close" onClick={closeSend}>
-                x
-              </button>
-            </div>
+          <form onSubmit={doSend}>
             {dests === null ? (
-              <small>Loading...</small>
+              <small>Loading…</small>
             ) : dests.length === 0 ? (
               <div className="notice">
                 {role === "admin"
@@ -309,8 +340,8 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
               </Field>
             )}
             <div className="notice">
-              <AlertTriangle size={14} /> The chat service (Telegram/Discord) will store this Wi-Fi
-              password. Anyone in that chat can join your guest network.
+              <AlertTriangle size={14} aria-hidden="true" /> The chat service (Telegram/Discord)
+              will store this Wi-Fi password. Anyone in that chat can join your guest network.
             </div>
             <Checkbox
               checked={confirmLeaves}
@@ -334,7 +365,7 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
                 disabled={sending || !destID || !confirmLeaves}
               >
                 {sending ? (
-                  "Sending."
+                  "Sending…"
                 ) : (
                   <>
                     <Send size={15} /> Send
@@ -343,8 +374,8 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
               </Button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

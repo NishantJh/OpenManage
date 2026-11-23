@@ -12,6 +12,10 @@ import { BottomSheet } from "./BottomSheet";
 import { ToastProvider, useToast } from "./Toast";
 import { FieldRow } from "./FieldRow";
 import { BasketBar } from "./BasketBar";
+import MeshWpadCard from "../mesh/MeshWpadCard";
+import { CopyBlock } from "./CopyBlock";
+import { SubSteps } from "./SubSteps";
+import { CheckButton } from "./CheckButton";
 
 const kinds: ArtKind[] = ["router", "ap-disc", "ap-desk", "switch", "unknown"];
 const states: ArtState[] = ["online", "attention", "offline"];
@@ -55,6 +59,34 @@ export default function Gallery() {
               <code>{k}</code>
             </div>
           ))}
+        </Section>
+        <Section title="MeshWpadCard (OB6a)">
+          <div className="kit-wide">
+            <MeshWpadCard
+              view={{
+                ready: false,
+                message:
+                  "Both access points must run the same full mesh Wi-Fi package. Living room has wpad-mesh-mbedtls 2025.01.1; Upstairs has wpad-basic-mbedtls 2025.01.1.",
+                target: "wpad-mesh-mbedtls",
+                target_build: "2025.01.1",
+                nodes: [
+                  {
+                    device_id: "a",
+                    name: "Living room",
+                    state: "ok",
+                    detail: "wpad-mesh-mbedtls 2025.01.1",
+                  },
+                  {
+                    device_id: "b",
+                    name: "Upstairs",
+                    state: "basic_or_mini",
+                    detail: "wpad-basic-mbedtls 2025.01.1 is not a full mesh build",
+                  },
+                ],
+              }}
+              onUpgrade={() => {}}
+            />
+          </div>
         </Section>
         <Section title="Illustration">
           {pics.map((p) => (
@@ -129,6 +161,47 @@ export default function Gallery() {
         <Section title="BasketBar">
           <Button onClick={() => setCount(count + 1)}>Add change</Button>
           <Button onClick={() => setCount(0)}>Clear</Button>
+        </Section>
+        <Section title="CopyBlock">
+          <div className="kit-wide">
+            <CopyBlock
+              tabs={[
+                {
+                  key: "command",
+                  label: "One command",
+                  text: "ssh root@192.168.1.1 sh /tmp/prepare.sh",
+                },
+                {
+                  key: "luci",
+                  label: "LuCI paste",
+                  text: "Network > Interfaces > LAN > Edit\nChange the IPv4 address, then Save & Apply.",
+                },
+              ]}
+            />
+          </div>
+        </Section>
+        <Section title="SubSteps">
+          <div className="kit-wide">
+            <SubSteps
+              steps={[
+                { label: "Copy the command", state: "done" },
+                { label: "Unplug this computer", state: "current" },
+                { label: "Run it and check", state: "todo" },
+              ]}
+            />
+          </div>
+        </Section>
+        <Section title="CheckButton">
+          <CheckButton
+            variant="primary"
+            label="Check the device"
+            onCheck={() => new Promise((ok) => setTimeout(ok, 600))}
+          />
+          <CheckButton
+            variant="secondary"
+            label="Check that fails"
+            onCheck={() => Promise.reject(new Error("The device did not answer."))}
+          />
         </Section>
       </div>
       <BasketBar count={count} onReview={() => setCount(count)} onDiscard={() => setCount(0)} />

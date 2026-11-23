@@ -26,7 +26,7 @@ func WirelessField(section, option string) (Field, bool) {
 		f = SSIDField(key, "SSID", "wireless", section, option, RiskDisruptive, "Network name broadcast by this interface.")
 		f.SectionType = "wifi-iface"
 	case "encryption":
-		f = RequireUnlock(EnumField(key, "Encryption", "wireless", section, option, RiskDisruptive, "Wireless security mode. Changing it makes every client rejoin.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed"))
+		f = RequireUnlock(EnumField(key, "Encryption", "wireless", section, option, RiskDisruptive, "Wireless security mode. WPA3 (SAE) and open encrypted (OWE) need a full wpad package and may not support older smart-home devices. Changing it makes every client rejoin.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed", "owe"))
 		f.SectionType = "wifi-iface"
 	case "disabled":
 		f = BoolField(key, "Interface disabled", "wireless", section, option, RiskDisruptive, "1 turns this network off, 0 turns it on.")

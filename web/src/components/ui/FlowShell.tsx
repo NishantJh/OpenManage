@@ -55,7 +55,7 @@ export function FlowShell({
   const ref = useDialog<HTMLElement>(embedded ? () => {} : requestClose);
   const full = !embedded && !short && steps.length > 1;
   const rail = (
-    <aside className="ui-flow-rail" aria-label="Steps">
+    <aside className="ui-flow-rail" aria-label="Steps" tabIndex={0}>
       {full && (
         <div className="ui-flow-brand">
           <span className="ui-flow-brand-icon">

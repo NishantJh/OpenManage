@@ -15,6 +15,7 @@ type setupPlanResponse struct {
 	Plan      setupPlan       `json:"plan"`
 	Profile   *networkProfile `json:"profile,omitempty"` // what the other access points agree on
 	Conflicts []string        `json:"conflicts"`
+	MeshWpad  *meshWpadResult `json:"mesh_wpad,omitempty"`
 }
 
 func setupRoleOf(deviceRole string) string {
@@ -104,6 +105,20 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg)
 	}
 	resp := setupPlanResponse{Plan: buildSetupPlan(role, sc.Cfg, users, in), Conflicts: []string{}}
+	if role == setupRoleAP && in.Mesh {
+		nodes, err := a.meshNodes(r.Context())
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the stored mesh packages")
+			return
+		}
+		m := meshWpadCheck(nodes)
+		resp.MeshWpad = &m
+		if reason := meshBlockReason(m); reason != "" {
+			resp.Plan.Blocked = append(resp.Plan.Blocked, reason)
+		} else {
+			resp.Plan.Notes = append(resp.Plan.Notes, m.Message)
+		}
+	}
 	if role == setupRoleAP {
 		if devs, err := a.stateDevicesWithConfig(r.Context()); err == nil {
 			var cfgs []uciConfig

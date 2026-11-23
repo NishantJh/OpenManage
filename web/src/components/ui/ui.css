@@ -220,7 +220,22 @@
   height: auto;
   min-height: 72px;
   padding: 9px 11px;
-  resize: vertical;
+  resize: none;
+}
+.ui-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 .ui-input::placeholder {
   color: var(--muted);
@@ -836,7 +851,7 @@
 }
 .ui-list-grow small {
   display: block;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-label);
   margin-top: 2px;
 }
@@ -856,7 +871,7 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--r-ctl);
   background: var(--primary-soft);
   color: var(--primary-text);
   font-size: var(--fs-label);
@@ -867,6 +882,10 @@
   color: var(--text-2);
   font-size: var(--fs-small);
   line-height: 1.5;
+}
+.ui-feed-row p b {
+  color: var(--text);
+  font-weight: 700;
 }
 .ui-feed-row small {
   color: var(--muted);
@@ -1000,6 +1019,10 @@
   margin: 4px 0;
   padding-left: 18px;
 }
+/* A muted line inside a soft callout sits on a tint, so it uses the AA-floor token. */
+.ui-callout .muted {
+  color: var(--faint);
+}
 
 .ui-empty {
   display: grid;
@@ -1055,7 +1078,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 0 0 14px;
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-small);
 }
 .settings-moved a {
@@ -1373,7 +1396,8 @@
   display: block;
 }
 .settings-form > .notice,
-.settings-form > .error {
+.settings-form > .error,
+.settings-form > .ui-callout {
   margin: 12px 16px;
 }
 .settings-form > details {
@@ -1452,7 +1476,7 @@
   font-size: var(--fs-label);
 }
 .ui-home-chart {
-  height: 220px;
+  height: 170px;
   margin: 4px 0 10px;
 }
 .ui-home-chart svg {
@@ -2401,6 +2425,84 @@ details.table-card > .ui-table-wrap {
   }
 }
 
+/* UX7: Suggestions card (round 6 W1). Violet accent, picture on wide screens only. */
+.wifi-suggest {
+  --accent: var(--violet);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: 20px;
+  padding: var(--card-pad);
+  border: 1px solid color-mix(in srgb, var(--violet) 26%, var(--line));
+  border-radius: var(--r-card);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--violet-soft) 70%, var(--surface)),
+    var(--surface) 70%
+  );
+  box-shadow: var(--shadow-1);
+}
+.wifi-suggest-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.wifi-suggest-pager {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semibold);
+}
+.wifi-suggest-dots {
+  display: flex;
+  gap: 4px;
+}
+.wifi-suggest-dots i {
+  display: block;
+  width: 22px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+.wifi-suggest-dots i.on {
+  background: var(--violet);
+}
+.wifi-suggest h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-h2);
+  letter-spacing: -0.01em;
+}
+.wifi-suggest-body {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--lh-body);
+}
+.wifi-suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.wifi-suggest-art {
+  display: flex;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .wifi-suggest {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .wifi-suggest-art {
+    display: none;
+  }
+}
+
 /* UX7: Wi-Fi network cards, access points column. */
 .wifi-nets {
   display: grid;
@@ -2420,6 +2522,55 @@ details.table-card > .ui-table-wrap {
   align-items: center;
   gap: 8px;
 }
+.wifi-net-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wifi-net-title b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wifi-net-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.wifi-net-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.wifi-net-foot .ui-btn svg {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.wifi-net-foot .ui-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.wifi-net-details {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.wifi-net-details > p {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .wifi-net-actions .ui-btn {
+    width: 100%;
+  }
+}
 .wifi-pass-bare {
   margin-top: 16px;
   padding-top: 16px;
@@ -2431,6 +2582,30 @@ details.table-card > .ui-table-wrap {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.wifi-snapshot-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.wifi-snapshot-note p {
+  margin: 0;
+}
+.wifi-snapshot-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wifi-more-checks {
+  margin-top: var(--space-5);
+}
+.wifi-more-checks .ui-disclosure-body {
+  display: grid;
+  gap: var(--space-5);
 }
 .wifi-aps li {
   display: grid;
@@ -2493,21 +2668,23 @@ details.table-card > .ui-table-wrap {
   text-align: right;
 }
 
-/* One coach mark per page: a corner card so it never moves the page or covers the header. */
+/* One coach mark per page. Wide screens: in the page flow above the footer, right-aligned, so
+   it can never cover content. Phones: fixed above the bottom bar. It hides when a focused
+   control would sit under it (A6). */
 .ui-coach {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(360px, calc(100vw - 32px));
+  width: min(360px, 100%);
+  margin: 24px 0 0 auto;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+}
+.ui-coach-covered {
+  visibility: hidden;
 }
 .ui-coach p {
   margin: 0;
@@ -2526,10 +2703,17 @@ details.table-card > .ui-table-wrap {
 }
 @media (max-width: 700px) {
   .ui-coach {
+    position: fixed;
     right: 12px;
     left: 12px;
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    z-index: 6;
     width: auto;
+    margin: 0;
+  }
+  /* Room above the bottom bar for the floating tip, so no row ever ends up behind it. */
+  html[data-coach="open"] .main {
+    padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
