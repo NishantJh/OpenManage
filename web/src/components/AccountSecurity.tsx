@@ -90,7 +90,7 @@ export function TwoStepModal({
     );
   } else if (status?.enabled) {
     body = (
-      <form onSubmit={disable}>
+      <form className="acct-sec" onSubmit={disable}>
         <p>Two-step login is on. {status.recovery_left} recovery codes left.</p>
         <Field label="Password">
           <TextInput
@@ -111,17 +111,18 @@ export function TwoStepModal({
     );
   } else if (setup) {
     body = (
-      <form onSubmit={enable}>
+      <form className="acct-sec" onSubmit={enable}>
         <p>Scan this with an authenticator app, or type the key. Then enter the 6-digit code.</p>
         {setup.qr_svg && (
           <img
+            className="acct-qr"
             alt="Two-step setup QR code"
             width={180}
             height={180}
             src={"data:image/svg+xml;utf8," + encodeURIComponent(setup.qr_svg)}
           />
         )}
-        <code>{setup.secret}</code>
+        <code className="acct-key">{setup.secret}</code>
         <Field label="6-digit code">
           <TextInput
             required
@@ -138,7 +139,7 @@ export function TwoStepModal({
     );
   } else if (status) {
     body = (
-      <form onSubmit={start}>
+      <form className="acct-sec" onSubmit={start}>
         <p>Optional. Adds a code from your phone when you sign in. Off by default.</p>
         <Field label="Password">
           <TextInput
@@ -243,11 +244,18 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
-      <ul>
+      <ul className="acct-list">
         {tokens.map((t) => (
           <li key={t.id}>
-            {t.name} · expires {new Date(t.expires_at).toLocaleDateString()} ·{" "}
-            {t.last_used_at ? "used " + new Date(t.last_used_at).toLocaleString() : "never used"}{" "}
+            <span className="acct-list-main">
+              <b>{t.name}</b>
+              <small>
+                Expires {new Date(t.expires_at).toLocaleDateString()} ·{" "}
+                {t.last_used_at
+                  ? "used " + new Date(t.last_used_at).toLocaleString()
+                  : "never used"}
+              </small>
+            </span>
             <Button variant="ghost" onClick={() => void revoke(t.id)}>
               Revoke
             </Button>
@@ -255,7 +263,7 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
         ))}
         {tokens.length === 0 && <li>No tokens yet.</li>}
       </ul>
-      <form onSubmit={create}>
+      <form className="acct-sec" onSubmit={create}>
         <Field label="Name">
           <TextInput required value={name} onChange={setName} maxLength={64} />
         </Field>

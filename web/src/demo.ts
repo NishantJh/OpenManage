@@ -1461,7 +1461,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
   if (p === "/api/auth/login")
     return [200, { user: { username: "demo", role: "admin" }, actions: ["*"] }];
-  if (p.startsWith("/api/auth/")) return [200, { ok: true }];
+  if (p.startsWith("/api/auth/") && !p.startsWith("/api/auth/totp")) return [200, { ok: true }];
   if (p === "/api/devices") {
     if (method === "POST") {
       const d = mk(
@@ -1945,6 +1945,38 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   if (p === "/api/monitoring/history") return [200, history()];
   if (p === "/api/audit") return [200, audit];
+  if (p === "/api/auth/totp") return [200, { enabled: false, recovery_left: 0 }];
+  if (p === "/api/auth/totp/setup")
+    return [
+      200,
+      {
+        secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+        uri: "otpauth://totp/OpenManage:demo?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+        qr_svg:
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#fff"/><path d="M1 1h2v2H1zM5 1h2v2H5zM1 5h2v2H1zM4 4h1v1H4zM6 5h1v2H6z"/></svg>',
+      },
+    ];
+  if (p === "/api/auth/totp/enable")
+    return [
+      200,
+      { recovery_codes: ["k3m9-x2pq", "a8d4-n7wz", "q5r2-t9bc", "h6j1-v4yf", "c2s8-m3ld"] },
+    ];
+  if (p === "/api/api-tokens") {
+    if (method === "POST") return [200, { token: "omt_" + "9f2c4a7e".repeat(8), record: {} }];
+    return [
+      200,
+      [
+        {
+          id: "t1",
+          name: "Home Assistant",
+          created_at: ago(4000),
+          expires_at: now(),
+          last_used_at: ago(3),
+        },
+        { id: "t2", name: "Grafana", created_at: ago(900), expires_at: now(), last_used_at: null },
+      ],
+    ];
+  }
   if (p === "/api/users") return [200, users];
   if (p === "/api/wifi-clients") return [200, clients];
   if (p === "/api/network-state")
