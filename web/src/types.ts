@@ -242,11 +242,19 @@ export type FloorImage = {
   px_h?: number;
   version?: string;
 };
+export type RoomPresenceHint = {
+  room_id: string;
+  occupied: boolean;
+  sensor_count: number;
+  active_sensors?: string[];
+  last_changed?: string;
+};
 export type FloorPlan = {
   floors?: MapFloor[];
   rooms: FloorRoom[];
   placements: FloorPlacement[];
   image?: FloorImage;
+  room_hints?: RoomPresenceHint[];
   updated_at?: string;
 };
 export type WifiClient = {
@@ -1440,6 +1448,15 @@ export type DeviceActivity = {
   duration_ms: number;
 };
 
+export type HAZigbeeHint = {
+  entity_id: string;
+  device_name: string;
+  area_id: string;
+  room_id: string | null;
+  sensor_kind: "occupancy" | "motion" | "presence" | "zigbee";
+  occupied: boolean;
+  last_changed?: string;
+};
 export type HAPlacement = {
   enabled: boolean;
   url: string;
@@ -1450,6 +1467,7 @@ export type HAPlacement = {
   last_sync_at: string | null;
   areas: { area_id: string; name: string; room_id: string | null; devices: number }[];
   anchors: { id: string; name: string; area_id: string; excluded: boolean; matched: boolean }[];
+  zigbee_hints?: HAZigbeeHint[];
   rooms: { id: string; name: string }[];
 };
 export type UsagePoint = { hour: string; rx_bytes: number; tx_bytes: number };

@@ -258,7 +258,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored and used by advisor) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
 | Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
-| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
+| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, and Zigbee presence hints (`ha_zigbee_hints`, read-only hints only; never `wifi_room_samples`) | name cache (new), `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
@@ -340,7 +340,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | probes | speed test (router, time) | down, up, latency idle and loaded, server | app-side test (OB4, planned) |
 | network | internet health (router, time) | WAN up or down, outage start and end, gateway latency | status poll (N7, planned) |
 | outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |
-| home | room, placement, anchor | name, shape, position | user, Home Assistant |
+| home | room, placement, anchor, Zigbee hint | name, shape, position, room occupancy hint (read-only) | user, Home Assistant (`ha_anchors`, `ha_zigbee_hints`) |
 | history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
 
 L2 added typed records for the settings catalog (`recordsVersion` 3): `system / ssh access` (dropbear), `system / web access` (uhttpd), `system / time` (timeserver), `system / led`, `system / mount` (fstab), `addresses / dns service` (dnsmasq), `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`. The settings GET (`/api/devices/{id}/settings`) reads the newest stored configuration through `stateConfigOf`, opens no SSH session, and returns `read_at` and `read_source`; the page asks `POST /api/devices/{id}/refresh` for a fresh read in the background. Still to come: `system / ssh key`, `system / scheduled task`, `system / startup script`, `services / <package>` and the Status volatile records (L11, L19, L20, L22).

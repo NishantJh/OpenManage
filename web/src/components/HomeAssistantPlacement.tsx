@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Field, Select, TextInput, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, Select, StatusPill, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
@@ -314,6 +314,34 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
                   {areaName.get(n.area_id) ?? ""}
                   {n.matched ? "" : " · not seen on Wi-Fi"}
                 </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s && (s.zigbee_hints ?? []).length > 0 && (
+        <>
+          <h3 className="ha-block-title">Zigbee presence hints</h3>
+          <p className="ha-block-help">
+            Zigbee motion and occupancy sensors give room presence hints on the Map only. They do
+            not train Wi-Fi room calibration.
+          </p>
+          <ul className="fp-cal-list">
+            {(s.zigbee_hints ?? []).map((z) => (
+              <li key={z.entity_id}>
+                <span>{z.device_name}</span>
+                <small>
+                  {[
+                    areaName.get(z.area_id),
+                    z.sensor_kind,
+                    z.last_changed ? shortTime(z.last_changed) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                <StatusPill tone={z.occupied ? "ok" : "mute"}>
+                  {z.occupied ? "Active" : "Clear"}
+                </StatusPill>
               </li>
             ))}
           </ul>
