@@ -568,6 +568,11 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		results = append(results, result)
 	}
 	inv := inventoryFromResults(results)
+	// Board layout rides the same session (S14); a failed read is not a health failure.
+	if res := session.run(boardFactsOperation); res.Status == "ok" {
+		l := parseBoardFacts(res.Output)
+		inv.Layout = &l
+	}
 	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {
 		return "degraded", strings.TrimSpace(strconv.Itoa(failures) + " read-only health command(s) failed"), inv, cfg

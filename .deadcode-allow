@@ -15,3 +15,5 @@ lldpMacs # G12 helper of the parser above
 parseSwconfigARL # G11, wired later (C3p port probe)
 swconfigHasARL # G11, wired later (C3p port probe)
 swconfigARLCommand # G11, wired later (C3p port probe)
+capabilities # S14, wired later (VLAN detection, C3p, L19, L23)
+app.loadCapabilities # S14, wired later (VLAN detection, C3p, L19, L23)

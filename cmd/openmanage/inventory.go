@@ -16,6 +16,8 @@ type deviceInventory struct {
 	Board        string
 	Version      string
 	Distribution string
+	// Layout is the board.json and LED read of the same session (S14); zero when not read.
+	Layout *boardLayout
 }
 
 // parseSystemBoard reads `ubus call system board` output. Real hardware reports model
