@@ -2,7 +2,11 @@ name: Change scope
 description: "Classify what a pull request changed (docs/workflows only, web, Go). Run on a GitHub-hosted runner after checkout, so docs-only PRs never wait for the persistent runners. Non-PR events report everything changed."
 inputs:
   base-sha:
-    description: "Pull request base commit. Empty for non-PR events."
+    description: "Pull request base commit (stale once the base branch moves). Fallback only."
+    required: false
+    default: ""
+  base-ref:
+    description: "Pull request base branch name. Its CURRENT tip is the diff base, so unrelated commits merged to main since the PR opened do not count as changes."
     required: false
     default: ""
 outputs:
@@ -25,11 +29,19 @@ runs:
       shell: bash
       env:
         BASE_SHA: ${{ inputs.base-sha }}
+        BASE_REF: ${{ inputs.base-ref }}
       run: |
         docs=false; web=true; go=true; wf=false
         if [ -n "$BASE_SHA" ]; then
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          # HEAD is the PR merge commit on the CURRENT base tip: diff against that tip, not the
+          # PR's recorded base sha, or every file merged to main since the PR opened counts.
+          if [ -n "$BASE_REF" ] && git fetch --no-tags --depth=1 origin "$BASE_REF"; then
+            base=FETCH_HEAD
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            base="$BASE_SHA"
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
           printf 'Changed files:\n%s\n' "$changed"
           docs=true; web=false; go=false
           while IFS= read -r f; do
