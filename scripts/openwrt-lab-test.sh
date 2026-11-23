@@ -844,6 +844,7 @@ print(json.dumps({"base_versions": json.loads(sys.argv[1]), "changes": [{"settin
 PY
 }
 docker exec "$router" sh -c "uci -q get system.ntp >/dev/null || { uci set system.ntp=timeserver && uci commit system; }"
+api POST "/api/devices/$device_id/refresh"  # settings pages read the store, so re-read the device first
 api GET "/api/devices/$device_id/settings"
 versions="$(batch_versions)"
 api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n')"
