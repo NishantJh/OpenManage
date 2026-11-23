@@ -1,8 +1,8 @@
 # Project structure review (repo-wide), 2026-11-18
 
-Part of the [plan](../plan.md) · [all reviews](../reviews.md)
+Part of the [plan](../../plan.md) · [all reviews](../reviews.md)
 
-Read-only structure review of the repository layout at commit `703914cc` (branch `ext/radar-line`). No code was changed. Companion reviews: [backend](backend-structure-review-2026-11-18.md), [frontend](frontend-structure-review-2026-11-18.md).
+Read-only structure review of the repository layout at commit `703914cc` (branch `ext/radar-line`). No code was changed. Companion reviews: [backend](backend-structure-2026-11-18.md), [frontend](frontend-structure-2026-11-18.md).
 
 Criteria: the [QA-of-code "Structuring your project" guidance](https://best-practice-and-impact.github.io/qa-of-code-guidance/project_structure.html) (reproducible end-to-end runs, clean structure and filename conventions, DAG organisation, preserved raw inputs, disposable outputs, modules and packages, templates, version control) and common large-project layout conventions (Go module layout, feature-organised frontend, config/deploy/docs separation).
 

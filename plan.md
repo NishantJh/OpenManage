@@ -40,7 +40,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 
 ## 3. Planned, not built
 
-- **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): remaining security hardening, SSH key and encryption-key rotation, "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), watchcat auto-restart, optional device HTTPS certificate, WireGuard as the only VPN, opt-in IGMP snooping.
+- **Device management** ([reviews](docs/reviews.md), [settings-full](docs/settings-full.md)): remaining security hardening, SSH key and encryption-key rotation ([procedure](docs/key-rotation.md), tool not built), "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), watchcat auto-restart, optional device HTTPS certificate, WireGuard as the only VPN, opt-in IGMP snooping.
 - **Firmware** ([firmware](docs/firmware.md)): self-hosted ASU mode. Fleet flashing stays off on purpose; hardware recovery is not part of OpenManage.
 - **Addresses** ([addresses](docs/addresses.md)): improvements to the built features, then new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
 - **Wi-Fi** ([wifi](docs/wifi.md)): R10 (on-times per network & Pause now), R11 (smart-home preset & tuning advice), R7 (Zigbee hints), R12 (DFS radar advisor), WPA3/OWE, and 802.11k/`usteer` are built (real-device AP lab checks remain).
@@ -90,8 +90,9 @@ Documentation flows from the general to the specific. Start at the top and go do
 
 1. **Overview:** [README.md](README.md) (what it is, install) and this plan (what is done, planned, tested).
 2. **Run and build it:** [operations](docs/operations.md) (install, backup, HTTPS, monitoring), [development](docs/development.md) (architecture, CI, test lab), [api](docs/api.md) (every route), [AGENTS.md](AGENTS.md) (rules for contributors and agents), [UI](docs/ui.md), [UI redesign v3](docs/ui-redesign.md).
-3. **One topic per doc** (each opens with a contents list, then goes from design to detail): [firmware](docs/firmware.md), [addresses](docs/addresses.md), [wifi](docs/wifi.md), [guest-wifi](docs/guest-wifi.md), [vlans](docs/vlans.md), [bandwidth](docs/bandwidth.md), [radius](docs/radius.md), [settings](docs/settings.md), [settings-full](docs/settings-full.md), [guided-care](docs/guided-care.md), [one-button-setup](docs/one-button-setup.md), [offload](docs/offload.md).
-4. **Working detail:** [roadmap](docs/roadmap.md) (slice lists and test checklists), [reviews](docs/reviews.md) (audits, reviews, live-run results).
+3. **One topic per doc** (each opens with a contents list, then goes from design to detail): [firmware](docs/firmware.md), [addresses](docs/addresses.md), [wifi](docs/wifi.md), [guest-wifi](docs/guest-wifi.md), [vlans](docs/vlans.md), [bandwidth](docs/bandwidth.md), [radius](docs/radius.md), [settings](docs/settings.md), [settings-full](docs/settings-full.md), [guided-care](docs/guided-care.md), [one-button-setup](docs/one-button-setup.md), [offload](docs/offload.md), [connections](docs/connections.md), [device-data](docs/device-data.md), [ap-only-mode](docs/ap-only-mode.md), [key-rotation](docs/key-rotation.md).
+3a. **Ownership:** a feature doc owns design and as-built; `api.md` owns payloads; `ui.md` owns current pages; `ui-redesign.md` owns slice history; this file summarizes; `roadmap.md` holds detail.
+4. **Working detail:** [roadmap](docs/roadmap.md) (slice lists and test checklists), [reviews](docs/reviews.md) (audits, reviews, live-run results), [ideas](docs/ideas/forum-ideas.md).
 5. **Legal:** [LICENSE](LICENSE), [COMMERCIAL.md](COMMERCIAL.md).
 
 ## Stable section IDs
