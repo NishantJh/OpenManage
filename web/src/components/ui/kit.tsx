@@ -42,6 +42,7 @@ export function Button({
   ariaHasPopup,
   ariaLabel,
   ariaPressed,
+  ariaCurrent,
   active = false,
   mobileOnly = false,
   id,
@@ -61,6 +62,7 @@ export function Button({
   ariaHasPopup?: "menu" | "dialog";
   ariaLabel?: string;
   ariaPressed?: boolean;
+  ariaCurrent?: "page" | "step" | "location" | "date" | "time" | "true";
   active?: boolean;
   mobileOnly?: boolean;
   id?: string;
@@ -79,6 +81,7 @@ export function Button({
       aria-haspopup={ariaHasPopup}
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
+      aria-current={ariaCurrent}
     >
       {icon}
       {busy && <span className="ui-spinner" aria-hidden="true" />}

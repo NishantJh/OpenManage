@@ -2161,6 +2161,49 @@ details.table-card > .ui-table-wrap {
   align-items: center;
   align-self: center;
 }
+/* Device Settings tab: the header folds to one compact line with the automatic-undo pill. */
+.ui-device-header-compact {
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.ui-device-header.ui-device-header-compact .ui-device-art {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-ctl);
+}
+.ui-device-header.ui-device-header-compact .ui-device-art .ui-art {
+  width: 48px;
+  height: 48px;
+}
+.ui-device-header-compact {
+  align-items: center;
+}
+.ui-device-header-compact .ui-device-name {
+  gap: 8px;
+}
+.ui-device-header-compact .ui-device-name h1 {
+  font-size: var(--fs-h2);
+  letter-spacing: -0.3px;
+}
+.ui-device-meta {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.settings-assure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 6px 11px;
+  border-radius: var(--r-pill);
+  background: var(--ok-soft);
+  color: var(--ok-ink, #067647);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
 @media (max-width: 1023px) {
   .ui-device-header {
     flex-wrap: wrap;
@@ -2204,6 +2247,26 @@ details.table-card > .ui-table-wrap {
 @media (max-width: 640px) {
   .ui-device-header {
     gap: 12px;
+  }
+  .ui-device-header-compact {
+    gap: 10px;
+  }
+  .ui-device-header-compact .ui-device-art {
+    width: 48px;
+    height: 48px;
+  }
+  .ui-device-header-compact .ui-device-art .ui-art {
+    width: 40px;
+    height: 40px;
+  }
+  .ui-device-header-compact .ui-device-title {
+    flex: 1 1 calc(100% - 58px);
+  }
+  .ui-device-header-compact .ui-device-name h1 {
+    font-size: 21px;
+  }
+  .settings-assure {
+    white-space: normal;
   }
   .ui-device-title {
     flex: 1 1 calc(100% - 64px);
