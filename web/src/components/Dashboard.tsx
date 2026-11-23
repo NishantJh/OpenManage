@@ -75,10 +75,13 @@ export default function Dashboard({
     [d.name, d.address, d.model, d.firmware].join(" ").toLowerCase().includes(query.toLowerCase()),
   );
   // The bell shows the same number as the Needs you card on Home: the server's attention feed.
-  const needsYou =
+  // The sidebar reuses it: Devices counts attention items, Updates counts firmware ones ready.
+  const attentionItems =
     attention.state.phase === "ready"
-      ? attention.state.data.items.filter((i) => i.source !== "setup").length
-      : 0;
+      ? attention.state.data.items.filter((i) => i.source !== "setup")
+      : [];
+  const needsYou = attentionItems.length;
+  const updatesReady = attentionItems.filter((i) => i.source === "firmware").length;
   const openWizard = (d: Device | null) => {
     setWizardDevice(d);
     setShowWizard(true);
@@ -106,6 +109,7 @@ export default function Dashboard({
         role={role}
         devices={devices}
         needsYou={needsYou}
+        updatesReady={updatesReady}
         simple={uiPrefs.simple}
         onSimpleChange={(next) => void uiPrefs.setSimple(next)}
         simpleBusy={uiPrefs.busy}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { PackageSearch, RefreshCw } from "lucide-react";
+import { Cpu, ListChecks, Package, PackageSearch, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import type {
   Device,
   FirmwareInventory,
@@ -10,16 +11,20 @@ import type {
   Role,
 } from "../types";
 import UpgradePlan from "./UpgradePlan";
-import { DeviceArt, artKind } from "./ui/DeviceArt";
 import DesiredPackageSet from "./DesiredPackageSet";
 import PackageRemovalCard from "./PackageRemovalCard";
 import {
   rememberDevice,
   rememberedDevice,
+  artKind,
   Button,
   Callout,
+  Card,
   DataTable,
+  DeviceArt,
+  EmptyState,
   Select,
+  StatusPill,
   FlowShell,
   shortTime,
 } from "./ui";
@@ -30,6 +35,18 @@ const space = (kb: number) =>
     : kb < 1024 * 1024
       ? (kb / 1024).toFixed(kb < 10240 ? 1 : 0) + " MiB"
       : (kb / 1024 / 1024).toFixed(1) + " GiB";
+
+function firmwareCardStatus(
+  firmware: string,
+  hasUpdate: boolean,
+): { label: string; tone: "ok" | "warn" | "mute" } {
+  if (hasUpdate) return { label: "Update ready", tone: "warn" };
+  const clean = firmware.trim();
+  if (!clean) return { label: "Not checked", tone: "mute" };
+  const match = /\b(\d{2})\.(\d{2})\b/.exec(clean);
+  if (match && Number(match[1]) < 24) return { label: "Old", tone: "warn" };
+  return { label: "Latest", tone: "ok" };
+}
 
 function List({
   title,
@@ -43,13 +60,18 @@ function List({
   note?: string;
 }) {
   return (
-    <div className="table-card firmware-list">
-      <div className="table-meta">
-        <span>
-          ● &nbsp; {title} &nbsp; <b>{items.length}</b>
-        </span>
-        {note && <span>{note}</span>}
-      </div>
+    <Card
+      className="firmware-list"
+      icon={<Package size={16} aria-hidden="true" />}
+      tone="blue"
+      title={title}
+      subtitle={note}
+      action={
+        <StatusPill tone="mute" dot={false}>
+          {items.length}
+        </StatusPill>
+      }
+    >
       <div className="firmware-items">
         {items.length ? (
           items.map((i) => <code key={i}>{i}</code>)
@@ -57,7 +79,7 @@ function List({
           <p className="empty-line">{empty}</p>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -69,14 +91,22 @@ export default function DeviceFirmware({
   view,
   devices,
   role,
+  ready = new Set<string>(),
+  singleDevice,
   onChanged,
 }: {
   view: "update" | "advanced";
   devices: Device[];
   role: Role;
+  // Devices with a newer release the store already knows about (from the attention items).
+  ready?: Set<string>;
+  // Set when mounted inside one device's tab so the fleet picker is skipped (audit P5).
+  singleDevice?: boolean;
   onChanged: () => void;
 }) {
   const enrolled = devices.filter((d) => d.status !== "unknown");
+  const scopedSingle = singleDevice ?? devices.length === 1;
+  const [picked, setPicked] = useState(view !== "update" || scopedSingle);
   const [deviceId, setDeviceId] = useState(""),
     [inventory, setInventory] = useState<FirmwareInventory | null>(null),
     [loading, setLoading] = useState(false),
@@ -99,8 +129,8 @@ export default function DeviceFirmware({
     device = enrolled.find((d) => d.id === deviceId) ?? null,
     canRead = role === "admin" || role === "operator";
   useEffect(() => {
-    if (!device && enrolled.length) setDeviceId(rememberedDevice(enrolled));
-  }, [enrolled.map((d) => d.id).join()]);
+    if (picked && !device && enrolled.length) setDeviceId(rememberedDevice(enrolled));
+  }, [picked, enrolled.map((d) => d.id).join()]);
   async function load() {
     if (!deviceId) return;
     const id = deviceId;
@@ -197,6 +227,11 @@ export default function DeviceFirmware({
   const added = new Set(stock?.added ?? []);
   const controls = (
     <div className="ui-controls-row">
+      {view === "update" && !scopedSingle && (
+        <Button variant="ghost" onClick={() => setPicked(false)}>
+          All devices
+        </Button>
+      )}
       {devices.length > 1 && (
         <Select
           label="Device"
@@ -299,38 +334,57 @@ export default function DeviceFirmware({
             </>
           ) : (
             <>
-              <div className="firmware-facts table-card">
-                <div>
-                  <small>RELEASE</small>
-                  <b>OpenWrt {m.release}</b>
-                  <span>{m.revision}</span>
-                </div>
-                <div>
-                  <small>DEVICE</small>
-                  <b>{m.model || device?.model || "—"}</b>
-                  <span>{m.board_name || "board name not reported"}</span>
-                </div>
-                <div>
-                  <small>TARGET</small>
-                  <b>{m.target || "—"}</b>
-                  <span>{m.arch}</span>
-                </div>
-                <div>
-                  <small>PACKAGE MANAGER</small>
-                  <b>{m.package_manager}</b>
-                  <span>{m.packages.length} packages installed</span>
-                </div>
-                <div>
-                  <small>FREE FLASH</small>
-                  <b>{space(m.overlay_free_kb)}</b>
-                  <span>of {space(m.overlay_total_kb)}</span>
-                </div>
-                <div>
-                  <small>FREE MEMORY</small>
-                  <b>{space(m.mem_available_kb)}</b>
-                  <span>of {space(m.mem_total_kb)}</span>
-                </div>
-              </div>
+              <Card
+                icon={<Cpu size={16} aria-hidden="true" />}
+                tone="indigo"
+                title="Device software summary"
+                subtitle={device?.name}
+              >
+                <dl className="firmware-facts-dl">
+                  <div>
+                    <dt>Release</dt>
+                    <dd>
+                      <b>OpenWrt {m.release}</b>
+                      <span>{m.revision}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Device</dt>
+                    <dd>
+                      <b>{m.model || device?.model || "—"}</b>
+                      <span>{m.board_name || "board name not reported"}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Target</dt>
+                    <dd>
+                      <b>{m.target || "—"}</b>
+                      <span>{m.arch}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Package manager</dt>
+                    <dd>
+                      <b>{m.package_manager}</b>
+                      <span>{m.packages.length} packages installed</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Free flash</dt>
+                    <dd>
+                      <b>{space(m.overlay_free_kb)}</b>
+                      <span>of {space(m.overlay_total_kb)}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Free memory</dt>
+                    <dd>
+                      <b>{space(m.mem_available_kb)}</b>
+                      <span>of {space(m.mem_total_kb)}</span>
+                    </dd>
+                  </div>
+                </dl>
+              </Card>
               <PackageRemovalCard
                 deviceId={deviceId}
                 deviceName={device?.name ?? ""}
@@ -426,15 +480,17 @@ export default function DeviceFirmware({
                   note="/etc/sysupgrade.conf"
                 />
               </div>
-              <div className="table-card firmware-all">
-                <div className="table-meta">
-                  <span>
-                    ● &nbsp; All packages &nbsp; <b>{m.packages.length}</b>
-                  </span>
+              <Card
+                className="firmware-all"
+                icon={<ListChecks size={16} aria-hidden="true" />}
+                tone="slate"
+                title={"All packages (" + m.packages.length + ")"}
+                action={
                   <Button size="sm" variant="secondary" onClick={() => setShowAll((v) => !v)}>
                     {showAll ? "Hide" : "Show"}
                   </Button>
-                </div>
+                }
+              >
                 {showAll && (
                   <DataTable<(typeof m.packages)[number]>
                     rowKey={(p) => p.name}
@@ -460,7 +516,7 @@ export default function DeviceFirmware({
                     ]}
                   />
                 )}
-              </div>
+              </Card>
             </>
           )}
         </>
@@ -468,6 +524,58 @@ export default function DeviceFirmware({
     </>
   );
   if (view !== "update") return <div className="device-firmware">{content}</div>;
+  if (!picked) {
+    return (
+      <div className="device-firmware">
+        <div className="section-head">
+          <div>
+            <h2>Update one device</h2>
+            <p>Pick a device. Nothing installs until you review its plan and type the name.</p>
+          </div>
+        </div>
+        {enrolled.length === 0 ? (
+          <EmptyState
+            picture="devices"
+            title="Enroll a device to update its firmware."
+            action={<Button onClick={() => navigate("/devices")}>Open Devices</Button>}
+          />
+        ) : (
+          <div className="firmware-device-cards">
+            {enrolled.map((d) => {
+              const hasUpdate = ready.has(d.id);
+              const status = firmwareCardStatus(d.firmware, hasUpdate);
+              const artState =
+                d.status === "offline"
+                  ? "offline"
+                  : d.config_drift || hasUpdate
+                    ? "attention"
+                    : "online";
+              return (
+                <Button
+                  key={d.id}
+                  variant="tile"
+                  className="firmware-device-card"
+                  onClick={() => {
+                    rememberDevice(d.id);
+                    setDeviceId(d.id);
+                    setFlowStep(1);
+                    setPicked(true);
+                  }}
+                >
+                  <DeviceArt kind={artKind(d.role, d.model)} state={artState} size={56} />
+                  <span className="firmware-device-name">{d.name}</span>
+                  <span className="firmware-device-model" title={d.model || d.address}>
+                    {d.model || d.address}
+                  </span>
+                  <StatusPill tone={status.tone}>{status.label}</StatusPill>
+                </Button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="device-firmware">
       <FlowShell

@@ -147,6 +147,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 - Prepare a new device (OB0b) reads the address plan (`ipamView`) only. It stores nothing: the device does not exist in OpenManage until it is added, and what it learns then goes through the normal add and read path.
 - Home hero and network picture (UX4) read only the device list, client list and attention feed Home already holds; no fetch added.
 - Setup preview card (OB1) reads only through `POST /api/devices/{id}/setup-plan` (stored config and packages). Ticks are local to the open card and go to the server only as the keys to skip at apply. Next AP (OB2) takes country and Wi-Fi name from the profile the other stored APs agree on, never from a live read.
+- Mesh `wpad-mesh-*` package check (OB6a, `mesh_wpad_check.go`) reads only stored `device/package` records (`Facts` bucket) across enrolled APs; it never contacts a device and stores nothing new.
 - No store change from first-run setup (N1a): the encryption key it makes lives in a file (`/data/encryption.key`, mode 0600, outside PostgreSQL), never in a table or audit detail; the audit row `setup.first_run` records only that a key was made.
 - Config text stays encrypted at rest; summaries never include passphrases or keys (same rule as `diffUCI` today). The full column-by-column list of what the encryption key protects is in [operations](operations.md#protect-the-encryption-key).
 - The mtime stamp reads no file content.
@@ -207,7 +208,7 @@ The store holds two layers for each fact: what the devices report (discovered) a
 | Map layout (built 2026-11-19, [ui.md section 11](ui.md#11-planned-changes-review-before-build-2026-11-15) item 5; floors built 2026-11-21) | wall material per room side (open, glass, drywall, wood, brick, concrete) and optional floors (id, name; rooms and placements carry a floor id, a missing one is the first floor) inside the `floor_plan` JSON document, used for the Wi-Fi reach estimate; the user enters walls in the Map Walls tab and floors as tabs. The reach result itself is derived on request, never stored |
 | Claims about the network | `devices.role`, `dhcp_host`, `wifi_absent` (Add device, device page), `device_uplinks`, `network_switches` (wiring, switches), `ipam_plan_roles/tags` (Address plan) |
 | Wanted state (pushed to devices) | `shared_settings`, `shared_wifi_secrets` (fleet Wi-Fi), `device_package_sets` (Software), reservations written through Addresses |
-| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `best_practice_dismissals`, `attention_dismissals` |
+| Choices and rules | `wifi_roaming_excluded`, `ipam_auto_rules`, `ipam_stale_rules`, `wifi_auto_channel_settings`, `wifi_usteer_settings`, `best_practice_dismissals`, `attention_dismissals` |
 
 App settings (users, chat, firmware settings, monitoring) are not network facts and stay out of scope.
 
@@ -254,14 +255,14 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 | Observations | Leases, neighbours (ARP), bridge FDB, swconfig switch ARL (planned, C3p), port link state, routes | `device_observations` | client poll, topology reads, VLAN reads |
 | Links | What plugs into what | `network_links`, `network_link_evidence` | user wiring, FDB, port probe (C3p), mesh probe, LLDP later |
 | Clients | Wi-Fi clients, signal, roams, rooms; planned: link rates and retries from `iw station dump` (G7a quality word) | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | client poll, room calibration |
-| Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored; shown later) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
+| Radio environment | Channel scans, neighbour APs, noise; DFS channel state and radar events (R12, stored and used by advisor) | `wifi_channel_state` (+ scan results), `wifi / radar event`, `wifi / DFS channel` records | auto channel scan, advisor |
 | Traffic | Byte counters per interface, device, client | `usage_*` | usage poll |
 | Probes and tests | Port probe, path test, mesh probe, rogue-DHCP check (planned), neighbour sync, router fingerprint and network sweep ([ap-only-mode](ap-only-mode.md), planned) | `network_link_evidence`, `vlan_path_tests`, probe results (new) | user-started or scheduled checks |
-| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas and anchors, Zigbee presence | name cache (new), `ha_areas`, `ha_anchors`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
+| Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, and Zigbee presence hints (`ha_zigbee_hints`, read-only hints only; never `wifi_room_samples`) | name cache (new), `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, `wifi_room_samples` | `rdns.go`, `ipam_device_guess.go`, `ha_api.go`, `room_presence.go` |
 | User layer | Everything in section 8.1; planned: offload opt-in per device and kind (wired, Wi-Fi; [offload](offload.md)), mesh key digest and ID (sealed, [one-button-setup](one-button-setup.md) 8.4), `router_kind`, foreign router name, "Reserved on my router" ticks ([ap-only-mode](ap-only-mode.md)), shared guest SSID label ([guest-wifi](guest-wifi.md) E5), Wi-Fi schedule per network ([wifi](wifi.md) R10) | as listed in 8.1 | every page |
 | Changes | What changed, when, from where | `device_changes`, `audit_events` | ingest, `setUserFact` |
 
-UX6 (device page) and UX7 (Wi-Fi page) store nothing new: they re-lay out facts already read through the existing routes (device, backups list, usage ports, Wi-Fi clients, roaming check, best-practice, advisor).
+UX6 (device page), UX7 (Wi-Fi page), OB6a (`MeshWpadCard`), UX12 page polish (Updates cards, Software/Extra packages kit, Guest Wi-Fi, Activity unified feed, Integrations how-tos), DFS radar advisor suggestions (`wifi_advisor.go`), WPA3/OWE security choices (`settings_view.go`, `settings_guards.go`), and 802.11k/usteer setup (`wifi_usteer*.go`, storing `wifi_usteer_settings`, `wifi_usteer_setup`, `wifi_usteer_tuning_history`, `services / usteer setup`, and `wifi / neighbour sync`) keep existing buckets cleanly updated without duplicating store ownership.
 
 ### 9.2 Rules
 
@@ -307,10 +308,10 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | wifi | network (SSID) | security (WPA2, WPA2/3, WPA3, OWE, open), roaming (r/k/v), hidden, guest, excluded from roaming | UCI `wireless` (all APs merged), user |
 | wifi | network on AP (SSID, device, radio) | interface, VLAN/bridge, enabled, key digest | UCI `wireless` |
 | wifi | neighbour AP (device, BSSID) | SSID, channel, signal, seen | channel scan |
-| wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored, shown later) |
-| wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored, shown later) |
-| services | usteer setup (device) | package, version, config applied, running, last result (ok, partial, failed + reason) | install operation, `ubus` verify (planned, decision 7c) |
-| wifi | usteer tuning (SSID or device) | setting, old value, new value, step source (suggestion or auto-tune), result check, rolled back | user, auto-tune (planned, decision 7b) |
+| wifi | DFS channel (device, channel) **built** | state (usable, available, unavailable) | `iw phy channels` on the auto channel read (R12; stored and used by advisor) |
+| wifi | radar event (device, channel) **built** | channel, count ("at least": the log is a ring buffer), last_seen | `logread` on the auto channel read (R12; stored and used by advisor) |
+| services | usteer setup (device) **built** | status (`ok`, `partial`, `failed`), `usteer_installed`, `usteer_running`, `nrsyncd_installed`, `nrsyncd_running`, `config_applied` | `wifi_usteer_setup` + `services / usteer setup` & `wifi / neighbour sync` (`POST /api/wifi/usteer/setup`) |
+| wifi | usteer tuning (global) **built** | setting, old value, new value, source (`suggestion`, `auto_tune`, `undo`), status, undo reference | `wifi_usteer_settings`, `wifi_usteer_tuning_history` |
 | wifi | schedule (SSID) | on-times per weekday, who set it, written to which devices | user (R10) |
 | firewall | client block or pause (client) | kind (block, pause until), rule section or AP deny-list entry, who set it | UCI `firewall` / `wireless` tagged rule, user (L18, N7, planned) |
 | wifi | client (client key) | name, label, owner, type, hidden | client poll, DHCP, rDNS, OUI, user |
@@ -331,7 +332,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | services | watchcat (device) | enabled, ping address, check every, wait before restart, restart limit, restarts in 24 h, last restart | UCI `watchcat`, restart log (L19, planned) |
 | system | device certificate (device) | subject name, issuer, expiry, source (self-made, own, ACME); **no key** (sealed path 5.4) | `uhttpd` config and certificate file read (L11, planned) |
 | services | WireGuard interface (device, name) | address, port, peer count, last handshake per peer; keys never stored (digest only) | UCI `network`, `wg show` (L21, planned) |
-| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check |
+| services | service (device, name) | enabled, running (dnsmasq, hostapd, nrsyncd, usteer) | health, nrsyncd check, usteer setup |
 | system | settings (device) | hostname, timezone, NTP, log | UCI `system` |
 | system | offload (device) | engines present and active (NSS/ECM, SFE, PPE, WED), `flow_offloading` flags, Wi-Fi offload, build support, SQM active; recommendation is derived, not stored | offload read (NO0, planned) |
 | traffic | counters (device/iface/client, hour) | rx, tx | usage poll |
@@ -339,7 +340,7 @@ His clarification (2026-11-15): a bucket means the exact category and place a fa
 | probes | speed test (router, time) | down, up, latency idle and loaded, server | app-side test (OB4, planned) |
 | network | internet health (router, time) | WAN up or down, outage start and end, gateway latency | status poll (N7, planned) |
 | outside | name hint (client) | rDNS, vendor, HA area | rDNS, OUI, Home Assistant |
-| home | room, placement, anchor | name, shape, position | user, Home Assistant |
+| home | room, placement, anchor, Zigbee hint | name, shape, position, room occupancy hint (read-only) | user, Home Assistant (`ha_anchors`, `ha_zigbee_hints`) |
 | history | change (id) | address of record, old → new (no secrets), source, when | ingest, user writes |
 
 L2 added typed records for the settings catalog (`recordsVersion` 3): `system / ssh access` (dropbear), `system / web access` (uhttpd), `system / time` (timeserver), `system / led`, `system / mount` (fstab), `addresses / dns service` (dnsmasq), `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`. The settings GET (`/api/devices/{id}/settings`) reads the newest stored configuration through `stateConfigOf`, opens no SSH session, and returns `read_at` and `read_source`; the page asks `POST /api/devices/{id}/refresh` for a fresh read in the background. Still to come: `system / ssh key`, `system / scheduled task`, `system / startup script`, `services / <package>` and the Status volatile records (L11, L19, L20, L22).

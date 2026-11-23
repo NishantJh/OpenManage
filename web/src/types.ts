@@ -166,6 +166,14 @@ export type ConfigChangeBatchRecord = ConfigChangeRecord & {
 export type DeviceSettingsOption = { name: string; value?: string; secret: boolean };
 export type DeviceSettingsSection = { name: string; type: string; options: DeviceSettingsOption[] };
 export type DeviceSettingsPackage = { version: string; sections: DeviceSettingsSection[] };
+export type DeviceWifiCapabilities = {
+  wpad_variant: string;
+  wpad_package?: string;
+  supports_wpa3: boolean;
+  supports_owe: boolean;
+  wpad_reason?: string;
+  smart_home_clients?: number;
+};
 export type DeviceSettings = {
   device_id: string;
   captured_at: string;
@@ -173,6 +181,7 @@ export type DeviceSettings = {
   read_at: string;
   read_source: string;
   packages: Record<string, DeviceSettingsPackage>;
+  wifi_capabilities?: DeviceWifiCapabilities;
   fields?: SettingField[];
   interface_fields?: SettingField[];
   dhcp_fields?: SettingField[];
@@ -233,11 +242,19 @@ export type FloorImage = {
   px_h?: number;
   version?: string;
 };
+export type RoomPresenceHint = {
+  room_id: string;
+  occupied: boolean;
+  sensor_count: number;
+  active_sensors?: string[];
+  last_changed?: string;
+};
 export type FloorPlan = {
   floors?: MapFloor[];
   rooms: FloorRoom[];
   placements: FloorPlacement[];
   image?: FloorImage;
+  room_hints?: RoomPresenceHint[];
   updated_at?: string;
 };
 export type WifiClient = {
@@ -979,6 +996,61 @@ export type LearnedMetrics = {
   trouble_per_day: number;
   weak_share: number;
 };
+export type UsteerSettings = {
+  enabled: boolean;
+  band_steering: boolean;
+  ask_to_move: boolean;
+  hard_kick: boolean;
+  hard_kick_acknowledged_at?: string;
+  auto_tune: boolean;
+  roam_scan_snr: number;
+  roam_trigger_snr: number;
+  min_snr: number;
+  band_steering_min_snr: number;
+  updated_at?: string;
+  last_auto_tune_at?: string;
+};
+export type UsteerDeviceSetup = {
+  device_id: string;
+  device_name: string;
+  status: "ok" | "partial" | "failed" | "pending";
+  usteer_installed: boolean;
+  usteer_running: boolean;
+  nrsyncd_installed: boolean;
+  nrsyncd_running: boolean;
+  config_applied: boolean;
+  detail: string;
+  checked_at: string | null;
+};
+export type UsteerTuningSuggestion = {
+  setting: string;
+  label: string;
+  old_value: number;
+  new_value: number;
+  unit: string;
+  reason: string;
+  evidence: AdvisorFigure[];
+};
+export type UsteerTuningStep = {
+  id: number;
+  source: string;
+  setting: string;
+  old_value: string;
+  new_value: string;
+  reason: string;
+  trouble_before?: number;
+  status: string;
+  undone_by_id?: number;
+  created_at: string;
+};
+export type UsteerState = {
+  settings: UsteerSettings;
+  devices: UsteerDeviceSetup[];
+  suggestion?: UsteerTuningSuggestion;
+  history: UsteerTuningStep[];
+  auto_tune_paused?: string;
+  warning?: string;
+};
 export type LearnedReport = {
   generated_at: string;
   progress: {
@@ -1376,6 +1448,15 @@ export type DeviceActivity = {
   duration_ms: number;
 };
 
+export type HAZigbeeHint = {
+  entity_id: string;
+  device_name: string;
+  area_id: string;
+  room_id: string | null;
+  sensor_kind: "occupancy" | "motion" | "presence" | "zigbee";
+  occupied: boolean;
+  last_changed?: string;
+};
 export type HAPlacement = {
   enabled: boolean;
   url: string;
@@ -1386,6 +1467,7 @@ export type HAPlacement = {
   last_sync_at: string | null;
   areas: { area_id: string; name: string; room_id: string | null; devices: number }[];
   anchors: { id: string; name: string; area_id: string; excluded: boolean; matched: boolean }[];
+  zigbee_hints?: HAZigbeeHint[];
   rooms: { id: string; name: string }[];
 };
 export type UsagePoint = { hour: string; rx_bytes: number; tx_bytes: number };
@@ -1730,6 +1812,20 @@ export type ReachAP = {
   p0_used: number;
   adjusted_by: number;
   rays: ReachRays;
+};
+export type MeshWpadNode = {
+  device_id: string;
+  name: string;
+  state: "ok" | "basic_or_mini" | "mixed_build" | "unknown";
+  detail: string;
+};
+export type MeshWpad = {
+  ready: boolean;
+  nodes: MeshWpadNode[];
+  message: string;
+  target?: string;
+  target_build?: string;
+  target_choices?: string[];
 };
 export type ReachView = {
   band: "5" | "2.4";

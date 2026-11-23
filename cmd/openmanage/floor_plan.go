@@ -273,7 +273,8 @@ func (l *floorLayout) validate() error {
 
 type floorPlanResponse struct {
 	floorLayout
-	UpdatedAt time.Time `json:"updated_at"`
+	RoomHints []roomPresenceHint `json:"room_hints,omitempty"`
+	UpdatedAt time.Time          `json:"updated_at"`
 }
 
 func (a *app) getFloorPlan(w http.ResponseWriter, r *http.Request) {
@@ -291,6 +292,9 @@ func (a *app) getFloorPlan(w http.ResponseWriter, r *http.Request) {
 	if err := fillImage(r.Context(), a.db, &resp.floorLayout); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load floor plan")
 		return
+	}
+	if hints, err := a.loadRoomPresenceHints(r.Context(), resp.floorLayout); err == nil {
+		resp.RoomHints = hints
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -372,6 +376,9 @@ func (a *app) putFloorPlan(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save floor plan")
 		return
+	}
+	if hints, err := a.loadRoomPresenceHints(r.Context(), resp.floorLayout); err == nil {
+		resp.RoomHints = hints
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

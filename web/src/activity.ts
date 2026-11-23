@@ -29,8 +29,12 @@ const verbs: Record<string, string> = {
   "device.maintenance.reboot": "rebooted",
 };
 
+// The sentence split in two so a feed can set the object name in bold.
 // names maps a device id to its name; a bare id or resource type is never shown as the subject.
-export function activityText(e: AuditEvent, names: Record<string, string> = {}): string {
+export function activityParts(
+  e: AuditEvent,
+  names: Record<string, string> = {},
+): { before: string; subject: string } {
   const detail = e.details ?? {};
   const raw = String(
     detail.name ??
@@ -47,10 +51,16 @@ export function activityText(e: AuditEvent, names: Record<string, string> = {}):
   const words = e.action.split(/[._]/).filter(Boolean);
   const tail = words.slice(1).join(" ").replace(/_/g, " ");
   const verb = verbs[e.action] ?? (tail || words[0] || "did something");
-  return `${e.username} ${verb}${subject ? " " + subject : ""}`;
+  return { before: `${e.username} ${verb}`, subject };
 }
 
-export type ActivityKind = "all" | "devices" | "backups" | "firmware" | "wifi" | "people";
+export function activityText(e: AuditEvent, names: Record<string, string> = {}): string {
+  const { before, subject } = activityParts(e, names);
+  return `${before}${subject ? " " + subject : ""}`;
+}
+
+export type ActivityKind =
+  "all" | "devices" | "backups" | "firmware" | "wifi" | "people" | "changed";
 
 export function activityKind(action: string): Exclude<ActivityKind, "all"> {
   if (action.startsWith("backup.") || action.startsWith("snapshot.")) return "backups";
@@ -75,5 +85,7 @@ export function activityKind(action: string): Exclude<ActivityKind, "all"> {
 }
 
 export function activityCategoryLabel(kind: Exclude<ActivityKind, "all">): string {
-  return kind === "wifi" ? "Wi-Fi" : kind[0].toUpperCase() + kind.slice(1);
+  if (kind === "wifi") return "Wi-Fi";
+  if (kind === "changed") return "Changed outside";
+  return kind[0].toUpperCase() + kind.slice(1);
 }

@@ -16,6 +16,7 @@ export default function AppShell({
   role,
   devices,
   needsYou,
+  updatesReady,
   simple,
   onSimpleChange,
   simpleBusy = false,
@@ -29,6 +30,7 @@ export default function AppShell({
   role: Role;
   devices: Device[];
   needsYou: number;
+  updatesReady: number;
   simple: boolean;
   onSimpleChange: (simple: boolean) => void;
   simpleBusy?: boolean;
@@ -179,6 +181,8 @@ export default function AppShell({
       </a>
       <Sidebar
         deviceCount={devices.length}
+        needsYou={needsYou}
+        updatesReady={updatesReady}
         simple={simple}
         rail={rail}
         onToggleRail={simple ? undefined : toggleRail}

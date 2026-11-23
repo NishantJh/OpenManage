@@ -23,7 +23,8 @@ func (a *app) wifiRoamingLearned(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not build learned roaming settings")
 		return
 	}
-	writeJSON(w, http.StatusOK, analyzeLearned(in, now))
+	rep := analyzeLearned(in, now)
+	writeJSON(w, http.StatusOK, rep)
 }
 
 func (a *app) loadLearnedInput(ctx context.Context, now time.Time) (learnedInput, error) {

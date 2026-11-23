@@ -172,7 +172,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		VALUES ($1,'checking the device',$2) RETURNING `+wifiUpgradeColumns, deviceID, user.ID), &job)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "device.wifi_package_upgrade", "device", deviceID,
-			map[string]any{"upgrade_id": job.ID, "apply_now": true, "acknowledge_wifi_restart": true})
+			map[string]any{"upgrade_id": job.ID, "apply_now": true, "acknowledge_wifi_restart": true, "acknowledge_extra_packages": in.AcknowledgeExtraPackages})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
@@ -181,7 +181,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade and record audit event")
 		return
 	}
-	go a.runWifiPackageUpgradeJob(job.ID)
+	go a.runWifiPackageUpgradeJob(job.ID, in.AcknowledgeExtraPackages)
 	writeJSON(w, http.StatusAccepted, job)
 }
 
@@ -285,7 +285,7 @@ func (a *app) finishWifiUpgrade(id int64, res wifiUpgradeResult) {
 	}
 }
 
-func (a *app) runWifiPackageUpgradeJob(id int64) {
+func (a *app) runWifiPackageUpgradeJob(id int64, acknowledgedExtra bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), wifiPkgJobTimeout)
 	defer cancel()
 	// Cancel stops staging only; the cancel function is dropped once the swap begins.
@@ -309,7 +309,8 @@ func (a *app) runWifiPackageUpgradeJob(id int64) {
 		return openDeviceSession(c, target, healthCheckTimeout)
 	}
 	res := runWifiPackageUpgrade(stageCtx, open, wifiUpgradeHooks{
-		Step: func(s string) { a.setWifiUpgradeStep(ctx, id, s) },
+		AcknowledgedExtra: acknowledgedExtra,
+		Step:              func(s string) { a.setWifiUpgradeStep(ctx, id, s) },
 		Inventory: func(m firmwareManifest, own bool) {
 			src := ingestSourceRefresh
 			if own {

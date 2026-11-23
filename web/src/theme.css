@@ -74,6 +74,7 @@
   --gutter: 14px;
   --z-search: 40;
   --z-popover: 40;
+  --z-coach: 22;
   /* v3 foundation (docs/ui-redesign.md 3.2, 3.5): hero, glass, depth, device art, density, motion. */
   --hero-a: #2f48e8;
   --hero-b: #6a4cf5;
@@ -115,6 +116,7 @@
   --violet-soft: #f2eeff;
   --violet-ink: #5b3fd9;
   --teal: #0e9384;
+  --teal-ink: #0b7268;
   --teal-soft: #e6f7f5;
   --indigo: #6366f1;
   --indigo-soft: #eef0ff;
@@ -129,6 +131,8 @@
   --slate: #475467;
   --slate-soft: #eef0f3;
   --white: #ffffff;
+  --attention-soft: #fff8ee;
+  --attention-line: #f4d7ad;
   --ok-ink: #067647;
   --warn-ink: #b54708;
   --bad-ink: #b42318;
@@ -523,6 +527,7 @@
   --violet-soft: rgba(141, 120, 245, 0.14);
   --violet-ink: #c4b5fd;
   --teal: #2dd4bf;
+  --teal-ink: #5eead4;
   --teal-soft: rgba(45, 212, 191, 0.12);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.14);
@@ -537,6 +542,8 @@
   --slate: #98a2b3;
   --slate-soft: rgba(152, 162, 179, 0.12);
   --white: #fff;
+  --attention-soft: rgba(242, 184, 75, 0.08);
+  --attention-line: rgba(242, 184, 75, 0.3);
   --ok-ink: #4ade9a;
   --warn-ink: #f2b84b;
   --bad-ink: #ff7373;
@@ -980,12 +987,21 @@ nav a.active svg {
 }
 .count {
   margin-left: auto;
-  padding: 3px 7px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--muted);
   font-size: 10px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-radius: 7px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
+}
+.count-attention {
+  background: var(--bad-ink);
+  color: var(--surface);
 }
 
 .sidebar-bottom {
@@ -1590,7 +1606,7 @@ textarea:focus-visible {
 .overlay {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 50;
   display: grid;
   place-items: center;
   padding: 18px;

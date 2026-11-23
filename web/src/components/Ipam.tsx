@@ -3,6 +3,7 @@ import { focusAttr } from "../focus";
 import {
   Button,
   Callout,
+  Card,
   DataTable,
   EmptyState,
   Field,
@@ -218,35 +219,32 @@ export default function Ipam({ role }: { role: Role }) {
   const [fixKey, setFixKey] = useState("");
   const fixId = (c: IpamConflict) => c.kind + "|" + (c.ip ?? "") + "|" + (c.ips ?? []).join(",");
   const conflictRow = (c: IpamConflict, i: number) => (
-    <Callout
+    <Card
       className="ipam-conflict"
       focusId={ipamConflictFocus(c)}
-      tone={c.severity === "problem" ? "error" : c.severity === "warning" ? "warn" : "info"}
       key={c.kind + (c.ip ?? "") + i}
+      tone={c.severity === "problem" ? "red" : c.severity === "warning" ? "amber" : "blue"}
+      title={(severityLabel[c.severity] ?? c.severity) + (c.ip ? ": " + c.ip : "")}
+      subtitle={c.message + (c.mac_hints?.length ? " (" + c.mac_hints.join(", ") + ")" : "")}
+      action={
+        isAdmin && routers.length > 0 && c.fix ? (
+          <Button size="sm" variant="secondary" onClick={() => setFixKey(fixId(c))}>
+            {c.fix.options.length > 0 ? "Fix…" : "What is this?"}
+          </Button>
+        ) : undefined
+      }
     >
-      <strong>{severityLabel[c.severity] ?? c.severity}:</strong> {c.message}
-      {c.mac_hints && c.mac_hints.length > 0 && (
-        <span className="muted"> ({c.mac_hints.join(", ")})</span>
+      {fixKey === fixId(c) && c.fix && (
+        <IpamConflictFix
+          conflict={c}
+          onDraft={(d) => {
+            setFixKey("");
+            reserve(d);
+          }}
+          onClose={() => setFixKey("")}
+        />
       )}
-      {isAdmin && routers.length > 0 && c.fix && (
-        <div className="ipam-fix-open">
-          {fixKey === fixId(c) ? (
-            <IpamConflictFix
-              conflict={c}
-              onDraft={(d) => {
-                setFixKey("");
-                reserve(d);
-              }}
-              onClose={() => setFixKey("")}
-            />
-          ) : (
-            <Button size="sm" variant="secondary" onClick={() => setFixKey(fixId(c))}>
-              {c.fix.options.length > 0 ? "Fix…" : "What is this?"}
-            </Button>
-          )}
-        </div>
-      )}
-    </Callout>
+    </Card>
   );
   const reservable = (a: IpamAddress) =>
     isAdmin &&
@@ -564,7 +562,7 @@ export default function Ipam({ role }: { role: Role }) {
                         <Button
                           variant="link"
                           linkTone="primary"
-                          ariaLabel={"Add a name for " + a.ip}
+                          ariaLabel={"Add name for " + a.ip}
                           onClick={() => addName(a)}
                         >
                           Add name

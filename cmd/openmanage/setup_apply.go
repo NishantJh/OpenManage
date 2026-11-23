@@ -175,6 +175,17 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
 	defer cancel()
+	if in.Mesh {
+		nodes, err := a.meshNodes(ctx)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the stored mesh packages")
+			return
+		}
+		if reason := meshBlockReason(meshWpadCheck(nodes)); reason != "" {
+			writeError(w, http.StatusConflict, reason)
+			return
+		}
+	}
 	target, cfg, err := readDeviceUCIExport(ctx, a, id)
 	if err != nil {
 		status, msg := settingsReadError(err)
