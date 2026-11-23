@@ -1,14 +1,25 @@
 name: Change scope
-description: "Classify what a pull request changed (docs only, web, Go). Run on a GitHub-hosted runner after checkout, so docs-only PRs never wait for the persistent runners. Non-PR events report everything changed."
+description: "Classify what a pull request changed (docs/workflows only, web, Go). Run on a GitHub-hosted runner after checkout, so docs-only PRs never wait for the persistent runners. Non-PR events report everything changed."
 inputs:
   base-sha:
-    description: "Pull request base commit. Empty for non-PR events."
+    description: "Pull request base commit (stale once the base branch moves). Fallback only."
+    required: false
+    default: ""
+  head-sha:
+    description: "Pull request head commit."
+    required: false
+    default: ""
+  base-ref:
+    description: "Pull request base branch name. Its CURRENT tip is the diff base, so unrelated commits merged to main since the PR opened do not count as changes."
     required: false
     default: ""
 outputs:
   docs_only:
     description: "true when only docs/ and *.md changed"
     value: ${{ steps.scope.outputs.docs_only }}
+  workflows:
+    description: "true when .github/ changed (cheap actionlint only, no heavy suites)"
+    value: ${{ steps.scope.outputs.workflows }}
   web:
     description: "true when web code or UI scripts changed"
     value: ${{ steps.scope.outputs.web }}
@@ -22,17 +33,45 @@ runs:
       shell: bash
       env:
         BASE_SHA: ${{ inputs.base-sha }}
+        BASE_REF: ${{ inputs.base-ref }}
+        HEAD_SHA: ${{ inputs.head-sha }}
+        GH_TOKEN: ${{ github.token }}
+        API: ${{ github.api_url }}
+        REPO: ${{ github.repository }}
       run: |
-        docs=false; web=true; go=true
+        docs=false; web=true; go=true; wf=false
         if [ -n "$BASE_SHA" ]; then
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          # Only the PR's own files: GitHub's compare API diffs from the merge-base of the CURRENT
+          # base tip and the PR head (three-dot). The PR's recorded base sha is stale, and a
+          # two-dot diff would list files main changed since the branch point. No git needed, so a
+          # corrupt object in the persistent runner's workspace cannot break it. Any API problem
+          # leaves the list empty, which runs everything (never hides a check).
+          changed=""
+          if [ -n "$BASE_REF" ] && [ -n "$HEAD_SHA" ] && [ -n "$GH_TOKEN" ]; then
+            page=1
+            while [ "$page" -le 3 ]; do
+              resp="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$API/repos/$REPO/compare/$BASE_REF...$HEAD_SHA?per_page=100&page=$page" || true)"
+              names="$(printf '%s' "$resp" | grep -o '"filename": *"[^"]*"' | sed 's/^"filename": *"//; s/"$//' || true)"
+              [ -n "$names" ] || break
+              changed="$changed$names"$'\n'
+              [ "$(printf '%s\n' "$names" | wc -l)" -ge 100 ] || break
+              [ "$page" -lt 3 ] || changed=""   # 300+ files: just run everything
+              page=$((page + 1))
+            done
+          fi
+          if [ -z "$changed" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            changed="$(git diff --name-only "$BASE_SHA" HEAD)"
+          fi
+          changed="$(printf '%s' "$changed" | sed '/^$/d')"
           printf 'Changed files:\n%s\n' "$changed"
           docs=true; web=false; go=false
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             case "$f" in
               docs/*|*.md) ;;
+              .github/*) wf=true ;; # workflow-only: actionlint, no heavy suites
               web/*|scripts/ui-*|cmd/openmanage/web/*) docs=false; web=true ;;
               cmd/*|go.mod|go.sum|.deadcode-allow) docs=false; go=true ;;
               *) docs=false; web=true; go=true ;; # workflows, Dockerfile, compose, scripts: run all
@@ -41,6 +80,7 @@ runs:
           [ -n "$changed" ] || { docs=false; web=true; go=true; }
         fi
         echo "docs_only=$docs" >> "$GITHUB_OUTPUT"
+        echo "workflows=$wf" >> "$GITHUB_OUTPUT"
         echo "web=$web" >> "$GITHUB_OUTPUT"
         echo "go=$go" >> "$GITHUB_OUTPUT"
-        echo "docs_only=$docs web=$web go=$go"
+        echo "docs_only=$docs web=$web go=$go workflows=$wf"

@@ -111,6 +111,7 @@ export type UserRecord = {
   created_at: string;
   disabled: boolean;
   disabled_at: string | null;
+  two_step?: boolean;
 };
 export type WritableSetting = { key: string; label: string; help: string };
 export type ConfigChangeRecord = {
@@ -323,6 +324,8 @@ export type DeviceBackup = {
   release: string;
   hardware_id: string;
   host_key_fingerprint: string;
+  /** Plain reason this backup can never be restored by OpenManage; absent when it can. */
+  cannot_restore?: string;
 };
 export type BackupResult = { backup: DeviceBackup; unchanged: boolean };
 export type DeviceRestore = {

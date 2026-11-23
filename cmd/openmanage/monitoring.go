@@ -267,6 +267,22 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	// Keep a bounded, useful history without requiring a separate maintenance service.
 	_, _ = a.db.Exec(ctx, "DELETE FROM monitoring_checks WHERE finished_at < NOW() - INTERVAL '30 days'")
 	a.pruneWifiClients(ctx)
+	a.pruneAuditEvents(parent)
+}
+
+// auditRetentionDays is how long the audit log is kept (decided 2026-11-23). The list route pages
+// by time, so older rows simply stop appearing; nothing else reads them.
+const auditRetentionDays = 90
+
+// pruneAuditEvents deletes audit events older than auditRetentionDays and returns how many went.
+func (a *app) pruneAuditEvents(parent context.Context) int64 {
+	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	defer cancel()
+	tag, err := a.db.Exec(ctx, `DELETE FROM audit_events WHERE created_at < NOW() - make_interval(days => $1)`, auditRetentionDays)
+	if err != nil {
+		return 0
+	}
+	return tag.RowsAffected()
 }
 
 // trackingLoop is the second lane: client and usage polls. They feed the map and roaming

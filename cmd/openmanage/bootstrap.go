@@ -37,6 +37,13 @@ const (
 // is kept private to root.
 const installKeyCommand = `umask 077; f=/etc/dropbear/authorized_keys; mkdir -p /etc/dropbear && touch "$f" && chmod 600 "$f" && IFS= read -r k && [ -n "$k" ] && { grep -qxF "$k" "$f" || { [ -z "$(tail -c1 "$f")" ] || echo >> "$f"; printf '%s\n' "$k" >> "$f"; }; }`
 
+// removeKeyCommand is the undo of installKeyCommand: the key line arrives on stdin and every
+// exact copy is dropped from authorized_keys, keeping the file private to root. grep exits 1
+// when nothing is left, which is fine; any other failure leaves the file untouched.
+const removeKeyCommand = `umask 077; f=/etc/dropbear/authorized_keys; IFS= read -r k && [ -n "$k" ] && [ -f "$f" ] && { grep -vxF "$k" "$f" > "$f.om"; rc=$?; [ "$rc" -le 1 ] && cat "$f.om" > "$f"; r=$?; rm -f "$f.om"; [ "$r" -eq 0 ]; }`
+
+var removeKeyActivity = operation{Label: "Remove management key", Class: operationWrite, command: removeKeyCommand}
+
 // installKeyActivity names the key install in the device activity log.
 var installKeyActivity = operation{Label: "Install management key", Class: operationWrite, command: installKeyCommand}
 
@@ -61,6 +68,7 @@ type bootstrapRequest struct {
 	Username            string `json:"username"`
 	Password            string `json:"password"`
 	ExpectedFingerprint string `json:"expected_fingerprint"`
+	AdminPassword       string `json:"admin_password"` // OpenManage user's own password, not the device's
 }
 
 // generateManagementKey returns a new ed25519 key as an unencrypted OpenSSH private
@@ -214,6 +222,11 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
+		return
+	}
+	req.AdminPassword = ""
+
 	if blocked, wait := bootstrapLimiter.isBlocked(req.Address, time.Now()); blocked {
 		writeLoginRateLimited(w, wait)
 		return
@@ -253,7 +266,13 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 	// browser goes away, rather than leaving an untracked key behind.
 	ctx, cancel = context.WithTimeout(context.WithoutCancel(r.Context()), bootstrapTimeout)
 	defer cancel()
-	zeroBytes(password)
+	// The password stays in memory (zeroed by the deferred call above) until the key is saved,
+	// because a failed bootstrap uses it once more to take the key back off the device.
+	removeKey := func() {
+		rctx, rcancel := context.WithTimeout(context.WithoutCancel(r.Context()), bootstrapTimeout)
+		defer rcancel()
+		_, _, _ = removeManagementKey(rctx, hostPort, req.Username, password, req.ExpectedFingerprint, authorizedLine, strings.ToLower(req.DeviceID))
+	}
 
 	signer, err := ssh.ParsePrivateKey(privatePEM)
 	if err != nil {
@@ -262,22 +281,26 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := verifyDeviceSSH(ctx, hostPort, req.Username, signer, req.ExpectedFingerprint); err != nil {
 		status, code, message := classifyEnrollmentSSHError(err)
-		writeErrorCode(w, status, code, "The key was installed but key login did not verify: "+message)
+		removeKey()
+		writeErrorCode(w, status, code, "The key was installed but key login did not verify, so it was taken off the device again: "+message)
 		return
 	}
 
 	ciphertext, err := encryptSecret(encKey, privatePEM)
 	if err != nil {
+		removeKey()
 		writeErrorCode(w, http.StatusInternalServerError, enrollCodeServerError, "Could not protect SSH credential")
 		return
 	}
 	d, err := a.storeBootstrap(ctx, user.ID, req, ciphertext)
 	if errors.Is(err, errDeviceAddressTaken) {
-		writeErrorCode(w, http.StatusConflict, "device_exists", "A device with this address was added at the same time. The key was installed on the device; remove the openmanage line from /etc/dropbear/authorized_keys if you do not use the other entry.")
+		removeKey()
+		writeErrorCode(w, http.StatusConflict, "device_exists", "A device with this address was added at the same time. The new key was taken off the device again.")
 		return
 	}
 	if err != nil {
-		writeErrorCode(w, http.StatusInternalServerError, enrollCodeServerError, "The key was installed on the device but could not be saved; remove the openmanage line from /etc/dropbear/authorized_keys and try again")
+		removeKey()
+		writeErrorCode(w, http.StatusInternalServerError, enrollCodeServerError, "The key could not be saved, so it was taken off the device again; try again")
 		return
 	}
 	writeJSON(w, http.StatusCreated, d)
@@ -287,6 +310,16 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 // appends authorizedLine to the device's authorized_keys. It returns a non-empty
 // code on failure. The password is only handed to the SSH library.
 func installManagementKey(ctx context.Context, hostPort, username string, password []byte, fingerprint, authorizedLine, deviceID string) (int, string, string) {
+	return runKeyCommand(ctx, hostPort, username, password, fingerprint, authorizedLine, deviceID, installKeyActivity, installKeyCommand)
+}
+
+// removeManagementKey takes authorizedLine back out of authorized_keys over a password login.
+// It is the clean-up after a bootstrap that installed the key but could not finish (S12).
+func removeManagementKey(ctx context.Context, hostPort, username string, password []byte, fingerprint, authorizedLine, deviceID string) (int, string, string) {
+	return runKeyCommand(ctx, hostPort, username, password, fingerprint, authorizedLine, deviceID, removeKeyActivity, removeKeyCommand)
+}
+
+func runKeyCommand(ctx context.Context, hostPort, username string, password []byte, fingerprint, authorizedLine, deviceID string, activity operation, command string) (int, string, string) {
 	deadline := time.Now().Add(bootstrapTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
@@ -344,8 +377,8 @@ func installManagementKey(ctx context.Context, hostPort, username string, passwo
 		// The key line travels on stdin and is never recorded; deviceID is empty for a
 		// device that is not yet in the inventory, which records nothing.
 		started := time.Now()
-		seq := deviceActivity.start(deviceID, installKeyActivity)
-		err = session.Run(installKeyCommand)
+		seq := deviceActivity.start(deviceID, activity)
+		err = session.Run(command)
 		result := operationResult{Status: "ok", Duration: time.Since(started).Milliseconds()}
 		if err != nil {
 			result.Status, result.Error = "error", "the device refused to store the key"

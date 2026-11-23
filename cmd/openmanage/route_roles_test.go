@@ -18,6 +18,9 @@ func TestWriteRoutesRefuseReadonlyUsers(t *testing.T) {
 		"POST /api/setup":                     "before sign-in (setup code gates it)",
 		"POST /api/auth/logout":               "own session",
 		"POST /api/auth/password":             "own password",
+		"POST /api/auth/totp/setup":           "own two-step login",
+		"POST /api/auth/totp/enable":          "own two-step login",
+		"POST /api/auth/totp/disable":         "own two-step login",
 		"POST /api/devices/{id}/health-check": "read-only device check (healthOperations allows readonly)",
 		"PUT /api/preferences/ui":             "own UI preference",
 	}

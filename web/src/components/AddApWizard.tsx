@@ -4,6 +4,7 @@ import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
+import { askAdminPassword } from "./AdminPasswordPrompt";
 import type { Device, RadiusStatus } from "../types";
 import { enrollGuidance } from "../guidance";
 import RadiusSetupSteps from "./RadiusSetupSteps";
@@ -89,10 +90,15 @@ export default function AddApWizard({
   }
   async function add(e: FormEvent) {
     e.preventDefault();
+    const adminPassword = await askAdminPassword(
+      "Adding " + (name.trim() || address.trim()) + " puts an OpenManage key on the device.",
+    );
+    if (adminPassword === null) return;
     setBusy(true);
     setError(null);
     try {
       const { ok, data } = await post("/api/device-bootstrap", {
+        admin_password: adminPassword,
         device_id: existing?.id,
         name: name.trim(),
         address: address.trim(),

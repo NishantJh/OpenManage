@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -308,5 +309,21 @@ func TestBackupOperationIsFixedAndReadOnly(t *testing.T) {
 	}
 	if !strings.Contains(backupOperation.command, "2>/dev/null") || !strings.Contains(backupOperation.command, "umask 077") {
 		t.Fatal("stderr must be dropped and files private")
+	}
+}
+
+func TestBackupWithoutEd25519HostKeyIsFlaggedCannotRestore(t *testing.T) {
+	var b deviceBackup
+	b.HostKeyFingerprint = ""
+	if b.CannotRestore != "" {
+		t.Fatal("zero value must not carry a flag before a scan")
+	}
+	raw, err := json.Marshal(deviceBackup{CannotRestore: cannotRestoreNoEd25519})
+	if err != nil || !strings.Contains(string(raw), `"cannot_restore"`) {
+		t.Fatalf("flag missing from JSON: %s %v", raw, err)
+	}
+	raw, _ = json.Marshal(deviceBackup{})
+	if strings.Contains(string(raw), "cannot_restore") {
+		t.Fatalf("flag must be omitted when restorable: %s", raw)
 	}
 }
