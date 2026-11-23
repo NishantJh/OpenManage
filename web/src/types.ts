@@ -1482,6 +1482,14 @@ export type AutoChannelRadar = {
   last_seen: string;
 };
 export type AutoChannelPreview = { radios: AutoChannelRadio[]; applied: number; note?: string };
+export type AutoChannelRun = {
+  id: number;
+  status: "running" | "done" | "failed";
+  created_at: string;
+  finished_at?: string;
+  detail?: string;
+  result?: AutoChannelPreview;
+};
 
 export type DeviceActivity = {
   seq: number;

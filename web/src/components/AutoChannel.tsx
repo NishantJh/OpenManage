@@ -2,14 +2,10 @@ import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
-import type {
-  AutoChannelPreview,
-  AutoChannelRadar,
-  AutoChannelRadio,
-  AutoChannelStatus,
-} from "../types";
+import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
 import { radarLine } from "./radarLine";
 import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
+import { useAutoChannelPreview } from "./useAutoChannelPreview";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
 const actionText: Record<string, string> = {
@@ -56,8 +52,7 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
     [quiet, setQuiet] = useState(false),
     [qs, setQs] = useState("00:00"),
     [qe, setQe] = useState("06:00");
-  const [preview, setPreview] = useState<AutoChannelPreview | null>(null),
-    [checking, setChecking] = useState(false);
+  const { state: checkState, start: checkChannels, reset: resetCheck } = useAutoChannelPreview();
   const load = useCallback(async () => {
     try {
       const s = await apiJSON<AutoChannelStatus>(
@@ -97,7 +92,7 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
       );
       setConfirming(false);
       setAck(false);
-      setPreview(null);
+      resetCheck();
       await load();
       onChanged?.();
     } catch (e) {
@@ -107,23 +102,8 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
     }
   }
   async function check() {
-    setChecking(true);
     setError("");
-    setPreview(null);
-    try {
-      setPreview(
-        await apiJSON<AutoChannelPreview>(
-          "/api/wifi/auto-channel/preview",
-          "POST",
-          {},
-          "Could not check channels",
-        ),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not check channels");
-    } finally {
-      setChecking(false);
-    }
+    await checkChannels();
   }
   async function revert(id: number) {
     setBusy(true);
@@ -151,6 +131,7 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
       </div>
     );
   const on = st.settings.enabled;
+  const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
       <div className="table-meta">
@@ -161,7 +142,13 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
           always after the access points; every change has the same 60 second automatic rollback.
         </span>
       </div>
-      {error && <div className="error">{error}</div>}
+      {(error || checkState.error) && <div className="error">{error || checkState.error}</div>}
+      {checkState.checking && (
+        <div className="notice">
+          <Info size={14} /> Checking every radio. This can take a few minutes; you can leave this
+          page and the result is kept.
+        </div>
+      )}
       <Callout tone="warn" icon={<AlertTriangle size={14} />}>
         {DROP_WARNING}
       </Callout>
@@ -227,8 +214,12 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
               <Button variant="secondary" onClick={() => void save(false, false)} disabled={busy}>
                 Turn off
               </Button>
-              <Button variant="secondary" onClick={() => void check()} disabled={busy || checking}>
-                {checking ? "Scanning…" : "Check now (changes nothing)"}
+              <Button
+                variant="secondary"
+                onClick={() => void check()}
+                disabled={busy || checkState.checking}
+              >
+                {checkState.checking ? "Checking…" : "Check now (changes nothing)"}
               </Button>
             </>
           )}
