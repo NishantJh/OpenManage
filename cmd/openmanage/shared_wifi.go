@@ -470,6 +470,12 @@ func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
 			entries = append(entries, sharedWifiRunEntry{DeviceID: l.ID, DeviceName: name, Section: sec.Name, Status: "skipped", Reason: reason})
 			continue
 		}
+		// A device that already has this passphrase has nothing to write; applying an empty
+		// change makes rpcd refuse the apply and would stop the whole run.
+		if hmac.Equal([]byte(current[oldOptions[0]]), []byte(newPass)) {
+			entries = append(entries, sharedWifiRunEntry{DeviceID: l.ID, DeviceName: name, Section: sec.Name, Status: "skipped", Reason: "This device already uses this passphrase."})
+			continue
+		}
 		// One working copy per device and section: expire the previous preview so sealed
 		// passphrases do not accumulate when the button is pressed again.
 		if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(),
