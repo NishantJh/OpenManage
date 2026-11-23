@@ -1007,17 +1007,8 @@ export default function MapPage({
     else focusText = <>Open Usage, then click a device name to show it on the map.</>;
   }
 
-  const desc = editing
-    ? "Draw rooms, set the plan picture and place access points. Changes save by themselves. Drawing only, nothing is changed on any router."
-    : "Where your access points are and which devices are connected to them. Drawing only, nothing is changed on any router.";
   return (
     <section className={"audit-section fp" + (editing ? " fp-editing" : "")}>
-      <div className="section-head">
-        <div>
-          <h2>Floor plan</h2>
-          <p>{desc}</p>
-        </div>
-      </div>
       {status === "error" && <Callout tone="error">{error}</Callout>}
       {message && (
         <Callout tone={message.tone === "error" ? "error" : "ok"}>
