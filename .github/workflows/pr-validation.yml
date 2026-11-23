@@ -34,10 +34,6 @@ jobs:
         uses: ./.github/actions/change-scope
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
-      - name: Lint workflows
-        if: steps.scope.outputs.workflows == 'true'
-        # Workflow-only PRs run just this (pinned image), not the heavy suites.
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
       - name: Queue gate
         id: queue
         # Merge-queue ordering: PR runs start only for the PR labelled `ci-go` (see AGENTS.md).
@@ -50,6 +46,17 @@ jobs:
         run: |
           echo "::error::Not queued: heavy jobs are skipped. The merge-queue owner adds label ci-go to start CI for this PR."
           exit 1
+
+  workflow-lint:
+    # Workflow-only PRs run just this (pinned image) on the persistent runners, not the heavy suites.
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.workflows == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
 
   validate:
     # Manual dispatches may use the persistent runner only from trusted main-branch code.
