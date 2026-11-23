@@ -63,6 +63,10 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 	// Facts are best effort: a device that answered the export is still refreshed.
 	board := session.run(healthOperations[0])
 	out.Inventory = inventoryFromResults([]operationResult{board})
+	if res := session.run(boardFactsOperation); res.Status == "ok" {
+		l := parseBoardFacts(res.Output)
+		out.Inventory.Layout = &l
+	}
 	return out, nil
 }
 

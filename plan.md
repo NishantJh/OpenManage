@@ -35,7 +35,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 | VLANs | Discovery, plan, tagged-path test, router and AP apply with undo, SSID mapping. Switches are never configured; OpenManage prints instructions. | [vlans](docs/vlans.md) |
 | Interface | Redesigned light and dark UI, reviewed and polished page by page, phone-friendly layouts. | [ui](docs/ui.md) |
 | Guided care | Attention feed on the Home page, simple mode. | [guided-care](docs/guided-care.md) |
-| Unified network state | One shared snapshot of devices and clients; first page moved onto it. | [development](docs/development.md) |
+| Unified network state | One shared snapshot of devices and clients; first page moved onto it; board facts (`/etc/board.json`, LEDs) stored with derived capabilities (S14). | [development](docs/development.md) |
 | RADIUS (optional) | Built-in server at lab stage, parked. | [radius](docs/radius.md) |
 
 ## 3. Planned, not built
