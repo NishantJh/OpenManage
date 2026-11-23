@@ -13,8 +13,10 @@ import (
 // reservation preview that restores what the change replaced: an add is removed, a remove is
 // an edit gets its old values; a removal is not undoable (unread host options would be lost). It goes through the same preview, client-impact
 // tickbox and apply as any reservation change (backup-free UCI stage, 60 second rollback,
-// read-back). It is refused when the reservation was changed again since. Pool changes are
-// not undoable here, and neither are automatic-rule changes (they have their own Undo).
+// read-back). It is refused when the reservation was changed again since. A manually applied
+// pool change is undone the same way: the stored old start and limit are written back, and the
+// undo is refused when the live pool is no longer the one that change wrote. Automatic-rule
+// changes are not undoable here (they have their own Undo).
 
 // reservationSupersededSQL is true when a later applied reservation change on the same
 // router touched the same section, so the older change must not be undone (c = the change).
@@ -67,12 +69,29 @@ func reservationUndoRequestRaw(st reservationStored, sec reservationSecret) (dhc
 			return dhcpReservationRequest{}, nil, "the original reservation had no MAC address; it cannot be restored here"
 		}
 		return dhcpReservationRequest{Op: reservationOpEdit, Section: st.Section, IP: sec.Old.IP, Name: sec.Old.Name, MACs: sec.Old.MACs}, matchesNew, ""
+	case reservationOpPool:
+		if st.Pool == nil {
+			return dhcpReservationRequest{}, nil, "nothing to undo"
+		}
+		// The live-pool check (poolUndoVerify) runs at preview, where the pools are read.
+		return dhcpReservationRequest{Op: reservationOpPool, Interface: st.Pool.Interface, PoolStart: st.Pool.Old.Start, PoolLimit: st.Pool.Old.Limit}, nil, ""
 	case reservationOpRemove:
 		// The removed section may have had options OpenManage does not read; they cannot be
 		// restored, so a removal is re-added by hand (Add reservation) instead.
 		return dhcpReservationRequest{}, nil, "a removed reservation cannot be restored here; add it again"
 	}
 	return dhcpReservationRequest{}, nil, "this kind of change cannot be undone here"
+}
+
+// poolUndoVerify checks that the live pool section still holds what the change wrote, so an
+// undo never overwrites a pool someone edited by hand since.
+func poolUndoVerify(p dhcpPoolChange) func([]dhcpPoolSection) string {
+	return func(pools []dhcpPoolSection) string {
+		if !poolVerified(pools, p) || !poolServes(pools, p.Interface, p.Section) {
+			return "the DHCP pool was changed again after this change, so it was not touched"
+		}
+		return ""
+	}
 }
 
 // undoDHCPReservation serves POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo.
@@ -121,5 +140,9 @@ func (a *app) undoDHCPReservation(w http.ResponseWriter, r *http.Request) {
 	}
 	req.AcknowledgeClientImpact = in.AcknowledgeClientImpact
 	req.AcknowledgeDuplicateName = true // an undo restores what was there
-	a.previewReservation(w, r, deviceID, req, &reservationUndo{OfID: changeID, verify: verify})
+	u := &reservationUndo{OfID: changeID, verify: verify}
+	if st.Op == reservationOpPool {
+		u.verifyPool = poolUndoVerify(*st.Pool)
+	}
+	a.previewReservation(w, r, deviceID, req, u)
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
+import { useNetworkState, useSharedUsage } from "../networkState";
 import { navigate } from "../nav";
 import type {
   NetworkPort,
@@ -8,7 +9,6 @@ import type {
   NetworkTopology,
   Role,
   UsageInterface,
-  UsageView,
   WifiClient,
 } from "../types";
 import {
@@ -171,7 +171,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [clientWarning, setClientWarning] = useState("");
-  const [usage, setUsage] = useState<UsageInterface[]>([]);
+  const { refresh: refreshState } = useNetworkState();
+  const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
@@ -185,7 +186,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     setError("");
     setClientWarning("");
     try {
-      const [t, c, u] = await Promise.all([
+      const [t, c] = await Promise.all([
         apiJSON<NetworkTopology>(
           live ? "/api/network/topology/refresh" : "/api/network/topology",
           live ? "POST" : "GET",
@@ -200,17 +201,11 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           undefined,
           "Could not load Wi-Fi clients",
         ).catch(() => null),
-        apiJSON<UsageView>(
-          "/api/usage?hours=24",
-          "GET",
-          undefined,
-          "Could not load wired clients",
-        ).catch(() => ({ enabled: false, hours: 24, interfaces: [] }) as UsageView),
       ]);
       if (seq !== loadSeq.current) return;
       setTopology(t);
       setClients(c ?? []);
-      setUsage(u.interfaces);
+      if (live) void refreshState(); // a live read changes the wired clients too
       setClientWarning(
         c === null
           ? "Wi-Fi clients could not be read. The map shows wired clients only; refresh to try again."
