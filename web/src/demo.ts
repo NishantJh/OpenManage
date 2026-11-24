@@ -1280,8 +1280,18 @@ const attentionDemoItems: T.AttentionItem[] = [
 ];
 let attentionDismissed: Record<string, string> = {};
 // New users start in Simple mode; ?expert opens the demo in Expert mode.
-let uiPrefs = {
+let uiPrefs: {
+  simple_mode: boolean;
+  pins: string[];
+  home_order: string[];
+  home_hidden: string[];
+  table_cols: Record<string, string[]>;
+} = {
   simple_mode: !(typeof location !== "undefined" && location.search.includes("expert")),
+  pins: [],
+  home_order: [],
+  home_hidden: [],
+  table_cols: {},
 };
 if (demoStress) {
   for (let i = 0; i < 4; i++)
@@ -2672,7 +2682,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.LearnedReport,
     ];
   if (p === "/api/preferences/ui") {
-    if (method === "PUT") uiPrefs = { ...uiPrefs, simple_mode: Boolean(body?.simple_mode) };
+    if (method === "PUT") {
+      const patch = (body ?? {}) as Partial<typeof uiPrefs>;
+      uiPrefs = { ...uiPrefs, ...patch };
+    }
     return [200, uiPrefs];
   }
   if (p === "/api/attention") {

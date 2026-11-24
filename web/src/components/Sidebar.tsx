@@ -15,10 +15,13 @@ import {
   ChartColumn,
   Settings2,
   Network,
+  Pin,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import type { Device } from "../types";
+import { useUIPrefsContext } from "../useUIPrefs";
 import SupportLinks from "./SupportLinks";
-import { Button } from "./ui";
+import { Button, Checkbox, Disclosure } from "./ui";
 import type { Tone } from "./ui";
 
 export const sectionIcons: Record<SectionKey, ReactNode> = {
@@ -50,6 +53,7 @@ export const sectionTones: Record<SectionKey, Tone> = {
 const groupLabel = { overview: "Overview", network: "Network", care: "Care" } as const;
 
 export default function Sidebar({
+  devices,
   deviceCount,
   needsYou,
   updatesReady,
@@ -57,6 +61,7 @@ export default function Sidebar({
   rail = false,
   onToggleRail,
 }: {
+  devices: Device[];
   deviceCount: number;
   needsYou: number;
   updatesReady: number;
@@ -65,10 +70,14 @@ export default function Sidebar({
   onToggleRail?: () => void;
 }) {
   const section = sectionOf(usePage());
+  const ui = useUIPrefsContext();
+  const { prefs, togglePin, isPinned } = ui;
   // A section with only advanced pages would be hidden too; none today, but keep the rule.
   const visible = sections.filter(
     (s) => !simple || s.pages.some((p) => !advancedPages.includes(p)),
   );
+  const pinnedPages = simple ? [] : sections.filter((s) => isPinned("page-" + s.key));
+  const pinnedDevices = simple ? [] : devices.filter((d) => isPinned("dev-" + d.id));
   return (
     <aside className={`sidebar${rail ? " sidebar-rail" : ""}`}>
       <div className="brand">
@@ -92,6 +101,48 @@ export default function Sidebar({
         </a>
       </div>
       <nav aria-label="Main">
+        {!simple && (pinnedPages.length > 0 || pinnedDevices.length > 0) && (
+          <>
+            <div className="nav-group">Pinned</div>
+            {pinnedPages.map((s) => {
+              const to = pathOf(s.pages[0]);
+              const active = s.key === section.key;
+              return (
+                <a
+                  key={"pin-" + s.key}
+                  href={to}
+                  className={`tone-${sectionTones[s.key]}${active ? " active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigate(to);
+                  }}
+                >
+                  <span className="side-icon">{sectionIcons[s.key]}</span>
+                  <span className="side-label">{s.label}</span>
+                </a>
+              );
+            })}
+            {pinnedDevices.map((d) => (
+              <a
+                key={"pin-dev-" + d.id}
+                href={"/devices/" + d.id}
+                className="tone-indigo"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  navigate("/devices/" + d.id);
+                }}
+              >
+                <span className="side-icon">
+                  <Router size={16} />
+                </span>
+                <span className="side-label">{d.name}</span>
+              </a>
+            ))}
+          </>
+        )}
         {(["overview", "network", "care"] as const).map((group) => (
           <Fragment key={group}>
             <div className="nav-group">{groupLabel[group]}</div>
@@ -142,6 +193,30 @@ export default function Sidebar({
           </Fragment>
         ))}
       </nav>
+      {!simple && !rail && (
+        <div className="side-pin-editor">
+          <Disclosure title="Pinned" count={prefs.pins.length} icon={<Pin size={14} />}>
+            <div className="side-pin-list">
+              {sections.map((s) => (
+                <Checkbox
+                  key={"pin-" + s.key}
+                  checked={isPinned("page-" + s.key)}
+                  onChange={() => void togglePin("page-" + s.key)}
+                  label={s.label}
+                />
+              ))}
+              {devices.map((d) => (
+                <Checkbox
+                  key={"pin-dev-" + d.id}
+                  checked={isPinned("dev-" + d.id)}
+                  onChange={() => void togglePin("dev-" + d.id)}
+                  label={d.name}
+                />
+              ))}
+            </div>
+          </Disclosure>
+        </div>
+      )}
       <div className="sidebar-bottom">
         {onToggleRail && (
           <Button

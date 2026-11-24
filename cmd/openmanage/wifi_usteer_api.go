@@ -51,7 +51,7 @@ func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, 
 		COALESCE(s.config_applied, FALSE), COALESCE(s.detail, ''), s.checked_at
 		FROM devices d
 		LEFT JOIN wifi_usteer_setup s ON s.device_id=d.id
-		WHERE d.enrolled
+		WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=d.id)
 		ORDER BY CASE WHEN d.role='router' THEN 1 ELSE 0 END, d.name`)
 	if err != nil {
 		return nil, err
@@ -421,7 +421,7 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	var targets []devRow
 	if in.DeviceID != "" {
 		var name string
-		if err := a.db.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 AND enrolled`, in.DeviceID).Scan(&name); err != nil {
+		if err := a.db.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 AND EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id)`, in.DeviceID).Scan(&name); err != nil {
 			writeError(w, http.StatusNotFound, "enrolled device not found")
 			return
 		}
@@ -431,7 +431,7 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 		}
 		targets = append(targets, devRow{ID: strings.ToLower(in.DeviceID), Name: name})
 	} else {
-		rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+		rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load devices")
 			return

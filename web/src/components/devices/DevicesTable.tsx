@@ -15,8 +15,10 @@ import { filterByChip, needsYou, statusText, statusTone, type DeviceChip } from 
 import {
   Button,
   Card,
+  Checkbox,
   Chips,
   DataTable,
+  Disclosure,
   EmptyState,
   KpiTile,
   RefreshButton,
@@ -39,6 +41,9 @@ export default function DevicesTable({
   onRefresh,
   onAdd,
   onQuery,
+  columns,
+  onColumns,
+  expert = false,
 }: {
   devices: Device[];
   filtered: Device[];
@@ -50,7 +55,22 @@ export default function DevicesTable({
   onRefresh?: () => void;
   onAdd: () => void;
   onQuery: (query: string) => void;
+  columns?: string[];
+  onColumns?: (columns: string[]) => void;
+  expert?: boolean;
 }) {
+  const allKeys = ["device", "role", "status", "address", "firmware", "seen", "open"];
+  const columnLabels: Record<string, string> = {
+    device: "Device",
+    role: "Role",
+    status: "Status",
+    address: "IP address",
+    firmware: "Firmware",
+    seen: "Last seen",
+    open: "Open link",
+  };
+  const chosen = columns?.length ? allKeys.filter((k) => columns.includes(k)) : allKeys;
+  const shown = chosen.includes("device") ? chosen : ["device", ...chosen];
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const visible = filterByChip(filtered, chip, updateReady).filter(
     (d) => roleFilter === "all" || d.role === roleFilter,
@@ -126,6 +146,26 @@ export default function DevicesTable({
             onChange={setRoleFilter}
           />
         </div>
+        {expert && onColumns && (
+          <div className="devices-columns">
+            <Disclosure title="Columns" count={shown.length}>
+              <div className="side-pin-list">
+                {allKeys.map((k) => (
+                  <Checkbox
+                    key={k}
+                    checked={shown.includes(k)}
+                    disabled={k === "device"}
+                    label={columnLabels[k]}
+                    onChange={(on) => {
+                      const next = on ? [...shown, k] : shown.filter((x) => x !== k);
+                      if (next.length) onColumns(allKeys.filter((x) => next.includes(x)));
+                    }}
+                  />
+                ))}
+              </div>
+            </Disclosure>
+          </div>
+        )}
         <DataTable
           rows={visible}
           rowKey={(d) => d.id}
@@ -134,7 +174,7 @@ export default function DevicesTable({
             {
               key: "device",
               label: "Device",
-              render: (d) => (
+              render: (d: Device) => (
                 <div className="ui-home-device">
                   <span
                     className={
@@ -153,7 +193,7 @@ export default function DevicesTable({
             {
               key: "role",
               label: "Role",
-              render: (d) => (
+              render: (d: Device) => (
                 <StatusPill tone={d.role === "router" ? "info" : "mute"} dot={false}>
                   {d.role === "router" ? "Main router" : "Access point"}
                 </StatusPill>
@@ -162,7 +202,7 @@ export default function DevicesTable({
             {
               key: "status",
               label: "Status",
-              render: (d) =>
+              render: (d: Device) =>
                 d.config_drift ? (
                   <StatusPill tone="warn">Changed</StatusPill>
                 ) : d.status === "offline" ? (
@@ -173,17 +213,22 @@ export default function DevicesTable({
                   <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
                 ),
             },
-            { key: "address", label: "IP address", className: "mono", render: (d) => d.address },
+            {
+              key: "address",
+              label: "IP address",
+              className: "mono",
+              render: (d: Device) => d.address,
+            },
             {
               key: "firmware",
               label: "Firmware",
               className: "mono",
-              render: (d) => d.firmware || "-",
+              render: (d: Device) => d.firmware || "-",
             },
             {
               key: "seen",
               label: "Last seen",
-              render: (d) => (d.status === "unknown" ? "Never" : timeAgo(d.last_seen_at)),
+              render: (d: Device) => (d.status === "unknown" ? "Never" : timeAgo(d.last_seen_at)),
             },
             {
               key: "open",
@@ -194,7 +239,7 @@ export default function DevicesTable({
                 </span>
               ),
             },
-          ]}
+          ].filter((c) => shown.includes(c.key))}
           empty={
             loading ? (
               <div>Loading inventory.</div>
