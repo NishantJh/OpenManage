@@ -167,7 +167,7 @@ func parseOffloadDetect(out string) offloadRecord {
 
 func splitOffloadSections(out string) map[string]string {
 	sections := map[string]string{}
-	cur := ""
+	var cur string
 	var buf strings.Builder
 	flush := func() {
 		if cur != "" {

@@ -37,7 +37,7 @@ type applyHealth struct {
 
 func parseHostapdStatusSection(lines []string) (known bool, enabled, disabled map[string]bool) {
 	enabled, disabled = map[string]bool{}, map[string]bool{}
-	cur := ""
+	var cur string
 	var buf []string
 	flush := func() {
 		if cur == "" || len(buf) == 0 {
