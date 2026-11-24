@@ -325,6 +325,8 @@ export type WifiClient = {
   label: string;
   name: string;
   mac_hint: string;
+  /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
+  mac?: string;
   hidden: boolean;
   device_id: string;
   interface: string;
@@ -1042,7 +1044,7 @@ export type AdvisorSuggestion = {
     from: string;
     to: string;
     client_count: number;
-    clients: { id: string; label: string; mac_hint: string }[];
+    clients: { id: string; label: string; mac_hint: string; mac?: string }[];
     figures: AdvisorFigure[];
   };
 };
@@ -1276,6 +1278,7 @@ export type RoomStayClient = {
   id: string;
   label: string;
   mac_hint: string;
+  mac?: string;
   entries: number;
   seconds: number;
   rooms: { room_id: string; room_name: string; entries: number; seconds: number }[];
@@ -1641,7 +1644,7 @@ export type UsageInterface = {
   uplink_local_port: string;
   label: string;
   series: UsagePoint[];
-  clients: { id?: string; name: string; mac_hint: string; ip?: string; attachment?: string }[];
+  clients: { id?: string; name: string; mac_hint: string; mac?: string; ip?: string; attachment?: string }[];
 };
 export type UsageView = {
   enabled: boolean;
@@ -1654,6 +1657,7 @@ export type ClientUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   up_bytes: number;
   down_bytes: number;
@@ -1663,6 +1667,7 @@ export type DeviceUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   wifi: boolean;
   up_bytes: number;

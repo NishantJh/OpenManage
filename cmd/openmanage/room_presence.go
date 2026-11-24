@@ -417,6 +417,7 @@ type roomStayClient struct {
 	ID      string               `json:"id"`
 	Label   string               `json:"label"`
 	MACHint string               `json:"mac_hint"`
+	MAC     string               `json:"mac,omitempty"` // administrators only
 	Entries int                  `json:"entries"`
 	Seconds float64              `json:"seconds"`
 	Rooms   []roomStayClientRoom `json:"rooms"`
@@ -473,6 +474,12 @@ func (a *app) wifiRoomStays(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load room stays")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok && canDo(user.Role, "see_client_macs") {
+		macs := a.clientMACsByID(r.Context())
+		for i := range resp.Clients {
+			resp.Clients[i].MAC = macs[resp.Clients[i].ID]
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, resp)

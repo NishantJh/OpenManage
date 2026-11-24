@@ -376,6 +376,7 @@ const clients = [
   label,
   name: label,
   mac_hint: "…:" + String(id).padStart(2, "0") + ":ab",
+  mac: "a4:83:e7:12:" + String(id).padStart(2, "0") + ":ab",
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",

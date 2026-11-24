@@ -121,8 +121,11 @@ type portClientView struct {
 	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	MACHint    string `json:"mac_hint"`
+	MAC        string `json:"mac,omitempty"` // administrators only; filled per request
 	IP         string `json:"ip,omitempty"`
 	Attachment string `json:"attachment,omitempty"`
+	// rawMAC is the wired client's full address, kept in memory only (never serialised).
+	rawMAC string
 }
 
 // deleteUsageIface forgets an interface that is now known to be a conduit, so old rows from

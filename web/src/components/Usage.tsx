@@ -201,14 +201,14 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
               onClick={() => openMap(x.id!)}
               title={
                 x.attachment
-                  ? x.attachment + ". Show " + (x.name || x.mac_hint) + " on the map"
-                  : "Show " + (x.name || x.mac_hint) + " on the map"
+                  ? x.attachment + ". Show " + (x.name || x.mac || x.mac_hint) + " on the map"
+                  : "Show " + (x.name || x.mac || x.mac_hint) + " on the map"
               }
             >
-              {x.name || x.mac_hint}
+              {x.name || x.mac || x.mac_hint}
             </Button>
           ) : (
-            x.name || x.mac_hint
+            x.name || x.mac || x.mac_hint
           )}
           {x.attachment?.toLowerCase().startsWith("behind") && (
             <span className="muted"> ({x.attachment})</span>
@@ -830,7 +830,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
                 </td>
                 <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                 <td>
-                  <code>{c.mac_hint}</code>
+                  <code>{c.mac ?? c.mac_hint}</code>
                 </td>
                 <td>{bytesText(c.down_bytes)}</td>
                 <td>{bytesText(c.up_bytes)}</td>

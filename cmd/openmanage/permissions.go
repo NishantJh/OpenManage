@@ -280,6 +280,7 @@ var permissions = map[string][]string{
 	"edit_settings_fields":        rolesAdmin,
 	"flash_rollout_device":        rolesAdmin,
 	"ipam_see_macs":               rolesAdmin,
+	"see_client_macs":             rolesAdmin,
 	"ipam_see_names":              rolesOperate,
 	"run_admin_maintenance":       rolesAdmin,
 	"see_pending_package_sources": rolesAdmin,

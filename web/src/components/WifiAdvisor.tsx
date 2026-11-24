@@ -179,7 +179,10 @@ function Suggestion({ s }: { s: AdvisorSuggestion }) {
           {clients.length > 0 && (
             <>
               {" "}
-              ({clients.map((c) => (c.label ? c.label + " " : "") + c.mac_hint).join(", ")}
+              (
+              {clients
+                .map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint))
+                .join(", ")}
               {(ev?.client_count ?? 0) > clients.length ? ", …" : ""})
             </>
           )}

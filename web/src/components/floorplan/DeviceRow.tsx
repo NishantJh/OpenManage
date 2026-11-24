@@ -63,7 +63,7 @@ export default function DeviceRow({
         )}
         <small>
           {c.connected ? apName : "Last on " + apName}
-          {room ? " · " + room.name : ""} · {c.mac_hint}
+          {room ? " · " + room.name : ""} · {c.mac ?? c.mac_hint}
         </small>
       </div>
       <div className="fp-device-meta">
