@@ -35,6 +35,7 @@ var ingestReaderNotStored = map[string]string{
 	"wifiPackagePreflight":   "Wi-Fi package upgrade: both callers store pf.Manifest (ingestManifest, h.Inventory)",
 	"readApplyHealth":        "safety re-check around one apply: running state before and after is compared and dropped; the apply stores its own read after confirm",
 	"readDeviceLogs":         "log text is never stored (L22): scrubbed and capped, shown once, and dropped",
+	"runDeviceTool":          "diagnostic output is shown once and dropped; the validated target is audited (L23)",
 }
 
 func isIngestCall(name string) bool {
@@ -275,6 +276,8 @@ var readOperationBucket = map[string]string{
 	"statusProcessesOperation":    "device / process summary (ingestStatusSnapshot)",
 	"statusSystemLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"statusKernelLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
+	"locateStartOperation":        "not stored: sysfs LED trigger write for 30 s; the action and target are audited (L23)",
+	"stopLocateOperation":         "not stored: sysfs LED trigger restore; the action is audited (L23)",
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",
