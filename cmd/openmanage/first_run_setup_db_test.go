@@ -109,6 +109,7 @@ func TestFirstRunSetupKeepsConfiguredKey(t *testing.T) {
 
 // Five wrong codes block the address, even for the right code.
 func TestFirstRunSetupRateLimit(t *testing.T) {
+	setupFailureSleep = 0
 	db := newEnrollmentTestDB(t)
 	t.Setenv("OPENMANAGE_DATA_DIR", t.TempDir())
 	resetSetupState(t, "rightcode123")
