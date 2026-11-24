@@ -49,6 +49,20 @@ func parseSystemBoard(output string) deviceInventory {
 	return inv
 }
 
+// parseBridgeMAC reads the one-line LAN address. A missing or malformed answer is empty, never
+// guessed and never a health failure.
+func parseBridgeMAC(output string) string {
+	f := strings.Fields(output)
+	if len(f) == 0 {
+		return ""
+	}
+	mac, ok := normalizeMAC(f[0])
+	if !ok {
+		return ""
+	}
+	return mac
+}
+
 // inventoryFromResults returns what the system_board and bridge_mac operations reported.
 func inventoryFromResults(results []operationResult) deviceInventory {
 	inv := deviceInventory{}
@@ -57,11 +71,7 @@ func inventoryFromResults(results []operationResult) deviceInventory {
 		case r.Name == "system_board" && r.Status == "ok":
 			inv = parseSystemBoard(r.Output)
 		case r.Name == "bridge_mac" && r.Status == "ok":
-			if f := strings.Fields(r.Output); len(f) > 0 {
-				if mac, ok := normalizeMAC(f[0]); ok {
-					inv.MAC = mac
-				}
-			}
+			inv.MAC = parseBridgeMAC(r.Output)
 		}
 	}
 	return inv

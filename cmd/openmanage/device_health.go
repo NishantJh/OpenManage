@@ -115,6 +115,11 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		outcome = "partial"
 	}
 	inv := inventoryFromResults(results)
+	// The LAN address rides the same session (C9), best effort and never added to the response
+	// rows, so the raw answer is not exposed and a missing br-lan cannot degrade health.
+	if res := session.run(bridgeMACOperation); res.Status == "ok" {
+		inv.MAC = parseBridgeMAC(res.Output)
+	}
 	// Manual checks also write devices.status, so they alert too; otherwise the next
 	// scheduled check would read the new status as "unchanged" and stay silent. The device
 	// work has its own timeout; persist with a fresh short context so a slow check still

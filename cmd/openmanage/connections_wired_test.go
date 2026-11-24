@@ -141,6 +141,205 @@ func TestWiredClientAPOwnsTheRouterUplink(t *testing.T) {
 	}
 }
 
+// Once the AP stops seeing the client, a router poll may take the place back after the stale
+// window.
+func TestWiredClientAPClaimGoesStale(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router", "Hall AP")
+	const mac = "aa:bb:cc:00:00:36"
+	key, _ := encryptionKey()
+	id := encodeKey(key, mac)
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+	saveWiredLinks(t, a, d["Hall AP"], "access_point", "lan1", portMACs{"lan3": []string{mac}})
+	if _, err := db.Exec(context.Background(), `UPDATE network_links SET last_seen=NOW() - INTERVAL '20 minutes'
+		WHERE child_kind='client' AND child_id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+	var parent string
+	if err := db.QueryRow(context.Background(), `SELECT parent_id FROM network_links WHERE child_kind='client' AND child_id=$1`, id).Scan(&parent); err != nil {
+		t.Fatal(err)
+	}
+	if parent != d["Router"] {
+		t.Fatalf("parent = %q, want the router after the AP claim went stale", parent)
+	}
+}
+
+// A user's confirmed client row is never overwritten by a poll, and its freshness is refreshed.
+func TestWiredClientConfirmedRowSurvivesPoll(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router", "Hall AP")
+	const mac = "aa:bb:cc:00:00:35"
+	key, _ := encryptionKey()
+	id := encodeKey(key, mac)
+	ctx := context.Background()
+	tx, _ := db.Begin(ctx)
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkClient, ChildID: id, ParentKind: linkDevice,
+		ParentID: d["Hall AP"], ParentPort: "lan4", Source: linkSourceWiring}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE network_links SET last_seen=NOW() - INTERVAL '2 hours'
+		WHERE child_kind='client' AND child_id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+	var state, parent, port string
+	var lastSeen time.Time
+	if err := db.QueryRow(ctx, `SELECT state,parent_id,parent_port,last_seen FROM network_links
+		WHERE child_kind='client' AND child_id=$1`, id).Scan(&state, &parent, &port, &lastSeen); err != nil {
+		t.Fatal(err)
+	}
+	if state != linkConfirmed || parent != d["Hall AP"] || port != "lan4" {
+		t.Fatalf("confirmed row changed: %s %s %s", state, parent, port)
+	}
+	if time.Since(lastSeen) > time.Minute {
+		t.Fatalf("confirmed row was not refreshed: %v", lastSeen)
+	}
+	// A confirmed row does not expire out of the reader either.
+	if _, err := db.Exec(ctx, `UPDATE network_links SET last_seen=NOW() - INTERVAL '3 hours'
+		WHERE child_kind='client' AND child_id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	atts, err := a.loadClientAttachments(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := atts[id]; at.DeviceID != d["Hall AP"] {
+		t.Fatalf("confirmed row expired: %#v", at)
+	}
+}
+
+// Every poll observation is evidence, even when a confirmed or better row wins (S5).
+func TestWiredClientObservationsAreEvidence(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router")
+	const mac = "aa:bb:cc:00:00:37"
+	key, _ := encryptionKey()
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+	var n int
+	if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM network_link_evidence
+		WHERE child_kind='client' AND child_id=$1 AND parent_id=$2 AND source=$3`,
+		encodeKey(key, mac), d["Router"], linkSourceFDB).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("evidence rows = %d, err %v", n, err)
+	}
+}
+
+// Housekeeping removes only old inferred client rows, never a confirmed one.
+func TestPruneClientLinksKeepsConfirmed(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router")
+	ctx := context.Background()
+	oldID, recentID := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	confirmedID := strings.Repeat("c", 64)
+	for _, q := range []string{
+		`INSERT INTO network_links(child_kind,child_id,parent_kind,parent_id,parent_port,state,confidence,source,last_seen)
+		 VALUES('client','` + oldID + `','device','` + d["Router"] + `','lan1','inferred',60,'fdb',NOW() - INTERVAL '31 days')`,
+		`INSERT INTO network_links(child_kind,child_id,parent_kind,parent_id,parent_port,state,confidence,source,last_seen)
+		 VALUES('client','` + recentID + `','device','` + d["Router"] + `','lan1','inferred',60,'fdb',NOW() - INTERVAL '2 days')`,
+		`INSERT INTO network_links(child_kind,child_id,parent_kind,parent_id,parent_port,state,confidence,source,last_seen)
+		 VALUES('client','` + confirmedID + `','device','` + d["Router"] + `','lan1','confirmed',100,'wiring',NOW() - INTERVAL '90 days')`,
+	} {
+		if _, err := db.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := a.pruneClientLinks(ctx); n != 1 {
+		t.Fatalf("pruned %d client row(s), want 1", n)
+	}
+	if linkCount(t, db, `child_id=$1`, oldID) != 0 {
+		t.Fatal("old inferred row survived")
+	}
+	if linkCount(t, db, `child_id=ANY($1)`, []string{recentID, confirmedID}) != 2 {
+		t.Fatal("recent or confirmed row was pruned")
+	}
+}
+
+// A failed role/uplink read skips client links and leaves the counters transaction usable.
+func TestUsagePollToleratesRoleReadFailure(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	ctx := context.Background()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if err := a.storePolledWiredClients(ctx, tx, "00000000-0000-0000-0000-000000000000", "brport br-lan lan1 1\nfdb br-lan aa:bb:cc:00:00:51 01 00\n"); err != nil {
+		t.Fatalf("a missing device must not fail the poll: %v", err)
+	}
+	if linkCount(t, db, `child_kind='client'`) != 0 {
+		t.Fatal("links were stored without a role")
+	}
+}
+
+// A broken attachment read must not blank the address list (nit: no 500 on Addresses).
+func TestIPAMToleratesAttachmentReadFailure(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `ALTER TABLE network_links RENAME TO network_links_hidden`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = db.Exec(ctx, `ALTER TABLE network_links_hidden RENAME TO network_links`) }()
+	in, status, msg := a.loadIPAMInputs(ctx)
+	if status != 0 || msg != "" {
+		t.Fatalf("attachment failure became an API error: %d %q", status, msg)
+	}
+	if in.Attachments == nil || len(in.Attachments) != 0 {
+		t.Fatalf("attachments = %#v", in.Attachments)
+	}
+}
+
+// A wired-only client has no wifi_clients row; its lease name and masked MAC still show (B1).
+func TestWiredClientFallbackNameAndMACHint(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router")
+	ctx := context.Background()
+	const named, unnamed = "aa:bb:cc:00:00:41", "aa:bb:cc:00:00:42"
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan1": []string{named, unnamed}})
+	if _, err := db.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
+		VALUES($1,'addresses','lease',$2,jsonb_build_object('ip','192.168.1.41','hostname','hall-printer'),'poll',NOW())`,
+		d["Router"], named); err != nil {
+		t.Fatal(err)
+	}
+	// The unnamed one still has a neighbour row, so its masked MAC is known even without a lease.
+	if _, err := db.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
+		VALUES($1,'addresses','neighbour',$2,jsonb_build_object('ip','192.168.1.42'),'poll',NOW())`,
+		d["Router"], unnamed); err != nil {
+		t.Fatal(err)
+	}
+	list := []usageInterface{{DeviceID: d["Router"], DeviceName: "Router", Name: "lan1", Kind: "port"}}
+	a.fillPortClients(ctx, list)
+	if len(list[0].Clients) != 2 {
+		t.Fatalf("clients = %#v", list[0].Clients)
+	}
+	byHint := map[string]portClientView{}
+	for _, c := range list[0].Clients {
+		byHint[c.MACHint] = c
+	}
+	if c := byHint[maskMAC(named)]; c.Name != "hall-printer" || c.MACHint != maskMAC(named) {
+		t.Fatalf("named wired-only client = %#v", c)
+	}
+	if c := byHint[maskMAC(unnamed)]; c.Name != "" || c.MACHint != maskMAC(unnamed) {
+		t.Fatalf("unnamed wired-only client = %#v", c)
+	}
+}
+
 // An AP's uplink port carries the whole LAN, so it claims nothing on that port.
 func TestWiredClientAPUplinkIgnored(t *testing.T) {
 	db := newEnrollmentTestDB(t)
