@@ -363,6 +363,7 @@ type vlanDeviceInput struct {
 	Name            string
 	Address         string
 	Role            string
+	MAC             string // stored device_facts LAN address (C9); never looked up per request
 	UplinkKind      string
 	UplinkName      string
 	UplinkPort      string
@@ -390,25 +391,19 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 		out.Devices = append(out.Devices, buildVLANTopologyDevice(in))
 	}
 
-	// An access point appears in the forwarding table of the device above it. The
-	// neighbour table supplies its MAC from its management address; the port it was
-	// learned on says whether the link is a cable or a wireless backhaul.
-	neighbourMAC := map[string]string{}
-	// Routers first, so their ARP table wins over a stale entry elsewhere.
+	// The device MACs come from device_facts (C9), written by the status poll. Nothing here
+	// scans an ARP table per request: a device whose MAC was never read simply has no link yet.
+	// Routers come first so the depth comparison below reads a stable answer.
+	macByAddress := map[string]string{}
+	for _, d := range byName {
+		if d.MAC != "" {
+			macByAddress[d.Address] = d.MAC
+		}
+	}
 	order := append([]vlanDeviceInput(nil), byName...)
 	sort.SliceStable(order, func(i, j int) bool {
 		return order[i].Role == "router" && order[j].Role != "router"
 	})
-	for _, d := range order {
-		if !d.Reachable {
-			continue
-		}
-		for ip, mac := range d.Obs.Neighbours {
-			if _, seen := neighbourMAC[ip]; !seen {
-				neighbourMAC[ip] = mac
-			}
-		}
-	}
 	for _, d := range byName {
 		link := vlanTopologyLink{DeviceID: d.ID, DeviceName: d.Name, Kind: "unknown"}
 		if d.Role == "router" {
@@ -419,15 +414,15 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 			out.Links = append(out.Links, link)
 			continue
 		}
-		mac, ok := neighbourMAC[d.Address]
+		mac, ok := macByAddress[d.Address]
 		if !ok {
-			link.Note = "No address-to-MAC entry was found. It may use a wireless backhaul or be offline."
+			link.Note = "No MAC is stored for this device yet. Press Refresh to read it."
 			out.Links = append(out.Links, link)
 			continue
 		}
 		link.MACHint = maskMAC(mac)
 		found := false
-		if other, port, ok := fdbParent(d, mac, order, neighbourMAC); ok {
+		if other, port, ok := fdbParent(d, mac, order, macByAddress); ok {
 			link.BehindDeviceID, link.BehindDeviceName, link.Port = other.ID, other.Name, port
 			if other.Obs.Kinds[port] == "wifi" {
 				link.Kind = "wifi"
@@ -836,11 +831,11 @@ func uplinkPortOf(d vlanDeviceInput, routerMAC string) string {
 // another learns its MAC, and a device also learns every MAC on its own uplink port (the whole
 // LAN), so entries on the observer's own uplink prove nothing and are ignored. Of the
 // observers left, the deepest one is the parent: the one all the others see below them.
-func fdbParent(d vlanDeviceInput, mac string, order []vlanDeviceInput, neighbourMAC map[string]string) (vlanDeviceInput, string, bool) {
+func fdbParent(d vlanDeviceInput, mac string, order []vlanDeviceInput, macByAddress map[string]string) (vlanDeviceInput, string, bool) {
 	routerMAC := ""
 	for _, o := range order {
 		if o.Role == "router" {
-			routerMAC = neighbourMAC[o.Address]
+			routerMAC = o.MAC
 			break
 		}
 	}
@@ -871,13 +866,13 @@ func fdbParent(d vlanDeviceInput, mac string, order []vlanDeviceInput, neighbour
 	best := cands[0]
 	for _, c := range cands[1:] {
 		// c is deeper than best when best sees c's MAC (best is above c).
-		if cm, ok := neighbourMAC[c.in.Address]; ok {
+		if cm, ok := macByAddress[c.in.Address]; ok {
 			if _, sees := best.in.Obs.FDB[cm]; sees {
 				best = c
 				continue
 			}
 		}
-		if bm, ok := neighbourMAC[best.in.Address]; ok {
+		if bm, ok := macByAddress[best.in.Address]; ok {
 			if _, sees := c.in.Obs.FDB[bm]; sees {
 				continue
 			}

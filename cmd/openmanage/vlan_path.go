@@ -184,6 +184,7 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	for i := range devices {
 		v1[i] = vlanDeviceInput{
 			ID: devices[i].ID, Name: devices[i].Name, Address: devices[i].Address, Role: devices[i].Role,
+			MAC:       devices[i].MAC,
 			Reachable: devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
 		}
 	}
@@ -447,18 +448,13 @@ func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configCh
 	return diffUCI(cfg, after)
 }
 
-// vlanAddressMACs maps each enrolled device's address to its MAC, routers first.
+// vlanAddressMACs maps each enrolled device's address to its stored MAC (device_facts, C9). No
+// ARP table is read here.
 func vlanAddressMACs(devices []vlanPlanInput) map[string]string {
 	out := map[string]string{}
-	order := append([]vlanPlanInput(nil), devices...)
-	sort.SliceStable(order, func(i, j int) bool {
-		return order[i].Role == "router" && order[j].Role != "router"
-	})
-	for i := range order {
-		for ip, mac := range order[i].Obs.Neighbours {
-			if _, seen := out[ip]; !seen {
-				out[ip] = mac
-			}
+	for _, d := range devices {
+		if d.MAC != "" {
+			out[d.Address] = d.MAC
 		}
 	}
 	return out

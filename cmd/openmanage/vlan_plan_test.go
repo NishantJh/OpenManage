@@ -98,12 +98,12 @@ func vlanPlanTestInputs() []vlanPlanInput {
 	}
 	return []vlanPlanInput{
 		{
-			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router", Reachable: true,
+			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router", MAC: "aa:bb:cc:00:00:01", Reachable: true,
 			Obs: parseVLANObservation(vlanRouterOutput), Cfg: routerCfg,
 			Net: parseNetworkConfig(routerCfg), Firewall: parseFirewallConfig(routerCfg),
 		},
 		{
-			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point", Reachable: true,
+			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point", MAC: "aa:bb:cc:00:00:10", Reachable: true,
 			Obs: parseVLANObservation(vlanPlanAPObservation), Cfg: apCfg,
 			Net: parseNetworkConfig(apCfg), Firewall: parseFirewallConfig(apCfg),
 		},

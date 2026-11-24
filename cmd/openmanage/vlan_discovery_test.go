@@ -307,12 +307,13 @@ func vlanTestInputs() []vlanDeviceInput {
 	routerCfg, _ := parseUCIExport(vlanRouterConfig)
 	return []vlanDeviceInput{
 		{
-			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router",
+			ID: "router-id", Name: "Router", Address: "192.168.1.1", Role: "router", MAC: "aa:bb:cc:00:00:01",
 			Reachable: true, Obs: parseVLANObservation(vlanRouterOutput), Cfg: parseNetworkConfig(routerCfg),
 			PortLabels: map[string]string{"lan2": "Living room TV"},
 		},
 		{
 			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point",
+			MAC:       "aa:bb:cc:00:00:10",
 			Reachable: true,
 			Obs: parseVLANObservation(`release 24.10.0
 kind br-lan bridge
@@ -419,8 +420,8 @@ fdb br-lan AA:BB:CC:00:00:30 03 00
 `),
 			Cfg: parseNetworkConfig(uciConfig{"network.lan": "interface", "network.lan.proto": "static"}),
 		},
-		{ID: "mesh", Name: "Mesh AP", Address: "192.168.1.30", Role: "access_point", Reachable: false},
-		{ID: "lost", Name: "Lost AP", Address: "192.168.1.31", Role: "access_point", Reachable: false},
+		{ID: "mesh", Name: "Mesh AP", Address: "192.168.1.30", Role: "access_point", MAC: "aa:bb:cc:00:00:30", Reachable: false},
+		{ID: "lost", Name: "Lost AP", Address: "192.168.1.31", Role: "access_point", MAC: "aa:bb:cc:00:00:31", Reachable: false},
 	}
 	top := buildVLANTopology(inputs, time.Now())
 	kinds := map[string]string{}

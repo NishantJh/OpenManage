@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0, C1 and C8 built; C2 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0, C1, C8 and C9 built; C2 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -82,6 +82,12 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - Owner rules live in the store: an AP's uplink port still claims nothing, a confirmed row always wins, and an AP's own local port keeps a client while it is fresh (15 minutes) instead of the router's uplink claim. A client whose record shows a switch on the same device port reads "Behind <switch>, port unknown"; anything else reads "Plugged into <device>, port <port>". A client connected over Wi-Fi is left out, and rows older than 30 minutes are not shown.
 - Usage (`clients[].attachment`), IPAM (`attachment`) and the Map focus text show the same phrase. Nothing is sent to a device, so no client is disconnected.
 
+### C9 as built
+
+- Migration `100_device_facts.sql` adds `device_facts` (one row per device, deleted with the device): `mac`, `model`, `board`, `release`, `distribution`, `revision`, `target`, `arch`, `package_manager`, `port_count`, `radio_count`, `source`, `read_at`. It backfills what is already stored and takes a device's MAC from the ARP rows the topology read already saved; running it twice is safe.
+- One writer, `storeDeviceFacts` (`device_facts.go`), called by the status poll and Refresh (`ingestFactsAs`) and by the firmware inventory. The status poll reads `/sys/class/net/br-*/address` (`bridge_mac`, one line) in the SSH session it already holds; Refresh does the same. Nothing is guessed when the read fails.
+- Readers use the stored MAC: the topology page (`loadVLANTopologyDevices` joins `device_facts`), the VLAN plan (`loadVLANPlanInputs`) and the path test and AP apply (`vlanAddressMACs`). `fdbParent` now compares stored MACs; a device with no stored MAC shows "No MAC is stored for this device yet" instead of reading an ARP table on page load.
+
 ## 3. Confidence and ask cards
 
 Users see four words, not numbers:
@@ -107,7 +113,7 @@ VLAN apply only trusts links that are "You set this" or "Seen"; a "Not sure" hop
 
 | Data | Today (all places) | Proposal |
 |---|---|---|
-| Device MAC | recomputed per request from ARP: `vlan_discovery.go:462-480`, `vlan_path.go:451`, `vlan_ap_apply.go:92-102` | store in `device_facts`, written by the inventory poll |
+| Device MAC | used to be recomputed per request from ARP: `vlan_discovery.go`, `vlan_path.go`, `vlan_ap_apply.go` | stored in `device_facts.mac` (C9, built), written by the status poll and Refresh from the bridge's own address; readers use it |
 | Device facts (model, release, radios, port count) | `inventory.go:19-44`, `firmware_inventory.go:130-218`, VLAN observation release `vlan_discovery.go:111-112`, `device_port_counts` | one `device_facts` row per device, one writer (inventory poll), `read_at`; others read |
 | Client name | `wifi_clients.label` (user), static DHCP host + lease name `wifi_clients.go:616`, rDNS `:582`, reservation name `dhcp_reservations.go:397`, vendor guess `ipam_device_guess.go`, People owner `network_users.go`; Usage re-resolves in `usage_ports.go:183+` | one `clientName(key)` resolver with source; same item as "one name everywhere" in [addresses](addresses.md). Build it once there, not twice |
 | Client key | `wifi_clients.client_key` (BYTEA), `ipam_mac_seen.mac_key` (TEXT) | one keyed-hash format; `ipam_mac_seen` moves to `client_key` |
@@ -132,7 +138,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
 | C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
-| C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
+| C9 device facts (**built**, see below) | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 
 Test on device: after C3 and C3p, compare `/api/network/links` with the real wiring before C4 ships.
@@ -160,7 +166,7 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`) | device or client behind a port, shared segments |
 | IP to MAC | `/proc/net/arp`, `ip neigh` | Read today | device MACs |
 | Default route and gateway | `ip route` | Read today for routes; gateway port only in the mesh probe (`best_practice_mesh.go:60-100`) | **which port is the uplink** on every device, without asking |
-| Own bridge MAC | `/sys/class/net/br-lan/address` | **New read**; today MACs are guessed from other devices' ARP | reliable device MAC |
+| Own bridge MAC | `/sys/class/net/br-lan/address` | Read today (C9, status poll) | reliable device MAC |
 | Wi-Fi clients per AP and radio | `ubus hostapd.* get_clients`, `network.wireless status` | Read today (`wifi_clients.go:60-68`) | client to AP, signal, SSID |
 | Roam hints | `ubus usteer get_clients` | Read today if installed | roaming, steering |
 | Wireless uplink of an AP (it is a Wi-Fi client of another AP) | `uci export wireless` (mode `sta`/`mesh`), `iw dev <if> link` for the parent BSSID | Config read today (`wifi_consistency.go:344`); **BSSID read is new** | exact wireless backhaul parent |

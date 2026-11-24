@@ -16,6 +16,8 @@ type deviceInventory struct {
 	Board        string
 	Version      string
 	Distribution string
+	// MAC is the device's own LAN bridge address (C9), stored in device_facts.
+	MAC string
 	// Layout is the board.json and LED read of the same session (S14); zero when not read.
 	Layout *boardLayout
 }
@@ -47,14 +49,22 @@ func parseSystemBoard(output string) deviceInventory {
 	return inv
 }
 
-// inventoryFromResults returns what the system_board operation reported, if it succeeded.
+// inventoryFromResults returns what the system_board and bridge_mac operations reported.
 func inventoryFromResults(results []operationResult) deviceInventory {
+	inv := deviceInventory{}
 	for _, r := range results {
-		if r.Name == "system_board" && r.Status == "ok" {
-			return parseSystemBoard(r.Output)
+		switch {
+		case r.Name == "system_board" && r.Status == "ok":
+			inv = parseSystemBoard(r.Output)
+		case r.Name == "bridge_mac" && r.Status == "ok":
+			if f := strings.Fields(r.Output); len(f) > 0 {
+				if mac, ok := normalizeMAC(f[0]); ok {
+					inv.MAC = mac
+				}
+			}
 		}
 	}
-	return deviceInventory{}
+	return inv
 }
 
 // cleanInventoryField drops control characters and caps the value at the same byte
