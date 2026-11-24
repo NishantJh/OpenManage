@@ -942,7 +942,9 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
             onChanged={() => void load()}
           />
           <details>
-            <summary className="muted">More options and per-rule settings</summary>
+            <summary className="muted more-options-summary">
+              More options and per-rule settings
+            </summary>
             <PlanAutoRules
               routers={routers}
               hostname={hostOf}
