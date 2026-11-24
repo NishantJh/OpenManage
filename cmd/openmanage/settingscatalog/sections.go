@@ -1,0 +1,351 @@
+package settingscatalog
+
+import (
+	"fmt"
+	"net"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// DependsCond shows or requires an option only when another option in the same section
+// has one of the listed values (docs/settings-full.md 6.2, L7).
+type DependsCond struct {
+	Option string   `json:"option"`
+	In     []string `json:"in"`
+}
+
+// OwnerLink points a catalog section to its owning workflow instead of duplicating tables
+// (Addresses for static leases, Wi-Fi > Networks for SSIDs, Connections > VLANs for bridge VLANs).
+type OwnerLink struct {
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	Help  string `json:"help"`
+}
+
+// CatalogOption describes one field inside a CatalogSection.
+type CatalogOption struct {
+	Name        string            `json:"name"`
+	Label       string            `json:"label"`
+	Help        string            `json:"help"`
+	Kind        Kind              `json:"kind"` // string|enum|bool|int|port|portRange|ipv4|ipv6|cidr|mac|host|duration|list|ref
+	Required    bool              `json:"required,omitempty"`
+	Placeholder string            `json:"placeholder,omitempty"`
+	Default     string            `json:"default,omitempty"`
+	Options     []string          `json:"options,omitempty"`
+	Words       map[string]string `json:"words,omitempty"`
+	Ref         string            `json:"ref,omitempty"` // e.g. "firewall/zone", "network/interface"
+	Depends     []DependsCond     `json:"depends,omitempty"`
+	Level       string            `json:"level,omitempty"`   // "simple" | "advanced" | "expert"
+	Restart     string            `json:"restart,omitempty"` // "none" | "service" | "wifi" | "interface"
+	Min         *int              `json:"min,omitempty"`
+	Max         *int              `json:"max,omitempty"`
+}
+
+// CatalogSection describes one UCI section type rendered by generic L7 SectionForm/SectionList.
+type CatalogSection struct {
+	Page      string          `json:"page"`
+	Package   string          `json:"package"`
+	Type      string          `json:"type"`
+	Label     string          `json:"label"`
+	Singular  string          `json:"singular"`
+	Help      string          `json:"help"`
+	CanAdd    bool            `json:"can_add"`
+	CanDelete bool            `json:"can_delete"`
+	Ordered   bool            `json:"ordered"`
+	TitleFrom string          `json:"title_from"`
+	Level     string          `json:"level"`
+	OwnerLink *OwnerLink      `json:"owner_link,omitempty"`
+	Options   []CatalogOption `json:"options"`
+}
+
+var sectionList = []CatalogSection{
+	{
+		Page:      "firewall",
+		Package:   "firewall",
+		Type:      "rule",
+		Label:     "Traffic rules",
+		Singular:  "rule",
+		Help:      "Allow, block or reject traffic between firewall zones in order from top to bottom.",
+		CanAdd:    true,
+		CanDelete: true,
+		Ordered:   true,
+		TitleFrom: "name",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{
+				Name:        "name",
+				Label:       "Rule name",
+				Help:        "Short plain name for this rule.",
+				Kind:        KindString,
+				Required:    true,
+				Placeholder: "Allow SSH from LAN",
+				Level:       "advanced",
+				Restart:     "service",
+			},
+			{
+				Name:    "enabled",
+				Label:   "Rule enabled",
+				Help:    "Turn a rule off temporarily without deleting it.",
+				Kind:    KindBool,
+				Default: "1",
+				Options: []string{"1", "0"},
+				Words:   map[string]string{"1": "On", "0": "Off"},
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "src",
+				Label:   "From zone",
+				Help:    "Incoming firewall zone.",
+				Kind:    KindEnum,
+				Ref:     "firewall/zone",
+				Default: "wan",
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "dest",
+				Label:   "To zone",
+				Help:    "Destination zone (leave Default for traffic ending at the router itself).",
+				Kind:    KindEnum,
+				Ref:     "firewall/zone",
+				Default: "",
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "proto",
+				Label:   "Protocol",
+				Help:    "Network protocols matched by this rule.",
+				Kind:    KindEnum,
+				Default: "tcp",
+				Options: []string{"tcp", "udp", "tcp udp", "icmp", "all"},
+				Words: map[string]string{
+					"tcp":     "TCP",
+					"udp":     "UDP",
+					"tcp udp": "TCP and UDP",
+					"icmp":    "Ping (ICMP)",
+					"all":     "Any protocol",
+				},
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:        "dest_port",
+				Label:       "Destination port",
+				Help:        "Single port (e.g. 80) or range (e.g. 8000-8010) for TCP/UDP traffic.",
+				Kind:        "portRange",
+				Placeholder: "443",
+				Depends:     []DependsCond{{Option: "proto", In: []string{"tcp", "udp", "tcp udp"}}},
+				Level:       "advanced",
+				Restart:     "service",
+			},
+			{
+				Name:    "target",
+				Label:   "Action",
+				Help:    "What happens when a packet matches this rule.",
+				Kind:    KindEnum,
+				Default: "ACCEPT",
+				Options: []string{"ACCEPT", "REJECT", "DROP"},
+				Words: map[string]string{
+					"ACCEPT": "Allow",
+					"REJECT": "Refuse cleanly",
+					"DROP":   "Drop silently",
+				},
+				Level:   "advanced",
+				Restart: "service",
+			},
+		},
+	},
+	{
+		Page:      "dhcp",
+		Package:   "dhcp",
+		Type:      "host",
+		Label:     "Static address reservations",
+		Singular:  "reservation",
+		Help:      "Fixed IP reservations are managed in Addresses so free-IP checks and conflicts stay consistent.",
+		Level:     "advanced",
+		OwnerLink: &OwnerLink{Label: "Manage in Addresses", Path: "/addresses?tab=reservations", Help: "Add, edit or remove fixed IP reservations in Addresses."},
+	},
+	{
+		Page:      "wireless",
+		Package:   "wireless",
+		Type:      "wifi-iface",
+		Label:     "Wi-Fi networks",
+		Singular:  "network",
+		Help:      "Network names and passwords are managed on the Wi-Fi page so every AP stays in sync.",
+		Level:     "advanced",
+		OwnerLink: &OwnerLink{Label: "Manage in Wi-Fi", Path: "/wifi", Help: "Edit Wi-Fi networks, schedules and passwords on the Wi-Fi page."},
+	},
+	{
+		Page:      "interfaces",
+		Package:   "network",
+		Type:      "bridge-vlan",
+		Label:     "Bridge VLANs",
+		Singular:  "VLAN",
+		Help:      "Switch ports and VLANs are planned, tested and rolled back together under Connections.",
+		Level:     "advanced",
+		OwnerLink: &OwnerLink{Label: "Manage in Connections", Path: "/network/plan", Help: "Configure VLANs and port mappings under Connections."},
+	},
+}
+
+// Sections returns copies of all catalog sections served via /api/config-schema.
+func Sections() []CatalogSection {
+	out := make([]CatalogSection, len(sectionList))
+	for i, s := range sectionList {
+		out[i] = s
+		out[i].Options = append([]CatalogOption(nil), s.Options...)
+	}
+	return out
+}
+
+// LookupSection finds one catalog section by UCI package and section type.
+func LookupSection(pkg, secType string) (CatalogSection, bool) {
+	for _, s := range sectionList {
+		if s.Package == pkg && s.Type == secType {
+			return s, true
+		}
+	}
+	return CatalogSection{}, false
+}
+
+// OptionVisible reports whether all Depends conditions for opt are satisfied by values.
+func OptionVisible(opt CatalogOption, values map[string]string) bool {
+	for _, cond := range opt.Depends {
+		cur := values[cond.Option]
+		matched := false
+		for _, want := range cond.In {
+			if cur == want {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return true
+}
+
+var sectionValuePlainPattern = regexp.MustCompile(`^[A-Za-z0-9 ._:/()-]{1,128}$`)
+
+func validPortNumber(s string) bool {
+	n, err := strconv.Atoi(s)
+	return err == nil && n >= 1 && n <= 65535
+}
+
+func validPortOrRange(s string) bool {
+	if s == "" {
+		return true
+	}
+	for _, part := range strings.Fields(s) {
+		if a, b, ok := strings.Cut(part, "-"); ok {
+			p1, e1 := strconv.Atoi(a)
+			p2, e2 := strconv.Atoi(b)
+			if e1 != nil || e2 != nil || p1 < 1 || p2 > 65535 || p1 > p2 {
+				return false
+			}
+		} else if !validPortNumber(part) {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidateSectionValues enforces required options, Depends visibility, and per-option syntax
+// for add_section / section edits matching a catalog section.
+func ValidateSectionValues(sec CatalogSection, values map[string]string) string {
+	if sec.OwnerLink != nil {
+		return fmt.Sprintf("%s must be edited in %s", sec.Label, sec.OwnerLink.Label)
+	}
+	byName := make(map[string]CatalogOption, len(sec.Options))
+	for _, opt := range sec.Options {
+		byName[opt.Name] = opt
+	}
+	for _, opt := range sec.Options {
+		if !OptionVisible(opt, values) {
+			continue
+		}
+		v := strings.TrimSpace(values[opt.Name])
+		if opt.Required && v == "" {
+			return opt.Label + " is required"
+		}
+		if v == "" {
+			continue
+		}
+		if msg := validateCatalogOptionValue(opt, v); msg != "" {
+			return msg
+		}
+	}
+	for name, val := range values {
+		opt, ok := byName[name]
+		if !ok {
+			if !sectionValuePlainPattern.MatchString(val) && val != "" {
+				return "option " + name + " contains unsupported characters"
+			}
+			continue
+		}
+		if !OptionVisible(opt, values) && val != "" {
+			return fmt.Sprintf("%s only applies when its condition is selected", opt.Label)
+		}
+	}
+	return ""
+}
+
+func validateCatalogOptionValue(opt CatalogOption, v string) string {
+	switch opt.Kind {
+	case KindEnum:
+		if len(opt.Options) > 0 {
+			for _, o := range opt.Options {
+				if o == v {
+					return ""
+				}
+			}
+			return opt.Label + " has an unsupported choice"
+		}
+		if !HostnamePattern.MatchString(v) && !sectionValuePlainPattern.MatchString(v) {
+			return opt.Label + " contains invalid characters"
+		}
+	case KindBool:
+		if v != "0" && v != "1" {
+			return opt.Label + " must be On or Off"
+		}
+	case "port":
+		if !validPortNumber(v) {
+			return opt.Label + " must be a port number between 1 and 65535"
+		}
+	case "portRange":
+		if !validPortOrRange(v) {
+			return opt.Label + " must be a port (e.g. 443) or range (e.g. 8000-8010)"
+		}
+	case KindIPv4:
+		if ip := net.ParseIP(v); ip == nil || ip.To4() == nil {
+			return opt.Label + " must be a valid IPv4 address"
+		}
+	case "ipv6":
+		if ip := net.ParseIP(v); ip == nil || ip.To4() != nil {
+			return opt.Label + " must be a valid IPv6 address"
+		}
+	case "cidr":
+		if _, _, err := net.ParseCIDR(v); err != nil {
+			return opt.Label + " must be valid CIDR notation (for example 192.168.1.0/24)"
+		}
+	case KindInt:
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return opt.Label + " must be a whole number"
+		}
+		if opt.Min != nil && n < *opt.Min {
+			return fmt.Sprintf("%s must be at least %d", opt.Label, *opt.Min)
+		}
+		if opt.Max != nil && n > *opt.Max {
+			return fmt.Sprintf("%s must be at most %d", opt.Label, *opt.Max)
+		}
+	default:
+		if !sectionValuePlainPattern.MatchString(v) {
+			return opt.Label + " contains invalid characters"
+		}
+	}
+	return ""
+}

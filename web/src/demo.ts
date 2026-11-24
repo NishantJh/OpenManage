@@ -893,7 +893,21 @@ const settingFields = [
     option: "enabled",
   },
 ];
-function deviceSettings(id: string): T.DeviceSettings {
+const demoSettingsCache = new Map<string, T.DeviceSettings>();
+const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
+let demoBatchNextId = 1;
+let demoSectionNextId = 3;
+
+function getDemoDeviceSettings(id: string): T.DeviceSettings {
+  let cached = demoSettingsCache.get(id);
+  if (!cached) {
+    cached = buildDemoDeviceSettings(id);
+    demoSettingsCache.set(id, cached);
+  }
+  return cached;
+}
+
+function buildDemoDeviceSettings(id: string): T.DeviceSettings {
   const d = devices.find((x) => x.id === id);
   return {
     device_id: id,
@@ -1017,6 +1031,40 @@ function deviceSettings(id: string): T.DeviceSettings {
               { name: "input", value: "REJECT", secret: false },
               { name: "output", value: "ACCEPT", secret: false },
               { name: "forward", value: "REJECT", secret: false },
+            ],
+          },
+          {
+            name: "wan",
+            type: "zone",
+            options: [
+              { name: "name", value: "wan", secret: false },
+              { name: "input", value: "DROP", secret: false },
+              { name: "output", value: "ACCEPT", secret: false },
+              { name: "forward", value: "DROP", secret: false },
+            ],
+          },
+          {
+            name: "cfg010001",
+            type: "rule",
+            options: [
+              { name: "name", value: "Allow HTTPS", secret: false },
+              { name: "enabled", value: "1", secret: false },
+              { name: "src", value: "lan", secret: false },
+              { name: "dest", value: "wan", secret: false },
+              { name: "proto", value: "tcp", secret: false },
+              { name: "dest_port", value: "443", secret: false },
+              { name: "target", value: "ACCEPT", secret: false },
+            ],
+          },
+          {
+            name: "cfg010002",
+            type: "rule",
+            options: [
+              { name: "name", value: "Allow Ping WAN", secret: false },
+              { name: "enabled", value: "1", secret: false },
+              { name: "src", value: "wan", secret: false },
+              { name: "proto", value: "icmp", secret: false },
+              { name: "target", value: "ACCEPT", secret: false },
             ],
           },
         ],
@@ -1671,7 +1719,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, d];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
-  if (m && method === "GET") return [200, deviceSettings(m[1])];
+  if (m && method === "GET") return [200, getDemoDeviceSettings(m[1])];
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
   if (m && method === "GET") {
     const id = m[1];
@@ -2031,7 +2079,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   }
   if (
-    /^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
+    /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
     ) &&
     method === "GET"
@@ -2081,9 +2129,158 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
         ],
+        sections: [
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "rule",
+            label: "Traffic rules",
+            singular: "rule",
+            help: "Allow, block or reject traffic between firewall zones in order from top to bottom.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Rule name",
+                help: "Short plain name for this rule.",
+                kind: "string",
+                required: true,
+                placeholder: "Allow SSH from LAN",
+                level: "advanced",
+              },
+              {
+                name: "enabled",
+                label: "Rule enabled",
+                help: "Turn a rule off temporarily without deleting it.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "From zone",
+                help: "Incoming firewall zone.",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "wan",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "To zone",
+                help: "Destination zone (leave Default for traffic ending at the router itself).",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "",
+                level: "advanced",
+              },
+              {
+                name: "proto",
+                label: "Protocol",
+                help: "Network protocols matched by this rule.",
+                kind: "enum",
+                default: "tcp",
+                options: ["tcp", "udp", "tcp udp", "icmp", "all"],
+                words: {
+                  tcp: "TCP",
+                  udp: "UDP",
+                  "tcp udp": "TCP and UDP",
+                  icmp: "Ping (ICMP)",
+                  all: "Any protocol",
+                },
+                level: "advanced",
+              },
+              {
+                name: "dest_port",
+                label: "Destination port",
+                help: "Single port (e.g. 80) or range (e.g. 8000-8010) for TCP/UDP traffic.",
+                kind: "portRange",
+                placeholder: "443",
+                depends: [{ option: "proto", in: ["tcp", "udp", "tcp udp"] }],
+                level: "advanced",
+              },
+              {
+                name: "target",
+                label: "Action",
+                help: "What happens when a packet matches this rule.",
+                kind: "enum",
+                default: "ACCEPT",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse cleanly",
+                  DROP: "Drop silently",
+                },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "dhcp",
+            package: "dhcp",
+            type: "host",
+            label: "Static address reservations",
+            singular: "reservation",
+            help: "Fixed IP reservations are managed in Addresses.",
+            can_add: false,
+            can_delete: false,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            owner_link: {
+              label: "Manage in Addresses",
+              path: "/addresses?tab=reservations",
+              help: "Add, edit or remove fixed IP reservations in Addresses.",
+            },
+            options: [],
+          },
+          {
+            page: "wireless",
+            package: "wireless",
+            type: "wifi-iface",
+            label: "Wi-Fi networks",
+            singular: "network",
+            help: "Network names and passwords are managed on the Wi-Fi page.",
+            can_add: false,
+            can_delete: false,
+            ordered: false,
+            title_from: "ssid",
+            level: "advanced",
+            owner_link: {
+              label: "Manage in Wi-Fi",
+              path: "/wifi",
+              help: "Edit Wi-Fi networks, schedules and passwords on the Wi-Fi page.",
+            },
+            options: [],
+          },
+          {
+            page: "interfaces",
+            package: "network",
+            type: "bridge-vlan",
+            label: "Bridge VLANs",
+            singular: "VLAN",
+            help: "Switch ports and VLANs are configured under Connections.",
+            can_add: false,
+            can_delete: false,
+            ordered: false,
+            title_from: "vlan",
+            level: "advanced",
+            owner_link: {
+              label: "Manage in Connections",
+              path: "/network/plan",
+              help: "Configure VLANs and port mappings under Connections.",
+            },
+            options: [],
+          },
+        ],
       } satisfies T.DeviceSettingsSchema,
     ];
-  if (p === "/api/config-settings") return [200, []];
   if (p === "/api/wifi/calibration") {
     if (method === "GET") return [200, calibration];
     if (method === "POST") {
@@ -3934,42 +4131,107 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
   if (m) return [200, []];
   m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
-  if (m)
-    return method === "POST"
-      ? [
-          201,
-          {
-            id: 1,
-            device_id: m[1],
-            setting: "settings.batch",
-            label: "Settings batch",
-            status: "previewed",
-            changes: body?.changes ?? [],
-            disruption_acknowledged: true,
-            detail: "",
-            created_at: now(),
-          },
-        ]
-      : [200, []];
-  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/apply$/);
+  if (m) {
+    const devId = m[1];
+    const existing = demoBatchesCache.get(devId) ?? [];
+    if (method !== "POST") return [200, existing];
+    const batch: T.ConfigChangeBatchRecord = {
+      id: demoBatchNextId++,
+      device_id: devId,
+      setting: "settings.batch",
+      label: "Settings batch",
+      old_value: "",
+      new_value: "",
+      status: "previewed",
+      changes: (body?.changes ?? []) as T.ConfigBatchItem[],
+      disruption_acknowledged: true,
+      detail: "",
+      created_at: now(),
+      expires_at: now(),
+      finished_at: null,
+    };
+    demoBatchesCache.set(devId, [batch, ...existing]);
+    return [201, batch];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/undo$/);
   if (m && method === "POST")
     return [
-      200,
+      201,
       {
-        id: Number(m[2]),
+        id: demoBatchNextId++,
         device_id: m[1],
         setting: "settings.batch",
         label: "Settings batch",
         old_value: "",
         new_value: "",
-        status: "applied",
+        status: "previewed",
+        undo_of: Number(m[2]),
         changes: [],
-        detail: "Settings applied in the demo.",
+        disruption_acknowledged: true,
+        detail: "",
         created_at: now(),
         expires_at: now(),
-        finished_at: now(),
+        finished_at: null,
       } satisfies T.ConfigChangeBatchRecord,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/apply$/);
+  if (m && method === "POST") {
+    const devId = m[1];
+    const batchId = Number(m[2]);
+    const list = demoBatchesCache.get(devId) ?? [];
+    const target = list.find((b) => b.id === batchId);
+    const ds = getDemoDeviceSettings(devId);
+    for (const ch of target?.changes ?? []) {
+      const pkg = ch.config ? ds.packages[ch.config] : undefined;
+      if (!pkg) continue;
+      if (ch.op === "add_section" && ch.section_type) {
+        const newId = `cfg0100${String(demoSectionNextId++).padStart(2, "0")}`;
+        pkg.sections = [
+          ...pkg.sections,
+          {
+            name: newId,
+            type: ch.section_type,
+            options: Object.entries(ch.values ?? {}).map(([name, value]) => ({
+              name,
+              value,
+              secret: false,
+            })),
+          },
+        ];
+      } else if (ch.op === "delete_section" && ch.section) {
+        pkg.sections = pkg.sections.filter((s) => s.name !== ch.section);
+      } else if (ch.op === "reorder" && ch.section_type && ch.order) {
+        const others = pkg.sections.filter((s) => s.type !== ch.section_type);
+        const byName = new Map(
+          pkg.sections.filter((s) => s.type === ch.section_type).map((s) => [s.name, s]),
+        );
+        const reordered = ch.order
+          .map((id) => byName.get(id))
+          .filter((s): s is T.DeviceSettingsSection => Boolean(s));
+        pkg.sections = [...others, ...reordered];
+      }
+    }
+    const applied: T.ConfigChangeBatchRecord = {
+      id: batchId,
+      device_id: devId,
+      setting: "settings.batch",
+      label: "Settings batch",
+      old_value: "",
+      new_value: "",
+      status: "applied",
+      can_undo: true,
+      changes: target?.changes ?? [],
+      detail: "Settings applied in the demo.",
+      created_at: target?.created_at ?? now(),
+      expires_at: target?.expires_at ?? now(),
+      finished_at: now(),
+    };
+    demoBatchesCache.set(
+      devId,
+      list.map((b) => (b.id === batchId ? applied : b)),
+    );
+    return [200, applied];
+  }
   if (p === "/api/network/switches") {
     if (method === "POST") {
       const s = {

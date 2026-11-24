@@ -17,7 +17,9 @@ import (
 // Section 3 workflow: preview (reads the router, stores what would change), apply (admin;
 // re-reads, refuses if stale, stages in an rpcd session, `uci apply` with rollback armed,
 // verifies over a fresh SSH session, then confirms). Names and full MACs are stored sealed;
-// responses carry masked MAC hints only and no log or audit line carries a name or MAC.
+// responses carry masked MAC hints only and no log or audit line carries a name or MAC. The
+// stored client-impact reasons may name a device, because an administrator's preview words them
+// with the device name (P7); the address-only wording is used for every other role.
 
 const (
 	reservationBodyLimit = 4 * 1024
@@ -219,6 +221,7 @@ type reservationUndo struct {
 // previewReservation reads the router, plans the request and stores the preview. It answers
 // the request itself. undo is nil for an ordinary preview.
 func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceID string, req dhcpReservationRequest, undo *reservationUndo) {
+	user, _ := r.Context().Value(userContextKey).(authUser)
 	key, err := encryptionKey()
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "reservation changes are disabled: server encryption key is not configured")
@@ -317,6 +320,9 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 		writeError(w, perr.Status, perr.Message)
 		return
 	}
+	if req.Op != reservationOpPool {
+		plan.ClientImpact = clientImpactForRole(req.Op, plan.Old, plan.New, obs, user.Role)
+	}
 	if len(plan.ClientImpact) > 0 && !req.AcknowledgeClientImpact {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error":         "this change can move a connected device to a new address; acknowledge it to continue",
@@ -326,7 +332,6 @@ func (a *app) previewReservation(w http.ResponseWriter, r *http.Request, deviceI
 		})
 		return
 	}
-	user := r.Context().Value(userContextKey).(authUser)
 	var undoOf int64
 	if undo != nil {
 		undoOf = undo.OfID

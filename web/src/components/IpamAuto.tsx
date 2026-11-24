@@ -359,7 +359,13 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
 // Opt-in automatic conflict rule (plan.md Section 11, I3b): a per-router switch, the action it
 // may take, and the list of what it did or is waiting on. Administrators change settings and
 // undo; operators can read. Read-only users do not see this section.
-export default function IpamAutoRules({ onChanged }: { onChanged: () => void }) {
+export default function IpamAutoRules({
+  onChanged,
+  showLog = true,
+}: {
+  onChanged: () => void;
+  showLog?: boolean;
+}) {
   const [data, setData] = useState<IpamAuto | null>(null),
     [stale, setStale] = useState<{
       rules: IpamStaleRule[];
@@ -470,7 +476,7 @@ export default function IpamAutoRules({ onChanged }: { onChanged: () => void }) 
           ))}
         </>
       )}
-      {data && data.changes.length > 0 && (
+      {showLog && data && data.changes.length > 0 && (
         <>
           <div className="section-head ipam-gap-4">
             <div>

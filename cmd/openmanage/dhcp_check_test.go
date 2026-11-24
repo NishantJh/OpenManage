@@ -122,6 +122,9 @@ func TestDHCPCheckCards(t *testing.T) {
 		t.Errorf("healthy reservation flagged: %+v", by["192.168.1.20"])
 	}
 	c := one("192.168.1.21", checkNoName)
+	if c.Key != "h_noname" {
+		t.Errorf("card key = %q, want the UCI section id", c.Key)
+	}
 	if f := c.Fixes[0]; f.Name != "tv" || f.NeedsName || f.Op != "edit" || f.Section != "h_noname" || f.IP != "192.168.1.21" {
 		t.Errorf("no_name fix: %+v", f)
 	}
@@ -134,6 +137,9 @@ func TestDHCPCheckCards(t *testing.T) {
 	dup := one("192.168.1.30", checkDuplicateIP)
 	if len(dup.Fixes) != 2 || dup.Fixes[0].Op != "remove" {
 		t.Errorf("duplicate_ip fixes: %+v", dup.Fixes)
+	}
+	if dup.Key != "h_ipa,h_ipb" {
+		t.Errorf("duplicate_ip key = %q, want the whole sorted fix set", dup.Key)
 	}
 	if f := one("10.9.9.9", checkOutsideLAN).Fixes[0]; f.Op != "remove" || f.Section != "h_out" {
 		t.Errorf("outside_lan fix: %+v", f)
@@ -156,6 +162,46 @@ func TestDHCPCheckCards(t *testing.T) {
 				t.Errorf("card leaks a MAC: %+v", c)
 			}
 		}
+	}
+}
+
+// Cards with overlapping fix sets ({A,B}, {A}, {B}) must get distinct keys, so each is its own
+// queue item and Skip choice. Three separate checks produce exactly those fix sets.
+func TestBuildDHCPCheckCardKeysUseWholeFixSet(t *testing.T) {
+	build := func(hosts string) []dhcpCheckCard {
+		t.Helper()
+		cfg := mustCfg(t, `package dhcp
+`+hosts)
+		return buildDHCPCheck(dhcpCheckInput{Router: ipamRouterInput{DeviceID: "r1", Cfg: cfg}, Now: time.Now()})
+	}
+	two := build(`config host 'A'
+	option ip '192.168.1.30'
+config host 'B'
+	option ip '192.168.1.30'
+`)
+	if len(two) != 1 || two[0].Kind != checkDuplicateIP {
+		t.Fatalf("duplicate address cards = %+v", two)
+	}
+	a := build(`config host 'A'
+	option ip '192.168.1.31'
+`)
+	b := build(`config host 'B'
+	option ip '192.168.1.32'
+`)
+	if len(a) != 1 || len(b) != 1 {
+		t.Fatalf("single cards = %+v / %+v", a, b)
+	}
+	keys := []string{two[0].Key, a[0].Key, b[0].Key}
+	want := []string{"A,B", "A", "B"}
+	seen := map[string]bool{}
+	for i, k := range keys {
+		if k != want[i] {
+			t.Errorf("card key %d = %q, want %q", i, k, want[i])
+		}
+		if seen[k] {
+			t.Errorf("overlapping fix sets shared key %q", k)
+		}
+		seen[k] = true
 	}
 }
 

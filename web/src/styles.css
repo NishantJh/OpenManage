@@ -749,16 +749,6 @@ footer a {
   background: transparent;
   color: var(--gray-73);
 }
-.config-modal {
-  width: min(860px, 100%);
-}
-.config-modal .table-card {
-  margin-bottom: 12px;
-}
-.config-modal .notice,
-.config-modal .error {
-  margin: 10px 14px;
-}
 .config-changes p {
   font-size: 11px;
   color: var(--gray-118);
@@ -785,28 +775,6 @@ tr.selected td {
   vertical-align: middle;
 }
 
-.change-panel {
-  margin-top: 20px;
-  border-top: 1px solid var(--gray-50);
-  padding-top: 16px;
-}
-.change-panel h3 {
-  font: 600 15px var(--font);
-  margin: 0 0 4px;
-}
-.change-form {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr auto;
-  gap: 12px;
-  align-items: start;
-  margin: 12px 0;
-}
-.change-form label {
-  margin: 0;
-}
-.change-form > button {
-  margin-top: 22px;
-}
 .change-preview {
   display: flex;
   align-items: center;
@@ -815,17 +783,7 @@ tr.selected td {
   padding: 12px 14px;
   margin-bottom: 12px;
 }
-.change-diff {
-  margin-top: 6px;
-  font-size: 12px;
-}
 @media (max-width: 760px) {
-  .change-form {
-    grid-template-columns: 1fr;
-  }
-  .change-form > button {
-    margin-top: 0;
-  }
   .change-preview {
     flex-direction: column;
     align-items: stretch;
@@ -5410,4 +5368,11 @@ td:nth-child(4) {
 }
 .shared-guest-ack {
   padding: 8px 0;
+}
+
+.more-options-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
 }

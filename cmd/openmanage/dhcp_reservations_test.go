@@ -206,6 +206,28 @@ func TestReservationClientImpact(t *testing.T) {
 	}
 }
 
+func TestReservationClientImpactNamesByRole(t *testing.T) {
+	obs := &ipamObservation{Leases: []ipamLease{{
+		MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.30", Hostname: "printer",
+	}}}
+	old := &dhcpHostValues{Name: "printer", IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:01"}}
+	nu := &dhcpHostValues{Name: "printer", IP: "192.168.1.40", MACs: old.MACs}
+	admin := clientImpactForRole(reservationOpEdit, old, nu, obs, roleAdmin)
+	if len(admin) == 0 || !strings.Contains(strings.Join(admin, " "), "printer") {
+		t.Fatalf("admin reasons do not name the device: %v", admin)
+	}
+	readonly := clientImpactForRole(reservationOpEdit, old, nu, obs, roleReadonly)
+	base := reservationClientImpact(reservationOpEdit, old, nu, obs)
+	if strings.Join(readonly, " ") != strings.Join(base, " ") {
+		t.Fatalf("readonly text changed: %v", readonly)
+	}
+	for _, r := range append(append([]string{}, admin...), readonly...) {
+		if strings.Contains(r, "aa:bb") {
+			t.Fatalf("reason names a MAC: %s", r)
+		}
+	}
+}
+
 func TestParseDHCPHostsStringAndListMACs(t *testing.T) {
 	hosts, err := parseDHCPHosts(`{"values":{
 		"cfg0a1b2c":{".anonymous":true,".type":"host",".name":"cfg0a1b2c","name":"printer","mac":"AA:BB:CC:00:00:01 aa:bb:cc:00:00:02","ip":"192.168.1.20"},

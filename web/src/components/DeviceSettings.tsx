@@ -2,19 +2,15 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ChevronDown,
-  Eye,
+  Copy,
   Flame,
-  History,
   Network,
   Package,
   RefreshCw,
   Router,
-  ShieldCheck,
   SlidersHorizontal,
-  Undo2,
   Wifi,
   Wrench,
-  Copy,
 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
@@ -22,10 +18,9 @@ import type {
   Device,
   DeviceSettings,
   DeviceSettingsSchema,
-  SettingField,
+  PendingSectionOp,
 } from "../types";
 import { deviceTabPath, navigate } from "../nav";
-import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
 import {
@@ -39,10 +34,8 @@ import {
   SearchInput,
   Segmented,
   Select,
-  TextInput,
-  useAutoClear,
   shortTime,
-  useConfirm,
+  useAutoClear,
   useMediaQuery,
 } from "./ui";
 import { normalizeTimezone } from "../timezone";
@@ -52,127 +45,28 @@ import {
   orderCatalog,
   panelSections,
 } from "./deviceSettingsCatalog";
+import SettingInput from "../settings/SettingInput";
+import SectionList from "../settings/SectionList";
+import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
+import SettingsHistory from "../settings/SettingsHistory";
+import { matchesSectionQuery } from "../settings/sectionUtils";
+import {
+  deviceFromPath,
+  fieldValue,
+  isStaleConfigError,
+  niceLabel,
+  pageFromQuery,
+  rawFieldValue,
+  type ApplyPhase,
+} from "../settings/settingsHelpers";
+import {
+  buildBatchPreviewPayload,
+  computeChangedFields,
+  fieldsForPage,
+  mergeRefreshedSettings,
+  pollBatchOutcome,
+} from "../settings/settingsBasket";
 import "../settings.css";
-
-function deviceFromPath() {
-  const match = window.location.pathname.match(/^\/settings\/([^/]+)\/?$/);
-  if (!match) return "";
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
-
-function pageFromQuery() {
-  return new URLSearchParams(window.location.search).get("page") ?? "";
-}
-
-function fieldValue(settings: DeviceSettings | null, field: SettingField) {
-  const section = settings?.packages[field.config]?.sections.find((s) => s.name === field.section);
-  if (!section) return "Not on this device";
-  const option = section?.options.find((o) => o.name === field.option);
-  if (field.secret || option?.secret) return "Hidden · secret value";
-  if (!option) return "Not set";
-  return nice(option.value ?? "(empty)");
-}
-
-function rawFieldValue(settings: DeviceSettings, field: SettingField): string | null {
-  const section = settings.packages[field.config]?.sections.find((s) => s.name === field.section);
-  if (!section) return null;
-  const option = section.options.find((o) => o.name === field.option);
-  if (option?.secret || field.secret) return null;
-  return option?.value ?? "";
-}
-
-function SettingInput({
-  field,
-  value,
-  disabled,
-  onChange,
-  inputId,
-  describedBy,
-}: {
-  field: SettingField;
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
-  inputId?: string;
-  describedBy?: string;
-}) {
-  if (field.key === "system.timezone")
-    return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
-  if (field.kind === "enum") {
-    const options = field.options ?? [];
-    return (
-      <Select
-        ariaLabel={niceLabel(field.label)}
-        id={inputId}
-        ariaDescribedBy={describedBy}
-        value={value}
-        disabled={disabled}
-        onChange={onChange}
-        options={[
-          ...(options.includes(value)
-            ? []
-            : [
-                {
-                  value,
-                  label: value ? nice(value) + " (current)" : "Choose a value",
-                  disabled: !value,
-                },
-              ]),
-          ...options.map((option) => ({ value: option, label: nice(option) })),
-        ]}
-      />
-    );
-  }
-  if (field.kind === "bool")
-    return (
-      <Select
-        ariaLabel={niceLabel(field.label)}
-        id={inputId}
-        ariaDescribedBy={describedBy}
-        value={value}
-        disabled={disabled}
-        onChange={onChange}
-        options={[
-          ...(["0", "1"].includes(value) ? [] : [{ value, label: "Not set", disabled: true }]),
-          { value: "0", label: "Off" },
-          { value: "1", label: "On" },
-        ]}
-      />
-    );
-  if (field.kind === "list")
-    return (
-      <textarea
-        id={inputId}
-        aria-label={niceLabel(field.label)}
-        aria-describedby={describedBy}
-        rows={3}
-        maxLength={1024}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  return (
-    <TextInput
-      ariaLabel={niceLabel(field.label)}
-      id={inputId}
-      ariaDescribedBy={describedBy}
-      type={field.kind === "int" ? "number" : "text"}
-      inputMode={field.kind === "ipv4" ? "decimal" : undefined}
-      min={field.min}
-      max={field.max}
-      step={field.kind === "int" ? 1 : undefined}
-      maxLength={1024}
-      value={value}
-      disabled={disabled}
-      onChange={onChange}
-    />
-  );
-}
 
 const pageIcons: Record<string, typeof Router> = {
   interfaces: Network,
@@ -182,64 +76,6 @@ const pageIcons: Record<string, typeof Router> = {
   firewall: Flame,
   software: Package,
   advanced: Wrench,
-};
-const friendly: Record<string, string> = {
-  psk2: "WPA2",
-  psk: "WPA",
-  sae: "WPA3",
-  "sae-mixed": "WPA2/WPA3 mixed",
-  owe: "Open encrypted (OWE)",
-  none: "Open (no password)",
-  HT20: "20 MHz",
-  HT40: "40 MHz",
-  VHT20: "20 MHz",
-  VHT40: "40 MHz",
-  VHT80: "80 MHz",
-  VHT160: "160 MHz",
-  HE20: "20 MHz",
-  HE40: "40 MHz",
-  HE80: "80 MHz",
-  HE160: "160 MHz",
-  static: "Fixed address",
-  dhcp: "Automatic (DHCP)",
-  pppoe: "PPPoE (internet login)",
-  auto: "Automatic",
-};
-const nice = (v: string) => friendly[v] ?? v;
-// Network labels from the API start with the raw UCI section ("lan protocol"); show "LAN: Protocol".
-const sectionNames: Record<string, string> = {
-  lan: "LAN",
-  wan: "Internet (WAN)",
-  wan6: "Internet (WAN, IPv6)",
-  guest: "Guest",
-  loopback: "Loopback",
-};
-function niceLabel(l: string) {
-  const m = /^([a-z][a-z0-9_]*) (.+)$/.exec(l);
-  if (!m) return l;
-  const rest = m[2];
-  return (
-    (sectionNames[m[1]] ?? m[1].charAt(0).toUpperCase() + m[1].slice(1)) +
-    ": " +
-    rest.charAt(0).toUpperCase() +
-    rest.slice(1)
-  );
-}
-const batchStatusTone: Record<ConfigChangeBatchRecord["status"], string> = {
-  previewed: "unknown",
-  applying: "degraded",
-  applied: "online",
-  rolled_back: "degraded",
-  failed: "offline",
-  expired: "unknown",
-};
-const batchStatusText: Record<ConfigChangeBatchRecord["status"], string> = {
-  previewed: "PREVIEWED",
-  applying: "APPLYING",
-  applied: "APPLIED",
-  rolled_back: "ROLLED BACK",
-  failed: "FAILED",
-  expired: "EXPIRED",
 };
 
 export default function DeviceSettings({
@@ -263,19 +99,23 @@ export default function DeviceSettings({
     [loadingSchema, setLoadingSchema] = useState(true),
     [loadingSettings, setLoadingSettings] = useState(false),
     [error, setError] = useState("");
-  const reviewRef = useRef<HTMLFormElement>(null);
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const phone = useMediaQuery(PHONE_QUERY);
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
+    [sectionOps, setSectionOps] = useState<PendingSectionOp[]>([]),
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
+    [staleError, setStaleError] = useState(false),
+    [applyPhase, setApplyPhase] = useState<ApplyPhase>("idle"),
+    [applyResult, setApplyResult] = useState<ConfigChangeBatchRecord | null>(null),
+    [pendingDisruptiveUndoId, setPendingDisruptiveUndoId] = useState<number | null>(null),
+    [ackUndoDisruption, setAckUndoDisruption] = useState(false),
     [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null);
-  useAutoClear(message?.tone === "notice", () => setMessage(null));
-  const { confirm, dialog } = useConfirm();
+  useAutoClear(message?.tone === "notice" && !reviewOpen, () => setMessage(null));
   const [typedName, setTypedName] = useState(""),
     [addressChange, setAddressChange] = useState(false),
     [managementChange, setManagementChange] = useState(false);
@@ -292,7 +132,6 @@ export default function DeviceSettings({
 
   useEffect(() => {
     setSectionKey("");
-    setReviewOpen(false);
   }, [pageKey]);
 
   useEffect(() => {
@@ -330,11 +169,18 @@ export default function DeviceSettings({
     setError("");
     onRead?.(null);
     setDrafts({});
+    setSectionOps([]);
     setUnlockedFields({});
     setPreview(null);
+    setReviewOpen(false);
+    setApplyPhase("idle");
+    setApplyResult(null);
+    setStaleError(false);
+    setPendingDisruptiveUndoId(null);
     setHistory([]);
     setMessage(null);
     setAckDisruption(false);
+    setAckRouterMove(false);
     apiJSON<DeviceSettings>(
       "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
       "GET",
@@ -345,8 +191,7 @@ export default function DeviceSettings({
       .then((data) => {
         setSettings(data);
         onRead?.({ at: data.read_at, source: data.read_source });
-        // The page shows the stored read at once, then asks the device for a fresh one. The
-        // fresh read replaces the settings only; edits already typed stay.
+        // Background refresh swaps in the fresh store read while keeping unsaved basket edits.
         void apiJSON(
           "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
           "POST",
@@ -364,7 +209,7 @@ export default function DeviceSettings({
             ),
           )
           .then((fresh) => {
-            setSettings((cur) => (cur && cur.read_at === fresh.read_at ? cur : fresh));
+            setSettings((cur) => mergeRefreshedSettings(cur, fresh));
             onRead?.({ at: fresh.read_at, source: fresh.read_source });
           })
           .catch(() => {
@@ -402,6 +247,7 @@ export default function DeviceSettings({
   }, [deviceId, role]);
 
   const rawPages = schema?.pages ?? [];
+  const allCatalogSections = schema?.sections ?? [];
   const allPages = orderCatalog(rawPages);
   // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
   const pages = simple ? allPages.filter((p) => p.key !== "advanced") : allPages;
@@ -409,38 +255,26 @@ export default function DeviceSettings({
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
     current?.key === "advanced" ? Object.keys(settings?.packages ?? {}) : (current?.packages ?? []);
-  const pageFields =
-    current?.key === "wireless"
-      ? (settings?.fields ?? [])
-      : current?.key === "interfaces"
-        ? (settings?.interface_fields ?? [])
-        : current?.key === "dhcp"
-          ? (settings?.dhcp_fields ?? [])
-          : current?.key === "firewall"
-            ? (settings?.firewall_fields ?? [])
-            : (current?.fields ?? []);
-  const fieldsFor = (key: string, fallback?: SettingField[]) =>
-    key === "wireless"
-      ? (settings?.fields ?? [])
-      : key === "interfaces"
-        ? (settings?.interface_fields ?? [])
-        : key === "dhcp"
-          ? (settings?.dhcp_fields ?? [])
-          : key === "firewall"
-            ? (settings?.firewall_fields ?? [])
-            : (fallback ?? []);
-  const pendingFor = (key: string, fallback?: SettingField[]) =>
-    settings
-      ? fieldsFor(key, fallback).filter((f) => {
+  const pageFields = current ? fieldsForPage(current.key, settings, current.fields) : [];
+  const pageSections = allCatalogSections.filter(
+    (s) =>
+      s.page === current?.key &&
+      (!query.trim() || matchesSectionQuery(query, s)) &&
+      (!simple || !s.owner_link),
+  );
+  const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
+    (settings
+      ? fieldsForPage(key, settings, fallback).filter((f) => {
           const v = rawFieldValue(settings, f);
           return f.editable && v !== null && drafts[f.key] !== undefined && drafts[f.key] !== v;
         }).length
-      : 0;
-  // The catalog is searched by page name and by every field the device has on that page.
+      : 0) + sectionOps.filter((op) => packages.includes(op.config)).length;
+  // The catalog is searched by page name and by every field and section (label or UCI name).
   const catalogPages = orderCatalog(
     filterCatalog(
-      pages.map((page) => ({ ...page, fields: fieldsFor(page.key, page.fields) })),
+      pages.map((page) => ({ ...page, fields: fieldsForPage(page.key, settings, page.fields) })),
       query,
+      allCatalogSections,
     ),
   );
   const sections = current ? panelSections(current.key, pageFields) : [];
@@ -451,26 +285,23 @@ export default function DeviceSettings({
     ? pageFields.filter((f) => f.group === activeSection)
     : pageFields;
   // One basket for the whole device: edits on any page count, and a review sends them all.
-  const changedFields = settings
-    ? allPages.flatMap((page) =>
-        fieldsFor(page.key, page.fields).filter((f) => {
-          const currentValue = rawFieldValue(settings, f);
-          return (
-            f.editable &&
-            currentValue !== null &&
-            drafts[f.key] !== undefined &&
-            drafts[f.key] !== currentValue
-          );
-        }),
-      )
-    : [];
+  const changedFields = computeChangedFields(settings, allPages, drafts);
+  const totalBasketCount = changedFields.length + sectionOps.length;
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const hasManagementMove = changedFields.some((f) => f.management);
-  // Moving the router (or the device that hands out addresses) cuts every device off until it
-  // reconnects, so it has its own tick box. The server refuses the preview without it.
   const needsRouterMoveAck =
     hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
+
+  useEffect(() => {
+    if (totalBasketCount === 0 || applyPhase === "applying") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [totalBasketCount, applyPhase]);
+
   const securityWarning = (() => {
     if (!settings) return "";
     let hasWPA3Only = false,
@@ -502,12 +333,11 @@ export default function DeviceSettings({
     return parts.join(" ");
   })();
 
-  async function refreshSettings() {
+  async function refreshSettings(keepDrafts = false) {
     if (!deviceId) return;
     setLoadingSettings(true);
     setError("");
     try {
-      // Ask the device for a fresh read first; if it cannot be reached the stored one is shown.
       await apiJSON(
         "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
         "POST",
@@ -522,33 +352,40 @@ export default function DeviceSettings({
       );
       setSettings(data);
       onRead?.({ at: data.read_at, source: data.read_source });
-      setDrafts({});
-      setUnlockedFields({});
       setPreview(null);
-      setReviewOpen(false);
-      setAckDisruption(false);
-      setTypedName("");
-      setAddressChange(false);
-      setManagementChange(false);
+      setStaleError(false);
+      if (!keepDrafts) {
+        setDrafts({});
+        setSectionOps([]);
+        setUnlockedFields({});
+        setReviewOpen(false);
+        setAckDisruption(false);
+        setAckRouterMove(false);
+        setTypedName("");
+        setAddressChange(false);
+        setManagementChange(false);
+      }
     } catch (e) {
-      setSettings(null);
+      if (!keepDrafts) setSettings(null);
       setError(e instanceof Error ? e.message : "Could not refresh device settings");
     } finally {
       setLoadingSettings(false);
     }
   }
 
+  async function fetchHistory(): Promise<ConfigChangeBatchRecord[]> {
+    return apiJSON<ConfigChangeBatchRecord[]>(
+      "/api/devices/" + encodeURIComponent(deviceId) + "/config-change-batches",
+      "GET",
+      undefined,
+      "Could not load settings history",
+    );
+  }
+
   async function loadHistory() {
     if (!deviceId || role !== "admin") return;
     try {
-      setHistory(
-        await apiJSON<ConfigChangeBatchRecord[]>(
-          "/api/devices/" + encodeURIComponent(deviceId) + "/config-change-batches",
-          "GET",
-          undefined,
-          "Could not load settings history",
-        ),
-      );
+      setHistory(await fetchHistory());
     } catch {
       /* History does not block reading or editing. */
     }
@@ -556,7 +393,7 @@ export default function DeviceSettings({
 
   async function doPreview(e?: FormEvent) {
     e?.preventDefault();
-    if (!settings || !changedFields.length) return;
+    if (!settings || totalBasketCount === 0) return;
     const normalized = new Map<string, string>();
     for (const f of changedFields) {
       let next = drafts[f.key] ?? "";
@@ -572,40 +409,44 @@ export default function DeviceSettings({
     }
     setBusy(true);
     setMessage(null);
+    setStaleError(false);
+    setApplyPhase("idle");
+    setApplyResult(null);
     setPreview(null);
-    const baseVersions = Object.fromEntries(
-      Object.entries(settings.packages).map(([name, pkg]) => [name, pkg.version]),
-    );
     try {
+      const payload = buildBatchPreviewPayload({
+        settings,
+        changedFields,
+        drafts,
+        sectionOps,
+        normalized,
+        unlockedFields,
+        ackDisruption,
+        typedName,
+        needsRouterMoveAck,
+        ackRouterMove,
+      });
       const data = await apiJSON<ConfigChangeBatchRecord>(
         "/api/devices/" + encodeURIComponent(deviceId) + "/config-change-batches",
         "POST",
-        {
-          base_versions: baseVersions,
-          changes: changedFields.map((f) => ({
-            setting: f.key,
-            value: normalized.get(f.key) ?? drafts[f.key],
-            unlock_existing:
-              f.unlock_required && rawFieldValue(settings, f) !== ""
-                ? Boolean(unlockedFields[f.key])
-                : false,
-          })),
-          acknowledge_disruption: ackDisruption,
-          confirm_name: typedName,
-          acknowledge_router_move: needsRouterMoveAck && ackRouterMove,
-        },
+        payload,
         "Could not preview the settings changes",
       );
       setPreview(data);
       setAddressChange(hasAddressChange);
       setManagementChange(hasManagementMove);
-      setReviewOpen(false);
+      setReviewOpen(true);
       await loadHistory();
-    } catch (e) {
-      setMessage({
-        tone: "error",
-        text: e instanceof Error ? e.message : "Could not preview the settings changes",
-      });
+    } catch (err) {
+      if (isStaleConfigError(err)) {
+        setStaleError(true);
+        setReviewOpen(true);
+      } else {
+        setMessage({
+          tone: "error",
+          text: err instanceof Error ? err.message : "Could not preview the settings changes",
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -614,7 +455,12 @@ export default function DeviceSettings({
   async function undoBatch(id: number, acknowledge = false) {
     setBusy(true);
     setMessage(null);
+    setStaleError(false);
+    setApplyPhase("idle");
+    setApplyResult(null);
+    setPendingDisruptiveUndoId(null);
     setPreview(null);
+    setReviewOpen(true);
     try {
       const data = await apiJSON<ConfigChangeBatchRecord>(
         "/api/devices/" + encodeURIComponent(deviceId) + "/config-change-batches/" + id + "/undo",
@@ -626,16 +472,9 @@ export default function DeviceSettings({
       await loadHistory();
     } catch (e) {
       const text = e instanceof Error ? e.message : "Could not preview the undo";
-      if (
-        !acknowledge &&
-        text.startsWith("acknowledge that") &&
-        (await confirm({
-          title: "Preview the undo?",
-          body: "Undoing this may make Wi-Fi clients reconnect. Continue to the preview?",
-          confirmLabel: "Continue",
-        }))
-      ) {
-        await undoBatch(id, true);
+      if (!acknowledge && text.startsWith("acknowledge that")) {
+        setPendingDisruptiveUndoId(id);
+        setAckUndoDisruption(false);
         return;
       }
       setMessage({ tone: "error", text });
@@ -644,45 +483,66 @@ export default function DeviceSettings({
     }
   }
 
+  async function handleOutcome(data: ConfigChangeBatchRecord) {
+    const notSaved =
+      data.status === "applied" && data.detail.includes("inventory address could not be saved");
+    setPreview(null);
+    setApplyResult(data);
+    setApplyPhase(
+      data.status === "applied"
+        ? "applied"
+        : data.status === "rolled_back"
+          ? "rolled_back"
+          : "failed",
+    );
+    setMessage({
+      tone: data.status === "applied" && !notSaved ? "notice" : "error",
+      text:
+        data.status === "applied"
+          ? (notSaved
+              ? "The device moved but its inventory address could not be saved: "
+              : "Settings were applied, verified over a fresh connection, and confirmed. ") +
+            data.detail
+          : (data.status === "rolled_back" ? "Rolled back: " : "Not applied: ") + data.detail + ".",
+    });
+    setTypedName("");
+    setAddressChange(false);
+    setManagementChange(false);
+    await refreshSettings(data.status !== "applied");
+  }
+
   async function applyPreview() {
     if (!preview) return;
+    const batchId = preview.id;
     setBusy(true);
     setMessage(null);
+    setStaleError(false);
+    setApplyPhase("applying");
+    setApplyResult(null);
     try {
       const data = await apiJSON<ConfigChangeBatchRecord>(
         "/api/devices/" +
           encodeURIComponent(deviceId) +
           "/config-change-batches/" +
-          preview.id +
+          batchId +
           "/apply",
         "POST",
         { confirm_name: typedName },
         "Could not apply the settings changes",
       );
-      const notSaved =
-        data.status === "applied" && data.detail.includes("inventory address could not be saved");
-      setPreview(null);
-      setMessage({
-        tone: data.status === "applied" && !notSaved ? "notice" : "error",
-        text:
-          data.status === "applied"
-            ? (notSaved
-                ? "The device moved but its inventory address could not be saved: "
-                : "Settings were applied, verified over a fresh connection, and confirmed. ") +
-              data.detail
-            : (data.status === "rolled_back" ? "Rolled back: " : "Not applied: ") +
-              data.detail +
-              ".",
-      });
-      setTypedName("");
-      setAddressChange(false);
-      setManagementChange(false);
-      await refreshSettings();
+      await handleOutcome(data);
     } catch (e) {
-      setMessage({
-        tone: "error",
-        text: e instanceof Error ? e.message : "Could not apply the settings changes",
-      });
+      // If the HTTP call dropped while the device restarted network/SSH, poll until resolved.
+      const polled = await pollBatchOutcome(fetchHistory, batchId);
+      if (polled) {
+        await handleOutcome(polled);
+      } else {
+        setApplyPhase("failed");
+        setMessage({
+          tone: "error",
+          text: e instanceof Error ? e.message : "Could not apply the settings changes",
+        });
+      }
     } finally {
       setBusy(false);
       await loadHistory();
@@ -691,9 +551,14 @@ export default function DeviceSettings({
 
   function discardChanges() {
     setDrafts({});
+    setSectionOps([]);
     setUnlockedFields({});
     setPreview(null);
     setReviewOpen(false);
+    setStaleError(false);
+    setApplyPhase("idle");
+    setApplyResult(null);
+    setPendingDisruptiveUndoId(null);
     setAckDisruption(false);
     setAckRouterMove(false);
     setTypedName("");
@@ -702,43 +567,49 @@ export default function DeviceSettings({
     setMessage(null);
   }
 
-  // Plain changes go straight to the preview. Changes that need a tick box or the typed device
-  // name open the review form first; the bar never applies anything by itself.
-  function startReview() {
-    setMessage(null);
-    if (hasDisruptiveChange || needsRouterMoveAck || hasAddressChange) {
-      setReviewOpen(true);
-      return;
-    }
-    void doPreview();
-  }
-
-  useEffect(() => {
-    if (reviewOpen) reviewRef.current?.scrollIntoView({ block: "center" });
-  }, [reviewOpen]);
-
-  function selectDevice(id: string) {
-    setDrafts({});
-    setUnlockedFields({});
+  function queueSectionOp(op: PendingSectionOp) {
     setPreview(null);
     setMessage(null);
-    setAckDisruption(false);
-    setTypedName("");
-    setAddressChange(false);
-    setManagementChange(false);
+    setStaleError(false);
+    setSectionOps((prev) => {
+      if (op.op === "reorder") {
+        const filtered = prev.filter(
+          (o) =>
+            !(o.op === "reorder" && o.config === op.config && o.section_type === op.section_type),
+        );
+        return [...filtered, op];
+      }
+      if (op.op === "delete_section" && prev.some((o) => o.id === op.id)) return prev;
+      return [...prev, op];
+    });
+  }
+
+  function removeQueuedSectionOp(id: string) {
+    setPreview(null);
+    setSectionOps((prev) => prev.filter((o) => o.id !== id));
+  }
+
+  function startReview() {
+    setMessage(null);
+    setStaleError(false);
+    setApplyPhase("idle");
+    setApplyResult(null);
+    setPendingDisruptiveUndoId(null);
+    setReviewOpen(true);
+  }
+
+  function selectDevice(id: string) {
+    discardChanges();
     setPageKey("interfaces");
     setDeviceId(id);
     navigate(id ? "/settings/" + encodeURIComponent(id) : "/settings");
   }
 
-  // The sub-page is part of the address, so Raw UCI (and every other section) can be reloaded,
-  // bookmarked and reached with the browser's back button instead of living only in component state.
+  // Keep drafts, unlock checkboxes and acknowledgements across sub-pages so cross-page
+  // batches accumulate into one shared basket.
   function selectPage(key: string) {
     pickerRef.current?.removeAttribute("open");
     setPageKey(key);
-    setPreview(null);
-    setUnlockedFields({});
-    setAckDisruption(false);
     setMessage(null);
     const url = new URL(window.location.href);
     if (key === "interfaces") url.searchParams.delete("page");
@@ -752,7 +623,7 @@ export default function DeviceSettings({
         {catalogPages.map((p, i) => {
           const Icon = pageIcons[p.key] ?? SlidersHorizontal;
           const group = catalogGroupName(p.group);
-          const pending = pendingFor(p.key, p.fields);
+          const pending = pendingFor(p.key, p.packages, p.fields);
           return (
             <Fragment key={p.key}>
               {group !== catalogGroupName(catalogPages[i - 1]?.group ?? "") && (
@@ -786,7 +657,7 @@ export default function DeviceSettings({
   }
 
   return (
-    <div className={"device-settings" + (changedFields.length ? " has-basket" : "")}>
+    <div className={"device-settings" + (totalBasketCount ? " has-basket" : "")}>
       {!deviceId && (
         <div className="settings-toolbar">
           <Select
@@ -826,9 +697,9 @@ export default function DeviceSettings({
               <details className="settings-picker" ref={pickerRef}>
                 <summary>
                   <span className="settings-picker-name">{current?.label ?? "Settings"}</span>
-                  {pendingFor(current?.key ?? "", current?.fields) > 0 && (
+                  {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields) > 0 && (
                     <span className="settings-pending">
-                      {pendingFor(current?.key ?? "", current?.fields)}
+                      {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields)}
                     </span>
                   )}
                   <ChevronDown size={16} />
@@ -883,7 +754,7 @@ export default function DeviceSettings({
                     <RefreshButton
                       onRefresh={() => {
                         setMessage(null);
-                        return refreshSettings();
+                        return refreshSettings(true);
                       }}
                       label="Reload"
                       disabled={!deviceId || loadingSettings || busy}
@@ -990,6 +861,7 @@ export default function DeviceSettings({
                                       setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);
                                       setMessage(null);
+                                      setStaleError(false);
                                       setAckDisruption(false);
                                       setAckRouterMove(false);
                                     }}
@@ -1016,7 +888,20 @@ export default function DeviceSettings({
                     })}
                   </div>
                 )}
-                {packageNames.length > 0 && (
+                {pageSections.map((sec) => (
+                  <SectionList
+                    key={`${sec.package}.${sec.type}`}
+                    section={sec}
+                    settings={settings}
+                    simple={simple}
+                    role={role}
+                    busy={busy}
+                    sectionOps={sectionOps}
+                    onQueueOp={queueSectionOp}
+                    onRemoveQueuedOp={removeQueuedSectionOp}
+                  />
+                ))}
+                {packageNames.length > 0 && (!simple || current?.key === "advanced") && (
                   <details className="settings-more settings-tech">
                     <summary>
                       <Wrench size={16} />{" "}
@@ -1075,169 +960,19 @@ export default function DeviceSettings({
                     <p>No configuration packages are assigned to this section yet.</p>
                   </div>
                 )}
-                {role === "admin" && history.length > 0 && (
-                  <div className="table-card settings-batch-history">
-                    <div className="table-meta">
-                      <span>
-                        <History size={15} /> Recent changes
-                      </span>
-                      <span>Newest first</span>
-                    </div>
-                    <div className="table-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>CHANGES</th>
-                            <th>RESULT</th>
-                            <th>WHEN</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {history.slice(0, 10).map((change) => (
-                            <tr key={change.id}>
-                              <td>
-                                {change.changes.map((c) => (
-                                  <div className="settings-history-item" key={c.setting}>
-                                    <b>{niceLabel(c.label)}</b>
-                                    <span className="config-value">
-                                      {nice(c.old_value || "(not set)")}
-                                    </span>{" "}
-                                    →{" "}
-                                    <span className="config-value">
-                                      {nice(c.new_value || "(empty)")}
-                                    </span>
-                                  </div>
-                                ))}
-                              </td>
-                              <td>
-                                <span className={"status " + batchStatusTone[change.status]}>
-                                  <i />
-                                  {batchStatusText[change.status]}
-                                </span>
-                                {change.undo_of && <small>Undo of #{change.undo_of}</small>}
-                                {change.detail && <small>{change.detail}</small>}
-                                {change.can_undo && (
-                                  <div className="tools">
-                                    <Button
-                                      size="sm"
-                                      variant="secondary"
-                                      type="button"
-                                      disabled={busy}
-                                      onClick={() => void undoBatch(change.id)}
-                                      title="Put the old values back. Preview first."
-                                    >
-                                      <Undo2 size={14} /> Undo
-                                    </Button>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="last-seen">
-                                {shortTime(change.finished_at ?? change.created_at)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                {role === "admin" && (
+                  <SettingsHistory
+                    history={history}
+                    busy={busy}
+                    onUndo={(id) => void undoBatch(id)}
+                  />
                 )}
               </>
             )}
           </section>
         </div>
       )}
-      {role === "admin" && changedFields.length > 0 && reviewOpen && (
-        <form className="settings-batch-editor" ref={reviewRef} onSubmit={doPreview}>
-          <div>
-            <b>
-              Review {changedFields.length} change{changedFields.length === 1 ? "" : "s"}
-            </b>
-            <p>
-              Only the boxes you changed are sent. You will see a preview before anything happens.
-              Changing this device's own address also needs you to type its name.
-            </p>
-          </div>
-          {hasDisruptiveChange && (
-            <Checkbox
-              checked={ackDisruption}
-              onChange={setAckDisruption}
-              label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."
-            />
-          )}
-          {needsRouterMoveAck && (
-            <Checkbox
-              checked={ackRouterMove}
-              onChange={setAckRouterMove}
-              label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
-            />
-          )}
-          {(hasAddressChange || addressChange) && (
-            <label className="settings-risk-ack">
-              Type <code>{selectedDevice?.name || "the device name"}</code> to confirm the network
-              address change
-              <input
-                aria-label="Type the device name"
-                autoComplete="off"
-                value={typedName}
-                onChange={(e) => setTypedName(e.target.value)}
-              />
-            </label>
-          )}
-          <Button
-            variant="secondary"
-            type="submit"
-            disabled={
-              busy ||
-              !changedFields.length ||
-              (hasDisruptiveChange && !ackDisruption) ||
-              (needsRouterMoveAck && !ackRouterMove) ||
-              (hasAddressChange && typedName !== (selectedDevice?.name ?? ""))
-            }
-          >
-            <Eye size={15} /> Preview {changedFields.length || ""} change
-            {changedFields.length === 1 ? "" : "s"}
-          </Button>
-        </form>
-      )}
-      {message && <div className={message.tone}>{message.text}</div>}
-      {preview && (
-        <div className="change-preview settings-batch-preview">
-          <div>
-            <b>
-              {preview.undo_of ? "Undo preview" : "Settings preview"} · {preview.changes.length}{" "}
-              change{preview.changes.length === 1 ? "" : "s"}
-            </b>
-            <div className="settings-batch-diff">
-              {preview.changes.map((c) => (
-                <div key={c.setting}>
-                  <b>{niceLabel(c.label)}</b>
-                  <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
-                  <span className="config-value">{nice(c.new_value || "(empty)")}</span>
-                </div>
-              ))}
-            </div>
-            <small className="field-help">
-              Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt rollback
-              and verifies over a fresh connection.
-            </small>
-            {managementChange && (
-              <div className="notice">
-                This moves the device. OpenManage reconnects at the new address before confirming;
-                if it cannot, the rollback timer restores the old address. This batch cannot be
-                undone from history.
-              </div>
-            )}
-          </div>
-          <Button
-            variant="primary"
-            type="button"
-            disabled={busy || (addressChange && typedName !== (selectedDevice?.name ?? ""))}
-            onClick={() => void applyPreview()}
-          >
-            <ShieldCheck size={15} /> {busy ? "Applying…" : "Apply with rollback"}
-          </Button>
-        </div>
-      )}
+      {!reviewOpen && message && <div className={message.tone}>{message.text}</div>}
       {role === "admin" && selectedDevice && (
         <details className="settings-more">
           <summary>
@@ -1252,20 +987,60 @@ export default function DeviceSettings({
           <TemplateCopy
             device={selectedDevice}
             devices={devices}
-            onChanged={() => void refreshSettings()}
+            onChanged={() => void refreshSettings(false)}
           />
         </details>
       )}
-      {role === "admin" && selectedDevice && changedFields.length > 0 && (
+      {role === "admin" && selectedDevice && totalBasketCount > 0 && (
         <BasketBar
-          count={changedFields.length}
+          count={totalBasketCount}
           deviceName={selectedDevice.name}
           busy={busy}
           onDiscard={discardChanges}
           onReview={startReview}
         />
       )}
-      {dialog}
+      <SettingsReviewDrawer
+        open={role === "admin" && reviewOpen}
+        onClose={() => {
+          setReviewOpen(false);
+          setPendingDisruptiveUndoId(null);
+        }}
+        device={selectedDevice}
+        settings={settings}
+        changedFields={changedFields}
+        drafts={drafts}
+        sectionOps={sectionOps}
+        hasDisruptiveChange={hasDisruptiveChange}
+        ackDisruption={ackDisruption}
+        onAckDisruptionChange={setAckDisruption}
+        needsRouterMoveAck={needsRouterMoveAck}
+        ackRouterMove={ackRouterMove}
+        onAckRouterMoveChange={setAckRouterMove}
+        hasAddressChange={hasAddressChange}
+        addressChange={addressChange}
+        managementChange={managementChange}
+        typedName={typedName}
+        onTypedNameChange={setTypedName}
+        busy={busy}
+        staleError={staleError}
+        onReloadKeepingDrafts={() => void refreshSettings(true)}
+        errorMessage={message?.tone === "error" ? message.text : ""}
+        noticeMessage={message?.tone === "notice" ? message.text : ""}
+        preview={preview}
+        applyPhase={applyPhase}
+        applyResult={applyResult}
+        pendingDisruptiveUndoId={pendingDisruptiveUndoId}
+        ackUndoDisruption={ackUndoDisruption}
+        onAckUndoDisruptionChange={setAckUndoDisruption}
+        onConfirmDisruptiveUndo={() => {
+          if (pendingDisruptiveUndoId !== null) void undoBatch(pendingDisruptiveUndoId, true);
+        }}
+        onCancelDisruptiveUndo={() => setPendingDisruptiveUndoId(null)}
+        onPreview={(e) => void doPreview(e)}
+        onApply={() => void applyPreview()}
+        onUndo={(id) => void undoBatch(id)}
+      />
     </div>
   );
 }

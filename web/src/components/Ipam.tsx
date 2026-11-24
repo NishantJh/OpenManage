@@ -26,6 +26,7 @@ import { apiJSON } from "../api";
 import { can } from "../permissions";
 import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
 import IpamAutoRules from "./IpamAuto";
+import IpamTidy from "./IpamTidy";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamCheckQueue from "./IpamCheckQueue";
@@ -60,7 +61,7 @@ const tabs: { key: Tab; label: string; action?: string }[] = [
 const tabShown = (t: (typeof tabs)[number]) => !t.action || can(t.action);
 const tabKeys = tabs.map((t) => t.key as string);
 
-export default function Ipam({ role }: { role: Role }) {
+export default function Ipam({ role, simple = false }: { role: Role; simple?: boolean }) {
   const [view, setView] = useState<IpamView | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -333,6 +334,13 @@ export default function Ipam({ role }: { role: Role }) {
     return p >= 0 && p <= 30 ? Math.max(1, 2 ** (32 - p) - 2) : 0;
   };
   const shown = tabs.filter(tabShown);
+  // Simple mode keeps Overview and Addresses in the tab row; the rest stay under "More" and are
+  // never removed (P6). A direct ?tab= link still works.
+  const baseTabs = simple
+    ? shown.filter((t) => t.key === "overview" || t.key === "addresses")
+    : shown;
+  const moreTabs = simple ? shown.filter((t) => !baseTabs.includes(t)) : [];
+  const moreCurrent = moreTabs.find((t) => t.key === tab);
   const [subnetFilter, setSubnetFilter] = useState("");
   const filtered = rows.filter((a) => !subnetFilter || a.subnet === subnetFilter);
   const [openRow, setOpenRow] = useState("");
@@ -354,7 +362,7 @@ export default function Ipam({ role }: { role: Role }) {
   const statusTone: Record<string, "ok" | "info" | "mute" | "warn"> = {
     Reserved: "ok",
     DHCP: "info",
-    Fixed: "mute",
+    "Probably fixed": "mute",
     "Seen only": "warn",
   };
   const status = (a: IpamAddress) =>
@@ -363,14 +371,29 @@ export default function Ipam({ role }: { role: Role }) {
       : a.sources.includes("lease")
         ? "DHCP"
         : a.fixed_ip
-          ? "Fixed"
+          ? "Probably fixed"
           : "Seen only";
   const untagged = (plan?.suggestions ?? []).filter((s) => !roleOf(s.ip));
   const hostOf = (ip: string) => view?.addresses.find((a) => a.ip === ip)?.hostname ?? "";
   return (
     <div className="ipam">
       <div className="ipam-tabs">
-        <Tabs items={shown} value={tab} onChange={changeTab} label="Address sections" />
+        <Tabs
+          items={baseTabs}
+          value={moreCurrent ? ("" as Tab) : tab}
+          onChange={changeTab}
+          label="Address sections"
+        />
+        {moreTabs.length > 0 && (
+          <Menu
+            label={moreCurrent ? moreCurrent.label : "More"}
+            ariaLabel="More address sections"
+            items={moreTabs.map((t) => ({
+              label: t.label,
+              onSelect: () => changeTab(t.key),
+            }))}
+          />
+        )}
       </div>
       {error && <Callout tone="error">{error}</Callout>}
       {tagError && <Callout tone="error">{tagError}</Callout>}
@@ -575,17 +598,24 @@ export default function Ipam({ role }: { role: Role }) {
                 key: "status",
                 label: "Status",
                 render: (a) => (
-                  <span
-                    title={
-                      a.fixed_ip
-                        ? "Seen on the network without a lease or reservation. This is a guess."
-                        : undefined
-                    }
-                  >
-                    <StatusPill tone={statusTone[status(a)]} dot={false}>
-                      {status(a)}
-                    </StatusPill>
-                  </span>
+                  <>
+                    <span
+                      title={
+                        a.fixed_ip
+                          ? "Seen without a lease or reservation, so it probably keeps its own address. This is only a guess: a phone can look fixed while it sleeps. Nothing is changed from this guess."
+                          : undefined
+                      }
+                    >
+                      <StatusPill tone={statusTone[status(a)]} dot={false}>
+                        {status(a)}
+                      </StatusPill>
+                    </span>
+                    {a.fixed_ip && (
+                      <div className="muted">
+                        No lease or reservation; probably keeps its own address.
+                      </div>
+                    )}
+                  </>
                 ),
               },
               {
@@ -899,14 +929,31 @@ export default function Ipam({ role }: { role: Role }) {
 
       {tab === "auto" && can("put_auto_rule") && (
         <>
-          <Callout tone="info">All automatic helpers are off until you turn them on.</Callout>
-          <PlanAutoRules
+          {routers.length === 0 && (
+            <p className="muted">
+              Nothing to automate yet. Open the device that hands out addresses, then set it as the
+              DHCP host in its Role card.
+            </p>
+          )}
+          <IpamTidy
             routers={routers}
             hostname={hostOf}
             onDraft={reserve}
             onChanged={() => void load()}
           />
-          <IpamAutoRules onChanged={() => void load()} />
+          <details>
+            <summary className="muted more-options-summary">
+              More options and per-rule settings
+            </summary>
+            <PlanAutoRules
+              routers={routers}
+              hostname={hostOf}
+              onDraft={reserve}
+              onChanged={() => void load()}
+              showLog={false}
+            />
+            <IpamAutoRules onChanged={() => void load()} showLog={false} />
+          </details>
         </>
       )}
     </div>

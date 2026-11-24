@@ -17,7 +17,7 @@ export function PoolCard({
   isAdmin: boolean;
   onDone: () => void;
   // Set inside the "Check my addresses" queue: "No thanks" and Next move to the next item.
-  onNext?: (fixed: boolean) => void;
+  onNext?: (fixed: boolean, reason: "skip" | "next") => void;
 }) {
   const [why, setWhy] = useState(false),
     [hidden, setHidden] = useState(false);
@@ -132,7 +132,7 @@ export function PoolCard({
       )}
       {rc.result && onNext && (
         <div className="tools">
-          <Button variant="primary" onClick={() => onNext(rc.result!.status === "applied")}>
+          <Button variant="primary" onClick={() => onNext(rc.result!.status === "applied", "next")}>
             Next
           </Button>
         </div>
@@ -155,7 +155,7 @@ export function PoolCard({
           )}
           <Button
             variant="ghost"
-            onClick={() => (onNext ? onNext(false) : setHidden(true))}
+            onClick={() => (onNext ? onNext(false, "skip") : setHidden(true))}
             disabled={rc.busy}
           >
             No thanks
