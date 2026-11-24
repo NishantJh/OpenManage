@@ -73,12 +73,6 @@ type Device struct {
 	ReadAt time.Time
 }
 
-// Switch is a switch the user declared. Its own uplink arrives as a confirmed link.
-type Switch struct {
-	ID   string
-	Name string
-}
-
 // Client is an enrolled wired client (keyed hash as ID). Wi-Fi clients stay in
 // wifi_client_state and are not part of this input.
 type Client struct {
@@ -104,7 +98,6 @@ type Link struct {
 // passes time.Now and leaves StaleAfter at its default.
 type Input struct {
 	Devices    []Device
-	Switches   []Switch
 	Clients    []Client
 	Confirmed  []Link
 	Now        time.Time

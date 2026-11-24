@@ -172,7 +172,7 @@ func TestResolveSharedSegmentWithoutSwitch(t *testing.T) {
 	}
 
 	// The same port with a declared switch: both devices attach to it, port unknown.
-	in := Input{Now: testNow, Devices: base, Switches: []Switch{{ID: "sw", Name: "Hall switch"}},
+	in := Input{Now: testNow, Devices: base,
 		Confirmed: []Link{{ChildKind: KindSwitch, ChildID: "sw", ParentKind: KindDevice, ParentID: "router", ParentPort: "lan3", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring}}}
 	got = linksByChild(t, Resolve(in))
 	wantParent(t, got, "a1", KindSwitch, "sw", "", MediumCable, StateInferred)

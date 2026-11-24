@@ -35,6 +35,9 @@ type networkState struct {
 	ReadSource string           `json:"read_source"`
 	Devices    []device         `json:"devices"`
 	Clients    []wifiClientView `json:"clients"`
+	// Links is the connections store's answer to "what is plugged into what" (C1-C3): user-set
+	// confirmed rows plus the resolver's inferred, unknown and conflict rows.
+	Links []networkLink `json:"links"`
 	// UserFacts is the newest user edits (who and when), so pages can print "You set this, 3 Nov".
 	UserFacts []userFactView `json:"user_facts"`
 	// Usage is the last 24 hours of interface traffic with each interface's clients (N3). Null
@@ -73,7 +76,7 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	if err := a.db.QueryRow(ctx, `SELECT COALESCE((SELECT state_version FROM device_state_meta WHERE id=1), 0)`).Scan(&version); err != nil {
 		return networkState{}, err
 	}
-	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients}
+	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients, Links: []networkLink{}}
 	readAt, source, err := a.newestStateRead(ctx)
 	if err != nil {
 		return networkState{}, err
@@ -81,6 +84,13 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	st.ReadAt, st.ReadSource = readAt, source
 	if st.UserFacts, err = a.loadUserFacts(ctx); err != nil {
 		return networkState{}, err
+	}
+	// Links are best effort, like traffic: a failure must not blank every page that only needs
+	// devices. An empty list means the resolver has not run yet, not "nothing is connected".
+	if links, lerr := loadLinks(ctx, a.db); lerr == nil {
+		st.Links = links
+	} else {
+		log.Printf("network state: links could not be read")
 	}
 	// Traffic is best effort: a failed usage read must not blank every page that only needs devices.
 	if u, uerr := a.loadUsageView(ctx, networkStateUsageHours); uerr == nil {

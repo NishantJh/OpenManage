@@ -30,6 +30,8 @@ const (
 	mediumWifi         = "wifi"
 
 	linkSourceWiring = "wiring"
+	// linkSourceFDB is the resolver's evidence from the stored forwarding tables (C3).
+	linkSourceFDB = "fdb"
 
 	// linkEvidenceDays is how long poll evidence is kept.
 	linkEvidenceDays = 7
