@@ -137,8 +137,9 @@ func deleteUsageIface(ctx context.Context, tx pgx.Tx, deviceID, iface string) er
 
 // portClientsAreLocal reports whether the bridge FDB entries on one port belong to devices
 // plugged into that port. An access point's uplink port carries the whole LAN behind the router,
-// so its FDB entries are the router's clients, not clients of the AP. Without a wired uplink port
-// on record there is no safe way to tell the two apart, so an AP reports no port clients at all.
+// so its FDB entries are the router's clients, not clients of the AP. The uplink port comes from
+// the connections store (C7a); without one there is no safe way to tell the two apart, so an AP
+// reports no port clients at all.
 func portClientsAreLocal(role, port, uplinkPort string) bool {
 	if role != "access_point" {
 		return true
