@@ -2,7 +2,7 @@
 
 Part of the [plan](../../plan.md) · [all docs](../../plan.md#docs-map) · [reviews](../reviews.md)
 
-Read-only audit for the W7 reply-wording work ([code review](../reviews/code-review-2026-11-15.md)). Every `writeError(` call in `cmd/openmanage/*.go` (not tests) is listed once, with its message, who it is for, the jargon it carries and whether [plainError.ts](../../web/src/plainError.ts) already rewrites it in simple mode. Nothing was changed; this is the list the rewrite needs.
+Read-only audit for the W7 reply-wording work ([code review](../reviews/code-review-2026-11-15.md)). Every `writeError(` call in `cmd/openmanage/*.go` (not tests) is listed once, with its message, who it is for, the jargon it carries and whether [plainError.ts](../../web/src/plainError.ts) already rewrites it in simple mode. Nothing was changed; this is the list the rewrite needs. It is a hand audit: no generator exists, so refreshing it means repeating the same search by hand.
 
 How to read a row:
 

@@ -197,6 +197,6 @@ From the [docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11
 
 - [x] Fix broken links (12 found by a local check, all fixed); `reviews/ui-mockup-diff-2026-11-21.md` in the review index: open.
 - [x] Add `device-data`, `connections` and `ap-only-mode` to the docs map; process folders: open. Ownership rules added to the docs map: a feature doc owns design and as-built, `api.md` owns payloads, `ui.md` owns the current pages, `ui-redesign.md` owns slice history, `plan.md` summarizes and this file holds detail.
-- [ ] Label `reviews/error-strings.md` as generated: open; no generator exists, it is a hand audit, so label it as such instead.
+- [x] Label `reviews/error-strings.md` as a hand audit, not generated: labeled 2026-11-24 (no generator exists).
 - [x] Link `ideas/forum-ideas.md` from the docs map; mockup note: open.
-- [ ] Move the durable outside-agent rules into `AGENTS.md` or `development.md`, then delete the finished briefs (`glm-tasks`, round 3, round 4) once rounds 5-8 merge.
+- [x] Move the durable outside-agent rules into `development.md`, then delete the finished briefs once their items are merged or closed: done 2026-11-24 for `glm-tasks` (round 3 and round 4 briefs were already gone).

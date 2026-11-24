@@ -219,6 +219,16 @@ Before deleting, `--apply` writes local backup refs under `refs/backup/prune-<st
 
 Repository settings already delete branches on merge, so this covers work pushed outside that flow: agent branches, rebases, and direct pushes. It does not prune workflow files, because every file in `.github/workflows/` is part of the CI contract in [AGENTS.md](../AGENTS.md). The script reads at most 2000 pull requests; past that, older merged branches are kept rather than deleted.
 
+## Outside agents (handoff briefs)
+
+Handoff briefs for outside agents sit in `docs/handoffs/`. A brief is deleted once every item in it is merged or closed, and only the durable rules move here; the history stays in git.
+
+- Branch `ext/<function>` from the latest `main`. Never put a tool name (`claude`, `glm`, `ai`) in a branch.
+- Draft pull request titled `[ext] ...`, one task per pull request, one commit per task, and each commit builds and passes tests alone. An item that turns out to be done already is skipped and named in the pull request body, with the pull request or commit that closed it.
+- Before starting, check open pull requests and those merged in the last few days. Stop if an open pull request touches the same files.
+- Never self-merge. The owner or a reviewer merges after the checks on the exact head are green, as [AGENTS.md](../AGENTS.md) requires.
+- A UI brief's pull request body carries the side-by-side images and an empty "Differs from mockup" list. When a tool adds a hidden attribution comment naming the requesting account, it goes first in the body.
+
 ## Static analysis (gosec + Semgrep)
 
 CI job `static-analysis` in `.github/workflows/security-checks.yml`. Fails on any finding. Local only: no Semgrep login, no telemetry, no SARIF upload. Semgrep rules (Go set) are fetched from a pinned `semgrep-rules` commit; bump `SEMGREP_RULES_SHA` / `SEMGREP_VERSION` / `GOSEC_VERSION` deliberately.
