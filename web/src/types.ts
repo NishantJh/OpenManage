@@ -1813,6 +1813,38 @@ export type VlanAPApplyRun = {
   finished_at?: string | null;
   undone_at?: string | null;
 };
+export type IGMPBridgeState = {
+  section: string;
+  name: string;
+  igmp_snooping: boolean;
+  multicast_querier: boolean;
+  is_management: boolean;
+};
+export type IGMPSnoopingStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  bridges: IGMPBridgeState[];
+  querier_name?: string;
+  has_querier: boolean;
+  mdns_clients: string[];
+  recommended: boolean;
+  recommend_reason?: string;
+  prefer_m2u_note: string;
+  known_issues: string[];
+  busy_reason?: string;
+};
+export type IGMPSnoopingPlan = {
+  section: string;
+  bridge_name: string;
+  enabled: boolean;
+  multicast_querier: boolean;
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
 export type AttentionSeverity = "problem" | "warning" | "note";
 export type AttentionItem = {
   key: string;

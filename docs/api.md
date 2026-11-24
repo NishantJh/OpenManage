@@ -91,6 +91,10 @@ Pillar 11 S7c. Three guided checks that combine stored data with a few fixed, re
 
 - `GET /api/config-schema`: returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
 - `GET /api/devices/{id}/settings`: reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
+- `GET /api/devices/{id}/igmp-snooping`: returns stored bridge IGMP snooping/querier states, detected mDNS/IPTV clients, known issues, and recommendation flag without opening SSH. Admin.
+- `POST /api/devices/{id}/igmp-snooping/preview`: reads the live bridge configuration, checks the IGMP querier and mDNS-break acknowledgement rules, and returns exact staged UCI ops and guards. Admin.
+- `POST /api/devices/{id}/igmp-snooping/apply`: applies bridge `igmp_snooping` / `multicast_querier` via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
+- `POST /api/devices/{id}/igmp-snooping/undo`: disables bridge IGMP snooping and restores prior querier settings via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
 
 ## Shared settings and fleet previews
 

@@ -658,3 +658,38 @@ func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attenti
 	}
 	return out, nil
 }
+
+func (a *app) attentionIGMPItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	_, iptv, _, _ := a.loadIGMPContextFromStore(ctx)
+	if len(iptv) == 0 {
+		return nil, nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices WHERE role='router' ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		if cfgs, err := a.stateConfigs(ctx, []string{id}); err == nil {
+			if sc, ok := cfgs[id]; ok {
+				enabled := false
+				for _, b := range listBridgeStates(sc.Cfg) {
+					if b.IGMPSnooping {
+						enabled = true
+						break
+					}
+				}
+				if enabled {
+					continue
+				}
+			}
+		}
+		out = append(out, igmpAttentionItem(id, name, fmt.Sprintf("Multicast/IPTV traffic detected (%s).", strings.Join(iptv, ", ")), now))
+	}
+	return out, rows.Err()
+}
