@@ -804,6 +804,7 @@ func (a *app) undoGuestNetwork(w http.ResponseWriter, r *http.Request) {
 	failed := a.runGuestNetworkRemoval(undoCtx, &run, user.ID)
 	if failed == "" {
 		run.Status = "undone"
+		run.Detail = ""
 		run.Undone = true
 		run.CanUndo = false
 	} else {
