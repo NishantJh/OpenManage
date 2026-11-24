@@ -796,7 +796,8 @@ export default function PlanCanvas({
               {c.connected && c.signal_dbm !== null ? " · " + c.signal_dbm + " dBm" : ""}
             </span>
             <small>
-              {c.mac_hint} · {c.connected ? "connected" : "last seen " + timeAgo(c.last_seen)} ·{" "}
+              {c.mac ?? c.mac_hint} ·{" "}
+              {c.connected ? "connected" : "last seen " + timeAgo(c.last_seen)} ·{" "}
               {confidenceText[c.placement_confidence] ?? ""}
             </small>
           </Tip>

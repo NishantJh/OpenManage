@@ -272,6 +272,8 @@ export type WifiClient = {
   label: string;
   name: string;
   mac_hint: string;
+  /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
+  mac?: string;
   hidden: boolean;
   device_id: string;
   interface: string;

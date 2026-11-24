@@ -715,10 +715,13 @@ func (a *app) pruneWifiClients(parent context.Context) {
 }
 
 type wifiClientView struct {
-	ID             string     `json:"id"`
-	Label          string     `json:"label"`
-	Name           string     `json:"name"` // hostname the router's DHCP server knows, if any
-	MACHint        string     `json:"mac_hint"`
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Name    string `json:"name"` // hostname the router's DHCP server knows, if any
+	MACHint string `json:"mac_hint"`
+	// MAC is the full address. Administrators only: it is never stored in the shared snapshot and
+	// is filled per request by withClientMACs.
+	MAC            string     `json:"mac,omitempty"`
 	Hidden         bool       `json:"hidden"`
 	DeviceID       string     `json:"device_id"`
 	Interface      string     `json:"interface"`
@@ -822,11 +825,50 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 	return out, nil
 }
 
+// withClientMACs returns a copy of clients with the full MAC filled in for roles that may see
+// it. The input (possibly the shared cached snapshot) is never modified. A client whose MAC
+// cannot be read keeps the masked hint only.
+func (a *app) withClientMACs(ctx context.Context, role string, clients []wifiClientView) []wifiClientView {
+	if !canDo(role, "see_client_macs") || len(clients) == 0 {
+		return clients
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return clients
+	}
+	rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), client_key, mac_ciphertext FROM wifi_clients
+		WHERE client_key IN (SELECT client_key FROM wifi_client_state)`)
+	if err != nil {
+		return clients
+	}
+	defer rows.Close()
+	macs := map[string]string{}
+	for rows.Next() {
+		var id string
+		var k, ct []byte
+		if rows.Scan(&id, &k, &ct) != nil {
+			continue
+		}
+		if m, err := openSecret(key, ct, clientAAD(k)); err == nil {
+			macs[id] = string(m)
+		}
+	}
+	out := make([]wifiClientView, len(clients))
+	copy(out, clients)
+	for i := range out {
+		out[i].MAC = macs[out[i].ID]
+	}
+	return out
+}
+
 func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	out, err := a.loadWifiClients(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withClientMACs(r.Context(), user.Role, out)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
