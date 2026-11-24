@@ -193,7 +193,18 @@ config host
 		}
 		return out.Items, out.Skipped, rec.Body.String()
 	}
-	admin, _, _ := get("", "admin") // administrators get full MACs in fixes, as on the old endpoints
+	var adminUID, roUID string
+	for name, dst := range map[string]*string{"ipam-queue-admin": &adminUID, "ipam-queue-ro": &roUID} {
+		role := "admin"
+		if dst == &roUID {
+			role = "readonly"
+		}
+		if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role)
+			VALUES($1,'x',$2) RETURNING id::text`, name, role).Scan(dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin, _, _ := get(adminUID, "admin") // administrators get full MACs in fixes, as on the old endpoints
 	var dhcp int
 	for _, it := range admin {
 		if it.Source == queueDHCP {
@@ -203,7 +214,7 @@ config host
 	if dhcp == 0 {
 		t.Fatalf("admin queue has no DHCP card for the unnamed reservation: %+v", admin)
 	}
-	ro, _, roBody := get("", "readonly")
+	ro, _, roBody := get(roUID, "readonly")
 	if strings.Contains(roBody, "00:00:01") {
 		t.Fatal("full MAC in read-only queue")
 	}
