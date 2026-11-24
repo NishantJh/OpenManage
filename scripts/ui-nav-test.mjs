@@ -150,7 +150,7 @@ try {
   assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
   assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");
   await page.getByText("Changed outside OpenManage").waitFor();
-  for (const [tab, path] of [["Backups", "/devices/d1/backups"], ["Firmware", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
+  for (const [tab, path] of [["Status", "/devices/d1/status"], ["Tools", "/devices/d1/tools"], ["Backups", "/devices/d1/backups"], ["Firmware", "/devices/d1/updates"], ["Settings", "/settings/d1"], ["Overview", "/devices/d1"]]) {
     await page.locator(".device-page .page-tabs a", { hasText: tab }).click();
     assert.equal(new URL(page.url()).pathname, path, `device tab ${tab}`);
     await page.locator("h1", { hasText: "Hall AP" }).waitFor();
@@ -160,7 +160,7 @@ try {
   await page.getByRole("link", { name: "All devices" }).click();
   await page.locator("h2", { hasText: "All devices" }).waitFor();
   await resetRoutes(page);
-  console.log("PASS: device page with Overview, Settings, Backups and Firmware tabs");
+  console.log("PASS: device page with Overview, Settings, Status, Tools, Backups and Firmware tabs");
   // Settings editor: secret fields stay hidden, disruptive changes require explicit
   // acknowledgement, and preview/apply send only the edited curated field.
   await page.setViewportSize({ width: 1280, height: 900 });

@@ -13,6 +13,44 @@ export type Device = {
   has_key: boolean;
   wifi_absent: boolean;
 };
+export type DeviceStatusRoute = {
+  family: string;
+  target: string;
+  gateway?: string;
+  device?: string;
+  metric?: number;
+  line: string;
+};
+export type DeviceStatusSnapshot = {
+  read_at: string;
+  routes: DeviceStatusRoute[];
+  connections: { used: number; max: number };
+  counters: string[];
+  processes: { total: number; rows: string[] };
+};
+export type DeviceLogLine = { text: string };
+export type DeviceLogs = {
+  kind: string;
+  lines: DeviceLogLine[];
+  truncated: boolean;
+  read_at: string;
+};
+export type StatusSettings = { logs_for_operators: boolean };
+export type DeviceCapabilities = {
+  bands: string[];
+  full_wpad: boolean;
+  wpad_known: boolean;
+  hostapd_utils: boolean;
+  switch_known: boolean;
+  switch_kind?: string;
+  locate_led?: string;
+};
+export type DeviceToolResult = {
+  tool: string;
+  target: string;
+  output: string;
+  ran_at: string;
+};
 export type AuditEvent = {
   id: number;
   username: string;
