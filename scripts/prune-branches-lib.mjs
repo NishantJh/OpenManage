@@ -46,3 +46,12 @@ export function classifyLocal({ isMerged, matchesDeletedRemote, isOpenPr }) {
   if (matchesDeletedRemote) return { action: "delete", reason: "matches merged remote branch" };
   return { action: "keep", reason: "local-only" };
 }
+
+// Run pruning stands alone: it does not depend on a branch being deleted in the
+// same pass. Completed runs older than the cutoff go, except runs whose branch
+// still has an open pull request.
+export function pruneRunIds(runs, cutoffMs, openPrBranches) {
+  return runs
+    .filter((run) => run.status === "completed" && !openPrBranches.has(run.branch) && Date.parse(run.createdAt) < cutoffMs)
+    .map((run) => run.id);
+}

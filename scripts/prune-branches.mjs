@@ -1,4 +1,4 @@
-// Prunes stale Git branches and their workflow runs.
+// Prunes stale Git branches and old workflow runs.
 //
 // A remote branch is deleted only when its latest merged pull request still
 // points at the branch tip (so nothing was pushed after the merge), or when it
@@ -15,8 +15,12 @@
 //   node scripts/prune-branches.mjs
 //   node scripts/prune-branches.mjs --apply
 //   node scripts/prune-branches.mjs --apply --prune-runs=14
+//
+// --prune-runs=N also works on its own: it deletes completed runs older than N
+// days, even when no branch is deleted. Runs on branches with open pull requests
+// are kept.
 import { execFileSync } from "node:child_process";
-import { classifyLocal, classifyRemote, parseRunDays } from "./prune-branches-lib.mjs";
+import { classifyLocal, classifyRemote, parseRunDays, pruneRunIds } from "./prune-branches-lib.mjs";
 
 const args = process.argv.slice(2);
 const known = new Set(["--apply", "--prune-runs"]);
@@ -77,8 +81,7 @@ function loadPullRequests() {
   return { byBranch, openBases };
 }
 
-function planBranches() {
-  const { byBranch, openBases } = loadPullRequests();
+function planBranches(byBranch, openBases) {
   const remote = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin")
     .split("\n").filter(Boolean)
     .map((ref) => ref.replace(/^refs\/remotes\/origin\//, ""))
@@ -116,13 +119,11 @@ function planBranches() {
   return { remotePlan, localPlan };
 }
 
-// Workflow runs on branches that are about to disappear. Loaded before any
-// deletion so a dry run can preview the irreversible part and an API failure
-// happens before branches are touched.
+// Loaded before any deletion so a dry run can preview the irreversible part and
+// an API failure happens before branches are touched.
 function loadRuns() {
-  if (runDays === null) return { repo: null, runs: [] };
+  if (runDays === null) return { repo: null, runs: [], cutoffMs: 0 };
   const repo = gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner");
-  const cutoff = Date.now() - runDays * 86_400_000;
   const runs = [];
   for (let page = 1; page <= 100; page++) {
     const rows = gh(
@@ -132,15 +133,15 @@ function loadRuns() {
     if (!rows) break;
     for (const row of rows.split("\n").filter(Boolean)) {
       const [id, branch, status, createdAt] = row.split("\t");
-      if (status === "completed" && Date.parse(createdAt) < cutoff) runs.push({ id, branch });
+      runs.push({ id, branch, status, createdAt });
     }
   }
-  return { repo, runs };
+  return { repo, runs, cutoffMs: Date.now() - runDays * 86_400_000 };
 }
 
-function pruneRuns({ repo, runs }, names) {
+function pruneRuns({ repo, runs, cutoffMs }, openPrBranches) {
   if (runDays === null) return;
-  const doomed = runs.filter((run) => names.has(run.branch)).map((run) => run.id);
+  const doomed = pruneRunIds(runs, cutoffMs, openPrBranches);
   if (!apply) {
     console.log(`Would delete ${doomed.length} completed workflow run(s) older than ${runDays} day(s).`);
     return;
@@ -159,7 +160,11 @@ function pruneRuns({ repo, runs }, names) {
 
 git("fetch", "--prune", "origin");
 const runs = loadRuns();
-const { remotePlan, localPlan } = planBranches();
+const { byBranch, openBases } = loadPullRequests();
+const openPrBranches = new Set(
+  [...byBranch].filter(([, prs]) => prs.some((pr) => pr.state === "OPEN")).map(([name]) => name),
+);
+const { remotePlan, localPlan } = planBranches(byBranch, openBases);
 const toDelete = remotePlan.filter((entry) => entry.action === "delete");
 const toDeleteLocal = localPlan.filter((entry) => entry.action === "delete");
 const keptRemote = remotePlan.filter((entry) => entry.action === "keep");
@@ -178,22 +183,24 @@ if (unmerged.length) {
 }
 
 if (!apply) {
-  pruneRuns(runs, new Set(toDelete.map((entry) => entry.name)));
+  pruneRuns(runs, openPrBranches);
   console.log("\nDry run: nothing changed. Re-run with --apply to delete.");
   process.exit(0);
 }
 
 // Back up every remote tip first. Abort rather than delete without a restore path.
-const backupNs = `refs/backup/prune-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
-for (const entry of toDelete) {
-  try {
-    git("update-ref", `${backupNs}/${entry.name}`, entry.sha);
-  } catch {
-    console.error(`Backup failed for ${entry.name}; aborting before any deletion.`);
-    process.exit(1);
+if (toDelete.length) {
+  const backupNs = `refs/backup/prune-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}`;
+  for (const entry of toDelete) {
+    try {
+      git("update-ref", `${backupNs}/${entry.name}`, entry.sha);
+    } catch {
+      console.error(`Backup failed for ${entry.name}; aborting before any deletion.`);
+      process.exit(1);
+    }
   }
+  console.log(`\nBackup refs: ${backupNs}/ (${toDelete.length})`);
 }
-console.log(`\nBackup refs: ${backupNs}/ (${toDelete.length})`);
 
 // A lease per ref deletes only the commit that was inspected. If a branch moved
 // after the fetch, the push is rejected and the branch stays.
@@ -217,4 +224,4 @@ for (const entry of toDeleteLocal) {
 }
 console.log(`Deleted ${deletedNames.size}/${toDelete.length} remote and ${deletedLocal}/${toDeleteLocal.length} local branches.`);
 
-pruneRuns(runs, deletedNames);
+pruneRuns(runs, openPrBranches);

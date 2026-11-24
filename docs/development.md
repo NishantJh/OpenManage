@@ -215,7 +215,7 @@ node scripts/prune-branches.mjs --apply --prune-runs=14
 
 Before deleting, `--apply` writes local backup refs under `refs/backup/prune-<stamp>/` and deletes each remote branch with a lease, so a branch that moved after the check is skipped instead of removed. Restore one with `git push origin refs/backup/prune-<stamp>/<branch>:refs/heads/<branch>`. The refs exist only in the clone that ran the tool; push the namespace if you need it on the remote, and delete it when no longer needed.
 
-`--prune-runs=N` also deletes completed workflow runs older than N days (default 7) whose branch was removed in the same run. Deleting runs also deletes their logs and artifacts, so this cannot be undone. Without `--apply` it only prints how many runs would go.
+`--prune-runs=N` deletes completed workflow runs older than N days (default 7). It works on its own, with or without branch deletions, and keeps runs whose branch has an open pull request. Deleting runs also deletes their logs and artifacts, so this cannot be undone. Without `--apply` it only prints how many runs would go.
 
 Repository settings already delete branches on merge, so this covers work pushed outside that flow: agent branches, rebases, and direct pushes. It does not prune workflow files, because every file in `.github/workflows/` is part of the CI contract in [AGENTS.md](../AGENTS.md). The script reads at most 2000 pull requests; past that, older merged branches are kept rather than deleted.
 
