@@ -28,10 +28,10 @@ func TestAdvisorRadioPlanCombinesPowerAndChannel(t *testing.T) {
 		planTestDevice("d3", "Upstairs AP", radioCfg("2g", 6, "HT20", "6")),
 	}
 	rep := advisorReport{Suggestions: []advisorSuggestion{
-		{Code: "sticky_clients", Kind: "setting", deviceIDs: []string{"d2"}},
-		{Code: "ap_overlap", Kind: "setting", deviceIDs: []string{"d1", "d3"}},
+		{Code: "sticky_clients", Kind: "setting", DeviceIDs: []string{"d2"}},
+		{Code: "ap_overlap", Kind: "setting", DeviceIDs: []string{"d1", "d3"}},
 		{Code: "channel_clash", Kind: "setting", Devices: []string{"Living room AP", "Upstairs AP"},
-			radioPair: &advisorRadioPair{
+			RadioPair: &advisorRadioPair{
 				A: advisorRadio{DeviceID: "d2", Radio: "radio0", Band: "2g", Channel: 6},
 				B: advisorRadio{DeviceID: "d3", Radio: "radio0", Band: "2g", Channel: 6},
 			}},
@@ -83,7 +83,7 @@ func TestAdvisorRadioPlanClampsAndSkipsAutomaticPower(t *testing.T) {
 		"wireless.radio2": "wifi-device", "wireless.radio2.band": "6g", "wireless.radio2.channel": "5",
 		"wireless.radio2.htmode": "HE80", "wireless.radio2.txpower": "6",
 	}
-	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "sticky_clients", Kind: "setting", deviceIDs: []string{"d2"}}}}
+	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "sticky_clients", Kind: "setting", DeviceIDs: []string{"d2"}}}}
 	plan := buildAdvisorRadioPlan(rep, []roamingDevice{planTestDevice("d2", "Hall AP", cfg)}, map[string]string{"d2": "access_point"}, time.Now())
 	if got := itemValue(t, plan, "Hall AP", "wireless.radio0.txpower"); got != "6" {
 		t.Fatalf("clamped txpower = %s, want 6", got)
@@ -112,7 +112,7 @@ func TestAdvisorRadioPlanSkipsWhenNoChannelFits(t *testing.T) {
 		planTestDevice("d2", "Loft AP", cfg2),
 	}
 	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "channel_clash", Kind: "setting", Devices: []string{"Hall AP", "Loft AP"},
-		radioPair: &advisorRadioPair{
+		RadioPair: &advisorRadioPair{
 			A: advisorRadio{DeviceID: "d1", Radio: "radio0", Band: "5g", Channel: 36},
 			B: advisorRadio{DeviceID: "d2", Radio: "radio0", Band: "5g", Channel: 36},
 		}}}}
@@ -126,7 +126,7 @@ func TestAdvisorRadioPlanSkipsWhenNoChannelFits(t *testing.T) {
 }
 
 func TestAdvisorRadioPlanSkipsMissingSnapshot(t *testing.T) {
-	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "sticky_clients", Kind: "setting", deviceIDs: []string{"d2"}}}}
+	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "sticky_clients", Kind: "setting", DeviceIDs: []string{"d2"}}}}
 	plan := buildAdvisorRadioPlan(rep, []roamingDevice{planTestDevice("d2", "Hall AP", nil)}, map[string]string{"d2": "access_point"}, time.Now())
 	if len(plan.Batches) != 0 || len(plan.Skipped) != 1 || !strings.Contains(plan.Skipped[0].Reason, "no stored configuration snapshot") {
 		t.Fatalf("plan = %+v, want one skipped device", plan)
@@ -212,8 +212,8 @@ func TestBuildAdvisorRadioPlanTwoDFSMovesStayDistinct(t *testing.T) {
 func TestBuildAdvisorRadioPlanDFSSkipDeduplicated(t *testing.T) {
 	rep := advisorReport{
 		Suggestions: []advisorSuggestion{
-			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, deviceIDs: []string{"d9"}},
-			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, deviceIDs: []string{"d9"}},
+			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, DeviceIDs: []string{"d9"}},
+			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, DeviceIDs: []string{"d9"}},
 		},
 	}
 	plan := buildAdvisorRadioPlan(rep, nil, nil, time.Now())

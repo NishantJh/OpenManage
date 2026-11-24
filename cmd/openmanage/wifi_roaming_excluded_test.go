@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/advisor"
+)
 
 func TestApplyRoamingExclusions(t *testing.T) {
 	rep := roamingReport{Networks: []roamingNetwork{
@@ -24,11 +28,11 @@ func TestAdvisorSkipsExcludedNetwork(t *testing.T) {
 		"wireless.a.mode": "ap",
 	}
 	in := advisorInput{Devices: []roamingDevice{{ID: "d1", Name: "AP1", Cfg: cfg}}}
-	if got := advisorRoamingGaps(in, []string{"d1"}); len(got) == 0 {
+	if got := advisor.RoamingGaps(in, []string{"d1"}); len(got) == 0 {
 		t.Fatal("expected gaps before exclusion")
 	}
 	in.RoamingExcluded = map[string]bool{"Hall-IoT": true}
-	if got := advisorRoamingGaps(in, []string{"d1"}); len(got) != 0 {
+	if got := advisor.RoamingGaps(in, []string{"d1"}); len(got) != 0 {
 		t.Fatalf("excluded network must give no gaps: %v", got)
 	}
 }
