@@ -53,12 +53,12 @@ export default function UsersSection({
     setLoading(true);
     try {
       setUsers(
-        await apiJSON<UserRecord[]>("/api/users", "GET", undefined, "Could not load users."),
+        await apiJSON<UserRecord[]>("/api/users", "GET", undefined, "Could not load people."),
       );
     } catch (e) {
       setMessage({
         tone: "error",
-        text: e instanceof Error ? e.message : "Could not load users.",
+        text: e instanceof Error ? e.message : "Could not load people.",
       });
     } finally {
       setLoading(false);
@@ -101,7 +101,7 @@ export default function UsersSection({
     setSaving(true);
     setMessage(null);
     try {
-      const pw = await askAdminPassword("Adding a user gives them access.");
+      const pw = await askAdminPassword("Adding a person gives them access.");
       if (!pw) {
         setSaving(false);
         return;
@@ -110,7 +110,7 @@ export default function UsersSection({
         "/api/users",
         "POST",
         { ...form, admin_password: pw },
-        "Could not add user",
+        "Could not add person",
       );
       setUsers((prev) => [...prev, data]);
       setShowAdd(false);
@@ -118,7 +118,7 @@ export default function UsersSection({
       setMessage({ tone: "notice", text: "User " + data.username + " added." });
       onChanged();
     } catch (e) {
-      setMessage({ tone: "error", text: e instanceof Error ? e.message : "Could not add user" });
+      setMessage({ tone: "error", text: e instanceof Error ? e.message : "Could not add person" });
     } finally {
       setSaving(false);
       setForm((prev) => ({ ...prev, password: "" }));
@@ -127,7 +127,7 @@ export default function UsersSection({
   return (
     <div className="ui-stack">
       <div className="section-head">
-        <p className="muted">Changes sign the affected user out.</p>
+        <p className="muted">Changes sign that person out.</p>
         <div className="ui-card-actions">
           <Button
             size="sm"
@@ -146,7 +146,7 @@ export default function UsersSection({
               setShowAdd(true);
             }}
           >
-            Add user
+            Add person
           </Button>
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function UsersSection({
         rowKey={(u) => u.id}
         empty={
           loading ? (
-            <div className="muted">Loading users.</div>
+            <div className="muted">Loading people.</div>
           ) : (
             <EmptyState
               picture="devices"
@@ -175,7 +175,7 @@ export default function UsersSection({
                   icon={<Plus size={16} />}
                   onClick={() => setShowAdd(true)}
                 >
-                  Add user
+                  Add person
                 </Button>
               }
             />
@@ -184,7 +184,7 @@ export default function UsersSection({
         columns={[
           {
             key: "user",
-            label: "User",
+            label: "Person",
             render: (u) => {
               const self = u.username === currentUsername;
               return (
@@ -308,7 +308,7 @@ export default function UsersSection({
             <div className="modal-head">
               <div>
                 <div className="eyebrow">ACCESS</div>
-                <h2>Add a user</h2>
+                <h2>Add a person</h2>
                 <p>Share the password with them through a trusted channel.</p>
               </div>
               <Button
@@ -361,7 +361,7 @@ export default function UsersSection({
                 Cancel
               </Button>
               <Button variant="primary" type="submit" busy={saving} icon={<Plus size={15} />}>
-                {saving ? "Saving…" : "Add user"}
+                {saving ? "Saving…" : "Add person"}
               </Button>
             </div>
           </form>

@@ -229,6 +229,8 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 
 Round 9 U1 (2026-11-24) moved the remaining page buttons into `Button` and added the `Table` and `TableSortButton` primitives to the kit, so Usage, Users and the Dashboard hold no raw controls. The control gate baseline is now 47 buttons, 6 tables and 37 inline styles (the one remaining Usage style is a live percentage width).
 
+Round 9 U2 (2026-11-24) is the wording pass: the Login screen says "OPENMANAGE" and "Sign in with your administrator account"; Settings People uses "person" for the account list, its column, add/disable messages and the add dialog; the two Integrations CA-certificate disclosures have distinct summaries, so the repeated-sentence guard finding is gone.
+
 ### 6. Shell
 
 - Device settings freshness (L2): the page header says "Last read from the device <time> (<source>)". It opens on the stored settings at once and refreshes from the device in the background; an offline device still shows its settings with the old time.

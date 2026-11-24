@@ -238,13 +238,9 @@ router simple stress light 1440: page title is not the sidebar name
 router simple stress light 390: page title is not the sidebar name
 router simple stress light 390: small target: a.device-back"All devices"
 router simple stress light 390: small target: button.ui-btn""
-settings-integrations expert stress light 1440: sentence twice: summary"Private CA certificate (opti"
-settings-integrations expert stress light 390: sentence twice: summary"Private CA certificate (opti"
 settings-integrations expert stress light 390: small target: button.ui-btn"Read areas now"
 settings-integrations expert stress light 390: small target: button.ui-btn"Send test"
 settings-integrations expert stress light 390: small target: input""
-settings-integrations simple stress light 1440: sentence twice: summary"Private CA certificate (opti"
-settings-integrations simple stress light 390: sentence twice: summary"Private CA certificate (opti"
 settings-integrations simple stress light 390: small target: button.ui-btn"Read areas now"
 settings-integrations simple stress light 390: small target: button.ui-btn"Send test"
 settings-integrations simple stress light 390: small target: input""
