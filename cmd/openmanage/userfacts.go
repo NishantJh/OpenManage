@@ -35,6 +35,7 @@ const (
 	ufPackageSet   = "package_set"   // wanted software per device
 	ufWifiUsteer   = "wifi_usteer"   // usteer steering and tuning preferences
 	ufWifiSchedule = "wifi_schedule" // Wi-Fi on-times per network
+	ufOffload      = "offload"       // faster-routing offload opt-in per device
 )
 
 // setUserFact records one user edit inside tx. removed true drops the ledger row (the user

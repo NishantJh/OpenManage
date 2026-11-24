@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"encoding/hex"
+	"log"
 	"net"
 	"net/http"
 	"sort"
@@ -332,7 +334,10 @@ type ipamInputs struct {
 	Observations []ipamObsInput
 	Managed      []ipamManagedInput
 	Notes        map[string]ipamNoteRequest // label and note by canonical address (phase I4)
-	Now          time.Time                  // zero means time.Now(); set by tests
+	// Attachments is the stored wired place by full MAC (C8): "Plugged into <device>, port <p>"
+	// or "Behind <switch>, port unknown".
+	Attachments map[string]string
+	Now         time.Time // zero means time.Now(); set by tests
 }
 
 type ipamAddress struct {
@@ -358,6 +363,9 @@ type ipamAddress struct {
 	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
 	// sent to administrators only, who may change reservations (phase I3).
 	ReservationDeviceID string `json:"reservation_device_id,omitempty"`
+	// Attachment is where a wired client is plugged in, from the connections store (C8). Empty
+	// for Wi-Fi and unseen clients.
+	Attachment string `json:"attachment,omitempty"`
 }
 
 type ipamRouterStatus struct {
@@ -553,6 +561,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 		a.MACs = macs
 		for _, m := range macs {
 			a.MACHints = append(a.MACHints, maskMAC(m))
+			if a.Attachment == "" {
+				a.Attachment = in.Attachments[m]
+			}
 		}
 		if len(a.MACHints) > 0 {
 			a.MACHint = a.MACHints[0]
@@ -699,7 +710,7 @@ func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bo
 // observations. A non-zero status carries a message that is safe to show.
 func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	var in ipamInputs
-	_, err := encryptionKey()
+	key, err := encryptionKey()
 	if err != nil {
 		return in, http.StatusServiceUnavailable, "server encryption key is not configured"
 	}
@@ -759,6 +770,38 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 			rt.Cfg = sc.Cfg
 		}
 		in.Routers = append(in.Routers, rt)
+	}
+	// A wired client's place (C8). MACs come from the same live rows and reservations the view
+	// already shows; only the keyed hash reaches the store. A failure here must not blank the
+	// whole address list: the page simply shows no place.
+	atts, aerr := a.loadClientAttachments(ctx)
+	if aerr != nil {
+		log.Printf("ipam: stored wired places could not be read")
+		atts = map[string]clientAttachment{}
+	}
+	in.Attachments = map[string]string{}
+	addMAC := func(mac string) {
+		if mac == "" {
+			return
+		}
+		if t := atts[hex.EncodeToString(clientKey(key, mac))]; t.Text != "" {
+			in.Attachments[mac] = t.Text
+		}
+	}
+	for _, o := range in.Observations {
+		for _, l := range o.Obs.Leases {
+			addMAC(l.MAC)
+		}
+		for _, n := range o.Obs.Neigh {
+			addMAC(n.MAC)
+		}
+	}
+	for _, sc := range configs {
+		for _, r := range ipamReservations(sc.Cfg) {
+			for _, mac := range r.MACs {
+				addMAC(mac)
+			}
+		}
 	}
 	return in, 0, ""
 }

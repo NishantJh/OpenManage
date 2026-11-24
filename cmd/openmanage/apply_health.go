@@ -20,20 +20,63 @@ var applyHealthOperation = operation{
 	Name: "apply_health", Label: "Service health", Class: operationRead, Roles: rolesAdmin,
 	Timeout: changeStepTimeout, OutputLimit: 96 * 1024, Audit: auditBestEffort,
 	command: `echo "@@dnsmasq"; ubus call service list '{"name":"dnsmasq"}' 2>/dev/null | head -c 16384; ` +
-		`echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; true`,
+		`echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 49152; ` +
+		`echo "@@hostapd"; for o in $(ubus list 'hostapd.*' 2>/dev/null); do echo "== $o"; ubus call "$o" get_status 2>/dev/null | head -c 2048; done; true`,
 }
 
 // applyHealth is the running state of the services a change can stop.
 type applyHealth struct {
-	DnsmasqKnown   bool            // the service list answered
-	DnsmasqRunning bool            // at least one running instance
-	RadiosKnown    bool            // the wireless status answered
-	RadiosUp       map[string]bool // UCI radio name -> up
+	DnsmasqKnown    bool            // the service list answered
+	DnsmasqRunning  bool            // at least one running instance
+	RadiosKnown     bool            // the wireless status answered
+	RadiosUp        map[string]bool // UCI radio name -> up
+	HostapdKnown    bool            // at least one hostapd.* get_status answered
+	HostapdEnabled  map[string]bool // hostapd object -> status == "ENABLED"
+	HostapdDisabled map[string]bool // hostapd object -> explicit status != "ENABLED"
+}
+
+func parseHostapdStatusSection(lines []string) (known bool, enabled, disabled map[string]bool) {
+	enabled, disabled = map[string]bool{}, map[string]bool{}
+	var cur string
+	var buf []string
+	flush := func() {
+		if cur == "" || len(buf) == 0 {
+			return
+		}
+		var st struct {
+			Status string `json:"status"`
+		}
+		if json.Unmarshal([]byte(strings.Join(buf, "\n")), &st) == nil && st.Status != "" {
+			known = true
+			if st.Status == "ENABLED" {
+				enabled[cur] = true
+			} else {
+				disabled[cur] = true
+			}
+		}
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "== ") {
+			flush()
+			cur = strings.TrimSpace(strings.TrimPrefix(line, "== "))
+			buf = buf[:0]
+			continue
+		}
+		if cur != "" {
+			buf = append(buf, line)
+		}
+	}
+	flush()
+	return known, enabled, disabled
 }
 
 func parseApplyHealth(output string) applyHealth {
 	sections := splitInventorySections(output)
-	h := applyHealth{RadiosUp: map[string]bool{}}
+	h := applyHealth{
+		RadiosUp:        map[string]bool{},
+		HostapdEnabled:  map[string]bool{},
+		HostapdDisabled: map[string]bool{},
+	}
 	var svc map[string]struct {
 		Instances map[string]struct {
 			Running bool `json:"running"`
@@ -52,6 +95,10 @@ func parseApplyHealth(output string) applyHealth {
 		for _, r := range radios {
 			h.RadiosUp[r.Name] = r.Up
 		}
+	}
+	if known, en, dis := parseHostapdStatusSection(sections["hostapd"]); known {
+		h.HostapdKnown = true
+		h.HostapdEnabled, h.HostapdDisabled = en, dis
 	}
 	return h
 }
@@ -99,6 +146,23 @@ func (before applyHealth) compare(after applyHealth, dnsmasq, wifi bool) string 
 		if len(down) > 0 {
 			sort.Strings(down)
 			return "Wi-Fi did not come back up (" + strings.Join(down, ", ") + ")"
+		}
+	}
+	if wifi && after.HostapdKnown {
+		var bad []string
+		for iface, wasEn := range before.HostapdEnabled {
+			if wasEn && !after.HostapdEnabled[iface] {
+				bad = append(bad, iface)
+			}
+		}
+		for iface := range after.HostapdDisabled {
+			if !before.HostapdDisabled[iface] {
+				bad = append(bad, iface)
+			}
+		}
+		if len(bad) > 0 {
+			sort.Strings(bad)
+			return "Wi-Fi interface is not ENABLED (" + strings.Join(bad, ", ") + ")"
 		}
 	}
 	return ""

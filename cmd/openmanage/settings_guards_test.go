@@ -208,8 +208,25 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 	if msg := wifiSecurityGuard(variantFull, pskCfg, items); msg != "" {
 		t.Fatalf("variantFull unexpected error: %q", msg)
 	}
-	if msg := wifiSecurityGuard(variantUnknown, pskCfg, items); msg != "" {
-		t.Fatalf("variantUnknown unexpected error: %q", msg)
+	if msg := wifiSecurityGuard(variantUnknown, pskCfg, items); !strings.Contains(msg, "Wi-Fi package is unknown") {
+		t.Fatalf("variantUnknown must fail closed for SAE, got %q", msg)
+	}
+	if msg := wifiSecurityGuard(variantUnknown, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "owe"}}); !strings.Contains(msg, "Wi-Fi package is unknown") {
+		t.Fatalf("variantUnknown must fail closed for OWE, got %q", msg)
+	}
+	if msg := wifiSecurityGuard(variantUnknown, pskCfg, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
+		t.Fatalf("variantUnknown psk2 unexpected error: %q", msg)
+	}
+	for _, v := range []hostapdVariant{variantMini, variantBasic, variantUnknown} {
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.bss_transition", NewValue: "0"}}); !strings.Contains(msg, "bss_transition=0") {
+			t.Fatalf("%s bss_transition=0 must be refused, got %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.bss_transition", Remove: true}}); msg != "" {
+			t.Fatalf("%s bss_transition removal unexpected error: %q", v, msg)
+		}
+		if msg := wifiSecurityGuard(v, pskCfg, []configBatchItem{{Setting: "wireless.w0.ieee80211w", NewValue: "2"}}); msg == "" {
+			t.Fatalf("%s ieee80211w=2 must be refused", v)
+		}
 	}
 	for _, v := range []hostapdVariant{variantMini, variantBasic} {
 		if msg := wifiSecurityGuard(v, pskCfg, items); !strings.Contains(msg, "full wpad package") {
@@ -266,5 +283,19 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 	}
 	if !foundCurrent {
 		t.Fatal("expected current sae-mixed option to remain in choices")
+	}
+	cfg["wireless.w0.encryption"] = "psk2"
+	fields = applyWifiSecurityCapabilities(wirelessFields(cfg), cfg, wifiPackageInfo{Variant: variantUnknown})
+	for _, f := range fields {
+		if f.Key == "wireless.w0.encryption" {
+			for _, opt := range f.Options {
+				if opt == "sae" || opt == "sae-mixed" || opt == "owe" {
+					t.Fatalf("unknown wpad must not expose %q in %v", opt, f.Options)
+				}
+			}
+		}
+	}
+	if caps := deviceWifiCapabilitiesFor(wifiPackageInfo{Variant: variantUnknown}, 0); caps.SupportsWPA3 || caps.SupportsOWE || caps.WpadReason == "" {
+		t.Fatalf("unknown wpad capabilities must fail closed: %+v", caps)
 	}
 }

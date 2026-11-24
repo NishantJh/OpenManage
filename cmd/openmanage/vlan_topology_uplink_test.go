@@ -25,7 +25,7 @@ func topoDev(id, ip, role string, ports []string, neigh map[string]string, fdb m
 	for mac, port := range fdb {
 		obs.FDB[strings.ToLower(mac)] = port
 	}
-	return vlanDeviceInput{ID: id, Name: id, Address: ip, Role: role, Reachable: true, Obs: obs}
+	return vlanDeviceInput{ID: id, Name: id, Address: ip, Role: role, MAC: neigh[ip], Reachable: true, Obs: obs}
 }
 
 const (

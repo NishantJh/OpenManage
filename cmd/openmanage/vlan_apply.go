@@ -348,10 +348,77 @@ func verifyVLANApply(cfg uciConfig, ops []vlanApplyOp, secret string) bool {
 	return true
 }
 
+type vlanAPTarget struct {
+	ID   string
+	Name string
+}
+
+// verifyAPsReachable implements Safety Rule 3 before router uci confirm: every AP that
+// answered SSH before the router change must still answer after the router reloads, or
+// router confirm is refused so the 60 second rollback restores the previous config.
+func verifyAPsReachable(ctx context.Context, aps []vlanAPTarget, dial func(context.Context, string) error) string {
+	for _, ap := range aps {
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := dial(cctx, ap.ID)
+		cancel()
+		if err != nil {
+			return "safety rule 3: access point " + ap.Name + " stopped answering after the router change; rolling back"
+		}
+	}
+	return ""
+}
+
+func (a *app) dialAPReachable(ctx context.Context, deviceID string) error {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+	session, err := openDeviceSession(ctx, target, 5*time.Second)
+	if err != nil {
+		return err
+	}
+	session.Close()
+	return nil
+}
+
+func (a *app) baselineReachableAPs(ctx context.Context) []vlanAPTarget {
+	if a == nil || a.db == nil {
+		return nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d
+		JOIN device_credentials c ON c.device_id=d.id
+		WHERE d.role='access_point' ORDER BY d.name`)
+	if err != nil {
+		return nil
+	}
+	var all []vlanAPTarget
+	for rows.Next() {
+		var ap vlanAPTarget
+		if rows.Scan(&ap.ID, &ap.Name) == nil {
+			all = append(all, ap)
+		}
+	}
+	rows.Close()
+	var reachable []vlanAPTarget
+	for _, ap := range all {
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := a.dialAPReachable(cctx, ap.ID)
+		cancel()
+		if err == nil {
+			reachable = append(reachable, ap)
+		}
+	}
+	return reachable
+}
+
 // applyVLANOps stages, applies with rollback, verifies over a fresh connection, confirms
 // and returns the applied package digests. On any failure it rolls back or leaves the
 // 60 second timer to do it.
 func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApplyOp, userID, secret string) (string, map[string]string) {
+	return a.applyVLANOpsWithCheck(ctx, deviceID, ops, userID, secret, nil)
+}
+
+func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []vlanApplyOp, userID, secret string, beforeConfirm func(context.Context) string) (string, map[string]string) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		return "could not load the device credential", nil
@@ -387,6 +454,11 @@ func (a *app) applyVLANOps(ctx context.Context, deviceID string, ops []vlanApply
 			parsed, err := parseUCIExport(export.Output)
 			if err != nil || !verifyVLANApply(parsed, ops, secret) {
 				return "the new settings did not read back"
+			}
+			if beforeConfirm != nil {
+				if msg := beforeConfirm(ctx); msg != "" {
+					return msg
+				}
 			}
 			cfg = parsed
 			return ""
@@ -439,6 +511,10 @@ func (a *app) previewVLANApply(w http.ResponseWriter, r *http.Request) {
 	if status != 0 {
 		writeError(w, status, msg)
 		return
+	}
+	if _, extraSubnets, manualSwitches, st, _ := a.loadVLANPlanInputsFromStore(r.Context()); st == 0 {
+		in.ExtraSubnets = append(in.ExtraSubnets, extraSubnets...)
+		in.ManualSwitches = append(in.ManualSwitches, manualSwitches...)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
 	defer cancel()
@@ -634,7 +710,16 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		defer cancel()
 		unlock := a.vlanApplyLocks.lock(run.RouterDeviceID)
 		defer unlock()
-		detail, digests := a.applyVLANOps(ctx, run.RouterDeviceID, ops, user.ID, "")
+		var beforeConfirm func(context.Context) string
+		if !undo {
+			baseline := a.baselineReachableAPs(ctx)
+			if len(baseline) > 0 {
+				beforeConfirm = func(c context.Context) string {
+					return verifyAPsReachable(c, baseline, a.dialAPReachable)
+				}
+			}
+		}
+		detail, digests := a.applyVLANOpsWithCheck(ctx, run.RouterDeviceID, ops, user.ID, "", beforeConfirm)
 		final := "applied"
 		if undo {
 			final = "undone"

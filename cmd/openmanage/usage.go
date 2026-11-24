@@ -332,13 +332,18 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	// each byte twice. Hide it, unless it is the Internet port itself.
 	conduits := parseConduits(result.Output)
 	counters = dropConduits(counters, conduits, wan)
-	a.portClients.set(deviceID, parsePortClients(result.Output))
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return
 	}
 	defer tx.Rollback(ctx)
-	err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
+	// Store where the wired clients are (C8): the same transaction as the counters, so Usage,
+	// IPAM and the Map read one answer and a restart keeps it. A failed role/uplink read skips
+	// only the client links; the traffic counters still land.
+	err = a.storePolledWiredClients(ctx, tx, deviceID, result.Output)
+	if err == nil {
+		err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
+	}
 	if err == nil {
 		err = deleteVirtualUsage(ctx, tx, deviceID, wan)
 	}
@@ -447,6 +452,9 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withUsageMACs(r.Context(), user.Role, out)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

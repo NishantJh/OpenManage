@@ -67,13 +67,19 @@ func readOperation(name, label, command string) operation {
 	}
 }
 
-// healthOperations is the read-only set run by on-demand health checks and monitoring.
+// healthOperations is the read-only set run by on-demand health checks and monitoring. The LAN
+// address is read separately and best effort (C9): a missing br-lan must never degrade health.
 var healthOperations = []operation{
 	readOperation("system_board", "System information", "ubus call system board"),
 	readOperation("uptime", "Uptime and load", "uptime"),
 	readOperation("memory", "Memory", "free"),
 	readOperation("overlay_storage", "Overlay storage", "df -h /overlay"),
 }
+
+// bridgeMACOperation reads the LAN bridge's own hardware address (connections C9). Every stock
+// OpenWrt device names its LAN bridge br-lan; the file is read-only and needs no package. It is
+// best effort: a device without br-lan answers with an error, and that is not a health failure.
+var bridgeMACOperation = readOperation("bridge_mac", "LAN address", "cat /sys/class/net/br-lan/address")
 
 func (op operation) allows(role string) bool {
 	for _, allowed := range op.Roles {

@@ -25,6 +25,7 @@ import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
+import FasterRoutingCard from "./FasterRoutingCard";
 import {
   BasketBar,
   Button,
@@ -809,6 +810,14 @@ export default function DeviceSettings({
                   <IGMPSnoopingCard deviceId={deviceId} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
+                {current?.key === "firewall" && selectedDevice && (
+                  <FasterRoutingCard
+                    device={selectedDevice}
+                    role={role}
+                    simple={simple}
+                    onApplied={() => void refreshSettings()}
+                  />
+                )}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
                     {visiblePageFields.map((f, i) => {

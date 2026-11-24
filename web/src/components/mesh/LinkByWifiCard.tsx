@@ -1,0 +1,266 @@
+import { useEffect, useState } from "react";
+import { RefreshCw, Wifi } from "lucide-react";
+import { apiJSON } from "../../api";
+import type { MeshApplyResponse, MeshView, Role } from "../../types";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Field,
+  SecretOnceCard,
+  Select,
+  StatusPill,
+  TextInput,
+} from "../ui";
+import MeshWpadCard from "./MeshWpadCard";
+import { canSubmitMeshApply, MESH_CHANNEL_OPTIONS, meshNodeSummary } from "./meshHelpers";
+
+// OB6 / OB6a: Guided "Link by Wi-Fi" card. Uses stored package/signal readiness,
+// verifies wpad-mesh-* matches via MeshWpadCard, enforces cable-in + reconnect opt-in,
+// applies WPA3 SAE mesh with a 5-minute rollback, and prompts to unplug after wireless peer proof.
+export default function LinkByWifiCard({ role, simple = false }: { role: Role; simple?: boolean }) {
+  const isAdmin = role === "admin";
+  const [view, setView] = useState<MeshView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedIDs, setSelectedIDs] = useState<string[]>([]);
+  const [meshID, setMeshID] = useState("om-mesh");
+  const [band, setBand] = useState<"5g" | "2g">("5g");
+  const [channel, setChannel] = useState("36");
+  const [cableConnected, setCableConnected] = useState(false);
+  const [ackDisconnect, setAckDisconnect] = useState(false);
+  const [result, setResult] = useState<MeshApplyResponse | null>(null);
+  const [keySaved, setKeySaved] = useState(false);
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      const next = await apiJSON<MeshView>(
+        "/api/network/mesh",
+        "GET",
+        undefined,
+        "Could not load mesh readiness",
+      );
+      setView(next);
+      setMeshID(next.mesh_id || "om-mesh");
+      setBand(next.suggested_band === "2g" ? "2g" : "5g");
+      setChannel(next.shared_channel || (next.suggested_band === "2g" ? "1" : "36"));
+      setSelectedIDs((prev) => (prev.length > 0 ? prev : next.nodes.map((n) => n.device_id)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load mesh readiness");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const check = canSubmitMeshApply({
+    view,
+    selectedIDs,
+    meshID,
+    cableConnected,
+    ackDisconnect,
+  });
+
+  async function applyMesh() {
+    setBusy(true);
+    setError("");
+    setResult(null);
+    setKeySaved(false);
+    try {
+      const res = await apiJSON<MeshApplyResponse>(
+        "/api/network/mesh/apply",
+        "POST",
+        {
+          device_ids: selectedIDs,
+          mesh_id: meshID.trim(),
+          band,
+          channel,
+          encryption: "sae",
+          cable_connected: cableConnected,
+          acknowledge_disconnect: ackDisconnect,
+        },
+        "Could not apply wireless mesh",
+      );
+      setResult(res);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not apply wireless mesh");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleNode(id: string, on: boolean) {
+    setSelectedIDs((prev) =>
+      on ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id),
+    );
+  }
+
+  return (
+    <Card
+      icon={<Wifi size={16} aria-hidden="true" />}
+      title="Link by Wi-Fi (WPA3 SAE mesh)"
+      subtitle="Connect access points wirelessly using encrypted 802.11s SAE backhaul with a 5-minute safety rollback."
+      action={
+        <Button
+          size="sm"
+          icon={<RefreshCw size={14} className={loading ? "spin" : ""} />}
+          onClick={() => void load()}
+          disabled={loading || busy}
+        >
+          Refresh
+        </Button>
+      }
+    >
+      {error && <Callout tone="error">{error}</Callout>}
+      {!view ? (
+        <p className="muted">
+          {loading
+            ? "Checking access points for mesh readiness…"
+            : "Use Refresh to check readiness."}
+        </p>
+      ) : (
+        <div className="ui-stack">
+          {(!simple || !view.wpad.ready) && view.wpad.nodes.length > 0 && (
+            <MeshWpadCard view={view.wpad} />
+          )}
+
+          {view.blockers.map((b) => (
+            <Callout key={b} tone="warn">
+              {b}
+            </Callout>
+          ))}
+          {view.warnings.map((w) => (
+            <Callout key={w} tone="info">
+              {w}
+            </Callout>
+          ))}
+
+          {view.nodes.length > 0 && (
+            <div className="ui-stack">
+              {view.nodes.map((n) => (
+                <div key={n.device_id} className="ui-row-between">
+                  <Checkbox
+                    label={n.name}
+                    checked={selectedIDs.includes(n.device_id)}
+                    onChange={(on) => toggleNode(n.device_id, on)}
+                    disabled={!isAdmin || busy}
+                    help={!simple ? meshNodeSummary(n) : undefined}
+                  />
+                  <StatusPill tone={n.mesh_peers > 0 ? "ok" : "mute"}>
+                    {n.mesh_section ? "Mesh configured" : "Not linked"}
+                  </StatusPill>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Field
+            label="Mesh link ID"
+            help="Plain link name shared between the access points (never broadcast as a home SSID)."
+          >
+            <TextInput
+              value={meshID}
+              onChange={setMeshID}
+              disabled={!isAdmin || busy}
+              placeholder="om-mesh"
+            />
+          </Field>
+
+          {!simple && (
+            <div className="ui-grid-2">
+              <Field
+                label="Backhaul band"
+                help="5 GHz is fastest; use 2.4 GHz when signal is weaker than -65 dBm."
+              >
+                <Select
+                  label="Backhaul band"
+                  value={band}
+                  onChange={(v) => {
+                    const nextBand = v === "2g" ? "2g" : "5g";
+                    setBand(nextBand);
+                    setChannel(nextBand === "2g" ? "1" : "36");
+                  }}
+                  disabled={!isAdmin || busy}
+                  options={[
+                    { value: "5g", label: "5 GHz (non-DFS)" },
+                    { value: "2g", label: "2.4 GHz" },
+                  ]}
+                />
+              </Field>
+              <Field
+                label="Shared channel"
+                help="DFS channels are refused so radios come straight up without radar waits."
+              >
+                <Select
+                  label="Shared channel"
+                  value={channel}
+                  onChange={setChannel}
+                  disabled={!isAdmin || busy}
+                  options={MESH_CHANNEL_OPTIONS[band]}
+                />
+              </Field>
+            </div>
+          )}
+
+          {isAdmin && (
+            <>
+              <Checkbox
+                label="Ethernet setup cables are plugged in now"
+                checked={cableConnected}
+                onChange={setCableConnected}
+                disabled={busy}
+                help="Required during setup so OpenManage can roll back cleanly within 5 minutes if the link fails."
+              />
+              <Checkbox
+                label="I understand changing the shared Wi-Fi channel briefly reconnects clients"
+                checked={ackDisconnect}
+                onChange={setAckDisconnect}
+                disabled={busy}
+              />
+              <div className="tools">
+                <Button
+                  variant="primary"
+                  busy={busy}
+                  disabled={!check.ok || busy}
+                  onClick={() => void applyMesh()}
+                >
+                  {busy ? "Applying SAE mesh…" : "Link access points"}
+                </Button>
+                {!check.ok && <small className="muted">{check.reason}</small>}
+              </div>
+            </>
+          )}
+
+          {result && (
+            <div className="ui-stack">
+              <Callout tone={result.status === "applied" ? "ok" : "error"}>
+                {result.status === "applied"
+                  ? result.unplug_ready
+                    ? "Wireless mesh peer verified with active frames. You can unplug the temporary Ethernet cable now."
+                    : "SAE mesh applied with 5-minute rollback protection. Keep cables connected until a wireless peer is visible."
+                  : "Mesh apply stopped; rolled back."}
+              </Callout>
+              {result.passphrase && !keySaved && (
+                <SecretOnceCard
+                  value={result.passphrase}
+                  saved={keySaved}
+                  onSaved={(ok) => {
+                    if (ok) setKeySaved(true);
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}

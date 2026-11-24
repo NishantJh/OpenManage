@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0-C3, C5 and C6 built; C4 and C7-C9 proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0-C3, C5, C6, C8 and C9 built; C4 and C7 proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -91,6 +91,19 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - C5 (`connections_asks.go`): `loadConnectionAsks` derives one question list from `network_links` and the newest evidence: `device_where`, `switch_where`, `shared_switch`, `switch_port` and `moved` (confirmed link contradicted by newer evidence, or a `conflict` row). `GET /api/connections/asks` returns the first question not snoozed for the caller and the total. `POST /api/connections/asks/{key}/answer` writes one answer through `setLink` and audits `connections.ask.answer` with the kind, subject and option; `dont_know` (and "keep mine") writes a seven-day per-user row in `attention_dismissals` and audits `connections.ask.snooze`. The Attention feed adds only the first question as a note (source `connections`, with its answers inline); snoozed questions appear under Hidden with Restore. No migration: the dismissal table already exists.
 - C6: the wiring card picks a switch from `/api/network/switches` (no free text; a legacy name is shown but not typed). The switch form has "Plugged into" (router or another listed switch) and writes the switch's own link through `setLink`; an unknown or self name is refused. Switch names are unique case-insensitively (migration `099_network_switch_names_unique.sql` renames old duplicates with an id suffix), so one name always names one switch. The Add-AP wizard has an optional "Where is it plugged in?" step that saves through the existing wiring PUT. `GET /api/network/switches` gains `uplink_kind`, `uplink_name`, `uplink_port` and `uplink_local_port` (additive, confirmed links only). Create/update audits record the uplink fields; a notes-only edit never touches the link.
 
+### C8 as built
+
+- The usage poll already reads each bridge's forwarding table; it now stores each client's place as an inferred `network_links` row (`child_kind` `client`, `child_id` the keyed client hash, `parent_kind` `device`, `parent_port` the port, source `fdb`) in the same transaction as its counters (`connections_wired.go`). Every observation also writes `network_link_evidence`. C3's resolver writes device rows and its delete pass is scoped to `child_kind='device'`, so client rows stay with C8; it reuses the same `linkSourceFDB` source and never writes a confirmed row. The in-memory `portClients` cache and its owner map are gone; a restart keeps every row.
+- Owner rules live in the store and run under a per-client advisory lock, so two polls cannot flip the owner: an AP's uplink port still claims nothing, a confirmed row always wins and is never overwritten (its `last_seen` is refreshed), and an AP's own local port keeps a client while it is fresh (15 minutes) instead of the router's uplink claim. A client whose record shows a switch on the same device port reads "Behind <switch>, port unknown"; anything else reads "Plugged into <device>, port <port>". A client connected over Wi-Fi is left out. Inferred rows older than 30 minutes are not shown, and the daily prune removes inferred client rows unseen for 30 days; confirmed rows never expire.
+- A wired-only client has no `wifi_clients` row, so its name comes from the latest stored lease and its masked MAC from the stored address rows (lease or ARP), keeping Usage and the Map useful after a restart.
+- Usage shows "Behind <switch>, port unknown" next to the client and the full place as the client's hover text; IPAM shows the phrase on the Addresses row; the Map focus line uses it. Nothing is sent to a device, so no client is disconnected.
+
+### C9 as built
+
+- Migration `100_device_facts.sql` adds `device_facts` (one row per device, deleted with the device) with only `mac`, `source`, `read_at` and `updated_at`. Model, release, radios and port counts stay in `device_records` and `device_port_counts`, their existing owners; this table does not copy them. It backfills a MAC from the ARP rows the topology read already saved; running it twice is safe.
+- One writer, `storeDeviceFacts` (`device_facts.go`), called by the status poll and Refresh. Both read `/sys/class/net/br-lan/address` in the SSH session they already hold (`bridge_mac`, one line). That read is best effort and not a health operation: a device without `br-lan` keeps its health and stores no MAC. The raw answer is not added to the health response.
+- Readers use the stored MAC: the topology page (`loadVLANTopologyDevices` joins `device_facts`), the VLAN plan (`loadVLANPlanInputs`) and the path test and AP apply (`vlanAddressMACs`). `fdbParent` now compares stored MACs; a device with no stored MAC shows "No MAC is stored for this device yet" instead of reading an ARP table on page load.
+
 ## 3. Confidence and ask cards
 
 Users see four words, not numbers:
@@ -118,8 +131,8 @@ C5 as built: the five card kinds are derived from stored links only (`connection
 
 | Data | Today (all places) | Proposal |
 |---|---|---|
-| Device MAC | recomputed per request from ARP: `vlan_discovery.go:462-480`, `vlan_path.go:451`, `vlan_ap_apply.go:92-102` | store in `device_facts`, written by the inventory poll |
-| Device facts (model, release, radios, port count) | `inventory.go:19-44`, `firmware_inventory.go:130-218`, VLAN observation release `vlan_discovery.go:111-112`, `device_port_counts` | one `device_facts` row per device, one writer (inventory poll), `read_at`; others read |
+| Device MAC | used to be recomputed per request from ARP: `vlan_discovery.go`, `vlan_path.go`, `vlan_ap_apply.go` | stored in `device_facts.mac` (C9, built), written by the status poll and Refresh from the bridge's own address; readers use it |
+| Device facts (model, release, radios, port count) | `inventory.go:19-44`, `firmware_inventory.go:130-218`, VLAN observation release `vlan_discovery.go:111-112`, `device_port_counts` | stay in `device_records` and `device_port_counts`, their existing owners; `device_facts` holds only the MAC (C9) |
 | Client name | `wifi_clients.label` (user), static DHCP host + lease name `wifi_clients.go:616`, rDNS `:582`, reservation name `dhcp_reservations.go:397`, vendor guess `ipam_device_guess.go`, People owner `network_users.go`; Usage re-resolves in `usage_ports.go:183+` | one `clientName(key)` resolver with source; same item as "one name everywhere" in [addresses](addresses.md). Build it once there, not twice |
 | Client key | `wifi_clients.client_key` (BYTEA), `ipam_mac_seen.mac_key` (TEXT) | one keyed-hash format; `ipam_mac_seen` moves to `client_key` |
 | Client presence | `wifi_client_state`, `ipam_mac_seen`, `usage_client_*`, in-memory `portClients` | one `last_seen` per client key; wired attachment via connections |
@@ -142,8 +155,8 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C5 ask cards (**built**, see section 2) | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers (**built**, see section 2) | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
-| C8 wired clients | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
-| C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
+| C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
+| C9 device facts (**built**, see below) | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 
 Test on device: after C3 and C3p, compare `/api/network/links` with the real wiring before C4 ships.
@@ -171,7 +184,7 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`) | device or client behind a port, shared segments |
 | IP to MAC | `/proc/net/arp`, `ip neigh` | Read today | device MACs |
 | Default route and gateway | `ip route` | Read today for routes; gateway port only in the mesh probe (`best_practice_mesh.go:60-100`) | **which port is the uplink** on every device, without asking |
-| Own bridge MAC | `/sys/class/net/br-lan/address` | **New read**; today MACs are guessed from other devices' ARP | reliable device MAC |
+| Own bridge MAC | `/sys/class/net/br-lan/address` | Read today (C9, status poll) | reliable device MAC |
 | Wi-Fi clients per AP and radio | `ubus hostapd.* get_clients`, `network.wireless status` | Read today (`wifi_clients.go:60-68`) | client to AP, signal, SSID |
 | Roam hints | `ubus usteer get_clients` | Read today if installed | roaming, steering |
 | Wireless uplink of an AP (it is a Wi-Fi client of another AP) | `uci export wireless` (mode `sta`/`mesh`), `iw dev <if> link` for the parent BSSID | Config read today (`wifi_consistency.go:344`); **BSSID read is new** | exact wireless backhaul parent |

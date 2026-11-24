@@ -325,6 +325,8 @@ export type WifiClient = {
   label: string;
   name: string;
   mac_hint: string;
+  /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
+  mac?: string;
   hidden: boolean;
   device_id: string;
   interface: string;
@@ -786,6 +788,7 @@ export type IpamAddress = {
   macs?: string[];
   device_guess?: string;
   name_suggestion?: string;
+  attachment?: string;
 };
 export type IpamFixOption = {
   key: string;
@@ -1041,7 +1044,7 @@ export type AdvisorSuggestion = {
     from: string;
     to: string;
     client_count: number;
-    clients: { id: string; label: string; mac_hint: string }[];
+    clients: { id: string; label: string; mac_hint: string; mac?: string }[];
     figures: AdvisorFigure[];
   };
 };
@@ -1119,6 +1122,7 @@ export type UsteerDeviceSetup = {
   usteer_running: boolean;
   nrsyncd_installed: boolean;
   nrsyncd_running: boolean;
+  umdns_running?: boolean;
   config_applied: boolean;
   detail: string;
   checked_at: string | null;
@@ -1274,6 +1278,7 @@ export type RoomStayClient = {
   id: string;
   label: string;
   mac_hint: string;
+  mac?: string;
   entries: number;
   seconds: number;
   rooms: { room_id: string; room_name: string; entries: number; seconds: number }[];
@@ -1639,7 +1644,14 @@ export type UsageInterface = {
   uplink_local_port: string;
   label: string;
   series: UsagePoint[];
-  clients: { id?: string; name: string; mac_hint: string; ip?: string }[];
+  clients: {
+    id?: string;
+    name: string;
+    mac_hint: string;
+    mac?: string;
+    ip?: string;
+    attachment?: string;
+  }[];
 };
 export type UsageView = {
   enabled: boolean;
@@ -1652,6 +1664,7 @@ export type ClientUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   up_bytes: number;
   down_bytes: number;
@@ -1661,6 +1674,7 @@ export type DeviceUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   wifi: boolean;
   up_bytes: number;
@@ -1767,6 +1781,14 @@ export type NetworkSwitchInstruction = {
   vlan_id: number;
   steps: string[];
 };
+export type NetworkSwitchRecipe = {
+  name: string;
+  address?: string;
+  model_hint: string;
+  untested: boolean;
+  warning: string;
+  steps: string[];
+};
 export type NetworkPlan = {
   preset: string;
   name: string;
@@ -1780,6 +1802,7 @@ export type NetworkPlan = {
   findings: NetworkPlanFinding[];
   devices: NetworkPlanDevice[];
   switches: NetworkSwitchInstruction[];
+  switch_recipe?: NetworkSwitchRecipe[];
 };
 export type NetworkPathTest = {
   id: number;
@@ -1832,13 +1855,16 @@ export type VlanApplyRun = {
 };
 export type VlanSSIDRun = {
   id: number;
-  ap_apply_id: number;
+  ap_apply_id?: number;
+  router_apply_id?: number;
   ap_device_id: string;
   ap_name: string;
   vlan_id: number;
   name: string;
   ssid: string;
   generated: boolean;
+  mode?: "new" | "move";
+  existing_section?: string;
   status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "expired";
   detail?: string;
   ops: VlanApplyOp[];
@@ -2032,6 +2058,51 @@ export type MeshWpad = {
   target_build?: string;
   target_choices?: string[];
 };
+export type MeshNodeView = {
+  device_id: string;
+  name: string;
+  role: string;
+  radio_5g?: string;
+  radio_2g?: string;
+  channel_5g?: string;
+  mesh_section?: string;
+  mesh_id?: string;
+  encryption?: string;
+  mesh_fwding: boolean;
+  stp: boolean;
+  signal_dbm?: number;
+  mesh_peers: number;
+  wpad_package?: string;
+  wpad_variant: string;
+};
+export type MeshView = {
+  ready: boolean;
+  mesh_id: string;
+  shared_channel: string;
+  suggested_band: "5g" | "2g";
+  blockers: string[];
+  warnings: string[];
+  wpad: MeshWpad;
+  nodes: MeshNodeView[];
+};
+export type MeshApplyNodeResult = {
+  device_id: string;
+  name: string;
+  status: string;
+  detail: string;
+  mesh_peers: number;
+  frames_seen: number;
+  unplug_ready: boolean;
+};
+export type MeshApplyResponse = {
+  status: string;
+  mesh_id: string;
+  channel: string;
+  band: string;
+  unplug_ready: boolean;
+  passphrase?: string;
+  nodes: MeshApplyNodeResult[];
+};
 export type ReachView = {
   band: "5" | "2.4";
   floors: { strong: number; usable: number; weak: number };
@@ -2200,4 +2271,53 @@ export type HTTPSCertPreview = {
   cert_path: string;
   key_path: string;
   summary: string;
+};
+
+export type OffloadRecommendKind = "recommend_on" | "recommend_off" | "not_available";
+
+export type OffloadRecord = {
+  known: boolean;
+  chip: string;
+  engines_present: string[];
+  engine_active: string[];
+  build_supports: string[];
+  flow_offloading: boolean;
+  flow_offloading_hw: boolean;
+  wifi_offload: boolean;
+  sqm_active: boolean;
+  read_at?: string;
+};
+
+export type OffloadRecommendation = {
+  wired: OffloadRecommendKind;
+  wifi: OffloadRecommendKind;
+  reason: string;
+  wifi_reason?: string;
+  tradeoffs: string[];
+  unsupported_reason?: string;
+};
+
+export type DeviceOffloadUserOptIn = {
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type DeviceOffloadState = {
+  device_id: string;
+  device_name: string;
+  role: "router" | "access_point";
+  offload: OffloadRecord;
+  recommendation: OffloadRecommendation;
+  supports_wired_software: boolean;
+  supports_wired_hardware: boolean;
+  supports_wifi_hardware: boolean;
+  sqm_config_enabled: boolean;
+  usage_tracking_enabled: boolean;
+  user_opt_in?: DeviceOffloadUserOptIn;
+};
+
+export type ApplyOffloadResponse = {
+  status: "applied" | "rolled_back" | "failed";
+  detail: string;
+  state: DeviceOffloadState;
 };

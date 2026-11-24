@@ -48,8 +48,6 @@ type app struct {
 	clientPolls pollTracker
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
-	// portClients holds the MACs each wired port last saw (in memory only).
-	portClients portClientCache
 	// usageOffload holds each device's flow offload flags (in memory only).
 	usageOffload usageOffloadCache
 	// usageNlbw remembers which routers have nlbwmon (memory only).
@@ -93,6 +91,8 @@ type app struct {
 	vlanApplyLocks keyedMutex
 	// vlanAPApplyLocks serialises access-point applies and undos (V5).
 	vlanAPApplyLocks keyedMutex
+	// offloadLocks serialises faster-routing offload changes per device (NO3).
+	offloadLocks keyedMutex
 	// triageRuns keeps runbook progress in memory only (S7c); a run expires after ten minutes.
 	triageRuns triageRegistry
 	// triageLocks allows one runbook per device at a time.
@@ -351,6 +351,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	handle("GET /api/config-schema", a.getConfigSchema)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
+	handle("GET /api/network/mesh", a.getNetworkMesh)
+	handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
 	handle("GET /api/wifi/roaming-check", a.roamingCheck)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
 	handle("GET /api/settings/best-practice", a.practiceCheck)
@@ -534,6 +536,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
 	handleLong("POST /api/devices/{id}/config-change-batches/{change}/apply", configBatchApplyTimeout, a.applyConfigChangeBatch)
 	handle("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
+	handle("GET /api/devices/{id}/offload", a.getDeviceOffload)
+	handleLong("POST /api/devices/{id}/offload", configBatchApplyTimeout, a.applyDeviceOffload)
 	handle("POST /api/auth/password", a.changeOwnPassword)
 	handle("GET /api/users", a.listUsers)
 	handle("POST /api/users", a.createUser)
@@ -1160,7 +1164,6 @@ func (a *app) forgetDevice(id string) {
 	a.usagePolls.forget(id)
 	a.snapshotRetry.forget(id)
 	a.backupRetry.forget(id)
-	a.portClients.forget(id)
 	a.usageOffload.forget(id)
 	a.usageNlbw.forget(id)
 	a.leaseNames.forget(id)

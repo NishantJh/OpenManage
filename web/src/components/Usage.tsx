@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
+import { usageOffloadNote } from "./fasterRoutingHelpers";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -181,7 +182,8 @@ export function wanHours(list: UsageInterface[], hours: number, now = Date.now()
 }
 
 // Devices last seen behind a wired port: names first, then the count of the rest.
-// A client with an ID opens on the floor plan like a Wi-Fi device does.
+// A client with an ID opens on the floor plan like a Wi-Fi device does. The stored place is the
+// title, and a client behind a switch says so, because its own switch port is unknown (C8).
 export function portClients(i: UsageInterface, openMap: (id: string) => void) {
   const c = i.clients ?? [];
   if (c.length === 0) return "";
@@ -197,12 +199,19 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
               variant="link"
               className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
-              title={"Show " + (x.name || x.mac_hint) + " on the map"}
+              title={
+                x.attachment
+                  ? x.attachment + ". Show " + (x.name || x.mac || x.mac_hint) + " on the map"
+                  : "Show " + (x.name || x.mac || x.mac_hint) + " on the map"
+              }
             >
-              {x.name || x.mac_hint}
+              {x.name || x.mac || x.mac_hint}
             </Button>
           ) : (
-            x.name || x.mac_hint
+            x.name || x.mac || x.mac_hint
+          )}
+          {x.attachment?.toLowerCase().startsWith("behind") && (
+            <span className="muted"> ({x.attachment})</span>
           )}
           {x.ip ? " (" + x.ip + ")" : ""}
         </span>
@@ -597,7 +606,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           <h2>Internet traffic</h2>
           <p>
             Download and upload on the Internet (WAN) port, per {hours <= 24 ? "hour" : "day"}.
-            {usage?.offload_hardware ? " Hardware offload is on, so counters may read low." : ""}
+            {usageOffloadNote(usage, devUsage?.available ? devUsage.matched_percent : undefined)}
             {devUsage?.available && devUsage.matched_percent !== undefined
               ? " " +
                 Math.round(devUsage.matched_percent) +
@@ -821,7 +830,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
                 </td>
                 <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                 <td>
-                  <code>{c.mac_hint}</code>
+                  <code>{c.mac ?? c.mac_hint}</code>
                 </td>
                 <td>{bytesText(c.down_bytes)}</td>
                 <td>{bytesText(c.up_bytes)}</td>

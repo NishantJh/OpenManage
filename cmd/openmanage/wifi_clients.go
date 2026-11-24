@@ -715,10 +715,13 @@ func (a *app) pruneWifiClients(parent context.Context) {
 }
 
 type wifiClientView struct {
-	ID             string     `json:"id"`
-	Label          string     `json:"label"`
-	Name           string     `json:"name"` // hostname the router's DHCP server knows, if any
-	MACHint        string     `json:"mac_hint"`
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Name    string `json:"name"` // hostname the router's DHCP server knows, if any
+	MACHint string `json:"mac_hint"`
+	// MAC is the full address. Administrators only: it is never stored in the shared snapshot and
+	// is filled per request by withClientMACs.
+	MAC            string     `json:"mac,omitempty"`
 	Hidden         bool       `json:"hidden"`
 	DeviceID       string     `json:"device_id"`
 	Interface      string     `json:"interface"`
@@ -822,11 +825,79 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 	return out, nil
 }
 
+// clientMACsByID maps each client ID (hex client key) to its full MAC by opening the sealed
+// column. Callers must check canDo(role, "see_client_macs") first. Entries that cannot be
+// opened are left out, so the caller falls back to the masked hint.
+func (a *app) clientMACsByID(ctx context.Context) map[string]string {
+	macs := map[string]string{}
+	key, err := encryptionKey()
+	if err != nil {
+		return macs
+	}
+	rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), client_key, mac_ciphertext FROM wifi_clients`)
+	if err != nil {
+		return macs
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var k, ct []byte
+		if rows.Scan(&id, &k, &ct) != nil {
+			continue
+		}
+		if m, err := openSecret(key, ct, clientAAD(k)); err == nil {
+			macs[id] = string(m)
+		}
+	}
+	return macs
+}
+
+// withClientMACs returns a copy of clients with the full MAC filled in for roles that may see
+// it. The input (possibly the shared cached snapshot) is never modified.
+func (a *app) withClientMACs(ctx context.Context, role string, clients []wifiClientView) []wifiClientView {
+	if !canDo(role, "see_client_macs") || len(clients) == 0 {
+		return clients
+	}
+	macs := a.clientMACsByID(ctx)
+	out := make([]wifiClientView, len(clients))
+	copy(out, clients)
+	for i := range out {
+		out[i].MAC = macs[out[i].ID]
+	}
+	return out
+}
+
+// withUsageMACs is withClientMACs for the interface tiles of a usage view. The Interfaces and
+// Clients slices are copied, so the shared snapshot stays free of full MACs.
+func (a *app) withUsageMACs(ctx context.Context, role string, v usageView) usageView {
+	if !canDo(role, "see_client_macs") || len(v.Interfaces) == 0 {
+		return v
+	}
+	macs := a.clientMACsByID(ctx)
+	ifs := make([]usageInterface, len(v.Interfaces))
+	copy(ifs, v.Interfaces)
+	for i := range ifs {
+		cl := make([]portClientView, len(ifs[i].Clients))
+		copy(cl, ifs[i].Clients)
+		for j := range cl {
+			if cl[j].MAC = cl[j].rawMAC; cl[j].MAC == "" {
+				cl[j].MAC = macs[cl[j].ID]
+			}
+		}
+		ifs[i].Clients = cl
+	}
+	v.Interfaces = ifs
+	return v
+}
+
 func (a *app) listWifiClients(w http.ResponseWriter, r *http.Request) {
 	out, err := a.loadWifiClients(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load Wi-Fi clients")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withClientMACs(r.Context(), user.Role, out)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

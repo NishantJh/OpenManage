@@ -3,6 +3,150 @@
 import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
+  d1: {
+    device_id: "d1",
+    device_name: "Main router",
+    role: "router",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7986a",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(3),
+    },
+    recommendation: {
+      wired: "recommend_on",
+      wifi: "recommend_on",
+      reason: "This chip can route wired traffic in hardware.",
+      wifi_reason: "This chip can offload Wi-Fi traffic in hardware.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: true,
+    supports_wired_hardware: true,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d2: {
+    device_id: "d2",
+    device_name: "Living room AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "qca,qca9558",
+      engines_present: [],
+      engine_active: [],
+      build_supports: [],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(4),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "not_available",
+      reason:
+        "Wired routing offload applies to routers only; this access point has no supported Wi-Fi offload.",
+      wifi_reason: "Wi-Fi offload is not supported on this board or firmware build.",
+      unsupported_reason:
+        "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: false,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d3: {
+    device_id: "d3",
+    device_name: "Upstairs AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7981",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: true,
+      read_at: ago(2),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "recommend_off",
+      reason: "Smart queue (SQM) is active and needs to see every packet.",
+      wifi_reason: "Smart queue (SQM) is active and needs to see every packet.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: true,
+    usage_tracking_enabled: false,
+  },
+};
+
+function demoOffloadFor(id: string): T.DeviceOffloadState {
+  const query = typeof location !== "undefined" ? location.search : "";
+  if (id === "d1" && query.includes("offload=sqm")) {
+    return {
+      ...demoOffloadStates.d1,
+      offload: { ...demoOffloadStates.d1.offload, sqm_active: true },
+      sqm_config_enabled: true,
+      recommendation: {
+        ...demoOffloadStates.d1.recommendation,
+        wired: "recommend_off",
+        wifi: "recommend_off",
+        reason: "Smart queue (SQM) and per-device numbers need to see every packet.",
+      },
+    };
+  }
+  if (id === "d1" && query.includes("offload=unsupported")) {
+    return {
+      ...demoOffloadStates.d2,
+      device_id: "d1",
+      device_name: "Main router",
+      role: "router",
+      recommendation: {
+        ...demoOffloadStates.d2.recommendation,
+        reason: "Nothing to speed up here.",
+      },
+    };
+  }
+  const dev = devices.find((d) => d.id === id);
+  if (demoOffloadStates[id]) return demoOffloadStates[id];
+  return {
+    ...demoOffloadStates.d2,
+    device_id: id,
+    device_name: dev?.name ?? "Device",
+    role: dev?.role ?? "access_point",
+  };
+}
+
 let usteerDemoState: T.UsteerState = {
   settings: {
     enabled: true,
@@ -232,6 +376,7 @@ const clients = [
   label,
   name: label,
   mac_hint: "…:" + String(id).padStart(2, "0") + ":ab",
+  mac: "a4:83:e7:12:" + String(id).padStart(2, "0") + ":ab",
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",
@@ -1905,6 +2050,74 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Install trusted certificate for router.example.com with pinned backup.",
       } satisfies T.HTTPSCertPreview,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
+  if (m && method === "GET") return [200, demoOffloadFor(m[1])];
+  if (m && method === "POST") {
+    const cur = demoOffloadFor(m[1]);
+    const wired = Boolean(body?.wired);
+    const wifi = Boolean(body?.wifi);
+    const ack = Boolean(body?.acknowledge_disconnect);
+    if (wifi && !ack) {
+      return [
+        400,
+        {
+          error: "Acknowledge that Wi-Fi offload may disconnect wireless clients before applying.",
+        },
+      ];
+    }
+    if ((wired || wifi) && (cur.offload.sqm_active || cur.sqm_config_enabled)) {
+      return [
+        409,
+        {
+          error:
+            "Smart queue (SQM) is active on this device. Turn off SQM before enabling faster routing.",
+        },
+      ];
+    }
+    if (wired && !cur.supports_wired_software && !cur.supports_wired_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+        },
+      ];
+    }
+    if (wifi && !cur.supports_wifi_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS Wi-Fi offload; nothing was changed.",
+        },
+      ];
+    }
+    const next: T.DeviceOffloadState = {
+      ...cur,
+      offload: {
+        ...cur.offload,
+        flow_offloading: wired,
+        flow_offloading_hw: wired && cur.supports_wired_hardware,
+        wifi_offload: wifi,
+        engine_active: [
+          ...(wired && cur.supports_wired_hardware ? ["mtk_ppe"] : []),
+          ...(wired ? ["flow_offload"] : []),
+          ...(wifi ? ["mtk_wed"] : []),
+        ],
+        read_at: now(),
+      },
+      user_opt_in: wired || wifi ? { updated_at: now(), updated_by: "demo" } : undefined,
+    };
+    demoOffloadStates[m[1]] = next;
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "applied, verified over a new connection, and confirmed",
+        state: next,
+      } satisfies T.ApplyOffloadResponse,
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);
@@ -4496,10 +4709,163 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     p === "/api/network/vlan-path-tests"
   )
     return [200, []];
-  if (p === "/api/network/vlan-plan")
+  if (p === "/api/network/vlan-plan") {
+    const preset = String(body?.preset ?? "guest");
+    const vlanID = Number(
+      body?.vlan_id ?? (preset === "iot" ? 30 : preset === "cameras" ? 40 : 20),
+    );
+    const name = String(body?.name ?? preset);
+    const subnet = String(body?.subnet ?? `192.168.${vlanID}.0/24`);
     return [
       200,
-      { request: body, generated_at: now(), findings: [], devices: [], warnings: [], notes: [] },
+      {
+        preset,
+        name,
+        vlan_id: vlanID,
+        subnet,
+        gateway: subnet.replace(/\.0\/\d+$/, ".1"),
+        auto_id: !body?.vlan_id,
+        auto_subnet: !body?.subnet,
+        read_only: true,
+        checked_at: now(),
+        findings: [
+          {
+            severity: "note",
+            code: "store_plan",
+            text: "Built from stored device snapshots without opening SSH.",
+          },
+        ],
+        devices: [
+          {
+            device_id: "d1",
+            device_name: "Hallway router",
+            role: "router",
+            status: "ready",
+            summary: [
+              `Add bridge VLAN ${vlanID} tagged on lan1.`,
+              `Add interface ${name} at ${subnet.replace(/\.0\/\d+$/, ".1")}/24.`,
+            ],
+            changes: [
+              {
+                path: `network.vlan${vlanID}`,
+                kind: "added",
+                new: "bridge-vlan",
+              },
+              {
+                path: `network.${name}.proto`,
+                kind: "added",
+                new: "static",
+              },
+            ],
+          },
+        ],
+        switches: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            router_device_id: "d1",
+            router_name: "Hallway router",
+            router_port: "lan1",
+            ap_port: "lan1",
+            vlan_id: vlanID,
+            steps: [
+              `Keep VLAN 1 untagged and add VLAN ${vlanID} tagged between Hallway router and Living room AP.`,
+            ],
+          },
+        ],
+        switch_recipe: [
+          {
+            name: "Managed switch (Horaco / SST-WTG4E2S)",
+            address: "192.168.1.250",
+            model_hint: "Horaco / SST-WTG4E2S (untested recipe)",
+            untested: true,
+            warning:
+              "Untested recipe: OpenManage never writes to managed switches, and this recipe has NOT been verified on real Horaco / SST-WTG4E2S hardware. Do NOT press Save in the switch web UI until Path test (V3) passes.",
+            steps: [
+              `Create VLAN ${vlanID} in 802.1Q VLAN settings.`,
+              `Keep PVID 1 and VLAN 1 untagged on the router and AP ports, and tag VLAN ${vlanID}.`,
+              "Do NOT press Save until the Path test passes cleanly.",
+            ],
+          },
+        ],
+      } satisfies T.NetworkPlan,
+    ];
+  }
+  if (p === "/api/network/mesh")
+    return [
+      200,
+      {
+        ready: true,
+        mesh_id: "om-mesh",
+        shared_channel: "36",
+        suggested_band: "5g",
+        blockers: [],
+        warnings: [],
+        wpad: {
+          ready: true,
+          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+            },
+            { device_id: "d3", name: "Hallway AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+          ],
+        },
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -58,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+          {
+            device_id: "d3",
+            name: "Hallway AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -61,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+        ],
+      } satisfies T.MeshView,
+    ];
+  if (p === "/api/network/mesh/apply" && method === "POST")
+    return [
+      200,
+      {
+        status: "applied",
+        mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
+        channel: typeof body?.channel === "string" ? body.channel : "36",
+        band: typeof body?.band === "string" ? body.band : "5g",
+        unplug_ready: true,
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            status: "applied",
+            detail: "WPA3 SAE mesh applied with 5-minute rollback protection and read back.",
+            mesh_peers: 1,
+            frames_seen: 42,
+            unplug_ready: true,
+          },
+        ],
+      } satisfies T.MeshApplyResponse,
     ];
   if (p === "/api/triage/runbooks")
     return [
