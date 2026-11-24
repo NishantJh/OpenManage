@@ -155,3 +155,46 @@ func TestParseStatusRoutesDuplicates(t *testing.T) {
 		seen[r.id()] = true
 	}
 }
+
+// Quoted multi-word values and command-line flags are the two shapes a real syslog line has.
+func TestScrubStatusTextQuotedAndFlags(t *testing.T) {
+	for _, in := range []string{
+		`{"password": "hunter two words"}`,
+		`password="hunter two words"`,
+		`--password hunter2`,
+		`/usr/bin/x -token=abc123`,
+	} {
+		got := scrubStatusText(in)
+		if strings.Contains(got, "hunter") || strings.Contains(got, "two words") || strings.Contains(got, "abc123") {
+			t.Fatalf("secret survived scrubbing: %q -> %q", in, got)
+		}
+	}
+	if got := scrubStatusText("nothing secret here"); got != "nothing secret here" {
+		t.Fatalf("plain prose was redacted: %q", got)
+	}
+}
+
+// Counters prefer nft and fall back to iptables when nft printed nothing.
+func TestParseStatusCountersFallback(t *testing.T) {
+	if got := parseStatusCounters("chain x { packets 1 }\n@@IPT\n"); len(got) != 1 || !strings.Contains(got[0], "chain x") {
+		t.Fatalf("nft block = %+v", got)
+	}
+	if got := parseStatusCounters("\n@@IPT\nChain INPUT (policy ACCEPT)\n"); len(got) != 1 || !strings.Contains(got[0], "INPUT") {
+		t.Fatalf("iptables fallback = %+v", got)
+	}
+	if got := parseStatusCounters("\n@@IPT\n"); len(got) != 0 {
+		t.Fatalf("empty answer must stay empty, got %+v", got)
+	}
+}
+
+// A section that did not read writes no record, so the store keeps what it had.
+func TestStatusRecordsOnlyOnOkSections(t *testing.T) {
+	recs := statusRecords(statusSnapshot{Routes: []statusRoute{{Target: "default"}}}, statusSections{})
+	if len(recs) != 0 {
+		t.Fatalf("no section read must write nothing, got %d records", len(recs))
+	}
+	recs = statusRecords(statusSnapshot{}, statusSections{Connections: true})
+	if len(recs) != 1 || recs[0].Entity != entityStatusConnCount {
+		t.Fatalf("only the connection record expected, got %+v", recs)
+	}
+}
