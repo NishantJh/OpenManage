@@ -349,7 +349,7 @@ UCI packages with no category yet (e.g. `snmpd`, `ddns`) are stored as raw secti
 
 ### 10.2a Login data (not device facts)
 
-No device data. `user_totp` (sealed secret, last used step), `user_recovery_codes` (hashes) and `api_tokens` (hash, expiry, last use) are OpenManage's own account tables (migration 094); the store has no bucket for them.
+No device data. `user_totp` (sealed secret, last used step), `user_recovery_codes` (hashes) and `api_tokens` (hash, expiry, last use) are OpenManage's own account tables (migration 094); the store has no bucket for them. Pending/historical secret writes in `wifi_secret_changes` (extended in L5 with `config`, `option_name`, `secret_digest` by migration 096) keep only keyed HMAC-SHA256 digests and audit metadata (`new_ciphertext` and `old_ciphertext` wiped on every end state); store buckets never receive plaintext secret bytes.
 
 ### 10.3 Slice
 

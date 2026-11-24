@@ -508,3 +508,451 @@ func (a *app) runWifiSecretChange(changeID int64, userID string) {
 	}
 	a.finishWifiSecret(ctx, changeID, "applied", detail)
 }
+
+// General sealed secret path (settings L5): extends wifi_secret_changes to any allow-listed
+// UCI secret option across wireless, network, ddns, uhttpd and snmpd while keeping the Wi-Fi
+// passphrase flow and existing rows untouched. Plaintext secrets stay sealed at rest, never
+// appear in responses/audit/logs, and ciphertexts are wiped on every end state.
+
+type secretChangeView struct {
+	ID        int64      `json:"id"`
+	DeviceID  string     `json:"device_id"`
+	Config    string     `json:"config"`
+	Section   string     `json:"section"`
+	Option    string     `json:"option"`
+	Digest    string     `json:"secret_digest"`
+	Status    string     `json:"status"`
+	Detail    string     `json:"detail"`
+	CreatedAt time.Time  `json:"created_at"`
+	Finished  *time.Time `json:"finished_at,omitempty"`
+}
+
+type secretChangePreviewRequest struct {
+	Config  string `json:"config"`
+	Section string `json:"section"`
+	Option  string `json:"option"`
+	Value   string `json:"value"`
+}
+
+type secretChangeApplyRequest struct {
+	AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
+}
+
+func secretChangeAAD(cfgName, side, deviceID string, id int64) string {
+	return "openmanage:secret-change:" + cfgName + ":" + side + ":" + strconv.FormatInt(id, 10) + ":" + deviceID
+}
+
+func secretDigest(key []byte, val string) string {
+	return keyedDigest(key, "openmanage:secret-change-digest:v1", val)
+}
+
+func validSecretValue(cfgName, option, val string) bool {
+	if cfgName == "wireless" && (option == "key" || option == "sae_password") {
+		return validWifiPassphrase(val)
+	}
+	if val == "" || len(val) > 512 {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		if val[i] < 0x20 || val[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+func secretOptionRequiresDisconnect(cfgName string) bool {
+	return cfgName == "wireless" || cfgName == "network"
+}
+
+// secretOptionPolicy validates one {config, section, option} tuple against live UCI and
+// returns its current value, whether applying it can disconnect clients, or a plain reason
+// why the option is refused. RADIUS secrets are always refused while RADIUS stays off.
+func secretOptionPolicy(cfg uciConfig, cfgName, section, option string) (current string, disconnect bool, reason string) {
+	if !uciSectionPattern.MatchString(section) || strings.HasPrefix(section, "@") {
+		return "", false, "invalid section name"
+	}
+	path := cfgName + "." + section
+	secType := cfg[path]
+	switch option {
+	case "auth_secret", "acct_secret":
+		return "", false, "RADIUS secrets are disabled and cannot be edited here"
+	}
+	switch cfgName {
+	case "wireless":
+		if secType != "wifi-iface" {
+			return "", false, "the section is not a Wi-Fi interface"
+		}
+		switch option {
+		case "key", "sae_password":
+			if cfg[path+".wpa_psk_file"] != "" {
+				return "", false, "this network uses a key file; manage its keys through the guest pass flow"
+			}
+			return cfg[path+"."+option], true, ""
+		case "r0kh", "r1kh":
+			return cfg[path+"."+option], true, ""
+		default:
+			return "", false, "unsupported wireless secret option"
+		}
+	case "network":
+		switch option {
+		case "password":
+			if secType != "interface" || cfg[path+".proto"] != "pppoe" {
+				return "", false, "network password is only supported for PPPoE interfaces"
+			}
+			return cfg[path+".password"], true, ""
+		case "private_key":
+			if secType != "interface" || cfg[path+".proto"] != "wireguard" {
+				return "", false, "private_key is only supported on a WireGuard interface"
+			}
+			return cfg[path+".private_key"], true, ""
+		case "preshared_key":
+			if !strings.HasPrefix(secType, "wireguard_") {
+				return "", false, "preshared_key is only supported on a WireGuard peer section"
+			}
+			return cfg[path+".preshared_key"], true, ""
+		default:
+			return "", false, "unsupported network secret option"
+		}
+	case "ddns":
+		if secType != "service" || option != "password" {
+			return "", false, "only service password is supported in ddns"
+		}
+		return cfg[path+".password"], false, ""
+	case "uhttpd":
+		if secType != "uhttpd" || option != "key" {
+			return "", false, "only certificate key is supported in uhttpd"
+		}
+		return cfg[path+".key"], false, ""
+	case "snmpd":
+		if secType == "" || option != "community" {
+			return "", false, "only community is supported in existing snmpd sections"
+		}
+		return cfg[path+".community"], false, ""
+	default:
+		return "", false, "config is not allow-listed for secret changes"
+	}
+}
+
+func (a *app) previewSecretChange(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "preview_secret_change") {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in secretChangePreviewRequest
+	if err := decodeJSONBody(w, r, 16*1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid secret change request")
+		return
+	}
+	in.Config = strings.TrimSpace(in.Config)
+	in.Section = strings.TrimSpace(in.Section)
+	in.Option = strings.TrimSpace(in.Option)
+	if !validSecretValue(in.Config, in.Option, in.Value) {
+		writeError(w, http.StatusBadRequest, "invalid secret value")
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "secret changes are disabled: server encryption key is not configured")
+		return
+	}
+	ctx := r.Context()
+	cfg, status, msg := a.readWifiConfig(ctx, deviceID)
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	oldVal, disconnect, reason := secretOptionPolicy(cfg, in.Config, in.Section, in.Option)
+	if reason != "" {
+		writeError(w, http.StatusBadRequest, reason)
+		return
+	}
+	if oldVal != "" && subtle.ConstantTimeCompare([]byte(oldVal), []byte(in.Value)) == 1 {
+		writeError(w, http.StatusBadRequest, "the new secret is the same as the current one")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	digest := secretDigest(key, in.Value)
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not prepare the change")
+		return
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired',finished_at=NOW(),new_ciphertext=NULL,old_ciphertext=NULL
+		WHERE device_id=$1 AND status='previewed'`, deviceID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not prepare the change")
+		return
+	}
+	var id int64
+	var created time.Time
+	if err = tx.QueryRow(ctx, `INSERT INTO wifi_secret_changes (device_id,config,section,ssid,options,option_name,secret_digest,generated,status,created_by)
+		VALUES($1,$2,$3,'',$4,$5,$6,false,'previewed',$7) RETURNING id,created_at`,
+		deviceID, in.Config, in.Section, []string{in.Option}, in.Option, digest, user.ID).Scan(&id, &created); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not prepare the change")
+		return
+	}
+	newCT, err := sealSecret(key, []byte(in.Value), secretChangeAAD(in.Config, "new", deviceID, id))
+	if err == nil {
+		oldCT, oerr := sealSecret(key, []byte(oldVal), secretChangeAAD(in.Config, "old", deviceID, id))
+		if oerr == nil {
+			_, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET new_ciphertext=$2,old_ciphertext=$3 WHERE id=$1`, id, newCT, oldCT)
+		} else {
+			err = oerr
+		}
+	}
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, user.ID, "device.secret_change.preview", "device", deviceID,
+			map[string]any{"change_id": id, "config": in.Config, "section": in.Section, "option": in.Option, "secret_digest": digest})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not prepare the change")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"change": secretChangeView{
+			ID:        id,
+			DeviceID:  deviceID,
+			Config:    in.Config,
+			Section:   in.Section,
+			Option:    in.Option,
+			Digest:    digest,
+			Status:    "previewed",
+			CreatedAt: created,
+		},
+		"acknowledge_disconnect_required": disconnect,
+	})
+}
+
+func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "apply_secret_change") {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	deviceID := strings.ToLower(r.PathValue("id"))
+	changeID, err := strconv.ParseInt(r.PathValue("change"), 10, 64)
+	if !validUUID(deviceID) || err != nil || changeID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid secret change")
+		return
+	}
+	var in secretChangeApplyRequest
+	_ = decodeJSONBody(w, r, 8*1024, &in)
+	user := r.Context().Value(userContextKey).(authUser)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, lockDeviceSQL, deviceID); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
+		detail='did not finish within 5 minutes; check the device', new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE device_id=$1 AND status='applying' AND COALESCE(applied_at,created_at) < NOW() - ($2 * INTERVAL '1 second')`,
+		deviceID, int(staleApplyAfter.Seconds())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
+		WHERE device_id=$1 AND status='previewed' AND created_at < NOW() - ($2 * INTERVAL '1 second')`,
+		deviceID, int(changePreviewTTL.Seconds())); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	busy, err := deviceBusy(ctx, tx, deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if busy != "" {
+		writeError(w, http.StatusConflict, busy)
+		return
+	}
+	var status, cfgName string
+	if err = tx.QueryRow(ctx, `SELECT status, config FROM wifi_secret_changes
+		WHERE id=$1 AND device_id=$2 AND option_name <> '' AND created_at >= NOW() - ($3 * INTERVAL '1 second')`,
+		changeID, deviceID, int(changePreviewTTL.Seconds())).Scan(&status, &cfgName); err != nil {
+		if err == pgx.ErrNoRows {
+			writeError(w, http.StatusNotFound, "secret change not found or expired; preview again")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if status != "previewed" {
+		writeError(w, http.StatusConflict, "this secret change has already been "+status)
+		return
+	}
+	if secretOptionRequiresDisconnect(cfgName) && !in.AcknowledgeDisconnect {
+		writeError(w, http.StatusBadRequest, "tick the confirmation: changing this secret may disconnect clients")
+		return
+	}
+	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1`, changeID); err != nil {
+		writeError(w, http.StatusConflict, "another secret change is in progress on this device")
+		return
+	}
+	if err = insertAuditEvent(ctx, tx, user.ID, "device.secret_change.apply", "device", deviceID,
+		map[string]any{"change_id": changeID, "config": cfgName}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if err = tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	go a.runSecretChange(changeID, user.ID)
+	writeJSON(w, http.StatusAccepted, map[string]any{"id": changeID, "status": "applying"})
+}
+
+func (a *app) listSecretChanges(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "list_secret_changes") {
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT id,device_id::text,config,section,option_name,secret_digest,status,detail,created_at,finished_at
+		FROM wifi_secret_changes WHERE device_id=$1 AND option_name <> '' ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load secret changes")
+		return
+	}
+	defer rows.Close()
+	out := []secretChangeView{}
+	for rows.Next() {
+		var c secretChangeView
+		if err := rows.Scan(&c.ID, &c.DeviceID, &c.Config, &c.Section, &c.Option, &c.Digest, &c.Status, &c.Detail, &c.CreatedAt, &c.Finished); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load secret changes")
+			return
+		}
+		out = append(out, c)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *app) finishSecretChange(ctx context.Context, id int64, status, detail string) {
+	sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var deviceID, cfgName, section, option, digest string
+	var userID *string
+	if err := a.db.QueryRow(sctx, `SELECT device_id::text, config, section, option_name, secret_digest, created_by::text
+		FROM wifi_secret_changes WHERE id=$1`, id).Scan(&deviceID, &cfgName, &section, &option, &digest, &userID); err != nil {
+		return
+	}
+	if _, err := a.db.Exec(sctx, `UPDATE wifi_secret_changes SET status=$2,detail=$3,finished_at=NOW(),new_ciphertext=NULL,old_ciphertext=NULL
+		WHERE id=$1`, id, status, detail); err != nil {
+		return
+	}
+	tx, err := a.db.Begin(sctx)
+	if err == nil {
+		defer tx.Rollback(sctx)
+		uid := ""
+		if userID != nil {
+			uid = *userID
+		}
+		_ = insertAuditEvent(sctx, tx, uid, "device.secret_change."+status, "device", deviceID,
+			map[string]any{"change_id": id, "config": cfgName, "section": section, "option": option, "secret_digest": digest, "detail": detail})
+		_ = tx.Commit(sctx)
+	}
+}
+
+func (a *app) runSecretChange(changeID int64, userID string) {
+	ctx := context.Background()
+	var deviceID, cfgName, section, option string
+	var newCT, oldCT []byte
+	if err := a.db.QueryRow(ctx, `SELECT device_id::text,config,section,option_name,new_ciphertext,old_ciphertext
+		FROM wifi_secret_changes WHERE id=$1`, changeID).Scan(&deviceID, &cfgName, &section, &option, &newCT, &oldCT); err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "secret change not found")
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "server encryption key is not available")
+		return
+	}
+	newVal, err := openSecret(key, newCT, secretChangeAAD(cfgName, "new", deviceID, changeID))
+	if err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "could not unseal the new secret")
+		return
+	}
+	oldVal, err := openSecret(key, oldCT, secretChangeAAD(cfgName, "old", deviceID, changeID))
+	if err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "could not verify the previous secret")
+		return
+	}
+	cfg, _, msg := a.readWifiConfig(ctx, deviceID)
+	if msg != "" {
+		a.finishSecretChange(ctx, changeID, "failed", msg)
+		return
+	}
+	liveVal, _, reason := secretOptionPolicy(cfg, cfgName, section, option)
+	if reason != "" {
+		a.finishSecretChange(ctx, changeID, "failed", reason)
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(liveVal), oldVal) != 1 {
+		a.finishSecretChange(ctx, changeID, "failed", "the secret on the device changed since this change was previewed; preview again")
+		return
+	}
+	if _, fail := a.captureSnapshot(ctx, deviceID, userID, false); fail != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "could not save the before-change backup")
+		return
+	}
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "could not reach the device")
+		return
+	}
+	session, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		a.finishSecretChange(ctx, changeID, "failed", "could not open SSH connection to the device")
+		return
+	}
+	defer session.Close()
+
+	values := map[string]string{option: string(newVal)}
+	outcome, detail := runStagedApply(stagedApplySpec{
+		Target:  target,
+		Session: session,
+		Grants:  [][]string{{cfgName, "read"}, {cfgName, "write"}},
+		Touched: []string{cfgName},
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": cfgName, "section": section, "values": values}); res.Status != "ok" {
+				return opUCISet.Label + " failed; nothing was applied"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			after, err := readInsideRollbackWindow(verify)
+			if err != nil {
+				return "configuration export failed after applying"
+			}
+			if subtle.ConstantTimeCompare([]byte(after[cfgName+"."+section+"."+option]), newVal) != 1 {
+				return "the secret on the device did not match the previewed value"
+			}
+			return ""
+		},
+	})
+	if outcome != "applied" {
+		a.finishSecretChange(ctx, changeID, outcome, detail)
+		return
+	}
+	if _, fail := a.captureSnapshot(ctx, deviceID, userID, true); fail != nil {
+		detail += "; the follow-up snapshot failed, so the next snapshot will show this change as drift"
+	}
+	a.finishSecretChange(ctx, changeID, "applied", detail)
+}
