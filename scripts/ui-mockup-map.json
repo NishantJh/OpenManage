@@ -6,6 +6,8 @@
     "/devices/d1": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/devices/d2": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/settings/d2": { "name": "Device settings", "mockup": "docs/mockups/ui-v3/settings-dark-1440.png" },
+    "/devices/d2/status": { "name": "Living room AP", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
+    "/devices/d2/tools": { "name": "Living room AP", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/devices/d2/backups": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/devices/d2/updates": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/wifi": { "name": "Wi-Fi", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
@@ -38,3 +40,4 @@
     "/people": { "name": "Settings", "mockup": "docs/mockups/ui-v3/settings-dark-1440.png" }
   }
 }
+

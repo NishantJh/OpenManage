@@ -14,6 +14,11 @@ describe("deviceTabPath", () => {
     expect(deviceTabPath("abc", "updates")).toBe("/devices/abc/updates");
   });
 
+  it("builds the status and tools addresses", () => {
+    expect(deviceTabPath("abc", "status")).toBe("/devices/abc/status");
+    expect(deviceTabPath("abc", "tools")).toBe("/devices/abc/tools");
+  });
+
   it("keeps the settings tab on its own address", () => {
     expect(deviceTabPath("abc", "settings")).toBe("/settings/abc");
   });

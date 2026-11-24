@@ -260,6 +260,28 @@ let autoChannel: T.AutoChannelSettings = {
   quiet_end: "06:00",
 };
 let roamingApplied = false;
+let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
+let demoStatus: T.DeviceStatusSnapshot = {
+  read_at: now(),
+  routes: [
+    { family: "ipv4", target: "default", gateway: "192.168.1.1", device: "wan", metric: 0, line: "default via 192.168.1.1 dev wan" },
+    { family: "ipv4", target: "192.168.1.0/24", device: "br-lan", metric: 0, line: "192.168.1.0/24 dev br-lan scope link" },
+    { family: "ipv6", target: "2001:db8::/64", device: "br-lan", metric: 256, line: "2001:db8::/64 dev br-lan proto static metric 256" },
+  ],
+  connections: { used: 412, max: 65536 },
+  counters: [
+    "chain input { packets 8210 bytes 1.2m }",
+    "chain forward { packets 44120 bytes 12.8m }",
+  ],
+  processes: {
+    total: 87,
+    rows: [
+      "  812 root     0:04:31 /usr/sbin/hostapd -s",
+      "  640 root     0:02:10 /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf",
+      "  355 root     0:01:22 /sbin/ubusd",
+    ],
+  },
+};
 let networkSwitches: T.NetworkSwitch[] = [
   {
     id: "s1",
@@ -4291,6 +4313,67 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ];
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
   if (m) return [200, []];
+  if (p === "/api/status/settings") {
+    if (method === "PUT" && typeof body?.logs_for_operators === "boolean") {
+      demoStatusSettings = { logs_for_operators: body.logs_for_operators };
+    }
+    return [200, demoStatusSettings];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status$/);
+  if (m) return [200, demoStatus];
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/read$/);
+  if (m && method === "POST") {
+    demoStatus = { ...demoStatus, read_at: now() };
+    return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        kind: body?.kind === "kernel" ? "kernel" : "system",
+        lines: [
+          { text: "Mon Nov 24 21:10:01 2026 daemon.info dnsmasq[640]: reply example.org is 93.184.216.34" },
+          { text: "Mon Nov 24 21:09:44 2026 daemon.notice hostapd: wlan1: AP-STA-CONNECTED" },
+          { text: "Mon Nov 24 21:08:12 2026 kern.warn kernel: [  812.441] br-lan: port 4 entered forwarding" },
+        ],
+        truncated: false,
+        read_at: now(),
+      } satisfies T.DeviceLogs,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/capabilities$/);
+  if (m)
+    return [
+      200,
+      {
+        bands: ["2g", "5g"],
+        full_wpad: true,
+        wpad_known: true,
+        hostapd_utils: true,
+        switch_known: true,
+        switch_kind: "dsa",
+        locate_led: m[1] === "d1" ? "status" : undefined,
+      } satisfies T.DeviceCapabilities,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        tool: body?.tool ?? "ping",
+        target: body?.target ?? "",
+        output:
+          body?.tool === "traceroute"
+            ? " 1  192.168.1.1  1.2 ms\n 2  10.0.0.1  8.4 ms\n 3  1.1.1.1  12.1 ms"
+            : body?.tool === "host"
+              ? "Name:      openwrt.org\nAddress 1: 64.226.122.113"
+              : "PING 1.1.1.1 (1.1.1.1): 56 data bytes\n64 bytes from 1.1.1.1: seq=0 ttl=56 time=9.8 ms\n64 bytes from 1.1.1.1: seq=1 ttl=56 time=9.4 ms",
+        ran_at: now(),
+      } satisfies T.DeviceToolResult,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/locate$/);
+  if (m && method === "POST")
+    return [200, body?.stop ? { led: "status", stopped: true } : { led: "status", seconds: 30 }];
   m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
   if (m) {
     const devId = m[1];

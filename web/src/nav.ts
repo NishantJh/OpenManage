@@ -138,13 +138,13 @@ export function usePage(): PageKey {
   return page;
 }
 
-export type DeviceTab = "overview" | "settings" | "backups" | "updates";
+export type DeviceTab = "overview" | "settings" | "status" | "tools" | "backups" | "updates";
 export function deviceTabPath(id: string, tab: DeviceTab) {
   return tab === "settings"
     ? "/settings/" + id
     : "/devices/" + id + (tab === "overview" ? "" : "/" + tab);
 }
-// The device page lives at /devices/<id>[/backups|/updates]; its settings tab keeps the existing /settings/<id> address.
+// The device page lives at /devices/<id>[/status|/tools|/backups|/updates]; its settings tab keeps the existing /settings/<id> address.
 function parseDeviceRoute(): { id: string; tab: DeviceTab } | null {
   const parts = window.location.pathname
     .replace(/\/+$/, "")
@@ -153,7 +153,10 @@ function parseDeviceRoute(): { id: string; tab: DeviceTab } | null {
     .map(decodeURIComponent);
   if (parts[0] === "settings" && parts.length === 2) return { id: parts[1], tab: "settings" };
   if (parts[0] === "devices" && parts.length >= 2) {
-    const tab = parts[2] === "backups" || parts[2] === "updates" ? parts[2] : "overview";
+    const tab: DeviceTab =
+      parts[2] === "backups" || parts[2] === "updates" || parts[2] === "status" || parts[2] === "tools"
+        ? parts[2]
+        : "overview";
     return { id: parts[1], tab };
   }
   return null;
