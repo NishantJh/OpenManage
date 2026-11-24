@@ -130,7 +130,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 - [ ] B0 on the 24.10 lab image (design exit criterion).
 - [x] B1b bridge forwarding table on a real AP (lab 2026-11-24, [lab item 6](tests/lab-item6-2026-11-24.md)).
-- [ ] B1b hostapd `bytes` on a real AP (needs a Wi-Fi client).
+- [x] B1b hostapd `bytes` on a real AP (lab 2026-11-24, [lab item 6](tests/lab-item6-2026-11-24.md)).
 - [ ] B2a on the main router: hour total matches eth0 within 2%.
 - [ ] B2b on the main router: wired PC and phone named, a 1 GB download raises down, matched 90-100%. (nlbwmon rx = download proven on the lab router 2026-11-24.)
 

@@ -74,7 +74,7 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 - **Addresses** ([addresses](docs/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first). A1 hand-made reservation preview/apply/undo pending.
 - **Wi-Fi** ([wifi](docs/wifi.md), [firmware](docs/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints.
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.
-- **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks, hostapd `bytes` on a real client, 24.10 probe (lab item 6 done 2026-11-24: FDB and nlbwmon direction proven).
+- **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks, 24.10 probe (lab item 6 done 2026-11-24: FDB, hostapd `bytes` and nlbwmon direction proven).
 - **Central settings** ([settings](docs/settings.md)): full checklist on the AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
 - **VLANs** ([vlans](docs/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill.
 - **Interface** ([ui](docs/ui.md)): desktop and phone check after deploy.
