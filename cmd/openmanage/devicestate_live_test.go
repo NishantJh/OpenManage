@@ -78,7 +78,7 @@ func TestLiveReadsReachTheStore(t *testing.T) {
 			}
 			// Reads inside a staged apply's Verify hook happen in the rollback window: the
 			// follow-up capture after confirm stores them.
-			if fn.Name.Name == "applyVLANBatch" || strings.Contains(f, "wifi_secret.go") || strings.Contains(f, "vlan_apply.go") || strings.Contains(f, "config_change_batch.go") {
+			if fn.Name.Name == "applyVLANBatch" || strings.Contains(f, "secret_change.go") || strings.Contains(f, "vlan_apply.go") || strings.Contains(f, "config_change_batch.go") {
 				continue
 			}
 			t.Errorf("%s: %s runs %s but nothing ingests the result", f, fn.Name.Name, runs)

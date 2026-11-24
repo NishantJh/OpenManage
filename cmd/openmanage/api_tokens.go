@@ -24,7 +24,7 @@ var apiTokenAllowed = []string{
 }
 
 // Path parts that reveal secrets or stored files, refused even under an allowed prefix.
-var apiTokenDenied = []string{"wifi-secret", "guest-pass", "backups", "qr.svg", "config-snapshots", "/settings", "radius"}
+var apiTokenDenied = []string{"wifi-secret", "/secrets", "guest-pass", "backups", "qr.svg", "config-snapshots", "/settings", "radius"}
 
 func apiTokenMayRead(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {

@@ -40,7 +40,7 @@ func TestAPITokenAllowlist(t *testing.T) {
 			t.Errorf("%s should be allowed", p)
 		}
 	}
-	bad := []string{"/api/devices/abc/wifi-secret", "/api/devices/abc/guest-pass-keys", "/api/devices/abc/backups",
+	bad := []string{"/api/devices/abc/wifi-secret", "/api/devices/abc/secrets", "/api/devices/abc/guest-pass-keys", "/api/devices/abc/backups",
 		"/api/users", "/api/radius", "/api/auth/totp", "/api/api-tokens", "/api/audit", "/api/devices/abc/settings", "/api/devicesx"}
 	for _, p := range bad {
 		if apiTokenMayRead(http.MethodGet, p) {
