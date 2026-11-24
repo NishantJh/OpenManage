@@ -513,8 +513,13 @@ export default function DevicePage({
           label="Device pages"
           value={tab}
           onChange={(k) => navigate(deviceTabPath(device.id, k))}
-          items={(simple ? tabs.filter((t) => t.key !== "status" && t.key !== "tools") : tabs).map(
-            (t) => ({
+          items={tabs
+            .filter(
+              (t) =>
+                (!simple && role !== "readonly") ||
+                (t.key !== "status" && t.key !== "tools"),
+            )
+            .map((t) => ({
               key: t.key,
               label: t.label,
               icon: t.icon,

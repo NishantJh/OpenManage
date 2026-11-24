@@ -137,6 +137,8 @@ try {
   const device = Array.isArray(inventory) ? inventory[0] : null;
   if (device?.id) {
     states.push({ path: "/devices/" + device.id, name: "Device / overview" });
+    states.push({ path: "/devices/" + device.id + "/status", name: "Device / status" });
+    states.push({ path: "/devices/" + device.id + "/tools", name: "Device / tools" });
     states.push({ path: "/devices/" + device.id + "/backups", name: "Device / backups" });
     states.push({ path: "/devices/" + device.id + "/updates", name: "Device / firmware" });
     states.push({ path: "/settings/" + device.id, name: "Device / settings" });

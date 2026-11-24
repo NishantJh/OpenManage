@@ -23,6 +23,7 @@ func TestValidToolTarget(t *testing.T) {
 
 func TestToolRateLimitIsPerUser(t *testing.T) {
 	toolRuns = newSendRateLimiter(2, time.Minute)
+	t.Cleanup(func() { toolRuns = newSendRateLimiter(toolRunsPerMinute, time.Minute) })
 	now := time.Now()
 	if ok, _ := toolRuns.allow("user-a", now); !ok {
 		t.Fatal("first run should be allowed")
@@ -36,7 +37,30 @@ func TestToolRateLimitIsPerUser(t *testing.T) {
 	if ok, _ := toolRuns.allow("user-b", now); !ok {
 		t.Fatal("another user must have its own budget")
 	}
-	toolRuns = newSendRateLimiter(toolRunsPerMinute, time.Minute)
+}
+
+func TestLocateActiveRefusesASecondStart(t *testing.T) {
+	locateRestores.Lock()
+	locateRestores.byDevice = map[string]locateRestore{}
+	locateRestores.Unlock()
+	t.Cleanup(func() {
+		locateRestores.Lock()
+		locateRestores.byDevice = map[string]locateRestore{}
+		locateRestores.Unlock()
+	})
+	now := time.Now()
+	locateRestores.Lock()
+	locateRestores.byDevice["d1"] = locateRestore{prev: "none", until: now.Add(20 * time.Second)}
+	locateRestores.Unlock()
+	if left, active := locateActive("d1", now); !active || left <= 0 {
+		t.Fatalf("active locate = (%v, %v), want active with time left", left, active)
+	}
+	if _, active := locateActive("d1", now.Add(21*time.Second)); active {
+		t.Fatal("an expired locate must not count as active")
+	}
+	if _, active := locateActive("d1", now.Add(21*time.Second)); active {
+		t.Fatal("expired state must be cleared")
+	}
 }
 
 func TestToolCommandsKeepTheTargetOnStdin(t *testing.T) {

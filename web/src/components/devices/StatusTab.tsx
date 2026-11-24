@@ -23,7 +23,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const [logs, setLogs] = useState<DeviceLogs | null>(null);
   const [logsBusy, setLogsBusy] = useState(false);
 
-  const logsVisible = role === "admin" || Boolean(settings?.logs_for_operators);
+  const logsVisible =
+    role === "admin" || (role === "operator" && Boolean(settings?.logs_for_operators));
   const base = "/api/devices/" + encodeURIComponent(deviceId);
 
   useEffect(() => {
@@ -91,21 +92,23 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         title="Device status"
         subtitle="Read from the device when you ask, then kept as a snapshot."
         action={
-          <Button size="sm" variant="secondary" disabled={loading} onClick={readNow}>
+          <Button size="sm" variant="primary" disabled={loading} onClick={readNow}>
             {loading ? "Reading…" : "Read now"}
           </Button>
         }
       >
         {error && <Callout tone="warn">{error}</Callout>}
+        <Chips items={chips} value={view} onChange={setView} />
         {nothingStored(snapshot) ? (
-          <p className="empty-line">
-            No status snapshot yet. Read the device to fetch its routes, connections, counters
-            and busiest processes once.
-          </p>
+          view !== "logs" && (
+            <p className="empty-line">
+              No status snapshot yet. Read the device to fetch its routes, connections, counters
+              and busiest processes once.
+            </p>
+          )
         ) : (
           <>
             <p className="field-help">Last read {timeAgo(snapshot!.read_at)}.</p>
-            <Chips items={chips} value={view} onChange={setView} />
             {view === "routes" && (
               <DataTable
                 ariaLabel="Routes"
@@ -116,7 +119,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                   { key: "metric", label: "Metric" },
                 ]}
                 rows={snapshot!.routes}
-                rowKey={(r) => r.family + r.target + (r.gateway ?? "") + (r.metric ?? "")}
+                rowKey={(r) => r.line}
                 empty="No routes were read."
               />
             )}

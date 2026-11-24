@@ -87,6 +87,16 @@ device-settings expert stress light 390: small target: a.device-back"All devices
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
 device-settings simple stress light 390: small target: a.device-back"All devices"
+device-status expert stress light 390: small target: a.device-back"All devices"
+device-status expert stress light 390: small target: button.ui-btn""
+device-status simple stress light 390: small target: a.device-back"All devices"
+device-status simple stress light 390: small target: button.ui-btn""
+device-tools expert stress light 390: small target: a.device-back"All devices"
+device-tools expert stress light 390: small target: button.ui-btn""
+device-tools expert stress light 390: small target: input.ui-input""
+device-tools simple stress light 390: small target: a.device-back"All devices"
+device-tools simple stress light 390: small target: button.ui-btn""
+device-tools simple stress light 390: small target: input.ui-input""
 guest expert stress light 390: small target: a"Change in Settings"
 guest simple stress light 390: small target: a"Change in Settings"
 home expert empty light 1440: page title is not the sidebar name

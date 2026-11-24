@@ -18,7 +18,11 @@ export default function StatusLogsCard() {
         setOpen(data.logs_for_operators);
         setLoaded(true);
       })
-      .catch(() => live && setLoaded(true));
+      .catch((e) => {
+        if (!live) return;
+        setError(e instanceof Error ? e.message : "Could not load this setting");
+        setLoaded(true);
+      });
     return () => {
       live = false;
     };
