@@ -370,6 +370,7 @@ Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.m
 ### Mobile
 
 - Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
+- Round 9 U4 (2026-11-24): every route in `scripts/ui-mockup-map.json` was walked at 390 in dark, Simple and Expert. Axe reports no serious or critical finding; the layout-guard baseline fell from 361 to 230 findings. The two axe fixes were the dark contrast of the Software "unsaved changes" line and the topology node's accessible name.
 - Compact device page; the firmware flow reads as one step at a time on a phone.
 - Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
 - No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.

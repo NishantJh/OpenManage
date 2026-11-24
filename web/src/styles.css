@@ -2236,8 +2236,8 @@ tr.selected td {
   font-size: 11px;
 }
 .desired-sources-head span {
-  color: var(--gray-85);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: var(--fs-label);
 }
 .desired-source-controls {
   align-items: center;
@@ -2248,8 +2248,8 @@ tr.selected td {
 }
 .desired-actions > span {
   margin-right: auto;
-  color: var(--gray-85);
-  font-size: 10px;
+  color: var(--text);
+  font-size: var(--fs-label);
 }
 .desired-history td {
   vertical-align: middle;
