@@ -27,6 +27,7 @@ import type {
 import { deviceTabPath, navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
+import TrustedCertCard from "./TrustedCertCard";
 import {
   BasketBar,
   Button,
@@ -924,6 +925,9 @@ export default function DeviceSettings({
               <>
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
+                )}
+                {!simple && role === "admin" && current?.key === "system" && (
+                  <TrustedCertCard deviceId={deviceId} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {pageFields.length > 0 && (

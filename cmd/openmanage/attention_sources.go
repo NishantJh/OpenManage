@@ -658,3 +658,36 @@ func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attenti
 	}
 	return out, nil
 }
+
+func (a *app) attentionHTTPSCertItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT dr.device_id::text, d.name, dr.fields
+		FROM device_records dr
+		JOIN devices d ON d.id = dr.device_id
+		WHERE dr.category='system' AND dr.entity=$1
+		ORDER BY d.name, dr.device_id`, httpsCertEntity)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	cutoff := now.Add(httpsCertExpiryWarnDays * 24 * time.Hour)
+	for rows.Next() {
+		var id, name string
+		var fields map[string]string
+		if err := rows.Scan(&id, &name, &fields); err != nil {
+			return nil, err
+		}
+		notAfter, err := time.Parse(time.RFC3339, fields["not_after"])
+		if err != nil {
+			continue
+		}
+		if notAfter.Before(cutoff) {
+			subj := fields["subject"]
+			if subj == "" {
+				subj = name
+			}
+			out = append(out, httpsCertExpiryAttentionItem(id, name, subj, notAfter, now))
+		}
+	}
+	return out, rows.Err()
+}

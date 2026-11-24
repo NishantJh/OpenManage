@@ -1672,6 +1672,46 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
   if (m && method === "GET") return [200, deviceSettings(m[1])];
+  m = p.match(/^\/api\/devices\/([^/]+)\/https-cert$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        address: dev?.address ?? "192.168.1.1",
+        hostname: "openwrt",
+        acme_installed: true,
+        acme_enabled: false,
+        redirect_https: false,
+        https_verified: false,
+        cert_path: "/etc/uhttpd.crt",
+        key_path: "/etc/uhttpd.key",
+        source: "self_signed",
+        expiring_soon: false,
+        expired: false,
+        redirect_block_msg:
+          "Verify HTTPS access first (install a trusted certificate or test port 443) before enabling HTTPS only.",
+      } satisfies T.HTTPSCertStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/https-cert\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        subject: "router.example.com",
+        issuer: "Let's Encrypt",
+        not_before: ago(60),
+        not_after: new Date(Date.now() + 90 * 86400 * 1000).toISOString(),
+        fingerprint: "a1b2c3d4",
+        cert_path: "/etc/uhttpd.crt",
+        key_path: "/etc/uhttpd.key",
+        summary: "Install trusted certificate for router.example.com with pinned backup.",
+      } satisfies T.HTTPSCertPreview,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);
