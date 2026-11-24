@@ -4245,6 +4245,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         address: body?.address || "",
         port_count: body?.port_count ?? 0,
         notes: body?.notes || "",
+        uplink_kind: body?.uplink_kind || "auto",
+        uplink_name: body?.uplink_name || "",
+        uplink_port: body?.uplink_port || "",
+        uplink_local_port: body?.uplink_local_port || "",
         created_at: now(),
         updated_at: now(),
       };

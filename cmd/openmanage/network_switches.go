@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -25,6 +26,101 @@ type networkSwitch struct {
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	// "Plugged into" comes from the switch's confirmed network link (C6). Empty kind means
+	// Auto (not recorded); the other fields mirror the wiring card's uplink fields.
+	UplinkKind      string `json:"uplink_kind"`
+	UplinkName      string `json:"uplink_name"`
+	UplinkPort      string `json:"uplink_port"`
+	UplinkLocalPort string `json:"uplink_local_port"`
+}
+
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+var errSwitchParentMissing = errors.New("the chosen parent is not in the list")
+
+// fillSwitchUplink loads the switch's own confirmed link into the response fields.
+func fillSwitchUplink(ctx context.Context, q rowQuerier, s *networkSwitch) error {
+	s.UplinkKind, s.UplinkName, s.UplinkPort, s.UplinkLocalPort = "auto", "", "", ""
+	var parentKind, parentName, parentPort, childPort string
+	err := q.QueryRow(ctx, `SELECT l.parent_kind, COALESCE(p.name,''), l.parent_port, l.child_port
+		FROM network_links l
+		LEFT JOIN network_switches p ON l.parent_kind='switch' AND p.id::text=l.parent_id
+		WHERE l.child_kind='switch' AND l.child_id=$1`, s.ID).
+		Scan(&parentKind, &parentName, &parentPort, &childPort)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if parentKind == linkDevice {
+		s.UplinkKind = "router"
+	} else if parentKind == linkSwitch {
+		s.UplinkKind = "switch"
+	}
+	s.UplinkName = parentName
+	s.UplinkPort = parentPort
+	s.UplinkLocalPort = childPort
+	return nil
+}
+
+// networkSwitchUplinkValidation returns a readable problem, or "" when the fields are valid.
+func networkSwitchUplinkValidation(kind, name, port, local string) string {
+	if kind == "" {
+		kind = "auto"
+	}
+	if kind != "auto" && kind != "router" && kind != "switch" {
+		return "the switch uplink must be auto, router or switch"
+	}
+	if kind == "switch" && strings.TrimSpace(name) == "" {
+		return "pick the switch this one is plugged into"
+	}
+	if len(name) > 64 || len(port) > 64 || len(local) > 64 ||
+		strings.ContainsFunc(name+port+local, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return "the switch name and ports must be short printable text"
+	}
+	return ""
+}
+
+// saveSwitchUplink writes the switch's own uplink through setLink. auto clears it. A name that
+// is not in the switch list is refused, so a typo cannot create a phantom switch (C6).
+func saveSwitchUplink(ctx context.Context, tx pgx.Tx, switchID, kind, name, port, local, userID string) error {
+	switch kind {
+	case "", "auto":
+		return clearLink(ctx, tx, linkSwitch, switchID, userID)
+	case "router":
+		var parentID string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM devices WHERE role='router' ORDER BY created_at,id LIMIT 1`).Scan(&parentID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errSwitchParentMissing
+		}
+		if err != nil {
+			return err
+		}
+		return setLink(ctx, tx, networkLink{ChildKind: linkSwitch, ChildID: switchID, ChildPort: local,
+			ParentKind: linkDevice, ParentID: parentID, ParentPort: port, Source: linkSourceWiring}, userID)
+	case "switch":
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return errSwitchParentMissing
+		}
+		var parentID string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM network_switches
+			WHERE lower(name)=lower($1) AND id<>$2 ORDER BY created_at,id LIMIT 1`, name, switchID).Scan(&parentID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errSwitchParentMissing
+		}
+		if err != nil {
+			return err
+		}
+		return setLink(ctx, tx, networkLink{ChildKind: linkSwitch, ChildID: switchID, ChildPort: local,
+			ParentKind: linkSwitch, ParentID: parentID, ParentPort: port, Source: linkSourceWiring}, userID)
+	default:
+		return errBadLink
+	}
 }
 
 const networkSwitchColumns = `id::text, name, address, port_count, notes, created_at, updated_at`
@@ -110,6 +206,13 @@ func (a *app) listNetworkSwitches(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read switches")
 		return
 	}
+	rows.Close()
+	for i := range out {
+		if err := fillSwitchUplink(r.Context(), a.db, &out[i]); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read switches")
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -118,10 +221,14 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name      string `json:"name"`
-		Address   string `json:"address"`
-		PortCount int    `json:"port_count"`
-		Notes     string `json:"notes"`
+		Name            string `json:"name"`
+		Address         string `json:"address"`
+		PortCount       int    `json:"port_count"`
+		Notes           string `json:"notes"`
+		UplinkKind      string `json:"uplink_kind"`
+		UplinkName      string `json:"uplink_name"`
+		UplinkPort      string `json:"uplink_port"`
+		UplinkLocalPort string `json:"uplink_local_port"`
 	}
 	if err := decodeJSONBody(w, r, networkSwitchBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid switch")
@@ -130,7 +237,15 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Address = strings.TrimSpace(in.Address)
 	in.Notes = strings.TrimSpace(in.Notes)
+	in.UplinkKind = strings.TrimSpace(in.UplinkKind)
+	in.UplinkName = strings.TrimSpace(in.UplinkName)
+	in.UplinkPort = strings.TrimSpace(in.UplinkPort)
+	in.UplinkLocalPort = strings.TrimSpace(in.UplinkLocalPort)
 	if msg := networkSwitchValidation(in.Name, in.Address, in.PortCount, in.Notes); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if msg := networkSwitchUplinkValidation(in.UplinkKind, in.UplinkName, in.UplinkPort, in.UplinkLocalPort); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -147,6 +262,12 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = setUserFact(r.Context(), tx, ufSwitch, s.ID, actor.ID, false)
 	}
+	if err == nil {
+		err = saveSwitchUplink(r.Context(), tx, s.ID, in.UplinkKind, in.UplinkName, in.UplinkPort, in.UplinkLocalPort, actor.ID)
+	}
+	if err == nil {
+		err = fillSwitchUplink(r.Context(), tx, &s)
+	}
 	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network.switch.create", "network_switch", s.ID,
@@ -156,6 +277,14 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {
+		if errors.Is(err, errSwitchParentMissing) {
+			writeError(w, http.StatusBadRequest, "pick a switch from the list, or add the router first")
+			return
+		}
+		if errors.Is(err, errBadLink) {
+			writeError(w, http.StatusBadRequest, "that would make a loop between switches")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "could not create the switch")
 		return
 	}
@@ -172,16 +301,21 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name      *string `json:"name"`
-		Address   *string `json:"address"`
-		PortCount *int    `json:"port_count"`
-		Notes     *string `json:"notes"`
+		Name            *string `json:"name"`
+		Address         *string `json:"address"`
+		PortCount       *int    `json:"port_count"`
+		Notes           *string `json:"notes"`
+		UplinkKind      *string `json:"uplink_kind"`
+		UplinkName      *string `json:"uplink_name"`
+		UplinkPort      *string `json:"uplink_port"`
+		UplinkLocalPort *string `json:"uplink_local_port"`
 	}
 	if err := decodeJSONBody(w, r, networkSwitchBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid switch")
 		return
 	}
-	if in.Name == nil && in.Address == nil && in.PortCount == nil && in.Notes == nil {
+	if in.Name == nil && in.Address == nil && in.PortCount == nil && in.Notes == nil &&
+		in.UplinkKind == nil && in.UplinkName == nil && in.UplinkPort == nil && in.UplinkLocalPort == nil {
 		writeError(w, http.StatusBadRequest, "request must change at least one field")
 		return
 	}
@@ -219,6 +353,27 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if err = fillSwitchUplink(r.Context(), tx, &before); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not update the switch")
+		return
+	}
+	kind, uplinkName, uplinkPort, uplinkLocal := before.UplinkKind, before.UplinkName, before.UplinkPort, before.UplinkLocalPort
+	if in.UplinkKind != nil {
+		kind = strings.TrimSpace(*in.UplinkKind)
+	}
+	if in.UplinkName != nil {
+		uplinkName = strings.TrimSpace(*in.UplinkName)
+	}
+	if in.UplinkPort != nil {
+		uplinkPort = strings.TrimSpace(*in.UplinkPort)
+	}
+	if in.UplinkLocalPort != nil {
+		uplinkLocal = strings.TrimSpace(*in.UplinkLocalPort)
+	}
+	if msg := networkSwitchUplinkValidation(kind, uplinkName, uplinkPort, uplinkLocal); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	var after networkSwitch
 	err = scanNetworkSwitch(tx.QueryRow(r.Context(), `UPDATE network_switches
 		SET name=$2, address=$3, port_count=$4, notes=$5, updated_at=NOW() WHERE id=$1 RETURNING `+networkSwitchColumns,
@@ -230,6 +385,12 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = setUserFact(r.Context(), tx, ufSwitch, id, actor.ID, false)
 	}
+	if err == nil {
+		err = saveSwitchUplink(r.Context(), tx, id, kind, uplinkName, uplinkPort, uplinkLocal, actor.ID)
+	}
+	if err == nil {
+		err = fillSwitchUplink(r.Context(), tx, &after)
+	}
 	defer a.invalidateNetworkState()
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "network.switch.update", "network_switch", id,
@@ -239,6 +400,14 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {
+		if errors.Is(err, errSwitchParentMissing) {
+			writeError(w, http.StatusBadRequest, "pick a switch from the list, or add the router first")
+			return
+		}
+		if errors.Is(err, errBadLink) {
+			writeError(w, http.StatusBadRequest, "that would make a loop between switches")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "could not update the switch")
 		return
 	}

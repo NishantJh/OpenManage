@@ -1,15 +1,22 @@
 import { AlertTriangle, Copy, ShieldCheck, Wifi } from "lucide-react";
-import { Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
+import { Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
 import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { apiFetch } from "../api";
+import { apiFetch, apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
-import type { Device, RadiusStatus } from "../types";
+import type { Device, NetworkSwitch, RadiusStatus } from "../types";
 import { enrollGuidance } from "../guidance";
 import RadiusSetupSteps from "./RadiusSetupSteps";
 
 type Err = { message: string; code?: string };
+type WizardWiring = {
+  port_count: number;
+  uplink_kind: "auto" | "router" | "switch";
+  uplink_name: string;
+  uplink_port: string;
+  local_port: string;
+};
 const insecurePage =
   typeof location !== "undefined" &&
   location.protocol === "http:" &&
@@ -37,7 +44,7 @@ export default function AddApWizard({
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1),
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1),
     [radiusOn, setRadiusOn] = useState(false),
     [hadSecret, setHadSecret] = useState(false),
     [alsoRadius, setAlsoRadius] = useState(false),
@@ -50,11 +57,23 @@ export default function AddApWizard({
     [role, setRole] = useState<"access_point" | "router">(
       existing?.role === "router" ? "router" : "access_point",
     ),
+    [switches, setSwitches] = useState<NetworkSwitch[]>([]),
+    [plugTarget, setPlugTarget] = useState(""),
+    [plugPort, setPlugPort] = useState(""),
     [dhcpHost, setDhcpHost] = useState(existing?.dhcp_host ?? false),
     [password, setPassword] = useState(""),
     [trusted, setTrusted] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<Err | null>(null);
+  const wantsRadius = radiusOn && alsoRadius;
+  const isAp = role === "access_point";
+  const radiusStep = isAp ? 4 : 3;
+  const steps = [
+    "Find the device",
+    "Confirm and sign in",
+    ...(isAp ? ["Where it is plugged in"] : []),
+    ...(wantsRadius ? ["RADIUS"] : []),
+  ];
   // The option is offered only when the built-in RADIUS listener is on.
   useEffect(() => {
     apiFetch("/api/radius")
@@ -63,6 +82,14 @@ export default function AddApWizard({
         if (d?.enabled) setRadiusOn(true);
         if (existing && d?.clients?.some((c) => c.device_id === existing.id)) setHadSecret(true);
       })
+      .catch(() => {});
+    apiJSON<NetworkSwitch[]>(
+      "/api/network/switches",
+      "GET",
+      undefined,
+      "Could not load the switch list",
+    )
+      .then(setSwitches)
       .catch(() => {});
   }, [existing]);
   async function post(path: string, body: unknown) {
@@ -114,19 +141,16 @@ export default function AddApWizard({
       }
       setPassword("");
       const dev = data as Device;
-      if (!(radiusOn && alsoRadius)) {
-        onAdded(dev);
+      if (isAp) {
+        setAdded(dev);
+        setStep(3);
         return;
       }
-      const sec = await post("/api/devices/" + dev.id + "/radius-secret", undefined);
-      setAdded(dev);
-      setSecret(sec.ok ? sec.data.secret : null);
-      setStep(3);
-      if (!sec.ok)
-        setError({
-          message:
-            "The device was added, but the RADIUS secret could not be created. Create it later on the Configuration page.",
-        });
+      if (wantsRadius) {
+        await createSecret(dev);
+        return;
+      }
+      onAdded(dev);
     } catch {
       setError({ message: "Could not reach the OpenManage API." });
     } finally {
@@ -134,39 +158,117 @@ export default function AddApWizard({
       setPassword("");
     }
   }
+  // The RADIUS secret is created only when its step is reached, so a stop on the optional
+  // plug-in step never leaves a secret the user has not seen.
+  async function createSecret(dev: Device) {
+    setBusy(true);
+    setError(null);
+    try {
+      const sec = await post("/api/devices/" + dev.id + "/radius-secret", undefined);
+      setAdded(dev);
+      setSecret(sec.ok ? sec.data.secret : null);
+      setStep(radiusStep as 3 | 4);
+      if (!sec.ok)
+        setError({
+          message:
+            "The device was added, but the RADIUS secret could not be created. Create it later on the Configuration page.",
+        });
+    } catch {
+      setAdded(dev);
+      setSecret(null);
+      setStep(radiusStep as 3 | 4);
+      setError({ message: "Could not reach the OpenManage API." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Optional step: save where the access point is plugged in as a normal confirmed link. It
+  // is skippable, and the wiring PUT is the same path the wiring card uses.
+  async function savePlug() {
+    if (!added) return;
+    if (plugTarget) {
+      setBusy(true);
+      setError(null);
+      try {
+        const current = await apiJSON<WizardWiring>(
+          "/api/devices/" + encodeURIComponent(added.id) + "/wiring",
+          "GET",
+          undefined,
+          "Could not read the wiring",
+        );
+        const sw = switches.find((s) => "switch:" + s.id === plugTarget);
+        await apiJSON<WizardWiring>(
+          "/api/devices/" + encodeURIComponent(added.id) + "/wiring",
+          "PUT",
+          {
+            ...current,
+            uplink_kind: plugTarget === "router" ? "router" : "switch",
+            uplink_name: sw?.name ?? "",
+            uplink_port: plugPort.trim(),
+          },
+          "Could not save where it is plugged in",
+        );
+      } catch (e) {
+        setError(e instanceof Error ? { message: e.message } : { message: "Could not save." });
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    if (wantsRadius) {
+      await createSecret(added);
+      return;
+    }
+    onAdded(added);
+  }
   return (
     <FlowShell
-      eyebrow={"ADD ACCESS POINT · STEP " + step + " OF " + (alsoRadius && radiusOn ? 3 : 2)}
-      title={existing ? "Set up " + existing.name : "Add an access point"}
+      eyebrow={"ADD ACCESS POINT · STEP " + step + " OF " + steps.length}
+      title={
+        step === 3 && isAp
+          ? "Where is it plugged in?"
+          : step === radiusStep && wantsRadius
+            ? "Set up RADIUS on it"
+            : existing
+              ? "Set up " + existing.name
+              : "Add an access point"
+      }
       subtitle={
         step === 1
           ? "Enter the device's IP address. OpenManage will look up its identity first."
           : step === 2
             ? "Confirm the identity, then give the root password once."
-            : "The device is added. Set up RADIUS on it with the steps below."
+            : step === 3 && isAp
+              ? "Optional. Pick the router or a switch you recorded, so the Connections picture is right."
+              : "The device is added. Set up RADIUS on it with the steps below."
       }
       art={<DeviceArt kind="ap-disc" size={72} />}
-      steps={
-        alsoRadius && radiusOn
-          ? ["Find the device", "Confirm and sign in", "RADIUS"]
-          : ["Find the device", "Confirm and sign in"]
-      }
+      steps={steps}
       step={step}
-      dirty={step === 2 || (step === 1 && Boolean(address) && !existing)}
+      dirty={
+        step === 2 ||
+        (step === 1 && Boolean(address) && !existing) ||
+        (step === 3 && isAp && Boolean(plugTarget || plugPort))
+      }
       onClose={onClose}
       onSubmit={
         step === 1
           ? find
           : step === 2
             ? add
-            : (e) => {
-                e.preventDefault();
-                if (added) onAdded(added);
-              }
+            : step === 3 && isAp
+              ? (e) => {
+                  e.preventDefault();
+                  void savePlug();
+                }
+              : (e) => {
+                  e.preventDefault();
+                  if (added) onAdded(added);
+                }
       }
       className="enroll-modal"
     >
-      {step !== 3 && (
+      {step !== radiusStep && (
         <div
           className="warning"
           style={{
@@ -274,8 +376,44 @@ export default function AddApWizard({
           </Field>
         </>
       )}
-      {step === 3 && secret && added && (
+      {step === 3 && isAp && added && (
+        <>
+          <p className="muted">
+            Optional. Pick the router or a switch you recorded, so the Connections picture and the
+            usage cards are right. You can skip this and answer it later.
+          </p>
+          <Field
+            label="Plugged into"
+            help="Only switches you recorded appear here, so a typo cannot invent one."
+          >
+            <Select
+              value={plugTarget}
+              disabled={busy}
+              onChange={setPlugTarget}
+              options={[
+                { value: "", label: "Not sure yet" },
+                { value: "router", label: "The router" },
+                ...switches.map((s) => ({ value: "switch:" + s.id, label: s.name })),
+              ]}
+            />
+          </Field>
+          {plugTarget && (
+            <Field label="Port" help="Optional. The port on the router or switch, e.g. eth1 or 4.">
+              <TextInput
+                value={plugPort}
+                onChange={setPlugPort}
+                maxLength={64}
+                placeholder="e.g. eth1"
+              />
+            </Field>
+          )}
+        </>
+      )}
+      {step === radiusStep && wantsRadius && added && secret && (
         <RadiusSetupSteps deviceName={added.name} deviceAddress={added.address} secret={secret} />
+      )}
+      {step === radiusStep && wantsRadius && added && !secret && (
+        <p className="muted">The device is added. The RADIUS secret could not be created.</p>
       )}
       {error && (
         <div className="error enroll-error" role="alert">
@@ -286,7 +424,7 @@ export default function AddApWizard({
           </div>
         </div>
       )}
-      {step === 3 ? (
+      {step === radiusStep && wantsRadius ? (
         <div className="modal-actions">
           {secret && (
             <button
@@ -324,19 +462,43 @@ export default function AddApWizard({
                 Back
               </button>
             )}
+            {step === 3 && isAp && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  if (!added) return;
+                  if (wantsRadius) void createSecret(added);
+                  else onAdded(added);
+                }}
+              >
+                Skip
+              </button>
+            )}
             <button className="primary" disabled={busy || (step === 2 && !trusted)}>
               {busy ? (
                 step === 1 ? (
                   "Looking up…"
-                ) : (
+                ) : step === 2 ? (
                   "Adding…"
+                ) : (
+                  "Saving…"
                 )
               ) : step === 1 ? (
                 "Find device"
-              ) : (
+              ) : step === 2 ? (
                 <>
                   <Wifi size={15} /> Add and connect
                 </>
+              ) : step === 3 && isAp ? (
+                wantsRadius ? (
+                  "Save and continue"
+                ) : (
+                  "Save and finish"
+                )
+              ) : (
+                "Continue"
               )}
             </button>
           </span>

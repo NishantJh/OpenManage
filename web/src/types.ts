@@ -1698,6 +1698,10 @@ export type NetworkSwitch = {
   notes: string;
   created_at: string;
   updated_at: string;
+  uplink_kind?: "auto" | "router" | "switch";
+  uplink_name?: string;
+  uplink_port?: string;
+  uplink_local_port?: string;
 };
 export type NetworkDevice = {
   device_id: string;
