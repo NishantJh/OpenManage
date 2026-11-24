@@ -31,6 +31,28 @@ func (a *app) storeDeviceFacts(ctx context.Context, source, deviceID, rawMAC str
 	return err
 }
 
+// deviceFactMACs reads the stored MAC for each of ids. A device without a row is simply absent.
+func (a *app) deviceFactMACs(ctx context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT device_id::text, mac FROM device_facts
+		WHERE device_id = ANY($1::uuid[]) AND mac <> ''`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, mac string
+		if err := rows.Scan(&id, &mac); err != nil {
+			return nil, err
+		}
+		out[id] = mac
+	}
+	return out, rows.Err()
+}
+
 // ingestDeviceMAC stores the LAN address a status poll or Refresh read, best effort.
 func (a *app) ingestDeviceMAC(ctx context.Context, source, deviceID, mac string) {
 	if err := a.storeDeviceFacts(ctx, source, deviceID, mac); err != nil {
