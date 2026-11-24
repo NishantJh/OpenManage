@@ -78,7 +78,7 @@ All on the router 192.168.1.1, test app from main `cebeca23`, 2026-11-24. Router
 Findings:
 
 - Usage tracking is off by default and the first hourly rows appear only after about 5-6 min (second poll). Fine, but the Usage page shows nothing until then.
-- The plan's guest DNS rule allows port 53 to the router, while this router's dnsmasq listens on port 54 (AdGuard Home on 53 presumably). Guests would use whatever answers 53 on 192.168.20.1; check once a guest client exists.
+- Guest DNS rule opens port 53 on the router. Fine (owner, 2026-11-24): the DNS server on 53 hands internal names to dnsmasq on 54. Not a defect.
 - Undo for a DHCP reservation returns a new remove preview that must be applied; a plain `{}` undo does not remove it by itself. Matches the docs, but the first try with an `admin_password` body got a generic "invalid request".
 - The router has two older `openmanage` keys in `authorized_keys` (not mine, left alone).
 
