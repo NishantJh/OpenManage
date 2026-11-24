@@ -1,6 +1,6 @@
 # Main router day, 2026-11-24
 
-Target: NanoPi R5S "HomeRouter" 192.168.1.1, OpenWrt 25.12.6 (live home network, PPPoE WAN). Test app: Docker instance on the test VM (192.168.1.149, loopback port 8081), current main (`cebeca23`), never production. Status: **Phase 1 (read-only) done; Phase 2 (writes) not started, waiting for approval.**
+Target: NanoPi R5S "HomeRouter" 192.168.1.1, OpenWrt 25.12.6 (live home network, PPPoE WAN). Test app: Docker instance on the test VM (192.168.1.149, loopback port 8081), current main (`cebeca23`), never production. Status: **Phase 1 and Phase 2 done (owner approved W0-W4 at 13:52 UTC). B2b 1 GB step not run.**
 
 ## Phase 1: read-only facts
 
@@ -60,4 +60,31 @@ Untested switch recipe (SST-WTG4E2S rules from roadmap 4.9, do not run today): o
 
 ## Results
 
-Not run yet.
+All on the router 192.168.1.1, test app from main `cebeca23`, 2026-11-24. Router config files compared with the pre-test copy after every phase: `network dhcp firewall wireless system sqm nlbwmon` identical, `uci changes` empty, WAN ping fine throughout. No client dropped, no SSID or password touched, switches untouched.
+
+| Test | Result | Label |
+| ---- | ------ | ----- |
+| Backup first | app backup (66 files, 20 KB) and own `sysupgrade -b` plus config tar kept on the VM | done |
+| Enrol (W0/W1) | host key pinned (fingerprint confirmed by owner), key login ok, health check and snapshot ok, role set router + DHCP host | Proven on device |
+| B2a WAN total | app counts `eth0` (physical), `pppoe-wan` skipped. Between two polls 5 min apart: router rx delta 392 279 915 B, app 392 312 983 B (0.008 %); tx 49 966 024 vs 49 981 419 (0.03 %). Within 2 % | Proven on device |
+| B2b per device | `/api/usage/devices`: wired and Wi-Fi-less hosts named (services, homepc, APs, VM, phone), `matched_percent` 100, `wan_bytes` 160 MB. The 1 GB download step (matched 90-100 % under load) was not run | Partly proven, 1 GB step Not run |
+| IPAM read | 81 addresses, 1 subnet 192.168.1.0/24 pool .190-.229, 10 `fixed_ip_in_pool` notes, queue 27 items (16 no-name, 10 in-pool, 1 pool). Nothing applied from the queue | Proven on device |
+| IPAM A1 reservation | preview (no warnings, no client impact), apply "verified over a new connection, and confirmed", host count 65 to 66; undo (a remove preview, then apply) back to 65, section gone | Proven on device |
+| VLAN 4.9 step 3 plan Guest | VLAN 20, 192.168.20.0/24; router-only plan adds `br-guest` bridge (no port moved), interface, DHCP, firewall zone and rules; does not touch `lan` or `br-lan` | Proven on device |
+| VLAN V4 router apply | apply: `applied, verified over a fresh connection, and confirmed`; undo; apply again; undo. After the last undo no guest sections remain, configs identical to backup. No guest clients, so no end-to-end guest traffic | Proven on device (router side only) |
+| VLAN steps 2, 4, 5, 7-10 | discovery not read (Refresh on a router with no AX23; topology ports empty), path test needs switch and AP, SSID needs Wi-Fi. Switch recipe above | Not run |
+| I3b, I5 Auto, stale rule, pool apply | left off on purpose | Not run |
+
+Findings:
+
+- Usage tracking is off by default and the first hourly rows appear only after about 5-6 min (second poll). Fine, but the Usage page shows nothing until then.
+- The plan's guest DNS rule allows port 53 to the router, while this router's dnsmasq listens on port 54 (AdGuard Home on 53 presumably). Guests would use whatever answers 53 on 192.168.20.1; check once a guest client exists.
+- Undo for a DHCP reservation returns a new remove preview that must be applied; a plain `{}` undo does not remove it by itself. Matches the docs, but the first try with an `admin_password` body got a generic "invalid request".
+- The router has two older `openmanage` keys in `authorized_keys` (not mine, left alone).
+
+Cleanup done: test key line removed from the router (login with it now refused), Docker stack `omday` and its volumes removed, test image removed. Pulled `postgres:17-alpine` was already on the VM and stays. VM scratchpad holds the throwaway env and backups.
+
+## Next
+
+- B2b under load: run a 1 GB download on a wired PC with the app enrolled, check `matched_percent` 90-100 and the PC at the top.
+- AX23 + switch + phone for VLAN steps 4-10 (owner's call on the switch recipe).
