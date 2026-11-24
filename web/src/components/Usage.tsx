@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
+import { usageOffloadNote } from "./fasterRoutingHelpers";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -605,7 +606,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           <h2>Internet traffic</h2>
           <p>
             Download and upload on the Internet (WAN) port, per {hours <= 24 ? "hour" : "day"}.
-            {usage?.offload_hardware ? " Hardware offload is on, so counters may read low." : ""}
+            {usageOffloadNote(usage, devUsage?.available ? devUsage.matched_percent : undefined)}
             {devUsage?.available && devUsage.matched_percent !== undefined
               ? " " +
                 Math.round(devUsage.matched_percent) +

@@ -575,10 +575,15 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 	if res := session.run(bridgeMACOperation); res.Status == "ok" {
 		inv.MAC = parseBridgeMAC(res.Output)
 	}
-	// Board layout rides the same session (S14); a failed read is not a health failure.
+	// Board layout and offload state ride the same session (S14, NO0); a failed read is not a health failure.
 	if res := session.run(boardFactsOperation); res.Status == "ok" {
 		l := parseBoardFacts(res.Output)
 		inv.Layout = &l
+	}
+	if res := session.run(offloadDetectOperation); res.Status == "ok" {
+		if off := parseOffloadDetect(res.Output); off.Known {
+			inv.Offload = &off
+		}
 	}
 	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {

@@ -2260,3 +2260,52 @@ export type HTTPSCertPreview = {
   key_path: string;
   summary: string;
 };
+
+export type OffloadRecommendKind = "recommend_on" | "recommend_off" | "not_available";
+
+export type OffloadRecord = {
+  known: boolean;
+  chip: string;
+  engines_present: string[];
+  engine_active: string[];
+  build_supports: string[];
+  flow_offloading: boolean;
+  flow_offloading_hw: boolean;
+  wifi_offload: boolean;
+  sqm_active: boolean;
+  read_at?: string;
+};
+
+export type OffloadRecommendation = {
+  wired: OffloadRecommendKind;
+  wifi: OffloadRecommendKind;
+  reason: string;
+  wifi_reason?: string;
+  tradeoffs: string[];
+  unsupported_reason?: string;
+};
+
+export type DeviceOffloadUserOptIn = {
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type DeviceOffloadState = {
+  device_id: string;
+  device_name: string;
+  role: "router" | "access_point";
+  offload: OffloadRecord;
+  recommendation: OffloadRecommendation;
+  supports_wired_software: boolean;
+  supports_wired_hardware: boolean;
+  supports_wifi_hardware: boolean;
+  sqm_config_enabled: boolean;
+  usage_tracking_enabled: boolean;
+  user_opt_in?: DeviceOffloadUserOptIn;
+};
+
+export type ApplyOffloadResponse = {
+  status: "applied" | "rolled_back" | "failed";
+  detail: string;
+  state: DeviceOffloadState;
+};

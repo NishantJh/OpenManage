@@ -3,6 +3,150 @@
 import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
+  d1: {
+    device_id: "d1",
+    device_name: "Main router",
+    role: "router",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7986a",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(3),
+    },
+    recommendation: {
+      wired: "recommend_on",
+      wifi: "recommend_on",
+      reason: "This chip can route wired traffic in hardware.",
+      wifi_reason: "This chip can offload Wi-Fi traffic in hardware.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: true,
+    supports_wired_hardware: true,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d2: {
+    device_id: "d2",
+    device_name: "Living room AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "qca,qca9558",
+      engines_present: [],
+      engine_active: [],
+      build_supports: [],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(4),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "not_available",
+      reason:
+        "Wired routing offload applies to routers only; this access point has no supported Wi-Fi offload.",
+      wifi_reason: "Wi-Fi offload is not supported on this board or firmware build.",
+      unsupported_reason:
+        "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: false,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d3: {
+    device_id: "d3",
+    device_name: "Upstairs AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7981",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: true,
+      read_at: ago(2),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "recommend_off",
+      reason: "Smart queue (SQM) is active and needs to see every packet.",
+      wifi_reason: "Smart queue (SQM) is active and needs to see every packet.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: true,
+    usage_tracking_enabled: false,
+  },
+};
+
+function demoOffloadFor(id: string): T.DeviceOffloadState {
+  const query = typeof location !== "undefined" ? location.search : "";
+  if (id === "d1" && query.includes("offload=sqm")) {
+    return {
+      ...demoOffloadStates.d1,
+      offload: { ...demoOffloadStates.d1.offload, sqm_active: true },
+      sqm_config_enabled: true,
+      recommendation: {
+        ...demoOffloadStates.d1.recommendation,
+        wired: "recommend_off",
+        wifi: "recommend_off",
+        reason: "Smart queue (SQM) and per-device numbers need to see every packet.",
+      },
+    };
+  }
+  if (id === "d1" && query.includes("offload=unsupported")) {
+    return {
+      ...demoOffloadStates.d2,
+      device_id: "d1",
+      device_name: "Main router",
+      role: "router",
+      recommendation: {
+        ...demoOffloadStates.d2.recommendation,
+        reason: "Nothing to speed up here.",
+      },
+    };
+  }
+  const dev = devices.find((d) => d.id === id);
+  if (demoOffloadStates[id]) return demoOffloadStates[id];
+  return {
+    ...demoOffloadStates.d2,
+    device_id: id,
+    device_name: dev?.name ?? "Device",
+    role: dev?.role ?? "access_point",
+  };
+}
+
 let usteerDemoState: T.UsteerState = {
   settings: {
     enabled: true,
@@ -1905,6 +2049,74 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Install trusted certificate for router.example.com with pinned backup.",
       } satisfies T.HTTPSCertPreview,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
+  if (m && method === "GET") return [200, demoOffloadFor(m[1])];
+  if (m && method === "POST") {
+    const cur = demoOffloadFor(m[1]);
+    const wired = Boolean(body?.wired);
+    const wifi = Boolean(body?.wifi);
+    const ack = Boolean(body?.acknowledge_disconnect);
+    if (wifi && !ack) {
+      return [
+        400,
+        {
+          error: "Acknowledge that Wi-Fi offload may disconnect wireless clients before applying.",
+        },
+      ];
+    }
+    if ((wired || wifi) && (cur.offload.sqm_active || cur.sqm_config_enabled)) {
+      return [
+        409,
+        {
+          error:
+            "Smart queue (SQM) is active on this device. Turn off SQM before enabling faster routing.",
+        },
+      ];
+    }
+    if (wired && !cur.supports_wired_software && !cur.supports_wired_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+        },
+      ];
+    }
+    if (wifi && !cur.supports_wifi_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS Wi-Fi offload; nothing was changed.",
+        },
+      ];
+    }
+    const next: T.DeviceOffloadState = {
+      ...cur,
+      offload: {
+        ...cur.offload,
+        flow_offloading: wired,
+        flow_offloading_hw: wired && cur.supports_wired_hardware,
+        wifi_offload: wifi,
+        engine_active: [
+          ...(wired && cur.supports_wired_hardware ? ["mtk_ppe"] : []),
+          ...(wired ? ["flow_offload"] : []),
+          ...(wifi ? ["mtk_wed"] : []),
+        ],
+        read_at: now(),
+      },
+      user_opt_in: wired || wifi ? { updated_at: now(), updated_by: "demo" } : undefined,
+    };
+    demoOffloadStates[m[1]] = next;
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "applied, verified over a new connection, and confirmed",
+        state: next,
+      } satisfies T.ApplyOffloadResponse,
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);

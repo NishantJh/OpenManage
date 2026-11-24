@@ -91,6 +91,8 @@ type app struct {
 	vlanApplyLocks keyedMutex
 	// vlanAPApplyLocks serialises access-point applies and undos (V5).
 	vlanAPApplyLocks keyedMutex
+	// offloadLocks serialises faster-routing offload changes per device (NO3).
+	offloadLocks keyedMutex
 	// triageRuns keeps runbook progress in memory only (S7c); a run expires after ten minutes.
 	triageRuns triageRegistry
 	// triageLocks allows one runbook per device at a time.
@@ -534,6 +536,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
 	handleLong("POST /api/devices/{id}/config-change-batches/{change}/apply", configBatchApplyTimeout, a.applyConfigChangeBatch)
 	handle("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
+	handle("GET /api/devices/{id}/offload", a.getDeviceOffload)
+	handleLong("POST /api/devices/{id}/offload", configBatchApplyTimeout, a.applyDeviceOffload)
 	handle("POST /api/auth/password", a.changeOwnPassword)
 	handle("GET /api/users", a.listUsers)
 	handle("POST /api/users", a.createUser)
