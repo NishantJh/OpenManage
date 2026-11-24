@@ -273,8 +273,8 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
         <>
           {!status.acme_installed && (
             <Callout tone="info" title="ACME package required">
-              Install the <code>acme</code> package on this device&apos;s Updates tab to use Let&apos;s
-              Encrypt.
+              Install the <code>acme</code> package on this device&apos;s Updates tab to use
+              Let&apos;s Encrypt.
             </Callout>
           )}
           <div className="ui-controls-row">
@@ -346,7 +346,9 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
           disabled={
             busy ||
             !!status.busy_reason ||
-            (!status.redirect_https && !status.https_verified && !status.source.match(/custom|acme/))
+            (!status.redirect_https &&
+              !status.https_verified &&
+              !status.source.match(/custom|acme/))
           }
           onClick={() => void onToggleRedirect(!status.redirect_https)}
         >
