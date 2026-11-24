@@ -115,16 +115,16 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.4 Wi-Fi
 
-- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant.
+- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant. Partly done 2026-11-24 ([lab item 5](tests/lab-item5-2026-11-24.md)): usteer setup, roaming check, WPA3/OWE gate, R10, R11, auto channel preview proven on the AX23 (2 bugs fixed); roam, R4, nrsyncd, R5 apply all not run (no clients, one AP).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert (2026-11-08 AX23 run: planner correct, nothing applied).
 - [ ] R5 "Apply all suggestions" on real APs.
 - [x] R1b apk swap: swap and rollback proven on the lab AX23 2026-11-21 ([lab proof](tests/lab-proof-2026-11-21.md)). Open: preview warning when feed drift upgrades other packages.
 
 #### 4.5 Guest Wi-Fi
 
-- [x] hostapd `reload_wpa_psk` lab-proven 2026-11-21 ([guest-wifi.md](guest-wifi.md)). Open: PSK file path under ujail (`/etc/hostapd/` untested), `hostapd-utils` needed.
+- [x] hostapd `reload_wpa_psk` lab-proven 2026-11-21 ([guest-wifi.md](guest-wifi.md)). `/etc/hostapd/guest.psk` works under ujail and survives a flash; E3c create needs `hostapd-utils` installed, else it rolls back (lab 2026-11-24, [lab item 7](tests/lab-item7-2026-11-24.md)). Open: the UI/preview should say so.
 - [ ] Real Telegram bot test (needs Nishant's bot token and chat ID).
-- [ ] Verify the guest passphrase survives a flash (review item 10).
+- [x] Guest passphrase and temp keys survive a flash (review item 10), lab-proven 2026-11-24.
 
 #### 4.6 Bandwidth
 

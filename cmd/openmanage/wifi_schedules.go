@@ -287,7 +287,9 @@ func renderWifiScheduleCrontabBlock(slug string, sections []string, enabled bool
 	if hasPause {
 		t := pausedUntil.In(devLoc)
 		if !hasWindows || scheduleActiveAt(windows, t) {
-			fmt.Fprintf(&out, "%d %d %d %d * %s; p=\"/tmp/om-p.$$\"; grep -v '# PAUSE:%s' /etc/crontabs/root > \"$p\" && mv \"$p\" /etc/crontabs/root && /etc/init.d/cron restart >/dev/null 2>&1 # PAUSE:%s\n",
+			// No "#" anywhere in a cron command: BusyBox crond treats it as a comment even inside
+			// quotes and the whole command then fails (lab item 5). The line removes itself by its own marker.
+			fmt.Fprintf(&out, "%d %d %d %d * %s; p=\"/tmp/om-p.$$\"; grep -v 'ompause_%s' /etc/crontabs/root > \"$p\" && mv \"$p\" /etc/crontabs/root; : ompause_%s\n",
 				t.Minute(), t.Hour(), t.Day(), int(t.Month()), buildToggle(false), slug, slug)
 		}
 	}

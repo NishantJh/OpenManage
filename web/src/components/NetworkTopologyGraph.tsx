@@ -426,7 +426,7 @@ export default function NetworkTopologyGraph({
               className="topo-node"
               role="button"
               tabIndex={0}
-              aria-labelledby={`topo-${idPrefix}-${idx}-name topo-${idPrefix}-${idx}-sub${count > 0 ? ` topo-${idPrefix}-${idx}-count` : ""}`}
+              aria-label={`${clip(n.label, 18)}${clip(n.sub, 30)}${count > 0 ? `${count} cl` : ""}`}
               aria-pressed={picked === n.id}
               onClick={() => setPicked(picked === n.id ? null : n.id)}
               onKeyDown={(ev) => {
@@ -482,6 +482,7 @@ export default function NetworkTopologyGraph({
               />
               <text
                 id={`topo-${idPrefix}-${idx}-name`}
+                aria-hidden="true"
                 x={n.x + 34}
                 y={n.y + 21}
                 fill="var(--text)"
@@ -492,6 +493,7 @@ export default function NetworkTopologyGraph({
               </text>
               <text
                 id={`topo-${idPrefix}-${idx}-sub`}
+                aria-hidden="true"
                 x={n.x + 34}
                 y={n.y + 35}
                 fill="var(--muted)"
@@ -515,6 +517,7 @@ export default function NetworkTopologyGraph({
                   />
                   <text
                     id={`topo-${idPrefix}-${idx}-count`}
+                    aria-hidden="true"
                     x={n.x + NW - 25}
                     y={n.y + 19}
                     fill="var(--text-soft)"

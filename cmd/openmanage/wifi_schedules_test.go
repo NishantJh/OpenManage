@@ -33,13 +33,21 @@ func TestWifiScheduleValidationAndCrontab(t *testing.T) {
 	block := renderWifiScheduleCrontabBlock(slug, []string{"wifinet1", "bad; rm -rf"}, true, []wifiScheduleWindow{
 		{Days: []int{1, 5}, Start: "07:30", End: "21:15"},
 	}, &pauseAt, time.UTC, now)
+	for _, line := range strings.Split(block, "\n") {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.Contains(line, "#") {
+			t.Fatalf("a cron command must not contain # (BusyBox crond cuts it): %s", line)
+		}
+	}
 	if !strings.Contains(block, wifiScheduleTagPrefix+slug) || !strings.Contains(block, wifiScheduleTagEnd+slug) {
 		t.Fatalf("missing begin/end tags: %s", block)
 	}
 	if strings.Contains(block, "rm -rf") || !strings.Contains(block, "/sbin/uci set wireless.wifinet1.disabled=0") || !strings.Contains(block, "/sbin/uci set wireless.wifinet1.disabled=1") {
 		t.Fatalf("unexpected crontab block: %s", block)
 	}
-	if !strings.Contains(block, "# PAUSE:"+slug) || !strings.Contains(block, "grep -v '# PAUSE:"+slug+"'") {
+	if !strings.Contains(block, ": ompause_"+slug) || !strings.Contains(block, "grep -v 'ompause_"+slug+"'") {
 		t.Fatalf("expected self-removing pause line in crontab block: %s", block)
 	}
 
@@ -55,14 +63,14 @@ func TestWifiScheduleValidationAndCrontab(t *testing.T) {
 	if !strings.Contains(overnight, "0 6 * * 0,6 ") {
 		t.Fatalf("expected sorted deduped overnight off-days 0,6, got:\n%s", overnight)
 	}
-	if strings.Contains(overnight, "# PAUSE:") {
+	if strings.Contains(overnight, "ompause_") {
 		t.Fatalf("pause resuming at 05:00 local Mon (outside Sat/Fri 22:00-06:00) must not emit resume cron: %s", overnight)
 	}
 	activeResume := time.Date(2026, 11, 28, 4, 30, 0, 0, time.UTC) // Fri 23:30 EST -> inside Fri 22:00-06:00
 	overnightPaused := renderWifiScheduleCrontabBlock(slug, []string{"wifinet1"}, true, []wifiScheduleWindow{
 		{Days: []int{5}, Start: "22:00", End: "06:00"},
 	}, &activeResume, nyLoc, time.Date(2026, 11, 28, 3, 0, 0, 0, time.UTC))
-	if !strings.Contains(overnightPaused, "30 23 27 11 * ") || !strings.Contains(overnightPaused, "# PAUSE:"+slug) {
+	if !strings.Contains(overnightPaused, "30 23 27 11 * ") || !strings.Contains(overnightPaused, "ompause_"+slug) {
 		t.Fatalf("expected EST-converted self-removing pause line (23:30 Nov 27), got:\n%s", overnightPaused)
 	}
 
