@@ -187,7 +187,7 @@ func (a *app) buildOptimizePreview(runID int64, key []byte, userID string) {
 			notes = append(notes, l.Name+": "+l.ReadErr+" Radio and roaming changes were not planned for it.")
 		}
 	}
-	report := analyzeRoaming(liveDevices, key)
+	report := analyzeRoaming(liveDevices, key, a.deviceMediums(ctx))
 	excluded, err := a.loadRoamingExcluded(ctx)
 	if err != nil {
 		a.failOptimizeRun(runID, "could not read the excluded networks")

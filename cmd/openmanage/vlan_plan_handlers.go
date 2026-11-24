@@ -76,9 +76,8 @@ func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlan
 // loadVLANPlanInputs lists enrolled devices with a credential. The caller reads them
 // live. Returned status is 0 on success.
 func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role, COALESCE(df.mac,'')
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
-		LEFT JOIN device_facts df ON df.device_id=d.id
 		ORDER BY d.name`)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not load devices"
@@ -87,7 +86,7 @@ func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, str
 	var devices []vlanPlanInput
 	for rows.Next() {
 		var d vlanPlanInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.MAC); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
 		devices = append(devices, d)

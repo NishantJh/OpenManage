@@ -2,10 +2,7 @@ package main
 
 import (
 	"context"
-	"strings"
 	"testing"
-
-	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 // Usage reads each device's uplink port from the connections store, never a forwarding table.
@@ -134,17 +131,5 @@ func TestObservedDeviceUplinksIgnoreConfirmedRow(t *testing.T) {
 	}
 	if _, ok := got[routerID]; ok {
 		t.Fatal("the router must have no uplink")
-	}
-}
-
-func TestVLANSwitchPortStepsUseStoredPath(t *testing.T) {
-	path := []vlanplan.PathLink{
-		{ParentKind: "device", ParentID: "router", ParentPort: "lan3", ChildKind: "switch", ChildID: "sw", ChildName: "Hall switch", ChildPort: "port 1", Medium: vlanplan.MediumCable, State: vlanplan.StateConfirmed},
-		{ParentKind: "switch", ParentID: "sw", ParentName: "Hall switch", ParentPort: "port 4", ChildKind: "device", ChildID: "ap", ChildPort: "lan1", Medium: vlanplan.MediumCable, State: vlanplan.StateInferred},
-	}
-	steps := vlanplan.SwitchPortSteps(path, 20)
-	if len(steps) != 1 || !strings.Contains(steps[0], "Hall switch") || !strings.Contains(steps[0], "port 1") ||
-		!strings.Contains(steps[0], "port 4") || !strings.Contains(steps[0], "VLAN 20") {
-		t.Fatalf("switch steps = %#v", steps)
 	}
 }

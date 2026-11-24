@@ -29,7 +29,9 @@ type roamingMember struct {
 	Steering     bool   `json:"bss_transition"`   // 802.11v
 	Domain       string `json:"mobility_domain"`
 	NeighborSync bool   `json:"neighbor_sync"` // nrsyncd installed and running
-	Live         bool   `json:"-"`             // true when from a live read
+	// UplinkMedium comes from the connections store (C7d): cable or wifi_backhaul.
+	UplinkMedium string `json:"uplink_medium,omitempty"`
+	Live         bool   `json:"-"` // true when from a live read
 	ssid         string
 	passDigest   string
 }
@@ -66,7 +68,9 @@ type roamingReport struct {
 	StaleDevices []roamingStaleDevice `json:"stale_devices,omitempty"`
 }
 
-func analyzeRoaming(devices []roamingDevice, key []byte) roamingReport {
+// analyzeRoaming compares stored configurations. backhaul maps a device to its stored uplink
+// medium (connections C7d); nil means no medium is known.
+func analyzeRoaming(devices []roamingDevice, key []byte, backhaul map[string]string) roamingReport {
 	report := roamingReport{Networks: []roamingNetwork{}, NoSnapshot: []string{}, DeviceCount: len(devices)}
 	bySSID := map[string][]roamingMember{}
 	apDevices := map[string]string{} // device id -> name, for devices that offer any network
@@ -83,6 +87,7 @@ func analyzeRoaming(devices []roamingDevice, key []byte) roamingReport {
 			report.OldestSnap = &t
 		}
 		for _, m := range roamingMembers(d, key) {
+			m.UplinkMedium = backhaul[d.ID]
 			apDevices[d.ID] = d.Name
 			bySSID[m.ssid] = append(bySSID[m.ssid], m)
 		}
@@ -262,6 +267,21 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 	if len(missing) > 0 && len(present) > 0 {
 		add("note", "missing_on_device", "Not offered by "+join(missing)+".")
 	}
+	// A Wi-Fi backhaul makes roaming to the cabled access points slower, whatever the
+	// roaming options say. The medium comes from the connections store (C7d).
+	backhaul := map[string]string{}
+	for _, m := range members {
+		if m.UplinkMedium == mediumWifiBackhaul {
+			backhaul[m.DeviceID] = m.DeviceName
+		}
+	}
+	if len(backhaul) > 0 {
+		var names []string
+		for _, name := range backhaul {
+			names = append(names, name)
+		}
+		add("note", "wifi_backhaul", join(names)+" reach the router over Wi-Fi, so fast roaming between them and the cabled access points is limited.")
+	}
 	if len(bands) > 1 {
 		perDevice := map[string]map[string]bool{}
 		names := map[string]string{}
@@ -301,7 +321,7 @@ func (a *app) roamingCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	report := analyzeRoaming(devices, key)
+	report := analyzeRoaming(devices, key, a.deviceMediums(r.Context()))
 	excl, err := a.loadRoamingExcluded(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")
@@ -353,7 +373,7 @@ func (a *app) refreshRoamingCheck(w http.ResponseWriter, r *http.Request) {
 	liveCtx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	live, stale := a.readLiveRoamingDevices(liveCtx, devices)
 	cancel()
-	report := analyzeRoaming(live, key)
+	report := analyzeRoaming(live, key, a.deviceMediums(r.Context()))
 	excl, err := a.loadRoamingExcluded(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the excluded networks")

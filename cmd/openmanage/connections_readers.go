@@ -128,6 +128,15 @@ func deviceLinkMediums(links []networkLink) map[string]string {
 	return out
 }
 
+// deviceMediums maps each device to its stored uplink medium, best effort.
+func (a *app) deviceMediums(ctx context.Context) map[string]string {
+	links, err := loadLinks(ctx, a.db)
+	if err != nil {
+		return nil
+	}
+	return deviceLinkMediums(links)
+}
+
 // pathHasWifiBackhaul reports whether any hop of a stored path is wireless.
 func pathHasWifiBackhaul(path []vlanplan.PathLink) bool {
 	for _, h := range path {

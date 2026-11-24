@@ -46,7 +46,7 @@ func TestRoamingCheckFindsMismatchesWithoutLeakingPassphrases(t *testing.T) {
 		{ID: "3", Name: "cellar", CapturedAt: time.Now(), Cfg: roamingCfg("Guest", "psk2", "guest-secret-pass", "2g", nil)},
 		{ID: "4", Name: "spare"},
 	}
-	report := analyzeRoaming(devices, key)
+	report := analyzeRoaming(devices, key, nil)
 	var home, guest *roamingNetwork
 	for i := range report.Networks {
 		switch report.Networks[i].SSID {
@@ -92,7 +92,7 @@ func TestRoamingCheckAcceptsUniformSetupAndSkipsClientNetworks(t *testing.T) {
 	report := analyzeRoaming([]roamingDevice{
 		{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: cfg()},
 		{ID: "2", Name: "attic", CapturedAt: time.Now(), Cfg: cfg()},
-	}, key)
+	}, key, nil)
 	if len(report.Networks) != 1 || report.Networks[0].SSID != "Home" {
 		t.Fatalf("client-mode networks must be skipped: %+v", report.Networks)
 	}
@@ -107,11 +107,41 @@ func TestRoamingCheckFlagsMixedFastRoamingAndMissingBand(t *testing.T) {
 		{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "sae-mixed", "p-pass-word", "5g", map[string]string{"ieee80211r": "1", "mobility_domain": "a1b2"})},
 		{ID: "2", Name: "attic", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "sae-mixed", "p-pass-word", "2g", nil)},
 	}
-	codes := issueCodes(analyzeRoaming(devices, key).Networks[0])
+	codes := issueCodes(analyzeRoaming(devices, key, nil).Networks[0])
 	for _, want := range []string{"fast_roaming_mixed", "band_missing"} {
 		if !strings.Contains(codes, want) {
 			t.Errorf("issues %q lack %s", codes, want)
 		}
+	}
+}
+
+// The roaming check names an access point on a Wi-Fi backhaul, read from the connections
+// store (C7d), because roaming to it is slower whatever the options say.
+func TestRoamingCheckFlagsWifiBackhaul(t *testing.T) {
+	key := []byte("01234567890123456789012345678901")
+	cfg := roamingCfg("Home", "psk2", "p-pass-word", "5g", map[string]string{"ieee80211r": "1", "mobility_domain": "a1b2"})
+	devices := []roamingDevice{
+		{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: cfg},
+		{ID: "2", Name: "attic", CapturedAt: time.Now(), Cfg: cfg},
+	}
+	report := analyzeRoaming(devices, key, map[string]string{"1": mediumCable, "2": mediumWifiBackhaul})
+	codes := issueCodes(report.Networks[0])
+	if !strings.Contains(codes, "wifi_backhaul") || report.Networks[0].Uniform {
+		t.Fatalf("issues %q, uniform=%v", codes, report.Networks[0].Uniform)
+	}
+	var text string
+	for _, i := range report.Networks[0].Issues {
+		if i.Code == "wifi_backhaul" {
+			text = i.Text
+		}
+	}
+	if !strings.Contains(text, "attic") {
+		t.Fatalf("backhaul note = %q", text)
+	}
+	// Two cabled access points get no such note.
+	report = analyzeRoaming(devices, key, map[string]string{"1": mediumCable, "2": mediumCable})
+	if strings.Contains(issueCodes(report.Networks[0]), "wifi_backhaul") {
+		t.Fatalf("cabled setup flagged: %+v", report.Networks[0].Issues)
 	}
 }
 
@@ -190,7 +220,7 @@ func TestAnalyzeRoamingLiveIgnoresSnapshotAgeAndEmptyLiveDevice(t *testing.T) {
 		{ID: "1", Name: "live", Live: true, CapturedAt: now, Cfg: roamingCfg("Home", "psk2", "p", "5g", nil)},
 		{ID: "2", Name: "stale", CapturedAt: snapshotAt, Cfg: roamingCfg("Home", "psk2", "p", "5g", nil)},
 		{ID: "3", Name: "empty", Live: true},
-	}, key)
+	}, key, nil)
 	if report.OldestSnap == nil || !report.OldestSnap.Equal(snapshotAt) {
 		t.Fatalf("oldest snapshot = %v", report.OldestSnap)
 	}
@@ -203,7 +233,7 @@ func TestAnalyzeRoamingLiveIgnoresSnapshotAgeAndEmptyLiveDevice(t *testing.T) {
 // with nothing to report must serialise [] and never null (null blanked the whole Wi-Fi page).
 func TestRoamingReportJSONHasNoNullLists(t *testing.T) {
 	key := []byte("01234567890123456789012345678901")
-	report := analyzeRoaming([]roamingDevice{{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)}}, key)
+	report := analyzeRoaming([]roamingDevice{{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)}}, key, nil)
 	raw, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)

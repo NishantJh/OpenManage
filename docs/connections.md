@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0-C3, C8 and C9 built; C4 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0-C3, C8, C9 and C7a-d built; C4 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -65,7 +65,7 @@ One module owns "what is plugged into what". Everything else reads it; only list
 | Usage, port tiles | uplink port per device, wired client per port | – |
 | IPAM | "plugged into" for one address | – |
 | VLAN plan, path test, AP apply | path router → AP, ports per hop, medium; switch + port for the manual tagging steps | – |
-| Wi-Fi best practice (mesh) | AP uplink medium | evidence (its live probe) |
+| Wi-Fi best practice (mesh) | AP uplink medium | evidence (mesh/WDS peer counts) |
 | Roaming | AP uplink medium (backhaul warning) | – |
 
 ### C1 as built
@@ -99,7 +99,16 @@ One module owns "what is plugged into what". Everything else reads it; only list
 
 - Migration `100_device_facts.sql` adds `device_facts` (one row per device, deleted with the device): `mac`, `model`, `board`, `release`, `distribution`, `revision`, `target`, `arch`, `package_manager`, `port_count`, `radio_count`, `source`, `read_at`. It backfills what is already stored and takes a device's MAC from the ARP rows the topology read already saved; running it twice is safe.
 - One writer, `storeDeviceFacts` (`device_facts.go`), called by the status poll and Refresh (`ingestFactsAs`) and by the firmware inventory. The status poll reads `/sys/class/net/br-*/address` (`bridge_mac`, one line) in the SSH session it already holds; Refresh does the same. Nothing is guessed when the read fails.
-- Readers use the stored MAC: the topology page (`loadVLANTopologyDevices` joins `device_facts`), the VLAN plan (`loadVLANPlanInputs`) and the path test and AP apply (`vlanAddressMACs`). `fdbParent` now compares stored MACs; a device with no stored MAC shows "No MAC is stored for this device yet" instead of reading an ARP table on page load.
+- Readers use the stored MAC: the topology page (`loadVLANTopologyDevices` joins `device_facts`) and its `fdbParent`. The VLAN plan, path test and AP apply no longer need a MAC: since C7b they read the stored connection path (router, ports per hop, medium). A device with no stored MAC shows "No MAC is stored for this device yet" instead of reading an ARP table on page load.
+
+### C7a-d as built
+
+- One reader file, `connections_readers.go`, answers "which port does this device reach the LAN through", "what is the router-to-device path" and "is a hop cable or Wi-Fi backhaul". All readers ask it; none reads a forwarding table for an uplink.
+- C7a: the usage poll asks the store for the device's `child_port` (an AP's uplink) before it stores wired clients, so it no longer reads `device_uplinks.local_port` for that filter.
+- C7b: the VLAN plan, path test and AP apply take one stored path per device (router down to the device), with both ports on every hop and the medium. Trunk ports are the stored ports facing another planned device; a switch on the path is named with the ports the tagged VLAN crosses. A missing path, a `wifi_backhaul` hop, or an `unknown`/`conflict` hop blocks with a plain finding instead of guessing. The live VLAN read also refreshes the links from the observations it just stored (no extra SSH).
+- C7c: the mesh check takes the AP's uplink medium from the store. Its probe now counts only mesh and WDS peers; the `bridge fdb`/`brctl showmacs` gateway lookup is gone. The wiring claim check resolves the stored observations with no confirmed rows applied, so a user-set link cannot hide whether the devices see cable or Wi-Fi, or which port they see.
+- C7d: the roaming check reads each AP's uplink medium and adds one plain note when an AP reaches the router over Wi-Fi, so fast roaming is described as limited there. No private uplink rule existed in the roaming code; this is the new reader from the "Who reads" table.
+- Not yet: the topology page's own FDB parent rule (`vlan_discovery.go`) is C4's reader and still reads forwarding tables; wired clients are already C8. C3p is unchanged.
 
 ## 3. Confidence and ask cards
 
@@ -149,7 +158,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
-| C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
+| C7a-d readers (**built**, see below) | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. | `grep` finds no FDB uplink inference outside `connections/` (topology stays with C4); feature tests unchanged. |
 | C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
 | C9 device facts (**built**, see below) | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |

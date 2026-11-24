@@ -184,7 +184,6 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	for i := range devices {
 		v1[i] = vlanDeviceInput{
 			ID: devices[i].ID, Name: devices[i].Name, Address: devices[i].Address, Role: devices[i].Role,
-			MAC:       devices[i].MAC,
 			Reachable: devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
 		}
 	}

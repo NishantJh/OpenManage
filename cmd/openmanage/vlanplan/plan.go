@@ -121,7 +121,6 @@ type Input struct {
 	Name      string
 	Address   string
 	Role      string
-	MAC       string // stored device_facts LAN address (connections C9)
 	Reachable bool
 	Reason    string
 	Obs       Observation
@@ -534,10 +533,6 @@ func pathWireless(path []PathLink) bool {
 func pathTrusted(h PathLink) bool {
 	return h.State == StateConfirmed || h.State == StateInferred
 }
-
-// SwitchPortSteps names every switch on a stored path and the ports the tagged VLAN crosses,
-// for the manual tagging step. Switches are never configured by OpenManage.
-func SwitchPortSteps(path []PathLink, id int) []string { return switchPortSteps(path, id) }
 
 // switchPortSteps names every switch on the path and the ports the tagged VLAN crosses, so
 // the manual step is exact instead of generic. Switches are never configured by OpenManage.

@@ -169,6 +169,10 @@ func (a *app) previewVLANAPApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "the access point has no LAN bridge")
 		return
 	}
+	if pathHasWifiBackhaul(ap.Path) {
+		writeError(w, http.StatusConflict, "the access point reaches the router over Wi-Fi; tagged VLANs are not reliable over it")
+		return
+	}
 	if deviceHasVLAN(ap.Net, routerRun.VLANID) {
 		writeError(w, http.StatusConflict, "the access point already carries this VLAN; undo that AP run first or choose another VLAN")
 		return

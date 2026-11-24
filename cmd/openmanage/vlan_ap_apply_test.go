@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
@@ -40,6 +42,16 @@ func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 	applyOpsForTest(cfg, undo)
 	if !reflect.DeepEqual(cfg, before) {
 		t.Fatalf("AP undo did not restore the config")
+	}
+}
+
+// A Wi-Fi backhaul path gives no trunk port; the AP apply must refuse instead of tagging it.
+func TestTaggedPortsForAPRejectsWirelessPath(t *testing.T) {
+	inputs := vlanPlanTestInputs()
+	ap := &inputs[1]
+	ap.Path[0].Medium = vlanplan.MediumWifiBackhaul
+	if ports := taggedPortsForAP(inputs, ap); len(ports) != 0 {
+		t.Fatalf("wireless AP trunk ports = %#v", ports)
 	}
 }
 
