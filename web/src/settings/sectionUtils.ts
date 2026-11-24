@@ -153,7 +153,10 @@ export function replacesDefaultRoute(
     const prefix = Number(target.split("/")[1]);
     return prefix === 0;
   }
-  if (sectionType === "route6") return target === "::";
+  if (sectionType === "route6") {
+    // "::" and the fully written "0:0:0:0:0:0:0:0" are the same route.
+    return target.split(":").every((group) => group === "" || /^0+$/.test(group));
+  }
   const netmask = (values.netmask ?? "").trim();
   return target === "0.0.0.0" && (netmask === "0.0.0.0" || netmask === "0");
 }

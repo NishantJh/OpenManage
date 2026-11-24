@@ -101,6 +101,12 @@ export default function SettingsReviewDrawer({
   if (!open) return null;
 
   const totalCount = changedFields.length + sectionOps.length;
+  // The stored preview knows what the server will ask for, including an undo preview whose
+  // items are not in the local basket at all.
+  const previewNeedsName = Boolean(
+    preview?.changes.some((c) => c.management || c.address_change || c.default_route),
+  );
+  const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
   const title =
     applyPhase === "applying"
       ? "Applying changes"
@@ -214,11 +220,11 @@ export default function SettingsReviewDrawer({
                     {c.op ? (
                       <span className="config-value">
                         {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}`
+                          ? `Add ${c.section_type ?? "section"}: ${nice(c.new_value || "(empty)")}`
                           : c.op === "delete_section"
                             ? `Delete ${c.section}`
                             : c.op === "edit_section"
-                              ? `Edit ${c.section}`
+                              ? `Edit ${c.section}: ${nice(c.old_value || "(empty)")} → ${nice(c.new_value || "(empty)")}`
                               : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
                       </span>
                     ) : (
@@ -241,13 +247,13 @@ export default function SettingsReviewDrawer({
                   undone from history.
                 </div>
               )}
-              {defaultRouteChange && (
+              {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
                 <div className="notice">
                   This replaces the default route, which can cut internet access for every device.
                   Type the device name to confirm.
                 </div>
               )}
-              {(hasAddressChange || addressChange || defaultRouteChange) && (
+              {(typedNameRequired || addressChange) && (
                 <TextInput
                   label={`Type ${device?.name || "the device name"} to confirm the network change`}
                   ariaLabel="Type the device name"
@@ -261,10 +267,7 @@ export default function SettingsReviewDrawer({
               variant="primary"
               type="button"
               icon={<ShieldCheck size={15} />}
-              disabled={
-                busy ||
-                ((addressChange || defaultRouteChange) && typedName !== (device?.name ?? ""))
-              }
+              disabled={busy || (typedNameRequired && typedName !== (device?.name ?? ""))}
               onClick={onApply}
             >
               {busy ? "Applying…" : "Apply with rollback"}

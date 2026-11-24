@@ -53,15 +53,43 @@ func TestSectionGuardRefusesManagementRoutesAndSelfForwards(t *testing.T) {
 			want: "used by the router itself",
 		},
 		{
-			name: "forward inside a reserved range",
+			name: "forward inside a wide reserved range",
 			items: []configBatchItem{{Op: "add_section", Config: "firewall", SectionType: "redirect",
-				Values: map[string]string{"dest_ip": "192.168.1.50", "dest_port": "440-450"}}},
+				Values: map[string]string{"dest_ip": "192.168.1.50", "src_dport": "70-2000"}}},
 			want: "used by the router itself",
+		},
+		{
+			name: "forward with a space-separated port list",
+			items: []configBatchItem{{Op: "add_section", Config: "firewall", SectionType: "redirect",
+				Values: map[string]string{"dest_ip": "192.168.1.50", "src_dport": "8080 443"}}},
+			want: "used by the router itself",
+		},
+		{
+			name: "internal port 80 is allowed",
+			items: []configBatchItem{{Op: "add_section", Config: "firewall", SectionType: "redirect",
+				Values: map[string]string{"dest_ip": "192.168.1.50", "src_dport": "8080", "dest_port": "80"}}},
 		},
 		{
 			name: "ordinary forward is allowed",
 			items: []configBatchItem{{Op: "add_section", Config: "firewall", SectionType: "redirect",
 				Values: map[string]string{"dest_ip": "192.168.1.50", "src_dport": "25565"}}},
+		},
+		{
+			name: "default route is allowed here and needs the typed name instead",
+			items: []configBatchItem{{Op: "add_section", Config: "network", SectionType: "route",
+				Values: map[string]string{"target": "0.0.0.0/0", "gateway": "192.168.1.1"}}},
+		},
+		{
+			name: "route over the management address without a gateway",
+			items: []configBatchItem{{Op: "add_section", Config: "network", SectionType: "route",
+				Values: map[string]string{"target": "192.168.1.0/24", "interface": "wan"}}},
+			want: "management address",
+		},
+		{
+			name: "target prefix and a separate netmask",
+			items: []configBatchItem{{Op: "add_section", Config: "network", SectionType: "route",
+				Values: map[string]string{"target": "10.0.0.0/8", "netmask": "255.0.0.0", "gateway": "10.0.0.1"}}},
+			want: "not both",
 		},
 		{
 			name: "delete and reorder are never refused",
@@ -143,14 +171,27 @@ func TestBuildDefaultRouteItemNeedsTypedName(t *testing.T) {
 	}
 }
 
-func TestPortValuesExpandsRanges(t *testing.T) {
-	if got := portValues("80"); len(got) != 1 || got[0] != 80 {
-		t.Fatalf("single port = %v", got)
+func TestExternalPortConflict(t *testing.T) {
+	cases := []struct {
+		value string
+		hit   int
+		bad   bool
+	}{
+		{"80", 80, false},
+		{"8000-8002", 0, false},
+		{"70-2000", 80, false},
+		{"8080 443", 443, false},
+		{"0-65535", 22, false},
+		{"nonsense", 0, true},
+		{"8000-", 0, true},
 	}
-	if got := portValues("8000-8002"); len(got) != 3 || got[0] != 8000 || got[2] != 8002 {
-		t.Fatalf("range = %v", got)
-	}
-	if got := portValues("nonsense"); got != nil {
-		t.Fatalf("bad value = %v", got)
+	for _, tc := range cases {
+		hit, problem := externalPortConflict(tc.value)
+		if tc.bad != (problem != "") {
+			t.Errorf("%q: problem = %q, want bad=%v", tc.value, problem, tc.bad)
+		}
+		if hit != tc.hit {
+			t.Errorf("%q: hit = %d, want %d", tc.value, hit, tc.hit)
+		}
 	}
 }

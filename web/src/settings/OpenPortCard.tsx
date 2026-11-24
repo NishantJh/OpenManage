@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
-import type { CatalogSection, ClientUsageView, PendingSectionOp } from "../types";
+import type {
+  CatalogSection,
+  ClientUsageView,
+  DeviceSettings,
+  PendingSectionOp,
+} from "../types";
 import { Button, Callout, Card, FieldRow, Select, TextInput } from "../components/ui";
 
 function validPort(v: string): boolean {
@@ -13,21 +18,22 @@ function validPort(v: string): boolean {
 export default function OpenPortCard({
   section,
   deviceId,
+  settings,
   role,
   busy,
-  sectionOps,
   onQueueOp,
 }: {
   section: CatalogSection;
   deviceId: string;
+  settings: DeviceSettings;
   role: string;
   busy: boolean;
-  sectionOps: PendingSectionOp[];
   onQueueOp: (op: PendingSectionOp) => void;
 }) {
   const [clients, setClients] = useState<{ name: string; ip: string }[]>([]);
   const [name, setName] = useState("");
   const [client, setClient] = useState("");
+  const [manualIP, setManualIP] = useState("");
   const [port, setPort] = useState("");
   const [proto, setProto] = useState("tcp");
   const [error, setError] = useState("");
@@ -52,14 +58,28 @@ export default function OpenPortCard({
   }, [deviceId]);
 
   const canEdit = role === "admin" && !busy;
+  const zoneNames = (settings.packages.firewall?.sections ?? [])
+    .filter((s) => s.type === "zone")
+    .map((s) => s.options.find((o) => o.name === "name")?.value ?? "")
+    .filter((z) => z !== "");
+  const [srcZone, setSrcZone] = useState("");
+  const [destZone, setDestZone] = useState("");
+  const defaultSrc = srcZone || zoneNames.find((z) => /wan/i.test(z)) || zoneNames[0] || "wan";
+  const defaultDest =
+    destZone || zoneNames.find((z) => /lan/i.test(z)) || zoneNames[1] || zoneNames[0] || "lan";
 
   function add() {
+    const destination = manualIP.trim() || client;
     if (!name.trim()) {
       setError("Give this port forward a name.");
       return;
     }
-    if (!client) {
+    if (!destination) {
       setError("Pick the device that should receive the traffic.");
+      return;
+    }
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(destination)) {
+      setError("Enter the receiving device as an IPv4 address.");
       return;
     }
     if (!validPort(port)) {
@@ -74,10 +94,10 @@ export default function OpenPortCard({
       values: {
         name: name.trim(),
         proto,
-        src: "wan",
+        src: defaultSrc,
         src_dport: port,
-        dest: "lan",
-        dest_ip: client,
+        dest: defaultDest,
+        dest_ip: destination,
         dest_port: port,
         enabled: "1",
       },
@@ -85,6 +105,7 @@ export default function OpenPortCard({
     });
     setName("");
     setPort("");
+    setManualIP("");
     setError("");
   }
 
@@ -129,6 +150,54 @@ export default function OpenPortCard({
         )}
       />
       <FieldRow
+        label="Or type the address"
+        help="For a device that does not show in the list, such as a wired NAS or printer."
+        render={({ labelId, describedBy }) => (
+          <TextInput
+            id={labelId}
+            ariaLabel="Or type the address"
+            ariaDescribedBy={describedBy}
+            value={manualIP}
+            onChange={setManualIP}
+            placeholder="192.168.1.50"
+          />
+        )}
+      />
+      <FieldRow
+        label="Comes from"
+        help="Usually the internet (WAN)."
+        render={({ labelId, describedBy }) => (
+          <Select
+            id={labelId}
+            ariaLabel="Comes from"
+            ariaDescribedBy={describedBy}
+            value={defaultSrc}
+            onChange={setSrcZone}
+            options={(zoneNames.length > 0 ? zoneNames : ["wan", "lan"]).map((z) => ({
+              value: z,
+              label: z,
+            }))}
+          />
+        )}
+      />
+      <FieldRow
+        label="Goes to"
+        help="Usually your home network (LAN)."
+        render={({ labelId, describedBy }) => (
+          <Select
+            id={labelId}
+            ariaLabel="Goes to"
+            ariaDescribedBy={describedBy}
+            value={defaultDest}
+            onChange={setDestZone}
+            options={(zoneNames.length > 0 ? zoneNames : ["wan", "lan"]).map((z) => ({
+              value: z,
+              label: z,
+            }))}
+          />
+        )}
+      />
+      <FieldRow
         label="Port"
         help="The port the service listens on, for example 25565 for a game server."
         render={({ labelId, describedBy }) => (
@@ -167,10 +236,7 @@ export default function OpenPortCard({
           Add to basket
         </Button>
       </div>
-      <p className="empty-line">
-        Nothing changes until you review the basket and apply it. Pending:{" "}
-        {sectionOps.length} change{sectionOps.length === 1 ? "" : "s"}.
-      </p>
+      <p className="empty-line">Nothing changes until you review the basket and apply it.</p>
     </Card>
   );
 }

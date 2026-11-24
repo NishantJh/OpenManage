@@ -290,11 +290,14 @@ export default function SectionList({
                         variant="ghost"
                         icon={<Trash2 size={14} />}
                         ariaLabel={`Delete ${title}`}
-                        disabled={!hasRealId || Boolean(deleteConflict)}
+                        disabled={!hasRealId || Boolean(deleteConflict) || Boolean(queuedEdit)}
                         title={
                           !hasRealId
                             ? "Refresh settings from device for real section IDs"
-                            : deleteConflict || "Queue deletion in basket"
+                            : deleteConflict ||
+                              (queuedEdit
+                                ? "Remove the queued edit first"
+                                : "Queue deletion in basket")
                         }
                         onClick={() => queueDelete(row.name, title)}
                       >

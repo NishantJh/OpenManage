@@ -94,6 +94,12 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 					return nil, false, "the edited section cannot be read back safely"
 				}
 				for k, want := range item.Values {
+					if want == "" {
+						if _, still := cur[k]; still {
+							return nil, false, "the section changed again after the fix, so it was not touched"
+						}
+						continue
+					}
 					if cur[k] != want {
 						return nil, false, "the section changed again after the fix, so it was not touched"
 					}
