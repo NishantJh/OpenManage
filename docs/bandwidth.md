@@ -79,7 +79,7 @@ ssh root@DEVICE 'WINDOW=120 sh -s' < scripts/bandwidth-b0-probe.sh
 
 Start a large download on a client during the window. It prints OS release, offload flags, `nf_conntrack_acct`, whether `nlbw` exists, per-interface byte deltas, WAN bytes and (if nlbwmon is installed) `attributed_percent`. Run it twice per device, offload off then on (the user changes offload, not the probe), on the main router, the AX23, and the 24.10 and 25.12 lab images. The lab container shares the host kernel, so only real devices answer the offload question.
 
-Tested so far: the script against stubbed `ubus`/`uci`/`nlbw` (deltas and share math correct). Unverified: `nlbw -c json -g mac` column names on a real device; the probe prints `na` rather than guessing.
+Tested so far: the script against stubbed `ubus`/`uci`/`nlbw` (deltas and share math correct). `nlbw -c json -g mac` column names verified on 25.12 (lab router, 2026-11-24); the probe still prints `na` rather than guessing.
 
 #### Results
 
@@ -90,7 +90,8 @@ Finding: with software offload on, the virtual `pppoe-wan` counter loses almost 
 | NanoPi R5S main router, 25.12.6 (2026-11-09) | off | pppoe-wan 887 MB (physical eth0 919 MB) | nlbwmon 921 MB, 103% |
 | same router | software on | pppoe-wan only 9 MB (virtual device misses offloaded flows); physical eth0 496 MB | nlbwmon 499 MB, about 100% of eth0 |
 | AX23 (AP, 25.12.6) | off | no WAN; per-interface counters work: eth0, br-lan, lan4, phy0-ap0, phy0-ap1, phy1-ap0 | n/a (no nlbwmon); little client traffic in window, ap rx stayed 0 so Wi-Fi uplink bytes need the per-client hostapd counters (B1b) |
-| 24.10 lab | | pending | pending |
+| Lab router 25.12-SNAPSHOT (2026-11-24) | off | n/a (plain `wan`) | nlbwmon columns confirmed; `rx_bytes` = download (30 MB download: rx +30.7 MB, tx +0.25 MB) |
+| 24.10 lab | | pending (no 24.10 device) | pending |
 
 ### Decisions (Nishant, 2026-11-05)
 
@@ -121,6 +122,8 @@ As built (code is the reference, line numbers in the old plan are gone):
 - **B2a** (`usage.go`): the operation also prints `wanphys` (the physical port under the WAN, found by walking `/sys/class/net/NAME/lower_*` while the lower device has one `upper_*`) and the two offload flags. When `wanphys` differs from `wan` it is the counted WAN, so the virtual `pppoe-wan` is skipped. `usageView` carries `offload_software` and `offload_hardware`; the Usage page warns about low counters only when hardware offload is on. Old `pppoe-wan` rows are removed by `deleteVirtualUsage`.
 - **B2b** (`usage_devices.go`, migration for `usage_device_counters` and `usage_device_hourly`): read-only op `nlbw_totals` (`nlbw -c json -g mac`), run only on a device with a WAN. Baselines use `counterDelta`; a MAC missing from one read keeps its baseline because nlbwmon empties its table each period. `GET /api/usage/devices?hours=24` returns `{enabled, available, hours, wan_bytes, matched_percent, devices}` (top 100; names from the Wi-Fi label, then DHCP name; hidden clients left out). Both tables are pruned and cleared with the rest of usage.
 - **B2c** (`Usage.tsx`): section "Top devices (Internet)" with a Wi-Fi or Wired tag; when nlbwmon is not found, one note says to add the package on the main router.
+
+On the AX23, `bridge` is missing; sysfs `brforward` (what the app uses) matches `brctl showmacs` (lab item 6, [results](tests/lab-item6-2026-11-24.md)).
 
 Real-router checks (hour total within 2% of `eth0`; wired PC and phone named; 1 GB download raises down; matched share 90-100) are in the [roadmap test list](roadmap.md#4-tests-remaining).
 
@@ -156,7 +159,7 @@ B2a, B2b, B2c, then B3a, B3b. One PR each, Sonnet. All ops are read-only, so non
 
 ### Not checked yet (confirm during build)
 
-- nlbwmon direction: that `rx_bytes` is download for the home device.
+- nlbwmon skips flows to private ranges (`local_network`), so test matched share with an Internet download, not a LAN host.
 - Hardware offload: no test device has it. The UI only warns; numbers are unverified.
 - VLAN-tagged WAN (`eth0.35` under PPPoE): the `lower_*` walk is by design, not run on a device.
 - OpenWrt 24.10: `nlbw` JSON and `/proc/net/nf_conntrack` format assumed the same as 25.12 (B0 on 24.10 is still open).
