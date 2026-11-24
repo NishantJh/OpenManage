@@ -36,6 +36,7 @@ export default function SectionForm({
   settings,
   simple = false,
   submitLabel,
+  initialValues,
   onSubmit,
   onCancel,
 }: {
@@ -43,10 +44,14 @@ export default function SectionForm({
   settings: DeviceSettings | null;
   simple?: boolean;
   submitLabel: string;
+  initialValues?: Record<string, string>;
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() => initialSectionValues(section));
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    ...initialSectionValues(section),
+    ...initialValues,
+  }));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const errors = useMemo(() => validateSectionDraft(section, values), [section, values]);
   const visibleOptions = useMemo(

@@ -41,6 +41,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange,
   hasAddressChange,
   addressChange,
+  defaultRouteChange,
   managementChange,
   typedName,
   onTypedNameChange,
@@ -76,6 +77,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange: (v: boolean) => void;
   hasAddressChange: boolean;
   addressChange: boolean;
+  defaultRouteChange: boolean;
   managementChange: boolean;
   typedName: string;
   onTypedNameChange: (v: string) => void;
@@ -215,7 +217,9 @@ export default function SettingsReviewDrawer({
                           ? `Add ${c.section_type ?? "section"}`
                           : c.op === "delete_section"
                             ? `Delete ${c.section}`
-                            : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                            : c.op === "edit_section"
+                              ? `Edit ${c.section}`
+                              : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
                       </span>
                     ) : (
                       <>
@@ -237,9 +241,15 @@ export default function SettingsReviewDrawer({
                   undone from history.
                 </div>
               )}
-              {(hasAddressChange || addressChange) && (
+              {defaultRouteChange && (
+                <div className="notice">
+                  This replaces the default route, which can cut internet access for every device.
+                  Type the device name to confirm.
+                </div>
+              )}
+              {(hasAddressChange || addressChange || defaultRouteChange) && (
                 <TextInput
-                  label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                  label={`Type ${device?.name || "the device name"} to confirm the network change`}
                   ariaLabel="Type the device name"
                   autoComplete="off"
                   value={typedName}
@@ -251,7 +261,10 @@ export default function SettingsReviewDrawer({
               variant="primary"
               type="button"
               icon={<ShieldCheck size={15} />}
-              disabled={busy || (addressChange && typedName !== (device?.name ?? ""))}
+              disabled={
+                busy ||
+                ((addressChange || defaultRouteChange) && typedName !== (device?.name ?? ""))
+              }
               onClick={onApply}
             >
               {busy ? "Applying…" : "Apply with rollback"}
@@ -303,9 +316,9 @@ export default function SettingsReviewDrawer({
                 label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
               />
             )}
-            {(hasAddressChange || addressChange) && (
+            {(hasAddressChange || defaultRouteChange) && (
               <TextInput
-                label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                label={`Type ${device?.name || "the device name"} to confirm the network change`}
                 ariaLabel="Type the device name"
                 autoComplete="off"
                 value={typedName}
@@ -321,7 +334,8 @@ export default function SettingsReviewDrawer({
                 totalCount === 0 ||
                 (hasDisruptiveChange && !ackDisruption) ||
                 (needsRouterMoveAck && !ackRouterMove) ||
-                (hasAddressChange && typedName !== (device?.name ?? ""))
+                ((hasAddressChange || defaultRouteChange) &&
+                  typedName !== (device?.name ?? ""))
               }
             >
               Preview {totalCount || ""} change
