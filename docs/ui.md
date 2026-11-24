@@ -366,7 +366,7 @@ Slices U0-U13 are all built and merged (2026-11-09 to 2026-11-10); the later rev
 | U12 | Map, settings editor, modals, login                                                   |
 | U13 | Cleanup, phone and dark pass                                                          |
 
-Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.md` for the sidebar link.
+Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.md` for the sidebar link. Backend L3 section ops (`add_section`, `delete_section`, `reorder` by real ID, 64/16 limits) add zero UI controls; Phase 2 shell (`L6–L8`) will expose Add/Delete/Reorder UI.
 
 ### Mobile
 

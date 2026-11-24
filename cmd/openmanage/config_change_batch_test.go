@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -58,7 +59,7 @@ func TestValidateConfigBatchRequiresDisruptionAckAndRejectsUnsafeInputs(t *testi
 		{"disruptive list rejected", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "dhcp.lan.dhcp_option", Value: "6,192.0.2.1"}}, AcknowledgeDisruption: true}, "cannot be changed"},
 		{"invalid hostname", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "not a hostname"}}}, "hostname"},
 		{"duplicate settings", configBatchRequest{BaseVersions: versions, Changes: []configBatchInput{{Setting: "system.hostname", Value: "one"}, {Setting: "system.hostname", Value: "two"}}}, "only once"},
-		{"no changes", configBatchRequest{BaseVersions: versions}, "between 1 and 12"},
+		{"no changes", configBatchRequest{BaseVersions: versions}, "between 1 and 64"},
 		{"missing versions", configBatchRequest{Changes: []configBatchInput{{Setting: "system.hostname", Value: "router"}}}, "refresh"},
 	}
 	for _, tc := range cases {
@@ -77,7 +78,7 @@ func TestValidateConfigBatchRequiresDisruptionAckAndRejectsUnsafeInputs(t *testi
 func TestValidateConfigBatchBoundsItemCountAndUCISections(t *testing.T) {
 	versions := map[string]string{"system": "opaque-version"}
 	tooMany := make([]configBatchInput, configBatchMaxItems+1)
-	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: tooMany}); !strings.Contains(msg, "between 1 and 12") {
+	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: tooMany}); !strings.Contains(msg, "between 1 and 64") {
 		t.Fatalf("too many items error = %q", msg)
 	}
 	changes := []configBatchInput{
@@ -87,7 +88,20 @@ func TestValidateConfigBatchBoundsItemCountAndUCISections(t *testing.T) {
 		{Setting: "firewall.@zone[0].forward", Value: "ACCEPT"},
 		{Setting: "wireless.radio0.channel", Value: "auto"},
 	}
-	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: true}); !strings.Contains(msg, "at most four UCI sections") {
+	// Up to 16 sections are accepted by L3 limits; 17 distinct sections are refused.
+	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: true}); msg != "" {
+		t.Fatalf("5 sections should be allowed under L3 limits, got %q", msg)
+	}
+	seventeen := make([]configBatchInput, 0, configBatchMaxGroups+1)
+	for i := 0; i < configBatchMaxGroups+1; i++ {
+		seventeen = append(seventeen, configBatchInput{
+			Op:          "add_section",
+			Config:      "firewall",
+			SectionType: "rule",
+			Values:      map[string]string{"name": fmt.Sprintf("r-%d", i)},
+		})
+	}
+	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: seventeen}); !strings.Contains(msg, "at most 16 UCI sections") {
 		t.Fatalf("too many sections error = %q", msg)
 	}
 }

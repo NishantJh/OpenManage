@@ -29,9 +29,16 @@ const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS
 		  OR (n.batch_changes IS NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) ce WHERE ce->>'setting'=n.setting))))`
 
 // batchItemsRestorable reports whether every item could be put back: the setting is still
-// editable and an originally unset option is one that may be removed.
+// editable and an originally unset option is one that may be removed, or a section op has
+// the saved target ID/values/order needed to invert it.
 func batchItemsRestorable(items []configBatchItem) bool {
 	for _, item := range items {
+		if isSectionOpItem(item) {
+			if _, err := invertSectionBatchItem(item); err != nil {
+				return false
+			}
+			continue
+		}
 		f, ok := settingsField(item.Setting)
 		if !ok || !batchEditableField(f) || (item.OldValue == "" && !f.Removable) || (item.OldValue != "" && f.Validate(item.OldValue) != "") {
 			return false
