@@ -154,6 +154,7 @@ type portClientView struct {
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	MAC     string `json:"mac,omitempty"` // administrators only; filled per request
 	IP      string `json:"ip,omitempty"`
 }
 

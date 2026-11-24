@@ -104,7 +104,7 @@ export default function RoomPresence() {
               label: "Device",
               render: (c) => (
                 <>
-                  {c.label || "Unknown device"} <small>{c.mac_hint}</small>
+                  {c.label || "Unknown device"} <small>{c.mac ?? c.mac_hint}</small>
                 </>
               ),
             },

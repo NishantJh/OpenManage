@@ -121,7 +121,8 @@ type Input struct {
 type ClientRef struct {
 	ID      string `json:"id"`
 	Label   string `json:"label"`
-	MACHint string `json:"mac_hint"` // masked
+	MACHint string `json:"mac_hint"`      // masked
+	MAC     string `json:"mac,omitempty"` // full address, administrators only; filled per request
 }
 
 type Figure struct {

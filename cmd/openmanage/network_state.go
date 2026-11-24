@@ -147,6 +147,10 @@ func (a *app) getNetworkState(w http.ResponseWriter, r *http.Request) {
 	// Full MACs are per request too: the cached snapshot never holds them.
 	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
 		state.Clients = a.withClientMACs(r.Context(), user.Role, state.Clients)
+		if state.Usage != nil {
+			u := a.withUsageMACs(r.Context(), user.Role, *state.Usage)
+			state.Usage = &u
+		}
 	}
 	writeJSON(w, http.StatusOK, state)
 }

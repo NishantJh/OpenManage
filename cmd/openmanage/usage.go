@@ -448,6 +448,9 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
 	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withUsageMACs(r.Context(), user.Role, out)
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
