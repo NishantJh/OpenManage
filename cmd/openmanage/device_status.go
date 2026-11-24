@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"sort"
@@ -68,19 +69,25 @@ var (
 // --- scrubbing ------------------------------------------------------------------------------
 
 var (
-	// keyword=value and keyword: value pairs, quoted or not, including JSON `"password":"x"`.
-	statusSecretPair = regexp.MustCompile(`(?i)\b(password|passwd|pass|pwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa[_-]?psk|psk[_-]?key|secret[_-]?key|auth[_-]?secret)("?\s*[=:]\s*"?)([^"',;\s]+|"[^"]*"|'[^']*')`)
+	// keyword = value / keyword: value, with optional quotes on either side (JSON included)
+	statusSecretPair = regexp.MustCompile(`(?i)\b(password|passwd|pass|pwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa[_-]?psk|psk[_-]?key|secret[_-]?key|auth[_-]?secret)\b(\s*[=:]\s*)("[^"]*"|'[^']*'|[^"',;\s]+)`)
+	// keyword followed by a quoted value without a separator ("option password 'x'")
+	statusSecretQuoted = regexp.MustCompile(`(?i)\b(password|passwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa[_-]?psk|auth[_-]?secret)\s+("[^"]*"|'[^']*')`)
+	// command-line flags: --password hunter2, -psk=x
+	statusSecretFlag = regexp.MustCompile(`(?i)(--?(?:password|passwd|pass|psk|token|secret|api[_-]?key)[=\s]\s*)(\S+)`)
 	statusBearer     = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)
-	// keyword followed by a quoted value without '=' or ':' (UCI-style lines in logs)
-	statusSecretQuoted = regexp.MustCompile(`(?i)\b(password|passwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa-psk|auth[_-]?secret)\s+("[^"]*"|'[^']*')`)
+	// JSON key/value: {"password": "hunter two words"} (runs first so spaces in values are taken)
+	statusSecretJSON = regexp.MustCompile(`(?i)("(?:password|passwd|pass|pwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa[_-]?psk)"\s*:\s*)("[^"]*")`)
 )
 
 // scrubStatusText masks the obvious secret shapes in log text. Best effort: it cannot know a
-// bare value is a secret, so it only masks values that sit next to a secret keyword, plus
-// bearer/basic credentials. It never logs what it removed.
+// bare value is a secret, so it only masks values that sit next to a secret keyword, a quoted
+// value, a command-line flag, or bearer/basic credentials. It never logs what it removed.
 func scrubStatusText(s string) string {
+	s = statusSecretJSON.ReplaceAllString(s, `$1[redacted]`)
 	s = statusSecretPair.ReplaceAllString(s, `$1$2[redacted]`)
 	s = statusSecretQuoted.ReplaceAllString(s, `$1 [redacted]`)
+	s = statusSecretFlag.ReplaceAllString(s, `$1[redacted]`)
 	s = statusBearer.ReplaceAllString(s, `[redacted]`)
 	return s
 }
@@ -290,7 +297,7 @@ func statusRecords(s statusSnapshot, ok statusSections) []deviceRecord {
 		for i, r := range s.Routes {
 			recs = append(recs, deviceRecord{
 				Category: "network", Entity: entityStatusRoute,
-				Key:    r.Family + " " + r.Target + " " + r.Gateway + " " + strconv.Itoa(r.Metric) + " " + strconv.Itoa(i),
+				Key:    r.Family + " " + r.Target + " " + r.Gateway + " " + strconv.Itoa(r.Metric) + " " + fmt.Sprintf("%04d", i),
 				Fields: map[string]string{"family": r.Family, "target": r.Target, "gateway": r.Gateway, "device": r.Device, "metric": strconv.Itoa(r.Metric), "line": r.Line},
 			})
 		}
@@ -423,9 +430,10 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	res = session.run(statusCountersOperation)
 	if res.Status == "ok" {
-		got.Counters = true
-		for _, line := range parseStatusCounters(res.Output) {
-			snap.Counters = append(snap.Counters, line)
+		// an empty list is not a read: fw4 can answer ok with nothing to show
+		if lines := parseStatusCounters(res.Output); len(lines) > 0 {
+			got.Counters = true
+			snap.Counters = lines
 		}
 	}
 	res = session.run(statusProcessesOperation)
@@ -436,6 +444,9 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	if !got.Routes && !got.Connections && !got.Counters && !got.Processes {
 		writeError(w, http.StatusBadGateway, "could not read the device status")
 		return
+	}
+	for i, row := range snap.Processes.Rows {
+		snap.Processes.Rows[i] = scrubStatusText(row)
 	}
 	snap.ReadAt = time.Now().UTC()
 	if err := a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, snap, got); err != nil {
