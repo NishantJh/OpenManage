@@ -421,11 +421,19 @@ func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan [
 			if cfg["network."+f.Section+".proto"] != "static" {
 				return "failed", "the management interface is not static; make it static on the device first", 0
 			}
-			if f.Option == "ipaddr" && strings.Contains(it.OldValue, "/") {
-				return "failed", "this device stores its address with a prefix (like 192.168.2.3/24); moving it from setup is not supported yet", 0
-			}
-			if f.Option == "ipaddr" && !isPrivateDeviceIP(it.NewValue) {
-				return "failed", "the management address must be a private IPv4 address", 0
+			if f.Option == "ipaddr" {
+				plain, _ := splitCIDR(it.NewValue)
+				if !strings.Contains(it.NewValue, "/") {
+					plain = strings.TrimSpace(it.NewValue)
+				}
+				if !isPrivateDeviceIP(plain) {
+					return "failed", "the management address must be a private IPv4 address", 0
+				}
+				merged, msg := withOldPrefix(it.OldValue, it.NewValue)
+				if msg != "" {
+					return "failed", msg, 0
+				}
+				items[i].NewValue = merged
 			}
 			items[i].AddressChange, items[i].Management = true, true
 		}
