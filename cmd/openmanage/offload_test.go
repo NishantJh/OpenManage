@@ -376,6 +376,9 @@ func TestOffloadEndpointsStoreAndRefusals(t *testing.T) {
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}
+	if _, err := db.Exec(ctx, "UPDATE devices SET role='router' WHERE id=$1", deviceID); err != nil {
+		t.Fatal(err)
+	}
 
 	// Store an MT7621 offload record with SQM inactive.
 	off := parseOffloadDetect(offloadFixtureMT7621)
