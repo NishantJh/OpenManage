@@ -493,6 +493,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
 	handle("GET /api/ipam/queue", a.listIPAMQueue)
+	handle("POST /api/ipam/queue/dismiss", a.dismissIPAMQueueItem)
+	handle("POST /api/ipam/queue/restore", a.restoreIPAMQueueItem)
 	handle("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
 	handle("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
 	handle("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)

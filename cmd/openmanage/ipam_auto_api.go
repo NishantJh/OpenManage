@@ -277,6 +277,7 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "undo_auto_change") {
 		return
 	}
+	user, _ := r.Context().Value(userContextKey).(authUser)
 	id, ok := parseAutoID(w, r)
 	if !ok {
 		return
@@ -328,7 +329,7 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 		if o, have := a.ipamObs.get(it.DeviceID); have {
 			obs = &o
 		}
-		plan.ClientImpact = reservationClientImpact(plan.Op, plan.Old, plan.New, obs)
+		plan.ClientImpact = clientImpactForRole(plan.Op, plan.Old, plan.New, obs, user.Role)
 		if len(plan.ClientImpact) > 0 && !in.AcknowledgeClientImpact {
 			writeJSON(w, http.StatusConflict, map[string]any{
 				"error":         "this undo can move a connected device to a new address; acknowledge it to continue",
@@ -348,7 +349,6 @@ func (a *app) undoAutoChange(w http.ResponseWriter, r *http.Request) {
 		}
 		digest = d
 	}
-	user := r.Context().Value(userContextKey).(authUser)
 	if _, ok := a.autoUpdate(ctx, id, []string{autoStatusApplied}, autoStatusUndoing, "undoing", "", "", ""); !ok {
 		writeError(w, http.StatusConflict, "this change is already being undone")
 		return

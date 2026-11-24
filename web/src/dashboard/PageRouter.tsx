@@ -302,7 +302,7 @@ export default function PageRouter({
         <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}
       {page === "guestWifi" && <GuestWifiPage devices={devices} role={role} />}
-      {page === "ipam" && <Ipam role={role} />}
+      {page === "ipam" && <Ipam role={role} simple={simple} />}
       {page === "usage" && <Usage role={role} devices={devices} />}
       {page === "network" && <NetworkTopology role={role} />}
       {page === "networkPlan" && <NetworkPlan role={role} />}

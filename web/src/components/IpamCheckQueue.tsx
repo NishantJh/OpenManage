@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
+import { can } from "../permissions";
 import type { IpamConflict, PoolSuggestion } from "../types";
 import { Button, Callout } from "./ui";
 import DhcpCheckCard, { type DhcpCard } from "./DhcpCheck";
@@ -17,13 +18,16 @@ export type QueueItem = {
   conflict?: IpamConflict;
   card?: DhcpCard;
   pool?: PoolSuggestion;
+  skipped?: boolean;
+  dismissed_until?: string;
 };
 
 const label = { problem: "Problem", warning: "Check", advice: "Advice" } as const;
 
 // "Check my addresses": the one list of address problems (conflicts, DHCP check, pool advice),
 // worst first, shown one card at a time. The server orders it (GET /api/ipam/queue). Nothing
-// changes until the person presses Apply on a card; Skip and Later change nothing.
+// changes until the person presses Apply on a card. Skip hides one card for this user forever;
+// Later hides it for seven days. Both are personal choices and change nothing on a device (P3).
 export default function IpamCheckQueue({
   isAdmin,
   reloadKey,
@@ -36,14 +40,18 @@ export default function IpamCheckQueue({
   onReserve: (d: ReservationDraft) => void;
 }) {
   const [items, setItems] = useState<QueueItem[] | null>(null),
+    [hidden, setHidden] = useState<QueueItem[]>([]),
     [error, setError] = useState("");
   const [open, setOpen] = useState(false),
     [queue, setQueue] = useState<QueueItem[]>([]),
     [fixed, setFixed] = useState(0),
-    [skipped, setSkipped] = useState(0);
+    [skipped, setSkipped] = useState(0),
+    [closed, setClosed] = useState(0),
+    [showSkipped, setShowSkipped] = useState(false),
+    [rev, setRev] = useState(0);
   useEffect(() => {
     if (open) return; // keep the running queue stable; reload when it closes
-    apiJSON<{ items: QueueItem[] }>(
+    apiJSON<{ items: QueueItem[]; skipped?: QueueItem[] }>(
       "/api/ipam/queue",
       "GET",
       undefined,
@@ -51,28 +59,70 @@ export default function IpamCheckQueue({
     )
       .then((d) => {
         setItems(d.items);
+        setHidden(d.skipped ?? []);
         setError("");
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Could not check the addresses"));
-  }, [reloadKey, open]);
+  }, [reloadKey, open, rev]);
   const count = items?.length ?? 0;
   const cur = queue[0];
+  const canDismiss = can("dismiss_ipam_queue");
+  // Read-only users cannot save a choice, but Skip and Later still move to the next card for
+  // this visit, so nobody is stuck on a card they cannot act on.
+  async function dismiss(item: QueueItem, mode: "skip" | "later") {
+    if (!canDismiss) return;
+    try {
+      await apiJSON(
+        "/api/ipam/queue/dismiss",
+        "POST",
+        { id: item.id, mode },
+        "Could not save the choice",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the choice");
+    }
+  }
+  async function restore(item: QueueItem) {
+    if (!canDismiss) return;
+    try {
+      await apiJSON(
+        "/api/ipam/queue/restore",
+        "POST",
+        { id: item.id },
+        "Could not restore the item",
+      );
+      setRev((x) => x + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not restore the item");
+    }
+  }
   const start = () => {
     setQueue(items ?? []);
     setFixed(0);
     setSkipped(0);
+    setClosed(0);
     setOpen(true);
   };
-  const next = (wasFixed: boolean) => {
+  // reason "skip" and "later" save a choice (operators and admins only); "next" never does, so
+  // a failed or rolled-back Apply is not hidden as a Skip.
+  const advance = (wasFixed: boolean, reason: "skip" | "later" | "next") => {
+    const item = queue[0];
+    if (item && reason !== "next") void dismiss(item, reason);
     if (wasFixed) setFixed((x) => x + 1);
-    else setSkipped((x) => x + 1);
+    else if (reason === "skip") setSkipped((x) => x + 1);
+    else setClosed((x) => x + 1);
     setQueue(queue.slice(1));
   };
-  const later = () => setQueue([...queue.slice(1), queue[0]]);
   const close = () => {
     setOpen(false);
+    setRev((x) => x + 1);
     onDone();
   };
+  const skipKind = (item: QueueItem) =>
+    item.dismissed_until
+      ? "Later until " +
+        new Date(item.dismissed_until).toLocaleDateString([], { month: "short", day: "numeric" })
+      : "Skipped";
   return (
     <div className="ipam-check-queue">
       <div className="section-head ipam-gap-6">
@@ -99,11 +149,18 @@ export default function IpamCheckQueue({
         )}
       </div>
       {error && <Callout tone="error">{error}</Callout>}
-      {!open && items && count === 0 && <Callout tone="ok">All good. Nothing to check.</Callout>}
+      {!open &&
+        items &&
+        count === 0 &&
+        (hidden.length > 0 ? (
+          <Callout tone="ok">Nothing left to check. {hidden.length} hidden for you.</Callout>
+        ) : (
+          <Callout tone="ok">All good. Nothing to check.</Callout>
+        ))}
       {open && !cur && (
         <Callout tone="ok">
-          <b>{fixed + skipped === 0 ? "Looks tidy." : "All done."}</b> {fixed} fixed, {skipped}{" "}
-          skipped.
+          <b>{fixed + skipped + closed === 0 ? "Looks tidy." : "All done."}</b> {fixed} fixed,{" "}
+          {skipped} skipped, {closed} closed.
         </Callout>
       )}
       {open && cur && (
@@ -127,16 +184,14 @@ export default function IpamCheckQueue({
                     setOpen(false);
                     onReserve(d);
                   }}
-                  onClose={() => next(false)}
+                  onClose={() => advance(false, "next")}
                 />
               )}
               <div className="tools">
-                {!(isAdmin && cur.conflict.fix) && (
-                  <Button variant="secondary" onClick={() => next(false)}>
-                    Skip
-                  </Button>
-                )}
-                <Button variant="secondary" disabled={queue.length < 2} onClick={later}>
+                <Button variant="secondary" onClick={() => advance(false, "skip")}>
+                  Skip
+                </Button>
+                <Button variant="secondary" onClick={() => advance(false, "later")}>
                   Later
                 </Button>
               </div>
@@ -147,9 +202,9 @@ export default function IpamCheckQueue({
               key={cur.id}
               card={cur.card}
               deviceId={cur.device_id}
-              canLater={queue.length > 1}
-              onNext={(f) => next(f)}
-              onLater={later}
+              canLater={true}
+              onNext={(f, reason) => advance(f, reason)}
+              onLater={() => advance(false, "later")}
               onApplied={() => undefined}
             />
           )}
@@ -159,9 +214,38 @@ export default function IpamCheckQueue({
               s={cur.pool}
               isAdmin={isAdmin}
               onDone={() => undefined}
-              onNext={next}
+              onNext={(f, reason) => advance(f, reason)}
             />
-          )}
+          )}{" "}
+        </div>
+      )}
+      {hidden.length > 0 && !open && (
+        <p>
+          <Button variant="link" onClick={() => setShowSkipped((v) => !v)}>
+            {showSkipped ? "Hide skipped" : `Show skipped (${hidden.length})`}
+          </Button>
+        </p>
+      )}
+      {showSkipped && hidden.length > 0 && (
+        <div className="table-card">
+          <p className="muted">
+            Hidden for you only. Later items come back by themselves after seven days.
+          </p>
+          <ul>
+            {hidden.map((item) => (
+              <li key={item.id}>
+                <span>
+                  <b>{item.title}</b>
+                  <span className="muted"> · {skipKind(item)}</span>
+                </span>{" "}
+                {canDismiss && (
+                  <Button size="sm" variant="secondary" onClick={() => void restore(item)}>
+                    Show again
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

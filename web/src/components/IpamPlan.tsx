@@ -379,11 +379,13 @@ export function PlanAutoRules({
   hostname,
   onDraft,
   onChanged,
+  showLog = true,
 }: {
   routers: IpamRouter[];
   hostname: (ip: string) => string;
   onDraft: (d: ReservationDraft) => void;
   onChanged: () => void;
+  showLog?: boolean;
 }) {
   const [data, setData] = useState<IpamPlanAuto | null>(null),
     [dests, setDests] = useState<ChatDestination[]>([]),
@@ -458,7 +460,7 @@ export function PlanAutoRules({
             onSaved={changed}
           />
         ))}
-      {data && data.changes.length > 0 && (
+      {showLog && data && data.changes.length > 0 && (
         <>
           <div className="section-head ipam-gap-3">
             <div>

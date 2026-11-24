@@ -5369,3 +5369,10 @@ td:nth-child(4) {
 .shared-guest-ack {
   padding: 8px 0;
 }
+
+.more-options-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
