@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
+import { usageEmptyTitle } from "./usageEmpty";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -531,11 +532,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         <EmptyState
           picture="usage"
           tone="cyan"
-          title={
-            enabled
-              ? "No readings yet. The first reading only sets a starting point, so numbers appear after the second."
-              : "Usage tracking is off. Turn it on to count bytes per port and per Wi-Fi device."
-          }
+          title={usageEmptyTitle(enabled, Boolean(usage?.collecting))}
           action={
             enabled ? (
               <RefreshButton

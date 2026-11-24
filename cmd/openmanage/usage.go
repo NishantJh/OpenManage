@@ -25,6 +25,7 @@ import (
 
 const (
 	usageEvery         = 5 * time.Minute
+	usageSecondReadGap = time.Minute
 	usageMaxInterfaces = 64
 	// usageBatchLimit caps the polls started per scheduler pass, so unreachable devices (up to
 	// ~20 s each, three at a time) cannot hold the monitoring lock for long. Devices wait in
@@ -273,7 +274,7 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	now := time.Now()
 	var due []string
 	for _, id := range ids {
-		if a.usagePolls.due(id, now, usageEvery) {
+		if a.usageDue(id, now) {
 			due = append(due, id)
 		}
 	}
@@ -283,6 +284,17 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	}
 	runBounded(ctx, due, a.pollUsage)
 	a.pruneUsage(ctx)
+}
+
+// usageDue schedules the second read a minute after the first one, so a fresh device gets an
+// hourly row quickly; after two reads the normal five-minute cadence applies. A device that has
+// never been read successfully waits the normal interval, so failures do not retry every minute.
+func (a *app) usageDue(id string, now time.Time) bool {
+	every := usageEvery
+	if a.usagePolls.readCount(id) == 1 {
+		every = usageSecondReadGap
+	}
+	return a.usagePolls.due(id, now, every)
 }
 
 func (a *app) pollUsage(parent context.Context, deviceID string) {
@@ -352,7 +364,9 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	}
 	if err != nil {
 		log.Printf("usage tracking could not store counters for device %s", deviceID)
+		return
 	}
+	a.usagePolls.addRead(deviceID)
 }
 
 func (a *app) pruneUsage(parent context.Context) {
@@ -399,6 +413,9 @@ type usageView struct {
 	Enabled    bool             `json:"enabled"`
 	Hours      int              `json:"hours"`
 	Interfaces []usageInterface `json:"interfaces"`
+	// Collecting says a baseline counter read exists but no hourly row has been written yet,
+	// so the page can explain the short wait instead of looking broken.
+	Collecting bool `json:"collecting"`
 	// OffloadSoftware/Hardware: any device with flow offloading on (from the last read).
 	OffloadSoftware bool `json:"offload_software"`
 	OffloadHardware bool `json:"offload_hardware"`
@@ -493,6 +510,11 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return usageView{}, err
+	}
+	if len(out.Interfaces) == 0 {
+		if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM usage_counters)`).Scan(&out.Collecting); err != nil {
+			return usageView{}, err
+		}
 	}
 	a.fillPortClients(ctx, out.Interfaces)
 	a.fillWifiClients(ctx, out.Interfaces)

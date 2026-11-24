@@ -41,7 +41,7 @@ Flow offloading (software or hardware) moves traffic past conntrack and nlbwmon.
 
 ### Collection
 
-- Reuses the monitoring poll loop; no new daemon. One SSH/rpcd read per device per 5 minutes, bounded timeout, skipped when the device is unhealthy.
+- Reuses the monitoring poll loop; no new daemon. One SSH/rpcd read per device per 5 minutes, bounded timeout, skipped when the device is unhealthy. A device with exactly one successful read is polled again after about a minute, so a fresh enrol gets its first hourly row quickly; two reads return to the 5-minute cadence.
 - Whole feature off by default. Per-client data additionally requires client tracking (stated in the UI when it is off).
 - `nlbwmon` and `nf_conntrack_acct` are explicit per-device installs/changes, never automatic.
 
