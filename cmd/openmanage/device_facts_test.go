@@ -17,13 +17,26 @@ func TestInventoryReadsOwnBridgeMAC(t *testing.T) {
 	if inv.MAC != "aa:bb:cc:00:00:01" || inv.Model != "Archer AX23" {
 		t.Fatalf("inventory = %#v", inv)
 	}
-	p := deviceFactsFromInventory(inv)
-	if p.MAC != "aa:bb:cc:00:00:01" || p.Model != "Archer AX23" || p.Release != "24.10.0" {
-		t.Fatalf("facts patch = %#v", p)
-	}
 	// A malformed read is not stored.
-	if inv := inventoryFromResults([]operationResult{{Name: "bridge_mac", Status: "ok", Output: "not a mac\n"}}); inv.MAC != "" {
-		t.Fatalf("bad bridge MAC accepted: %q", inv.MAC)
+	if got := parseBridgeMAC("not a mac\n"); got != "" {
+		t.Fatalf("bad bridge MAC accepted: %q", got)
+	}
+}
+
+// A missing br-lan is an operation error, not a health failure: the inventory keeps the board
+// facts and only the MAC stays empty. The read is not part of healthOperations either.
+func TestBridgeMACFailureIsBestEffort(t *testing.T) {
+	for _, op := range healthOperations {
+		if op.Name == "bridge_mac" {
+			t.Fatal("bridge_mac must not be a health operation: a missing br-lan would degrade health")
+		}
+	}
+	inv := inventoryFromResults([]operationResult{
+		{Name: "system_board", Status: "ok", Output: `{"model":"Archer AX23","release":{"distribution":"OpenWrt","version":"24.10.0"}}`},
+		{Name: "bridge_mac", Status: "error", Error: "cat: /sys/class/net/br-lan/address: No such file or directory"},
+	})
+	if inv.MAC != "" || inv.Model != "Archer AX23" {
+		t.Fatalf("failed MAC read changed the inventory: %#v", inv)
 	}
 }
 
@@ -47,7 +60,7 @@ func TestTopologyUsesStoredDeviceMAC(t *testing.T) {
 	}
 }
 
-// The table and its MAC survive a new app instance (a restart) and drive the topology reader.
+// The row and its MAC survive a new app instance (a restart) and drive the topology reader.
 func TestDeviceFactsSurviveRestart(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
@@ -61,28 +74,26 @@ func TestDeviceFactsSurviveRestart(t *testing.T) {
 		VALUES($1,'root','\x00','SHA256:test')`, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.storeDeviceFacts(ctx, ingestSourcePoll, id, deviceFactsPatch{MAC: "AA:BB:CC:00:00:01", Model: "Archer AX23", Release: "24.10.0"}); err != nil {
+	if err := a.storeDeviceFacts(ctx, ingestSourcePoll, id, "AA:BB:CC:00:00:01"); err != nil {
 		t.Fatal(err)
 	}
-	a.storeInventoryDeviceFacts(ctx, ingestSourceRefresh, id, firmwareManifest{Model: "Archer AX23", BoardName: "ax23", Release: "24.10.0", Revision: "r1", Target: "mediatek", Arch: "aarch64", PackageManager: "apk", Wireless: []firmwareRadio{{Name: "radio0"}, {Name: "radio1"}}})
 
 	restarted := &app{db: db}
 	devices, status, msg := restarted.loadVLANTopologyDevices(ctx)
 	if status != 0 || msg != "" || len(devices) != 1 || devices[0].MAC != "aa:bb:cc:00:00:01" {
 		t.Fatalf("devices = %#v status=%d msg=%q", devices, status, msg)
 	}
-	var mac, model, revision, manager string
-	var ports, radios int
-	if err := db.QueryRow(ctx, `SELECT mac,model,revision,package_manager,port_count,radio_count FROM device_facts WHERE device_id=$1`, id).
-		Scan(&mac, &model, &revision, &manager, &ports, &radios); err != nil {
+	var mac, source string
+	if err := db.QueryRow(ctx, `SELECT mac, source FROM device_facts WHERE device_id=$1`, id).Scan(&mac, &source); err != nil {
 		t.Fatal(err)
 	}
-	if mac != "aa:bb:cc:00:00:01" || model != "Archer AX23" || revision != "r1" || manager != "apk" || radios != 2 {
-		t.Fatalf("stored facts = %q %q %q %q ports=%d radios=%d", mac, model, revision, manager, ports, radios)
+	if mac != "aa:bb:cc:00:00:01" || source != ingestSourcePoll {
+		t.Fatalf("stored facts = %q %q", mac, source)
 	}
 }
 
-// The migration is additive and safe to run twice; it backfills a MAC from stored ARP rows.
+// The migration is additive and safe to run twice; it backfills a MAC from stored ARP rows and
+// does not add the model/release/port columns device_records already owns.
 func TestDeviceFactsMigrationBackfillsMAC(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
@@ -113,6 +124,15 @@ func TestDeviceFactsMigrationBackfillsMAC(t *testing.T) {
 	}
 	if mac != "aa:bb:cc:00:00:10" {
 		t.Fatalf("backfilled mac = %q", mac)
+	}
+	var cols int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'device_facts'
+			AND column_name IN ('model','release','port_count','radio_count')`).Scan(&cols); err != nil {
+		t.Fatal(err)
+	}
+	if cols != 0 {
+		t.Fatalf("device_facts copied %d fact column(s) that device_records owns", cols)
 	}
 	if !strings.Contains(strings.ToLower(string(mig)), "create table if not exists") {
 		t.Fatal("migration must stay additive")

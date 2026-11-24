@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"testing"
 )
 
@@ -131,5 +132,55 @@ func TestObservedDeviceUplinksIgnoreConfirmedRow(t *testing.T) {
 	}
 	if _, ok := got[routerID]; ok {
 		t.Fatal("the router must have no uplink")
+	}
+}
+
+// The usage poll reads the AP's uplink from the connections store, not the older wiring
+// column: a stale device_uplinks.local_port must not decide which ports hold clients.
+func TestUsagePollUsesStoreUplinkNotDeviceWiring(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	ctx := context.Background()
+	a := &app{db: db}
+	var id string
+	if err := db.QueryRow(ctx, `INSERT INTO devices(name,address,role)
+		VALUES('Attic AP','10.0.0.10','access_point') RETURNING id::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO device_uplinks(device_id,kind,local_port)
+		VALUES($1,'router','lan2')`, id); err != nil {
+		t.Fatal(err)
+	}
+	// The module says lan1 is the uplink, the opposite of the stale wiring value.
+	if _, err := db.Exec(ctx, `INSERT INTO network_links
+		(child_kind,child_id,child_port,parent_kind,parent_id,parent_port,medium,state,confidence,source)
+		VALUES('device',$1,'lan1','device','router','lan4','cable','inferred',50,'fdb')`, id); err != nil {
+		t.Fatal(err)
+	}
+	output := "brport br-lan lan1 1\nbrport br-lan lan2 2\n" +
+		"fdb br-lan aa:bb:cc:00:00:51 01 00\n" + // on the uplink: not a client of this AP
+		"fdb br-lan aa:bb:cc:00:00:52 02 00\n" // on a spare port: local
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.storePolledWiredClients(ctx, tx, id, output); err != nil {
+		tx.Rollback(ctx)
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	uplinkID := hex.EncodeToString(clientKey(key, "aa:bb:cc:00:00:51"))
+	localID := hex.EncodeToString(clientKey(key, "aa:bb:cc:00:00:52"))
+	if n := linkCount(t, db, `child_kind='client' AND child_id=$1`, uplinkID); n != 0 {
+		t.Fatal("a client on the stored uplink port was claimed")
+	}
+	if n := linkCount(t, db, `child_kind='client' AND child_id=$1`, localID); n != 1 {
+		t.Fatal("a client on a local port was not claimed")
 	}
 }

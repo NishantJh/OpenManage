@@ -147,10 +147,10 @@ func portClientsAreLocal(role, port, uplinkPort string) bool {
 	return uplinkPort != "" && port != uplinkPort
 }
 
-// fillPortClients adds the clients the store places behind each wired port (C8). The client poll
+// fillPortClients adds the clients the store places behind each wired port (C8). The usage poll
 // that last read the forwarding table wrote those rows; nothing is derived from in-memory state,
-// so the page is the same after a restart. Names come from the canonical client store and the IP
-// from the latest lease or neighbour read.
+// so the page is the same after a restart. A wired-only client has no wifi_clients row, so its
+// name comes from the latest stored lease and its masked MAC from the stored address rows.
 func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 	atts, err := a.loadClientAttachments(ctx)
 	if err != nil || len(atts) == 0 {
@@ -184,10 +184,45 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		}
 		rows.Close()
 	}
+	key, keyErr := encryptionKey()
 	ips := map[string]string{}
-	if key, keyErr := encryptionKey(); keyErr == nil {
+	if keyErr == nil {
 		for mac, ip := range a.clientIPs.all() {
 			ips[hex.EncodeToString(clientKey(key, mac))] = ip
+		}
+	}
+	// A wired-only client is not in wifi_clients. Its masked MAC and lease name come from the
+	// stored address rows, which survive a restart, so Usage and the Map still name it.
+	stored := map[string]known{}
+	needFallback := false
+	if keyErr == nil {
+		for _, id := range ids {
+			if kn := byKey[id]; kn.name == "" || kn.hint == "" {
+				needFallback = true
+				break
+			}
+		}
+	}
+	if needFallback {
+		if rows, err := a.db.Query(ctx, `SELECT entity, key, COALESCE(fields->>'hostname','')
+			FROM device_records WHERE category='addresses' AND entity IN ('lease','neighbour')
+			ORDER BY read_at DESC LIMIT 4096`); err == nil {
+			for rows.Next() {
+				var entity, mac, name string
+				if rows.Scan(&entity, &mac, &name) != nil {
+					continue
+				}
+				id := hex.EncodeToString(clientKey(key, mac))
+				kn := stored[id]
+				if kn.hint == "" {
+					kn.hint = maskMAC(mac)
+				}
+				if kn.name == "" && entity == "lease" {
+					kn.name = name
+				}
+				stored[id] = kn
+			}
+			rows.Close()
 		}
 	}
 	for i := range list {
@@ -198,6 +233,14 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 			kn := byKey[at.ClientID]
 			if kn.hidden {
 				continue
+			}
+			if fb, ok := stored[at.ClientID]; ok {
+				if kn.name == "" {
+					kn.name = fb.name
+				}
+				if kn.hint == "" {
+					kn.hint = fb.hint
+				}
 			}
 			list[i].Clients = append(list[i].Clients, portClientView{
 				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, IP: ips[at.ClientID], Attachment: at.Text,
