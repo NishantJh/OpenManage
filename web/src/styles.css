@@ -5363,3 +5363,51 @@ td:nth-child(4) {
     display: none;
   }
 }
+
+/* Shared guest network (E5, UX12). Guests share the home LAN; the card says so. */
+.shared-guest-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.shared-guest-devices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.shared-guest-device-pick {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.shared-guest-device-pick:has(.ui-switch.on) {
+  border-color: var(--primary);
+  background: var(--info-soft);
+}
+.shared-guest-preview {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.shared-guest-preview > b {
+  font-size: var(--fs-small);
+}
+.shared-guest-device {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-small);
+}
+.shared-guest-device small {
+  color: var(--muted);
+}
+.shared-guest-ack {
+  padding: 8px 0;
+}

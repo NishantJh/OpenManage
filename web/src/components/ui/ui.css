@@ -401,7 +401,8 @@
   .ui-select,
   .ui-segment button,
   .ui-btn-sm,
-  .ui-btn {
+  .ui-btn,
+  .ui-check {
     min-height: 44px;
   }
   /* Link buttons inside a sentence can be shorter than 44 px (audit P7, guard "small target"). */
@@ -1804,8 +1805,16 @@
   line-height: 1.55;
 }
 .guest-pass-preview .roaming-network {
+  display: grid;
+  gap: 8px;
   margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--surface);
+}
+.guest-pass-preview .roaming-network .notice {
+  margin: 0;
 }
 .guest-pass-preview ul {
   margin: 6px 0 0;

@@ -22,7 +22,7 @@ The Addresses page (Devices section, `/addresses`) is split into five tabs: Over
 - **Live (in memory):** the lease and neighbour tables the existing client poll (`wifi_clients` operation) already reads. `parseSideTables` is the single parser; `parsePreamble` wraps it. Leases are kept only for DHCP hosts, neighbour entries for every polled device. Each poll replaces that device's entry.
 - **Inventory:** managed devices whose address is an IPv4 literal.
 
-Live data exists only while client tracking is enabled in the monitoring settings. It is held in memory (`app.ipamObs`), so it is empty after an OpenManage restart until the next poll. The page says so when there is no live data.
+Live data exists only while client tracking is enabled in the monitoring settings. The last poll is kept in the store (`device_records`, M5) and loaded at startup into `app.ipamObs`, so the page is filled after a restart; when the newest poll is older than 30 minutes the Overview says "Showing the last check from <time>" until a fresh poll lands (`live_as_of`, `live_stale`). The page says so when there is no live data at all.
 
 ### Rows
 
@@ -218,7 +218,7 @@ Found by reading docs/addresses.md and the code, 2026-11-14. Not duplicated: res
 | # | Today | Problem for a casual user | Improve | Size |
 | --- | --- | --- | --- | --- |
 | P1 | Problems shown in three places: conflict list, "Check my DHCP" cards, pool suggestion (plus attention feed) | Which one do I press? Same issue can show twice | **Built (2026-11-24):** One "Check my addresses" queue: conflicts, DHCP check, pool advice in one card-at-a-time flow, ordered by harm. Overview shows one count + one button. Old endpoints stay | M |
-| P2 | Live leases held in memory only (`app.ipamObs`) | Page empty or "no live data" after every app restart or update | Keep the last poll per DHCP host in Postgres (sealed like snapshots), mark it "as of HH:MM" until a fresh poll lands | S-M |
+| P2 | **Built** 2026-11-24: last poll stored (M5) and loaded at startup; Overview shows "last check from HH:MM" while stale | | | |
 | P3 | Skip / Later in Check my DHCP not saved | Same card comes back every time | Save Skip (forever, per item) and Later (7 days) per user; "Show skipped" link | S |
 | P4 | Manual pool change has no undo (**built**, lab proof pending) | Only fix is retyping old numbers | Undo button in Recent changes, same as reservations (stored old start/limit, stale check) | S |
 | P5 | Automatic tab: three rules, each with its own words, settings and log | Hard to know what runs by itself | One "Let OpenManage tidy addresses" card: three plain tickboxes ("Protect fixed-address devices", "Reserve devices already in their range", "Remove reservations unused for N days"), each with what it does + what it never does, one shared log with undo. No behaviour change | S-M |

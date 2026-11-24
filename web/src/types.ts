@@ -158,9 +158,18 @@ export type ConfigBatchItem = {
   label: string;
   old_value: string;
   new_value: string;
+  op?: "set" | "unset" | "add_section" | "delete_section" | "reorder";
+  config?: string;
+  section?: string;
+  section_type?: string;
+  values?: Record<string, string>;
+  order?: string[];
+  old_order?: string[];
+  created_section?: string;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];
+  disruption_acknowledged?: boolean;
   undo_of?: number;
   can_undo?: boolean;
 };
@@ -670,6 +679,33 @@ export type GuestWifiGroup = {
   qr_section?: string;
 };
 export type GuestWifiGroups = { groups: GuestWifiGroup[]; note?: string };
+// Shared guest network (E5). A run is one preview, apply or removal; entries carry the
+// per-device plan (radio sections, never the passphrase).
+export type GuestNetworkRadioPlan = { band: "2g" | "5g" | "6g"; radio: string; section: string };
+export type GuestNetworkDevicePlan = {
+  device_id: string;
+  device_name: string;
+  role: "access_point" | "router";
+  status: "ready" | "skipped" | "applied" | "failed";
+  reason?: string;
+  detail?: string;
+  radios: GuestNetworkRadioPlan[];
+};
+export type GuestNetworkRun = {
+  id: number;
+  status: "previewed" | "applying" | "applied" | "partial" | "failed" | "undone";
+  ssid: string;
+  entries: GuestNetworkDevicePlan[];
+  detail?: string;
+  summary?: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+  undone: boolean;
+  can_undo: boolean;
+  undo_blocked_reason?: string;
+  disruptive: boolean;
+};
 
 export type IpamSubnet = {
   device_id: string;
@@ -875,6 +911,8 @@ export type IpamView = {
   routers: IpamRouter[];
   conflicts: IpamConflict[];
   notes: string[];
+  live_as_of: string | null;
+  live_stale: boolean;
 };
 export type ChatDestination = {
   id: string;
@@ -1259,6 +1297,8 @@ export interface GuestPassPreview {
   networks: GuestPassNetwork[];
   snapshot_captured_at: string | null;
   note?: string;
+  needs_hostapd_utils?: boolean;
+  hostapd_utils_note?: string;
 }
 export type PracticeFinding = {
   device_id: string;

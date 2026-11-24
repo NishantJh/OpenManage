@@ -20,7 +20,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - **2. Firmware (5).** Inventory, upgrade plan and package diff, single-device prepare and flash, built-image check, package sources, desired package sets, staged rollout with resume and recovery guidance; stock-image extras (LuCI and its theme) requested so they survive a flash. Downgrades: single-device only, warn + tick; rollouts refuse. Hardware: AX23 25.12.5 to 25.12.6 (2026-11-05), 25.x apk test, VM flash (#149), UI restore drill passed on the AX23 2026-11-10. Design: [docs/firmware.md](firmware.md).
 - **3. IPAM (11).** I1 subnets and address list, I2/I2b conflicts, I3 reservations via the Section 3 workflow, I3b opt-in conflict rule, I4 labels, I5 Ask/Auto modes and role suggestion, "Check my DHCP" cleanup, DHCP pool suggestion, opt-in stale-reservation removal with undo, server-planned guided "Fix…" cards per conflict (#516), full MAC for admins in the reservation form, "Add name" with a device guess and name suggestion for unnamed reservations (#517), five tabs (#353). Detail: [docs/addresses.md](addresses.md).
 - **4. Wi-Fi and floor plan (8, 12).** Floor plan, opt-in client tracking, roaming history, roaming check, R1 profile, R1b wpad upgrade (opkg, apk), R2/R3 signal, R4 room time and HA counts, R5 advisor with "Apply all suggestions" (one preview, APs before router, stop at first failure), R6 room calibration, R7 HA placement hints, R8 learned roaming, R9 auto channel; Map split into three tabs (#352). R1b apk (25.12+) swap: #469 merged, #470 draft. Docs: [docs/wifi.md](wifi.md), [docs/firmware.md](firmware.md).
-- **5. Guest Wi-Fi (15).** E1 QR for an existing guest network, E2 send to Telegram/Discord, E3a file op, E3b preview, E3c temporary keys behind `OPENMANAGE_GUEST_PASS_KEYS` (AX23 lab gate passed 2026-11-08; list/remove UI #411), E3d opt-in Telegram bot. [docs/guest-wifi.md](guest-wifi.md).
+- **5. Guest Wi-Fi (15).** E1 QR for an existing guest network, E2 send to Telegram/Discord, E3a file op, E3b preview, E3c temporary keys behind `OPENMANAGE_GUEST_PASS_KEYS` (AX23 lab gate passed 2026-11-08; list/remove UI #411), E3d opt-in Telegram bot, E5 shared guest network (built 2026-11-23). [docs/guest-wifi.md](guest-wifi.md).
 - **6. Bandwidth (13).** B0 probe on the main router (WAN read from physical port; nlbwmon sees offloaded traffic), B1a-B1c counters, per-client bytes and Usage page, B2a WAN total, B2b nlbwmon per-device totals (`GET /api/usage/devices`), B2c "Top devices (Internet)". [docs/bandwidth.md](bandwidth.md).
 - **6b. UI redesign.** U0-U13 (light default, dark toggle, kit, shell, all pages, phone and focus pass), UI control gate in PR validation (`scripts/ui-control-gate.sh`), UI review slices S1-S16a all merged. [docs/ui.md](ui.md).
 - **7. Central settings (9, 14).** Read-only view, batch writes, C1 checks with fixes and undo, S1 fleet safe keys, S2 drift Adopt/Revert, S3 shared Wi-Fi keys, S4 passphrase writes, W1-W4 device Settings tab (interfaces, DHCP/DNS, Wireless, System, Firewall, Raw UCI view), F1-F4 fleet dnsmasq and Wi-Fi, T new device from template. [docs/settings.md](settings.md).
@@ -50,7 +50,6 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
-- E5: shared guest network (no VLAN, guests on the home network, said plainly); both modes. Decided 2026-11-17.
 - E4: bot command creates a guest network. Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
 - On-times and "Pause guest Wi-Fi now" come from Wi-Fi R10 (any network).
 - E3c create stays API/bot only; list and remove UI is hidden while the flag is off.
@@ -143,9 +142,10 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 #### 4.6 Bandwidth
 
 - [ ] B0 on the 24.10 lab image (design exit criterion).
-- [ ] B1b real-AP check (hostapd `bytes`); bridge forwarding table on a real AP.
+- [x] B1b bridge forwarding table on a real AP (lab 2026-11-24, [lab item 6](tests/lab-item6-2026-11-24.md)).
+- [x] B1b hostapd `bytes` on a real AP (lab 2026-11-24, [lab item 6](tests/lab-item6-2026-11-24.md)).
 - [ ] B2a on the main router: hour total matches eth0 within 2%.
-- [ ] B2b on the main router: wired PC and phone named, a 1 GB download raises down, matched 90-100%, nlbwmon rx = download.
+- [ ] B2b on the main router: wired PC and phone named, a 1 GB download raises down, matched 90-100%. (nlbwmon rx = download proven on the lab router 2026-11-24.)
 
 #### 4.7 UI
 
