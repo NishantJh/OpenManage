@@ -8,6 +8,7 @@ import { askAdminPassword } from "./AdminPasswordPrompt";
 import type { Device, NetworkSwitch, RadiusStatus } from "../types";
 import { enrollGuidance } from "../guidance";
 import RadiusSetupSteps from "./RadiusSetupSteps";
+import { shouldFinishOnClose } from "./addApWizardClose";
 
 type Err = { message: string; code?: string };
 type WizardWiring = {
@@ -68,6 +69,9 @@ export default function AddApWizard({
   const wantsRadius = radiusOn && alsoRadius;
   const isAp = role === "access_point";
   const radiusStep = isAp ? 4 : 3;
+  // Once the device exists, closing the flow must hand it to the parent (dashboard list and
+  // health check), not silently drop it. It is also no longer a manual add.
+  const deviceAdded = shouldFinishOnClose(added, step);
   const steps = [
     "Find the device",
     "Confirm and sign in",
@@ -246,11 +250,15 @@ export default function AddApWizard({
       steps={steps}
       step={step}
       dirty={
-        step === 2 ||
-        (step === 1 && Boolean(address) && !existing) ||
-        (step === 3 && isAp && Boolean(plugTarget || plugPort))
+        !deviceAdded &&
+        (step === 2 ||
+          (step === 1 && Boolean(address) && !existing) ||
+          (step === 3 && isAp && Boolean(plugTarget || plugPort)))
       }
-      onClose={onClose}
+      onClose={() => {
+        if (deviceAdded && added) onAdded(added);
+        else onClose();
+      }}
       onSubmit={
         step === 1
           ? find
@@ -444,9 +452,11 @@ export default function AddApWizard({
         </div>
       ) : (
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
-          <button type="button" className="secondary" onClick={onAdvanced}>
-            Advanced / manual
-          </button>
+          {!deviceAdded && (
+            <button type="button" className="secondary" onClick={onAdvanced}>
+              Advanced / manual
+            </button>
+          )}
           <span style={{ display: "flex", gap: 9 }}>
             {step === 2 && (
               <button
