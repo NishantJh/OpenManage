@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -35,25 +38,68 @@ type guestWizardSkip struct {
 }
 
 type guestWizardPlan struct {
-	ReadOnly    bool              `json:"read_only"`
-	Ready       bool              `json:"ready"`
-	Refusal     string            `json:"refusal,omitempty"`
-	Alternative string            `json:"alternative,omitempty"` // "share" when refused
-	VLANID      int               `json:"vlan_id,omitempty"`
-	Name        string            `json:"name,omitempty"`
-	Subnet      string            `json:"subnet,omitempty"`
-	Findings    []vlanPlanFinding `json:"findings"`
-	Steps       []guestWizardStep `json:"steps"`
-	Skipped     []guestWizardSkip `json:"skipped"`
-	CheckedAt   time.Time         `json:"checked_at"`
+	ReadOnly      bool              `json:"read_only"`
+	Ready         bool              `json:"ready"`
+	Refusal       string            `json:"refusal,omitempty"`
+	Conflict      string            `json:"conflict,omitempty"`       // existing router config the name would overwrite
+	SuggestedName string            `json:"suggested_name,omitempty"` // free name to send back as name
+	Alternative   string            `json:"alternative,omitempty"`    // "share" when refused
+	VLANID        int               `json:"vlan_id,omitempty"`
+	Name          string            `json:"name,omitempty"`
+	Subnet        string            `json:"subnet,omitempty"`
+	Findings      []vlanPlanFinding `json:"findings"`
+	Steps         []guestWizardStep `json:"steps"`
+	Skipped       []guestWizardSkip `json:"skipped"`
+	CheckedAt     time.Time         `json:"checked_at"`
 }
 
 const guestWizardShareHint = "Use Share guest Wi-Fi to hand out codes for a guest network you already have."
+
+// guestNameConflict reports when the guest network name (default "guest") is already used by
+// any interface, network section or DHCP section on the router, and a free name to offer.
+// The wizard never reuses or rewrites existing router config.
+func guestNameConflict(devices []vlanPlanInput, name string) (string, string) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "guest"
+	}
+	for i := range devices {
+		if devices[i].Role != "router" {
+			continue
+		}
+		cfg := devices[i].Cfg
+		used := func(n string) bool {
+			if sectionExists(cfg, "network", n) || sectionExists(cfg, "dhcp", n) {
+				return true
+			}
+			for _, iface := range devices[i].Net.Networks {
+				if iface.Name == n {
+					return true
+				}
+			}
+			return false
+		}
+		if !used(name) {
+			return "", ""
+		}
+		suggest := name + "2"
+		for j := 3; used(suggest) && j < 100; j++ {
+			suggest = name + strconv.Itoa(j)
+		}
+		return fmt.Sprintf("The router already has a network named %q, and OpenManage will not overwrite it.", name), suggest
+	}
+	return "", ""
+}
 
 // buildGuestWizardPlan wraps the guest VLAN plan (V2) and adds the wizard's gates. It never
 // changes the plan's firewall result: the guest preset is already Internet only.
 func buildGuestWizardPlan(devices []vlanPlanInput, req guestWizardRequest, now time.Time) (guestWizardPlan, string) {
 	out := guestWizardPlan{ReadOnly: true, CheckedAt: now, Findings: []vlanPlanFinding{}, Steps: []guestWizardStep{}, Skipped: []guestWizardSkip{}}
+	if conflict, suggest := guestNameConflict(devices, req.Name); conflict != "" {
+		out.Name, out.Conflict, out.SuggestedName = strings.TrimSpace(req.Name), conflict, suggest
+		out.Refusal = conflict + " Nothing was changed. Pick another name, for example " + suggest + "."
+		return out, ""
+	}
 	plan, msg := buildVLANPlan(devices, vlanPlanRequest{Preset: "guest", Name: req.Name, VLANID: req.VLANID, Subnet: req.Subnet}, now)
 	if msg != "" {
 		return out, msg

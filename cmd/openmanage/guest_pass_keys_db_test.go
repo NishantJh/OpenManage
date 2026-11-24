@@ -14,7 +14,7 @@ import (
 // fakeGuestIface answers the read-only ubus map op and delegates the rest to the psk fake.
 func fakeGuestIface(f *fakePSKDevice, out string) func(string, []byte) (string, uint32) {
 	return func(cmd string, stdin []byte) (string, uint32) {
-		if cmd == opGuestIfaceMap.command || cmd == opGuestWifiRestart.command {
+		if cmd == opGuestIfaceMap.command || cmd == opGuestHostapdCli.command || cmd == opGuestWifiRestart.command {
 			return out, 0
 		}
 		return f.handle(cmd, stdin)

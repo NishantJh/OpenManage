@@ -51,6 +51,27 @@ var opGuestIfaceMap = operation{
 	command: `ubus call network.wireless status 2>/dev/null | head -c 65536`,
 }
 
+// opGuestHostapdCli succeeds when hostapd_cli (package hostapd-utils) is installed. Key
+// reload needs it, so create checks before touching any file.
+var opGuestHostapdCli = operation{
+	Name: "guest_hostapd_cli", Label: "Check hostapd-utils", Class: operationRead, Roles: rolesOperate,
+	Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditBestEffort,
+	command: `command -v hostapd_cli >/dev/null 2>&1`,
+}
+
+const guestInstallHostapdUtils = "Install hostapd-utils on the router first (System > Software, or run: apk add hostapd-utils), then create the guest pass again. OpenManage needs it to load new keys."
+
+func guestHostapdCLIPresent(session *deviceSession) bool {
+	return session.run(opGuestHostapdCli).Status == "ok"
+}
+
+// Wi-Fi can take a while to come back after the restart that follows a key change, and the
+// radio interface is missing from ubus until then. Tests shorten these.
+var (
+	guestIfaceAttempts = 12
+	guestIfaceWait     = 5 * time.Second
+)
+
 func parseGuestIfaceMap(out string) map[string]string {
 	var doc map[string]struct {
 		Interfaces []struct {
@@ -186,13 +207,16 @@ func guestPassTarget(cfg uciConfig, n guestPassNetwork, session *deviceSession) 
 		path = guestPassFile(n.Network)
 	}
 	iface = strings.TrimSpace(cfg["wireless."+n.Section+".ifname"])
-	if iface == "" && session != nil {
+	for try := 0; iface == "" && session != nil && try < guestIfaceAttempts; try++ {
+		if try > 0 {
+			time.Sleep(guestIfaceWait)
+		}
 		if res := session.run(opGuestIfaceMap); res.Status == "ok" {
 			iface = parseGuestIfaceMap(res.Output)[n.Section]
 		}
 	}
 	if !pskIfacePattern.MatchString(iface) {
-		return "", "", "could not determine the guest radio interface; set ifname in the saved configuration"
+		return "", "", "could not determine the guest radio interface; Wi-Fi may still be restarting, wait a minute and try again"
 	}
 	return path, iface, ""
 }
@@ -307,6 +331,10 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	session, err := deps.open()
 	if err != nil {
 		return guestPassCreated{}, http.StatusBadGateway, "could not connect to the device"
+	}
+	if !guestHostapdCLIPresent(session) {
+		session.Close()
+		return guestPassCreated{}, http.StatusConflict, guestInstallHostapdUtils
 	}
 	path, iface, msg := guestPassTarget(cfg, n, session)
 	var current []byte
