@@ -145,7 +145,7 @@ try {
   await page.route("**/api/devices", r => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(deviceJson) }) : r.continue());
   await overlaySnapshot(page, { devices: deviceJson });
   await page.goto(baseUrl + "/devices");
-  await page.getByText("Hall AP", { exact: true }).first().click();
+  await page.locator("main").getByText("Hall AP", { exact: true }).first().click();
   await page.locator("h1", { hasText: "Hall AP" }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/devices/d1", "device page URL");
   assert.equal(await page.locator("aside nav a.active").innerText().then(t => t.includes("Devices")), true, "Devices stays active on the device page");

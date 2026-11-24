@@ -227,6 +227,10 @@ h1 26/700 · KPI 30/700 · card title 16/700 · body 14/400 · secondary 13 · l
 
 Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, list rows, empty states. 18px nav/tiles, 16px buttons/tabs.
 
+Round 9 U1 (2026-11-24) moved the remaining page buttons into `Button` and added the `Table` and `TableSortButton` primitives to the kit, so Usage, Users and the Dashboard hold no raw controls. The control gate baseline is now 47 buttons, 6 tables and 37 inline styles (the one remaining Usage style is a live percentage width).
+
+Round 9 U2 (2026-11-24) is the wording pass: the Login screen says "OPENMANAGE" and "Sign in with your administrator account"; Settings People uses "person" for the account list, its column, add/disable messages and the add dialog; the two Integrations CA-certificate disclosures have distinct summaries, so the repeated-sentence guard finding is gone.
+
 ### 6. Shell
 
 - Device settings freshness (L2): the page header says "Last read from the device <time> (<source>)". It opens on the stored settings at once and refreshes from the device in the background; an offline device still shows its settings with the old time.
@@ -237,6 +241,8 @@ Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, l
 - Top bar on the canvas: search pill (devices, clients, pages), theme toggle, red bell when Needs you > 0, account pill with menu.
 - Content max 1400px. Breakpoints: ≤1100 KPI 2 columns, 2:1 rows stack; ≤760 existing phone bottom bar, tables become cards.
 - Routes: the app Settings page is `/preferences`; Usage is `/usage`. `/settings` (device picker), `/settings/<id>` (device Settings tab) and `/backups` (device backups) keep their current addresses (D9).
+
+- Workspace (UX14, built 2026-11-24): Expert can pin pages and devices from the sidebar's Pinned disclosure; pinned links show in a Pinned group. Home has a Customize Home card with up/down buttons and Hide (no drag), and the Devices table has a Columns disclosure. All three are stored in `users.ui_prefs`; Simple ignores them and keeps the defaults.
 
 ### 7. Page plan
 
@@ -364,6 +370,7 @@ Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.m
 ### Mobile
 
 - Same app, phone-first: bottom navigation, card rows instead of wide tables, 44 px touch targets, one-handed primary actions.
+- Round 9 U4 (2026-11-24): every route in `scripts/ui-mockup-map.json` was walked at 390 in dark, Simple and Expert. Axe reports no serious or critical finding; the layout-guard baseline fell from 361 to 230 findings. The two axe fixes were the dark contrast of the Software "unsaved changes" line and the topology node's accessible name.
 - Compact device page; the firmware flow reads as one step at a time on a phone.
 - Installable PWA only if it never caches authenticated responses, secrets or stale device data. Native app not planned (would be a second codebase).
 - No new backend, service or dependency. Test on a real phone on the LAN, over HTTPS where enabled.

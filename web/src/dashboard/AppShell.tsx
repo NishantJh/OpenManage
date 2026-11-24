@@ -184,6 +184,7 @@ export default function AppShell({
         Skip to content
       </a>
       <Sidebar
+        devices={devices}
         deviceCount={devices.length}
         needsYou={needsYou}
         updatesReady={updatesReady}

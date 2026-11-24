@@ -2236,8 +2236,8 @@ tr.selected td {
   font-size: 11px;
 }
 .desired-sources-head span {
-  color: var(--gray-85);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: var(--fs-label);
 }
 .desired-source-controls {
   align-items: center;
@@ -2248,8 +2248,8 @@ tr.selected td {
 }
 .desired-actions > span {
   margin-right: auto;
-  color: var(--gray-85);
-  font-size: 10px;
+  color: var(--text);
+  font-size: var(--fs-label);
 }
 .desired-history td {
   vertical-align: middle;
@@ -3406,6 +3406,10 @@ td:nth-child(4) {
 
 /* Usage device cards (ports in one faceplate per device). One even grid: every card in a
    row is the same width, and a lone card never leaves the right half empty. */
+.usage-section {
+  margin-top: 24px;
+}
+
 .usage-devices {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -5192,6 +5196,89 @@ td:nth-child(4) {
   display: grid;
   gap: 20px;
   min-width: 0;
+}
+
+/* UX14: workspace order and hide, applied to the grid items themselves. */
+.home-order-0 {
+  order: 0;
+}
+.home-order-1 {
+  order: 1;
+}
+.home-order-2 {
+  order: 2;
+}
+.home-order-3 {
+  order: 3;
+}
+.home-order-4 {
+  order: 4;
+}
+.home-order-5 {
+  order: 5;
+}
+.home-order-6 {
+  order: 6;
+}
+.home-order-7 {
+  order: 7;
+}
+.home-order-8 {
+  order: 8;
+}
+.home-order-9 {
+  order: 9;
+}
+.home-order-10 {
+  order: 10;
+}
+.home-order-11 {
+  order: 11;
+}
+.home-order-12 {
+  order: 12;
+}
+.home-order-13 {
+  order: 13;
+}
+.home-order-14 {
+  order: 14;
+}
+.home-order-15 {
+  order: 15;
+}
+.home-order-16 {
+  order: 16;
+}
+.home-order-17 {
+  order: 17;
+}
+.home-order-18 {
+  order: 18;
+}
+.home-order-19 {
+  order: 19;
+}
+.home-order-20 {
+  order: 20;
+}
+.home-hidden {
+  display: none !important;
+}
+.home-customize-list {
+  display: grid;
+  gap: 4px;
+}
+.home-customize-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.home-customize-row:first-child {
+  border-top: 0;
 }
 .home-col .ui-home-kpis {
   grid-template-columns: repeat(2, minmax(0, 1fr));
