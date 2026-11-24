@@ -269,6 +269,7 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	a.pruneWifiClients(ctx)
 	a.pruneAuditEvents(parent)
 	a.pruneLinkEvidence(parent)
+	a.pruneClientLinks(parent)
 }
 
 // auditRetentionDays is how long the audit log is kept (decided 2026-11-23). The list route pages
@@ -569,6 +570,11 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		results = append(results, result)
 	}
 	inv := inventoryFromResults(results)
+	// The LAN address rides the same session (C9). It is best effort: a missing br-lan is not a
+	// health failure and its raw answer never reaches the health response.
+	if res := session.run(bridgeMACOperation); res.Status == "ok" {
+		inv.MAC = parseBridgeMAC(res.Output)
+	}
 	// Board layout rides the same session (S14); a failed read is not a health failure.
 	if res := session.run(boardFactsOperation); res.Status == "ok" {
 		l := parseBoardFacts(res.Output)

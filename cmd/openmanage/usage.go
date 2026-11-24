@@ -338,15 +338,9 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	}
 	defer tx.Rollback(ctx)
 	// Store where the wired clients are (C8): the same transaction as the counters, so Usage,
-	// IPAM and the Map read one answer and a restart keeps it.
-	var role, uplinkPort string
-	if qerr := tx.QueryRow(ctx, `SELECT d.role, COALESCE(ul.local_port,'') FROM devices d
-		LEFT JOIN device_uplinks ul ON ul.device_id=d.id WHERE d.id=$1`, deviceID).Scan(&role, &uplinkPort); qerr != nil {
-		err = qerr
-	}
-	if err == nil {
-		err = storeWiredClientLinks(ctx, tx, deviceID, role, uplinkPort, parsePortClients(result.Output))
-	}
+	// IPAM and the Map read one answer and a restart keeps it. A failed role/uplink read skips
+	// only the client links; the traffic counters still land.
+	err = a.storePolledWiredClients(ctx, tx, deviceID, result.Output)
 	if err == nil {
 		err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
 	}

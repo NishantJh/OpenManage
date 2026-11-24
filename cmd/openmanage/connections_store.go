@@ -12,7 +12,9 @@ import (
 // Connections store (C1, docs/connections.md section 2): network_links holds one uplink row per
 // node, network_link_evidence what each poll saw. Readers use loadLinks; the only writer of a
 // user-set ("confirmed") link is setLink, which records the user fact and bumps state_version.
-// The resolver (C2) and the polls (C3) write inferred rows and evidence later.
+// The resolver (C2) and the polls (C3) write inferred rows and evidence later. Until C3 lands, the
+// usage poll is the writer of child_kind='client' inferred rows and their evidence (C8,
+// connections_wired.go); it never writes a confirmed row.
 
 const (
 	linkDevice   = "device"
@@ -30,6 +32,10 @@ const (
 	mediumWifi         = "wifi"
 
 	linkSourceWiring = "wiring"
+	// linkSourceFDB is the usage poll's forwarding-table read. It writes evidence for every
+	// observed client and the inferred client link (C8). The C2/C3 resolver will take over
+	// child_kind='client' inference; until then this poll is that writer.
+	linkSourceFDB = "fdb"
 
 	// linkEvidenceDays is how long poll evidence is kept.
 	linkEvidenceDays = 7

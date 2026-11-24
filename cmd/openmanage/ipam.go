@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
+	"log"
 	"net"
 	"net/http"
 	"sort"
@@ -771,10 +772,12 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		in.Routers = append(in.Routers, rt)
 	}
 	// A wired client's place (C8). MACs come from the same live rows and reservations the view
-	// already shows; only the keyed hash reaches the store.
+	// already shows; only the keyed hash reaches the store. A failure here must not blank the
+	// whole address list: the page simply shows no place.
 	atts, aerr := a.loadClientAttachments(ctx)
 	if aerr != nil {
-		return in, http.StatusInternalServerError, "could not read where wired devices are plugged in"
+		log.Printf("ipam: stored wired places could not be read")
+		atts = map[string]clientAttachment{}
 	}
 	in.Attachments = map[string]string{}
 	addMAC := func(mac string) {
