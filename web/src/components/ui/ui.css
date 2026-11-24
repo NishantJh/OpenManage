@@ -1804,8 +1804,16 @@
   line-height: 1.55;
 }
 .guest-pass-preview .roaming-network {
+  display: grid;
+  gap: 8px;
   margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--surface);
+}
+.guest-pass-preview .roaming-network .notice {
+  margin: 0;
 }
 .guest-pass-preview ul {
   margin: 6px 0 0;
