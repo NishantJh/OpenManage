@@ -19,12 +19,14 @@ import {
   Disclosure,
   EmptyState,
   Field,
+  Select,
   StatusPill,
   TextInput,
   timeAgo,
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
+import ConnectionAskCard from "./ConnectionAskCard";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
 const statusText = {
@@ -50,7 +52,16 @@ const linkText: Record<string, string> = {
   unknown: "Unknown",
 };
 
-const emptySwitchForm = { id: "", name: "", address: "", port_count: "", notes: "" };
+const emptySwitchForm = {
+  id: "",
+  name: "",
+  address: "",
+  port_count: "",
+  notes: "",
+  uplink_kind: "auto",
+  uplink_name: "",
+  uplink_port: "",
+};
 const portNotePattern = /^[A-Za-z0-9_.@:-]{1,32}$/;
 
 function vlanText(vlans?: NetworkPort["vlans"]) {
@@ -245,6 +256,9 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       address: switchForm.address.trim(),
       port_count: Number(switchForm.port_count) || 0,
       notes: switchForm.notes.trim(),
+      uplink_kind: switchForm.uplink_kind || "auto",
+      uplink_name: switchForm.uplink_kind === "switch" ? switchForm.uplink_name : "",
+      uplink_port: switchForm.uplink_kind === "auto" ? "" : switchForm.uplink_port.trim(),
     };
     try {
       if (switchForm.id)
@@ -301,6 +315,9 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       address: s.address,
       port_count: String(s.port_count),
       notes: s.notes,
+      uplink_kind: s.uplink_kind || "auto",
+      uplink_name: s.uplink_name || "",
+      uplink_port: s.uplink_port || "",
     });
   }
   // Update one port's note in place; a reload would ask every device again.
@@ -355,6 +372,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   }
   return (
     <div className="network-topology">
+      <ConnectionAskCard role={role} />
       {!isAdmin && (
         <div className="notice">
           Live ports and VLANs are administrator-only. The switch inventory below is visible to any
@@ -582,6 +600,63 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                   onChange={(v) => setSwitchForm({ ...switchForm, notes: v })}
                 />
               </Field>
+              <Field
+                label="Plugged into"
+                help="Optional. Pick from the list so a typo cannot invent a switch."
+              >
+                <Select
+                  value={
+                    switchForm.uplink_kind === "switch"
+                      ? "switch:" + switchForm.uplink_name
+                      : switchForm.uplink_kind
+                  }
+                  onChange={(v) =>
+                    setSwitchForm(
+                      v.startsWith("switch:")
+                        ? {
+                            ...switchForm,
+                            uplink_kind: "switch",
+                            uplink_name: v.slice("switch:".length),
+                          }
+                        : { ...switchForm, uplink_kind: v, uplink_name: "" },
+                    )
+                  }
+                  options={[
+                    { value: "auto", label: "Not set" },
+                    { value: "router", label: "The router" },
+                    ...switches
+                      .filter((s) => s.id !== switchForm.id)
+                      .map((s) => ({ value: "switch:" + s.name, label: s.name })),
+                    ...(switchForm.uplink_kind === "switch" &&
+                    switchForm.uplink_name &&
+                    !switches.some(
+                      (s) => s.id !== switchForm.id && s.name === switchForm.uplink_name,
+                    )
+                      ? [
+                          {
+                            value: "switch:" + switchForm.uplink_name,
+                            label: switchForm.uplink_name + " (not in the list)",
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </Field>
+              {switchForm.uplink_kind !== "auto" && (
+                <Field
+                  label={
+                    switchForm.uplink_kind === "router" ? "Router port" : "Port on that switch"
+                  }
+                  help="Optional."
+                >
+                  <TextInput
+                    value={switchForm.uplink_port}
+                    maxLength={64}
+                    placeholder="e.g. eth1 or 4"
+                    onChange={(v) => setSwitchForm({ ...switchForm, uplink_port: v })}
+                  />
+                </Field>
+              )}
             </div>
             <div className="row-actions">
               <Button
