@@ -338,13 +338,21 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "the management interface is not static; make it static on the device first")
 			return
 		}
-		if f.Option == "ipaddr" && strings.Contains(items[i].OldValue, "/") {
-			writeError(w, http.StatusBadRequest, "this device stores its address with a prefix (like 192.168.2.3/24); change it on the device for now")
-			return
-		}
-		if f.Option == "ipaddr" && !isPrivateDeviceIP(items[i].NewValue) {
-			writeError(w, http.StatusBadRequest, "the management address must be a private IPv4 address")
-			return
+		if f.Option == "ipaddr" {
+			plain, _ := splitCIDR(items[i].NewValue)
+			if strings.Contains(items[i].OldValue, "/") && !strings.Contains(items[i].NewValue, "/") {
+				plain = strings.TrimSpace(items[i].NewValue)
+			}
+			if !isPrivateDeviceIP(plain) {
+				writeError(w, http.StatusBadRequest, "the management address must be a private IPv4 address")
+				return
+			}
+			merged, msg := withOldPrefix(items[i].OldValue, items[i].NewValue)
+			if msg != "" {
+				writeError(w, http.StatusBadRequest, msg)
+				return
+			}
+			items[i].NewValue = merged
 		}
 		items[i].AddressChange = true
 		items[i].Management = true
@@ -359,7 +367,11 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			}
 			section = f.Section
 			if f.Option == "ipaddr" {
-				newAddr = item.NewValue
+				var prefixMask string
+				newAddr, prefixMask = splitCIDR(item.NewValue)
+				if prefixMask != "" {
+					newMask = prefixMask
+				}
 			}
 			if f.Option == "netmask" {
 				newMask = item.NewValue

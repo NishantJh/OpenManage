@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +40,47 @@ func containsAddressValue(value, address string) bool {
 		}
 	}
 	return false
+}
+
+// withOldPrefix keeps the CIDR form of a management address. OpenWrt 25.12 stores
+// "192.168.2.3/24" in ipaddr with no netmask, so a plain new address gets the old prefix
+// ("192.168.2.50" -> "192.168.2.50/24"). A new value that already has a prefix is kept as is
+// when the prefix is valid. Old values without a prefix pass through unchanged. A list with
+// several addresses is refused: the editor cannot say which entry to move.
+func withOldPrefix(oldValue, newValue string) (string, string) {
+	old := strings.Split(strings.TrimSpace(oldValue), "\n")
+	if !strings.Contains(oldValue, "/") {
+		return newValue, ""
+	}
+	if len(old) > 1 {
+		return "", "this device has more than one address on this interface; change it on the device for now"
+	}
+	_, oldNet, err := net.ParseCIDR(strings.TrimSpace(old[0]))
+	if err != nil {
+		return "", "the stored address has a prefix that could not be read; change it on the device for now"
+	}
+	if strings.Contains(newValue, "/") {
+		ip, n, err := net.ParseCIDR(strings.TrimSpace(newValue))
+		if err != nil || ip.To4() == nil {
+			return "", "the address must look like 192.168.2.50 or 192.168.2.50/24"
+		}
+		if ones, _ := n.Mask.Size(); ones < 8 || ones > 30 {
+			return "", "the prefix must be between /8 and /30"
+		}
+		return newValue, ""
+	}
+	ones, _ := oldNet.Mask.Size()
+	return strings.TrimSpace(newValue) + "/" + strconv.Itoa(ones), ""
+}
+
+// splitCIDR returns the plain address and, when a prefix is present, its dotted netmask.
+func splitCIDR(value string) (addr, mask string) {
+	value = strings.TrimSpace(value)
+	ip, n, err := net.ParseCIDR(value)
+	if err != nil {
+		return value, ""
+	}
+	return ip.String(), net.IP(n.Mask).String()
 }
 
 // firstAddressValue returns the first line of a UCI value, for the places that need one
@@ -90,10 +132,11 @@ func batchManagementMove(cfg uciConfig, deviceAddress string, items []configBatc
 		if !containsAddressValue(cfg[f.Config+"."+f.Section+"."+f.Option], deviceAddress) {
 			continue
 		}
-		if item.NewValue == "" || item.NewValue == deviceAddress {
+		to, _ := splitCIDR(item.NewValue)
+		if to == "" || to == deviceAddress {
 			return nil
 		}
-		return &managementMove{From: deviceAddress, To: item.NewValue}
+		return &managementMove{From: deviceAddress, To: to}
 	}
 	return nil
 }
