@@ -58,6 +58,17 @@ Skills: `ui-build-standard`, `break-ui`. Kit is `web/src/components/ui/`; `scrip
 - Walk every route in `scripts/ui-mockup-map.json` at 390 and in dark (`localStorage om_theme`); fix overflow, 44 px targets, contrast; axe has no serious or critical finding.
 - Done when: layout-guard baseline falls (run its `--update` only when it does); screenshots path in the report; `ui.md` describes v3 and drops built-plan parts of the redesign doc where the work is finished.
 
+## Method for PR B and PR C (every task, in order)
+
+1. Start: `cd web && npm ci && VITE_DEMO=1 npm run dev`. Open the page with `?stress` too. Theme: `localStorage.om_theme = "dark"` or `"light"`. Mode: Simple and Expert.
+2. Before: take screenshots at 1440 and 390 (light and dark) of every page the task touches. Keep them as the "before" set.
+3. Mockup: find the page's mockup in `scripts/ui-mockup-map.json` (PNG in `docs/mockups/ui-v3/`). Where none exists (U1 pages), compare before and after only and say so.
+4. Change the code. Build the demo: `VITE_DEMO=1 npm run build`.
+5. After: same screenshots. Make a side-by-side image per page (mockup or before on the left, build on the right) in `/mnt/project-files/designs/ui-v3/round9/<task>/`. List "Differs from mockup" in the PR body; fix every difference.
+6. Guards, all green before each commit: `npx tsc -b`, `npm run lint`, `npm run format:check`, `npm test`, `bash scripts/ui-control-gate.sh` (numbers only fall; run `--update` after they fall), `node scripts/ui-layout-guard.mjs --serve web/dist --quick` (do not add findings), `node scripts/ui-dead-css.mjs`. Phone targets 44 px, one primary action per card, axe clean.
+7. G4 (CSS) is accepted only when before and after screenshots are pixel-equal for the listed pages.
+8. Report per task: commit, screenshot folder, guard output lines, "Differs from mockup" list.
+
 ## Not in this round
 
 nrsyncd source button (done in #757), Map M1-M6 (round 8), E5, L3+, C1-C9, B3, IPAM v2 (HOLD).
