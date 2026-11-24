@@ -1728,7 +1728,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             { band: "5g", radio: "radio1", section: "om_guest_radio1" },
           ],
         })),
-        summary: picks.length + (picks.length === 1 ? " device changes" : " devices change") + ", 0 already match",
+        summary:
+          picks.length +
+          (picks.length === 1 ? " device changes" : " devices change") +
+          ", 0 already match",
         created_at: now(),
         undone: false,
         can_undo: false,
