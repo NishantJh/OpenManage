@@ -181,7 +181,7 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 func (a *app) attachAdvisorClients(ctx context.Context, rep *advisorReport) error {
 	want := map[string]bool{}
 	for i := range rep.Suggestions {
-		ids := rep.Suggestions[i].clientIDs
+		ids := rep.Suggestions[i].ClientIDs
 		if len(ids) > advisorMaxClientRefs {
 			ids = ids[:advisorMaxClientRefs]
 		}
@@ -211,7 +211,7 @@ func (a *app) attachAdvisorClients(ctx context.Context, rep *advisorReport) erro
 	}
 	for i := range rep.Suggestions {
 		s := &rep.Suggestions[i]
-		ids := s.clientIDs
+		ids := s.ClientIDs
 		if len(ids) > advisorMaxClientRefs {
 			ids = ids[:advisorMaxClientRefs]
 		}

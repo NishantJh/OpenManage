@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/advisor"
 	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
+	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
 // Combined advisor apply plan (plan.md Section 12, R5). The roaming profile already covers
@@ -141,13 +143,13 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 	for _, s := range rep.Suggestions {
 		switch s.Code {
 		case "sticky_clients":
-			if len(s.deviceIDs) > 0 {
-				powerTargets[s.deviceIDs[0]] = true
+			if len(s.DeviceIDs) > 0 {
+				powerTargets[s.DeviceIDs[0]] = true
 			}
 		case "ap_overlap":
-			if len(s.deviceIDs) > 0 {
+			if len(s.DeviceIDs) > 0 {
 				// The pair is sorted by device ID, so this choice is stable.
-				powerTargets[s.deviceIDs[0]] = true
+				powerTargets[s.DeviceIDs[0]] = true
 			}
 		}
 	}
@@ -211,10 +213,10 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 	}
 	plannedChannel := map[string]bool{}
 	for _, s := range rep.Suggestions {
-		if s.Code != "channel_clash" || s.radioPair == nil {
+		if s.Code != "channel_clash" || s.RadioPair == nil {
 			continue
 		}
-		pair := *s.radioPair
+		pair := *s.RadioPair
 		id, radio, target, why := advisorChannelTarget(pair.B, cfgByID, fleet, plannedChannel)
 		if target == 0 {
 			id, radio, target, why = advisorChannelTarget(pair.A, cfgByID, fleet, plannedChannel)
@@ -245,10 +247,10 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 			continue
 		}
 		devID := ""
-		if len(s.deviceIDs) > 0 {
-			devID = s.deviceIDs[0]
-		} else if s.radarRadio != nil {
-			devID = s.radarRadio.DeviceID
+		if len(s.DeviceIDs) > 0 {
+			devID = s.DeviceIDs[0]
+		} else if s.RadarRadio != nil {
+			devID = s.RadarRadio.DeviceID
 		}
 		deviceName := nameByID[devID]
 		if deviceName == "" && len(s.Devices) > 0 {
@@ -257,21 +259,21 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		if deviceName == "" {
 			deviceName = "an access point"
 		}
-		if s.radarRadio == nil {
+		if s.RadarRadio == nil {
 			if !skippedRadar[devID] {
 				skippedRadar[devID] = true
 				skip(deviceName, "Channel (5 GHz)", "There is no stored configuration snapshot for this radio; move it to a non-DFS channel on the device page.")
 			}
 			continue
 		}
-		if cfg := cfgByID[s.radarRadio.DeviceID]; cfg != nil {
-			if radio := advisorRadioSection(cfg, *s.radarRadio); radio != "" && plannedChannel[s.radarRadio.DeviceID+"\x00"+radio] {
+		if cfg := cfgByID[s.RadarRadio.DeviceID]; cfg != nil {
+			if radio := advisorRadioSection(cfg, *s.RadarRadio); radio != "" && plannedChannel[s.RadarRadio.DeviceID+"\x00"+radio] {
 				continue
 			}
 		}
-		id, radio, target, why := advisorChannelTarget(*s.radarRadio, cfgByID, fleet, plannedChannel)
+		id, radio, target, why := advisorChannelTarget(*s.RadarRadio, cfgByID, fleet, plannedChannel)
 		if target == 0 {
-			skipKey := s.radarRadio.DeviceID + "\x00" + s.radarRadio.Radio
+			skipKey := s.RadarRadio.DeviceID + "\x00" + s.RadarRadio.Radio
 			if !skippedRadar[skipKey] {
 				skippedRadar[skipKey] = true
 				skip(deviceName, "Channel (5 GHz)", why)
@@ -348,18 +350,7 @@ func dedupeStrings(in []string) []string {
 	return out
 }
 
-// wirelessRadios lists the wifi-device sections of a configuration in natural order.
-func wirelessRadios(cfg uciConfig) []string {
-	var radios []string
-	for path, typ := range cfg {
-		parts := strings.Split(path, ".")
-		if len(parts) == 2 && parts[0] == "wireless" && typ == "wifi-device" {
-			radios = append(radios, parts[1])
-		}
-	}
-	sort.Slice(radios, func(i, j int) bool { return naturalLess(radios[i], radios[j]) })
-	return radios
-}
+func wirelessRadios(cfg uciConfig) []string { return ucicfg.WirelessRadios(cfg) }
 
 type advisorFleetRadio struct {
 	DeviceID string
@@ -513,6 +504,4 @@ func advisorAllowedChannels(cfg uciConfig, radio, band string) map[int]autochann
 	return out
 }
 
-func advisorDFSChannel(band string, ch int) bool {
-	return band == "5g" && ((ch >= 52 && ch <= 64) || (ch >= 100 && ch <= 144))
-}
+func advisorDFSChannel(band string, ch int) bool { return advisor.DFSChannel(band, ch) }
