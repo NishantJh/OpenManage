@@ -651,6 +651,8 @@ const ipam: T.IpamView = {
     },
   ],
   notes: ["Demo data, not a real network."],
+  live_as_of: null,
+  live_stale: false,
 };
 // A reservation preview in the demo: echoes the request and, on Apply, clears the conflict it fixes.
 let demoReservation: any = null;

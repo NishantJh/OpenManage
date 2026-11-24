@@ -875,6 +875,8 @@ export type IpamView = {
   routers: IpamRouter[];
   conflicts: IpamConflict[];
   notes: string[];
+  live_as_of: string | null;
+  live_stale: boolean;
 };
 export type ChatDestination = {
   id: string;
