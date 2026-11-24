@@ -658,3 +658,54 @@ func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attenti
 	}
 	return out, nil
 }
+
+const watchcatRestartBreakerLimit = 3
+
+func (a *app) attentionWatchcatItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT dc.device_id::text, d.name, COUNT(*), MAX(dc.created_at)
+		FROM device_changes dc
+		JOIN devices d ON d.id = dc.device_id
+		WHERE dc.source = 'watchcat' AND dc.created_at >= $1
+		GROUP BY dc.device_id, d.name
+		ORDER BY d.name, dc.device_id`, now.Add(-24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		var restarts int
+		var last time.Time
+		if err := rows.Scan(&id, &name, &restarts, &last); err != nil {
+			return nil, err
+		}
+		if restarts <= 0 {
+			continue
+		}
+		out = append(out, watchcatAttentionItem(id, name, restarts, last))
+	}
+	return out, rows.Err()
+}
+
+func watchcatAttentionItem(deviceID, deviceName string, restarts int, since time.Time) attentionItem {
+	sev := "warning"
+	title := fmt.Sprintf("%s restarted automatically after losing its connection", deviceName)
+	detail := fmt.Sprintf("Watchcat recorded %d automatic restart%s in the last 24 hours.", restarts, attentionPlural(restarts))
+	if restarts >= watchcatRestartBreakerLimit {
+		sev = "problem"
+		title = fmt.Sprintf("Watchcat paused on %s after %d restarts", deviceName, restarts)
+		detail = "The 24-hour restart limit (3) stopped automatic restarts to prevent a reboot loop. Check the upstream connection before re-enabling."
+	}
+	return attentionItem{
+		Key:         "watchcat:" + deviceID,
+		Severity:    sev,
+		Source:      "watchcat",
+		Devices:     []attentionDevice{{ID: deviceID, Name: deviceName}},
+		Title:       title,
+		Detail:      detail,
+		Action:      attentionAction{Kind: "navigate", Path: "/settings/" + deviceID + "?page=system", Label: "Open settings"},
+		Since:       since,
+		Dismissible: false,
+	}
+}

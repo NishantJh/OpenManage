@@ -1672,6 +1672,51 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
   if (m && method === "GET") return [200, deviceSettings(m[1])];
+  m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        role: dev?.role ?? "router",
+        installed: true,
+        has_wan: (dev?.role ?? "router") === "router",
+        default_ping_host: "1.1.1.1",
+        enabled: false,
+        ping_host: "1.1.1.1",
+        period_minutes: 30,
+        ping_period_minutes: 1,
+        force_delay_seconds: 60,
+        restarts_24h: 0,
+        tripped: false,
+      } satisfies T.WatchcatStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/watchcat\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        ops: [
+          {
+            kind: "add_section",
+            config: "watchcat",
+            section: "om_watchcat",
+            type: "watchcat",
+          },
+        ],
+        undo_ops: [{ kind: "delete_section", config: "watchcat", section: "om_watchcat" }],
+        changes: [
+          { path: "watchcat.om_watchcat", kind: "added", new: "watchcat" },
+          { path: "watchcat.om_watchcat.mode", kind: "added", new: "ping_reboot" },
+        ],
+        guards: {},
+        summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
+      } satisfies T.WatchcatPlan,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);

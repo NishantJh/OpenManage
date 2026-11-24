@@ -73,6 +73,8 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "firewall", "defaults"
 	case "firewall/ipset":
 		return "firewall", "ipset"
+	case "watchcat/watchcat":
+		return "services", "watchcat"
 	}
 	return "other", "uci section"
 }

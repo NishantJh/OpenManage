@@ -91,6 +91,10 @@ Pillar 11 S7c. Three guided checks that combine stored data with a few fixed, re
 
 - `GET /api/config-schema`: returns the LuCI-like settings menu and curated field metadata used by the device settings view. The `editable` flag is true only for administrators and fields allowed by the current controlled-change policy. Any signed-in role.
 - `GET /api/devices/{id}/settings`: reads the live UCI export from an enrolled device over its pinned SSH connection and returns package/section/option data. Values of secret-looking options are omitted and marked `secret`; raw export text is never returned or stored by this endpoint. Each package includes a keyed HMAC `version` token for stale-view detection. `fields` lists the per-device Wi-Fi fields found on this device (radio channel and HT mode for each `wifi-device`; SSID, encryption and enabled state for each access-point `wifi-iface`, named or anonymous), each with a `group` naming its section; passphrases are never listed. Admin. The request contacts the selected device but makes no configuration changes.
+- `GET /api/devices/{id}/watchcat`: returns the device's stored L19 `watchcat` status (`installed`, `has_wan`, `enabled`, `ping_host`, `period_minutes`, `ping_period_minutes`, `force_delay_seconds`, `restarts_24h`, `tripped`, `block_reason`) without opening SSH. Admin.
+- `POST /api/devices/{id}/watchcat/preview`: reads the live configuration, enforces bounded `watchcat` rules (min 10 min wait, package installed, AP-only local router target, 3-restart/24h breaker), and returns the exact staged UCI diff and guards. Admin.
+- `POST /api/devices/{id}/watchcat/apply`: applies a previewed `watchcat` configuration through the staged 60 s rollback workflow (blocked while any flash/restore/rollout lock is held). Admin, audited as `device.watchcat`.
+- `POST /api/devices/{id}/watchcat/undo`: removes the managed `watchcat` section through the same staged 60 s rollback workflow. Admin, audited as `device.watchcat`.
 
 ## Shared settings and fleet previews
 

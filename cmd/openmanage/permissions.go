@@ -253,6 +253,10 @@ var permissions = map[string][]string{
 	"resume_wifi_schedule":                      rolesAdmin,
 	"preview_wifi_smarthome":                    rolesAdmin,
 	"apply_wifi_smarthome":                      rolesAdmin,
+	"get_device_watchcat":                       rolesAdmin,
+	"preview_device_watchcat":                   rolesAdmin,
+	"apply_device_watchcat":                     rolesAdmin,
+	"undo_device_watchcat":                      rolesAdmin,
 	"wifi_score":                                rolesOperate,
 	// Rules inside handlers that are not a route's gate (visibility, rollout membership).
 	"acknowledge_rollout_result":  rolesAdmin,

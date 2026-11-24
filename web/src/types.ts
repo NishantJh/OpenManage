@@ -1813,6 +1813,31 @@ export type VlanAPApplyRun = {
   finished_at?: string | null;
   undone_at?: string | null;
 };
+export type WatchcatStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  installed: boolean;
+  has_wan: boolean;
+  default_ping_host?: string;
+  enabled: boolean;
+  section?: string;
+  ping_host: string;
+  period_minutes: number;
+  ping_period_minutes: number;
+  force_delay_seconds: number;
+  restarts_24h: number;
+  tripped: boolean;
+  busy_reason?: string;
+  block_reason?: string;
+};
+export type WatchcatPlan = {
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
 export type AttentionSeverity = "problem" | "warning" | "note";
 export type AttentionItem = {
   key: string;
