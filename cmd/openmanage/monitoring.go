@@ -268,6 +268,7 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	_, _ = a.db.Exec(ctx, "DELETE FROM monitoring_checks WHERE finished_at < NOW() - INTERVAL '30 days'")
 	a.pruneWifiClients(ctx)
 	a.pruneAuditEvents(parent)
+	a.pruneLinkEvidence(parent)
 }
 
 // auditRetentionDays is how long the audit log is kept (decided 2026-11-23). The list route pages

@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: proposed, not built. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0 and C1 built; C2 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -68,6 +68,14 @@ One module owns "what is plugged into what". Everything else reads it; only list
 | Wi-Fi best practice (mesh) | AP uplink medium | evidence (its live probe) |
 | Roaming | AP uplink medium (backhaul warning) | – |
 
+### C1 as built
+
+- Migration `098_network_links.sql` (number may move at merge): `network_links` (primary key `child_kind`, `child_id`; `child_id` and `parent_id` are TEXT because clients are keyed by hash) and `network_link_evidence`. Delete triggers on `devices` and `network_switches` remove links and evidence that name the deleted node. A switch row can be a child, so a switch can have an uplink.
+- Backfill from `device_uplinks`, in the migration: kind `router` links to the oldest router device (the router itself gets none); kind `switch` links to the switch of that name (case-insensitive). A name with no inventory row gets a switch row, so the link has a real parent. Kind `auto` gets no link. All rows are `confirmed`, confidence 100, source `wiring`. Safe to run twice.
+- `connections_store.go`: `setLink` (the only writer of a user-set link; validates, refuses a cycle, writes the `wiring` user fact, bumps `state_version`), `clearLink`, `loadLinks`, `addLinkEvidence`, `pruneLinkEvidence` (7 days, with the other history prune), `syncWiringLink`.
+- Wiring PUT still writes `device_uplinks` (GET unchanged, same values) and now mirrors the link in the same transaction. A switch name that is not in the inventory saves no link and creates no switch (no more phantom switch from a typo; C6 replaces the free text with a picker).
+- Not yet: nothing reads `network_links` (C3 adds `/api/network/links`), no resolver (C2), no polls write evidence (C3). No UI change.
+
 ## 3. Confidence and ask cards
 
 Users see four words, not numbers:
@@ -109,7 +117,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | Slice | What | Done when |
 |---|---|---|
 | C0 quick fix | FDB rule ignores MACs on the observer's own uplink port; honour `uplink_kind=router`; graph prefers wiring over FDB. | Fixture tests (router → switch → 3 APs; switch chained behind switch; one AP cabled straight to a router port; daisy-chained AP): no AP behind a sibling AP; direct AP under its router port; user wiring wins. Existing topology tests pass. |
-| C1 store | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
+| C1 store (**built**, see below) | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
 | C2 resolver | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
 | C3 feed + API | Polls write evidence; adds the new reads from section 7 (own bridge MAC, default-route port, wireless backhaul BSSID) to the existing topology read; resolver runs after polls; `/api/network/links`; `links` in network-state. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
 | C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. Parser built (`swconfig_arl.go`), not wired. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
