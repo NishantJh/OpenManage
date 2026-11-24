@@ -347,3 +347,20 @@ func TestIPAMRoleFilterAndFullMACAdminOnly(t *testing.T) {
 		t.Errorf("ipamForRole mutated its input")
 	}
 }
+
+func TestIPAMLiveStaleAfterRestart(t *testing.T) {
+	polled := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	in := ipamInputs{Observations: []ipamObsInput{{DeviceID: "r1", Name: "main", Obs: ipamObservation{ObservedAt: polled}}}}
+	in.Now = polled.Add(5 * time.Minute)
+	if v := buildIPAMView(in); v.LiveStale || v.LiveAsOf == nil || !v.LiveAsOf.Equal(polled) {
+		t.Fatalf("fresh poll: %+v", v)
+	}
+	in.Now = polled.Add(2 * time.Hour)
+	if v := buildIPAMView(in); !v.LiveStale || v.LiveAsOf == nil {
+		t.Fatalf("old poll must be marked stale: %+v", v)
+	}
+	in.Observations = nil
+	if v := buildIPAMView(in); v.LiveStale || v.LiveAsOf != nil {
+		t.Fatalf("no poll: %+v", v)
+	}
+}

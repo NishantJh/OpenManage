@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { apiJSON } from "../api";
+import { useState } from "react";
 import type { PoolSuggestion } from "../types";
 import { Button, Callout, Checkbox } from "./ui";
 import { useReservationChange } from "../useReservationChange";
@@ -8,7 +7,18 @@ const last = (ip: string) => ip.split(".").pop() ?? ip;
 
 // One plain question per router network: "Use .100 to .119?". Details sit under "Why?".
 // Yes only previews; the person still presses Apply (60 second rollback on the router).
-function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onDone: () => void }) {
+export function PoolCard({
+  s,
+  isAdmin,
+  onDone,
+  onNext,
+}: {
+  s: PoolSuggestion;
+  isAdmin: boolean;
+  onDone: () => void;
+  // Set inside the "Check my addresses" queue: "No thanks" and Next move to the next item.
+  onNext?: (fixed: boolean) => void;
+}) {
   const [why, setWhy] = useState(false),
     [hidden, setHidden] = useState(false);
   const rc = useReservationChange({
@@ -120,6 +130,13 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
           {rc.result.detail}
         </Callout>
       )}
+      {rc.result && onNext && (
+        <div className="tools">
+          <Button variant="primary" onClick={() => onNext(rc.result!.status === "applied")}>
+            Next
+          </Button>
+        </div>
+      )}
       {!rc.result && (
         <div className="tools">
           {isAdmin && !rc.record && !needsAck && (
@@ -136,7 +153,11 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
               {rc.busy ? "Applying…" : "Apply"}
             </Button>
           )}
-          <Button variant="ghost" onClick={() => setHidden(true)} disabled={rc.busy}>
+          <Button
+            variant="ghost"
+            onClick={() => (onNext ? onNext(false) : setHidden(true))}
+            disabled={rc.busy}
+          >
             No thanks
           </Button>
           <Button variant="ghost" onClick={() => setWhy(!why)}>
@@ -145,44 +166,5 @@ function Card({ s, isAdmin, onDone }: { s: PoolSuggestion; isAdmin: boolean; onD
         </div>
       )}
     </Callout>
-  );
-}
-
-export default function IpamPoolSuggest({
-  isAdmin,
-  reloadKey,
-  onDone,
-}: {
-  isAdmin: boolean;
-  reloadKey: unknown;
-  onDone: () => void;
-}) {
-  const [items, setItems] = useState<PoolSuggestion[]>([]);
-  useEffect(() => {
-    apiJSON<{ suggestions: PoolSuggestion[] }>(
-      "/api/ipam/pool-suggestions",
-      "GET",
-      undefined,
-      "Could not check the DHCP pool",
-    )
-      .then((d) => setItems(d.suggestions))
-      .catch(() => setItems([]));
-  }, [reloadKey]);
-  if (items.length === 0) return null;
-  return (
-    <div>
-      <div className="section-head ipam-gap-6">
-        <div>
-          <h2>DHCP pool</h2>
-          <p>
-            The range your router hands out to new devices. Suggestion only, nothing changes until
-            you press Apply.
-          </p>
-        </div>
-      </div>
-      {items.map((s) => (
-        <Card key={s.device_id + s.interface} s={s} isAdmin={isAdmin} onDone={onDone} />
-      ))}
-    </div>
   );
 }

@@ -332,6 +332,7 @@ type ipamInputs struct {
 	Observations []ipamObsInput
 	Managed      []ipamManagedInput
 	Notes        map[string]ipamNoteRequest // label and note by canonical address (phase I4)
+	Now          time.Time                  // zero means time.Now(); set by tests
 }
 
 type ipamAddress struct {
@@ -373,6 +374,10 @@ type ipamView struct {
 	Routers   []ipamRouterStatus `json:"routers"`
 	Conflicts []ipamConflict     `json:"conflicts"`
 	Notes     []string           `json:"notes"`
+	// LiveAsOf is the newest poll behind the live data. LiveStale is true when that poll is
+	// older than ipamObsMaxAge (for example just after a restart): the page shows "as of".
+	LiveAsOf  *time.Time `json:"live_as_of"`
+	LiveStale bool       `json:"live_stale"`
 }
 
 type ipamRow struct {
@@ -474,6 +479,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 	for _, o := range in.Observations {
 		if !o.Obs.ObservedAt.IsZero() {
 			anyLive = true
+			if t := o.Obs.ObservedAt; v.LiveAsOf == nil || t.After(*v.LiveAsOf) {
+				v.LiveAsOf = &t
+			}
 		}
 		for _, l := range o.Obs.Leases {
 			if r := row(l.IP); r != nil {
@@ -592,7 +600,14 @@ func buildIPAMView(in ipamInputs) ipamView {
 		v.Notes = append(v.Notes, "A DHCP host has no saved configuration snapshot yet. Capture a configuration snapshot to see its subnets and reservations.")
 	}
 	if !anyLive {
-		v.Notes = append(v.Notes, "No live lease data yet. Turn on client tracking in the monitoring settings. Live data is kept in memory only and is empty after OpenManage restarts until the next poll.")
+		v.Notes = append(v.Notes, "No live lease data yet. Turn on client tracking in the monitoring settings. The last poll is kept, so the page is filled again after a restart.")
+	}
+	now := in.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if v.LiveAsOf != nil && now.Sub(*v.LiveAsOf) > ipamObsMaxAge {
+		v.LiveStale = true
 	}
 	return v
 }

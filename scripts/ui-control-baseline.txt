@@ -7,4 +7,4 @@ raw_input 12
 raw_textarea 7
 details_menu 0
 window_confirm 0
-inline_style 37
+inline_style 35

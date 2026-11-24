@@ -142,12 +142,17 @@ func buildGuestGroups(inputs []guestGroupInput) []guestGroup {
 }
 
 // guestNetworkName returns the first guest network name in a wireless "network" option
-// (space separated or a list) whose network section exists in the same snapshot.
-func guestNetworkName(cfg uciConfig, value string) string {
+// (space separated or a list) whose network section exists in the same snapshot. When the
+// option points at lan, the section is still a guest network when it carries the shared
+// guest label (user fact kind guest_network, key "<device id>|<section>").
+func guestNetworkName(cfg uciConfig, value string, deviceID, section string, labelled map[string]bool) string {
 	for _, name := range strings.Fields(value) {
 		if guestNetworkPattern.MatchString(name) && cfg["network."+name] != "" {
 			return name
 		}
+	}
+	if labelled[guestNetworkFactKey(deviceID, section)] {
+		return "lan"
 	}
 	return ""
 }
@@ -169,7 +174,7 @@ func wifiSecurity(encryption string) (label, wifiType, reason string) {
 	return encryption, "", "This security mode (" + encryption + ") cannot be put in a Wi-Fi QR code. Only WPA/WPA2/WPA3 personal and open networks are supported."
 }
 
-func guestAccessPoints(cfg uciConfig) []guestAP {
+func guestAccessPoints(cfg uciConfig, deviceID string, labelled map[string]bool) []guestAP {
 	var out []guestAP
 	for path, typ := range cfg {
 		parts := strings.Split(path, ".")
@@ -180,7 +185,7 @@ func guestAccessPoints(cfg uciConfig) []guestAP {
 		if mode := get("mode"); mode != "" && mode != "ap" {
 			continue
 		}
-		network := guestNetworkName(cfg, get("network"))
+		network := guestNetworkName(cfg, get("network"), deviceID, parts[1], labelled)
 		if network == "" {
 			continue
 		}
@@ -269,13 +274,45 @@ var (
 	errSnapshotParse   = errors.New("snapshot could not be read")
 )
 
-// latestGuestAPs reads the device's newest snapshot. found is false when none exists.
+// latestGuestAPs reads the device's newest snapshot. found is false when none exists. The
+// labelled map carries the shared guest label facts for this device, so a lan-attached SSID
+// the user created through the shared guest network also counts.
 func (a *app) latestGuestAPs(ctx context.Context, deviceID string) (aps []guestAP, captured time.Time, found bool, err error) {
 	cfg, captured, found, err := a.latestSnapshotConfig(ctx, deviceID)
 	if err != nil || !found {
 		return nil, captured, found, err
 	}
-	return guestAccessPoints(cfg), captured, true, nil
+	labelled, _ := a.guestLabels(ctx, deviceID)
+	return guestAccessPoints(cfg, deviceID, labelled), captured, true, nil
+}
+
+// guestLabels loads this device's shared guest labels (user fact kind guest_network).
+func (a *app) guestLabels(ctx context.Context, deviceID string) (map[string]bool, error) {
+	rows, err := a.db.Query(ctx, `SELECT key FROM user_facts WHERE kind=$1 AND key LIKE $2`,
+		guestNetworkFact, deviceID+"|%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		out[key] = true
+	}
+	return out, rows.Err()
+}
+
+// guestLabelsFor is guestLabels with a nil map on error, for callers that already treat a
+// missing label as "not a guest network".
+func (a *app) guestLabelsFor(ctx context.Context, deviceID string) map[string]bool {
+	out, err := a.guestLabels(ctx, deviceID)
+	if err != nil {
+		return nil
+	}
+	return out
 }
 
 // latestSnapshotConfig returns the device's current stored configuration through the one
@@ -351,7 +388,7 @@ func (a *app) listGuestWifiGroups(w http.ResponseWriter, r *http.Request) {
 			skipped++
 			continue
 		}
-		inputs = append(inputs, guestGroupInput{DeviceID: d.ID, DeviceName: d.Name, Captured: captured, APs: guestAccessPoints(cfg)})
+		inputs = append(inputs, guestGroupInput{DeviceID: d.ID, DeviceName: d.Name, Captured: captured, APs: guestAccessPoints(cfg, d.ID, a.guestLabelsFor(r.Context(), d.ID))})
 	}
 	out := guestWifiGroups{Groups: buildGuestGroups(inputs)}
 	if skipped > 0 {

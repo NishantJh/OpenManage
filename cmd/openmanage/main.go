@@ -103,6 +103,8 @@ type app struct {
 	vlanPathDeps func(ctx context.Context, plan vlanPathPlan, userID string) (status, detail, cleanup string)
 	// guestPassDeps replaces the device-side effects of a guest pass change; tests set it.
 	guestPassDeps func(ctx context.Context, deviceID string) (pskDeps, string)
+	// guestNetworkDeps replaces the device-side effects of a shared guest network run; tests set it.
+	guestNetworkDeps func(ctx context.Context, deviceID string) guestNetworkDeps
 	// digestSend replaces alert delivery in tests; nil means sendAlert.
 	digestTries digestAttempts
 	digestSend  func(ctx context.Context, destinationID, title, text string) error
@@ -425,6 +427,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/wifi/roaming-profile/{run}/apply", a.applyRoamingProfile)
 	handle("POST /api/wifi/roaming-profile/{run}/undo", a.undoRoamingProfile)
 	handle("GET /api/guest-wifi", a.listGuestWifiGroups)
+	handle("POST /api/guest-wifi/shared", a.previewGuestNetwork)
+	handle("GET /api/guest-wifi/shared/runs", a.listGuestNetworkRuns)
+	handleLong("POST /api/guest-wifi/shared/{run}/apply", guestNetworkApplyTimeout, a.applyGuestNetwork)
+	handleLong("POST /api/guest-wifi/shared/{run}/undo", guestNetworkApplyTimeout, a.undoGuestNetwork)
 	handle("POST /api/devices/{id}/wifi-secret", a.previewWifiSecret)
 	handle("GET /api/devices/{id}/wifi-secret", a.listWifiSecrets)
 	handle("POST /api/devices/{id}/wifi-secret/{change}/apply", a.applyWifiSecret)
@@ -486,6 +492,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/ipam", a.listIPAM)
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
+	handle("GET /api/ipam/queue", a.listIPAMQueue)
 	handle("PUT /api/ipam/notes/{ip}", a.putIPAMNote)
 	handle("POST /api/devices/{id}/dhcp-reservations/preview", a.previewDHCPReservation)
 	handle("GET /api/devices/{id}/dhcp-reservation-changes", a.listDHCPReservationChanges)
