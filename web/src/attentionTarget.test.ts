@@ -16,6 +16,9 @@ describe("attentionPath", () => {
       "/preferences?tab=schedules&focus=snapshot-schedule",
     );
     expect(attentionPath(item("guest_keys_expired:d3"))).toBe("/guest-wifi?focus=guest_keys%3Ad3");
+    expect(attentionPath(item("connection:switch_port:d3"))).toBe(
+      "/network?focus=connection%3Aswitch_port%3Ad3",
+    );
   });
   it("matches the server's address conflict and pool keys", () => {
     const c = { kind: "duplicate_ip", ip: "192.168.1.5", subnet: "192.168.1.0/24" };

@@ -47,6 +47,9 @@ export function attentionPath(item: Linkable): string {
       return a ? deviceTabPath(a, "updates") : path;
     case "guest_keys_expired":
       return a ? "/guest-wifi?focus=" + enc("guest_keys:" + a) : "/guest-wifi";
+    case "connection":
+      // connection:<ask kind>:<subject id>; the Network page card carries the full form.
+      return "/network?focus=" + enc(key);
     case "drift":
       return a ? "/devices/" + enc(a) + "?focus=changes" : path;
     case "setup":

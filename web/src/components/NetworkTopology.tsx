@@ -25,6 +25,7 @@ import {
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
+import ConnectionAskCard from "./ConnectionAskCard";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
 const statusText = {
@@ -355,6 +356,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   }
   return (
     <div className="network-topology">
+      <ConnectionAskCard role={role} />
       {!isAdmin && (
         <div className="notice">
           Live ports and VLANs are administrator-only. The switch inventory below is visible to any

@@ -1329,6 +1329,41 @@ const attentionDemoItems: T.AttentionItem[] = [
   },
 ];
 let attentionDismissed: Record<string, string> = {};
+// One demo connection question so the Connections page and the feed show C5 without a server.
+const connectionDemoAsk: T.ConnectionAsk = {
+  key: "connection:switch_port:d4",
+  kind: "switch_port",
+  title: "Which port of Hall switch goes to Garage AP?",
+  detail: "The switch port is not known yet. Pick the port the cable is in.",
+  subject: { kind: "device", id: "d4", name: "Garage AP" },
+  recommended: "port",
+  options: [
+    {
+      id: "port",
+      label: "Save the port",
+      parent_kind: "switch",
+      parent_id: "s1",
+      ports: 8,
+      parent_port: "1",
+    },
+    { id: "dont_know", label: "I don't know" },
+  ],
+  since: ago(120),
+};
+const connectionDemoItem: T.AttentionItem = {
+  key: connectionDemoAsk.key,
+  severity: "note",
+  source: "connections",
+  title: connectionDemoAsk.title,
+  detail: connectionDemoAsk.detail,
+  devices: [{ id: "d4", name: "Garage AP" }],
+  evidence: { from: connectionDemoAsk.since },
+  action: { kind: "navigate", path: "/network?focus=" + connectionDemoAsk.key, label: "Answer" },
+  since: connectionDemoAsk.since,
+  dismissible: true,
+  ask: connectionDemoAsk,
+};
+let connectionDemoSnoozed = false;
 // New users start in Simple mode; ?expert opens the demo in Expert mode.
 let uiPrefs: {
   simple_mode: boolean;
@@ -3054,13 +3089,28 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, uiPrefs];
   }
   if (p === "/api/attention") {
-    const items = attentionDemoItems.filter(
-      (i) => !(i.key in attentionDismissed && i.severity === "note"),
-    );
-    const dismissed = attentionDemoItems
+    const base = connectionDemoSnoozed
+      ? attentionDemoItems
+      : [...attentionDemoItems, connectionDemoItem];
+    const items = base.filter((i) => !(i.key in attentionDismissed && i.severity === "note"));
+    const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
     return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
+  }
+  if (p === "/api/connections/asks") {
+    return [
+      200,
+      {
+        ask: connectionDemoSnoozed ? null : connectionDemoAsk,
+        total: connectionDemoSnoozed ? 0 : 1,
+      } satisfies T.ConnectionAsksView,
+    ];
+  }
+  m = p.match(/^\/api\/connections\/asks\/([^/]+)\/answer$/);
+  if (m && method === "POST") {
+    if (body?.option === "dont_know") connectionDemoSnoozed = true;
+    return [200, { ok: true }];
   }
   m = p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
   if (m && method === "POST") {

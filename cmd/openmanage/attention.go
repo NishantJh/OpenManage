@@ -61,6 +61,9 @@ type attentionItem struct {
 	// severe items are ordered by it.
 	Since       time.Time `json:"since"`
 	Dismissible bool      `json:"dismissible"`
+	// Ask carries the connection question for source "connections" so the feed can offer its
+	// answers in place. Other sources leave it nil.
+	Ask *connectionAsk `json:"ask,omitempty"`
 	// detailNoValues replaces Detail for every role but Admin when Detail quotes setting values.
 	detailNoValues string
 }
@@ -121,6 +124,15 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not build the attention list")
 		return
 	}
+	// Connection questions depend on this user's snoozes, so they are added after the shared
+	// cache instead of being cached with it. They are notes: they never hide a problem.
+	askItem, askHidden, askErr := a.connectionAskAttention(r.Context(), user.ID)
+	if askErr != nil {
+		unavailable = append(unavailable, "connections")
+	} else if askItem != nil {
+		items = append(items, *askItem)
+		items = sortAttention(items)
+	}
 	visible := make([]attentionItem, 0, len(items))
 	hidden := make([]attentionDismissed, 0)
 	for _, item := range items {
@@ -145,6 +157,7 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		}
 		visible = append(visible, item)
 	}
+	hidden = append(hidden, askHidden...)
 	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, GeneratedAt: at})
 }
 
