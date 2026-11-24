@@ -120,7 +120,7 @@ func TestMeshAndNeighbourSyncFacts(t *testing.T) {
 	deviceID, _ := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}
-	a.ingestMeshUplink(ctx, ingestSourceRefresh, deviceID, meshUplink{Known: true, DefaultDev: "br-lan", GatewayPort: "lan1", MeshSeen: true, MeshPeers: 2})
+	a.ingestMeshUplink(ctx, ingestSourceRefresh, deviceID, meshUplink{MeshSeen: true, MeshPeers: 2, WDSSeen: true, WDSPeers: 1})
 	a.ingestMeshUplink(ctx, ingestSourceRefresh, deviceID, meshUplink{})
 	a.ingestNeighSync(ctx, ingestSourceManual, deviceID, true, map[string]int{"phy0-ap0": 3})
 	a.ingestNeighSync(ctx, ingestSourceRefresh, deviceID, true, nil)
@@ -129,8 +129,8 @@ func TestMeshAndNeighbourSyncFacts(t *testing.T) {
 		_ = db.QueryRow(ctx, `SELECT COALESCE(fields->>$3,'') FROM device_records WHERE device_id=$1 AND entity=$2`, deviceID, entity, field).Scan(&v)
 		return v
 	}
-	if get(entityMeshUplink, "mesh_peers") != "2" || get(entityMeshUplink, "gateway_port") != "lan1" {
-		t.Error("mesh uplink not stored")
+	if get(entityMeshUplink, "mesh_peers") != "2" || get(entityMeshUplink, "wds_peers") != "1" {
+		t.Error("mesh peers not stored")
 	}
 	if get(entityNeighSync, "neighbours_phy0-ap0") != "3" || get(entityNeighSync, "running") != "true" {
 		t.Error("a status-only read lost the stored neighbour counts")

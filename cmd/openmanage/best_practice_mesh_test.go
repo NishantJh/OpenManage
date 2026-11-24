@@ -53,23 +53,24 @@ func TestMeshFindingAndFix(t *testing.T) {
 
 func TestMeshUplinkProof(t *testing.T) {
 	cases := []struct {
-		name  string
-		lines []string
-		ok    bool
+		name   string
+		medium string
+		known  bool
+		lines  []string
+		ok     bool
 	}{
-		{"bridge, gateway on wired port", []string{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0", "wdspeers 0"}, true},
-		{"plain wired default", []string{"default eth0 wired", "meshpeers 0", "wdspeers 0"}, true},
-		{"gateway via mesh port", []string{"default br-lan bridge", "gwport mesh0 wireless", "meshpeers 1", "wdspeers 0"}, false},
-		{"gateway port unknown", []string{"default br-lan bridge", "meshpeers 0", "wdspeers 0"}, false},
-		{"default over wifi", []string{"default phy0-sta0 wireless", "meshpeers 0", "wdspeers 0"}, false},
-		{"no default route", []string{"meshpeers 0", "wdspeers 0"}, false},
-		{"wired but mesh peers connected", []string{"default br-lan bridge", "gwport lan1 wired", "meshpeers 2", "wdspeers 0"}, false},
-		{"wired but wds peers", []string{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0", "wdspeers 1"}, false},
-		{"garbage peer count", []string{"default br-lan bridge", "gwport lan1 wired", "meshpeers x"}, false},
-		{"bad kind ignored", []string{"default br-lan bogus", "meshpeers 0"}, false},
+		{"cabled, no peers", mediumCable, true, []string{"meshpeers 0", "wdspeers 0"}, true},
+		{"Wi-Fi backhaul, no peers", mediumWifiBackhaul, true, []string{"meshpeers 0", "wdspeers 0"}, false},
+		{"no stored uplink", "", false, []string{"meshpeers 0", "wdspeers 0"}, false},
+		{"cabled, mesh peers connected", mediumCable, true, []string{"meshpeers 2", "wdspeers 0"}, false},
+		{"cabled, wds peers", mediumCable, true, []string{"meshpeers 0", "wdspeers 1"}, false},
+		{"garbage peer count", mediumCable, true, []string{"meshpeers x", "wdspeers 0"}, false},
+		{"unknown medium", "bridge", true, []string{"meshpeers 0", "wdspeers 0"}, false},
 	}
 	for _, c := range cases {
-		if ok, why := meshUplinkProof(parseMeshUplink(c.lines)); ok != c.ok || (!ok && why == "") {
+		u := parseMeshUplink(c.lines)
+		u.Medium, u.LinkKnown = c.medium, c.known
+		if ok, why := meshUplinkProof(u); ok != c.ok || (!ok && why == "") {
 			t.Errorf("%s: ok=%v why=%q", c.name, ok, why)
 		}
 	}
@@ -90,36 +91,30 @@ func TestMeshOffAllowedOnlyForDisabled(t *testing.T) {
 
 func TestMeshProofNeedsPeerCounts(t *testing.T) {
 	for _, lines := range [][]string{
-		{"default br-lan bridge", "gwport lan1 wired"},
-		{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0"},
-		{"default br-lan bridge", "gwport lan1 wired", "wdspeers 0"},
-		{"default br-lan bridge", "gwport lan1 wired", "meshpeers ?", "wdspeers 0"},
+		{},
+		{"meshpeers 0"},
+		{"wdspeers 0"},
+		{"meshpeers ?", "wdspeers 0"},
 	} {
-		if ok, _ := meshUplinkProof(parseMeshUplink(lines)); ok {
+		u := parseMeshUplink(lines)
+		u.Medium, u.LinkKnown = mediumCable, true
+		if ok, _ := meshUplinkProof(u); ok {
 			t.Errorf("proof passed with %v", lines)
 		}
 	}
 }
 
-// runMeshProbe runs the real probe script under sh against a fake sysfs and stub tools.
+// runMeshProbe runs the real peer-count script under sh with stub tools.
 func runMeshProbe(t *testing.T, stubs map[string]string) []string {
 	t.Helper()
 	root := t.TempDir()
 	sys := filepath.Join(root, "sys")
-	for _, d := range []string{"br-lan/bridge", "br-lan/brif/lan1", "br-lan/brif/lan2", "lan1", "lan2", "phy0-mesh0/wireless"} {
-		if err := os.MkdirAll(filepath.Join(sys, d), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(sys, "phy0-mesh0"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(sys, "br-lan/brif/lan1/port_no"), []byte("0x1\n"), 0o644)
-	os.WriteFile(filepath.Join(sys, "br-lan/brif/lan2/port_no"), []byte("0x2\n"), 0o644)
 	bin := filepath.Join(root, "bin")
 	os.MkdirAll(bin, 0o755)
-	all := map[string]string{
-		"ip":   "case \"$*\" in *route*) echo 'default via 10.0.0.1 dev br-lan';; *neigh*) echo '10.0.0.1 dev br-lan lladdr aa:bb:cc:dd:ee:ff REACHABLE';; esac",
-		"ping": "exit 0",
-		"iw":   "exit 1",
-	}
+	all := map[string]string{"iw": "exit 1"}
 	for k, v := range stubs {
 		all[k] = v
 	}
@@ -140,42 +135,43 @@ func runMeshProbe(t *testing.T, stubs map[string]string) []string {
 	return splitInventorySections(string(out))["uplink"]
 }
 
-func TestMeshProbeScriptFailsClosedAndFallsBack(t *testing.T) {
-	brctl := `echo 'port no	mac addr		is local?	ageing timer'; echo '  2	aa:bb:cc:dd:ee:ff	no		   1.00'; echo '  1	11:22:33:44:55:66	yes		   0.00'`
-	iwOK := `case "$*" in dev) printf 'phy#0\n\tInterface mesh0\n';; *info*) echo 'type mesh point';; *station*) :;; esac`
-
-	// iw errors out: peers must read "?", never 0.
-	lines := runMeshProbe(t, map[string]string{"brctl": brctl})
-	u := parseMeshUplink(lines)
-	if u.GatewayPort != "lan2" || u.PortKind != "wired" {
-		t.Errorf("brctl fallback gateway port = %q %q (%v)", u.GatewayPort, u.PortKind, lines)
+func TestMeshProbeScriptCountsPeersFailsClosed(t *testing.T) {
+	// iw errors out: peers must read "?", never 0, and the app must refuse.
+	u := parseMeshUplink(runMeshProbe(t, nil))
+	u.Medium, u.LinkKnown = mediumCable, true
+	if u.MeshPeers != 1<<20 {
+		t.Fatalf("iw failure = %+v", u)
 	}
 	if ok, _ := meshUplinkProof(u); ok {
-		t.Errorf("iw failure must not prove safety: %v", lines)
+		t.Fatal("iw failure must not prove safety")
 	}
 
-	// iw works and shows no peers: proof passes.
-	lines = runMeshProbe(t, map[string]string{"brctl": brctl, "iw": iwOK})
-	if ok, why := meshUplinkProof(parseMeshUplink(lines)); !ok {
-		t.Errorf("clean probe refused: %s (%v)", why, lines)
+	// iw works and shows no peers: the proof depends only on the stored medium.
+	iwOK := `case "$*" in dev) printf 'phy#0\n\tInterface mesh0\n';; *info*) echo 'type mesh point';; *station*) : ;; esac`
+	u = parseMeshUplink(runMeshProbe(t, map[string]string{"iw": iwOK}))
+	u.Medium, u.LinkKnown = mediumCable, true
+	if !u.MeshSeen || !u.WDSSeen || u.MeshPeers != 0 {
+		t.Fatalf("clean probe = %+v", u)
+	}
+	if ok, why := meshUplinkProof(u); !ok {
+		t.Fatalf("clean probe refused: %s", why)
 	}
 
-	// Neither bridge nor brctl can tell: refuse, do not guess.
-	lines = runMeshProbe(t, map[string]string{"iw": iwOK})
-	if ok, _ := meshUplinkProof(parseMeshUplink(lines)); ok {
-		t.Errorf("unknown gateway port was accepted: %v", lines)
+	// A connected mesh station is counted.
+	withPeer := `case "$*" in dev) printf 'phy#0\n\tInterface mesh0\n';; *info*) echo 'type mesh point';; *station*) echo Station aa:bb:cc:dd:ee:ff;; esac`
+	u = parseMeshUplink(runMeshProbe(t, map[string]string{"iw": withPeer}))
+	u.Medium, u.LinkKnown = mediumCable, true
+	if u.MeshPeers != 1 {
+		t.Fatalf("peer count = %+v", u)
 	}
-
-	// `bridge fdb` still wins when present.
-	lines = runMeshProbe(t, map[string]string{"iw": iwOK, "bridge": "echo 'aa:bb:cc:dd:ee:ff dev lan1 master br-lan'"})
-	if u := parseMeshUplink(lines); u.GatewayPort != "lan1" {
-		t.Errorf("bridge fdb port = %q", u.GatewayPort)
+	if ok, _ := meshUplinkProof(u); ok {
+		t.Fatal("a connected mesh peer must keep meshing on")
 	}
 }
 
 func TestMeshGateBlocksUnprovenMeshOff(t *testing.T) {
 	good := func() (meshUplink, bool) {
-		return parseMeshUplink([]string{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0", "wdspeers 0"}), true
+		return meshUplink{Medium: mediumCable, LinkKnown: true, MeshSeen: true, WDSSeen: true}, true
 	}
 	never := func() (meshUplink, bool) { t.Fatal("probe ran for a non-mesh change"); return meshUplink{}, false }
 	cfg := meshAP()
@@ -198,7 +194,7 @@ func TestMeshGateBlocksUnprovenMeshOff(t *testing.T) {
 			t.Errorf("probe failure status = %d for %+v", st, items)
 		}
 		wifi := func() (meshUplink, bool) {
-			return parseMeshUplink([]string{"default phy0-sta0 wireless", "meshpeers 0", "wdspeers 0"}), true
+			return meshUplink{Medium: mediumWifiBackhaul, LinkKnown: true, MeshSeen: true, WDSSeen: true}, true
 		}
 		if st, msg := meshGate(cfg, items, wifi); st != http.StatusConflict || msg == "" {
 			t.Errorf("wireless uplink status = %d for %+v", st, items)

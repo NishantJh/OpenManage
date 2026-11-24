@@ -261,7 +261,7 @@ var readOperationBucket = map[string]string{
 	"applyHealthOperation":        "not stored: dnsmasq and radio running state compared before and after one apply (safety re-check); outcome is the change's status and detail",
 	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
 	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
-	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",
+	"meshProbeOperation":          "wifi / mesh uplink (mesh and WDS peer counts, ingestMeshUplink)",
 	"nrsyncdStatusOperation":      "wifi / neighbour sync (ingestNeighSync)",
 	"nrsyncdVerifyOperation":      "wifi / neighbour sync (ingestNeighSync)",
 	"nrsyncdNeighborsOperation":   "wifi / neighbour sync (ingestNeighSync)",

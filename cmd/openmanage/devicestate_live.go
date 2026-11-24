@@ -60,16 +60,13 @@ func (a *app) ingestManifest(ctx context.Context, source, deviceID string, m fir
 	a.ingestInventoryFacts(ictx, source, deviceID, m)
 }
 
-// ingestMeshUplink stores what the mesh probe saw: where the uplink leaves the device and how
-// many mesh or WDS peers hang off it.
+// ingestMeshUplink stores what the mesh probe saw: how many mesh or WDS peers hang off the
+// device. The uplink medium is a link fact in the connections store (C7c), not stored here.
 func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u meshUplink) {
-	if !u.Known {
+	if !u.MeshSeen && !u.WDSSeen {
 		return
 	}
-	f := map[string]string{
-		"default_dev": u.DefaultDev, "default_kind": u.DefaultKind,
-		"gateway_port": u.GatewayPort, "port_kind": u.PortKind,
-	}
+	f := map[string]string{}
 	if u.MeshSeen {
 		f["mesh_peers"] = strconv.Itoa(u.MeshPeers)
 	}

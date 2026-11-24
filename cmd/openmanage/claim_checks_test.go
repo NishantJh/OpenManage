@@ -39,9 +39,12 @@ func TestCheckClaims(t *testing.T) {
 		{"no Wi-Fi claimed, none found", ap, func(f *claimFacts) { f.Role = "access_point"; f.WifiAbsent = true }, ""},
 		{"no claim made", ap, func(f *claimFacts) { f.Role = "router"; f.ClaimedRole = false }, ""},
 		{"no records yet", claimFacts{Name: "New", Role: "router", ClaimedRole: true}, func(f *claimFacts) {}, ""},
-		{"cabled but Wi-Fi uplink", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", Mesh: map[string]string{"port_kind": "wireless"}}, func(f *claimFacts) {}, "wiring"},
-		{"port differs", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", LocalPort: "lan2", Mesh: map[string]string{"port_kind": "wired", "gateway_port": "lan1"}}, func(f *claimFacts) {}, "wiring"},
-		{"port same", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", LocalPort: "lan1", Mesh: map[string]string{"port_kind": "wired", "gateway_port": "lan1"}}, func(f *claimFacts) {}, ""},
+		{"cabled but Wi-Fi uplink", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch",
+			Observed: observedUplink{Known: true, Medium: mediumWifiBackhaul, Port: "lan1"}}, func(f *claimFacts) {}, "wiring"},
+		{"port differs", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", LocalPort: "lan2",
+			Observed: observedUplink{Known: true, Medium: mediumCable, Port: "lan1"}}, func(f *claimFacts) {}, "wiring"},
+		{"port same", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", LocalPort: "lan1",
+			Observed: observedUplink{Known: true, Medium: mediumCable, Port: "lan1"}}, func(f *claimFacts) {}, ""},
 		{"wiring never probed", claimFacts{Name: "Loft", ClaimedWires: true, UplinkKind: "switch", LocalPort: "lan2"}, func(f *claimFacts) {}, ""},
 	}
 	for _, c := range cases {

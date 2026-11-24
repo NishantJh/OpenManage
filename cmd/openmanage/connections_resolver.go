@@ -220,6 +220,32 @@ func addLinkEvidenceOnce(ctx context.Context, tx pgx.Tx, e linkEvidence) error {
 	return err
 }
 
+// observedUplink is what the devices alone say about one device's uplink, with no user-set
+// link applied (C7c). The wiring claim check compares the user's answer with this.
+type observedUplink struct {
+	Port   string
+	Medium string
+	Known  bool
+}
+
+// observedDeviceUplinks resolves the stored observations with no confirmed links, so a
+// user-set row cannot hide the evidence. It reads the store only and contacts no device.
+func (a *app) observedDeviceUplinks(ctx context.Context) (map[string]observedUplink, error) {
+	in, _, err := a.linkNetworkInput(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in.Confirmed = nil
+	out := map[string]observedUplink{}
+	for _, l := range connections.Resolve(in) {
+		if l.ChildKind != linkDevice || l.State != linkInferred {
+			continue
+		}
+		out[l.ChildID] = observedUplink{Port: l.ChildPort, Medium: l.Medium, Known: true}
+	}
+	return out, nil
+}
+
 // refreshNetworkLinks is the poll hook: record what the read saw, then resolve links from the
 // store. Best effort; a failure leaves the last stored links alone and is never shown raw.
 func (a *app) refreshNetworkLinks(parent context.Context) {

@@ -49,46 +49,27 @@ func meshOffChange(cfg uciConfig, section string) (key, value string, ok bool) {
 }
 
 type meshUplink struct {
-	DefaultDev, DefaultKind string
-	GatewayPort, PortKind   string
-	MeshPeers, WDSPeers     int
-	MeshSeen, WDSSeen       bool // the count lines were present; a missing line is not "zero"
-	Known                   bool
+	// Medium and LinkKnown come from the connections store (C7c): cable, wifi_backhaul, or
+	// no stored link at all. The probe itself only counts mesh and WDS peers.
+	Medium              string
+	LinkKnown           bool
+	MeshPeers, WDSPeers int
+	MeshSeen, WDSSeen   bool // the count lines were present; a missing line is not "zero"
 }
 
-// meshProbeScript builds the read-only probe for a given sysfs net directory (a test
-// points it at a fake tree). It prints "@@uplink" lines. A missing tool never counts as
-// "no peers": the peer lines say "?" when iw cannot be read, which the parser treats as
-// peers present. The gateway port is looked up with `bridge fdb`, then `brctl showmacs`
-// (stock OpenWrt has neither by default); with neither, no gwport line is printed.
+// meshProbeScript builds the read-only peer count for a given sysfs net directory (a test
+// points it at a fake tree). It prints "meshpeers N" and "wdspeers N". A missing tool never
+// counts as "no peers": the peer line says "?", which the parser treats as peers present.
 func meshProbeScript(sysfs string) string {
 	return strings.ReplaceAll(`exec 2>/dev/null
 SYS=@SYS@
-cls() { if [ -d $SYS/$1/wireless ] || [ -e $SYS/$1/phy80211 ]; then echo wireless; elif [ -d $SYS/$1/bridge ]; then echo bridge; else echo wired; fi; }
 echo @@uplink
-set -- $(ip -4 route show default | awk '{for(i=1;i<NF;i++){if($i=="dev")d=$(i+1);if($i=="via")g=$(i+1)}if(d!=""){print d,g;exit}}')
-d=$1; g=$2
-if [ -n "$d" ]; then
-echo "default $d $(cls $d)"
-if [ -d $SYS/$d/bridge ] && [ -n "$g" ]; then
-ping -c 1 -W 1 $g >/dev/null
-m=$(ip neigh show $g dev $d | awk '{for(i=1;i<NF;i++)if($i=="lladdr"){print $(i+1);exit}}')
-if [ -n "$m" ]; then
-p=$(bridge fdb show br $d | awk -v m="$m" '$1==m && $0 !~ /self|permanent/ {for(i=1;i<NF;i++)if($i=="dev"){print $(i+1);exit}}')
-if [ -z "$p" ]; then
-pn=$(brctl showmacs $d | awk -v m="$m" 'tolower($2)==m && $3=="no" {print $1; exit}')
-if [ -n "$pn" ]; then for q in $SYS/$d/brif/*; do [ "$(printf %d $(cat $q/port_no))" = "$pn" ] && p=${q##*/}; done; fi
-fi
-if [ -n "$p" ]; then echo "gwport $p $(cls $p)"; fi
-fi
-fi
-fi
 n=0; bad=0
-ifs=$(iw dev) || bad=1
+ifs=$(iw dev 2>/dev/null) || bad=1
 for i in $(echo "$ifs" | awk '$1=="Interface"{print $2}'); do
-inf=$(iw dev $i info) || { bad=1; continue; }
+inf=$(iw dev $i info 2>/dev/null) || { bad=1; continue; }
 if echo "$inf" | grep -q 'type mesh point'; then
-dump=$(iw dev $i station dump) || { bad=1; continue; }
+dump=$(iw dev $i station dump 2>/dev/null) || { bad=1; continue; }
 c=$(echo "$dump" | grep -c '^Station'); n=$((n+c))
 fi
 done
@@ -101,64 +82,46 @@ true`, "@SYS@", sysfs)
 var meshProbeCommand = meshProbeScript("/sys/class/net")
 
 var meshProbeOperation = operation{
-	Name: "mesh_uplink_probe", Label: "Mesh uplink probe", Class: operationRead,
-	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 2048,
+	Name: "mesh_peer_probe", Label: "Mesh peer probe", Class: operationRead,
+	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 1024,
 	Audit: auditBestEffort, command: meshProbeCommand,
 }
 
-// parseMeshUplink reads the probe's "@@uplink" lines. Malformed lines are ignored, which
-// can only make the proof weaker, never stronger.
+// parseMeshUplink reads the probe's peer count lines. Malformed lines are ignored, which can
+// only make the proof weaker, never stronger.
 func parseMeshUplink(lines []string) meshUplink {
 	var u meshUplink
-	validKind := func(k string) bool { return k == "wired" || k == "wireless" || k == "bridge" }
 	for _, line := range lines {
 		f := strings.Fields(line)
-		if len(f) != 3 && !(len(f) == 2 && (f[0] == "meshpeers" || f[0] == "wdspeers")) {
+		if len(f) != 2 || (f[0] != "meshpeers" && f[0] != "wdspeers") {
 			continue
 		}
-		switch f[0] {
-		case "default":
-			if uplinkNamePattern.MatchString(f[1]) && validKind(f[2]) {
-				u.DefaultDev, u.DefaultKind, u.Known = f[1], f[2], true
-			}
-		case "gwport":
-			if uplinkNamePattern.MatchString(f[1]) && validKind(f[2]) {
-				u.GatewayPort, u.PortKind = f[1], f[2]
-			}
-		case "meshpeers", "wdspeers":
-			n, err := strconv.Atoi(f[1])
-			if err != nil || n < 0 {
-				n = 1 << 20 // unreadable counts as "peers present"
-			}
-			if f[0] == "meshpeers" {
-				u.MeshPeers, u.MeshSeen = n, true
-			} else {
-				u.WDSPeers, u.WDSSeen = n, true
-			}
+		n, err := strconv.Atoi(f[1])
+		if err != nil || n < 0 {
+			n = 1 << 20 // unreadable counts as "peers present"
+		}
+		if f[0] == "meshpeers" {
+			u.MeshPeers, u.MeshSeen = n, true
+		} else {
+			u.WDSPeers, u.WDSSeen = n, true
 		}
 	}
 	return u
 }
 
-// meshUplinkProof says whether the AP is demonstrably cabled to the router and no other
-// AP hangs off its mesh. The string is the plain-language reason when it is not.
+// meshUplinkProof says whether the AP is demonstrably cabled to the router and no other AP
+// hangs off its mesh. The medium comes from the connections store (C7c), never from a
+// private forwarding-table probe. The string is the plain-language reason when it is not.
 func meshUplinkProof(u meshUplink) (bool, string) {
-	if !u.Known {
-		return false, "no default route was found, so the cable to the router could not be confirmed"
+	if !u.LinkKnown {
+		return false, "no stored connection says how this access point reaches the router; keeping mesh on to be safe"
 	}
-	switch u.DefaultKind {
-	case "wireless":
-		return false, "this access point reaches the router over Wi-Fi (" + u.DefaultDev + "); its mesh is a real wireless link"
-	case "bridge":
-		if u.GatewayPort == "" {
-			return false, "could not see which port the router is reached through; keeping mesh on to be safe"
-		}
-		if u.PortKind != "wired" {
-			return false, "the router is reached through a wireless port (" + u.GatewayPort + "); its mesh is a real wireless link"
-		}
-	case "wired":
+	switch u.Medium {
+	case mediumCable:
+	case mediumWifiBackhaul:
+		return false, "this access point reaches the router over Wi-Fi; its mesh is a real wireless link"
 	default:
-		return false, "the uplink could not be classified"
+		return false, "the uplink medium is not known; keeping mesh on to be safe"
 	}
 	if !u.MeshSeen || !u.WDSSeen {
 		return false, "could not count the access points linked to this one over mesh or WDS; keeping mesh on to be safe"
@@ -169,7 +132,8 @@ func meshUplinkProof(u meshUplink) (bool, string) {
 	return true, ""
 }
 
-// probeMeshUplink runs the read-only probe over a fresh verified SSH session.
+// probeMeshUplink counts mesh and WDS peers over a fresh verified SSH session and reads the
+// AP's uplink medium from the connections store. No forwarding table is read for the uplink.
 func (a *app) probeMeshUplink(ctx context.Context, deviceID string) (meshUplink, bool) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
@@ -185,6 +149,11 @@ func (a *app) probeMeshUplink(ctx context.Context, deviceID string) (meshUplink,
 		return meshUplink{}, false
 	}
 	u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
+	if links, err := loadLinks(ctx, a.db); err == nil {
+		if l := deviceLink(links, deviceID); l != nil && (l.State == linkConfirmed || l.State == linkInferred) {
+			u.Medium, u.LinkKnown = l.Medium, true
+		}
+	}
 	a.ingestMeshUplink(ctx, ingestSourceRefresh, deviceID, u)
 	return u, true
 }

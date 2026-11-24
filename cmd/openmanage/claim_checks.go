@@ -39,7 +39,7 @@ type claimFacts struct {
 	Radios       int
 	Interfaces   []map[string]string // network/interface records
 	Subnets      []map[string]string // addresses/subnet records (dhcp sections)
-	Mesh         map[string]string   // wifi/mesh uplink record, nil when never probed
+	Observed     observedUplink      // devices-only uplink evidence, from the connections store (C7c)
 }
 
 // claimQuestion is one disagreement. Mine and Seen are plain words for the card; Signature
@@ -117,15 +117,14 @@ func checkClaims(id string, f claimFacts) []claimQuestion {
 				"No Wi-Fi", "Has Wi-Fi radios", "Use has Wi-Fi", "false")
 		}
 	}
-	if f.ClaimedWires && f.Mesh != nil {
-		kind := f.Mesh["port_kind"]
+	if f.ClaimedWires && f.Observed.Known {
 		switch {
-		case kind == "wireless" && (f.UplinkKind == "router" || f.UplinkKind == "switch"):
+		case f.Observed.Medium == mediumWifiBackhaul && (f.UplinkKind == "router" || f.UplinkKind == "switch"):
 			add(claimWiring, "You said "+f.Name+" is cabled to the "+f.UplinkKind+". It reaches the network over Wi-Fi.",
 				"Cabled to the "+f.UplinkKind, "Connected over Wi-Fi", "Use automatic wiring", "auto")
-		case kind == "wired" && f.LocalPort != "" && f.Mesh["gateway_port"] != "" && f.Mesh["gateway_port"] != f.LocalPort:
-			add(claimWiring, "You said "+f.Name+" plugs in on port "+f.LocalPort+". The device sees its network on port "+f.Mesh["gateway_port"]+".",
-				"Port "+f.LocalPort, "Port "+f.Mesh["gateway_port"], "Use port "+f.Mesh["gateway_port"], f.Mesh["gateway_port"])
+		case f.Observed.Medium == mediumCable && f.LocalPort != "" && f.Observed.Port != "" && f.Observed.Port != f.LocalPort:
+			add(claimWiring, "You said "+f.Name+" plugs in on port "+f.LocalPort+". The device sees its network on port "+f.Observed.Port+".",
+				"Port "+f.LocalPort, "Port "+f.Observed.Port, "Use port "+f.Observed.Port, f.Observed.Port)
 		}
 	}
 	return out
@@ -187,11 +186,21 @@ func (a *app) loadClaimFacts(ctx context.Context, q interface {
 		case cat == "wifi" && ent == "radio":
 			f.HasConfig = true
 			f.Radios++
-		case cat == "wifi" && ent == entityMeshUplink:
-			f.Mesh = fields
 		}
 	}
-	return facts, order, rec.Err()
+	if err := rec.Err(); err != nil {
+		return nil, nil, err
+	}
+	ups, err := a.observedDeviceUplinks(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for id, f := range facts {
+		if u, ok := ups[id]; ok {
+			f.Observed = u
+		}
+	}
+	return facts, order, nil
 }
 
 // openClaimQuestions lists the disagreements nobody has answered yet, in a stable order.

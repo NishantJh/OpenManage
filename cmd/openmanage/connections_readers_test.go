@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -88,7 +89,54 @@ func TestNetworkPathReadsStore(t *testing.T) {
 	}
 }
 
-// The planner sees the switch and its ports on the stored path for the manual step.
+// The wiring claim check's evidence is resolved by the connections module with no confirmed
+// links applied, so the user's own row cannot hide what the devices see (C7c).
+func TestObservedDeviceUplinksIgnoreConfirmedRow(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	ctx := context.Background()
+	a := &app{db: db}
+	const routerMAC, apMAC = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:10"
+	var routerID, apID string
+	if err := db.QueryRow(ctx, `INSERT INTO devices(name,address,role) VALUES('Router','10.0.0.1','router') RETURNING id::text`).Scan(&routerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO devices(name,address,role) VALUES('Attic AP','10.0.0.10','access_point') RETURNING id::text`).Scan(&apID); err != nil {
+		t.Fatal(err)
+	}
+	arrp := map[string]string{"10.0.0.1": routerMAC, "10.0.0.10": apMAC}
+	a.ingestPortObservation(ctx, ingestSourcePoll, routerID, vlanObservation{
+		Kinds:      map[string]string{"br-lan": "bridge", "lan2": "ethernet"},
+		Neighbours: arrp, FDB: map[string]string{apMAC: "lan2"},
+	})
+	a.ingestPortObservation(ctx, ingestSourcePoll, apID, vlanObservation{
+		Kinds:      map[string]string{"br-lan": "bridge", "lan1": "ethernet"},
+		Neighbours: arrp, FDB: map[string]string{routerMAC: "lan1"},
+	})
+	// A user-set link names a different port; the devices-only answer must still say lan1.
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkDevice, ChildID: apID, ChildPort: "lan3",
+		ParentKind: linkDevice, ParentID: routerID, ParentPort: "lan4", Source: linkSourceWiring}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := a.observedDeviceUplinks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ap, ok := got[apID]
+	if !ok || !ap.Known || ap.Port != "lan1" || ap.Medium != mediumCable {
+		t.Fatalf("observed AP uplink = %#v", ap)
+	}
+	if _, ok := got[routerID]; ok {
+		t.Fatal("the router must have no uplink")
+	}
+}
+
 func TestVLANSwitchPortStepsUseStoredPath(t *testing.T) {
 	path := []vlanplan.PathLink{
 		{ParentKind: "device", ParentID: "router", ParentPort: "lan3", ChildKind: "switch", ChildID: "sw", ChildName: "Hall switch", ChildPort: "port 1", Medium: vlanplan.MediumCable, State: vlanplan.StateConfirmed},
