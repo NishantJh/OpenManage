@@ -115,7 +115,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.4 Wi-Fi
 
-- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant.
+- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant. Partly done 2026-11-24 ([lab item 5](tests/lab-item5-2026-11-24.md)): usteer setup, roaming check, WPA3/OWE gate, R10, R11, auto channel preview proven on the AX23 (2 bugs fixed); roam, R4, nrsyncd, R5 apply all not run (no clients, one AP).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert (2026-11-08 AX23 run: planner correct, nothing applied).
 - [ ] R5 "Apply all suggestions" on real APs.
 - [x] R1b apk swap: swap and rollback proven on the lab AX23 2026-11-21 ([lab proof](tests/lab-proof-2026-11-21.md)). Open: preview warning when feed drift upgrades other packages.
