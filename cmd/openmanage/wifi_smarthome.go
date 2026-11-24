@@ -307,7 +307,7 @@ func smartHomeUpdateOperation(secs2G, disableOther []string) operation {
 }
 
 func (a *app) loadSmartHomeDevices(w http.ResponseWriter, r *http.Request) ([]roamingDevice, bool) {
-	rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+	rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load enrolled devices")
 		return nil, false
