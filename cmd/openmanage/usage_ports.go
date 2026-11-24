@@ -156,6 +156,9 @@ type portClientView struct {
 	MACHint string `json:"mac_hint"`
 	MAC     string `json:"mac,omitempty"` // administrators only; filled per request
 	IP      string `json:"ip,omitempty"`
+	// rawMAC is the wired client's full address, kept in memory only (never serialised) so
+	// withUsageMACs can show it to administrators when no stored client row exists.
+	rawMAC string
 }
 
 // deleteUsageIface forgets an interface that is now known to be a conduit, so old rows from
@@ -285,7 +288,7 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		if name == "" {
 			name = a.leaseNames.lookup(r.mac)
 		}
-		view := portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac]}
+		view := portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac], rawMAC: r.mac}
 		if k := keyOf[r.mac]; k != "" {
 			view.ID = hex.EncodeToString([]byte(k))
 		}

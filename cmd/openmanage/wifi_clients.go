@@ -880,7 +880,9 @@ func (a *app) withUsageMACs(ctx context.Context, role string, v usageView) usage
 		cl := make([]portClientView, len(ifs[i].Clients))
 		copy(cl, ifs[i].Clients)
 		for j := range cl {
-			cl[j].MAC = macs[cl[j].ID]
+			if cl[j].MAC = cl[j].rawMAC; cl[j].MAC == "" {
+				cl[j].MAC = macs[cl[j].ID]
+			}
 		}
 		ifs[i].Clients = cl
 	}
