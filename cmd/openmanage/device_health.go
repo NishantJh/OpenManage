@@ -104,8 +104,14 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var detail *healthDetail
+	var offload *offloadRecord
 	if ctx.Err() == nil {
 		detail = collectHealthDetail(ctx, session)
+		if res := session.run(offloadDetectOperation); res.Status == "ok" {
+			if off := parseOffloadDetect(res.Output); off.Known {
+				offload = &off
+			}
+		}
 	}
 
 	deviceStatus := "online"
@@ -115,6 +121,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		outcome = "partial"
 	}
 	inv := inventoryFromResults(results)
+	inv.Offload = offload
 	// Manual checks also write devices.status, so they alert too; otherwise the next
 	// scheduled check would read the new status as "unchanged" and stay silent. The device
 	// work has its own timeout; persist with a fresh short context so a slow check still

@@ -18,6 +18,8 @@ type deviceInventory struct {
 	Distribution string
 	// Layout is the board.json and LED read of the same session (S14); zero when not read.
 	Layout *boardLayout
+	// Offload is the hardware/flow offload read of the same session (NO0); nil when not read.
+	Offload *offloadRecord
 }
 
 // parseSystemBoard reads `ubus call system board` output. Real hardware reports model

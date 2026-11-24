@@ -67,6 +67,11 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		l := parseBoardFacts(res.Output)
 		out.Inventory.Layout = &l
 	}
+	if res := session.run(offloadDetectOperation); res.Status == "ok" {
+		if off := parseOffloadDetect(res.Output); off.Known {
+			out.Inventory.Offload = &off
+		}
+	}
 	return out, nil
 }
 

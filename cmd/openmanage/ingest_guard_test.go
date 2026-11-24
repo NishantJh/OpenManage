@@ -252,6 +252,7 @@ var readOperationBucket = map[string]string{
 	"opBootID":                    "not stored: boot id compared before and after a reboot inside one job",
 	"firmwareInventoryOperation":  "device / device, device / package (ingestInventoryOutput, ingestManifest) and firmware_inventories",
 	"boardFactsOperation":         "device / board, device / led (ingestBoardFacts, via ingestFactsAs)",
+	"offloadDetectOperation":      "system / offload (ingestOffloadFacts, via ingestFactsAs)",
 	"healthDetailOperation":       "device / health detail, device / resources (ingestHealthDetail)",
 	"maintenanceServiceOperation": "device / services (ingestServices)",
 	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",

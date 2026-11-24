@@ -27,6 +27,7 @@ import type {
 import { deviceTabPath, navigate } from "../nav";
 import TimezoneInput from "./TimezoneInput";
 import TemplateCopy from "./TemplateCopy";
+import FasterRoutingCard from "./FasterRoutingCard";
 import {
   BasketBar,
   Button,
@@ -926,6 +927,14 @@ export default function DeviceSettings({
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
+                {current?.key === "firewall" && selectedDevice && (
+                  <FasterRoutingCard
+                    device={selectedDevice}
+                    role={role}
+                    simple={simple}
+                    onApplied={() => void refreshSettings()}
+                  />
+                )}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
                     {visiblePageFields.map((f, i) => {

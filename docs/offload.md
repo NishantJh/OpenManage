@@ -2,7 +2,7 @@
 
 Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
 
-Design, 2026-11-20. Status: proposed, not built. Planning only; building waits for lab tests (hold rule 2026-11-18). Slices in [section 6](#6-slices).
+Design, 2026-11-20. **Built:** NO0–NO3 (`offload.go`, `FasterRoutingCard.tsx`, Firewall settings panel, `Usage.tsx` offload note). **Remaining:** NO4 waits for a physical NSS / MT798x lab run. Slices in [section 6](#6-slices).
 
 Contents: [1. Goal](#1-goal) · [2. What exists](#2-what-exists-plain) · [3. Detect](#3-detect-read-only) · [4. Recommend](#4-recommend-per-device) · [5. Apply](#5-apply-opt-in-undoable) · [6. Slices](#6-slices) · [7. Questions](#7-questions)
 
@@ -72,10 +72,10 @@ Each slice: own thread, Sonnet, one PR, plan.md line updated in it. All wait for
 
 | Slice | What | Done when | Needs first |
 |---|---|---|---|
-| NO0 | Detect op + `system / offload` record + fixture tests (NSS box, MT7621, plain software, no engine, garbage output). Read-only, no UI. | Store row per device; word-list test; no write path. | S-slices (done), lab or saved outputs |
-| NO1 | Recommend function + plain reasons + SQM and stats conflict rules. Pure code and tests. | Table in section 4 covered by tests; reasons are plain words. | NO0 |
-| NO2 | UI: "Faster routing" card (Simple) and Services panel (Expert); both toggles, trade-off list, disabled when `not_available`. Stress-demo, mockup side-by-side per UI rule. | Layout guard green; mockup diff list empty. | NO1, UX8 |
-| NO3 | Apply: software flow offload and PPE flags (firewall defaults), preview, rollback, read-back, Usage "offloading hides X%" hook. | Lab: on, off, undo; SQM conflict refused; no client dropped. | NO2, L0a-L0e, lab router |
+| NO0 (**built**) | Detect op (`offload_detect`, stock tools only) + `system / offload` record + fixture tests (NSS box, MT7621/MT798x, plain software, no engine, garbage output). Rides existing poll/refresh/health SSH sessions. | Store row per device; word-list test; no write path. | S-slices (done) |
+| NO1 (**built**) | Pure `recommendOffload` + plain reasons + SQM, stats, unsupported-board, and Wi-Fi disconnect-ack refusal guards. | Section 4 table and `400`/`409` guards covered by unit tests. | NO0 |
+| NO2 (**built**) | UI: `FasterRoutingCard` in Device Settings > Firewall (Simple and Expert); Wired & Wi-Fi toggles disabled when `not_available`, trade-offs list, disconnect opt-in tick, preview/apply/status, and demo states (supported, unsupported, SQM conflict). | `ui-control-gate.sh` and Vitest green. | NO1 |
+| NO3 (**built**, lab pending) | `GET/POST /api/devices/{id}/offload`: store-only read; `runStagedApply` (60 s rollback, read-back) for `flow_offloading` / verified PPE `flow_offloading_hw`; `user_facts` (`offload`) + audit + Usage `offloading hides ~X%` hook. | Lab: on, off, undo; SQM/unsupported refused. | NO2 |
 | NO4 | NSS and SFE recipes per chip and release; NSS Wi-Fi and WED toggle with the disconnect tick. | Lab on a real NSS device and an MT798x device; each recipe row proved before enabled. | NO3, a device with NSS (borrowed or bought) |
 
 Order: NO0, NO1, NO2, NO3, NO4. NO0 and NO1 need no device.

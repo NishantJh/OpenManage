@@ -83,7 +83,7 @@ Three levels. Every option on a device is reachable at one of them.
 | Network > DHCP: static leases | **Addresses** (owner) | Built | Simple | – |
 | Network > Hostnames, DNS records | Settings > DHCP and DNS > Names | Missing | Advanced | L15 |
 | Network > Static routes, rules | Settings > Routes | Missing | Advanced | L16 |
-| Network > Firewall: zones, forwards, rules, NAT, IP sets | Settings > Firewall | 6 options, unsafe (P2-8) | Advanced; "Open a port" card in Simple (router only) | L17, L18 |
+| Network > Firewall: zones, forwards, rules, NAT, IP sets | Settings > Firewall (`FasterRoutingCard` built at top for both modes) | 6 zone options + Faster routing offload card | Advanced; "Open a port" card (planned) and "Faster routing" card (built) in Simple | L17, L18, NO2 |
 | Network > Diagnostics | Device page **Tools**: ping, traceroute, name lookup with a typed target | Fixed triage checks only | Advanced | L23 |
 | (no LuCI page) Find this device | Device page header menu and Tools: "Find this device" blinks its light | Missing | Simple | L23 |
 | Network > SQM, DDNS, UPnP, WireGuard (only VPN; no OpenVPN or Tailscale), others | Settings > Services, shown only when the package is installed; else an "Install" card | Missing | Advanced | L21 |
