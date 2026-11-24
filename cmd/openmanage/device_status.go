@@ -46,7 +46,7 @@ var (
 	statusCountersOperation = operation{
 		Name: "status_counters", Label: "Read firewall counters", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: 64 * 1024, Audit: auditBestEffort,
-		command: `nft list counters 2>/dev/null || iptables -vnL 2>/dev/null`,
+		command: `nft list counters 2>/dev/null; echo @@IPT; iptables -vnL 2>/dev/null`,
 	}
 	statusProcessesOperation = operation{
 		Name: "status_processes", Label: "Read process summary", Class: operationRead, Roles: rolesOperate,
@@ -54,12 +54,12 @@ var (
 		command: `ps 2>/dev/null`,
 	}
 	statusSystemLogOperation = operation{
-		Name: "status_system_log", Label: "Read the system log", Class: operationRead, Roles: rolesAll,
+		Name: "status_system_log", Label: "Read the system log", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: statusLogOutputLimit, Audit: auditBestEffort,
 		command: `logread 2>/dev/null`,
 	}
 	statusKernelLogOperation = operation{
-		Name: "status_kernel_log", Label: "Read the kernel log", Class: operationRead, Roles: rolesAll,
+		Name: "status_kernel_log", Label: "Read the kernel log", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: statusLogOutputLimit, Audit: auditBestEffort,
 		command: `dmesg 2>/dev/null`,
 	}
@@ -68,8 +68,8 @@ var (
 // --- scrubbing ------------------------------------------------------------------------------
 
 var (
-	// keyword=value and keyword: value pairs, quoted or not
-	statusSecretPair = regexp.MustCompile(`(?i)\b(password|passwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa-psk|auth[_-]?secret)\b(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`)
+	// keyword=value and keyword: value pairs, quoted or not, including JSON `"password":"x"`.
+	statusSecretPair = regexp.MustCompile(`(?i)\b(password|passwd|pass|pwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa[_-]?psk|psk[_-]?key|secret[_-]?key|auth[_-]?secret)("?\s*[=:]\s*"?)([^"',;\s]+|"[^"]*"|'[^']*')`)
 	statusBearer     = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)
 	// keyword followed by a quoted value without '=' or ':' (UCI-style lines in logs)
 	statusSecretQuoted = regexp.MustCompile(`(?i)\b(password|passwd|psk|passphrase|secret|token|api[_-]?key|private[_-]?key|wpa-psk|auth[_-]?secret)\s+("[^"]*"|'[^']*')`)
@@ -112,7 +112,16 @@ func parseStatusRoutes(out string) []statusRoute {
 			}
 			r := statusRoute{Family: fam, Line: line}
 			fields := strings.Fields(line)
-			if len(fields) > 0 {
+			if len(fields) == 0 {
+				continue
+			}
+			// `unreachable 10.0.0.0/8` and friends put the type before the prefix.
+			switch fields[0] {
+			case "unreachable", "blackhole", "prohibit", "throw":
+				if len(fields) > 1 {
+					r.Target = fields[1]
+				}
+			default:
 				r.Target = fields[0]
 			}
 			for j := 1; j+1 < len(fields); j++ {
@@ -127,8 +136,7 @@ func parseStatusRoutes(out string) []statusRoute {
 					}
 				}
 			}
-			if r.Target == "default" || r.Target == "unreachable" || r.Target == "blackhole" ||
-				strings.Contains(r.Target, "/") || strings.Contains(r.Target, ":") {
+			if r.Target != "" {
 				routes = append(routes, r)
 			}
 		}
@@ -189,9 +197,17 @@ func parseStatusProcesses(out string) statusProcess {
 	return p
 }
 
-// psTime reads the TIME column (hh:mm:ss or mm:ss) as seconds; 0 when absent.
+// psTime reads the TIME column (hh:mm:ss, mm:ss or BusyBox's d-hh:mm:ss) as seconds; 0 when
+// absent. A leading "d-" is days.
 func psTime(line string) int {
 	for _, f := range strings.Fields(line) {
+		days := 0
+		if i := strings.Index(f, "-"); i > 0 && i < 5 {
+			if n, err := strconv.Atoi(f[:i]); err == nil {
+				days = n
+				f = f[i+1:]
+			}
+		}
 		parts := strings.Split(f, ":")
 		if len(parts) < 2 || len(parts) > 3 {
 			continue
@@ -200,14 +216,14 @@ func psTime(line string) int {
 		total := 0
 		for _, p := range parts {
 			n, err := strconv.Atoi(p)
-			if err != nil {
+			if err != nil || n < 0 {
 				ok = false
 				break
 			}
 			total = total*60 + n
 		}
 		if ok {
-			return total
+			return days*86400 + total
 		}
 	}
 	return 0
@@ -257,39 +273,72 @@ type statusSnapshot struct {
 	Processes   statusProcess     `json:"processes"`
 }
 
-// statusRecords turns one read into volatile records.
-func statusRecords(s statusSnapshot) []deviceRecord {
+// statusSections says which sub-reads returned ok, so a failed command never overwrites good
+// stored data with zeros or an empty list.
+type statusSections struct {
+	Routes      bool
+	Connections bool
+	Counters    bool
+	Processes   bool
+}
+
+// statusRecords turns one read into volatile records. Route keys carry the position, so two
+// `default` routes (multi-WAN, WireGuard) cannot collide on the primary key.
+func statusRecords(s statusSnapshot, ok statusSections) []deviceRecord {
 	var recs []deviceRecord
-	for _, r := range s.Routes {
+	if ok.Routes {
+		for i, r := range s.Routes {
+			recs = append(recs, deviceRecord{
+				Category: "network", Entity: entityStatusRoute,
+				Key:    r.Family + " " + r.Target + " " + r.Gateway + " " + strconv.Itoa(r.Metric) + " " + strconv.Itoa(i),
+				Fields: map[string]string{"family": r.Family, "target": r.Target, "gateway": r.Gateway, "device": r.Device, "metric": strconv.Itoa(r.Metric), "line": r.Line},
+			})
+		}
+	}
+	if ok.Connections {
 		recs = append(recs, deviceRecord{
-			Category: "network", Entity: entityStatusRoute, Key: r.Family + " " + r.Target,
-			Fields: map[string]string{"family": r.Family, "target": r.Target, "gateway": r.Gateway, "device": r.Device, "metric": strconv.Itoa(r.Metric), "line": r.Line},
+			Category: "network", Entity: entityStatusConnCount, Key: "conntrack",
+			Fields: map[string]string{"used": strconv.Itoa(s.Connections.Used), "max": strconv.Itoa(s.Connections.Max)},
 		})
 	}
-	recs = append(recs, deviceRecord{
-		Category: "network", Entity: entityStatusConnCount, Key: "conntrack",
-		Fields: map[string]string{"used": strconv.Itoa(s.Connections.Used), "max": strconv.Itoa(s.Connections.Max)},
-	})
-	for i, c := range s.Counters {
-		if i >= 200 {
-			break
+	if ok.Counters {
+		for i, c := range s.Counters {
+			if i >= 200 {
+				break
+			}
+			recs = append(recs, deviceRecord{Category: "network", Entity: entityStatusCounter, Key: strconv.Itoa(i), Fields: map[string]string{"text": c}})
 		}
-		recs = append(recs, deviceRecord{Category: "network", Entity: entityStatusCounter, Key: strconv.Itoa(i), Fields: map[string]string{"text": c}})
 	}
-	recs = append(recs, deviceRecord{
-		Category: "device", Entity: entityStatusProcessSum, Key: "summary",
-		Fields: map[string]string{"total": strconv.Itoa(s.Processes.Total), "busy": strings.Join(s.Processes.Rows, "\n")},
-	})
+	if ok.Processes {
+		// ps rows carry full argv, which can hold a password or token; scrub before storing.
+		busy := make([]string, 0, len(s.Processes.Rows))
+		for _, row := range s.Processes.Rows {
+			busy = append(busy, scrubStatusText(row))
+		}
+		recs = append(recs, deviceRecord{
+			Category: "device", Entity: entityStatusProcessSum, Key: "summary",
+			Fields: map[string]string{"total": strconv.Itoa(s.Processes.Total), "busy": strings.Join(busy, "\n")},
+		})
+	}
 	return recs
 }
 
-func (a *app) ingestStatusSnapshot(ctx context.Context, source, deviceID string, s statusSnapshot) error {
-	recs := statusRecords(s)
+func (a *app) ingestStatusSnapshot(ctx context.Context, source, deviceID string, s statusSnapshot, ok statusSections) error {
+	recs := statusRecords(s, ok)
 	return a.ingestRecords(ctx, source, deviceID, recordWrite{
 		Records: recs,
 		Replace: func(c, e string) bool {
-			return (c == "network" && (e == entityStatusRoute || e == entityStatusConnCount || e == entityStatusCounter)) ||
-				(c == "device" && e == entityStatusProcessSum)
+			switch {
+			case c == "network" && e == entityStatusRoute:
+				return ok.Routes
+			case c == "network" && e == entityStatusConnCount:
+				return ok.Connections
+			case c == "network" && e == entityStatusCounter:
+				return ok.Counters
+			case c == "device" && e == entityStatusProcessSum:
+				return ok.Processes
+			}
+			return false
 		},
 	})
 }
@@ -361,28 +410,59 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	defer session.Close()
 	var snap statusSnapshot
-	if res := session.run(statusRoutesOperation); res.Status == "ok" {
+	var got statusSections
+	res := session.run(statusRoutesOperation)
+	if res.Status == "ok" {
 		snap.Routes = parseStatusRoutes(res.Output)
+		got.Routes = true
 	}
-	if res := session.run(statusConnectionsOperation); res.Status == "ok" {
+	res = session.run(statusConnectionsOperation)
+	if res.Status == "ok" {
 		snap.Connections = parseStatusConnections(res.Output)
+		got.Connections = true
 	}
-	if res := session.run(statusCountersOperation); res.Status == "ok" {
-		for _, line := range strings.Split(res.Output, "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				snap.Counters = append(snap.Counters, line)
-			}
+	res = session.run(statusCountersOperation)
+	if res.Status == "ok" {
+		got.Counters = true
+		for _, line := range parseStatusCounters(res.Output) {
+			snap.Counters = append(snap.Counters, line)
 		}
 	}
-	if res := session.run(statusProcessesOperation); res.Status == "ok" {
+	res = session.run(statusProcessesOperation)
+	if res.Status == "ok" {
 		snap.Processes = parseStatusProcesses(res.Output)
+		got.Processes = true
+	}
+	if !got.Routes && !got.Connections && !got.Counters && !got.Processes {
+		writeError(w, http.StatusBadGateway, "could not read the device status")
+		return
 	}
 	snap.ReadAt = time.Now().UTC()
-	if err := a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, snap); err != nil {
+	if err := a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, snap, got); err != nil {
 		writeError(w, http.StatusInternalServerError, "read the device, but could not save the summary")
 		return
 	}
 	writeJSON(w, http.StatusOK, snap)
+}
+
+// parseStatusCounters prefers nft's named counters and falls back to iptables when nft printed
+// nothing: on fw4 `nft list counters` exits 0 with an empty list.
+func parseStatusCounters(out string) []string {
+	parts := strings.SplitN(out, "@@IPT", 2)
+	block := parts[0]
+	if strings.TrimSpace(block) == "" && len(parts) == 2 {
+		block = parts[1]
+	}
+	var lines []string
+	for _, line := range strings.Split(block, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+		if len(lines) >= 200 {
+			break
+		}
+	}
+	return lines
 }
 
 // getDeviceStatus serves the stored snapshot. No SSH.
