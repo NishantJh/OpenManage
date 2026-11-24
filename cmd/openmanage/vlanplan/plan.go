@@ -1,17 +1,20 @@
-package main
+// Package vlanplan is the pure VLAN planner (code review D5): no database, no SSH.
+package vlanplan
 
 import (
-	"context"
 	"fmt"
 	"net"
-	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
+
+type Config = ucicfg.Config
+type Change = ucicfg.Change
 
 // VLAN plan, phase V2 (plan.md Section 10, docs/vlans.md). Read-only: it reads
 // every enrolled device live, works out what a new VLAN would need on each one, and
@@ -22,17 +25,11 @@ import (
 // SSIDs stay untouched. VLAN 1 is completed before a new VLAN is added, and a new
 // interface is only ever created, never moved.
 
-const (
-	vlanPlanBodyLimit = 4 << 10
-	vlanPlanTimeout   = 30 * time.Second
-	vlanPlanOpTTL     = 10 * time.Second
-)
-
 var vlanNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,11}$`)
 
-// vlanPreset is one starting point from the design. Overrides for internet and LAN
+// Preset is one starting point from the design. Overrides for internet and LAN
 // reachability are accepted for the Custom preset (and any preset, for advanced use).
-type vlanPreset struct {
+type Preset struct {
 	Key         string
 	DefaultVLAN int
 	DefaultName string
@@ -42,14 +39,14 @@ type vlanPreset struct {
 	Isolation   bool
 }
 
-var vlanPresets = []vlanPreset{
+var Presets = []Preset{
 	{Key: "guest", DefaultVLAN: 20, DefaultName: "guest", Internet: true, Isolation: true},
 	{Key: "iot", DefaultVLAN: 30, DefaultName: "iot", Internet: true, LANReach: true, LANReaches: true},
 	{Key: "cameras", DefaultVLAN: 40, DefaultName: "cameras", LANReaches: true},
 	{Key: "custom", DefaultVLAN: 50, DefaultName: "custom"},
 }
 
-type vlanPlanRequest struct {
+type Request struct {
 	Preset     string `json:"preset"`
 	Name       string `json:"name,omitempty"`
 	VLANID     *int   `json:"vlan_id,omitempty"`
@@ -58,22 +55,22 @@ type vlanPlanRequest struct {
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
 	// Firewall pinhole targets, as in docs/vlans.md "Firewall rules per preset".
-	HomeAssistantIP string              `json:"home_assistant_ip,omitempty"`
-	NVRIP           string              `json:"nvr_ip,omitempty"`
-	NVRPorts        string              `json:"nvr_ports,omitempty"`
-	DNSServers      []vlanServiceTarget `json:"dns_servers,omitempty"`
-	NTPServers      []vlanServiceTarget `json:"ntp_servers,omitempty"`
-	DHCPServers     []vlanServiceTarget `json:"dhcp_servers,omitempty"`
+	HomeAssistantIP string          `json:"home_assistant_ip,omitempty"`
+	NVRIP           string          `json:"nvr_ip,omitempty"`
+	NVRPorts        string          `json:"nvr_ports,omitempty"`
+	DNSServers      []ServiceTarget `json:"dns_servers,omitempty"`
+	NTPServers      []ServiceTarget `json:"ntp_servers,omitempty"`
+	DHCPServers     []ServiceTarget `json:"dhcp_servers,omitempty"`
 }
 
-// vlanServiceTarget is a user-run DNS, NTP or DHCP server. Port 0 means the protocol
+// ServiceTarget is a user-run DNS, NTP or DHCP server. Port 0 means the protocol
 // default (53, 123 or 67). The router stays the default when the list is empty.
-type vlanServiceTarget struct {
+type ServiceTarget struct {
 	Address string `json:"address"`
 	Port    int    `json:"port,omitempty"`
 }
 
-type vlanPlanFinding struct {
+type Finding struct {
 	Severity   string `json:"severity"` // blocker, warning, note
 	Code       string `json:"code"`
 	DeviceID   string `json:"device_id,omitempty"`
@@ -81,17 +78,17 @@ type vlanPlanFinding struct {
 	Text       string `json:"text"`
 }
 
-type vlanPlanDevice struct {
-	DeviceID   string         `json:"device_id"`
-	DeviceName string         `json:"device_name"`
-	Role       string         `json:"role"`
-	Status     string         `json:"status"` // ready, unchanged, blocked
-	Reason     string         `json:"reason,omitempty"`
-	Summary    []string       `json:"summary"`
-	Changes    []configChange `json:"changes"`
+type Device struct {
+	DeviceID   string   `json:"device_id"`
+	DeviceName string   `json:"device_name"`
+	Role       string   `json:"role"`
+	Status     string   `json:"status"` // ready, unchanged, blocked
+	Reason     string   `json:"reason,omitempty"`
+	Summary    []string `json:"summary"`
+	Changes    []Change `json:"changes"`
 }
 
-type vlanSwitchInstruction struct {
+type SwitchInstruction struct {
 	DeviceID       string   `json:"device_id"`
 	DeviceName     string   `json:"device_name"`
 	RouterDeviceID string   `json:"router_device_id"`
@@ -102,57 +99,57 @@ type vlanSwitchInstruction struct {
 	Steps          []string `json:"steps"`
 }
 
-type vlanPlan struct {
-	Preset    string                  `json:"preset"`
-	Name      string                  `json:"name"`
-	VLANID    int                     `json:"vlan_id"`
-	Subnet    string                  `json:"subnet"`
-	Gateway   string                  `json:"gateway"`
-	AutoID    bool                    `json:"auto_id"`
-	AutoNet   bool                    `json:"auto_subnet"`
-	ReadOnly  bool                    `json:"read_only"`
-	CheckedAt time.Time               `json:"checked_at"`
-	Findings  []vlanPlanFinding       `json:"findings"`
-	Devices   []vlanPlanDevice        `json:"devices"`
-	Switches  []vlanSwitchInstruction `json:"switches"`
+type Plan struct {
+	Preset    string              `json:"preset"`
+	Name      string              `json:"name"`
+	VLANID    int                 `json:"vlan_id"`
+	Subnet    string              `json:"subnet"`
+	Gateway   string              `json:"gateway"`
+	AutoID    bool                `json:"auto_id"`
+	AutoNet   bool                `json:"auto_subnet"`
+	ReadOnly  bool                `json:"read_only"`
+	CheckedAt time.Time           `json:"checked_at"`
+	Findings  []Finding           `json:"findings"`
+	Devices   []Device            `json:"devices"`
+	Switches  []SwitchInstruction `json:"switches"`
 }
 
-// vlanPlanInput is one device's live read: V1's observation and network parse plus
+// Input is one device's live read: V1's observation and network parse plus
 // the full configuration (for the diff and the firewall zones).
-type vlanPlanInput struct {
+type Input struct {
 	ID        string
 	Name      string
 	Address   string
 	Role      string
 	Reachable bool
 	Reason    string
-	Obs       vlanObservation
-	Cfg       uciConfig
-	Net       networkConfigInfo
-	Firewall  firewallInfo
+	Obs       Observation
+	Cfg       Config
+	Net       NetworkInfo
+	Firewall  FirewallInfo
 }
 
-type firewallZone struct {
+type FirewallZone struct {
 	Section  string
 	Name     string
 	Networks []string
 }
 
-type firewallInfo struct {
-	Zones       []firewallZone
+type FirewallInfo struct {
+	Zones       []FirewallZone
 	Forwardings map[string]bool // "src\x00dest"
 }
 
-func parseFirewallConfig(cfg uciConfig) firewallInfo {
-	fw := firewallInfo{Forwardings: map[string]bool{}}
-	for _, sec := range uciSections(cfg, "firewall", "zone") {
-		z := firewallZone{Section: sec, Name: cleanVLANValue(cfg["firewall."+sec+".name"])}
-		z.Networks = uciTokens(cfg["firewall."+sec+".network"])
+func ParseFirewallConfig(cfg Config) FirewallInfo {
+	fw := FirewallInfo{Forwardings: map[string]bool{}}
+	for _, sec := range ucicfg.Sections(cfg, "firewall", "zone") {
+		z := FirewallZone{Section: sec, Name: ucicfg.CleanValue(cfg["firewall."+sec+".name"])}
+		z.Networks = ucicfg.Tokens(cfg["firewall."+sec+".network"])
 		fw.Zones = append(fw.Zones, z)
 	}
-	for _, sec := range uciSections(cfg, "firewall", "forwarding") {
-		src := cleanVLANValue(cfg["firewall."+sec+".src"])
-		dest := cleanVLANValue(cfg["firewall."+sec+".dest"])
+	for _, sec := range ucicfg.Sections(cfg, "firewall", "forwarding") {
+		src := ucicfg.CleanValue(cfg["firewall."+sec+".src"])
+		dest := ucicfg.CleanValue(cfg["firewall."+sec+".dest"])
 		if src != "" && dest != "" {
 			fw.Forwardings[src+"\x00"+dest] = true
 		}
@@ -160,23 +157,23 @@ func parseFirewallConfig(cfg uciConfig) firewallInfo {
 	return fw
 }
 
-func findVLANPreset(key string) (vlanPreset, bool) {
-	for _, p := range vlanPresets {
+func findVLANPreset(key string) (Preset, bool) {
+	for _, p := range Presets {
 		if p.Key == key {
 			return p, true
 		}
 	}
-	return vlanPreset{}, false
+	return Preset{}, false
 }
 
-// buildVLANPlan validates the request, suggests an id, name and subnet when they were
+// Build validates the request, suggests an id, name and subnet when they were
 // not given, and builds the per-device plan. The returned message is a user-safe
 // validation error; a plan with findings is still returned when the network itself is
 // not ready.
-func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) (vlanPlan, string) {
+func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, string) {
 	preset, ok := findVLANPreset(req.Preset)
 	if !ok {
-		return vlanPlan{}, "preset must be guest, iot, cameras or custom"
+		return Plan{}, "preset must be guest, iot, cameras or custom"
 	}
 	if req.Internet != nil {
 		preset.Internet = *req.Internet
@@ -193,37 +190,37 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 	haIP, msg := parseVLANAddress(req.HomeAssistantIP)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
 	nvrIP, msg := parseVLANAddress(req.NVRIP)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
 	nvrPorts, msg := parseVLANPortList(req.NVRPorts)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
 	dnsServers, msg := normalizeVLANServiceTargets(req.DNSServers, 53)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
 	ntpServers, msg := normalizeVLANServiceTargets(req.NTPServers, 123)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
 	dhcpServers, msg := normalizeVLANServiceTargets(req.DHCPServers, 67)
 	if msg != "" {
-		return vlanPlan{}, msg
+		return Plan{}, msg
 	}
-	plan := vlanPlan{
+	plan := Plan{
 		Preset: preset.Key, ReadOnly: true, CheckedAt: now,
-		Findings: []vlanPlanFinding{}, Devices: []vlanPlanDevice{}, Switches: []vlanSwitchInstruction{},
+		Findings: []Finding{}, Devices: []Device{}, Switches: []SwitchInstruction{},
 	}
 	add := func(sev, code, id, name, text string) {
 		if len(plan.Findings) >= 100 {
 			return
 		}
-		plan.Findings = append(plan.Findings, vlanPlanFinding{Severity: sev, Code: code, DeviceID: id, DeviceName: name, Text: text})
+		plan.Findings = append(plan.Findings, Finding{Severity: sev, Code: code, DeviceID: id, DeviceName: name, Text: text})
 	}
 	if preset.Isolation {
 		add("note", "isolation", "", "", "Client isolation is enabled when this network gets its SSID in V4/V5. Wired ports are not isolated; the switch checklist says so.")
@@ -248,15 +245,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 
 	// V1 topology supplies readiness and the wired/wireless link verdicts.
-	v1 := make([]vlanDeviceInput, len(devices))
-	for i := range devices {
-		v1[i] = vlanDeviceInput{
-			ID: devices[i].ID, Name: devices[i].Name, Address: devices[i].Address, Role: devices[i].Role,
-			Reachable: devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
-		}
-	}
-	top := buildVLANTopology(v1, now)
-	status := map[string]vlanTopologyDevice{}
+	status := map[string]TopologyDevice{}
 	for _, d := range top.Devices {
 		status[d.DeviceID] = d
 	}
@@ -271,8 +260,8 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 		add(sev, "device_"+d.Status, d.DeviceID, d.DeviceName, d.Reason)
 	}
 
-	var router *vlanPlanInput
-	var aps []*vlanPlanInput
+	var router *Input
+	var aps []*Input
 	for i := range devices {
 		d := &devices[i]
 		switch d.Role {
@@ -308,7 +297,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	if autoName {
 		name = preset.DefaultName
 		for i := 2; i < 100; i++ {
-			if _, taken := findInterface(router.Cfg, name); !taken {
+			if _, taken := FindInterface(router.Cfg, name); !taken {
 				break
 			}
 			name = preset.DefaultName + strconv.Itoa(i)
@@ -322,10 +311,10 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	if preset.Key == "guest" && !strings.HasPrefix(name, "guest") {
 		add("warning", "guest_prefix", router.ID, router.Name, "Guest QR codes and E4 look for network names starting with guest.")
 	}
-	if _, taken := findInterface(router.Cfg, name); taken && !autoName {
+	if _, taken := FindInterface(router.Cfg, name); taken && !autoName {
 		add("blocker", "name_in_use", router.ID, router.Name, fmt.Sprintf("The network name %q is already used on the router.", name))
 	}
-	if _, taken := findInterface(router.Cfg, name); taken && autoName {
+	if _, taken := FindInterface(router.Cfg, name); taken && autoName {
 		add("blocker", "name_in_use", router.ID, router.Name, fmt.Sprintf("No free name was found near %q; choose one.", preset.DefaultName))
 	}
 
@@ -340,7 +329,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	id := preset.DefaultVLAN
 	if !autoID {
 		id = *req.VLANID
-		if !validVLANID(id) {
+		if !ValidVLANID(id) {
 			return plan, "vlan_id must be between 1 and 4094"
 		}
 	}
@@ -354,7 +343,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 			if usedIDs[candidate] {
 				continue
 			}
-			if len(vlanClashes(devices, vlanSubnetForID(candidate))) > 0 {
+			if len(clashes(devices, SubnetForID(candidate))) > 0 {
 				continue
 			}
 			id = candidate
@@ -368,7 +357,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	plan.VLANID, plan.AutoID = id, autoID
 	if usedIDs[id] {
 		for i := range devices {
-			if deviceHasVLAN(devices[i].Net, id) {
+			if DeviceHasVLAN(devices[i].Net, id) {
 				add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", id))
 			}
 		}
@@ -377,7 +366,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	var subnet *net.IPNet
 	autoNet := strings.TrimSpace(req.Subnet) == ""
 	if autoNet {
-		subnet = vlanSubnetForID(id)
+		subnet = SubnetForID(id)
 	} else {
 		var msg string
 		subnet, msg = parseVLANSubnet(req.Subnet)
@@ -386,20 +375,20 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 		}
 	}
 	plan.Subnet, plan.AutoNet = subnet.String(), autoNet
-	plan.Gateway = firstHost(subnet)
-	if len(vlanClashes(devices, subnet)) > 0 {
-		for _, c := range vlanClashes(devices, subnet) {
+	plan.Gateway = FirstHost(subnet)
+	if len(clashes(devices, subnet)) > 0 {
+		for _, c := range clashes(devices, subnet) {
 			add("blocker", "subnet_clash", c.DeviceID, c.DeviceName, c.Text)
 		}
 	}
 
-	if hasBlocker(plan.Findings) {
+	if HasBlocker(plan.Findings) {
 		return plan, ""
 	}
 
 	// MAC addresses and forwarding-table edges. Routers first, so their ARP table wins.
 	macByAddress := map[string]string{}
-	ordered := append([]vlanPlanInput(nil), devices...)
+	ordered := append([]Input(nil), devices...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].Role == "router" && ordered[j].Role != "router"
 	})
@@ -416,7 +405,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 
 	type planned struct {
-		in   *vlanPlanInput
+		in   *Input
 		role string
 	}
 	plannedDevices := []planned{{router, "router"}}
@@ -488,7 +477,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	}
 
 	// Build each device's change set.
-	fwOpts := vlanFirewallOptions{HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts, DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: firstHost(subnet)}
+	fwOpts := FirewallOptions{HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts, DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: FirstHost(subnet)}
 	if len(dhcpServers) > 0 {
 		for _, t := range dhcpServers {
 			if ip := net.ParseIP(t.Address); ip != nil && !subnet.Contains(ip) {
@@ -506,7 +495,7 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 		if _, included := apUplinks[ap.ID]; !included {
 			continue
 		}
-		apPlan := planAPVLAN(ap, name, id, tagged[ap.ID], &plan.Findings)
+		apPlan := PlanAPVLAN(ap, name, id, tagged[ap.ID], &plan.Findings)
 		plan.Devices = append(plan.Devices, apPlan)
 		if apPlan.Status == "blocked" {
 			continue
@@ -518,19 +507,19 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 			"If the switch offers Access, Trunk and Hybrid port modes, use Hybrid, or a trunk that keeps VLAN 1 untagged as its native VLAN. A Trunk mode that tags VLAN 1 cuts management.",
 			"An unmanaged switch normally passes tagged frames; the tagged-path test (V3) proves it per access point.",
 		}
-		plan.Switches = append(plan.Switches, vlanSwitchInstruction{
+		plan.Switches = append(plan.Switches, SwitchInstruction{
 			DeviceID: ap.ID, DeviceName: ap.Name, RouterDeviceID: router.ID, RouterName: router.Name,
 			RouterPort: apRouterPorts[ap.ID], APPort: apUplinks[ap.ID], VLANID: id, Steps: steps,
 		})
 	}
-	plan.Findings = append(plan.Findings, vlanPlanFinding{
+	plan.Findings = append(plan.Findings, Finding{
 		Severity: "note", Code: "ssid_not_planned",
 		Text: "SSIDs and passphrases are not part of this plan. They are added only in V4/V5, and existing SSIDs are never changed.",
 	})
 	return plan, ""
 }
 
-func hasBlocker(findings []vlanPlanFinding) bool {
+func HasBlocker(findings []Finding) bool {
 	for _, f := range findings {
 		if f.Severity == "blocker" {
 			return true
@@ -541,7 +530,7 @@ func hasBlocker(findings []vlanPlanFinding) bool {
 
 // existingGuestNetwork names an interface starting with guest on the router, so the plan
 // can leave it alone and say so.
-func existingGuestNetwork(router *vlanPlanInput) string {
+func existingGuestNetwork(router *Input) string {
 	for _, iface := range router.Net.Networks {
 		if strings.HasPrefix(iface.Name, "guest") {
 			return iface.Name
@@ -550,7 +539,7 @@ func existingGuestNetwork(router *vlanPlanInput) string {
 	return ""
 }
 
-func deviceHasVLAN(netInfo networkConfigInfo, id int) bool {
+func DeviceHasVLAN(netInfo NetworkInfo, id int) bool {
 	for _, v := range netInfo.VLANs {
 		if v.ID == id {
 			return true
@@ -559,24 +548,24 @@ func deviceHasVLAN(netInfo networkConfigInfo, id int) bool {
 	return false
 }
 
-type vlanClash struct {
+type clash struct {
 	DeviceID, DeviceName, Text string
 }
 
-// vlanClashes compares the candidate subnet with every static interface subnet and
+// clashes compares the candidate subnet with every static interface subnet and
 // every live route on every device. WAN and VPN routes are covered by the route table.
-func vlanClashes(devices []vlanPlanInput, candidate *net.IPNet) []vlanClash {
-	var out []vlanClash
+func clashes(devices []Input, candidate *net.IPNet) []clash {
+	var out []clash
 	for i := range devices {
 		if !devices[i].Reachable {
 			continue
 		}
-		for _, s := range ipamSubnets(devices[i].Cfg) {
+		for _, s := range lanSubnets(devices[i].Cfg) {
 			n, msg := parseVLANSubnet(s.CIDR)
 			if msg != "" || !networksOverlap(candidate, n) {
 				continue
 			}
-			out = append(out, vlanClash{devices[i].ID, devices[i].Name,
+			out = append(out, clash{devices[i].ID, devices[i].Name,
 				fmt.Sprintf("%s on %s (%s) already uses %s.", s.Interface, devices[i].Name, s.Router, s.CIDR)})
 		}
 		for _, raw := range devices[i].Obs.Routes {
@@ -584,7 +573,7 @@ func vlanClashes(devices []vlanPlanInput, candidate *net.IPNet) []vlanClash {
 			if err != nil || !networksOverlap(candidate, n) {
 				continue
 			}
-			out = append(out, vlanClash{devices[i].ID, devices[i].Name,
+			out = append(out, clash{devices[i].ID, devices[i].Name,
 				fmt.Sprintf("A live route on %s already covers %s.", devices[i].Name, n.String())})
 		}
 	}
@@ -595,9 +584,9 @@ func networksOverlap(a, b *net.IPNet) bool {
 	return a.Contains(b.IP) || b.Contains(a.IP)
 }
 
-// vlanSubnetForID keeps the design's 192.168.<id>.0/24 suggestion and falls back to
+// SubnetForID keeps the design's 192.168.<id>.0/24 suggestion and falls back to
 // 10.x.y.0/24 for ids above 255.
-func vlanSubnetForID(id int) *net.IPNet {
+func SubnetForID(id int) *net.IPNet {
 	if id >= 1 && id <= 255 {
 		_, n, _ := net.ParseCIDR(fmt.Sprintf("192.168.%d.0/24", id))
 		return n
@@ -639,7 +628,7 @@ func parseVLANAddress(raw string) (string, string) {
 
 // normalizeVLANServiceTargets validates up to eight user-run service servers and fills
 // their default port. Duplicates are removed. The list may be empty (router default).
-func normalizeVLANServiceTargets(in []vlanServiceTarget, defaultPort int) ([]vlanServiceTarget, string) {
+func normalizeVLANServiceTargets(in []ServiceTarget, defaultPort int) ([]ServiceTarget, string) {
 	if len(in) == 0 {
 		return nil, ""
 	}
@@ -647,7 +636,7 @@ func normalizeVLANServiceTargets(in []vlanServiceTarget, defaultPort int) ([]vla
 		return nil, "a service may have at most eight servers"
 	}
 	seen := map[string]bool{}
-	out := make([]vlanServiceTarget, 0, len(in))
+	out := make([]ServiceTarget, 0, len(in))
 	for _, t := range in {
 		ip, msg := parseVLANAddress(t.Address)
 		if msg != "" {
@@ -665,7 +654,7 @@ func normalizeVLANServiceTargets(in []vlanServiceTarget, defaultPort int) ([]vla
 			continue
 		}
 		seen[key] = true
-		out = append(out, vlanServiceTarget{Address: ip, Port: port})
+		out = append(out, ServiceTarget{Address: ip, Port: port})
 	}
 	return out, ""
 }
@@ -692,7 +681,7 @@ func parseVLANPortList(raw string) ([]int, string) {
 	return out, ""
 }
 
-func firstHost(n *net.IPNet) string {
+func FirstHost(n *net.IPNet) string {
 	ip := n.IP.To4()
 	if ip == nil {
 		return ""
@@ -710,7 +699,7 @@ func netmaskString(m net.IPMask) string {
 	return ip.To4().String()
 }
 
-func dhcpPool(n *net.IPNet) (start, limit int) {
+func DHCPPool(n *net.IPNet) (start, limit int) {
 	ones, _ := n.Mask.Size()
 	hosts := 1<<(32-ones) - 2
 	start = 100
@@ -730,9 +719,9 @@ func dhcpPool(n *net.IPNet) (start, limit int) {
 	return start, limit
 }
 
-// zoneBlocksValue reports whether a zone input/forward policy blocks new connections.
+// ZoneBlocksValue reports whether a zone input/forward policy blocks new connections.
 // An empty value uses the OpenWrt default (REJECT); REJECT and DROP are both safe.
-func zoneBlocksValue(v string) bool {
+func ZoneBlocksValue(v string) bool {
 	switch strings.ToUpper(strings.TrimSpace(v)) {
 	case "", "REJECT", "DROP":
 		return true
@@ -751,26 +740,26 @@ func containsToken(values []string, want string) bool {
 
 // planRouterVLAN adds the VLAN bridge, interface, DHCP pool and firewall zone. In the
 // router-only case it creates a separate bridge instead, because no port needs tagging.
-// vlanFirewallOptions carries the user's pinhole and service-server choices into the
+// FirewallOptions carries the user's pinhole and service-server choices into the
 // firewall plan. Empty lists keep the router defaults.
-type vlanFirewallOptions struct {
+type FirewallOptions struct {
 	HAIP     string
 	NVRIP    string
 	NVRPorts []int
-	DNS      []vlanServiceTarget
-	NTP      []vlanServiceTarget
-	DHCP     []vlanServiceTarget
+	DNS      []ServiceTarget
+	NTP      []ServiceTarget
+	DHCP     []ServiceTarget
 	Gateway  string
 }
 
-func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, opts vlanFirewallOptions, findings *[]vlanPlanFinding) (vlanPlanDevice, bool) {
-	d := vlanPlanDevice{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []configChange{}}
-	after := cloneUCI(router.Cfg)
+func planRouterVLAN(router *Input, p Preset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, opts FirewallOptions, findings *[]Finding) (Device, bool) {
+	d := Device{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []Change{}}
+	after := CloneUCI(router.Cfg)
 	before := router.Cfg
 	add := func(sev, code, text string) {
-		*findings = append(*findings, vlanPlanFinding{Severity: sev, Code: code, DeviceID: router.ID, DeviceName: router.Name, Text: text})
+		*findings = append(*findings, Finding{Severity: sev, Code: code, DeviceID: router.ID, DeviceName: router.Name, Text: text})
 	}
-	block := func(text string) (vlanPlanDevice, bool) {
+	block := func(text string) (Device, bool) {
 		d.Status, d.Reason = "blocked", text
 		add("blocker", "router_plan", text)
 		return d, false
@@ -785,36 +774,36 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 		if len(ports) == 0 {
 			return block("No trunk port to an access point was found on the router.")
 		}
-		planVLAN1(vlanPlanTarget{cfg: after, net: router.Net, bridge: bridge}, &d)
-		section := freeSectionName(after, "network", "vlan"+strconv.Itoa(id))
-		addSection(after, "network", section, "bridge-vlan", map[string]string{
+		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge}, &d)
+		section := FreeSectionName(after, "network", "vlan"+strconv.Itoa(id))
+		AddSection(after, "network", section, "bridge-vlan", map[string]string{
 			"device": bridge, "vlan": strconv.Itoa(id), "ports": taggedPorts(ports),
 		})
 		d.Summary = append(d.Summary, fmt.Sprintf("Add bridge VLAN %d tagged on %s.", id, strings.Join(portNames(ports), ", ")))
 		interfaceDevice = bridge + "." + strconv.Itoa(id)
 	} else {
-		dev := freeSectionName(after, "network", "dev_"+name)
-		addSection(after, "network", dev, "device", map[string]string{"name": "br-" + name, "type": "bridge"})
+		dev := FreeSectionName(after, "network", "dev_"+name)
+		AddSection(after, "network", dev, "device", map[string]string{"name": "br-" + name, "type": "bridge"})
 		d.Summary = append(d.Summary, fmt.Sprintf("Create a separate bridge br-%s (no port is moved).", name))
 		interfaceDevice = "br-" + name
 	}
 
-	if sectionExists(after, "network", name) && after["network."+name] != "interface" {
+	if SectionExists(after, "network", name) && after["network."+name] != "interface" {
 		return block(fmt.Sprintf("A network section named %q already exists on the router.", name))
 	}
-	if iface, ok := findInterface(after, name); ok {
+	if iface, ok := FindInterface(after, name); ok {
 		if after["network."+iface+".device"] != interfaceDevice {
 			return block(fmt.Sprintf("The interface %q already exists on the router with a different device.", name))
 		}
 	} else {
-		addSection(after, "network", name, "interface", map[string]string{
-			"proto": "static", "device": interfaceDevice, "ipaddr": firstHost(subnet), "netmask": netmaskString(subnet.Mask),
+		AddSection(after, "network", name, "interface", map[string]string{
+			"proto": "static", "device": interfaceDevice, "ipaddr": FirstHost(subnet), "netmask": netmaskString(subnet.Mask),
 			"ip6assign": "0",
 		})
-		d.Summary = append(d.Summary, fmt.Sprintf("Add interface %s at %s/%d.", name, firstHost(subnet), prefixLen(subnet)))
+		d.Summary = append(d.Summary, fmt.Sprintf("Add interface %s at %s/%d.", name, FirstHost(subnet), prefixLen(subnet)))
 	}
 
-	if sectionExists(after, "dhcp", name) {
+	if SectionExists(after, "dhcp", name) {
 		return block(fmt.Sprintf("The DHCP section %q already exists on the router.", name))
 	}
 	if z := zoneForNetwork(router.Firewall, name); z != nil && !containsToken(z.Networks, name) {
@@ -823,19 +812,19 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 		// Reusing a zone is only safe when it still locks the router settings. An omitted
 		// input/forward uses the OpenWrt default (REJECT); REJECT and DROP both block.
 		sec := z.Section
-		if !zoneBlocksValue(router.Cfg["firewall."+sec+".input"]) || !zoneBlocksValue(router.Cfg["firewall."+sec+".forward"]) {
+		if !ZoneBlocksValue(router.Cfg["firewall."+sec+".input"]) || !ZoneBlocksValue(router.Cfg["firewall."+sec+".forward"]) {
 			return block(fmt.Sprintf("The existing firewall zone %q does not block input and forwarding; change it before adding this network.", name))
 		}
 	}
-	start, limit := dhcpPool(subnet)
-	addSection(after, "dhcp", name, "dhcp", map[string]string{
+	start, limit := DHCPPool(subnet)
+	AddSection(after, "dhcp", name, "dhcp", map[string]string{
 		"interface": name, "start": strconv.Itoa(start), "limit": strconv.Itoa(limit), "leasetime": "12h",
 	})
 	d.Summary = append(d.Summary, fmt.Sprintf("Add DHCP pool for %s (start +%d, %d addresses).", name, start, limit))
 
 	planFirewall(after, router.Firewall, p, name, opts, &d)
 
-	d.Changes = diffUCI(before, after)
+	d.Changes = ucicfg.Diff(before, after)
 	if len(d.Changes) == 0 {
 		d.Status = "unchanged"
 	}
@@ -848,32 +837,32 @@ func planRouterVLAN(router *vlanPlanInput, p vlanPreset, name string, id int, su
 	return d, d.Status != "blocked"
 }
 
-type vlanPlanTarget struct {
-	cfg    uciConfig
-	net    networkConfigInfo
-	bridge string
+type Target struct {
+	Cfg    Config
+	Net    NetworkInfo
+	Bridge string
 }
 
-// planVLAN1 completes VLAN 1 untagged and PVID on every bridge port. A fresh DSA
+// PlanVLAN1 completes VLAN 1 untagged and PVID on every bridge port. A fresh DSA
 // bridge has no explicit VLAN sections, so this is usually an addition.
-func planVLAN1(t vlanPlanTarget, d *vlanPlanDevice) {
-	if len(t.net.BridgePorts) == 0 {
+func PlanVLAN1(t Target, d *Device) {
+	if len(t.Net.BridgePorts) == 0 {
 		return
 	}
 	existing := ""
-	for _, sec := range uciSections(t.cfg, "network", "bridge-vlan") {
-		if t.cfg["network."+sec+".vlan"] == "1" && t.cfg["network."+sec+".device"] == t.bridge {
+	for _, sec := range ucicfg.Sections(t.Cfg, "network", "bridge-vlan") {
+		if t.Cfg["network."+sec+".vlan"] == "1" && t.Cfg["network."+sec+".device"] == t.Bridge {
 			existing = sec
 			break
 		}
 	}
 	byPort := map[string]string{}
 	if existing != "" {
-		for _, mode := range parseBridgeVLANPorts(t.cfg["network."+existing+".ports"]) {
+		for _, mode := range ParseBridgeVLANPorts(t.Cfg["network."+existing+".ports"]) {
 			byPort[mode.Port] = bridgeVLANPortToken(mode)
 		}
 	}
-	for _, port := range t.net.BridgePorts {
+	for _, port := range t.Net.BridgePorts {
 		if _, ok := byPort[port]; !ok {
 			byPort[port] = port + ":u*"
 		}
@@ -891,26 +880,26 @@ func planVLAN1(t vlanPlanTarget, d *vlanPlanDevice) {
 	if existing == "" {
 		// First bridge-vlan on this bridge: filtering turns on and the bridge's own
 		// untagged traffic is dropped, so the addressed interfaces move to <bridge>.1.
-		moved := moveBareBridgeInterfaces(t.cfg, t.bridge)
-		section := freeSectionName(t.cfg, "network", "vlan1")
-		addSection(t.cfg, "network", section, "bridge-vlan", map[string]string{
-			"device": t.bridge, "vlan": "1", "ports": want,
+		moved := moveBareBridgeInterfaces(t.Cfg, t.Bridge)
+		section := FreeSectionName(t.Cfg, "network", "vlan1")
+		AddSection(t.Cfg, "network", section, "bridge-vlan", map[string]string{
+			"device": t.Bridge, "vlan": "1", "ports": want,
 		})
 		d.Summary = append(d.Summary, "Add VLAN 1 untagged (PVID) on every bridge port.")
 		if len(moved) > 0 {
-			d.Summary = append(d.Summary, fmt.Sprintf("Move %s to %s.1 (same address; needed once VLAN filtering is on).", strings.Join(moved, ", "), t.bridge))
+			d.Summary = append(d.Summary, fmt.Sprintf("Move %s to %s.1 (same address; needed once VLAN filtering is on).", strings.Join(moved, ", "), t.Bridge))
 		}
 		return
 	}
-	if t.cfg["network."+existing+".ports"] != want {
-		t.cfg["network."+existing+".ports"] = want
+	if t.Cfg["network."+existing+".ports"] != want {
+		t.Cfg["network."+existing+".ports"] = want
 		d.Summary = append(d.Summary, "Complete VLAN 1 on every bridge port (existing port modes are kept).")
 	}
 }
 
 // bridgeHasVLANSections reports whether any bridge-vlan section targets the bridge.
-func bridgeHasVLANSections(cfg uciConfig, bridge string) bool {
-	for _, sec := range uciSections(cfg, "network", "bridge-vlan") {
+func bridgeHasVLANSections(cfg Config, bridge string) bool {
+	for _, sec := range ucicfg.Sections(cfg, "network", "bridge-vlan") {
 		if cfg["network."+sec+".device"] == bridge {
 			return true
 		}
@@ -918,12 +907,12 @@ func bridgeHasVLANSections(cfg uciConfig, bridge string) bool {
 	return false
 }
 
-// bareBridgeInterfaces lists enabled, addressed interface sections whose device (or legacy
+// BareBridgeInterfaces lists enabled, addressed interface sections whose device (or legacy
 // ifname) is the bare bridge. A proto-none or disabled interface holds no address, so moving
 // it would change nothing; the discovery warning skips the same set.
-func bareBridgeInterfaces(cfg uciConfig, bridge string) []string {
+func BareBridgeInterfaces(cfg Config, bridge string) []string {
 	var out []string
-	for _, sec := range uciSections(cfg, "network", "interface") {
+	for _, sec := range ucicfg.Sections(cfg, "network", "interface") {
 		if cfg["network."+sec+".disabled"] == "1" {
 			continue
 		}
@@ -942,11 +931,11 @@ func bareBridgeInterfaces(cfg uciConfig, bridge string) []string {
 // when the bridge has no bridge-vlan section yet. With VLAN filtering on, the bridge's own
 // port is VLAN 1 tagged on OpenWrt 25.12, so an address left on the bare bridge stops
 // answering. A bridge that already filters is left alone. It returns the moved names.
-func moveBareBridgeInterfaces(cfg uciConfig, bridge string) []string {
+func moveBareBridgeInterfaces(cfg Config, bridge string) []string {
 	if bridge == "" || bridgeHasVLANSections(cfg, bridge) {
 		return nil
 	}
-	moved := bareBridgeInterfaces(cfg, bridge)
+	moved := BareBridgeInterfaces(cfg, bridge)
 	for _, sec := range moved {
 		cfg["network."+sec+".device"] = bridge + ".1"
 		if cfg["network."+sec+".ifname"] == bridge {
@@ -958,7 +947,7 @@ func moveBareBridgeInterfaces(cfg uciConfig, bridge string) []string {
 
 // bridgeVLANPortToken rewrites one parsed port mode without changing its tagged/PVID
 // flags. Existing VLAN 1 modes are preserved; only missing bridge ports get u*.
-func bridgeVLANPortToken(mode vlanPortMode) string {
+func bridgeVLANPortToken(mode PortMode) string {
 	flags := ""
 	if mode.Tagged {
 		flags += "t"
@@ -972,12 +961,12 @@ func bridgeVLANPortToken(mode vlanPortMode) string {
 	return mode.Port + ":" + flags
 }
 
-// planAPVLAN tags the VLAN on the AP's trunk ports and adds the address-less interface
+// PlanAPVLAN tags the VLAN on the AP's trunk ports and adds the address-less interface
 // that an SSID will attach to in V5.
-func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, findings *[]vlanPlanFinding) vlanPlanDevice {
-	d := vlanPlanDevice{DeviceID: ap.ID, DeviceName: ap.Name, Role: "access_point", Status: "ready", Summary: []string{}, Changes: []configChange{}}
+func PlanAPVLAN(ap *Input, name string, id int, ports map[string]bool, findings *[]Finding) Device {
+	d := Device{DeviceID: ap.ID, DeviceName: ap.Name, Role: "access_point", Status: "ready", Summary: []string{}, Changes: []Change{}}
 	add := func(text string) {
-		*findings = append(*findings, vlanPlanFinding{Severity: "blocker", Code: "ap_plan", DeviceID: ap.ID, DeviceName: ap.Name, Text: text})
+		*findings = append(*findings, Finding{Severity: "blocker", Code: "ap_plan", DeviceID: ap.ID, DeviceName: ap.Name, Text: text})
 	}
 	bridge := ap.Net.Bridge
 	if bridge == "" {
@@ -990,35 +979,35 @@ func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, f
 		add(d.Reason)
 		return d
 	}
-	if deviceHasVLAN(ap.Net, id) {
+	if DeviceHasVLAN(ap.Net, id) {
 		d.Status, d.Reason = "blocked", fmt.Sprintf("VLAN %d already exists on this access point.", id)
 		add(d.Reason)
 		return d
 	}
-	after := cloneUCI(ap.Cfg)
-	planVLAN1(vlanPlanTarget{cfg: after, net: ap.Net, bridge: bridge}, &d)
-	section := freeSectionName(after, "network", "vlan"+strconv.Itoa(id))
-	addSection(after, "network", section, "bridge-vlan", map[string]string{
+	after := CloneUCI(ap.Cfg)
+	PlanVLAN1(Target{Cfg: after, Net: ap.Net, Bridge: bridge}, &d)
+	section := FreeSectionName(after, "network", "vlan"+strconv.Itoa(id))
+	AddSection(after, "network", section, "bridge-vlan", map[string]string{
 		"device": bridge, "vlan": strconv.Itoa(id), "ports": taggedPorts(ports),
 	})
 	d.Summary = append(d.Summary, fmt.Sprintf("Tag VLAN %d on %s.", id, strings.Join(portNames(ports), ", ")))
 	target := bridge + "." + strconv.Itoa(id)
-	if sectionExists(after, "network", name) && after["network."+name] != "interface" {
+	if SectionExists(after, "network", name) && after["network."+name] != "interface" {
 		d.Status, d.Reason = "blocked", fmt.Sprintf("A network section named %q already exists on this access point.", name)
 		add(d.Reason)
 		return d
 	}
-	if iface, ok := findInterface(after, name); ok {
+	if iface, ok := FindInterface(after, name); ok {
 		if after["network."+iface+".device"] != target {
 			d.Status, d.Reason = "blocked", fmt.Sprintf("The interface %q already exists on this access point with a different device.", name)
 			add(d.Reason)
 			return d
 		}
 	} else {
-		addSection(after, "network", name, "interface", map[string]string{"proto": "none", "device": target})
+		AddSection(after, "network", name, "interface", map[string]string{"proto": "none", "device": target})
 		d.Summary = append(d.Summary, fmt.Sprintf("Add interface %s (no address; an SSID attaches in V5).", name))
 	}
-	d.Changes = diffUCI(ap.Cfg, after)
+	d.Changes = ucicfg.Diff(ap.Cfg, after)
 	if len(d.Changes) == 0 {
 		d.Status = "unchanged"
 	}
@@ -1027,7 +1016,7 @@ func planAPVLAN(ap *vlanPlanInput, name string, id int, ports map[string]bool, f
 
 // planFirewall adds or reuses the zone, forwardings and the small set of service rules
 // the preset needs. Existing rules and forwardings are never modified.
-func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, opts vlanFirewallOptions, d *vlanPlanDevice) {
+func planFirewall(after Config, fw FirewallInfo, p Preset, name string, opts FirewallOptions, d *Device) {
 	zone := zoneForNetwork(fw, name)
 	reuse := ""
 	if zone != nil {
@@ -1038,8 +1027,8 @@ func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, o
 		}
 	}
 	if reuse == "" {
-		section := freeSectionName(after, "firewall", name)
-		addSection(after, "firewall", section, "zone", map[string]string{
+		section := FreeSectionName(after, "firewall", name)
+		AddSection(after, "firewall", section, "zone", map[string]string{
 			"name": name, "input": "REJECT", "output": "ACCEPT", "forward": "REJECT", "network": name,
 		})
 		d.Summary = append(d.Summary, fmt.Sprintf("Add firewall zone %s (input and forward rejected; router settings locked off).", name))
@@ -1079,7 +1068,7 @@ func planFirewall(after uciConfig, fw firewallInfo, p vlanPreset, name string, o
 
 // addVLANServiceRules allows one user-run service server (DNS, NTP or DHCP) on its
 // address and port. The router's own rule already covers the gateway, so it is skipped.
-func addVLANServiceRules(after uciConfig, name, kind string, targets []vlanServiceTarget, gateway, proto string, d *vlanPlanDevice) {
+func addVLANServiceRules(after Config, name, kind string, targets []ServiceTarget, gateway, proto string, d *Device) {
 	for i, t := range targets {
 		if t.Address == gateway {
 			continue
@@ -1090,7 +1079,7 @@ func addVLANServiceRules(after uciConfig, name, kind string, targets []vlanServi
 	}
 }
 
-func zoneForNetwork(fw firewallInfo, name string) *firewallZone {
+func zoneForNetwork(fw FirewallInfo, name string) *FirewallZone {
 	for i := range fw.Zones {
 		if fw.Zones[i].Name == name {
 			return &fw.Zones[i]
@@ -1104,56 +1093,56 @@ func zoneForNetwork(fw firewallInfo, name string) *firewallZone {
 	return nil
 }
 
-func addForwarding(after uciConfig, fw firewallInfo, src, dest string, want bool, d *vlanPlanDevice) {
+func addForwarding(after Config, fw FirewallInfo, src, dest string, want bool, d *Device) {
 	if !want || fw.Forwardings[src+"\x00"+dest] {
 		return
 	}
-	section := freeSectionName(after, "firewall", "fwd_"+src+"_"+dest)
-	addSection(after, "firewall", section, "forwarding", map[string]string{"src": src, "dest": dest})
+	section := FreeSectionName(after, "firewall", "fwd_"+src+"_"+dest)
+	AddSection(after, "firewall", section, "forwarding", map[string]string{"src": src, "dest": dest})
 	d.Summary = append(d.Summary, fmt.Sprintf("Allow %s to reach %s.", src, dest))
 }
 
-func addRule(after uciConfig, base string, options map[string]string, d *vlanPlanDevice, summary string) {
-	section := freeSectionName(after, "firewall", base)
+func addRule(after Config, base string, options map[string]string, d *Device, summary string) {
+	section := FreeSectionName(after, "firewall", base)
 	options["target"] = "ACCEPT"
-	addSection(after, "firewall", section, "rule", options)
+	AddSection(after, "firewall", section, "rule", options)
 	d.Summary = append(d.Summary, summary)
 }
 
-func findInterface(cfg uciConfig, name string) (string, bool) {
+func FindInterface(cfg Config, name string) (string, bool) {
 	if cfg["network."+name] == "interface" {
 		return name, true
 	}
 	return "", false
 }
 
-func cloneUCI(cfg uciConfig) uciConfig {
-	out := make(uciConfig, len(cfg))
+func CloneUCI(cfg Config) Config {
+	out := make(Config, len(cfg))
 	for k, v := range cfg {
 		out[k] = v
 	}
 	return out
 }
 
-func sectionExists(cfg uciConfig, pkg, name string) bool {
+func SectionExists(cfg Config, pkg, name string) bool {
 	_, ok := cfg[pkg+"."+name]
 	return ok
 }
 
-func freeSectionName(cfg uciConfig, pkg, base string) string {
-	if !sectionExists(cfg, pkg, base) {
+func FreeSectionName(cfg Config, pkg, base string) string {
+	if !SectionExists(cfg, pkg, base) {
 		return base
 	}
 	for i := 2; i < 100; i++ {
 		name := base + "_" + strconv.Itoa(i)
-		if !sectionExists(cfg, pkg, name) {
+		if !SectionExists(cfg, pkg, name) {
 			return name
 		}
 	}
 	return base + "_x"
 }
 
-func addSection(cfg uciConfig, pkg, name, typ string, options map[string]string) {
+func AddSection(cfg Config, pkg, name, typ string, options map[string]string) {
 	cfg[pkg+"."+name] = typ
 	keys := make([]string, 0, len(options))
 	for k := range options {
@@ -1190,115 +1179,4 @@ func portNames(ports map[string]bool) []string {
 func prefixLen(n *net.IPNet) int {
 	ones, _ := n.Mask.Size()
 	return ones
-}
-
-// readVLANPlanDevices reads at most three devices at a time.
-func (a *app) readVLANPlanDevices(ctx context.Context, devices []vlanPlanInput) []vlanPlanInput {
-	out := append([]vlanPlanInput(nil), devices...)
-	const workers = 3
-	sem := make(chan struct{}, workers)
-	var wg sync.WaitGroup
-	for i := range out {
-		i := i
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			select {
-			case sem <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
-			defer func() { <-sem }()
-			out[i] = a.readVLANPlanDevice(ctx, out[i])
-		}()
-	}
-	wg.Wait()
-	return out
-}
-
-func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlanInput {
-	target, err := a.loadDeviceTarget(ctx, in.ID)
-	if err != nil {
-		in.Reason = vlanReasonNoSSH
-		return in
-	}
-	session, err := openDeviceSession(ctx, target, vlanPlanOpTTL)
-	if err != nil {
-		in.Reason = vlanReasonNoSSH
-		return in
-	}
-	defer session.Close()
-	obs := session.run(vlanObservationOperation)
-	export := session.run(withTimeout(vlanPlanOpTTL, settingsExportOperation))
-	if obs.Status != "ok" || export.Status != "ok" {
-		in.Reason = vlanReasonUnread
-		return in
-	}
-	a.ingestLiveExport(ctx, ingestSourceRefresh, in.ID, "", false, export.Output)
-	cfg, err := parseUCIExport(export.Output)
-	if err != nil {
-		in.Reason = vlanReasonUnread
-		return in
-	}
-	in.Obs = parseVLANObservation(obs.Output)
-	a.ingestPortObservation(ctx, ingestSourceRefresh, in.ID, in.Obs)
-	in.Cfg = cfg
-	in.Net = parseNetworkConfig(cfg)
-	in.Firewall = parseFirewallConfig(cfg)
-	in.Reachable = true
-	return in
-}
-
-// loadVLANPlanInputs lists enrolled devices with a credential. The caller reads them
-// live. Returned status is 0 on success.
-func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role
-		FROM devices d JOIN device_credentials c ON c.device_id=d.id
-		ORDER BY d.name`)
-	if err != nil {
-		return nil, http.StatusInternalServerError, "could not load devices"
-	}
-	defer rows.Close()
-	var devices []vlanPlanInput
-	for rows.Next() {
-		var d vlanPlanInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
-			return nil, http.StatusInternalServerError, "could not read devices"
-		}
-		devices = append(devices, d)
-	}
-	if rows.Err() != nil {
-		return nil, http.StatusInternalServerError, "could not read devices"
-	}
-	if len(devices) > vlanMaxDevices {
-		devices = devices[:vlanMaxDevices]
-	}
-	return devices, 0, ""
-}
-
-// postVLANPlan serves POST /api/network/vlan-plan. Admin only: it reads the full UCI
-// export, which can contain WireGuard and Wi-Fi keys. Nothing is stored or written.
-func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
-	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
-		return
-	}
-	var in vlanPlanRequest
-	if err := decodeJSONBody(w, r, vlanPlanBodyLimit, &in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid plan request")
-		return
-	}
-	devices, status, msg := a.loadVLANPlanInputs(r.Context())
-	if status != 0 {
-		writeError(w, status, msg)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
-	defer cancel()
-	devices = a.readVLANPlanDevices(ctx, devices)
-	plan, msg := buildVLANPlan(devices, in, time.Now().UTC())
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
-	writeJSON(w, http.StatusOK, plan)
 }

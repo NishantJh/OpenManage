@@ -58,10 +58,48 @@ func (a *app) loadAppliedFixes(ctx context.Context) ([]appliedFix, error) {
 
 // undoInputs builds the restoring changes for a fix against the live configuration. The
 // string result is a refusal reason, empty when the undo is possible.
-func undoInputs(cfg uciConfig, fix []configBatchItem) ([]configBatchInput, bool, string) {
+func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, fix []configBatchItem) ([]configBatchInput, bool, string) {
 	var inputs []configBatchInput
 	disruptive := false
-	for _, item := range fix {
+	start := len(fix) - 1
+	step := -1
+	if !batchItemsHaveSectionOps(fix) {
+		start = 0
+		step = 1
+	}
+	for i := start; i >= 0 && i < len(fix); i += step {
+		item := fix[i]
+		if isSectionOpItem(item) {
+			secs := live[item.Config]
+			switch item.Op {
+			case "add_section":
+				targetID := item.CreatedSection
+				if targetID == "" {
+					targetID = item.Section
+				}
+				if _, ok := findUCISection(secs, targetID); !ok {
+					return nil, false, "the added section is no longer on the device"
+				}
+			case "delete_section":
+				if _, ok := findUCISection(secs, item.Section); ok {
+					return nil, false, "a section with the deleted ID is already on the device"
+				}
+			case "reorder":
+				if got := sectionIDsForType(secs, item.SectionType); len(got) > 0 && len(item.Order) == len(got) {
+					for j := range got {
+						if got[j] != item.Order[j] {
+							return nil, false, "the section order changed after applying, so it was not touched"
+						}
+					}
+				}
+			}
+			inv, err := invertSectionBatchItem(item)
+			if err != nil {
+				return nil, false, err.Error()
+			}
+			inputs = append(inputs, inv)
+			continue
+		}
 		f, ok := settingsField(item.Setting)
 		if !ok || !batchEditableField(f) {
 			return nil, false, "this setting can no longer be edited here; use the settings editor"
@@ -148,12 +186,19 @@ func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, ori
 	if err != nil {
 		return none, http.StatusServiceUnavailable, "settings changes are disabled: server encryption key is not configured"
 	}
-	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
+	target, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		status, msg := settingsReadError(err)
 		return none, status, msg
 	}
-	changes, disruptive, why := undoInputs(cfg, orig)
+	var liveSections map[string][]uciConfigSection
+	if pkgs := sectionOpPackagesFromItems(orig); len(pkgs) > 0 {
+		liveSections, err = readUCIConfigPackages(ctx, target, pkgs)
+		if err != nil {
+			return none, http.StatusBadGateway, "could not read section IDs from the device"
+		}
+	}
+	changes, disruptive, why := undoInputsWithSections(cfg, liveSections, orig)
 	if why != "" {
 		return none, http.StatusConflict, why
 	}
@@ -166,7 +211,7 @@ func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, ori
 	if msg != "" {
 		return none, http.StatusBadRequest, msg
 	}
-	items, status, msg := buildConfigBatchItems(cfg, changes)
+	items, status, msg := buildConfigBatchItemsWithSections(cfg, liveSections, changes)
 	if status != 0 {
 		return none, status, msg
 	}

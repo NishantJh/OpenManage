@@ -576,3 +576,18 @@ func TestUnknownClientCountAndFailedScan(t *testing.T) {
 		t.Fatalf("survey without a scan must not be planned from: %+v", rs[0])
 	}
 }
+
+// The lab AX23 reported channel 52 without a radar flag; the editor still refuses it, so the
+// planner must not pick it either while DFS is off, and may when DFS is allowed.
+func TestPlanSkipsStaticDFSWhenDeviceFlagMissing(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	r := autochannel.Radio{DeviceID: "d1", Radio: "radio1", Band: "5g", Channel: 48, WidthMHz: 20,
+		Allowed:    map[int]autochannel.Channel{48: {}, 52: {}},
+		Neighbours: []autochannel.Neighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: 48, Signal: -45}}}
+	if d := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0]; d.Proposed == 52 {
+		t.Fatalf("picked DFS 52: %+v", d)
+	}
+	if _, ok := autochannel.Usable(r, 52, autochannel.Settings{AllowDFS: true}); !ok {
+		t.Fatal("52 should be usable when DFS allowed")
+	}
+}

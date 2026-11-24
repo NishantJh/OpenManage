@@ -15,7 +15,9 @@ Contents:
 
 ## VLANs: design (pillar 8, Section 10)
 
-Status: accepted 2026-11-09 (decisions below). V1 discovery, V2 plan, V3 path test, V4 router apply, V5a AP apply and V5b new-SSID mapping built; V6-V11 open. V4 applies the router network/firewall part; V5a tags each AP and adds the address-less interface; V5b adds a new SSID and seals its passphrase. Moving an existing SSID stays with V7.
+Status: accepted 2026-11-09; updated 2026-11-24 against main `aab6b92d` (#781 split). **Built:** V1 discovery, V2 plan, V3 path test, V4 router apply, V5a AP apply, V5b new-SSID mapping (`vlanplan/` pure planner + `vlan_plan_handlers.go` / `vlan_plan_adapters.go`, `vlan_apply.go`, `vlan_ap_apply.go`, `vlan_ssid.go`, `vlan_path.go`). **Open (designed below):** store-backed plan inputs (M11/S14/Connections), Safety Rule 3 AP reachability gate, unified apply/rollback wizard, V6–V11, real Horaco / SST-WTG4E2S hardware test.
+
+Hard rules: no client disconnected without opt-in; existing SSIDs & passwords untouched; RADIUS stays off; editor refuses DFS channels (5 GHz 52–144); works on any network (no hardcoded IPs/SSIDs/subnets); plain words, one guided card at a time; no GPL code, no CDN.
 
 ### Goal
 
@@ -190,15 +192,27 @@ V4 writes these as `firewall` zone, forwarding and rule sections. The exact UCI 
 
 Same as the Guest row above: internet allowed, router settings blocked and locked, DNS, DHCP and NTP to the router only, no path to the main LAN, Wi-Fi client isolation on. The AP's own NAT is the only way out, so this zone is never bridged to the LAN.
 
+### Full flow: plan · preview · apply (60 s rollback) · mapping · recovery
+
+Every step works on any network (`<router-ip>`, `<switch-1>`, `<vlan-id>`, `<subnet>`). Beginner view walks one guided card at a time in plain words; Expert opens tables/options.
+
+| Stage | Spec (caveman-terse) |
+|---|---|
+| **1. Plan** | **Inputs from store (M11):** read `config_snapshots` (`Config`), `device / board` switch kind (`Facts`, S14), `connections/` uplinks (`Links`), and `network_switches` manual switch ports (`User layer`), retiring live SSH reads on `POST /api/network/vlan-plan` & private FDB uplink inference. **Presets:** `Guest`, `IoT`, `Cameras`, `Custom`; suggest free VLAN ID + `/24` checking IPAM subnets, static interfaces, & live routes. **Additive:** move bare `br-lan` interfaces to `br-lan.1` once when first `bridge-vlan` lands; leave existing SSIDs & passwords intact. |
+| **2. Preview** | Store immutable preview (10-min TTL, per-section SHA-256 `digests`) + baseline `config_snapshots` + inverse `UndoOps`. Show blockers, plain-word diff, switch checklist naming manual switches/ports (`V2` leftover), and firewall questions (ask before block). **Refuse:** missing/unreadable router, swconfig/<=22.03 (until V8), ID/subnet/name/zone clash, unsafe DFS channels (52–144), RADIUS options (kept off), missing client-reconnect opt-in on V5b/V6/V7. |
+| **3. Apply (60 s rollback)** | `runStagedApply` with 60 s rollback timer (V3 path test keeps 120 s router / 90 s AP). Router runs first (`vlan_apply.go`), then one AP at a time (`vlan_ap_apply.go` -> `vlan_ssid.go`). Before router `uci confirm`: (a) re-read router UCI over fresh SSH (`RecoverLostApply` confirms if reply dropped & ops present); (b) **Safety Rule 3 (to finish):** ping/SSH-verify every previously reachable AP still answers before router confirm, else refuse confirm so router reverts automatically. Unified wizard stops on first AP failure and offers/runs reverse Undo (APs then router). Fix router-only SSID gap (`V4`/`V5b`: allow router SSID mapping without requiring `vlan_ap_apply_runs`). |
+| **4. Per-port & per-SSID mapping** | **Per-port:** `bridge-vlan` keeps VLAN 1 untagged/PVID on all existing ports & adds `<vlan-id>:t` on trunk/uplink ports (`plan.go`, `vlan_ap_apply.go`). **V6 access ports (opt-in):** chosen free non-uplink/non-mgmt port -> untagged `<vlan-id>`, remove VLAN 1, set PVID; refuse mgmt/uplink ports. **Per-SSID:** **V5b (new SSID):** one `wifi-iface` per radio, sealed key via S4/L5, `acknowledge_reconnect`, guest isolation, omit `bss_transition=0` on `wpad-basic`, check `hostapd` BSS `ENABLED` in `ubus`, fail closed if `wpad_variant == unknown`, refuse DFS, RADIUS off. **V7 (move existing SSID, opt-in):** reassigns `wifi-iface.network` to `<vlan-iface>`; SSID & password unchanged; requires reconnect tickbox; "extend existing `guest*`" skips duplicate SSID creation. |
+| **5. Recovery** | **Automatic:** 60 s `uci apply` timer (120 s/90 s V3) on device if server/SSH/mgmt drops; `RecoverLostApply` on dropped network reply; explicit fresh-SSH `uci rollback`; `run_recovery.go` cleans stuck rows on startup. **Manual:** baseline `config_snapshots` + stored `UndoOps` with `vlanUndoReverseMove` lockout guard (APs undone before router). **Switches:** never press Save until Path test passes; power-cycle reverts unsaved RAM config, or set port back to Access VLAN 1. **Pending:** live hardware failure drill on AX23 + main router (`roadmap.md` #4.9). |
+
 ### User flow (wizard)
 
-1. **Pick:** "What do you want to separate?" Guest / IoT / Cameras / Custom.
-2. **Check:** OpenManage reads every device and draws the path router to switch to AP (V1). Shows per AP: ready, needs switch setup, needs cable, unsupported.
-3. **Plan:** per device diff, per switch port list, blockers. Print or copy checklist (V2).
-4. **Switches:** user sets switch ports and ticks "done" (skipped when none).
-5. **Test:** tagged-path test to each AP (V3). Green means safe to apply.
-6. **Apply:** router, then APs, with progress and per-device rollback (V4, V5).
-7. **Done:** new SSID QR (pillar 5), IPAM shows the new subnet, Undo button.
+1. **Pick:** one guided card: Guest / IoT / Cameras / Custom + "extend existing guest network" when `guest*` exists on router.
+2. **Check:** read stored topology + board facts -> router to switch to AP path + status per AP (ready, needs switch setup, needs cable, unsupported).
+3. **Plan:** preview card shows plain diff, blockers, per-switch port instructions, firewall questions (nothing blocked unasked).
+4. **Switches:** user follows step-by-step switch checklist (do not Save yet), ticks "Done" (skipped when none).
+5. **Test:** V3 tagged path test per AP (router 120 s / AP 90 s rollback). Green proves wire + switch + DSA pass VLAN tag cleanly.
+6. **Apply:** router first (with AP SSH reachability check before confirm), then one AP at a time, then optional SSID map (V5b/V7); stop & offer reverse undo on first failure.
+7. **Done:** switch Save prompt, QR for new Guest SSID (unchanged SSIDs untouched), IPAM subnet updated, Undo button.
 
 ### Steps
 
@@ -319,77 +333,71 @@ Rule: any use that the default does not allow is shown in the list unticked. Tic
 1. Should household admins see device picks, or only admin users? (Default: admin only.)
 2. Is a "print from this network" use needed in v1? (Default: later.)
 
-## VLAN tagging through managed switches
+## VLAN tagging through managed switches (Horaco & similar)
 
-How to carry a new VLAN (example: Guest, VLAN 20) from the router through web-managed switches to an OpenWrt access point, in a safe order. Written for switches with per-port **Access / Trunk** modes, a **Native VLAN** and a **Trunk VLAN list** (Horaco and similar). OpenManage never configures switches; the user sets them by hand.
+How to carry VLAN `<id>` from any router (`<router-ip>`) through web-managed switches (`<switch-1>`, `<switch-2>`) to an OpenWrt AP safely. OpenManage never configures switches; user sets them by hand, one port per step.
 
-Every step below is run by `scripts/vlan-switch-lab.sh` on real OpenWrt 25.12.6 userland, with the same order, the same checks and the listed mistakes.
+**Tested vs untested (never guess switch menus):**
+- **Lab-tested (Docker Linux bridge only):** every step below runs in `scripts/vlan-switch-lab.sh` on OpenWrt 25.12.6 userland modelling a strict 802.1Q bridge (`Access` / `Trunk`, native VLAN 1, trunk list `1,<id>`).
+- **Untested on real Horaco / SST-WTG4E2S hardware:** real Horaco / `SST-WTG4E2S` web switch has **NOT** yet passed this recipe or V3–V5b (`roadmap.md` #4.9, #416 gated on owner approval). Exact menu behavior of `Hybrid` vs `Trunk` (whether `Trunk` tags VLAN 1 and whether `1` is accepted in the trunk list) is **unverified on real switch silicon** — never guess; verify every port change with Path test before pressing Save.
 
-### Why the 2026-11-10 live test failed
+### Why the 2026-11-10 live test failed (root-cause notes)
 
-Not the switch. The configuration OpenManage wrote turned on VLAN filtering (`bridge-vlan` sections) but left `lan` on the bare bridge `br-lan`. With filtering on, netifd puts the bridge's own port in VLAN 1 as *tagged*, so the device's own address (management, and on the router also gateway, DHCP and DNS) stops answering until the rollback. Lab, 25.12.6: `bridge vlan show` gives `br-lan 1` instead of `br-lan 1 PVID Egress Untagged`, and the address is dead.
-
-This explains each symptom: "no traffic over VLAN 20" even on a direct cable (the router could not be reached to run the ping), and the "LAN drops for about a minute" (the router's address was cut until its rollback timer; the bridge was not rebuilding).
-
-Fix on the OpenWrt side: when the first `bridge-vlan` is added to a bridge, the interfaces on that bridge move from `br-lan` to `br-lan.1` in the same apply. This is the standard OpenWrt DSA layout (LuCI does the same). Subnet, addresses, DHCP, SSIDs and passphrases do not change. Lab: about 4 seconds without answer on that device during the switch-over, then management and the new VLAN both work. `local_pvid` and listing `br-lan` in `ports` do nothing on 25.12.6.
+1. **Bridge filtering (`br-lan` -> `br-lan.1`):** adding `bridge-vlan` filtering while `lan` stayed on bare `br-lan` made OpenWrt 25.12.6 netifd tag the bridge's own host port as VLAN 1 *tagged*, cutting management, DHCP, and DNS (~1 min until rollback; `bridge vlan show` showed `br-lan 1` instead of `br-lan 1 PVID Egress Untagged`). Fixed by moving bare-bridge interfaces to `<bridge>.1` in the same apply (~4 s hiccup, no subnet/SSID/password change). `local_pvid` and listing `br-lan` in `ports` do nothing on 25.12.6.
+2. **Equal rollback timers race:** 60 s router + 60 s AP timers in V3 caused false `"no traffic"` failure when slow AP apply made router revert first. Fixed: router `120 s`, AP `90 s`, ping ends 30 s before router reverts.
+3. **LAG vs VLAN + strict `Trunk` lockout:** on real `SST-WTG4E2S` switch, LAG / `"Trunk Group"` / `"Port Trunking"` bonding and setting `Trunk` (tagging VLAN 1) on PC/uplink ports cut management PC access and forced switch reset. If switch offers `Hybrid` vs `Trunk` where `Trunk` tags VLAN 1, stop and test on spare port before trusting uplink.
 
 ### Words
 
-- **VLAN tagging** on a port: the port carries VLAN 1 untagged plus other VLANs with a tag. On these switches the port mode for this is called **Trunk**.
-- This is **not** a bond. Never use Link Aggregation, LAG, "Trunk Group" or "Port Trunking" menus: joining two ports there is what cut the network on 2026-11-10.
-- **Access** port: one VLAN, untagged. Every port starts as Access, VLAN 1.
+- **VLAN tagging** on a port: carries VLAN 1 untagged plus `<id>` tagged (**Trunk** on modelled switches; exact real-switch label — e.g. `Trunk` vs `Hybrid` — must preserve VLAN 1 untagged).
+- **Not a bond:** never use Link Aggregation, LAG, `"Trunk Group"`, or `"Port Trunking"`.
+- **Access port:** one VLAN, untagged (every port starts Access VLAN 1).
 
 ### Rules
 
-1. Management stays in VLAN 1, untagged, on every port. Never change the switch's management VLAN.
-2. The port your PC's path uses stays **Access, VLAN 1**. If that same port must carry the VLAN (the AP your PC is on), first plug a laptop into a spare Access port of that switch and work from there.
-3. One port per step. After each step, check, then go on.
-4. Do **not** press "Save" (save to flash) until the whole path passes. Until then a power-cycle of the switch gives back the last saved settings. That is the recovery for every step.
-5. A Trunk port gets: Native VLAN **1**, Trunk VLAN list **1,20**. If the page refuses 1 in the list because it is the native VLAN, leave only 20; the check after the step tells you if untagged traffic still passes.
-6. Work from the far end towards the router on each switch; the port towards your PC's path is last.
+1. Keep management on VLAN 1 untagged everywhere; never change switch management VLAN.
+2. Keep PC path on Access VLAN 1 (move laptop to spare Access VLAN 1 port first if same AP port becomes tagged).
+3. Change one port per step; check router (`<router-ip>`), switch (`<switch-1>`/`<switch-2>`), and AP ping after every step.
+4. **Never press "Save" (flash write)** until V3 Path test passes; unsaved RAM config reverts on power-cycle.
+5. Target port setting (per Docker strict-802.1Q lab; verify on real switch): Native/PVID `1`, tagged `<id>` (trunk list `1,<id>`, or `<id>` only if switch rejects `1` in list because native=`1` — immediate ping check proves untagged VLAN 1 passes).
+6. Work far-end AP port -> towards router port; PC's switch port last.
 
-### Check after every step
-
-From the PC: open the router page (192.168.1.1), each switch page (192.168.1.2, 192.168.1.230) and ping the AP. All must answer. If one does not: set the port back to Access VLAN 1; if the switch page itself is gone, power-cycle that switch (nothing was saved).
-
-### Path A: router - switch 192.168.1.2 - AP
+### Path A (lab-tested syntax): router (`<router-ip>`) — switch 1 (`<switch-1>`) — AP
 
 | Step | Where | Set | Expect | Recovery |
 |---|---|---|---|---|
-| A0 | switch .2 | Add VLAN 20 (name Guest). No port changes. | Nothing changes | Delete VLAN 20 |
-| A1 | switch .2, port to the AP | Trunk, native 1, list 1,20 | All pages still answer; VLAN 20 not yet | Port back to Access 1 |
-| A2 | switch .2, port to the router | Trunk, native 1, list 1,20 | All pages still answer; path test to this AP passes | Port back to Access 1; else power-cycle |
-| A3 | OpenManage | Network, Path test, VLAN 20, this AP | `passed`, cleanup `verified` | Nothing to undo |
-| A4 | switch .2 | Save | Survives a reboot | - |
+| A0 | `<switch-1>` | Add VLAN `<id>`. No port changes. | Everything still answers | Delete VLAN `<id>` |
+| A1 | `<switch-1>`, port to AP | Native 1 untagged + `<id>` tagged (`1,<id>`) | All pages answer; V3 waits for A2 | Port back to Access 1 |
+| A2 | `<switch-1>`, port to router | Native 1 untagged + `<id>` tagged (`1,<id>`) | All pages answer; V3 passes | Port back to Access 1; else power-cycle |
+| A3 | OpenManage | `Connections > Path test`, VLAN `<id>`, AP | `passed`, cleanup `verified` | Nothing to undo |
+| A4 | `<switch-1>` | Save (flash) only after A3 passes | Survives reboot | Reset / Access 1 |
 
-### Path B: router - switch .2 - switch .230 - AP1
+### Path B (lab-tested syntax): router (`<router-ip>`) — switch 1 (`<switch-1>`) — switch 2 (`<switch-2>`) — AP
 
-Do path A's A0 and A2 on switch .2 first (VLAN 20 exists, router port is Trunk).
+Do Path A's A0 + A2 on `<switch-1>` first.
 
 | Step | Where | Set | Expect | Recovery |
 |---|---|---|---|---|
-| B0 | switch .230 | Add VLAN 20. No port changes. | Nothing changes | Delete VLAN 20 |
-| B1 | switch .230, port to AP1 | Trunk, native 1, list 1,20 | All pages still answer | Port back to Access 1 |
-| B2 | switch .230, port to switch .2 | Trunk, native 1, list 1,20 | Switch .230 page and AP1 still answer | Power-cycle switch .230 |
-| B3 | switch .2, port to switch .230 | Trunk, native 1, list 1,20 | All pages still answer; path test to AP1 passes | Port back to Access 1 |
-| B4 | OpenManage | Path test, VLAN 20, AP1 | `passed`, cleanup `verified` | Nothing to undo |
-| B5 | both switches | Save | Survives a reboot | - |
+| B0 | `<switch-2>` | Add VLAN `<id>`. No port changes. | Nothing changes | Delete VLAN `<id>` |
+| B1 | `<switch-2>`, port to AP | Native 1 untagged + `<id>` tagged (`1,<id>`) | All pages answer | Port back to Access 1 |
+| B2 | `<switch-2>`, port to `<switch-1>` | Native 1 untagged + `<id>` tagged (`1,<id>`) | `<switch-2>` & AP answer | Power-cycle `<switch-2>` |
+| B3 | `<switch-1>`, port to `<switch-2>` | Native 1 untagged + `<id>` tagged (`1,<id>`) | All pages answer; V3 passes | Port back to Access 1 |
+| B4 | OpenManage | `Connections > Path test`, VLAN `<id>`, AP | `passed`, cleanup `verified` | Nothing to undo |
+| B5 | `<switch-1>` & `<switch-2>` | Save (flash) only after B4 passes | Survives reboot | Reset / Access 1 |
 
 ### Mistakes the lab proves are caught
 
 | Mistake | What you see | Fix |
 |---|---|---|
-| One port on the path left on Access | Path test fails for APs behind it; all pages still answer | Set that port to Trunk |
-| Trunk list without VLAN 1 (strict switches) | Everything behind that port stops answering | Add 1 to the list, or port back to Access |
-| Native VLAN set to 20 instead of 1 | The far switch stops answering | Power-cycle the far switch, redo with native 1 |
+| One port left Access 1 | Path test fails; management still answers | Tag `<id>` on that port |
+| Tagged list drops VLAN 1 (strict switch) | Everything behind port drops | Include VLAN 1 untagged/native, or revert Access 1 |
+| Native VLAN set to `<id>` instead of 1 | Far switch stops answering | Power-cycle far switch, redo with native 1 |
 
-Wired devices on VLAN 20 ports are not isolated from each other; client isolation is Wi-Fi only.
+Wired devices on `<id>` access ports are not isolated from each other; client isolation is Wi-Fi only.
 
-### Lab limits
+### Lab limits (strict)
 
-The switch is modelled as a strict 802.1Q bridge (a Trunk port carries only listed VLANs; the native VLAN is untagged). A real switch page may name things differently or add the native VLAN to the list by itself; rules 3 and 4 cover that. The lab runs on plain Linux bridges, so it does not prove a hardware switch chip (DSA) passes the tag; the path test on the real device does.
-
-Run: `bash scripts/vlan-switch-lab.sh` (docker, privileged containers, host kernel with bridge VLAN filtering and 802.1Q).
+`bash scripts/vlan-switch-lab.sh` tests OpenWrt 25.12.6 userland over Linux bridges (Docker, no hardware DSA chip or Horaco ASIC). Real Horaco / SST-WTG4E2S switch behavior stays **unverified** until hardware Path test passes (`docs/roadmap.md` #4.9).
 
 ## Design notes: 8. VLANs
 

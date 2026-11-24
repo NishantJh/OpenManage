@@ -1,0 +1,566 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
+)
+
+// Helper logic for L3 batch section operations (add_section, delete_section, reorder)
+// addressed strictly by real UCI section IDs (cfgXXXXXX or named section IDs).
+
+type uciConfigSection struct {
+	ID        string
+	Type      string
+	Anonymous bool
+	Index     int
+	Values    map[string]any
+}
+
+var sectionOpAllowedTypes = map[string]bool{
+	"firewall/rule":     true,
+	"firewall/redirect": true,
+	"firewall/nat":      true,
+	"firewall/ipset":    true,
+	"network/route":     true,
+	"network/route6":    true,
+	"network/rule":      true,
+	"network/rule6":     true,
+	"dhcp/domain":       true,
+	"dhcp/cname":        true,
+	"dhcp/srvhost":      true,
+	"dhcp/mxhost":       true,
+	"dhcp/hostrecord":   true,
+}
+
+func isSectionOpKind(op string) bool {
+	return op == "add_section" || op == "delete_section" || op == "reorder"
+}
+
+func isSectionOpInput(ch configBatchInput) bool {
+	return isSectionOpKind(ch.Op)
+}
+
+func isSectionOpItem(it configBatchItem) bool {
+	return isSectionOpKind(it.Op)
+}
+
+func batchItemsHaveSectionOps(items []configBatchItem) bool {
+	for _, it := range items {
+		if isSectionOpItem(it) {
+			return true
+		}
+	}
+	return false
+}
+
+func validRealSectionID(s string) bool {
+	return s != "" && !strings.HasPrefix(s, "@") && uciSectionIDPattern.MatchString(s)
+}
+
+func sectionOpPackagesFromInputs(changes []configBatchInput) []string {
+	seen := map[string]bool{}
+	var pkgs []string
+	for _, ch := range changes {
+		if isSectionOpInput(ch) && ch.Config != "" && !seen[ch.Config] {
+			seen[ch.Config] = true
+			pkgs = append(pkgs, ch.Config)
+		}
+	}
+	sort.Strings(pkgs)
+	return pkgs
+}
+
+func sectionOpPackagesFromItems(items []configBatchItem) []string {
+	seen := map[string]bool{}
+	var pkgs []string
+	for _, it := range items {
+		if isSectionOpItem(it) && it.Config != "" && !seen[it.Config] {
+			seen[it.Config] = true
+			pkgs = append(pkgs, it.Config)
+		}
+	}
+	sort.Strings(pkgs)
+	return pkgs
+}
+
+func validateSectionOpInput(ch configBatchInput) string {
+	if ch.Remove || ch.Value != "" {
+		return "section operations cannot set Setting/Remove/Value fields directly"
+	}
+	if !uciSectionPattern.MatchString(ch.Config) {
+		return "invalid UCI package name for section operation"
+	}
+	if strings.HasPrefix(ch.Section, "@") {
+		return "section operations require a real section ID (such as cfg0a1b2c), not positional @type[n]"
+	}
+	switch ch.Op {
+	case "add_section":
+		if ch.Section != "" && !validRealSectionID(ch.Section) {
+			return "invalid section ID"
+		}
+		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+			return "this UCI section type cannot be added through batch section operations"
+		}
+		for k, v := range ch.Values {
+			if !uciSectionPattern.MatchString(k) {
+				return "invalid option name in new section"
+			}
+			if ucicfg.SecretOptionName(k) || ucicfg.HasURLCredentials(v) {
+				return "secret options must use the sealed secret path"
+			}
+			if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
+				return "RADIUS options remain disabled"
+			}
+			if strings.ContainsAny(v, "\r\n\x00") {
+				return "option values cannot contain newlines or control characters"
+			}
+		}
+		return ""
+	case "delete_section":
+		if !validRealSectionID(ch.Section) {
+			return "delete_section requires a valid real section ID"
+		}
+		if ch.SectionType != "" && !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+			return "this UCI section type cannot be deleted through batch section operations"
+		}
+		return ""
+	case "reorder":
+		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+			return "this UCI section type cannot be reordered through batch section operations"
+		}
+		if len(ch.Order) < 2 {
+			return "reorder requires at least two section IDs"
+		}
+		seen := map[string]bool{}
+		for _, id := range ch.Order {
+			if !validRealSectionID(id) {
+				return "reorder requires real section IDs (never positional @type[n])"
+			}
+			if seen[id] {
+				return "reorder section IDs must not repeat"
+			}
+			seen[id] = true
+		}
+		return ""
+	default:
+		return "unsupported batch operation"
+	}
+}
+
+func parseUCIGetConfigOutput(output string) ([]uciConfigSection, error) {
+	var doc struct {
+		Values map[string]map[string]json.RawMessage `json:"values"`
+	}
+	if err := json.Unmarshal([]byte(output), &doc); err != nil {
+		return nil, fmt.Errorf("unreadable uci get response")
+	}
+	out := make([]uciConfigSection, 0, len(doc.Values))
+	for id, raw := range doc.Values {
+		if !uciSectionIDPattern.MatchString(id) {
+			continue
+		}
+		sec := uciConfigSection{ID: id, Values: map[string]any{}}
+		var anon bool
+		if json.Unmarshal(raw[".anonymous"], &anon) == nil {
+			sec.Anonymous = anon
+		}
+		var typ string
+		if json.Unmarshal(raw[".type"], &typ) == nil {
+			sec.Type = typ
+		}
+		var idx int
+		if json.Unmarshal(raw[".index"], &idx) == nil {
+			sec.Index = idx
+		}
+		for k, v := range raw {
+			if strings.HasPrefix(k, ".") {
+				continue
+			}
+			var s string
+			if json.Unmarshal(v, &s) == nil {
+				sec.Values[k] = s
+				continue
+			}
+			var list []string
+			if json.Unmarshal(v, &list) == nil {
+				sec.Values[k] = list
+				continue
+			}
+			var b bool
+			if json.Unmarshal(v, &b) == nil {
+				if b {
+					sec.Values[k] = "1"
+				} else {
+					sec.Values[k] = "0"
+				}
+			}
+		}
+		out = append(out, sec)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Index != out[j].Index {
+			return out[i].Index < out[j].Index
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func readUCIConfigPackages(ctx context.Context, target deviceTarget, pkgs []string) (map[string][]uciConfigSection, error) {
+	if len(pkgs) == 0 {
+		return map[string][]uciConfigSection{}, nil
+	}
+	sess, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		return nil, err
+	}
+	defer sess.Close()
+	return readUCIConfigPackagesOnSession(sess, pkgs)
+}
+
+func readUCIConfigPackagesOnSession(sess *deviceSession, pkgs []string) (map[string][]uciConfigSection, error) {
+	out := make(map[string][]uciConfigSection, len(pkgs))
+	for _, pkg := range pkgs {
+		res := sess.runWrite(opUCIGetConfig, map[string]string{"config": pkg})
+		if res.Status != "ok" {
+			return nil, fmt.Errorf("could not read sections for %s", pkg)
+		}
+		secs, err := parseUCIGetConfigOutput(res.Output)
+		if err != nil {
+			return nil, err
+		}
+		out[pkg] = secs
+	}
+	return out, nil
+}
+
+func sectionIDsForType(secs []uciConfigSection, secType string) []string {
+	var ids []string
+	for _, s := range secs {
+		if secType == "" || s.Type == secType {
+			ids = append(ids, s.ID)
+		}
+	}
+	return ids
+}
+
+func findUCISection(secs []uciConfigSection, id string) (uciConfigSection, bool) {
+	for _, s := range secs {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return uciConfigSection{}, false
+}
+
+func sectionValuesForStorage(raw map[string]any) (map[string]string, error) {
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		if ucicfg.SecretOptionName(k) {
+			return nil, fmt.Errorf("section contains secret option %s and must use the sealed secret path", k)
+		}
+		switch x := v.(type) {
+		case string:
+			if ucicfg.HasURLCredentials(x) {
+				return nil, fmt.Errorf("section contains URL credentials and cannot be deleted here")
+			}
+			out[k] = x
+		case []string:
+			joined := strings.Join(x, "\n")
+			if ucicfg.HasURLCredentials(joined) {
+				return nil, fmt.Errorf("section contains URL credentials and cannot be deleted here")
+			}
+			out[k] = joined
+		}
+	}
+	return out, nil
+}
+
+func sectionValuesToUCI(vals map[string]string) map[string]any {
+	out := make(map[string]any, len(vals))
+	for k, v := range vals {
+		if strings.Contains(v, "\n") {
+			out[k] = strings.Split(v, "\n")
+		} else {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func formatValuesSummary(vals map[string]string) string {
+	if len(vals) == 0 {
+		return "(empty section)"
+	}
+	keys := make([]string, 0, len(vals))
+	for k := range vals {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+"="+strings.ReplaceAll(vals[k], "\n", ","))
+	}
+	return strings.Join(parts, "; ")
+}
+
+func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInput) (configBatchItem, int, string) {
+	secs := live[ch.Config]
+	switch ch.Op {
+	case "add_section":
+		if ch.Section != "" {
+			if _, exists := findUCISection(secs, ch.Section); exists {
+				return configBatchItem{}, http.StatusConflict, "a section with this ID already exists"
+			}
+		}
+		setting := ch.Config + "." + ch.SectionType + ".add"
+		if ch.Section != "" {
+			setting = ch.Config + "." + ch.Section
+		}
+		vals := make(map[string]string, len(ch.Values))
+		for k, v := range ch.Values {
+			vals[k] = v
+		}
+		return configBatchItem{
+			Setting:     setting,
+			Label:       "Add " + ch.Config + " " + ch.SectionType,
+			NewValue:    formatValuesSummary(vals),
+			Op:          "add_section",
+			Config:      ch.Config,
+			Section:     ch.Section,
+			SectionType: ch.SectionType,
+			Values:      vals,
+		}, 0, ""
+
+	case "delete_section":
+		sec, ok := findUCISection(secs, ch.Section)
+		if !ok {
+			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
+		}
+		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be deleted here"
+		}
+		storedVals, err := sectionValuesForStorage(sec.Values)
+		if err != nil {
+			return configBatchItem{}, http.StatusBadRequest, err.Error()
+		}
+		return configBatchItem{
+			Setting:     ch.Config + "." + sec.ID,
+			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			OldValue:    formatValuesSummary(storedVals),
+			Op:          "delete_section",
+			Config:      ch.Config,
+			Section:     sec.ID,
+			SectionType: sec.Type,
+			Values:      storedVals,
+		}, 0, ""
+
+	case "reorder":
+		curOrder := sectionIDsForType(secs, ch.SectionType)
+		curSet := map[string]bool{}
+		for _, id := range curOrder {
+			curSet[id] = true
+		}
+		if len(ch.Order) != len(curOrder) {
+			return configBatchItem{}, http.StatusConflict, "the section list changed on this device; refresh and try again"
+		}
+		for _, id := range ch.Order {
+			if !curSet[id] {
+				return configBatchItem{}, http.StatusConflict, "one or more sections no longer exist on this device; refresh and try again"
+			}
+		}
+		if slices.Equal(curOrder, ch.Order) {
+			return configBatchItem{}, http.StatusConflict, "the sections are already in the requested order"
+		}
+		return configBatchItem{
+			Setting:     ch.Config + "." + ch.SectionType + ".reorder",
+			Label:       "Reorder " + ch.Config + " " + ch.SectionType + " sections",
+			OldValue:    strings.Join(curOrder, ", "),
+			NewValue:    strings.Join(ch.Order, ", "),
+			Op:          "reorder",
+			Config:      ch.Config,
+			SectionType: ch.SectionType,
+			Order:       append([]string(nil), ch.Order...),
+			OldOrder:    curOrder,
+		}, 0, ""
+	}
+	return configBatchItem{}, http.StatusBadRequest, "unsupported batch operation"
+}
+
+func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBatchItem) string {
+	secs := live[it.Config]
+	switch it.Op {
+	case "add_section":
+		if it.Section != "" {
+			if _, exists := findUCISection(secs, it.Section); exists {
+				return "a section with this ID already exists"
+			}
+		}
+	case "delete_section":
+		sec, ok := findUCISection(secs, it.Section)
+		if !ok || sec.Type != it.SectionType {
+			return "the selected section changed after preview"
+		}
+		curVals, err := sectionValuesForStorage(sec.Values)
+		if err != nil || formatValuesSummary(curVals) != it.OldValue {
+			return "the selected section changed after preview"
+		}
+	case "reorder":
+		curOrder := sectionIDsForType(secs, it.SectionType)
+		if !slices.Equal(curOrder, it.OldOrder) {
+			return "the section order changed after preview"
+		}
+	}
+	return ""
+}
+
+func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchItem) string {
+	switch it.Op {
+	case "add_section":
+		payload := map[string]any{
+			"ubus_rpc_session": rpcID,
+			"config":           it.Config,
+			"type":             it.SectionType,
+		}
+		if it.Section != "" {
+			payload["name"] = it.Section
+		}
+		if len(it.Values) > 0 {
+			payload["values"] = sectionValuesToUCI(it.Values)
+		}
+		res := sess.runWrite(opUCIAdd, payload)
+		if res.Status != "ok" {
+			return "could not stage the new section"
+		}
+		var out struct {
+			Section string `json:"section"`
+		}
+		if err := json.Unmarshal([]byte(res.Output), &out); err != nil || !validRealSectionID(out.Section) {
+			if it.Section != "" {
+				it.CreatedSection = it.Section
+				return ""
+			}
+			return "the device did not return a valid section ID for the added section"
+		}
+		it.CreatedSection = out.Section
+		return ""
+	case "delete_section":
+		res := sess.runWrite(opUCIDelete, map[string]any{
+			"ubus_rpc_session": rpcID,
+			"config":           it.Config,
+			"section":          it.Section,
+		})
+		if res.Status != "ok" {
+			return "could not stage section deletion"
+		}
+		return ""
+	case "reorder":
+		res := sess.runWrite(opUCIOrder, map[string]any{
+			"ubus_rpc_session": rpcID,
+			"config":           it.Config,
+			"sections":         it.Order,
+		})
+		if res.Status != "ok" {
+			return "could not stage section reorder"
+		}
+		return ""
+	}
+	return "unsupported section operation"
+}
+
+func verifySectionBatchItems(live map[string][]uciConfigSection, items []configBatchItem) string {
+	for _, it := range items {
+		if !isSectionOpItem(it) {
+			continue
+		}
+		secs := live[it.Config]
+		switch it.Op {
+		case "add_section":
+			id := it.CreatedSection
+			if id == "" {
+				id = it.Section
+			}
+			sec, ok := findUCISection(secs, id)
+			if !ok || sec.Type != it.SectionType {
+				return "the added section did not read back after applying"
+			}
+			gotVals, err := sectionValuesForStorage(sec.Values)
+			if err != nil {
+				return "the added section values could not be verified"
+			}
+			for k, want := range it.Values {
+				if gotVals[k] != want {
+					return "the added section option values did not read back"
+				}
+			}
+		case "delete_section":
+			if _, ok := findUCISection(secs, it.Section); ok {
+				return "the deleted section was still present after applying"
+			}
+		case "reorder":
+			gotOrder := sectionIDsForType(secs, it.SectionType)
+			if !slices.Equal(gotOrder, it.Order) {
+				return "the section order did not read back after applying"
+			}
+		}
+	}
+	return ""
+}
+
+func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
+	switch it.Op {
+	case "add_section":
+		target := it.CreatedSection
+		if target == "" {
+			target = it.Section
+		}
+		if !validRealSectionID(target) {
+			return configBatchInput{}, fmt.Errorf("cannot undo an added section without its section ID")
+		}
+		return configBatchInput{
+			Op:          "delete_section",
+			Config:      it.Config,
+			Section:     target,
+			SectionType: it.SectionType,
+		}, nil
+	case "delete_section":
+		if !sectionOpAllowedTypes[it.Config+"/"+it.SectionType] {
+			return configBatchInput{}, fmt.Errorf("section type %s.%s cannot be restored", it.Config, it.SectionType)
+		}
+		// Only reuse named section IDs on restore; anonymous cfgXXXXXX IDs are auto-assigned by uci add.
+		secName := ""
+		if it.Section != "" && !strings.HasPrefix(it.Section, "cfg") {
+			secName = it.Section
+		}
+		vals := make(map[string]string, len(it.Values))
+		for k, v := range it.Values {
+			vals[k] = v
+		}
+		return configBatchInput{
+			Op:          "add_section",
+			Config:      it.Config,
+			Section:     secName,
+			SectionType: it.SectionType,
+			Values:      vals,
+		}, nil
+	case "reorder":
+		if len(it.OldOrder) < 2 {
+			return configBatchInput{}, fmt.Errorf("missing prior section order for undo")
+		}
+		return configBatchInput{
+			Op:          "reorder",
+			Config:      it.Config,
+			SectionType: it.SectionType,
+			Order:       append([]string(nil), it.OldOrder...),
+		}, nil
+	default:
+		return configBatchInput{}, fmt.Errorf("unsupported section op %q", it.Op)
+	}
+}

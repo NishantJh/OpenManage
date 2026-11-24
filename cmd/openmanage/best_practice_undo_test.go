@@ -8,7 +8,7 @@ import (
 func TestUndoInputsRestoresOldValues(t *testing.T) {
 	cfg := uciConfig{"system.ntp": "timeserver", "system.ntp.enabled": "1"}
 	fix := []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}
-	in, disruptive, why := undoInputs(cfg, fix)
+	in, disruptive, why := undoInputsWithSections(cfg, nil, fix)
 	if why != "" || disruptive || len(in) != 1 || in[0].Value != "0" || in[0].Remove {
 		t.Fatalf("got %+v %v %q", in, disruptive, why)
 	}
@@ -17,7 +17,7 @@ func TestUndoInputsRestoresOldValues(t *testing.T) {
 func TestUndoInputsRefusesWhenChangedSince(t *testing.T) {
 	cfg := uciConfig{"system.ntp": "timeserver", "system.ntp.enabled": "0"}
 	fix := []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}
-	if _, _, why := undoInputs(cfg, fix); why == "" {
+	if _, _, why := undoInputsWithSections(cfg, nil, fix); why == "" {
 		t.Fatal("expected refusal when the live value is not the fixed value")
 	}
 }
@@ -25,7 +25,7 @@ func TestUndoInputsRefusesWhenChangedSince(t *testing.T) {
 func TestUndoInputsRemovesUnsetOption(t *testing.T) {
 	cfg := uciConfig{"system.ntp": "timeserver", "system.ntp.enabled": "1"}
 	fix := []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "", NewValue: "1"}}
-	in, _, why := undoInputs(cfg, fix)
+	in, _, why := undoInputsWithSections(cfg, nil, fix)
 	if why != "" || len(in) != 1 || !in[0].Remove {
 		t.Fatalf("got %+v %q", in, why)
 	}
@@ -38,7 +38,7 @@ func TestUndoInputsRemovesFixOptionsThatWereUnset(t *testing.T) {
 		"wireless.w0.disabled":   {"wireless.w0": "wifi-iface", "wireless.w0.mode": "mesh", "wireless.w0.disabled": "1"},
 	}
 	for key, cfg := range cases {
-		in, _, why := undoInputs(cfg, []configBatchItem{{Setting: key, OldValue: "", NewValue: "1"}})
+		in, _, why := undoInputsWithSections(cfg, nil, []configBatchItem{{Setting: key, OldValue: "", NewValue: "1"}})
 		if why != "" || len(in) != 1 || !in[0].Remove {
 			t.Errorf("%s: got %+v %q", key, in, why)
 		}
@@ -46,10 +46,10 @@ func TestUndoInputsRemovesFixOptionsThatWereUnset(t *testing.T) {
 }
 
 func TestUndoInputsMissingSettingAndUnknownField(t *testing.T) {
-	if _, _, why := undoInputs(uciConfig{}, []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}); why == "" {
+	if _, _, why := undoInputsWithSections(uciConfig{}, nil, []configBatchItem{{Setting: "system.ntp.enabled", OldValue: "0", NewValue: "1"}}); why == "" {
 		t.Fatal("expected refusal when the section is gone")
 	}
-	if _, _, why := undoInputs(uciConfig{}, []configBatchItem{{Setting: "nope.x.y", NewValue: "1"}}); why == "" {
+	if _, _, why := undoInputsWithSections(uciConfig{}, nil, []configBatchItem{{Setting: "nope.x.y", NewValue: "1"}}); why == "" {
 		t.Fatal("expected refusal for unknown setting")
 	}
 }

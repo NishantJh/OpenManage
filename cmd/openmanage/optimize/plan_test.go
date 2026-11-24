@@ -1,4 +1,4 @@
-package main
+package optimize
 
 import (
 	"strings"
@@ -7,16 +7,16 @@ import (
 
 func optStr(s string) *string { return &s }
 
-func optEntry(device, name string, options ...string) roamingEntry {
-	e := roamingEntry{DeviceID: device, DeviceName: name, Status: entryReady}
+func optEntry(device, name string, options ...string) RoamingEntry {
+	e := RoamingEntry{DeviceName: name, Status: EntryReady}
 	for _, option := range options {
-		e.Sections = append(e.Sections, roamingSectionPlan{Section: "default_radio0",
-			Changes: []roamingOptionChange{{Option: option, After: optStr("1")}}})
+		e.Sections = append(e.Sections, RoamingSection{Section: "default_radio0",
+			Changes: []RoamingChange{{Option: option, After: optStr("1")}}})
 	}
 	return e
 }
 
-func TestOptimizeNotice(t *testing.T) {
+func TestNotice(t *testing.T) {
 	cases := []struct {
 		names []string
 		want  string
@@ -29,17 +29,17 @@ func TestOptimizeNotice(t *testing.T) {
 		{[]string{"Hall AP", " Hall AP "}, "Phones and laptops on Hall AP drop Wi-Fi for about 20 seconds, then reconnect."},
 	}
 	for _, c := range cases {
-		if got := optimizeNotice(c.names); got != c.want {
-			t.Fatalf("optimizeNotice(%v) = %q, want %q", c.names, got, c.want)
+		if got := Notice(c.names); got != c.want {
+			t.Fatalf("Notice(%v) = %q, want %q", c.names, got, c.want)
 		}
 	}
 }
 
-func TestOptimizeRoamingChangesLabelsAndAllowlist(t *testing.T) {
+func TestRoamingChangesLabelsAndAllowlist(t *testing.T) {
 	entry := optEntry("ap-a", "Living room AP", "ieee80211r", "key")
 	entry.Sections[0].Band = "5g"
 	entry.Sections[1].Band = "5g" // a future passphrase option must never be copied
-	changes, names := optimizeRoamingChanges([]roamingEntry{entry})
+	changes, names := RoamingChanges([]RoamingEntry{entry})
 	if len(changes) != 1 || len(names) != 1 {
 		t.Fatalf("changes = %+v, names = %v", changes, names)
 	}
@@ -53,60 +53,57 @@ func TestOptimizeRoamingChangesLabelsAndAllowlist(t *testing.T) {
 	}
 }
 
-func TestOptimizeRoamingOutcome(t *testing.T) {
+func TestRoamingOutcome(t *testing.T) {
 	ready := optEntry("ap-a", "Living room AP", "ieee80211r")
-	prepared := roamingRun{ID: 7, SSID: "Home", Status: "previewed", Entries: []roamingEntry{ready}}
-	item, skipped, note := optimizeRoamingOutcome(prepared)
+	prepared := RoamingRun{ID: 7, SSID: "Home", Status: "previewed", Entries: []RoamingEntry{ready}}
+	item, skipped, note := RoamingOutcome(prepared)
 	if item == nil || item.SSID != "Home" || item.RoamingRunID == nil || *item.RoamingRunID != 7 || len(skipped) != 0 || note != "" {
 		t.Fatalf("ready outcome = %+v, %+v, %q", item, skipped, note)
 	}
 
-	unreadable := roamingRun{ID: 8, SSID: "Home", Status: "previewed", Entries: []roamingEntry{
-		ready, {DeviceID: "ap-b", DeviceName: "Upstairs AP", Status: entryUnreadable},
+	unreadable := RoamingRun{ID: 8, SSID: "Home", Status: "previewed", Entries: []RoamingEntry{
+		ready, {DeviceName: "Upstairs AP", Status: EntryUnreadable},
 	}}
-	item, skipped, note = optimizeRoamingOutcome(unreadable)
+	item, skipped, note = RoamingOutcome(unreadable)
 	if item != nil || len(skipped) != 1 || skipped[0].DeviceName != "Upstairs AP" || note == "" {
 		t.Fatalf("unreadable outcome = %+v, %+v, %q", item, skipped, note)
 	}
 
-	withSkip := roamingRun{ID: 9, SSID: "Home", Status: "previewed", Entries: []roamingEntry{
-		ready, {DeviceID: "ap-b", DeviceName: "Upstairs AP", Status: entrySkipped, Reason: "It has no fast-roaming support."},
+	withSkip := RoamingRun{ID: 9, SSID: "Home", Status: "previewed", Entries: []RoamingEntry{
+		ready, {DeviceName: "Upstairs AP", Status: EntrySkipped, Reason: "It has no fast-roaming support."},
 	}}
-	item, skipped, note = optimizeRoamingOutcome(withSkip)
+	item, skipped, note = RoamingOutcome(withSkip)
 	if item == nil || len(skipped) != 1 || skipped[0].Reason != "It has no fast-roaming support." || note != "" {
 		t.Fatalf("skipped outcome = %+v, %+v, %q", item, skipped, note)
 	}
 
-	empty := roamingRun{ID: 10, SSID: "Home", Status: "nothing_to_do", Entries: []roamingEntry{ready}}
-	if item, _, note = optimizeRoamingOutcome(empty); item != nil || note != "" {
+	empty := RoamingRun{ID: 10, SSID: "Home", Status: "nothing_to_do", Entries: []RoamingEntry{ready}}
+	if item, _, note = RoamingOutcome(empty); item != nil || note != "" {
 		t.Fatalf("nothing_to_do outcome = %+v, %q", item, note)
 	}
 }
 
-func TestPlanOptimizeItemsOrder(t *testing.T) {
-	home, _, _ := optimizeRoamingOutcome(roamingRun{ID: 7, SSID: "Home", Status: "previewed", Entries: []roamingEntry{
+func TestPlanItemsOrder(t *testing.T) {
+	home, _, _ := RoamingOutcome(RoamingRun{ID: 7, SSID: "Home", Status: "previewed", Entries: []RoamingEntry{
 		optEntry("ap-b", "Upstairs AP", "ieee80211r", "ieee80211k"),
 		optEntry("ap-a", "Living room AP", "ieee80211r"),
 	}})
-	guest, _, _ := optimizeRoamingOutcome(roamingRun{ID: 8, SSID: "Guest", Status: "previewed", Entries: []roamingEntry{
+	guest, _, _ := RoamingOutcome(RoamingRun{ID: 8, SSID: "Guest", Status: "previewed", Entries: []RoamingEntry{
 		optEntry("ap-a", "Living room AP", "ieee80211r"),
 	}})
-	radio := advisorRadioPlan{
-		Batches: []advisorRadioBatch{
-			{DeviceID: "router", DeviceName: "Main router", Role: "router", Items: []advisorRadioItem{
-				{Setting: "wireless.radio0.channel", Label: "Channel (2.4 GHz)", OldValue: "6", NewValue: "11"},
-			}},
-			{DeviceID: "ap-b", DeviceName: "Upstairs AP", Role: "access_point", Items: []advisorRadioItem{
-				{Setting: "wireless.radio0.channel", Label: "Channel (5 GHz)", OldValue: "36", NewValue: "44"},
-				{Setting: "wireless.radio0.txpower", Label: "Transmit power (5 GHz)", OldValue: "20", NewValue: "17"},
-			}},
-			{DeviceID: "ap-a", DeviceName: "Living room AP", Role: "access_point", Items: []advisorRadioItem{
-				{Setting: "wireless.radio1.txpower", Label: "Transmit power (2.4 GHz)", OldValue: "18", NewValue: "15"},
-			}},
-		},
-		Skipped: []advisorRadioSkip{{DeviceName: "Upstairs AP", Item: "Transmit power (radio1)", Reason: "automatic"}},
+	batches := []Batch{
+		{DeviceID: "router", DeviceName: "Main router", Role: "router", Items: []RadioItem{
+			{Setting: "wireless.radio0.channel", Label: "Channel (2.4 GHz)", OldValue: "6", NewValue: "11"},
+		}},
+		{DeviceID: "ap-b", DeviceName: "Upstairs AP", Role: "access_point", Items: []RadioItem{
+			{Setting: "wireless.radio0.channel", Label: "Channel (5 GHz)", OldValue: "36", NewValue: "44"},
+			{Setting: "wireless.radio0.txpower", Label: "Transmit power (5 GHz)", OldValue: "20", NewValue: "17"},
+		}},
+		{DeviceID: "ap-a", DeviceName: "Living room AP", Role: "access_point", Items: []RadioItem{
+			{Setting: "wireless.radio1.txpower", Label: "Transmit power (2.4 GHz)", OldValue: "18", NewValue: "15"},
+		}},
 	}
-	items := planOptimizeItems([]optimizePlannedItem{*home, *guest}, radio)
+	items := PlanItems([]PlannedItem{*home, *guest}, batches)
 	want := []struct {
 		kind, device, ssid string
 		changes            int
@@ -132,20 +129,16 @@ func TestPlanOptimizeItemsOrder(t *testing.T) {
 	if items[1].Notice != "Phones and laptops on Upstairs AP and Living room AP drop Wi-Fi for about 20 seconds each, then reconnect." {
 		t.Fatalf("Home notice = %q", items[1].Notice)
 	}
-	// The automatic-power skip is reported separately and never becomes an item.
-	if len(radio.Skipped) != 1 || radio.Skipped[0].Reason != "automatic" {
-		t.Fatalf("skipped = %+v", radio.Skipped)
-	}
 }
 
-func TestOptimizeItemTitle(t *testing.T) {
-	if got := optimizeItemTitle("roaming", "", "Home"); got != "Improve roaming for Home" {
+func TestItemTitle(t *testing.T) {
+	if got := ItemTitle("roaming", "", "Home"); got != "Improve roaming for Home" {
 		t.Fatalf("roaming title = %q", got)
 	}
-	if got := optimizeItemTitle("channel", "Hall AP", ""); got != "Change the channel on Hall AP" {
+	if got := ItemTitle("channel", "Hall AP", ""); got != "Change the channel on Hall AP" {
 		t.Fatalf("channel title = %q", got)
 	}
-	if got := optimizeItemTitle("power", "", ""); got != "Lower the transmit power on an access point" {
+	if got := ItemTitle("power", "", ""); got != "Lower the transmit power on an access point" {
 		t.Fatalf("power title = %q", got)
 	}
 }
