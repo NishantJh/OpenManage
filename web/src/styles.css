@@ -4148,8 +4148,50 @@ td:nth-child(4) {
   margin-right: 5px;
   vertical-align: middle;
 }
+.topo-line.guess {
+  border-top-style: dashed;
+}
+.topo-line.unsure {
+  border-top-style: dashed;
+  border-top-color: var(--muted);
+}
 .topo-line.wifi {
-  border-top: 2px dashed var(--violet);
+  border-top: 2px solid var(--violet);
+}
+.topo-edge {
+  cursor: pointer;
+  outline: none;
+}
+.topo-edge.fixed {
+  cursor: default;
+}
+.topo-edge:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+.topo-fix {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.topo-fix .ui-controls-row {
+  margin-bottom: 6px;
+}
+.topo-fix-note {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.topo-fix-actions {
+  margin-top: 8px;
+}
+.topo-link-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .topo-dot {
   display: inline-block;

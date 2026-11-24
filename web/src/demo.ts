@@ -270,6 +270,147 @@ let networkSwitches: T.NetworkSwitch[] = [
     created_at: ago(9000),
     updated_at: ago(9000),
   },
+  {
+    id: "s2",
+    name: "Hall switch",
+    address: "",
+    port_count: 5,
+    notes: "Unmanaged 5-port switch.",
+    created_at: ago(8000),
+    updated_at: ago(8000),
+  },
+];
+// C4 fixtures: a switch chain with one link of each confidence style, so the demo draws all
+// four words (You set this, Seen, Best guess, Not sure) without a live network.
+let demoConnectionLinks: T.ConnectionLink[] = [
+  {
+    child_kind: "switch",
+    child_id: "s1",
+    child_name: "Garage switch",
+    child_port: "port 1",
+    parent_kind: "device",
+    parent_id: "d1",
+    parent_name: "Main router",
+    parent_port: "lan1",
+    medium: "cable",
+    state: "inferred",
+    confidence: 85,
+    source: "poll",
+    first_seen: ago(9000),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "device",
+    child_id: "d2",
+    child_name: "Living room AP",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s1",
+    parent_name: "Garage switch",
+    parent_port: "port 4",
+    medium: "cable",
+    state: "confirmed",
+    confidence: 100,
+    source: "wiring",
+    first_seen: ago(9000),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "switch",
+    child_id: "s2",
+    child_name: "Hall switch",
+    child_port: "port 1",
+    parent_kind: "switch",
+    parent_id: "s1",
+    parent_name: "Garage switch",
+    parent_port: "port 7",
+    medium: "cable",
+    state: "inferred",
+    confidence: 80,
+    source: "poll",
+    first_seen: ago(600),
+    last_seen: ago(2),
+  },
+  {
+    child_kind: "device",
+    child_id: "d3",
+    child_name: "Upstairs AP",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_name: "Hall switch",
+    parent_port: "port 2",
+    medium: "cable",
+    state: "inferred",
+    confidence: 75,
+    source: "poll",
+    first_seen: ago(600),
+    last_seen: ago(2),
+  },
+  {
+    child_kind: "device",
+    child_id: "d4",
+    child_name: "Garage AP",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_name: "Hall switch",
+    parent_port: "port 3",
+    medium: "cable",
+    state: "inferred",
+    confidence: 35,
+    source: "poll",
+    first_seen: ago(300),
+    last_seen: ago(4),
+  },
+  {
+    child_kind: "device",
+    child_id: "d7",
+    child_name: "Garden AP",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_name: "Hall switch",
+    parent_port: "port 5",
+    medium: "cable",
+    state: "conflict",
+    confidence: 40,
+    source: "poll",
+    first_seen: ago(200),
+    last_seen: ago(3),
+  },
+  {
+    child_kind: "device",
+    child_id: "d5",
+    child_name: "Basement workshop access point",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_name: "Hall switch",
+    parent_port: "port 4",
+    medium: "cable",
+    state: "inferred",
+    confidence: 65,
+    source: "poll",
+    first_seen: ago(120),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "device",
+    child_id: "d6",
+    child_name: "Top floor guest bedroom point",
+    child_port: "",
+    parent_kind: "device",
+    parent_id: "d2",
+    parent_name: "Living room AP",
+    parent_port: "",
+    medium: "wifi_backhaul",
+    state: "inferred",
+    confidence: 45,
+    source: "poll",
+    first_seen: ago(90),
+    last_seen: ago(1),
+  },
 ];
 let floor: T.FloorPlan = {
   floors: [
@@ -1349,6 +1490,7 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/wifi/usteer")
       return [200, { ...d, devices: [], history: [], suggestion: undefined }];
     if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
+    if (p === "/api/network/links") return [200, { links: [] }];
     if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
     if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
     if (/^\/api\/devices\/[^/]+\/guest-wifi$/.test(p))
@@ -1550,6 +1692,10 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
             device_id: id,
             device_name: stressNames[i],
             address: "192.168.1." + (5 + i),
+            // Distinct uplinks, so the two stress devices do not repeat one sentence twice.
+            uplink_kind: i === 0 ? "switch" : "auto",
+            uplink_name: i === 0 ? "Hall switch" : "",
+            uplink_port: i === 0 ? "port 4" : "",
           })),
         ],
         links: [
@@ -3925,6 +4071,34 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         finished_at: now(),
       } satisfies T.ConfigChangeBatchRecord,
     ];
+  if (p === "/api/network/links") {
+    if (method === "PUT") {
+      const row: T.ConnectionLink = {
+        ...body,
+        state: "confirmed",
+        confidence: 100,
+        source: "topology",
+        first_seen: now(),
+        last_seen: now(),
+      };
+      demoConnectionLinks = [
+        ...demoConnectionLinks.filter(
+          (l) => !(l.child_kind === row.child_kind && l.child_id === row.child_id),
+        ),
+        row,
+      ];
+      return [200, { links: [row] }];
+    }
+    return [200, { links: demoConnectionLinks }];
+  }
+  m = p.match(/^\/api\/network\/links\/([^/]+)\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    demoConnectionLinks = demoConnectionLinks.filter(
+      (l) =>
+        !(l.child_kind === decodeURIComponent(m![1]) && l.child_id === decodeURIComponent(m![2])),
+    );
+    return [200, { ok: true }];
+  }
   if (p === "/api/network/switches") {
     if (method === "POST") {
       const s = {
@@ -4002,7 +4176,55 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",
-            uplink_local_port: "",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d3",
+            device_name: "Upstairs AP",
+            address: "192.168.1.3",
+            role: "access_point",
+            status: "ready",
+            release: "24.10.2",
+            switch: "dsa",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 2",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d4",
+            device_name: "Garage AP",
+            address: "192.168.1.4",
+            role: "access_point",
+            status: "ready",
+            release: "23.05.5",
+            switch: "swconfig",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 3",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d7",
+            device_name: "Garden AP",
+            address: "192.168.1.7",
+            role: "access_point",
+            status: "ready",
+            release: "24.10.4",
+            switch: "dsa",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 5",
+            uplink_local_port: "lan1",
           },
         ],
         links: [

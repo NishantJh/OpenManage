@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0 and C1 built; C2 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0, C1 and the C4 topology page built; C2, C3 and C5 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -39,7 +39,8 @@ One module owns "what is plugged into what". Everything else reads it; only list
 
 - `cmd/openmanage/connections/` (pure sub-package, fits D5): `Resolve(inputs) []Link`. No DB, no SSH, table tests.
 - `connections_store.go` (main package): load and save links and evidence, one writer function `setLink(ctx, tx, link, user)` with audit.
-- `GET /api/network/links` and a `links` field in `/api/network-state`.
+- `connections_api.go`: `GET /api/network/links` (rows with both node names), `PUT /api/network/links` (one user answer through `setLink`) and `DELETE /api/network/links/{kind}/{id}` (clear a user answer through `clearLink`). C4 uses them; C5's answers use the same writer. No browser call sets state or confidence.
+- `links` in `/api/network-state` comes with C3; until then pages read the endpoint above.
 
 ### Resolver rules
 
@@ -74,7 +75,14 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - Backfill from `device_uplinks`, in the migration: kind `router` links to the oldest router device (the router itself gets none); kind `switch` links to the switch of that name (case-insensitive). A name with no inventory row gets a switch row, so the link has a real parent. Kind `auto` gets no link. All rows are `confirmed`, confidence 100, source `wiring`. Safe to run twice.
 - `connections_store.go`: `setLink` (the only writer of a user-set link; validates, refuses a cycle, writes the `wiring` user fact, bumps `state_version`), `clearLink`, `loadLinks`, `addLinkEvidence`, `pruneLinkEvidence` (7 days, with the other history prune), `syncWiringLink`.
 - Wiring PUT still writes `device_uplinks` (GET unchanged, same values) and now mirrors the link in the same transaction. A switch name that is not in the inventory saves no link and creates no switch (no more phantom switch from a typo; C6 replaces the free text with a picker).
-- Not yet: nothing reads `network_links` (C3 adds `/api/network/links`), no resolver (C2), no polls write evidence (C3). No UI change.
+- Not yet: no resolver (C2) and no polls write evidence (C3). The C4 topology page reads the store and writes user answers; until C3 lands its read endpoint is the only feed of inferred rows.
+
+### C4 as built
+
+- The topology graph reads `GET /api/network/links` (or a `links` field in the shared snapshot when C3 adds one) and falls back to today's wiring/FDB drawing when neither answers. Each row is one hop, so a switch chain draws one row per hop instead of every switch under the router.
+- Line labels name the port at both ends (`lan1 → port 4`, `?` when unknown). The four words map to line styles: You set this and Seen solid, Best guess dashed, Not sure dashed grey with a `?` badge. Wi-Fi backhaul is violet; the label says so when no port is known.
+- Click a device, switch or line to open "Change where this is plugged in": parent, both ports, cable/Wi-Fi, pre-filled with the current row. "Add a switch here" creates an unmanaged switch (inventory only) and moves the child under it; "Not plugged in like this" clears the user link. Every save goes through `setLink` as confirmed and is audited; the toast offers Undo. Undo restores a previous user-set row; a guess it replaced comes back from the resolver on the next poll, not from the browser.
+- No device is contacted and no switch is configured.
 
 ## 3. Confidence and ask cards
 
@@ -121,7 +129,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C2 resolver | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
 | C3 feed + API | Polls write evidence; adds the new reads from section 7 (own bridge MAC, default-route port, wireless backhaul BSSID) to the existing topology read; resolver runs after polls; `/api/network/links`; `links` in network-state. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
 | C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. Parser built (`swconfig_arl.go`), not wired. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
-| C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
+| C4 topology UI (**built**, see section 2) | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
@@ -140,7 +148,7 @@ Works the same on any network; nothing is tuned to one home.
 3. **Fix in place.** On the topology page, click any device, switch or line → "Change where this is plugged in". The same small form as the ask card (parent ▾, port ▾, cable/Wi-Fi), pre-filled with the current guess. Also "Add a switch here" on a line, and "Not plugged in like this" to clear a wrong guess. Saves through `setLink` as You set this, audited, undo from the toast.
 4. **Keep checking.** A user-set link that discovery later contradicts raises one "did it move?" card; never silently changed.
 
-Slice C5 builds the cards, C4 adds fix-in-place (form shared with C5).
+Slice C5 builds the cards, C4 adds fix-in-place (form shared with C5). Built: `components/ConnectionFix.tsx` holds the form, `connectionsApi.ts` the request shapes, and the toast's Undo is the only extra UI state.
 
 ## 7. Data sources and who adds what
 

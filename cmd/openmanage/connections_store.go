@@ -30,6 +30,8 @@ const (
 	mediumWifi         = "wifi"
 
 	linkSourceWiring = "wiring"
+	// linkSourceTopology marks a link the user set on the topology page; both go through setLink.
+	linkSourceTopology = "topology"
 
 	// linkEvidenceDays is how long poll evidence is kept.
 	linkEvidenceDays = 7
