@@ -391,6 +391,13 @@
 .ui-toast button:focus-visible {
   outline: var(--focus-outline);
 }
+.ui-toast .ui-toast-action {
+  color: var(--primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 4px;
+}
 
 .ui-basket {
   position: fixed;

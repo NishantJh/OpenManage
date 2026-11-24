@@ -40,6 +40,9 @@ var setupCodeState struct {
 // setupLimiter bounds setup-code guesses per client address.
 var setupLimiter = newLoginRateLimiter(5, 10*time.Minute, 10*time.Minute, 256)
 
+// setupFailureSleep is the delay after a failed setup-code guess. Injectable for tests.
+var setupFailureSleep = 300 * time.Millisecond
+
 func dataDir() string { return env("OPENMANAGE_DATA_DIR", "/data") }
 
 func keyFilePath() string { return filepath.Join(dataDir(), keyFileName) }
@@ -146,7 +149,7 @@ func (a *app) setupFirstRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Code)), []byte(want)) != 1 {
 		setupLimiter.recordFailure(clientIP, time.Now())
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(setupFailureSleep)
 		writeError(w, http.StatusForbidden, "that setup code is not right")
 		return
 	}

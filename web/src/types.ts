@@ -400,6 +400,9 @@ export type NetworkState = {
   // Last 24 h of interface traffic with each interface's clients (N3). Null for roles that may
   // not see traffic and when the server could not read it.
   usage?: UsageView | null;
+  // C3 puts the connections store in the shared snapshot; the topology graph uses it when the
+  // standalone endpoint is unavailable.
+  links?: ConnectionLink[];
 };
 export type CalibrationRoom = {
   room_id: string;
@@ -1798,6 +1801,24 @@ export type NetworkTopology = {
   links: NetworkLink[];
   warnings?: string[];
 };
+// ConnectionLink is one uplink row from the connections store (docs/connections.md section 2):
+// the child sits behind the parent port, and the pair of ports plus state is all the graph needs.
+// C3's API returns ids only; pages resolve names from the device and switch lists they already have.
+export type ConnectionLink = {
+  child_kind: "device" | "switch" | "client";
+  child_id: string;
+  child_port: string;
+  parent_kind: "device" | "switch" | "internet";
+  parent_id: string;
+  parent_port: string;
+  medium: "cable" | "wifi_backhaul" | "wifi";
+  state: "confirmed" | "inferred" | "conflict" | "unknown";
+  confidence: number;
+  source: string;
+  first_seen?: string;
+  last_seen?: string;
+};
+export type ConnectionLinksResponse = { links: ConnectionLink[] };
 export type NetworkPlanFinding = {
   severity: "blocker" | "warning" | "note";
   code: string;

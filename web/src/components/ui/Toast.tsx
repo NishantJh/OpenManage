@@ -2,13 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from "react";
 
 export type ToastTone = "ok" | "info" | "bad";
-type Item = { id: number; text: string; tone: ToastTone };
+// An action lets a small change carry its own undo (P10), e.g. "Saved. You set this. Undo".
+export type ToastAction = { label: string; run: () => void | Promise<void> };
+type Item = { id: number; text: string; tone: ToastTone; action?: ToastAction };
+type Push = (text: string, tone?: ToastTone, action?: ToastAction) => void;
 
-const ToastContext = createContext<(text: string, tone?: ToastTone) => void>(() => {});
+const ToastContext = createContext<Push>(() => {});
 export const useToast = () => useContext(ToastContext);
 
 // Short messages in the corner. Success and info clear on their own; errors stay until closed
-// (same rule as useAutoClear). At most three show at once.
+// (same rule as useAutoClear). At most three show at once. A message with an action stays a
+// little longer, so the undo is still there when the user looks up.
 export function ToastProvider({ children, ttl = 5000 }: { children: ReactNode; ttl?: number }) {
   const [items, setItems] = useState<Item[]>([]),
     next = useRef(1),
@@ -18,14 +22,14 @@ export function ToastProvider({ children, ttl = 5000 }: { children: ReactNode; t
     timers.current.delete(id);
     setItems((all) => all.filter((t) => t.id !== id));
   }, []);
-  const push = useCallback(
-    (text: string, tone: ToastTone = "info") => {
+  const push = useCallback<Push>(
+    (text, tone = "info", action) => {
       const id = next.current++;
-      setItems((all) => [...all.slice(-2), { id, text, tone }]);
+      setItems((all) => [...all.slice(-2), { id, text, tone, action }]);
       if (tone !== "bad")
         timers.current.set(
           id,
-          window.setTimeout(() => close(id), ttl),
+          window.setTimeout(() => close(id), action ? Math.max(ttl, 8000) : ttl),
         );
     },
     [close, ttl],
@@ -41,6 +45,18 @@ export function ToastProvider({ children, ttl = 5000 }: { children: ReactNode; t
         {items.map((t) => (
           <div key={t.id} className={`ui-toast ui-toast-${t.tone}`}>
             <span>{t.text}</span>
+            {t.action && (
+              <button
+                type="button"
+                className="ui-toast-action"
+                onClick={() => {
+                  close(t.id);
+                  void t.action?.run();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             <button type="button" aria-label="Dismiss" onClick={() => close(t.id)}>
               ×
             </button>
