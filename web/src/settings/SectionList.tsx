@@ -11,7 +11,10 @@ import {
   sectionRowTitle,
 } from "./sectionUtils";
 
-function describeSectionOptions(section: CatalogSection, options: { name: string; value?: string }[]): string {
+function describeSectionOptions(
+  section: CatalogSection,
+  options: { name: string; value?: string }[],
+): string {
   const parts: string[] = [];
   for (const opt of section.options) {
     if (opt.name === section.title_from) continue;
@@ -78,7 +81,8 @@ export default function SectionList({
       o.order,
   );
   const pendingAdds = sectionOps.filter(
-    (o) => o.op === "add_section" && o.config === section.package && o.section_type === section.type,
+    (o) =>
+      o.op === "add_section" && o.config === section.package && o.section_type === section.type,
   );
 
   let visibleRows = rawRows.filter((r) => !pendingDeletes.has(r.name));
@@ -209,7 +213,9 @@ export default function SectionList({
                           icon={<ArrowDown size={14} />}
                           ariaLabel={`Move ${title} down`}
                           disabled={
-                            !allRealIDs || idx === visibleRows.length - 1 || Boolean(reorderConflict)
+                            !allRealIDs ||
+                            idx === visibleRows.length - 1 ||
+                            Boolean(reorderConflict)
                           }
                           title={
                             !allRealIDs

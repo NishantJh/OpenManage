@@ -159,9 +159,7 @@ export function sectionOpConflictReason(
   pkg: string,
   sectionType: string,
 ): string {
-  const sameType = existingOps.filter(
-    (o) => o.config === pkg && o.section_type === sectionType,
-  );
+  const sameType = existingOps.filter((o) => o.config === pkg && o.section_type === sectionType);
   if (
     candidateKind === "reorder" &&
     sameType.some((o) => o.op === "add_section" || o.op === "delete_section")

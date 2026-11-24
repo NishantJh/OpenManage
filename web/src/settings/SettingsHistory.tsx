@@ -47,8 +47,8 @@ export default function SettingsHistory({
                         </span>
                       ) : (
                         <>
-                          <span className="config-value">{nice(c.old_value || "(not set)")}</span>{" "}
-                          → <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                          <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
+                          <span className="config-value">{nice(c.new_value || "(empty)")}</span>
                         </>
                       )}
                     </div>

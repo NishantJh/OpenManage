@@ -128,7 +128,9 @@ describe("sectionUtils", () => {
       section_type: "rule",
       summary: "Add rule",
     };
-    expect(sectionOpConflictReason([addOp], "reorder", "firewall", "rule")).toContain("Apply or discard");
+    expect(sectionOpConflictReason([addOp], "reorder", "firewall", "rule")).toContain(
+      "Apply or discard",
+    );
     expect(sectionOpConflictReason([addOp], "delete_section", "firewall", "rule")).toBe("");
   });
 

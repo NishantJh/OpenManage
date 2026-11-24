@@ -7,7 +7,15 @@ import type {
   PendingSectionOp,
   SettingField,
 } from "../types";
-import { Button, Callout, Checkbox, Drawer, SubSteps, TextInput, shortTime } from "../components/ui";
+import {
+  Button,
+  Callout,
+  Checkbox,
+  Drawer,
+  SubSteps,
+  TextInput,
+  shortTime,
+} from "../components/ui";
 import {
   applyProgressSteps,
   formatFieldValue,
@@ -133,7 +141,10 @@ export default function SettingsReviewDrawer({
         {applyPhase !== "idle" && <SubSteps steps={applyProgressSteps(applyPhase)} />}
 
         {applyPhase === "applied" && applyResult && (
-          <Callout tone="ok" title="Settings were applied, verified over a fresh connection, and confirmed.">
+          <Callout
+            tone="ok"
+            title="Settings were applied, verified over a fresh connection, and confirmed."
+          >
             {applyResult.detail && <p>{applyResult.detail}</p>}
             {applyResult.can_undo && (
               <div className="tools">
@@ -221,9 +232,9 @@ export default function SettingsReviewDrawer({
               </small>
               {managementChange && (
                 <div className="notice">
-                  This moves the device. OpenManage reconnects at the new address before
-                  confirming; if it cannot, the rollback timer restores the old address. This batch
-                  cannot be undone from history.
+                  This moves the device. OpenManage reconnects at the new address before confirming;
+                  if it cannot, the rollback timer restores the old address. This batch cannot be
+                  undone from history.
                 </div>
               )}
               {(hasAddressChange || addressChange) && (

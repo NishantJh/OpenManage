@@ -46,9 +46,7 @@ export default function SectionForm({
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    initialSectionValues(section),
-  );
+  const [values, setValues] = useState<Record<string, string>>(() => initialSectionValues(section));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const errors = useMemo(() => validateSectionDraft(section, values), [section, values]);
   const visibleOptions = useMemo(
