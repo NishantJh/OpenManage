@@ -41,6 +41,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange,
   hasAddressChange,
   addressChange,
+  defaultRouteChange,
   managementChange,
   typedName,
   onTypedNameChange,
@@ -76,6 +77,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange: (v: boolean) => void;
   hasAddressChange: boolean;
   addressChange: boolean;
+  defaultRouteChange: boolean;
   managementChange: boolean;
   typedName: string;
   onTypedNameChange: (v: string) => void;
@@ -99,6 +101,12 @@ export default function SettingsReviewDrawer({
   if (!open) return null;
 
   const totalCount = changedFields.length + sectionOps.length;
+  // The stored preview knows what the server will ask for, including an undo preview whose
+  // items are not in the local basket at all.
+  const previewNeedsName = Boolean(
+    preview?.changes.some((c) => c.management || c.address_change || c.default_route),
+  );
+  const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
   const title =
     applyPhase === "applying"
       ? "Applying changes"
@@ -212,10 +220,12 @@ export default function SettingsReviewDrawer({
                     {c.op ? (
                       <span className="config-value">
                         {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}`
+                          ? `Add ${c.section_type ?? "section"}: ${nice(c.new_value || "(empty)")}`
                           : c.op === "delete_section"
                             ? `Delete ${c.section}`
-                            : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                            : c.op === "edit_section"
+                              ? `Edit ${c.section}: ${nice(c.old_value || "(empty)")} → ${nice(c.new_value || "(empty)")}`
+                              : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
                       </span>
                     ) : (
                       <>
@@ -237,9 +247,15 @@ export default function SettingsReviewDrawer({
                   undone from history.
                 </div>
               )}
-              {(hasAddressChange || addressChange) && (
+              {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
+                <div className="notice">
+                  This replaces the default route, which can cut internet access for every device.
+                  Type the device name to confirm.
+                </div>
+              )}
+              {(typedNameRequired || addressChange) && (
                 <TextInput
-                  label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                  label={`Type ${device?.name || "the device name"} to confirm the network change`}
                   ariaLabel="Type the device name"
                   autoComplete="off"
                   value={typedName}
@@ -251,7 +267,7 @@ export default function SettingsReviewDrawer({
               variant="primary"
               type="button"
               icon={<ShieldCheck size={15} />}
-              disabled={busy || (addressChange && typedName !== (device?.name ?? ""))}
+              disabled={busy || (typedNameRequired && typedName !== (device?.name ?? ""))}
               onClick={onApply}
             >
               {busy ? "Applying…" : "Apply with rollback"}
@@ -303,9 +319,9 @@ export default function SettingsReviewDrawer({
                 label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
               />
             )}
-            {(hasAddressChange || addressChange) && (
+            {(hasAddressChange || defaultRouteChange) && (
               <TextInput
-                label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                label={`Type ${device?.name || "the device name"} to confirm the network change`}
                 ariaLabel="Type the device name"
                 autoComplete="off"
                 value={typedName}
@@ -321,7 +337,7 @@ export default function SettingsReviewDrawer({
                 totalCount === 0 ||
                 (hasDisruptiveChange && !ackDisruption) ||
                 (needsRouterMoveAck && !ackRouterMove) ||
-                (hasAddressChange && typedName !== (device?.name ?? ""))
+                ((hasAddressChange || defaultRouteChange) && typedName !== (device?.name ?? ""))
               }
             >
               Preview {totalCount || ""} change

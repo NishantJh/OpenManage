@@ -405,6 +405,47 @@ let autoChannel: T.AutoChannelSettings = {
   quiet_end: "06:00",
 };
 let roamingApplied = false;
+let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
+let demoStatus: T.DeviceStatusSnapshot = {
+  read_at: now(),
+  routes: [
+    {
+      family: "ipv4",
+      target: "default",
+      gateway: "192.168.1.1",
+      device: "wan",
+      metric: 0,
+      line: "default via 192.168.1.1 dev wan",
+    },
+    {
+      family: "ipv4",
+      target: "192.168.1.0/24",
+      device: "br-lan",
+      metric: 0,
+      line: "192.168.1.0/24 dev br-lan scope link",
+    },
+    {
+      family: "ipv6",
+      target: "2001:db8::/64",
+      device: "br-lan",
+      metric: 256,
+      line: "2001:db8::/64 dev br-lan proto static metric 256",
+    },
+  ],
+  connections: { used: 412, max: 65536 },
+  counters: [
+    "chain input { packets 8210 bytes 1.2m }",
+    "chain forward { packets 44120 bytes 12.8m }",
+  ],
+  processes: {
+    total: 87,
+    rows: [
+      "  812 root     0:04:31 /usr/sbin/hostapd -s",
+      "  640 root     0:02:10 /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf",
+      "  355 root     0:01:22 /sbin/ubusd",
+    ],
+  },
+};
 let networkSwitches: T.NetworkSwitch[] = [
   {
     id: "s1",
@@ -1236,6 +1277,44 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "ipaddr", value: "192.168.2.1", secret: false },
             ],
           },
+          {
+            name: "cfg020001",
+            type: "route",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "10.20.0.0/16", secret: false },
+              { name: "gateway", value: "192.168.1.2", secret: false },
+              { name: "metric", value: "0", secret: false },
+            ],
+          },
+          {
+            name: "cfg020002",
+            type: "route",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "10.30.0.0/16", secret: false },
+              { name: "gateway", value: "192.168.1.3", secret: false },
+              { name: "metric", value: "10", secret: false },
+            ],
+          },
+          {
+            name: "cfg020003",
+            type: "route6",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "2001:db8:2::/64", secret: false },
+              { name: "gateway", value: "fe80::1", secret: false },
+            ],
+          },
+          {
+            name: "cfg020004",
+            type: "rule",
+            options: [
+              { name: "src", value: "192.168.1.0/24", secret: false },
+              { name: "lookup", value: "main", secret: false },
+              { name: "priority", value: "1000", secret: false },
+            ],
+          },
         ],
       },
       dhcp: {
@@ -1335,6 +1414,20 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "src", value: "wan", secret: false },
               { name: "proto", value: "icmp", secret: false },
               { name: "target", value: "ACCEPT", secret: false },
+            ],
+          },
+          {
+            name: "cfg030001",
+            type: "redirect",
+            options: [
+              { name: "name", value: "Game server", secret: false },
+              { name: "proto", value: "tcp", secret: false },
+              { name: "src", value: "wan", secret: false },
+              { name: "src_dport", value: "25565", secret: false },
+              { name: "dest", value: "lan", secret: false },
+              { name: "dest_ip", value: "192.168.1.50", secret: false },
+              { name: "dest_port", value: "25565", secret: false },
+              { name: "enabled", value: "1", secret: false },
             ],
           },
         ],
@@ -2602,6 +2695,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             fields: settingFields,
           },
           {
+            key: "routes",
+            label: "Routes",
+            group: "Network",
+            packages: ["network"],
+            fields: [],
+          },
+          {
             key: "firewall",
             label: "Firewall",
             group: "Network",
@@ -2759,6 +2859,288 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               help: "Configure VLANs and port mappings under Connections.",
             },
             options: [],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "route",
+            label: "Static IPv4 routes",
+            singular: "route",
+            help: "Send traffic for one network to a specific gateway. Routes are tried in order.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "target",
+            level: "advanced",
+            options: [
+              {
+                name: "interface",
+                label: "Interface",
+                help: "Interface this route uses.",
+                kind: "enum",
+                ref: "network/interface",
+                required: true,
+                level: "advanced",
+              },
+              {
+                name: "target",
+                label: "Target network",
+                help: "Destination address or network, for example 192.168.2.0/24 or a single address.",
+                kind: "string",
+                required: true,
+                placeholder: "192.168.2.0/24",
+                level: "advanced",
+              },
+              {
+                name: "netmask",
+                label: "Netmask",
+                help: "Old-style netmask, used only when the target has no /prefix.",
+                kind: "ipv4",
+                level: "advanced",
+              },
+              {
+                name: "gateway",
+                label: "Gateway",
+                help: "Next hop address. Leave empty for a directly connected network.",
+                kind: "ipv4",
+                level: "advanced",
+              },
+              {
+                name: "metric",
+                label: "Metric",
+                help: "Lower numbers are tried first.",
+                kind: "int",
+                default: "0",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the route but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "route6",
+            label: "Static IPv6 routes",
+            singular: "route",
+            help: "Send IPv6 traffic for one network to a specific gateway.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "target",
+            level: "advanced",
+            options: [
+              {
+                name: "interface",
+                label: "Interface",
+                help: "Interface this route uses.",
+                kind: "enum",
+                ref: "network/interface",
+                required: true,
+                level: "advanced",
+              },
+              {
+                name: "target",
+                label: "Target network",
+                help: "Destination IPv6 network.",
+                kind: "string",
+                required: true,
+                placeholder: "2001:db8:1::/64",
+                level: "advanced",
+              },
+              {
+                name: "gateway",
+                label: "Gateway",
+                help: "Next hop IPv6 address.",
+                kind: "ipv6",
+                level: "advanced",
+              },
+              {
+                name: "metric",
+                label: "Metric",
+                help: "Lower numbers are tried first.",
+                kind: "int",
+                default: "0",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the route but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "rule",
+            label: "IPv4 routing rules",
+            singular: "rule",
+            help: "Choose which routing table a packet uses.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "lookup",
+            level: "advanced",
+            options: [
+              {
+                name: "in",
+                label: "From interface",
+                help: "Packets arriving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "out",
+                label: "To interface",
+                help: "Packets leaving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "Source address",
+                help: "Source address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "Destination address",
+                help: "Destination address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "lookup",
+                label: "Routing table",
+                help: "Table to use, for example main.",
+                kind: "string",
+                required: true,
+                default: "main",
+                level: "advanced",
+              },
+              {
+                name: "priority",
+                label: "Priority",
+                help: "Lower numbers are checked first.",
+                kind: "int",
+                default: "1000",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the rule but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "redirect",
+            label: "Port forwards",
+            singular: "port forward",
+            help: "Send a port from the internet to a device on your network.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short plain name, for example Game server.",
+                kind: "string",
+                required: true,
+                placeholder: "Game server",
+                level: "advanced",
+              },
+              {
+                name: "proto",
+                label: "Protocol",
+                help: "Protocol this forward accepts.",
+                kind: "enum",
+                default: "tcp",
+                options: ["tcp", "udp", "tcp udp"],
+                words: { tcp: "TCP", udp: "UDP", "tcp udp": "TCP and UDP" },
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "From zone",
+                help: "Zone the traffic arrives from, usually wan.",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "wan",
+                level: "advanced",
+              },
+              {
+                name: "src_dport",
+                label: "External port",
+                help: "Port on the internet side: one port (25565) or a range (8000-8010).",
+                kind: "portRange",
+                required: true,
+                placeholder: "25565",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "To zone",
+                help: "Zone of the device inside your network, usually lan.",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "lan",
+                level: "advanced",
+              },
+              {
+                name: "dest_ip",
+                label: "Device address",
+                help: "IPv4 address of the device that receives the traffic.",
+                kind: "ipv4",
+                required: true,
+                placeholder: "192.168.1.50",
+                level: "advanced",
+              },
+              {
+                name: "dest_port",
+                label: "Device port",
+                help: "Port on the device. Leave empty to use the external port.",
+                kind: "portRange",
+                level: "advanced",
+              },
+              {
+                name: "enabled",
+                label: "Enabled",
+                help: "Turn the forward off without deleting it.",
+                kind: "bool",
+                default: "1",
+                options: ["0", "1"],
+                words: { "0": "Off", "1": "On" },
+                level: "advanced",
+              },
+            ],
           },
         ],
       } satisfies T.DeviceSettingsSchema,
@@ -4633,6 +5015,71 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ];
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
   if (m) return [200, []];
+  if (p === "/api/status/settings") {
+    if (method === "PUT" && typeof body?.logs_for_operators === "boolean") {
+      demoStatusSettings = { logs_for_operators: body.logs_for_operators };
+    }
+    return [200, demoStatusSettings];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status$/);
+  if (m) return [200, demoStatus];
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/read$/);
+  if (m && method === "POST") {
+    demoStatus = { ...demoStatus, read_at: now() };
+    return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        kind: body?.kind === "kernel" ? "kernel" : "system",
+        lines: [
+          {
+            text: "Mon Nov 24 21:10:01 2026 daemon.info dnsmasq[640]: reply example.org is 93.184.216.34",
+          },
+          { text: "Mon Nov 24 21:09:44 2026 daemon.notice hostapd: wlan1: AP-STA-CONNECTED" },
+          {
+            text: "Mon Nov 24 21:08:12 2026 kern.warn kernel: [  812.441] br-lan: port 4 entered forwarding",
+          },
+        ],
+        truncated: false,
+        read_at: now(),
+      } satisfies T.DeviceLogs,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/capabilities$/);
+  if (m)
+    return [
+      200,
+      {
+        bands: ["2g", "5g"],
+        full_wpad: true,
+        wpad_known: true,
+        hostapd_utils: true,
+        switch_known: true,
+        switch_kind: "dsa",
+        locate_led: m[1] === "d1" ? "status" : undefined,
+      } satisfies T.DeviceCapabilities,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        tool: body?.tool ?? "ping",
+        target: body?.target ?? "",
+        output:
+          body?.tool === "traceroute"
+            ? " 1  192.168.1.1  1.2 ms\n 2  10.0.0.1  8.4 ms\n 3  1.1.1.1  12.1 ms"
+            : body?.tool === "host"
+              ? "Name:      openwrt.org\nAddress 1: 64.226.122.113"
+              : "PING 1.1.1.1 (1.1.1.1): 56 data bytes\n64 bytes from 1.1.1.1: seq=0 ttl=56 time=9.8 ms\n64 bytes from 1.1.1.1: seq=1 ttl=56 time=9.4 ms",
+        ran_at: now(),
+      } satisfies T.DeviceToolResult,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/locate$/);
+  if (m && method === "POST")
+    return [200, body?.stop ? { led: "status", stopped: true } : { led: "status", seconds: 30 }];
   m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
   if (m) {
     const devId = m[1];
@@ -4703,6 +5150,15 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ];
       } else if (ch.op === "delete_section" && ch.section) {
         pkg.sections = pkg.sections.filter((s) => s.name !== ch.section);
+      } else if (ch.op === "edit_section" && ch.section) {
+        const sec = pkg.sections.find((s) => s.name === ch.section);
+        if (sec) {
+          for (const [name, value] of Object.entries(ch.values ?? {})) {
+            const opt = sec.options.find((o) => o.name === name);
+            if (opt) opt.value = value;
+            else sec.options.push({ name, value, secret: false });
+          }
+        }
       } else if (ch.op === "reorder" && ch.section_type && ch.order) {
         const others = pkg.sections.filter((s) => s.type !== ch.section_type);
         const byName = new Map(

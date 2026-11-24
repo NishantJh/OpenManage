@@ -58,7 +58,13 @@ var Pages = []Page{
 		},
 	},
 	{
-		// Zone fields are built from the live zones by name (firewallFields).
+		// Static routes and routing rules are edited as typed catalog sections (L16).
+		Key: "routes", Label: "Routes", Group: "Network", Packages: []string{"network"},
+		Fields: []Field{},
+	},
+	{
+		// Zone fields are built from the live zones by name (firewallFields). Port forwards
+		// are a typed catalog section (L18).
 		Key: "firewall", Label: "Firewall", Group: "Network", Packages: []string{"firewall"},
 		Fields: []Field{},
 	},

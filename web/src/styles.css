@@ -5418,3 +5418,24 @@ td:nth-child(4) {
   min-height: 44px;
   cursor: pointer;
 }
+
+/* Device Status and Tools tabs (L22, L23). */
+.status-log-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+.status-pre {
+  margin: 0;
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 # Tasks for an outside agent, round 3: audit leftovers + Map coverage
 
-Written 2026-11-19 against `main` at `6d14e07`. Six tasks: J1-J3 small UI fixes from the [UI audit](../reviews/ui-v3-audit-2026-11-17.md), M1-M3 the Map coverage feature ([UX10b-UX10d](../ui-redesign.md)). **Two PRs** (Nishant's rule 2026-11-19: one PR per area, one commit per task): PR A = J1+J2+J3 (branch `ext/audit-leftovers`), PR B = M1+M2+M3 (branch `ext/map-wall-coverage`). Inside a PR, one commit per task, in order (J any order; M strictly M1 → M2 → M3). Open the Map PR only after PR A is merged or if no file overlaps; each commit must build and pass tests on its own. Per-task docs sync, mockup images and "Differs from mockup" list go in the PR body under one heading per task. Where glm-tasks says "one task per PR", this overrides it. Format and rules follow [glm-tasks.md](glm-tasks.md); read its "Global rules" first. Rules below only add or change.
+Written 2026-11-19 against `main` at `6d14e07`. Six tasks: J1-J3 small UI fixes from the [UI audit](../reviews/ui-v3-audit-2026-11-17.md), M1-M3 the Map coverage feature ([UX10b-UX10d](../ui-redesign.md)). **Two PRs** (Nishant's rule 2026-11-19: one PR per area, one commit per task): PR A = J1+J2+J3 (branch `ext/audit-leftovers`), PR B = M1+M2+M3 (branch `ext/map-wall-coverage`). Inside a PR, one commit per task, in order (J any order; M strictly M1 → M2 → M3). Open the Map PR only after PR A is merged or if no file overlaps; each commit must build and pass tests on its own. Per-task docs sync, mockup images and "Differs from mockup" list go in the PR body under one heading per task. Where glm-tasks said "one task per PR", this overrides it. Format and rules follow [development.md](../development.md#outside-agents-handoff-briefs); read that section first. Rules below only add or change.
 
 ## Already in flight: do NOT redo
 
@@ -9,13 +9,13 @@ Open draft PRs (ext agent, GLM) cover audit P7/P9/P12/P3 leftovers: #697 role ty
 ## Rule changes for this round
 
 1. Branch `ext/<function>` (e.g. `ext/picker-device-art`, `ext/map-wall-materials`). Draft PR, title `[ext] ...`, never mark ready, never merge. Two PRs only (see top).
-2. J tasks: web only, same limits as glm-tasks rule 4. M1-M3 may touch Go files **named in the task** (floor plan and coverage only). Still never: `permissions.go`, firmware, VLAN, backup/restore, `.github/`, `go.mod`, `package.json`, lockfiles, `LICENSE`, `AGENTS.md`. **No SQL migration**: the floor plan is one JSONB document (`migrations/011_floor_plan.sql`), new fields live inside it and old rows read as "no walls set".
+2. J tasks: web only, same limits as the general brief rules (development.md). M1-M3 may touch Go files **named in the task** (floor plan and coverage only). Still never: `permissions.go`, firmware, VLAN, backup/restore, `.github/`, `go.mod`, `package.json`, lockfiles, `LICENSE`, `AGENTS.md`. **No SQL migration**: the floor plan is one JSONB document (`migrations/011_floor_plan.sql`), new fields live inside it and old rows read as "no walls set".
 3. Go tasks: `gofmt -l cmd/openmanage/*.go` empty, `go vet ./...`, `go test ./...` (DB tests need local Postgres, see `docs/development.md`). New logic is pure functions with table tests; no new route without a `permissions.go`-registered permission check **done by copying the existing floor-plan routes** (read-only routes use the same permission as `GET /api/wifi/coverage`; writes use the floor-plan write one). If you think a permission change is needed, stop and ask.
-4. UI tasks: mockup rule applies (glm-tasks rule 8). Mockup for the Map is `docs/mockups/ui-v3/map-light-1440.png` (+ its `html/`). Side-by-side mockup | build at 1440 and 390, light and dark, Simple and Expert, with `?stress` (5 APs, long names). Images go in the PR body and in the Library folder `designs/ui-v3/<slice>/` is Claude's job, not yours. Add a "Differs from mockup" list; empty = Claude can merge, else Claude asks Nishant. The mockup shows no wall materials or arcs: say so and describe what you drew instead.
+4. UI tasks: mockup rule applies (the one in [AGENTS.md](../../AGENTS.md)). Mockup for the Map is `docs/mockups/ui-v3/map-light-1440.png` (+ its `html/`). Side-by-side mockup | build at 1440 and 390, light and dark, Simple and Expert, with `?stress` (5 APs, long names). Images go in the PR body and in the Library folder `designs/ui-v3/<slice>/` is Claude's job, not yours. Add a "Differs from mockup" list; empty = Claude can merge, else Claude asks Nishant. The mockup shows no wall materials or arcs: say so and describe what you drew instead.
 5. Layout guard (`node scripts/ui-layout-guard.mjs --serve web/dist <outdir>`): "no new findings", and remove from `scripts/ui-layout-baseline.txt` every line you cure.
 6. Docs in place (never appended at the end of a file), same PR: [ui-redesign](../ui-redesign.md) (the slice row), [ui.md](../ui.md) (the page paragraph), [device-data.md](../device-data.md) (only M1 and M2 change stored or derived data; J tasks write "device-data: no change"). `plan.md`: one line inside the existing UI redesign bullet, no new bullet. Mark audit rows DONE with date, in place.
 7. No GPL code (LuCI, untangled, openUF). No CDN, no new dependency, no raster images. Words: "device", never "router", in generic text; plain words.
-8. PR body starts with the two attribution lines from glm-tasks rule 11. Report format (terse): `J1-J3: PR link, checks green/red, notes` (same for M1-M3).
+8. PR body starts with the two attribution lines ([development.md](../development.md#outside-agents-handoff-briefs)). Report format (terse): `J1-J3: PR link, checks green/red, notes` (same for M1-M3).
 
 ## Part 1. Audit leftovers
 
@@ -68,7 +68,7 @@ Design decisions (fixed, do not reopen):
 
 ## Review before merge (Claude)
 
-Same as glm-tasks plus: M1/M2 `git diff --stat` touches no migration and no file outside the task; handler permission copied from the coverage route; no device call in `reach.go`; M3 images show both themes and the reduced-motion state; docs rows updated in place.
+Same as the general brief rules plus: M1/M2 `git diff --stat` touches no migration and no file outside the task; handler permission copied from the coverage route; no device call in `reach.go`; M3 images show both themes and the reduced-motion state; docs rows updated in place.
 
 ## NOT for this agent
 

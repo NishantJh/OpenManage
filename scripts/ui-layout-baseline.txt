@@ -83,6 +83,26 @@ device-settings expert stress light 390: small target: a.device-back"All devices
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
 device-settings simple stress light 390: small target: a.device-back"All devices"
+device-settings-firewall expert stress light 1440: page title is not the sidebar name
+device-settings-firewall expert stress light 390: page title is not the sidebar name
+device-settings-firewall expert stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"Allow HTTPSfirewall.cfg#Rule" (-1px)
+device-settings-firewall expert stress light 390: side padding: small"Rule enabled: On · From zone" in div.settings-fields"Allow HTTPSfirewall.cfg#Rule" (-1px)
+device-settings-firewall expert stress light 390: small target: a.device-back"All devices"
+device-settings-firewall expert stress light 390: small target: button""
+device-settings-firewall simple stress light 1440: page title is not the sidebar name
+device-settings-firewall simple stress light 390: page title is not the sidebar name
+device-settings-firewall simple stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"Allow HTTPSRule enabled: On " (-1px)
+device-settings-firewall simple stress light 390: side padding: small"Rule enabled: On · From zone" in div.settings-fields"Allow HTTPSRule enabled: On " (-1px)
+device-settings-firewall simple stress light 390: small target: a.device-back"All devices"
+device-settings-firewall simple stress light 390: small target: button""
+device-settings-routes expert stress light 1440: page title is not the sidebar name
+device-settings-routes expert stress light 390: page title is not the sidebar name
+device-settings-routes expert stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"#.#.#.#/#network.cfg#Interfa" (-1px)
+device-settings-routes expert stress light 390: small target: a.device-back"All devices"
+device-settings-routes simple stress light 1440: page title is not the sidebar name
+device-settings-routes simple stress light 390: page title is not the sidebar name
+device-settings-routes simple stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"#.#.#.#/#Interface: lan · Ga" (-1px)
+device-settings-routes simple stress light 390: small target: a.device-back"All devices"
 guest expert stress light 390: small target: a"Change in Settings"
 guest simple stress light 390: small target: a"Change in Settings"
 home expert empty light 1440: page title is not the sidebar name
@@ -207,10 +227,8 @@ router simple stress light 390: small target: a.device-back"All devices"
 router simple stress light 390: small target: button.ui-btn""
 settings-integrations expert stress light 390: small target: button.ui-btn"Read areas now"
 settings-integrations expert stress light 390: small target: button.ui-btn"Send test"
-settings-integrations expert stress light 390: small target: input""
 settings-integrations simple stress light 390: small target: button.ui-btn"Read areas now"
 settings-integrations simple stress light 390: small target: button.ui-btn"Send test"
-settings-integrations simple stress light 390: small target: input""
 settings-schedules expert stress light 390: small target: a"Change in Settings"
 settings-schedules expert stress light 390: small target: button""
 settings-schedules simple stress light 390: small target: a"Change in Settings"
@@ -261,10 +279,6 @@ vlanplan expert stress light 1440: sentence twice: span.ui-field-help"Suggested 
 vlanplan expert stress light 1440: sentence twice: span.ui-field-help"The router is the default."
 vlanplan expert stress light 390: sentence twice: span.ui-field-help"Suggested when left empty."
 vlanplan expert stress light 390: sentence twice: span.ui-field-help"The router is the default."
-vlanplan simple stress light 1440: sentence twice: span.ui-field-help"Suggested when left empty."
-vlanplan simple stress light 1440: sentence twice: span.ui-field-help"The router is the default."
-vlanplan simple stress light 390: sentence twice: span.ui-field-help"Suggested when left empty."
-vlanplan simple stress light 390: sentence twice: span.ui-field-help"The router is the default."
 wifi expert empty light 390: small target: a"Home Assistant"
 wifi expert empty light 390: small target: a"Time zone and NTP"
 wifi expert empty light 390: small target: button.secondary"Check again"
@@ -292,11 +306,10 @@ wifi simple normal light 390: small target: button.secondary"Check again"
 wifi simple stress dark 390: small target: a"Home Assistant"
 wifi simple stress dark 390: small target: a"Time zone and NTP"
 wifi simple stress dark 390: small target: button.secondary"Check again"
+wifi simple stress dark 390: small target: button.ui-btn"Not now"
 wifi simple stress light 390: small target: a"Home Assistant"
 wifi simple stress light 390: small target: a"Time zone and NTP"
 wifi simple stress light 390: small target: button.secondary"Check again"
-wifi-channels expert stress light 390: small target: input""
-wifi-channels simple stress light 390: small target: input""
 wifi-roaming expert stress light 1440: sentence twice: b"Never add roaming to this ne"
 wifi-roaming expert stress light 1440: sentence twice: small"Nov #, #:# to Nov #, #:#. De"
 wifi-roaming expert stress light 1440: sentence twice: small"Use this for a network with "

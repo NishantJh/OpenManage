@@ -84,6 +84,26 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 				if _, ok := findUCISection(secs, item.Section); ok {
 					return nil, false, "a section with the deleted ID is already on the device"
 				}
+			case "edit_section":
+				sec, ok := findUCISection(secs, item.Section)
+				if !ok {
+					return nil, false, "the edited section is no longer on the device"
+				}
+				cur, err := sectionValuesForStorage(sec.Values)
+				if err != nil {
+					return nil, false, "the edited section cannot be read back safely"
+				}
+				for k, want := range item.Values {
+					if want == "" {
+						if _, still := cur[k]; still {
+							return nil, false, "the section changed again after the fix, so it was not touched"
+						}
+						continue
+					}
+					if cur[k] != want {
+						return nil, false, "the section changed again after the fix, so it was not touched"
+					}
+				}
 			case "reorder":
 				if got := sectionIDsForType(secs, item.SectionType); len(got) > 0 && len(item.Order) == len(got) {
 					for j := range got {

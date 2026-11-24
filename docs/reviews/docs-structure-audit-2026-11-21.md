@@ -87,7 +87,7 @@ Limits: external URLs are not fetched, rendered HTML is not checked, GitHub's ex
 | `ext-ui-round5.md` | 8.2 | 2026-11-21 | active: #740-#742 open |
 | `ext-ui-leftovers.md` | 12.8 | 2026-11-21 | tasks done (#727, #729, #730 merged), **still the rules base** |
 | `ext-audit-leftovers-map-coverage.md` | 15.5 | 2026-11-19 | done (#715, #719 merged), still cited for rules |
-| `glm-tasks.md` | 13.6 | 2026-11-19 | done (#688-#706 merged), still cited for rules |
+| `glm-tasks.md` | 13.6 | 2026-11-19 | done (#688-#706 merged); deleted 2026-11-24, rules moved to `development.md` |
 
 ### 3.4 Other
 

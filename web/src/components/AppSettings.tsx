@@ -14,6 +14,7 @@ import ChatDestinations from "./ChatDestinations";
 import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
 import UsersSection from "./UsersSection";
+import StatusLogsCard from "./devices/StatusLogsCard";
 import type { SettingsTab } from "./SettingsLink";
 
 const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
@@ -133,6 +134,9 @@ export default function AppSettings({
           </section>
           <section className="audit-section">
             <SharedWifiSettings devices={devices} onChanged={onChanged} />
+          </section>
+          <section className="audit-section">
+            <StatusLogsCard />
           </section>
         </>
       )}
