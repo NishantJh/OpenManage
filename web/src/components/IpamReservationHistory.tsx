@@ -1,5 +1,5 @@
 import { shortTime } from "./ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { apiFetch } from "../api";
 import type { DhcpReservationRecord, IpamRouter } from "../types";
@@ -55,6 +55,7 @@ export default function IpamReservationHistory({
 }) {
   const [items, setItems] = useState<DhcpReservationRecord[]>([]),
     [target, setTarget] = useState<DhcpReservationRecord | null>(null);
+  const diffRef = useRef<HTMLDivElement>(null);
   // The same protocol as the other reservation flows; undo is just another preview.
   const rc = useReservationChange({
     previewFallback: "Could not preview the undo",
@@ -86,6 +87,10 @@ export default function IpamReservationHistory({
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
+  // One Undo click shows the preview; bring the diff into view so the one confirm is obvious.
+  useEffect(() => {
+    if (rc.record) diffRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [rc.record]);
   async function preview(c: DhcpReservationRecord, acknowledge: boolean) {
     rc.set({ result: null });
     setTarget(c);
@@ -183,7 +188,10 @@ export default function IpamReservationHistory({
         </Callout>
       )}
       {rc.record && (
-        <div className="ipam-diff">
+        <div className="ipam-diff" ref={diffRef}>
+          <Callout tone="info" title="Preview ready">
+            One confirm restores the old values. Nothing is written until you press Confirm undo.
+          </Callout>
           <div className="form-row">
             {rc.record.pool ? (
               <>
@@ -209,7 +217,7 @@ export default function IpamReservationHistory({
           )}
           <div className="tools ipam-gap-3">
             <Button variant="primary" onClick={() => void rc.apply()} disabled={rc.busy}>
-              {rc.busy ? "Applying…" : "Undo now"}
+              {rc.busy ? "Applying…" : "Confirm undo"}
             </Button>
             <Button variant="secondary" onClick={cancel} disabled={rc.busy}>
               Cancel

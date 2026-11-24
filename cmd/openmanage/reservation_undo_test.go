@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -77,6 +78,17 @@ func TestReservationUndoRequiresAdmin(t *testing.T) {
 	(&app{}).undoBatchPreview(rr, req)
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("batch code %d", rr.Code)
+	}
+}
+
+func TestReservationUndoRejectsUnsupportedBody(t *testing.T) {
+	rr := httptest.NewRecorder()
+	req := userRequest(http.MethodPost, "/x", `{"admin_password":"secret"}`, "admin")
+	req.SetPathValue("id", "00000000-0000-0000-0000-000000000001")
+	req.SetPathValue("change", "1")
+	(&app{}).undoDHCPReservation(rr, req)
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "takes no body") {
+		t.Fatalf("code %d body %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -213,6 +225,34 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	}
 	if strings.Count(listRes(), `"can_undo":true`) != 1 {
 		t.Fatalf("expected only the newest change undoable: %s", listRes())
+	}
+}
+
+func TestUndoRefusedAfterChangeWasAlreadyUndone(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	key, _ := encryptionKey()
+	ctx := context.Background()
+	rec, err := a.storeReservationPreview(ctx, key, deviceID, userID, reservationDBPlan(false), "d", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE config_changes SET status='applied', finished_at=NOW() WHERE id=$1`, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_by,undo_of,finished_at)
+		VALUES($1,'dhcp.reservation','','','applied',$2,$3,NOW())`, deviceID, userID, rec.ID); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	req := userRequest(http.MethodPost, "/x", `{}`, "admin")
+	req.SetPathValue("id", deviceID)
+	req.SetPathValue("change", fmt.Sprint(rec.ID))
+	a.undoDHCPReservation(rr, req)
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "already undone") {
+		t.Fatalf("code %d body %s", rr.Code, rr.Body.String())
 	}
 }
 
