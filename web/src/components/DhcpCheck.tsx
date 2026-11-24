@@ -46,7 +46,7 @@ export default function DhcpCheckCard({
   card: DhcpCard;
   deviceId: string;
   canLater: boolean;
-  onNext: (fixed: boolean, skipped: boolean) => void;
+  onNext: (fixed: boolean, reason: "skip" | "next") => void;
   onLater: () => void;
   onApplied: () => void;
 }) {
@@ -114,7 +114,7 @@ export default function DhcpCheckCard({
               {i === 0 && card.fixes.length > 1 ? " (recommended)" : ""}
             </Button>
           ))}
-          <Button variant="secondary" disabled={rc.busy} onClick={() => onNext(false, true)}>
+          <Button variant="secondary" disabled={rc.busy} onClick={() => onNext(false, "skip")}>
             Skip
           </Button>
           <Button variant="secondary" disabled={rc.busy || !canLater} onClick={onLater}>
@@ -211,9 +211,7 @@ export default function DhcpCheckCard({
           <div className="tools" style={{ marginTop: 8 }}>
             <Button
               variant="primary"
-              onClick={() =>
-                onNext(rc.result!.status === "applied", rc.result!.status !== "applied")
-              }
+              onClick={() => onNext(rc.result!.status === "applied", "next")}
             >
               Next
             </Button>

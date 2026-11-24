@@ -315,6 +315,108 @@ func sameHostValues(a, b dhcpHostValues) bool {
 	return a.Name == b.Name && a.IP == b.IP && sameStrings(a.MACs, b.MACs)
 }
 
+// clientImpactForRole words the same reasons for the caller. Administrators get the device's
+// name and what they will notice; every other role keeps the address-only text (P7).
+func clientImpactForRole(op string, old, nu *dhcpHostValues, obs *ipamObservation, role string) []string {
+	if role != roleAdmin {
+		return reservationClientImpact(op, old, nu, obs)
+	}
+	return reservationClientImpactNamed(op, old, nu, obs)
+}
+
+// reservationClientImpactNamed is the administrators' version: it names the device where one is
+// known and says what may stop working. It never includes a MAC.
+func reservationClientImpactNamed(op string, old, nu *dhcpHostValues, obs *ipamObservation) []string {
+	if op == reservationOpEdit && old != nil && nu != nil && old.IP == nu.IP && sameStrings(old.MACs, nu.MACs) {
+		return nil // a rename moves nothing
+	}
+	if obs == nil {
+		return []string{reservationNoLiveDataReason}
+	}
+	names := map[string]string{}
+	for _, l := range obs.Leases {
+		if l.Hostname != "" {
+			names[l.MAC] = l.Hostname
+		}
+	}
+	if old != nil && old.Name != "" {
+		for _, m := range old.MACs {
+			if names[m] == "" {
+				names[m] = old.Name
+			}
+		}
+	}
+	if nu != nil && nu.Name != "" {
+		for _, m := range nu.MACs {
+			if names[m] == "" {
+				names[m] = nu.Name
+			}
+		}
+	}
+	nameAt := func(mac, ip string) string {
+		if n := names[mac]; n != "" {
+			return n
+		}
+		if ip != "" {
+			return "The device at " + ip
+		}
+		return "A device"
+	}
+	liveIPs := map[string]map[string]bool{}
+	liveMACs := map[string]map[string]bool{}
+	add := func(mac, ip string) {
+		if liveIPs[mac] == nil {
+			liveIPs[mac] = map[string]bool{}
+		}
+		if liveMACs[ip] == nil {
+			liveMACs[ip] = map[string]bool{}
+		}
+		liveIPs[mac][ip], liveMACs[ip][mac] = true, true
+	}
+	for _, l := range obs.Leases {
+		add(l.MAC, l.IP)
+	}
+	for _, n := range obs.Neigh {
+		add(n.MAC, n.IP)
+	}
+	reasons := map[string]bool{}
+	notice := "; anything that uses its old address may stop until you update it."
+	if old != nil {
+		for _, m := range old.MACs {
+			for ip := range liveIPs[m] {
+				reasons[nameAt(m, ip)+" may get a new address when it renews"+notice] = true
+			}
+		}
+	}
+	if nu != nil {
+		mine := map[string]bool{}
+		for _, m := range nu.MACs {
+			mine[m] = true
+		}
+		for m := range liveMACs[nu.IP] {
+			if !mine[m] {
+				reasons[nameAt(m, nu.IP)+" is using "+nu.IP+" and may get a different address when it renews."] = true
+			}
+		}
+		for _, m := range nu.MACs {
+			for ip := range liveIPs[m] {
+				if ip != nu.IP {
+					reasons[nameAt(m, ip)+" is at "+ip+" and may move to "+nu.IP+" when it renews"+notice] = true
+				}
+			}
+		}
+	}
+	if len(reasons) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(reasons))
+	for r := range reasons {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // reservationClientImpact lists, as fixed sentences naming addresses only, the ways a change
 // could move a connected client to another address when it renews.
 func reservationClientImpact(op string, old, nu *dhcpHostValues, obs *ipamObservation) []string {
