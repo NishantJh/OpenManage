@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -21,8 +20,9 @@ import (
 // Internet port itself (main router: WAN read from the physical port).
 //
 // "Who is on this port" comes from each bridge's forwarding table (sysfs brforward, MACs the
-// bridge learned per port). Kept in memory only, like leases: no MAC addresses are stored, and
-// the table is empty after a restart until the next read.
+// bridge learned per port). The poll stores each client's place in network_links (C8,
+// connections_wired.go), so the page keeps it after a restart and Map, IPAM and Usage all read
+// the same row. The client key is a keyed hash: no MAC address is stored.
 
 // portClientsScript prints "brport BRIDGE PORT NUMBER" per bridge port and "fdb BRIDGE MAC LO HI"
 // per learned (non-local) MAC; LO/HI are the hex bytes of the port number. Read-only, capped.
@@ -112,49 +112,17 @@ func parsePortClients(output string) portMACs {
 	return out
 }
 
-// portClientCache holds each device's latest per-port MACs.
-type portClientCache struct {
-	mu   sync.Mutex
-	data map[string]portMACs
-}
-
-func (c *portClientCache) set(deviceID string, m portMACs) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.data == nil {
-		c.data = map[string]portMACs{}
-	}
-	if len(m) == 0 {
-		delete(c.data, deviceID)
-		return
-	}
-	c.data[deviceID] = m
-}
-
-func (c *portClientCache) get(deviceID, port string) []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]string(nil), c.data[deviceID][port]...)
-}
-
-// snapshot returns the current per-device, per-port address lists for cross-device ownership.
-func (c *portClientCache) snapshot() map[string]portMACs {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	out := make(map[string]portMACs, len(c.data))
-	for device, ports := range c.data {
-		out[device] = ports
-	}
-	return out
-}
-
+// portClientView is one client the store says sits on a wired port (C8). Attachment is the
+// plain-words place, shared with IPAM: "Plugged into <device>, port <p>" or "Behind <switch>,
+// port unknown". It is empty for a Wi-Fi client.
 type portClientView struct {
 	// ID is the same keyed client hash the map and Usage links use; empty when no
 	// encryption key is configured. It lets a wired device open on the floor plan.
-	ID      string `json:"id,omitempty"`
-	Name    string `json:"name"`
-	MACHint string `json:"mac_hint"`
-	IP      string `json:"ip,omitempty"`
+	ID         string `json:"id,omitempty"`
+	Name       string `json:"name"`
+	MACHint    string `json:"mac_hint"`
+	IP         string `json:"ip,omitempty"`
+	Attachment string `json:"attachment,omitempty"`
 }
 
 // deleteUsageIface forgets an interface that is now known to be a conduit, so old rows from
@@ -178,117 +146,62 @@ func portClientsAreLocal(role, port, uplinkPort string) bool {
 	return uplinkPort != "" && port != uplinkPort
 }
 
-// fillPortClients adds the devices behind each wired port, named from the user's label, the Wi-Fi
-// client table or a DHCP lease; unnamed ones show the masked MAC. Hidden devices are left out.
+// fillPortClients adds the clients the store places behind each wired port (C8). The client poll
+// that last read the forwarding table wrote those rows; nothing is derived from in-memory state,
+// so the page is the same after a restart. Names come from the canonical client store and the IP
+// from the latest lease or neighbour read.
 func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
-	type ref struct {
-		i   int
-		mac string
+	atts, err := a.loadClientAttachments(ctx)
+	if err != nil || len(atts) == 0 {
+		return
 	}
-	roles := map[string]string{}
-	uplinkPorts := map[string]string{}
-	if rows, err := a.db.Query(ctx, `SELECT d.id::text, d.role, COALESCE(ul.local_port, '')
-		FROM devices d LEFT JOIN device_uplinks ul ON ul.device_id=d.id`); err == nil {
+	byPort := map[string][]clientAttachment{}
+	var ids []string
+	for _, at := range atts {
+		if at.DeviceID == "" {
+			continue
+		}
+		byPort[at.DeviceID+"|"+at.Port] = append(byPort[at.DeviceID+"|"+at.Port], at)
+		ids = append(ids, at.ClientID)
+	}
+	if len(byPort) == 0 {
+		return
+	}
+	type known struct {
+		name, hint string
+		hidden     bool
+	}
+	byKey := map[string]known{}
+	if rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''), dhcp_name, ''), mac_hint, hidden
+		FROM wifi_clients WHERE encode(client_key,'hex') = ANY($1::text[])`, ids); err == nil {
 		for rows.Next() {
-			var id, role, uplink string
-			if rows.Scan(&id, &role, &uplink) == nil {
-				roles[id], uplinkPorts[id] = role, uplink
+			var id string
+			var kn known
+			if rows.Scan(&id, &kn.name, &kn.hint, &kn.hidden) == nil {
+				byKey[id] = kn
 			}
 		}
 		rows.Close()
 	}
-	// A MAC seen on a local port of another enrolled device is behind that device, not plugged
-	// into this port. An AP's local port wins over a router's uplink port so a wired device
-	// attached to an AP is not also reported on the router. Connected Wi-Fi clients are never
-	// wired clients, even though a router learns them on the port that faces their AP.
-	owners := map[string]string{}
-	for device, ports := range a.portClients.snapshot() {
-		for port, macs := range ports {
-			if !portClientsAreLocal(roles[device], port, uplinkPorts[device]) {
-				continue
-			}
-			for _, mac := range macs {
-				if owners[mac] == "" || roles[device] == "access_point" {
-					owners[mac] = device
-				}
-			}
+	ips := map[string]string{}
+	if key, keyErr := encryptionKey(); keyErr == nil {
+		for mac, ip := range a.clientIPs.all() {
+			ips[hex.EncodeToString(clientKey(key, mac))] = ip
 		}
 	}
-	key, keyErr := encryptionKey()
-	wireless := map[string]bool{}
-	if keyErr == nil {
-		if rows, err := a.db.Query(ctx, `SELECT client_key FROM wifi_client_state WHERE connected`); err == nil {
-			for rows.Next() {
-				var k []byte
-				if rows.Scan(&k) == nil {
-					wireless[string(k)] = true
-				}
-			}
-			rows.Close()
-		}
-	}
-	var refs []ref
-	keyOf := map[string]string{}
 	for i := range list {
 		if list[i].Kind != "port" {
 			continue
 		}
-		if !portClientsAreLocal(roles[list[i].DeviceID], list[i].Name, uplinkPorts[list[i].DeviceID]) {
-			continue
-		}
-		for _, m := range a.portClients.get(list[i].DeviceID, list[i].Name) {
-			if owners[m] != "" && owners[m] != list[i].DeviceID {
+		for _, at := range byPort[list[i].DeviceID+"|"+list[i].Name] {
+			kn := byKey[at.ClientID]
+			if kn.hidden {
 				continue
 			}
-			if keyErr == nil {
-				k := clientKey(key, m)
-				if wireless[string(k)] {
-					continue
-				}
-				keyOf[m] = string(k)
-			}
-			refs = append(refs, ref{i, m})
+			list[i].Clients = append(list[i].Clients, portClientView{
+				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, IP: ips[at.ClientID], Attachment: at.Text,
+			})
 		}
-	}
-	if len(refs) == 0 {
-		return
-	}
-	type known struct {
-		name   string
-		hidden bool
-	}
-	byKey := map[string]known{}
-	if keyErr == nil {
-		var keys [][]byte
-		for _, r := range refs {
-			keys = append(keys, []byte(keyOf[r.mac]))
-		}
-		if rows, err := a.db.Query(ctx, `SELECT client_key, COALESCE(NULLIF(label,''), dhcp_name, ''), hidden FROM wifi_clients WHERE client_key = ANY($1::bytea[])`, keys); err == nil {
-			for rows.Next() {
-				var k []byte
-				var kn known
-				if rows.Scan(&k, &kn.name, &kn.hidden) == nil {
-					byKey[string(k)] = kn
-				}
-			}
-			rows.Close()
-		}
-	}
-	ips := a.clientIPs.all()
-	for _, r := range refs {
-		kn := byKey[keyOf[r.mac]]
-		if kn.hidden {
-			continue
-		}
-		name := kn.name
-		if name == "" {
-			name = a.leaseNames.lookup(r.mac)
-		}
-		view := portClientView{Name: name, MACHint: maskMAC(r.mac), IP: ips[r.mac]}
-		if k := keyOf[r.mac]; k != "" {
-			view.ID = hex.EncodeToString([]byte(k))
-		}
-		list[r.i].Clients = append(list[r.i].Clients, view)
 	}
 	for i := range list {
 		c := list[i].Clients
@@ -361,11 +274,4 @@ func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
 		}
 	}
 	attachWifiClients(list, clients, a.wifiLabels.get)
-}
-
-// forget drops a deleted device's port observations.
-func (c *portClientCache) forget(deviceID string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.data, deviceID)
 }

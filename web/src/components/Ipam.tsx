@@ -589,6 +589,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                         <strong>{a.label}</strong>
                       </div>
                     )}
+                    {a.attachment && <div className="muted">{a.attachment}</div>}
                     {a.note && <div className="muted ipam-note">{a.note}</div>}
                     {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
                   </>

@@ -16,6 +16,9 @@ export type WiredFocus = {
   name: string;
   macHint: string;
   ip?: string;
+  // The stored place in plain words (C8): "Plugged into <device>, port <p>" or
+  // "Behind <switch>, port unknown".
+  attachment?: string;
 };
 export type DragKind = "room" | "ap" | "rhandle" | "draw" | "image" | "imgsize" | "cropa" | "cropb";
 export type Drag = {

@@ -91,6 +91,12 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - C5 (`connections_asks.go`): `loadConnectionAsks` derives one question list from `network_links` and the newest evidence: `device_where`, `switch_where`, `shared_switch`, `switch_port` and `moved` (confirmed link contradicted by newer evidence, or a `conflict` row). `GET /api/connections/asks` returns the first question not snoozed for the caller and the total. `POST /api/connections/asks/{key}/answer` writes one answer through `setLink` and audits `connections.ask.answer` with the kind, subject and option; `dont_know` (and "keep mine") writes a seven-day per-user row in `attention_dismissals` and audits `connections.ask.snooze`. The Attention feed adds only the first question as a note (source `connections`, with its answers inline); snoozed questions appear under Hidden with Restore. No migration: the dismissal table already exists.
 - C6: the wiring card picks a switch from `/api/network/switches` (no free text; a legacy name is shown but not typed). The switch form has "Plugged into" (router or another listed switch) and writes the switch's own link through `setLink`; an unknown or self name is refused. Switch names are unique case-insensitively (migration `099_network_switch_names_unique.sql` renames old duplicates with an id suffix), so one name always names one switch. The Add-AP wizard has an optional "Where is it plugged in?" step that saves through the existing wiring PUT. `GET /api/network/switches` gains `uplink_kind`, `uplink_name`, `uplink_port` and `uplink_local_port` (additive, confirmed links only). Create/update audits record the uplink fields; a notes-only edit never touches the link.
 
+### C8 as built
+
+- The usage poll already reads each bridge's forwarding table; it now stores each client's place as an inferred `network_links` row (`child_kind` `client`, `child_id` the keyed client hash, `parent_kind` `device`, `parent_port` the port, source `fdb`) in the same transaction as its counters (`connections_wired.go`). The in-memory `portClients` cache and its owner map are gone; a restart keeps every row.
+- Owner rules live in the store: an AP's uplink port still claims nothing, a confirmed row always wins, and an AP's own local port keeps a client while it is fresh (15 minutes) instead of the router's uplink claim. A client whose record shows a switch on the same device port reads "Behind <switch>, port unknown"; anything else reads "Plugged into <device>, port <port>". A client connected over Wi-Fi is left out, and rows older than 30 minutes are not shown.
+- Usage (`clients[].attachment`), IPAM (`attachment`) and the Map focus text show the same phrase. Nothing is sent to a device, so no client is disconnected.
+
 ## 3. Confidence and ask cards
 
 Users see four words, not numbers:
@@ -142,7 +148,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C5 ask cards (**built**, see section 2) | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers (**built**, see section 2) | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
-| C8 wired clients | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
+| C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
 | C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 
