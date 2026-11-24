@@ -1,6 +1,12 @@
 import type { FormEvent } from "react";
 import { Eye, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
-import type { ConfigChangeBatchRecord, Device, DeviceSettings, SettingField } from "../types";
+import type {
+  ConfigChangeBatchRecord,
+  Device,
+  DeviceSettings,
+  PendingSectionOp,
+  SettingField,
+} from "../types";
 import {
   Button,
   Callout,
@@ -26,6 +32,7 @@ export default function SettingsReviewDrawer({
   settings,
   changedFields,
   drafts,
+  sectionOps = [],
   hasDisruptiveChange,
   ackDisruption,
   onAckDisruptionChange,
@@ -60,6 +67,7 @@ export default function SettingsReviewDrawer({
   settings: DeviceSettings | null;
   changedFields: SettingField[];
   drafts: Record<string, string>;
+  sectionOps?: PendingSectionOp[];
   hasDisruptiveChange: boolean;
   ackDisruption: boolean;
   onAckDisruptionChange: (v: boolean) => void;
@@ -90,6 +98,7 @@ export default function SettingsReviewDrawer({
 }) {
   if (!open) return null;
 
+  const totalCount = changedFields.length + sectionOps.length;
   const title =
     applyPhase === "applying"
       ? "Applying changes"
@@ -101,7 +110,7 @@ export default function SettingsReviewDrawer({
             ? preview.undo_of
               ? "Undo preview"
               : "Settings preview"
-            : `Review ${changedFields.length} change${changedFields.length === 1 ? "" : "s"}`;
+            : `Review ${totalCount} change${totalCount === 1 ? "" : "s"}`;
 
   return (
     <Drawer title={title} onClose={onClose}>
@@ -197,11 +206,23 @@ export default function SettingsReviewDrawer({
                 change{preview.changes.length === 1 ? "" : "s"}
               </b>
               <div className="settings-batch-diff">
-                {preview.changes.map((c) => (
-                  <div key={c.setting}>
+                {preview.changes.map((c, idx) => (
+                  <div key={`${c.setting}-${c.section ?? idx}`}>
                     <b>{niceLabel(c.label)}</b>
-                    <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
-                    <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                    {c.op ? (
+                      <span className="config-value">
+                        {c.op === "add_section"
+                          ? `Add ${c.section_type ?? "section"}`
+                          : c.op === "delete_section"
+                            ? `Delete ${c.section}`
+                            : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
+                        <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -238,15 +259,15 @@ export default function SettingsReviewDrawer({
           </div>
         )}
 
-        {!preview && applyPhase === "idle" && changedFields.length > 0 && (
+        {!preview && applyPhase === "idle" && totalCount > 0 && (
           <form className="settings-batch-editor" onSubmit={onPreview}>
             <div>
               <b>
-                Review {changedFields.length} change{changedFields.length === 1 ? "" : "s"}
+                Review {totalCount} change{totalCount === 1 ? "" : "s"}
               </b>
               <p>
-                Only the settings you changed are sent. You will see a preview before anything
-                happens.
+                Only the settings and sections you changed are sent. You will see a preview before
+                anything happens.
               </p>
               <div className="settings-batch-diff">
                 {changedFields.map((f) => {
@@ -260,6 +281,12 @@ export default function SettingsReviewDrawer({
                     </div>
                   );
                 })}
+                {sectionOps.map((op) => (
+                  <div key={op.id}>
+                    <b>{op.summary}</b>
+                    <span className="config-value">{`${op.config}.${op.section_type}`}</span>
+                  </div>
+                ))}
               </div>
             </div>
             {hasDisruptiveChange && (
@@ -291,14 +318,14 @@ export default function SettingsReviewDrawer({
               icon={<Eye size={15} />}
               disabled={
                 busy ||
-                !changedFields.length ||
+                totalCount === 0 ||
                 (hasDisruptiveChange && !ackDisruption) ||
                 (needsRouterMoveAck && !ackRouterMove) ||
                 (hasAddressChange && typedName !== (device?.name ?? ""))
               }
             >
-              Preview {changedFields.length || ""} change
-              {changedFields.length === 1 ? "" : "s"}
+              Preview {totalCount || ""} change
+              {totalCount === 1 ? "" : "s"}
             </Button>
           </form>
         )}

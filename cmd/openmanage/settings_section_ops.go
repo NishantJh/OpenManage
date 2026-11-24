@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
@@ -120,6 +121,11 @@ func validateSectionOpInput(ch configBatchInput) string {
 			}
 			if strings.ContainsAny(v, "\r\n\x00") {
 				return "option values cannot contain newlines or control characters"
+			}
+		}
+		if sec, ok := settingscatalog.LookupSection(ch.Config, ch.SectionType); ok {
+			if msg := settingscatalog.ValidateSectionValues(sec, ch.Values); msg != "" {
+				return msg
 			}
 		}
 		return ""
