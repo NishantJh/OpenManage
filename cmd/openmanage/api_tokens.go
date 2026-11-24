@@ -21,6 +21,7 @@ var apiTokenAllowed = []string{
 	"/api/devices", "/api/attention", "/api/network-state", "/api/ipam", "/api/usage",
 	"/api/monitoring/history", "/api/wifi-clients", "/api/wifi/score", "/api/wifi/coverage",
 	"/api/firmware/releases", "/api/firmware/rollouts", "/api/network/topology", "/api/auth/me",
+	"/api/network/links",
 }
 
 // Path parts that reveal secrets or stored files, refused even under an allowed prefix.
