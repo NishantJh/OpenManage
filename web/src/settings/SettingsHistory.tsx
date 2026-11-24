@@ -37,7 +37,9 @@ export default function SettingsHistory({
                   {change.changes.map((c) => (
                     <div className="settings-history-item" key={c.setting}>
                       <b>{niceLabel(c.label)}</b>
-                      <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
+                      <span className="config-value">
+                        {nice(c.old_value || "(not set)")}
+                      </span> →{" "}
                       <span className="config-value">{nice(c.new_value || "(empty)")}</span>
                     </div>
                   ))}

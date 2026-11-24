@@ -486,9 +486,7 @@ export default function DeviceSettings({
               ? "The device moved but its inventory address could not be saved: "
               : "Settings were applied, verified over a fresh connection, and confirmed. ") +
             data.detail
-          : (data.status === "rolled_back" ? "Rolled back: " : "Not applied: ") +
-            data.detail +
-            ".",
+          : (data.status === "rolled_back" ? "Rolled back: " : "Not applied: ") + data.detail + ".",
     });
     setTypedName("");
     setAddressChange(false);

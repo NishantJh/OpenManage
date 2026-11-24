@@ -86,7 +86,10 @@ export function boolOptionLabels(option: string): { value: string; label: string
   }
 }
 
-export function formatFieldValue(field: Pick<SettingField, "kind" | "option">, value: string): string {
+export function formatFieldValue(
+  field: Pick<SettingField, "kind" | "option">,
+  value: string,
+): string {
   if (!value) return "(not set)";
   if (field.kind === "bool") {
     const match = boolOptionLabels(field.option).find((o) => o.value === value);
@@ -132,7 +135,8 @@ export const batchStatusText: Record<ConfigChangeBatchRecord["status"], string> 
 };
 
 export function isStaleConfigError(err: unknown): boolean {
-  const status = typeof err === "object" && err !== null ? (err as { status?: number }).status : undefined;
+  const status =
+    typeof err === "object" && err !== null ? (err as { status?: number }).status : undefined;
   const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
   if (
     msg.includes("another configuration change") ||
