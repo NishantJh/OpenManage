@@ -252,6 +252,11 @@ func (a *app) ingestFactsAs(ctx context.Context, source, deviceID string, inv de
 	if inv.Layout != nil {
 		a.ingestBoardFacts(ctx, source, deviceID, *inv.Layout)
 	}
+	if p := deviceFactsFromInventory(inv); p.MAC != "" || p.Model != "" || p.Release != "" {
+		if err := a.storeDeviceFacts(ctx, source, deviceID, p); err != nil {
+			log.Printf("device facts row could not be stored for device %s: %s", deviceID, storeErrClass(err))
+		}
+	}
 	recs := factsFromInventory(inv)
 	if len(recs) == 0 {
 		return
@@ -297,7 +302,9 @@ func (a *app) ingestInventoryFacts(ctx context.Context, source, deviceID string,
 	}
 	if err := a.ingestRecords(ctx, source, deviceID, w); err != nil {
 		log.Printf("firmware inventory facts could not be stored for device %s", deviceID)
+		return
 	}
+	a.storeInventoryDeviceFacts(ctx, source, deviceID, m)
 }
 
 func factsFromManifest(m firmwareManifest) []deviceRecord {

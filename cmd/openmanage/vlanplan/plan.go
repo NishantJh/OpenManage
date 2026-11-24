@@ -121,6 +121,7 @@ type Input struct {
 	Name      string
 	Address   string
 	Role      string
+	MAC       string // stored device_facts LAN address (connections C9)
 	Reachable bool
 	Reason    string
 	Obs       Observation

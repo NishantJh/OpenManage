@@ -246,6 +246,7 @@ var readOperationBucket = map[string]string{
 	"configExportOperation":       "config: full export, ingestConfigRead (checked per read by TestEveryFullConfigReadIsStored)",
 	"configStampOperation":        "devices.config_stamp: digests of /etc/config files; a changed stamp triggers a full export",
 	"healthOperations":            "device / device (ingestFactsAs); uptime, memory and storage lines are shown once (review R14: not stored yet)",
+	"bridgeMACOperation":          "device_facts.mac (ingestFactsAs); the device's own LAN address",
 	"readOperation:system_board":  "device / device: backup and restore compare the board; stored with the backup row",
 	"backupHardwareOperation":     "device_backups.hardware_id: stored with the backup, compared at restore",
 	"backupOperation":             "device_backups: the encrypted archive",
