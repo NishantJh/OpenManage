@@ -28,8 +28,7 @@ import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } fr
 import IpamAutoRules from "./IpamAuto";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
-import IpamPoolSuggest from "./IpamPoolSuggest";
-import DhcpCheck from "./DhcpCheck";
+import IpamCheckQueue from "./IpamCheckQueue";
 import IpamConflictFix from "./IpamConflictFix";
 import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
@@ -334,8 +333,6 @@ export default function Ipam({ role }: { role: Role }) {
     return p >= 0 && p <= 30 ? Math.max(1, 2 ** (32 - p) - 2) : 0;
   };
   const shown = tabs.filter(tabShown);
-  const attention =
-    (view?.notes.length ?? 0) + (view?.conflicts.filter((c) => c.severity !== "note").length ?? 0);
   const [subnetFilter, setSubnetFilter] = useState("");
   const filtered = rows.filter((a) => !subnetFilter || a.subnet === subnetFilter);
   const [openRow, setOpenRow] = useState("");
@@ -443,43 +440,24 @@ export default function Ipam({ role }: { role: Role }) {
               />
             )}
           </div>
-          <div className="section-head ipam-gap-6">
-            <div>
-              <h2>
-                Needs attention
-                {attention > 0 && <span className="ipam-source ipam-count">{attention}</span>}
-              </h2>
-              <p>
-                Checked from the saved snapshot and recent client polls. Nothing is changed
-                automatically.
-              </p>
-            </div>
-          </div>
           {view?.notes.map((n) => (
             <Callout tone="info" key={n}>
               {n}
             </Callout>
           ))}
-          <div className="ipam-conflicts">
-            {view?.conflicts.filter((c) => c.severity !== "note").map((c, i) => conflictRow(c, i))}
-            {view && view.conflicts.some((c) => c.severity === "note") && (
-              <details>
-                <summary className="muted">
-                  {view.conflicts.filter((c) => c.severity === "note").length} notes (nothing to
-                  fix)
-                </summary>
-                {view.conflicts
-                  .filter((c) => c.severity === "note")
-                  .map((c, i) => conflictRow(c, i))}
-              </details>
-            )}
-          </div>
-          <IpamPoolSuggest isAdmin={isAdmin} reloadKey={view} onDone={() => void load()} />
-          {can("get_d_h_c_p_check") && routers.length > 0 && (
-            <DhcpCheck routers={routers} onDone={() => void load()} />
-          )}
-          {view && !loading && attention === 0 && (
-            <Callout tone="ok">All good. No conflicts found.</Callout>
+          <IpamCheckQueue
+            isAdmin={isAdmin}
+            reloadKey={view}
+            onDone={() => void load()}
+            onReserve={reserve}
+          />
+          {view && view.conflicts.some((c) => c.severity === "note") && (
+            <details>
+              <summary className="muted">
+                {view.conflicts.filter((c) => c.severity === "note").length} notes (nothing to fix)
+              </summary>
+              {view.conflicts.filter((c) => c.severity === "note").map((c, i) => conflictRow(c, i))}
+            </details>
           )}
         </>
       )}

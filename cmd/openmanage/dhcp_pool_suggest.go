@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -227,6 +228,17 @@ func (a *app) listPoolSuggestions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	out, err := a.poolSuggestionsFor(r.Context(), v)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load address plan roles")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suggestions": out})
+}
+
+// poolSuggestionsFor proposes one pool per router network from the store (no device contact).
+// Shared by GET /api/ipam/pool-suggestions and the "Check my addresses" queue.
+func (a *app) poolSuggestionsFor(ctx context.Context, v ipamView) ([]poolSuggestion, error) {
 	out := []poolSuggestion{}
 	rolesBy := map[string][]planRole{}
 	for _, s := range v.Subnets {
@@ -236,9 +248,8 @@ func (a *app) listPoolSuggestions(w http.ResponseWriter, r *http.Request) {
 		roles, seen := rolesBy[s.DeviceID]
 		if !seen {
 			var err error
-			if roles, err = loadPlanRoles(r.Context(), a.db, s.DeviceID); err != nil {
-				writeError(w, http.StatusInternalServerError, "could not load address plan roles")
-				return
+			if roles, err = loadPlanRoles(ctx, a.db, s.DeviceID); err != nil {
+				return nil, err
 			}
 			rolesBy[s.DeviceID] = roles
 		}
@@ -250,7 +261,7 @@ func (a *app) listPoolSuggestions(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, suggestPool(s, addrs, roles))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"suggestions": out})
+	return out, nil
 }
 
 // planPoolSet plans setting a pool to start/limit (offsets from the network address) on the
