@@ -375,6 +375,9 @@ type pollTracker struct {
 	mu     sync.Mutex
 	last   map[string]time.Time
 	status map[string]pollStatus
+	// reads counts successful usage reads per device, so the second read can be scheduled
+	// sooner than the steady-state interval.
+	reads map[string]int
 }
 
 // pollStatus is the outcome of an AP's latest poll, shown in the UI so an AP that cannot be
@@ -440,6 +443,23 @@ func (t *pollTracker) mark(id string, at time.Time) {
 		t.last = map[string]time.Time{}
 	}
 	t.last[id] = at
+}
+
+// addRead records one successful usage read for a device.
+func (t *pollTracker) addRead(id string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.reads == nil {
+		t.reads = map[string]int{}
+	}
+	t.reads[id]++
+}
+
+// readCount is how many successful usage reads a device has had.
+func (t *pollTracker) readCount(id string) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.reads[id]
 }
 
 func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {
@@ -1060,6 +1080,7 @@ func (t *pollTracker) forget(id string) {
 	defer t.mu.Unlock()
 	delete(t.last, id)
 	delete(t.status, id)
+	delete(t.reads, id)
 }
 
 // forget drops a deleted device's lease table.

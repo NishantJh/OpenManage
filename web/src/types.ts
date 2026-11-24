@@ -1699,6 +1699,7 @@ export type UsageView = {
   enabled: boolean;
   hours: number;
   interfaces: UsageInterface[];
+  collecting?: boolean;
   offload_software?: boolean;
   offload_hardware?: boolean;
 };
