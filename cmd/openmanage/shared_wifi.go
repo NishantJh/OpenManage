@@ -495,7 +495,7 @@ func (a *app) buildSharedWifiPreview(runID int64, profileKey, userID string) {
 		// passphrases do not accumulate when the button is pressed again.
 		if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(),
 			new_ciphertext=NULL, old_ciphertext=NULL
-			WHERE device_id=$1 AND section=$2 AND status='previewed'`, l.ID, sec.Name); err != nil {
+			WHERE device_id=$1 AND section=$2 AND option_name='' AND status='previewed'`, l.ID, sec.Name); err != nil {
 			fail("could not prepare the shared Wi-Fi preview")
 			return
 		}
@@ -658,7 +658,7 @@ func (a *app) claimFleetWifiChange(ctx context.Context, changeID int64, deviceID
 	if busy != "" {
 		return http.StatusConflict, busy
 	}
-	ct, err := tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1 AND device_id=$2 AND status='previewed'`, changeID, deviceID)
+	ct, err := tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1 AND device_id=$2 AND option_name='' AND status='previewed'`, changeID, deviceID)
 	if err != nil || ct.RowsAffected() == 0 {
 		return http.StatusConflict, "this preview was already used or expired; preview again"
 	}

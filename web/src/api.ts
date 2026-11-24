@@ -81,8 +81,9 @@ export async function apiJSON<T>(
     }
   }
   if (!r.ok) {
-    if (r.status === 401) throw Error("Your session expired. Sign in again.");
-    throw Error(data.error || fallback);
+    if (r.status === 401)
+      throw Object.assign(Error("Your session expired. Sign in again."), { status: r.status });
+    throw Object.assign(Error(data.error || fallback), { status: r.status });
   }
   return data as T;
 }

@@ -16,7 +16,7 @@ import AddApWizard from "./AddApWizard";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
 import AddDeviceModal from "./AddDeviceModal";
 import PrepareDevice from "./PrepareDevice";
-import ConfigModal from "./ConfigModal";
+import ConfigDriftModal from "./ConfigDriftModal";
 import PasswordModal from "./PasswordModal";
 import { ApiTokensModal, TwoStepModal } from "./AccountSecurity";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
@@ -145,7 +145,7 @@ export default function Dashboard({
               />
             )}
             {configDevice && (
-              <ConfigModal
+              <ConfigDriftModal
                 device={configDevice}
                 onClose={() => setConfigDevice(null)}
                 onChanged={() => {

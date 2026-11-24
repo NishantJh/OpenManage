@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Wi-Fi passphrase writes (pillar 7, S4). A passphrase never enters config_changes: both
@@ -206,7 +208,7 @@ func (a *app) previewWifiSecret(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	// A newer preview for the same network replaces the older one, so only one value is live.
 	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired',finished_at=NOW(),new_ciphertext=NULL,old_ciphertext=NULL
-		WHERE device_id=$1 AND section=$2 AND status='previewed'`, deviceID, in.Section); err != nil {
+		WHERE device_id=$1 AND section=$2 AND option_name='' AND status='previewed'`, deviceID, in.Section); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not prepare the change")
 		return
 	}
@@ -300,7 +302,7 @@ func (a *app) applyWifiSecret(w http.ResponseWriter, r *http.Request) {
 	}
 	var status string
 	if err = tx.QueryRow(ctx, `SELECT status FROM wifi_secret_changes
-		WHERE id=$1 AND device_id=$2 AND status='previewed' AND created_at > NOW() - ($3 * INTERVAL '1 second') FOR UPDATE`,
+		WHERE id=$1 AND device_id=$2 AND option_name='' AND status='previewed' AND created_at > NOW() - ($3 * INTERVAL '1 second') FOR UPDATE`,
 		changeID, deviceID, int(changePreviewTTL.Seconds())).Scan(&status); err != nil {
 		if err == pgx.ErrNoRows {
 			writeError(w, http.StatusNotFound, "passphrase change not found or expired; preview again")
@@ -336,7 +338,7 @@ func (a *app) listWifiSecrets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT id,device_id::text,section,ssid,options,generated,status,detail,created_at,finished_at
-		FROM wifi_secret_changes WHERE device_id=$1 ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID)
+		FROM wifi_secret_changes WHERE device_id=$1 AND option_name='' ORDER BY created_at DESC, id DESC LIMIT 50`, deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load passphrase changes")
 		return
@@ -535,7 +537,9 @@ type secretChangePreviewRequest struct {
 }
 
 type secretChangeApplyRequest struct {
-	AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
+	AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
+	ConfirmName           string `json:"confirm_name"`
+	AdminPassword         string `json:"admin_password"` // keys only: see secretOptionNeedsPassword
 }
 
 func secretChangeAAD(cfgName, side, deviceID string, id int64) string {
@@ -560,6 +564,20 @@ func validSecretValue(cfgName, option, val string) bool {
 	}
 	return true
 }
+
+// secretOptionNeedsPassword is true for TLS, roaming and VPN keys: the signed-in user's own
+// password is checked again before one of them is replaced (settings-full L5).
+func secretOptionNeedsPassword(cfgName, option string) bool {
+	switch option {
+	case "r0kh", "r1kh", "private_key", "preshared_key":
+		return true
+	}
+	return cfgName == "uhttpd" && option == "key"
+}
+
+// secretOptionIsList is true for options UCI stores as lists; they are written back as a
+// one-entry list, and a live list with several entries is refused rather than flattened.
+func secretOptionIsList(option string) bool { return option == "r0kh" || option == "r1kh" }
 
 func secretOptionRequiresDisconnect(cfgName string) bool {
 	return cfgName == "wireless" || cfgName == "network"
@@ -590,6 +608,9 @@ func secretOptionPolicy(cfg uciConfig, cfgName, section, option string) (current
 			}
 			return cfg[path+"."+option], true, ""
 		case "r0kh", "r1kh":
+			if strings.Contains(cfg[path+"."+option], "\n") {
+				return "", false, "this list has several entries; edit it in LuCI so none is lost"
+			}
 			return cfg[path+"."+option], true, ""
 		default:
 			return "", false, "unsupported wireless secret option"
@@ -685,7 +706,7 @@ func (a *app) previewSecretChange(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(ctx)
 	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired',finished_at=NOW(),new_ciphertext=NULL,old_ciphertext=NULL
-		WHERE device_id=$1 AND status='previewed'`, deviceID); err != nil {
+		WHERE device_id=$1 AND option_name <> '' AND status='previewed'`, deviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not prepare the change")
 		return
 	}
@@ -744,7 +765,10 @@ func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in secretChangeApplyRequest
-	_ = decodeJSONBody(w, r, 8*1024, &in)
+	if err := decodeJSONBody(w, r, 8*1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid secret change request")
+		return
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
@@ -753,8 +777,13 @@ func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, lockDeviceSQL, deviceID); err != nil {
-		writeError(w, http.StatusNotFound, "device not found")
+	var deviceName string
+	if err = tx.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1 FOR NO KEY UPDATE`, deviceID).Scan(&deviceName); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "device not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "could not start the change")
+		}
 		return
 	}
 	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='failed', finished_at=NOW(),
@@ -779,10 +808,10 @@ func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, busy)
 		return
 	}
-	var status, cfgName string
-	if err = tx.QueryRow(ctx, `SELECT status, config FROM wifi_secret_changes
-		WHERE id=$1 AND device_id=$2 AND option_name <> '' AND created_at >= NOW() - ($3 * INTERVAL '1 second')`,
-		changeID, deviceID, int(changePreviewTTL.Seconds())).Scan(&status, &cfgName); err != nil {
+	var status, cfgName, optionName string
+	if err = tx.QueryRow(ctx, `SELECT status, config, option_name FROM wifi_secret_changes
+		WHERE id=$1 AND device_id=$2 AND option_name <> '' AND created_at >= NOW() - ($3 * INTERVAL '1 second') FOR UPDATE`,
+		changeID, deviceID, int(changePreviewTTL.Seconds())).Scan(&status, &cfgName, &optionName); err != nil {
 		if err == pgx.ErrNoRows {
 			writeError(w, http.StatusNotFound, "secret change not found or expired; preview again")
 			return
@@ -794,12 +823,31 @@ func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this secret change has already been "+status)
 		return
 	}
+	if in.ConfirmName != deviceName {
+		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the secret change")
+		return
+	}
+	if secretOptionNeedsPassword(cfgName, optionName) &&
+		!a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
+		return
+	}
 	if secretOptionRequiresDisconnect(cfgName) && !in.AcknowledgeDisconnect {
 		writeError(w, http.StatusBadRequest, "tick the confirmation: changing this secret may disconnect clients")
 		return
 	}
-	if _, err = tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW() WHERE id=$1`, changeID); err != nil {
-		writeError(w, http.StatusConflict, "another secret change is in progress on this device")
+	ct, err := tx.Exec(ctx, `UPDATE wifi_secret_changes SET status='applying', applied_at=NOW()
+		WHERE id=$1 AND device_id=$2 AND option_name <> '' AND status='previewed'`, changeID, deviceID)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			writeError(w, http.StatusConflict, "another secret change is in progress on this device")
+		} else {
+			writeError(w, http.StatusInternalServerError, "could not start the change")
+		}
+		return
+	}
+	if ct.RowsAffected() == 0 {
+		writeError(w, http.StatusConflict, "this preview was already used or expired; preview again")
 		return
 	}
 	if err = insertAuditEvent(ctx, tx, user.ID, "device.secret_change.apply", "device", deviceID,
@@ -924,12 +972,35 @@ func (a *app) runSecretChange(changeID int64, userID string) {
 	}
 	defer session.Close()
 
-	values := map[string]string{option: string(newVal)}
+	values := map[string]any{option: string(newVal)}
+	if secretOptionIsList(option) {
+		values[option] = []string{string(newVal)}
+	}
 	outcome, detail := runStagedApply(stagedApplySpec{
 		Target:  target,
 		Session: session,
 		Grants:  [][]string{{cfgName, "read"}, {cfgName, "write"}},
 		Touched: []string{cfgName},
+		// Staging is invisible to LuCI; recheck the live value just before the apply so a change made
+		// meanwhile (including a second r0kh/r1kh entry) is not overwritten.
+		BeforeApply: func() string {
+			const recheckFailed = "could not recheck the device before applying; nothing was applied"
+			pre, err := openDeviceSession(ctx, target, changeStepTimeout)
+			if err != nil {
+				return recheckFailed
+			}
+			preCfg, preText, err := exportDeviceConfigText(pre)
+			pre.Close()
+			if err != nil {
+				return recheckFailed
+			}
+			a.ingestLiveExport(ctx, ingestSourceRefresh, deviceID, "", false, preText)
+			cur, _, reason := secretOptionPolicy(preCfg, cfgName, section, option)
+			if reason != "" || subtle.ConstantTimeCompare([]byte(cur), oldVal) != 1 {
+				return "the device changed while preparing; nothing was applied"
+			}
+			return ""
+		},
 		Stage: func(rpcID string) string {
 			if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": cfgName, "section": section, "values": values}); res.Status != "ok" {
 				return opUCISet.Label + " failed; nothing was applied"
