@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -288,4 +289,121 @@ func TestSecretChangeCiphertextWipeDB(t *testing.T) {
 	}
 	a.recoverInterruptedRuns(ctx)
 	assertWiped(recID, "failed")
+}
+
+func TestSecretOptionListAndPasswordRules(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.home":      "wifi-iface",
+		"wireless.home.r0kh": "aa:bb:cc:dd:ee:ff,nas1,00112233\nff:ee:dd:cc:bb:aa,nas2,44556677",
+		"wireless.home.r1kh": "aa:bb:cc:dd:ee:ff,aa:bb:cc:dd:ee:ff,00112233",
+	}
+	if _, _, reason := secretOptionPolicy(cfg, "wireless", "home", "r0kh"); !strings.Contains(reason, "several entries") {
+		t.Errorf("multi-entry list must be refused, got %q", reason)
+	}
+	if _, _, reason := secretOptionPolicy(cfg, "wireless", "home", "r1kh"); reason != "" {
+		t.Errorf("single-entry list must be allowed, got %q", reason)
+	}
+	if !secretOptionIsList("r0kh") || !secretOptionIsList("r1kh") || secretOptionIsList("key") {
+		t.Error("only r0kh and r1kh are list options")
+	}
+	for _, tc := range []struct {
+		cfg, opt string
+		want     bool
+	}{
+		{"uhttpd", "key", true}, {"wireless", "r0kh", true}, {"wireless", "r1kh", true},
+		{"network", "private_key", true}, {"network", "preshared_key", true},
+		{"wireless", "key", false}, {"network", "password", false}, {"ddns", "password", false}, {"snmpd", "community", false},
+	} {
+		if got := secretOptionNeedsPassword(tc.cfg, tc.opt); got != tc.want {
+			t.Errorf("%s.%s needs password = %v, want %v", tc.cfg, tc.opt, got, tc.want)
+		}
+	}
+}
+
+// Apply refuses without the typed device name and, for TLS/roaming/VPN keys, without the
+// signed-in user's password; the legacy Wi-Fi passphrase routes never see these rows.
+func TestSecretChangeApplyGuardsDB(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	if db == nil {
+		return
+	}
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	ctx := context.Background()
+	insert := func(cfgName, section, option string) int64 {
+		var id int64
+		if err := db.QueryRow(ctx, `INSERT INTO wifi_secret_changes (device_id,config,section,ssid,options,option_name,secret_digest,generated,status,created_by)
+			VALUES($1,$2,$3,'',ARRAY[$4::text],$4,'d',false,'previewed',$5) RETURNING id`, deviceID, cfgName, section, option, userID).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	apply := func(h http.HandlerFunc, id int64, body string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/devices/"+deviceID+"/secrets/x/apply", strings.NewReader(body))
+		req.SetPathValue("id", deviceID)
+		req.SetPathValue("change", strconv.FormatInt(id, 10))
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	status := func(id int64) string {
+		var s string
+		if err := db.QueryRow(ctx, `SELECT status FROM wifi_secret_changes WHERE id=$1`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	ddns := insert("ddns", "myddns", "password")
+	if code := apply(a.applySecretChange, ddns, `{"confirm_name":"wrong"}`); code != http.StatusBadRequest || status(ddns) != "previewed" {
+		t.Fatalf("wrong device name: code=%d status=%s", code, status(ddns))
+	}
+	if code := apply(a.applySecretChange, ddns, `{}`); code != http.StatusBadRequest || status(ddns) != "previewed" {
+		t.Fatalf("missing device name: code=%d status=%s", code, status(ddns))
+	}
+
+	tls := insert("uhttpd", "main", "key")
+	if code := apply(a.applySecretChange, tls, `{"confirm_name":"test-router","admin_password":"not-the-password"}`); code != http.StatusForbidden || status(tls) != "previewed" {
+		t.Fatalf("wrong password must stop a TLS key change: code=%d status=%s", code, status(tls))
+	}
+	if code := apply(a.applySecretChange, tls, `{"confirm_name":"test-router"}`); code != http.StatusForbidden || status(tls) != "previewed" {
+		t.Fatalf("missing password must stop a TLS key change: code=%d status=%s", code, status(tls))
+	}
+
+	// The Wi-Fi passphrase apply route cannot pick up a general secret row.
+	if code := apply(a.applyWifiSecret, ddns, `{"acknowledge_disconnect":true}`); code != http.StatusNotFound || status(ddns) != "previewed" {
+		t.Fatalf("legacy route on a general row: code=%d status=%s", code, status(ddns))
+	}
+
+	// Bad bodies are refused instead of being half-read.
+	for _, body := range []string{`{"confirm_name":"test-router","password":"x"}`, `{"confirm_name":`, `{"confirm_name":"test-router"} {}`, ``} {
+		if code := apply(a.applySecretChange, ddns, body); code != http.StatusBadRequest || status(ddns) != "previewed" {
+			t.Fatalf("body %q: code=%d status=%s", body, code, status(ddns))
+		}
+	}
+
+	// And the general routes cannot pick up a Wi-Fi passphrase row.
+	var legacy int64
+	if err := db.QueryRow(ctx, `INSERT INTO wifi_secret_changes (device_id,section,ssid,options,generated,status,created_by)
+		VALUES($1,'default_radio0','Home',ARRAY['key'],false,'previewed',$2) RETURNING id`, deviceID, userID).Scan(&legacy); err != nil {
+		t.Fatal(err)
+	}
+	if code := apply(a.applySecretChange, legacy, `{"confirm_name":"test-router","acknowledge_disconnect":true}`); code != http.StatusNotFound || status(legacy) != "previewed" {
+		t.Fatalf("general route on a passphrase row: code=%d status=%s", code, status(legacy))
+	}
+	list := func(h http.HandlerFunc) string {
+		req := httptest.NewRequest(http.MethodGet, "/api/devices/"+deviceID+"/x", nil)
+		req.SetPathValue("id", deviceID)
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	if body := list(a.listSecretChanges); strings.Contains(body, `"default_radio0"`) || !strings.Contains(body, `"myddns"`) {
+		t.Fatalf("general list must show only general rows: %s", body)
+	}
+	if body := list(a.listWifiSecrets); strings.Contains(body, `"myddns"`) || !strings.Contains(body, "default_radio0") {
+		t.Fatalf("passphrase list must show only passphrase rows: %s", body)
+	}
 }
