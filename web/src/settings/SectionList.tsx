@@ -46,9 +46,11 @@ export default function SectionList({
   onRemoveQueuedOp: (id: string) => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
-  const [editRow, setEditRow] = useState<{ id: string; title: string; values: Record<string, string> } | null>(
-    null,
-  );
+  const [editRow, setEditRow] = useState<{
+    id: string;
+    title: string;
+    values: Record<string, string>;
+  } | null>(null);
 
   if (section.owner_link) {
     const link = section.owner_link;
@@ -212,7 +214,11 @@ export default function SectionList({
                 {queuedEdit && (
                   <small>
                     {queuedEdit.summary} (queued){" "}
-                    <Button size="sm" variant="ghost" onClick={() => onRemoveQueuedOp(queuedEdit.id)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onRemoveQueuedOp(queuedEdit.id)}
+                    >
                       Remove
                     </Button>
                   </small>

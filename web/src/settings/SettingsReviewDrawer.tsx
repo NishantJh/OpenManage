@@ -337,8 +337,7 @@ export default function SettingsReviewDrawer({
                 totalCount === 0 ||
                 (hasDisruptiveChange && !ackDisruption) ||
                 (needsRouterMoveAck && !ackRouterMove) ||
-                ((hasAddressChange || defaultRouteChange) &&
-                  typedName !== (device?.name ?? ""))
+                ((hasAddressChange || defaultRouteChange) && typedName !== (device?.name ?? ""))
               }
             >
               Preview {totalCount || ""} change

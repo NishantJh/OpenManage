@@ -63,12 +63,17 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     setError("");
     try {
       setLogs(
-        await apiJSON<DeviceLogs>(base + "/status/logs", "POST", {
-          kind,
-          level,
-          search,
-          lines: 200,
-        }, "Could not read the logs"),
+        await apiJSON<DeviceLogs>(
+          base + "/status/logs",
+          "POST",
+          {
+            kind,
+            level,
+            search,
+            lines: 200,
+          },
+          "Could not read the logs",
+        ),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the logs");
@@ -99,8 +104,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         {error && <Callout tone="warn">{error}</Callout>}
         {nothingStored(snapshot) ? (
           <p className="empty-line">
-            No status snapshot yet. Read the device to fetch its routes, connections, counters
-            and busiest processes once.
+            No status snapshot yet. Read the device to fetch its routes, connections, counters and
+            busiest processes once.
           </p>
         ) : (
           <>
@@ -122,8 +127,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
             )}
             {view === "connections" && (
               <p>
-                <b>{snapshot!.connections.used}</b> of {snapshot!.connections.max} connection
-                slots in use.
+                <b>{snapshot!.connections.used}</b> of {snapshot!.connections.max} connection slots
+                in use.
               </p>
             )}
             {view === "counters" && (
@@ -135,7 +140,9 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
             )}
             {view === "processes" && (
               <>
-                <p className="field-help">{snapshot!.processes.total} processes; busiest by CPU time.</p>
+                <p className="field-help">
+                  {snapshot!.processes.total} processes; busiest by CPU time.
+                </p>
                 <pre className="status-pre">{snapshot!.processes.rows.join("\n")}</pre>
               </>
             )}

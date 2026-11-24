@@ -409,9 +409,28 @@ let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
 let demoStatus: T.DeviceStatusSnapshot = {
   read_at: now(),
   routes: [
-    { family: "ipv4", target: "default", gateway: "192.168.1.1", device: "wan", metric: 0, line: "default via 192.168.1.1 dev wan" },
-    { family: "ipv4", target: "192.168.1.0/24", device: "br-lan", metric: 0, line: "192.168.1.0/24 dev br-lan scope link" },
-    { family: "ipv6", target: "2001:db8::/64", device: "br-lan", metric: 256, line: "2001:db8::/64 dev br-lan proto static metric 256" },
+    {
+      family: "ipv4",
+      target: "default",
+      gateway: "192.168.1.1",
+      device: "wan",
+      metric: 0,
+      line: "default via 192.168.1.1 dev wan",
+    },
+    {
+      family: "ipv4",
+      target: "192.168.1.0/24",
+      device: "br-lan",
+      metric: 0,
+      line: "192.168.1.0/24 dev br-lan scope link",
+    },
+    {
+      family: "ipv6",
+      target: "2001:db8::/64",
+      device: "br-lan",
+      metric: 256,
+      line: "2001:db8::/64 dev br-lan proto static metric 256",
+    },
   ],
   connections: { used: 412, max: 65536 },
   counters: [
@@ -2815,7 +2834,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 kind: "ipv6",
                 level: "advanced",
               },
-              { name: "metric", label: "Metric", help: "Lower numbers are tried first.", kind: "int", default: "0", level: "advanced" },
+              {
+                name: "metric",
+                label: "Metric",
+                help: "Lower numbers are tried first.",
+                kind: "int",
+                default: "0",
+                level: "advanced",
+              },
               {
                 name: "disabled",
                 label: "Disabled",
@@ -2841,12 +2867,53 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             title_from: "lookup",
             level: "advanced",
             options: [
-              { name: "in", label: "From interface", help: "Packets arriving on this interface.", kind: "enum", ref: "network/interface", level: "advanced" },
-              { name: "out", label: "To interface", help: "Packets leaving on this interface.", kind: "enum", ref: "network/interface", level: "advanced" },
-              { name: "src", label: "Source address", help: "Source address or network to match.", kind: "string", level: "advanced" },
-              { name: "dest", label: "Destination address", help: "Destination address or network to match.", kind: "string", level: "advanced" },
-              { name: "lookup", label: "Routing table", help: "Table to use, for example main.", kind: "string", required: true, default: "main", level: "advanced" },
-              { name: "priority", label: "Priority", help: "Lower numbers are checked first.", kind: "int", default: "1000", level: "advanced" },
+              {
+                name: "in",
+                label: "From interface",
+                help: "Packets arriving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "out",
+                label: "To interface",
+                help: "Packets leaving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "Source address",
+                help: "Source address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "Destination address",
+                help: "Destination address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "lookup",
+                label: "Routing table",
+                help: "Table to use, for example main.",
+                kind: "string",
+                required: true,
+                default: "main",
+                level: "advanced",
+              },
+              {
+                name: "priority",
+                label: "Priority",
+                help: "Lower numbers are checked first.",
+                kind: "int",
+                default: "1000",
+                level: "advanced",
+              },
               {
                 name: "disabled",
                 label: "Disabled",
@@ -4839,9 +4906,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       {
         kind: body?.kind === "kernel" ? "kernel" : "system",
         lines: [
-          { text: "Mon Nov 24 21:10:01 2026 daemon.info dnsmasq[640]: reply example.org is 93.184.216.34" },
+          {
+            text: "Mon Nov 24 21:10:01 2026 daemon.info dnsmasq[640]: reply example.org is 93.184.216.34",
+          },
           { text: "Mon Nov 24 21:09:44 2026 daemon.notice hostapd: wlan1: AP-STA-CONNECTED" },
-          { text: "Mon Nov 24 21:08:12 2026 kern.warn kernel: [  812.441] br-lan: port 4 entered forwarding" },
+          {
+            text: "Mon Nov 24 21:08:12 2026 kern.warn kernel: [  812.441] br-lan: port 4 entered forwarding",
+          },
         ],
         truncated: false,
         read_at: now(),

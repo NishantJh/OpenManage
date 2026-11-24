@@ -142,10 +142,7 @@ export function matchesSectionQuery(query: string, section: CatalogSection): boo
 
 // replacesDefaultRoute mirrors the server check for a route that takes over the default
 // route; applying it needs the typed device name.
-export function replacesDefaultRoute(
-  sectionType: string,
-  values: Record<string, string>,
-): boolean {
+export function replacesDefaultRoute(sectionType: string, values: Record<string, string>): boolean {
   if (sectionType !== "route" && sectionType !== "route6") return false;
   const target = (values.target ?? "").trim();
   if (!target) return false;

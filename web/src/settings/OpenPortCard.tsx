@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
-import type {
-  CatalogSection,
-  ClientUsageView,
-  DeviceSettings,
-  PendingSectionOp,
-} from "../types";
+import type { CatalogSection, ClientUsageView, DeviceSettings, PendingSectionOp } from "../types";
 import { Button, Callout, Card, FieldRow, Select, TextInput } from "../components/ui";
 
 function validPort(v: string): boolean {
@@ -40,7 +35,12 @@ export default function OpenPortCard({
 
   useEffect(() => {
     let live = true;
-    apiJSON<ClientUsageView>("/api/usage/clients?hours=24", "GET", undefined, "Could not load devices")
+    apiJSON<ClientUsageView>(
+      "/api/usage/clients?hours=24",
+      "GET",
+      undefined,
+      "Could not load devices",
+    )
       .then((view) => {
         if (!live) return;
         setClients(

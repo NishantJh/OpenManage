@@ -41,7 +41,12 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
 
   useEffect(() => {
     let live = true;
-    apiJSON<DeviceCapabilities>(base + "/capabilities", "GET", undefined, "Could not load capabilities")
+    apiJSON<DeviceCapabilities>(
+      base + "/capabilities",
+      "GET",
+      undefined,
+      "Could not load capabilities",
+    )
       .then((data) => live && setCaps(data))
       .catch(() => live && setCaps(null));
     return () => {
@@ -94,7 +99,11 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
         title="Diagnostics"
         subtitle="Typed checks, fixed on the server. Every target is audited and limited to 10 a minute."
       >
-        <Chips items={tools.map((t) => ({ key: t.key, label: t.label }))} value={tool} onChange={setTool} />
+        <Chips
+          items={tools.map((t) => ({ key: t.key, label: t.label }))}
+          value={tool}
+          onChange={setTool}
+        />
         <p className="field-help">{current.help}</p>
         <div className="status-log-controls">
           <TextInput
