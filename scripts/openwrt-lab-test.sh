@@ -132,7 +132,7 @@ api() { # method path [json-body] -> sets $status, response in $body
   status="$(curl "${args[@]}" "$base_url$2")"
 }
 enroll_body() { # key-file fingerprint
-  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2]}))' "$1" "$2"
+  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2],"admin_password":sys.argv[3]}))' "$1" "$2" lab-admin-password-123
 }
 expect_code() { # http-status error-code label
   [[ "$status" == "$1" ]] || { cat "$body" >&2; fail "$3: HTTP $status (expected $1)"; }
@@ -844,6 +844,7 @@ print(json.dumps({"base_versions": json.loads(sys.argv[1]), "changes": [{"settin
 PY
 }
 docker exec "$router" sh -c "uci -q get system.ntp >/dev/null || { uci set system.ntp=timeserver && uci commit system; }"
+api POST "/api/devices/$device_id/refresh"  # settings pages read the store, so re-read the device first
 api GET "/api/devices/$device_id/settings"
 versions="$(batch_versions)"
 api POST "/api/devices/$device_id/config-change-batches" "$(make_ntp_body "$versions" $'0.lab.example\n')"
