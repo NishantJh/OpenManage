@@ -704,8 +704,8 @@ func (a *app) refreshNetworkTopology(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// The poll has stored what it saw; record it as link evidence and resolve the links from
-	// the store. Best effort: the page answer does not depend on it (C3).
-	a.refreshNetworkLinks(r.Context())
+	// the store. This runs after the page answer so a slow database never delays the topology
+	// response, and it uses a detached context because the HTTP handler may finish first.
 	inputs, err := a.fillVLANInputsFromStore(r.Context(), devices)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the stored network state")
@@ -714,6 +714,7 @@ func (a *app) refreshNetworkTopology(w http.ResponseWriter, r *http.Request) {
 	top := buildVLANTopology(inputs, time.Now().UTC())
 	top.Source = "live"
 	writeJSON(w, http.StatusOK, top)
+	a.refreshNetworkLinks(r.Context())
 }
 
 // readVLADevices reads at most three devices at a time, so a large fleet cannot hold the

@@ -30,7 +30,8 @@ const (
 	mediumWifi         = "wifi"
 
 	linkSourceWiring = "wiring"
-	// linkSourceFDB is the resolver's evidence from the stored forwarding tables (C3).
+	// linkSourceFDB is the resolver's evidence from the stored forwarding tables (C3). C8 must
+	// reuse this same constant for client evidence after its rebase; there is one source name.
 	linkSourceFDB = "fdb"
 
 	// linkEvidenceDays is how long poll evidence is kept.
@@ -119,10 +120,10 @@ func setLink(ctx context.Context, tx pgx.Tx, l networkLink, userID string) error
 	return setUserFact(ctx, tx, ufWiring, "link:"+l.ChildKind+":"+l.ChildID, userID, false)
 }
 
-// clearLink removes a user-set link ("Not plugged in like this"). Only confirmed rows go; an
-// inferred row is the resolver's, not the user's.
+// clearLink removes a user-set link ("Not plugged in like this"). Both confirmed and conflict
+// rows are the user's: a conflict row is still the user's answer with fresh evidence against it.
 func clearLink(ctx context.Context, tx pgx.Tx, childKind, childID, userID string) error {
-	tag, err := tx.Exec(ctx, `DELETE FROM network_links WHERE child_kind=$1 AND child_id=$2 AND state='confirmed'`, childKind, childID)
+	tag, err := tx.Exec(ctx, `DELETE FROM network_links WHERE child_kind=$1 AND child_id=$2 AND state IN ('confirmed','conflict')`, childKind, childID)
 	if err != nil {
 		return err
 	}
@@ -181,23 +182,27 @@ func loadLinks(ctx context.Context, q linkQuerier) ([]networkLink, error) {
 	return out, rows.Err()
 }
 
-// linkEvidence is what one poll saw: this child behind that parent port.
+// linkEvidence is what one poll saw: this child behind that parent port. ObservedAt is the
+// device observation's read time (zero means "now", for older callers).
 type linkEvidence struct {
 	ChildKind, ChildID, ChildPort    string
 	ParentKind, ParentID, ParentPort string
 	Source                           string
+	ObservedAt                       time.Time
 }
 
 // addLinkEvidence stores one observation. Polls write only evidence; the resolver turns it
-// into inferred rows and never touches a confirmed one.
+// into inferred rows and never touches a confirmed one. The evidence keeps the observation's
+// own read time when the caller has one.
 func addLinkEvidence(ctx context.Context, tx pgx.Tx, e linkEvidence) error {
 	l := networkLink{ChildKind: e.ChildKind, ChildID: e.ChildID, ChildPort: e.ChildPort, ParentKind: e.ParentKind,
 		ParentID: e.ParentID, ParentPort: e.ParentPort, Medium: mediumCable, State: linkInferred, Source: e.Source}
 	if err := l.validate(); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO network_link_evidence (child_kind,child_id,child_port,parent_kind,parent_id,parent_port,source)
-		VALUES($1,$2,$3,$4,$5,$6,$7)`, e.ChildKind, e.ChildID, e.ChildPort, e.ParentKind, e.ParentID, e.ParentPort, e.Source)
+	_, err := tx.Exec(ctx, `INSERT INTO network_link_evidence (child_kind,child_id,child_port,parent_kind,parent_id,parent_port,source,observed_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8::timestamptz,NOW()))`, e.ChildKind, e.ChildID, e.ChildPort, e.ParentKind,
+		e.ParentID, e.ParentPort, e.Source, observedOrNil(e.ObservedAt))
 	return err
 }
 
