@@ -172,7 +172,7 @@ pinned_backups() { compose exec -T db psql -U openmanage -d openmanage -tAc "SEL
 api POST /api/devices "{\"name\":\"vm-ap\",\"address\":\"$vm_ip\",\"model\":\"x86-64\",\"firmware\":\"OpenWrt\"}"
 expect 201 "device creation"
 device_id="$(json 'print(d["id"])' < "$body")"
-api POST "/api/devices/$device_id/enroll" "$(python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2]}))' "$work/mgmt_key" "$host_fp")"
+api POST "/api/devices/$device_id/enroll" "$(python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2],"admin_password":sys.argv[3]}))' "$work/mgmt_key" "$host_fp" lab-admin-password-123)"
 expect 200 "enrollment"
 api POST "/api/devices/$device_id/firmware-inventory"
 expect 200 "firmware inventory"
