@@ -21,7 +21,7 @@ import PasswordModal from "./PasswordModal";
 import { ApiTokensModal, TwoStepModal } from "./AccountSecurity";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import { Button, Modal, useAutoClear } from "./ui";
-import { useUIPrefs } from "../useUIPrefs";
+import { UIPrefsProvider, useUIPrefs } from "../useUIPrefs";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 
 // Owns the app-wide state (devices, audit, checks, notice and the device dialogs) and hands it to
@@ -97,7 +97,7 @@ export default function Dashboard({
   const [showPrepare, setShowPrepare] = useState(false);
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
-    <>
+    <UIPrefsProvider value={uiPrefs}>
       <ReloadOnStateChange
         onChange={() => {
           void load(true);
@@ -235,9 +235,9 @@ export default function Dashboard({
                     secret={radiusShown.secret}
                   />
                   <div className="modal-actions">
-                    <button type="button" className="primary" onClick={() => setRadiusShown(null)}>
+                    <Button variant="primary" onClick={() => setRadiusShown(null)}>
                       I have saved it
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -315,6 +315,6 @@ export default function Dashboard({
           onChanged={() => void loadAudit()}
         />
       </AppShell>
-    </>
+    </UIPrefsProvider>
   );
 }

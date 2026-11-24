@@ -74,7 +74,7 @@ func (a *app) loadWifiSchedulesView(ctx context.Context) ([]wifiScheduleView, er
 
 	// Surface stored NTP/timezone warnings per SSID strictly from devices carrying that SSID,
 	// including unscheduled SSIDs so pre-save clock warnings show in the UI.
-	drows, err := a.db.Query(ctx, `SELECT id::text FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+	drows, err := a.db.Query(ctx, `SELECT id::text FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 	if err == nil {
 		var devIDs []string
 		for drows.Next() {
@@ -242,7 +242,7 @@ func (a *app) writeScheduleSingle(w http.ResponseWriter, r *http.Request, ssid s
 }
 
 func (a *app) pushWifiScheduleToSSIDDevices(ctx context.Context, ssid, userID string, enabled bool, windows []wifiScheduleWindow, pausedUntil *time.Time, disableNow *bool) (int, int, []string) {
-	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 	if err != nil {
 		return 0, 1, []string{"could not load enrolled devices"}
 	}

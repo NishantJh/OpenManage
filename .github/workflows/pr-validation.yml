@@ -61,6 +61,20 @@ jobs:
       - name: Lint workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
 
+  scripts-tests:
+    # Unit tests for repository scripts. No dependencies, so it runs in seconds on a hosted runner.
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Test prune script
+        run: node --test scripts/prune-branches.test.mjs
+
   validate:
     # Manual dispatches may use the persistent runner only from trusted main-branch code.
     # Docs-only PRs skip this job (a skipped job counts as passing). If scope itself fails its

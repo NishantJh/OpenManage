@@ -25,9 +25,9 @@ import (
 //     backup. If the link drops, the device-side timer restores the backup by itself.
 //   - Keys are never logged, audited or returned; steps carry names and statuses only.
 //
-// The reload command (hostapd_cli reload_wpa_psk, with a ubus fallback when hostapd-utils
-// is not installed) is NOT yet confirmed on a device. It is meant not to drop clients; the
-// lab test before E3c decides (design section 1).
+// The reload command is hostapd_cli reload_wpa_psk (package hostapd-utils, in the 25.12.6
+// feed). The hostapd ubus object has no such method, so there is no fallback: guest key
+// create checks for hostapd_cli first and tells the admin to install hostapd-utils.
 
 const (
 	pskMaxEntries      = 64
@@ -81,8 +81,8 @@ var (
 )
 
 // pskReloadCommand re-reads the key file without restarting hostapd. hostapd_cli lives in
-// hostapd-utils, which some images lack, so fall back to the ubus object hostapd.<iface>.
-const pskReloadCommand = `if command -v hostapd_cli >/dev/null 2>&1; then hostapd_cli -i "$i" reload_wpa_psk; else ubus call "hostapd.$i" reload_wpa_psk; fi`
+// hostapd-utils; the hostapd ubus object has no reload_wpa_psk (lab 2026-11-21).
+const pskReloadCommand = `hostapd_cli -i "$i" reload_wpa_psk`
 
 // pskDisarmShell stops the device-side timer started by the arm step. The pid file lives in
 // /tmp so a reboot clears it; a non-numeric value is ignored.

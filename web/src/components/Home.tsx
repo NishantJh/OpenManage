@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
   ChartColumn,
+  Settings2,
   ChevronRight,
   Download,
   History,
@@ -33,6 +36,7 @@ import {
   ActivityFeed,
   Button,
   Card,
+  Checkbox,
   Drawer,
   EmptyState,
   GuidedCard,
@@ -53,6 +57,19 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import { useUIPrefsContext } from "../useUIPrefs";
+
+const HOME_CARDS = [
+  { id: "needs", label: "Needs you" },
+  { id: "devices", label: "Your devices" },
+  { id: "finish", label: "Finish setting up" },
+  { id: "claim", label: "A question" },
+  { id: "tidy", label: "A leftover" },
+  { id: "tiles", label: "Numbers" },
+  { id: "do", label: "Do something" },
+  { id: "activity", label: "Recent activity" },
+  { id: "usage", label: "Network usage" },
+];
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { attentionPath } from "../attentionTarget";
 
@@ -116,6 +133,27 @@ export default function Home({
   const [showAll, setShowAll] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const canSeeUsage = role === "admin" || role === "operator";
+  const ui = useUIPrefsContext();
+  const customize = !simple;
+  const hiddenCards = new Set(customize ? ui.prefs.home_hidden : []);
+  const cardOrder = customize
+    ? [
+        ...ui.prefs.home_order.filter((id) => HOME_CARDS.some((c) => c.id === id)),
+        ...HOME_CARDS.map((c) => c.id).filter((id) => !ui.prefs.home_order.includes(id)),
+      ]
+    : HOME_CARDS.map((c) => c.id);
+  const orderClass = (id: string) =>
+    "home-order-" + Math.min(Math.max(cardOrder.indexOf(id), 0), 20);
+  const cardClass = (base: string, id: string) =>
+    base + " " + orderClass(id) + (hiddenCards.has(id) ? " home-hidden" : "");
+  const moveCard = (id: string, dir: -1 | 1) => {
+    const i = cardOrder.indexOf(id),
+      j = i + dir;
+    if (i < 0 || j < 0 || j >= cardOrder.length) return;
+    const next = [...cardOrder];
+    [next[i], next[j]] = [next[j], next[i]];
+    void ui.setHomeOrder(next);
+  };
   // The welcome flow opens once on a fresh database, for an administrator, after the first read.
   useEffect(() => {
     if (loading || devices.length > 0 || role !== "admin") return;
@@ -258,7 +296,7 @@ export default function Home({
 
       <div className="home-cols">
         <div className="home-col home-col-main">
-          <div className="home-needs home-o-needs">
+          <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
                 <GuidedCard
@@ -334,7 +372,7 @@ export default function Home({
           </div>
 
           <Card
-            className="home-o-devices"
+            className={cardClass("home-o-devices", "devices")}
             icon={<Router size={16} />}
             tone="indigo"
             title="Your devices"
@@ -395,20 +433,26 @@ export default function Home({
           </Card>
 
           <WidgetBoundary name="Finish setting up">
-            <FinishSetupCard role={role} />
+            <div className={cardClass("home-widget", "finish")}>
+              <FinishSetupCard role={role} />
+            </div>
           </WidgetBoundary>
 
           <WidgetBoundary name="A question">
-            <ClaimCheckCard role={role} />
+            <div className={cardClass("home-widget", "claim")}>
+              <ClaimCheckCard role={role} />
+            </div>
           </WidgetBoundary>
 
           <WidgetBoundary name="A leftover">
-            <TidyUpCard role={role} />
+            <div className={cardClass("home-widget", "tidy")}>
+              <TidyUpCard role={role} />
+            </div>
           </WidgetBoundary>
         </div>
 
         <div className="home-col home-col-side">
-          <div className="ui-home-kpis home-o-tiles">
+          <div className={cardClass("ui-home-kpis home-o-tiles", "tiles")}>
             <KpiTile
               label="Online"
               value={
@@ -472,7 +516,12 @@ export default function Home({
             />
           </div>
 
-          <Card className="home-o-do" icon={<Zap size={16} />} tone="indigo" title="Do something">
+          <Card
+            className={cardClass("home-o-do", "do")}
+            icon={<Zap size={16} />}
+            tone="indigo"
+            title="Do something"
+          >
             <div className="home-actions">
               <Button
                 variant="tile"
@@ -528,7 +577,7 @@ export default function Home({
           </Card>
 
           <Card
-            className="home-o-activity"
+            className={cardClass("home-o-activity", "activity")}
             icon={<History size={16} />}
             tone="violet"
             title="Recent activity"
@@ -553,9 +602,55 @@ export default function Home({
         </div>
       </div>
 
+      {customize && (
+        <Card
+          className="home-customize"
+          icon={<Settings2 size={16} />}
+          tone="gray"
+          title="Customize Home"
+        >
+          <div className="home-customize-list">
+            {cardOrder.map((id, i) => {
+              const card = HOME_CARDS.find((c) => c.id === id);
+              if (!card) return null;
+              return (
+                <div className="home-customize-row" key={id}>
+                  <span>{card.label}</span>
+                  <div className="ui-card-actions">
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      ariaLabel={"Move " + card.label + " up"}
+                      title="Move up"
+                      disabled={i === 0}
+                      icon={<ArrowUp size={14} />}
+                      onClick={() => moveCard(id, -1)}
+                    />
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      ariaLabel={"Move " + card.label + " down"}
+                      title="Move down"
+                      disabled={i === cardOrder.length - 1}
+                      icon={<ArrowDown size={14} />}
+                      onClick={() => moveCard(id, 1)}
+                    />
+                    <Checkbox
+                      checked={hiddenCards.has(id)}
+                      onChange={() => void ui.toggleHomeHidden(id)}
+                      label="Hide"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Under the two columns, so the kept usage chart never makes either column taller. */}
       <Card
-        className="home-usage"
+        className={cardClass("home-usage", "usage")}
         icon={<ChartColumn size={16} />}
         tone="cyan"
         title="Network usage"

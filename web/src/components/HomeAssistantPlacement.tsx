@@ -225,7 +225,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
         </Callout>
       )}
       <details>
-        <summary>Private CA certificate (optional)</summary>
+        <summary>Private CA certificate for room hints (optional)</summary>
         <Field label="Home Assistant CA certificate">
           <textarea
             className="ui-input ui-textarea"

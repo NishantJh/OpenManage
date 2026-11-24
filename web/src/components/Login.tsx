@@ -47,9 +47,9 @@ export default function Login({
         <div className="auth-mark">
           <Router size={23} />
         </div>
-        <div className="eyebrow">NETWORK CONTROL PLANE</div>
+        <div className="eyebrow">OPENMANAGE</div>
         <h1>Sign in to OpenManage</h1>
-        <p>Use your local administrator account to manage your network.</p>
+        <p>Sign in with your administrator account.</p>
         {notice && !error && <div className="auth-notice">{notice}</div>}
         {error && <div className="auth-error">{error}</div>}
         <label>
