@@ -1838,7 +1838,26 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p) && method === "DELETE")
     return [200, {}];
   m = p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
-  if (m && method === "GET") return [200, { networks: [], snapshot_captured_at: null }];
+  if (m && method === "GET")
+    return [
+      200,
+      {
+        networks: [
+          {
+            section: "guest5",
+            ssid: "Guest",
+            network: "guest",
+            available: true,
+            enabled: true,
+            changes: [],
+          },
+        ],
+        snapshot_captured_at: null,
+        needs_hostapd_utils: true,
+        hostapd_utils_note:
+          "Guest passes need the small add-on hostapd-utils on this device. It is not installed. Install it first (Software, Extra packages); until then passes cannot be made.",
+      },
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/health-check$/);
   if (m) {
     const d = devices.find((x) => x.id === m![1]);
