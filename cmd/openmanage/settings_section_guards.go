@@ -115,7 +115,7 @@ func externalPortConflict(v string) (int, string) {
 		if !ok {
 			return 0, "the external port value could not be checked; use a port number or range"
 		}
-		for port := range reservedRouterPorts {
+		for _, port := range []int{22, 53, 80, 443} { // fixed order: the lowest covered port is reported
 			if port >= lo && port <= hi {
 				return port, ""
 			}
@@ -127,7 +127,7 @@ func externalPortConflict(v string) (int, string) {
 func parsePortToken(token string) (lo, hi int, ok bool) {
 	parts := strings.SplitN(token, "-", 2)
 	lo, err := strconv.Atoi(strings.TrimSpace(parts[0]))
-	if err != nil || lo < 1 || lo > 65535 {
+	if err != nil || lo < 0 || lo > 65535 || (lo == 0 && len(parts) == 1) {
 		return 0, 0, false
 	}
 	hi = lo
