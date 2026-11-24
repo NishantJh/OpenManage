@@ -455,6 +455,18 @@ export default function Ipam({ role }: { role: Role }) {
               </p>
             </div>
           </div>
+          {view?.live_stale && view.live_as_of && (
+            <Callout tone="info">
+              Showing the last check from{" "}
+              {new Date(view.live_as_of).toLocaleString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                month: "short",
+                day: "numeric",
+              })}
+              . It updates when the next poll lands.
+            </Callout>
+          )}
           {view?.notes.map((n) => (
             <Callout tone="info" key={n}>
               {n}

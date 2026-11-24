@@ -279,6 +279,7 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 | Pillar 9 Mobile UI                                              | Built on this system: bottom bar = Home, Devices, Wi-Fi, Firmware, More; tables already become cards.                                    |
 | Pillar 10 RADIUS                                                | Wi-Fi > Networks "Wi-Fi sign-in" card; users on People (tab Wi-Fi users).                                                                |
 | IPAM I5 role suggestions                                        | Devices > Addresses, inline suggestion pills.                                                                                            |
+| IPAM stale live data (P2)                                        | Addresses > Overview: info callout "Showing the last check from <time>" while newest poll is older than 30 min.                         |
 | Idea pool: port forwarding, VPN (WireGuard only), dual WAN      | **Network** section tabs (router-only).                                                                                                  |
 | Idea pool: USB storage, extend Wi-Fi (mesh/repeater)            | Device page cards ("Storage") / Wi-Fi > Networks per-AP "Add repeater".                                                                  |
 | B3 live connections & traffic monitor (**held**)                | **Usage > `_Live_`** (Expert + Admin only, `"Show now"`, zero storage; waits on B0 24.10 & B2a/b) and **Usage > Flows**.                 |
