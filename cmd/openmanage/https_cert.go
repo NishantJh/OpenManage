@@ -204,7 +204,7 @@ func validACMEDomain(raw string) bool {
 func probeDeviceHTTPS(ctx context.Context, devAddr, wantFingerprint string) string {
 	dialer := &net.Dialer{Timeout: httpsCertTimeout}
 	cfg := &tls.Config{
-		InsecureSkipVerify: true, // #nosec G402 -- device certificates are self-signed; the leaf SHA-256 is checked explicitly below
+		InsecureSkipVerify: true, // #nosec G402 -- self-signed device cert is pinned: the leaf SHA-256 must equal the stored fingerprint (below)
 		MinVersion:         tls.VersionTLS12,
 	}
 	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(devAddr, "443"), cfg)
@@ -216,11 +216,12 @@ func probeDeviceHTTPS(ctx context.Context, devAddr, wantFingerprint string) stri
 	if len(state.PeerCertificates) == 0 {
 		return "device returned no TLS certificate on port 443"
 	}
-	if wantFingerprint != "" {
-		sum := sha256.Sum256(state.PeerCertificates[0].Raw)
-		if hex.EncodeToString(sum[:]) != wantFingerprint {
-			return "device presented a different certificate on port 443"
-		}
+	if wantFingerprint == "" {
+		return "no stored certificate fingerprint to check the device against"
+	}
+	sum := sha256.Sum256(state.PeerCertificates[0].Raw)
+	if hex.EncodeToString(sum[:]) != wantFingerprint {
+		return "device presented a different certificate on port 443"
 	}
 	_ = ctx
 	return ""
@@ -623,7 +624,7 @@ func (a *app) applyDeviceHTTPSRedirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.RedirectHTTPS {
-		if pMsg := probeDeviceHTTPS(r.Context(), st.Address, ""); pMsg != "" {
+		if pMsg := probeDeviceHTTPS(r.Context(), st.Address, st.Fingerprint); pMsg != "" {
 			writeError(w, http.StatusConflict, "HTTPS only refused: "+pMsg)
 			return
 		}
