@@ -1,0 +1,94 @@
+import type { SettingField } from "../types";
+import TimezoneInput from "../components/TimezoneInput";
+import { Select, TextInput } from "../components/ui";
+import { boolOptionLabels, nice, niceLabel } from "./settingsHelpers";
+
+export default function SettingInput({
+  field,
+  value,
+  disabled,
+  onChange,
+  inputId,
+  describedBy,
+}: {
+  field: SettingField;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  inputId?: string;
+  describedBy?: string;
+}) {
+  if (field.key === "system.timezone")
+    return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
+  if (field.kind === "enum") {
+    const options = field.options ?? [];
+    return (
+      <Select
+        ariaLabel={niceLabel(field.label)}
+        id={inputId}
+        ariaDescribedBy={describedBy}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+        options={[
+          ...(options.includes(value)
+            ? []
+            : [
+                {
+                  value,
+                  label: value ? nice(value) + " (current)" : "Choose a value",
+                  disabled: !value,
+                },
+              ]),
+          ...options.map((option) => ({ value: option, label: nice(option) })),
+        ]}
+      />
+    );
+  }
+  if (field.kind === "bool") {
+    const labels = boolOptionLabels(field.option);
+    return (
+      <Select
+        ariaLabel={niceLabel(field.label)}
+        id={inputId}
+        ariaDescribedBy={describedBy}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+        options={[
+          ...(["0", "1"].includes(value) ? [] : [{ value, label: "Not set", disabled: true }]),
+          ...labels,
+        ]}
+      />
+    );
+  }
+  if (field.kind === "list")
+    return (
+      <textarea
+        id={inputId}
+        aria-label={niceLabel(field.label)}
+        aria-describedby={describedBy}
+        rows={3}
+        maxLength={1024}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  return (
+    <TextInput
+      ariaLabel={niceLabel(field.label)}
+      id={inputId}
+      ariaDescribedBy={describedBy}
+      type={field.kind === "int" ? "number" : "text"}
+      inputMode={field.kind === "ipv4" ? "decimal" : undefined}
+      min={field.min}
+      max={field.max}
+      step={field.kind === "int" ? 1 : undefined}
+      maxLength={1024}
+      value={value}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  );
+}

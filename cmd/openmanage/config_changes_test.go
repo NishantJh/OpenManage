@@ -1,25 +1,51 @@
 package main
 
 import (
-	"context"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 func TestHostnameValidation(t *testing.T) {
-	validate := writableSettings["system.hostname"].Validate
-	for _, ok := range []string{"a", "router-1", "AP2", strings.Repeat("a", 63)} {
-		if msg := validate(ok); msg != "" {
-			t.Errorf("%q rejected: %s", ok, msg)
+	f, ok := settingsField("system.hostname")
+	if !ok {
+		t.Fatal("system.hostname missing from settings catalog")
+	}
+	for _, good := range []string{"a", "router-1", "AP2", strings.Repeat("a", 63)} {
+		if msg := f.Validate(good); msg != "" {
+			t.Errorf("%q rejected: %s", good, msg)
 		}
 	}
 	for _, bad := range []string{"", "-lead", "trail-", "has space", "dot.name", strings.Repeat("a", 64), "x'y", "a;reboot", "a\nb", "ünï"} {
-		if validate(bad) == "" {
+		if f.Validate(bad) == "" {
 			t.Errorf("%q accepted", bad)
 		}
 	}
+}
+
+func TestHostnameAcceptedInSettingsBatch(t *testing.T) {
+	f, ok := settingsField("system.hostname")
+	if !ok {
+		t.Fatal("system.hostname missing from catalog")
+	}
+	if !batchEditableField(f) {
+		t.Fatal("system.hostname not editable in batch")
+	}
+}
+
+func TestLegacySingleConfigChangeRoutesRemoved(t *testing.T) {
+	removed := map[string]bool{
+		"GET /api/config-settings":                             true,
+		"GET /api/devices/{id}/config-changes":                 true,
+		"POST /api/devices/{id}/config-changes":                true,
+		"POST /api/devices/{id}/config-changes/{id}/apply":     true,
+		"POST /api/devices/{id}/config-changes/{change}/apply": true,
+	}
+	registerRoutes(&app{}, func(pattern string, _ func(http.ResponseWriter, *http.Request)) {
+		if removed[pattern] {
+			t.Errorf("legacy single-change route %q still registered", pattern)
+		}
+	})
 }
 
 func TestChangeOperationsAreAdminOnlyWritesWithFixedCommands(t *testing.T) {
@@ -38,51 +64,5 @@ func TestRunWriteRefusesReadOperations(t *testing.T) {
 	res := (&deviceSession{}).runWrite(healthOperations[0], nil)
 	if res.Status != "error" || res.Error != "not a write operation" {
 		t.Fatalf("got %+v", res)
-	}
-}
-
-func TestConfigChangeEndpointsRequireAdmin(t *testing.T) {
-	id := "550e8400-e29b-41d4-a716-446655440000"
-	for _, tc := range []struct {
-		name    string
-		handler http.HandlerFunc
-		method  string
-		body    string
-	}{
-		{"settings", (&app{}).listWritableSettings, http.MethodGet, ""},
-		{"list", (&app{}).listConfigChanges, http.MethodGet, ""},
-		{"preview", (&app{}).previewConfigChange, http.MethodPost, `{"setting":"system.hostname","value":"x"}`},
-		{"apply", (&app{}).applyConfigChange, http.MethodPost, ""},
-	} {
-		for _, role := range []string{"operator", "readonly"} {
-			t.Run(tc.name+"/"+role, func(t *testing.T) {
-				req := httptest.NewRequest(tc.method, "/api/x", strings.NewReader(tc.body))
-				req.SetPathValue("id", id)
-				req.SetPathValue("change", "1")
-				req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
-				rec := httptest.NewRecorder()
-				tc.handler.ServeHTTP(rec, req)
-				if rec.Code != http.StatusForbidden {
-					t.Fatalf("status %d, want 403", rec.Code)
-				}
-			})
-		}
-	}
-}
-
-func TestPreviewRejectsUnknownSettingsAndBadValues(t *testing.T) {
-	for _, body := range []string{
-		`{"setting":"network.lan.ipaddr","value":"10.0.0.1"}`,
-		`{"setting":"system.hostname","value":"bad name"}`,
-		`{"setting":"system.hostname","value":"ok","extra":1}`,
-	} {
-		req := httptest.NewRequest(http.MethodPost, "/api/x", strings.NewReader(body))
-		req.SetPathValue("id", "550e8400-e29b-41d4-a716-446655440000")
-		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
-		rec := httptest.NewRecorder()
-		(&app{}).previewConfigChange(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Errorf("%s: status %d, want 400", body, rec.Code)
-		}
 	}
 }
