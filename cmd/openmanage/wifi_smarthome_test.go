@@ -106,3 +106,16 @@ func TestSmartHomeRBACAndAck(t *testing.T) {
 		t.Fatalf("missing reconnect ack returned %d, want 400", rec.Code)
 	}
 }
+
+// wpad-basic and -mini reject the bss_transition key and then fail to start the whole radio
+// (lab item 5), so no smart-home command may write it.
+func TestSmartHomeCommandsNeverWriteBssTransition(t *testing.T) {
+	for name, cmd := range map[string]string{
+		"create": smartHomeCreateOperation("radio0", "lan").command,
+		"update": smartHomeUpdateOperation([]string{"om_test"}, nil).command,
+	} {
+		if strings.Contains(cmd, "bss_transition=") {
+			t.Errorf("%s writes bss_transition: %s", name, cmd)
+		}
+	}
+}
