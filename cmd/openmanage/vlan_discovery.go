@@ -11,6 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
+	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 // VLAN discovery, phase V1 (plan.md Section 10, docs/vlans.md). Read-only: each
@@ -62,22 +65,8 @@ func withVLANOutput(op operation) operation {
 	return op
 }
 
-// vlanLinkState is what sysfs reports for one interface.
-type vlanLinkState struct {
-	Up        bool
-	SpeedMbps int
-}
-
-// vlanObservation is the fixed-line output above, parsed and bounded.
-type vlanObservation struct {
-	Release      string
-	Kinds        map[string]string // interface -> conduit, wifi, bridge, ethernet
-	Links        map[string]vlanLinkState
-	MemberBridge map[string]string // interface -> the bridge it belongs to
-	Neighbours   map[string]string
-	FDB          map[string]string // MAC -> the bridge port it was learned on
-	Routes       []string          // live IPv4 routes as CIDR, for overlap checks
-}
+type vlanLinkState = vlanplan.LinkState
+type vlanObservation = vlanplan.Observation
 
 var (
 	vlanReleasePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,32}$`)
@@ -141,13 +130,7 @@ func parseVLANObservation(output string) vlanObservation {
 	return obs
 }
 
-// vlanPortMode is one port's membership in one VLAN. Tagged means the frame keeps its
-// 802.1Q tag on that port; PVID means untagged frames leaving the port get this VLAN.
-type vlanPortMode struct {
-	Port   string `json:"port"`
-	Tagged bool   `json:"tagged"`
-	PVID   bool   `json:"pvid"`
-}
+type vlanPortMode = vlanplan.PortMode
 
 // vlanPortVLAN is the same membership seen from a port, with the VLAN id first.
 type vlanPortVLAN struct {
@@ -156,28 +139,9 @@ type vlanPortVLAN struct {
 	PVID   bool `json:"pvid"`
 }
 
-type deviceVLAN struct {
-	ID     int            `json:"id"`
-	Device string         `json:"device,omitempty"`
-	Ports  []vlanPortMode `json:"ports"`
-}
-
-type vlanNetwork struct {
-	Name     string `json:"name"`
-	Proto    string `json:"proto"`
-	Device   string `json:"device,omitempty"`
-	Disabled bool   `json:"disabled"`
-}
-
-// networkConfigInfo is the parsed part of `uci export network` that discovery needs.
-type networkConfigInfo struct {
-	Swconfig    bool
-	HasVLANS    bool
-	Bridge      string
-	BridgePorts []string
-	VLANs       []deviceVLAN
-	Networks    []vlanNetwork
-}
+type deviceVLAN = vlanplan.VLAN
+type vlanNetwork = vlanplan.Network
+type networkConfigInfo = vlanplan.NetworkInfo
 
 // parseNetworkConfig reads network interfaces, the LAN bridge and any existing VLANs.
 // DSA and swconfig store VLANs in different section types; both are reported so the UI
@@ -295,27 +259,6 @@ func pickBridge(names []string, vlans []deviceVLAN) string {
 	return names[0]
 }
 
-// parseBridgeVLANPorts reads DSA bridge-vlan ports ("lan1:u*", "lan2:t", "lan3:u").
-// PVID is the trailing "*"; "t" means tagged.
-func parseBridgeVLANPorts(value string) []vlanPortMode {
-	var out []vlanPortMode
-	for _, token := range uciTokens(value) {
-		port, flags := token, ""
-		if i := strings.IndexByte(token, ':'); i > 0 {
-			port, flags = token[:i], token[i+1:]
-		}
-		if !usageIfaceName.MatchString(port) {
-			continue
-		}
-		out = append(out, vlanPortMode{
-			Port:   port,
-			Tagged: strings.Contains(flags, "t"),
-			PVID:   strings.Contains(flags, "*"),
-		})
-	}
-	return sortPortModes(out)
-}
-
 // parseSwitchVLANPorts reads swconfig switch_vlan ports ("0 1 2 5t").
 func parseSwitchVLANPorts(value string) []vlanPortMode {
 	var out []vlanPortMode
@@ -335,20 +278,14 @@ func sortPortModes(in []vlanPortMode) []vlanPortMode {
 	return in
 }
 
-func validVLANID(id int) bool { return id >= 1 && id <= 4094 }
-
 // uciTokens splits a UCI list value, which parseUCIExport joins with newlines, and
 // accepts whitespace too.
 func uciTokens(value string) []string {
-	return strings.Fields(strings.ReplaceAll(value, "\n", " "))
+	return ucicfg.Tokens(value)
 }
 
 func cleanVLANValue(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) > 64 || strings.ContainsAny(s, "\n\r\t") {
-		return ""
-	}
-	return s
+	return ucicfg.CleanValue(s)
 }
 
 func uniqueSorted(values []string) []string {
