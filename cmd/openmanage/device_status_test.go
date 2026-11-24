@@ -1,0 +1,108 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+// L22: log text is scrubbed before it leaves the server.
+func TestScrubStatusText(t *testing.T) {
+	cases := map[string]string{
+		`daemon.info hostapd: wpa-psk=supersecret value`: `daemon.info hostapd: wpa-psk=[redacted] value`,
+		`api_key: abc123def`:                             `api_key: [redacted]`,
+		`Authorization: Bearer abcdefghijklmnop`:         `Authorization: [redacted]`,
+		`option password "hunter2"`:                      `option password [redacted]`,
+		`nothing secret here`:                            `nothing secret here`,
+		`token=xyz token=abc`:                            `token=[redacted] token=[redacted]`,
+		`private_key='AAAAB3NzaC1yc2E'`:                  `private_key=[redacted]`,
+	}
+	for in, want := range cases {
+		if got := scrubStatusText(in); got != want {
+			t.Fatalf("scrub(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The P4 rule: Admin always, Operator only when an administrator opened logs.
+func TestLogsAllowed(t *testing.T) {
+	if !logsAllowed(roleAdmin, false) {
+		t.Fatal("admin must read logs with the setting off")
+	}
+	if logsAllowed(roleOperator, false) {
+		t.Fatal("operator must not read logs by default")
+	}
+	if !logsAllowed(roleOperator, true) {
+		t.Fatal("operator must read logs when the setting is on")
+	}
+	if logsAllowed(roleReadonly, true) {
+		t.Fatal("read-only must never read logs")
+	}
+}
+
+func TestParseStatusRoutes(t *testing.T) {
+	out := `default via 192.168.1.1 dev br-lan proto static 
+192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.2 metric 10 
+@@6
+default via fe80::1 dev br-lan proto static metric 1024 
+2001:db8::/64 dev br-lan proto static metric 100 `
+	routes := parseStatusRoutes(out)
+	if len(routes) != 4 {
+		t.Fatalf("routes = %d, want 4", len(routes))
+	}
+	if routes[0].Family != "ipv4" || routes[0].Gateway != "192.168.1.1" || routes[0].Device != "br-lan" {
+		t.Fatalf("first route = %+v", routes[0])
+	}
+	if routes[1].Metric != 10 {
+		t.Fatalf("metric = %d", routes[1].Metric)
+	}
+	if routes[2].Family != "ipv6" || routes[3].Target != "2001:db8::/64" {
+		t.Fatalf("ipv6 routes = %+v", routes[2:])
+	}
+}
+
+func TestParseStatusConnections(t *testing.T) {
+	c := parseStatusConnections("42\n65536\n")
+	if c.Used != 42 || c.Max != 65536 {
+		t.Fatalf("connections = %+v", c)
+	}
+	if empty := parseStatusConnections(""); empty.Used != 0 || empty.Max != 0 {
+		t.Fatalf("garbage must read as zero, got %+v", empty)
+	}
+}
+
+func TestParseStatusProcesses(t *testing.T) {
+	out := "  PID USER       TIME COMMAND\n" +
+		"    1 root      00:00:01 /sbin/init\n" +
+		"  120 root      00:02:30 /usr/sbin/hostapd\n" +
+		"  121 root      00:00:10 /usr/sbin/dnsmasq\n"
+	p := parseStatusProcesses(out)
+	if p.Total != 3 {
+		t.Fatalf("total = %d, want 3 (header dropped)", p.Total)
+	}
+	if len(p.Rows) != 3 || !strings.Contains(p.Rows[0], "hostapd") {
+		t.Fatalf("busiest row = %q", p.Rows)
+	}
+}
+
+// Search and level are applied in Go so the device command stays fixed.
+func TestFilterStatusLog(t *testing.T) {
+	text := "Mon Nov 24 12:00:00 2026 daemon.err hostapd[1]: radar\n" +
+		"Mon Nov 24 12:00:01 2026 daemon.info dnsmasq[2]: started\n" +
+		"Mon Nov 24 12:00:02 2026 kern.warning kernel: [1] link down\n"
+	got, truncated := filterStatusLog(text, "", "", 10)
+	if len(got) != 3 || truncated {
+		t.Fatalf("all lines = %d, truncated %v", len(got), truncated)
+	}
+	errs, _ := filterStatusLog(text, "", "err", 10)
+	if len(errs) != 1 || !strings.Contains(errs[0].Text, "radar") {
+		t.Fatalf("level filter = %+v", errs)
+	}
+	found, _ := filterStatusLog(text, "DNSMASQ", "", 10)
+	if len(found) != 1 {
+		t.Fatalf("search filter = %+v", found)
+	}
+	capped, truncated := filterStatusLog(text, "", "", 2)
+	if len(capped) != 2 || !truncated {
+		t.Fatalf("cap = %d truncated %v", len(capped), truncated)
+	}
+}
