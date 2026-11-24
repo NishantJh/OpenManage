@@ -1270,6 +1270,8 @@ export interface GuestPassPreview {
   networks: GuestPassNetwork[];
   snapshot_captured_at: string | null;
   note?: string;
+  needs_hostapd_utils?: boolean;
+  hostapd_utils_note?: string;
 }
 export type PracticeFinding = {
   device_id: string;

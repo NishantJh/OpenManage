@@ -200,6 +200,8 @@ type deviceCapabilities struct {
 	Bands       []string `json:"bands"`
 	FullWpad    bool     `json:"full_wpad"`
 	WpadKnown   bool     `json:"wpad_known"`
+	// HostapdUtils is true when hostapd-utils (hostapd_cli) is installed; only meaningful when WpadKnown.
+	HostapdUtils bool `json:"hostapd_utils"`
 }
 
 // capabilities derives what a device can do from its stored records. Pure.
@@ -226,6 +228,9 @@ func capabilities(recs []deviceRecord) deviceCapabilities {
 		case r.Category == "device" && r.Entity == entityPackage:
 			if strings.HasPrefix(r.Key, "wpad") || strings.HasPrefix(r.Key, "hostapd") {
 				c.WpadKnown = true
+				if r.Key == "hostapd-utils" {
+					c.HostapdUtils = true
+				}
 				if r.Key == "wpad" || r.Key == "wpad-openssl" || r.Key == "wpad-wolfssl" || r.Key == "wpad-mbedtls" {
 					c.FullWpad = true
 				}
