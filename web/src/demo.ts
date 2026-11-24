@@ -4711,7 +4711,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, []];
   if (p === "/api/network/vlan-plan") {
     const preset = String(body?.preset ?? "guest");
-    const vlanID = Number(body?.vlan_id ?? (preset === "iot" ? 30 : preset === "cameras" ? 40 : 20));
+    const vlanID = Number(
+      body?.vlan_id ?? (preset === "iot" ? 30 : preset === "cameras" ? 40 : 20),
+    );
     const name = String(body?.name ?? preset);
     const subnet = String(body?.subnet ?? `192.168.${vlanID}.0/24`);
     return [

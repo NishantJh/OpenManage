@@ -328,15 +328,23 @@ func TestWiredClientFallbackNameAndMACHint(t *testing.T) {
 	if len(list[0].Clients) != 2 {
 		t.Fatalf("clients = %#v", list[0].Clients)
 	}
-	byHint := map[string]portClientView{}
+	// Both masked hints are equal (only the first three bytes show), so tell them apart by name.
+	var namedSeen, unnamedSeen bool
 	for _, c := range list[0].Clients {
-		byHint[c.MACHint] = c
+		if c.MACHint != maskMAC(named) {
+			t.Fatalf("client hint = %#v", c)
+		}
+		switch c.Name {
+		case "hall-printer":
+			namedSeen = true
+		case "":
+			unnamedSeen = true
+		default:
+			t.Fatalf("unexpected name in %#v", c)
+		}
 	}
-	if c := byHint[maskMAC(named)]; c.Name != "hall-printer" || c.MACHint != maskMAC(named) {
-		t.Fatalf("named wired-only client = %#v", c)
-	}
-	if c := byHint[maskMAC(unnamed)]; c.Name != "" || c.MACHint != maskMAC(unnamed) {
-		t.Fatalf("unnamed wired-only client = %#v", c)
+	if !namedSeen || !unnamedSeen {
+		t.Fatalf("named=%v unnamed=%v in %#v", namedSeen, unnamedSeen, list[0].Clients)
 	}
 }
 

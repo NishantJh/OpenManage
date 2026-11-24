@@ -1644,7 +1644,14 @@ export type UsageInterface = {
   uplink_local_port: string;
   label: string;
   series: UsagePoint[];
-  clients: { id?: string; name: string; mac_hint: string; mac?: string; ip?: string; attachment?: string }[];
+  clients: {
+    id?: string;
+    name: string;
+    mac_hint: string;
+    mac?: string;
+    ip?: string;
+    attachment?: string;
+  }[];
 };
 export type UsageView = {
   enabled: boolean;

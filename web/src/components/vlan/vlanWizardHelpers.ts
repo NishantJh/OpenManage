@@ -1,10 +1,4 @@
-import type {
-  Device,
-  NetworkPlan,
-  VlanAPApplyRun,
-  VlanApplyRun,
-  VlanSSIDRun,
-} from "../../types";
+import type { Device, NetworkPlan, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../../types";
 
 export const WIZARD_STEPS = [
   "Pick type",

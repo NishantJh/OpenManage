@@ -3,13 +3,7 @@ import { AlertTriangle, CheckCircle2, Network, Play, Undo2 } from "lucide-react"
 import { apiJSON } from "../../api";
 import { useNetworkState } from "../../networkState";
 import { startPoll } from "../../useApi";
-import type {
-  Device,
-  NetworkPlan,
-  VlanAPApplyRun,
-  VlanApplyRun,
-  VlanSSIDRun,
-} from "../../types";
+import type { Device, NetworkPlan, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../../types";
 import ConfigDiff from "../ConfigDiff";
 import {
   Button,
@@ -643,7 +637,11 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
                     onChange={setAPAck}
                     label="Apply to this access point now (60 second automatic rollback)."
                   />
-                  <Button variant="primary" disabled={!apAck || busy} onClick={() => void startAP()}>
+                  <Button
+                    variant="primary"
+                    disabled={!apAck || busy}
+                    onClick={() => void startAP()}
+                  >
                     Apply to access point
                   </Button>
                 </>
@@ -678,9 +676,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
               value={ssidTargetKind}
               onChange={(v) => setSSIDTargetKind(v === "router" ? "router" : "ap")}
               options={[
-                ...(appliedAPs.length > 0
-                  ? [{ value: "ap", label: "Applied access point" }]
-                  : []),
+                ...(appliedAPs.length > 0 ? [{ value: "ap", label: "Applied access point" }] : []),
                 { value: "router", label: "Router (router-only Wi-Fi)" },
               ]}
             />
@@ -711,7 +707,12 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
           {ssidMode === "new" ? (
             <div className="ui-controls-row">
               <Field label="New Wi-Fi name (SSID)">
-                <TextInput value={ssid} maxLength={32} placeholder="Guest Wi-Fi" onChange={setSSID} />
+                <TextInput
+                  value={ssid}
+                  maxLength={32}
+                  placeholder="Guest Wi-Fi"
+                  onChange={setSSID}
+                />
               </Field>
               <Field label="Passphrase (leave blank to generate)">
                 <TextInput value={passphrase} maxLength={63} onChange={setPassphrase} />
@@ -775,7 +776,9 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
           <ul>
             <li>Router VLAN: {routerApply?.status ?? "not run"}</li>
             <li>Access points applied: {appliedAPs.length}</li>
-            <li>Wi-Fi changes applied: {ssidApplies.filter((s) => s.status === "applied").length}</li>
+            <li>
+              Wi-Fi changes applied: {ssidApplies.filter((s) => s.status === "applied").length}
+            </li>
           </ul>
           <Callout tone="warn" title="Remember switch safety">
             If you configured a Horaco / SST-WTG4E2S managed switch manually, run the Path test and

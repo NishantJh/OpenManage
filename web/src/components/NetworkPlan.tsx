@@ -36,7 +36,6 @@ import {
   WidgetBoundary,
   timeAgo,
 } from "./ui";
-import { useUIPrefsContext } from "../useUIPrefs";
 import ConfigDiff from "./ConfigDiff";
 import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
 import VlanWizard from "./vlan/VlanWizard";
