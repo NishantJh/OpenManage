@@ -867,8 +867,8 @@ func (a *app) applyDeviceOffload(w http.ResponseWriter, r *http.Request) {
 			return ""
 		},
 		Verify: func(verify *deviceSession, _ time.Time) string {
-			gotSW, err1 := readSetting(verify, writableSetting{Config: "firewall", Section: defaultsSection, Option: "flow_offloading"})
-			gotHW, err2 := readSetting(verify, writableSetting{Config: "firewall", Section: defaultsSection, Option: "flow_offloading_hw"})
+			gotSW, err1 := readUCIOption(verify, "firewall", defaultsSection, "flow_offloading")
+			gotHW, err2 := readUCIOption(verify, "firewall", defaultsSection, "flow_offloading_hw")
 			if err1 != nil || err2 != nil {
 				return "could not read back firewall offload flags"
 			}
@@ -933,4 +933,26 @@ func (a *app) applyDeviceOffload(w http.ResponseWriter, r *http.Request) {
 		Detail: detail,
 		State:  nextState,
 	})
+}
+
+// readUCIOption returns one UCI option as the device holds it; an unset option reads as "".
+func readUCIOption(s *deviceSession, config, section, option string) (string, error) {
+	res := s.runWrite(opUCIGet, map[string]string{"config": config, "section": section, "option": option})
+	if res.Status != "ok" {
+		return "", errors.New(res.Error)
+	}
+	if res.Output == "" {
+		return "", nil
+	}
+	var out struct {
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal([]byte(res.Output), &out); err != nil {
+		return "", errors.New("device returned an unreadable value")
+	}
+	var value string
+	if err := json.Unmarshal(out.Value, &value); err != nil {
+		return "", errors.New("device returned an unexpected value type")
+	}
+	return value, nil
 }
