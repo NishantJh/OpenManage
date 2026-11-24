@@ -204,3 +204,20 @@ func TestGuestAccessPointsWithLabel(t *testing.T) {
 		t.Fatalf("unlabelled section produced %d APs, want 0", len(aps))
 	}
 }
+
+func TestGuestValuesMatchWithMetadata(t *testing.T) {
+	real := `{"values":{".anonymous":false,".type":"wifi-iface",".name":"om_guest_radio0","ssid":"G","network":"lan","isolate":"1","device":"radio0"}}`
+	if !guestValuesMatch(real, "G") {
+		t.Fatal("real ubus output with metadata must match")
+	}
+	for _, bad := range []string{
+		`{"values":{"ssid":"X","network":"lan","isolate":"1"}}`,
+		`{"values":{"ssid":"G","network":"guest","isolate":"1"}}`,
+		`{"values":{"ssid":"G","network":"lan"}}`,
+		`not json`,
+	} {
+		if guestValuesMatch(bad, "G") {
+			t.Fatalf("must not match: %s", bad)
+		}
+	}
+}

@@ -292,17 +292,30 @@ func guestReadBackMatches(verify *deviceSession, ssid string, radios []guestRadi
 		if res.Status != "ok" {
 			return false
 		}
-		var out struct {
-			Values map[string]string `json:"values"`
-		}
-		if json.Unmarshal([]byte(res.Output), &out) != nil {
-			return false
-		}
-		if out.Values["ssid"] != ssid || out.Values["network"] != "lan" || out.Values["isolate"] != "1" {
+		if !guestValuesMatch(res.Output, ssid) {
 			return false
 		}
 	}
 	return true
+}
+
+// guestValuesMatch checks one `ubus call uci get` answer. The values also carry metadata such as
+// ".anonymous": false, so they decode as raw JSON and only the three string options are compared.
+func guestValuesMatch(output, ssid string) bool {
+	var out struct {
+		Values map[string]json.RawMessage `json:"values"`
+	}
+	if json.Unmarshal([]byte(output), &out) != nil {
+		return false
+	}
+	str := func(k string) string {
+		var v string
+		if json.Unmarshal(out.Values[k], &v) != nil {
+			return ""
+		}
+		return v
+	}
+	return str("ssid") == ssid && str("network") == "lan" && str("isolate") == "1"
 }
 
 // guestSectionsGone is the undo read-back: every section must be missing.
