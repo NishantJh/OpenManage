@@ -106,3 +106,52 @@ func TestFilterStatusLog(t *testing.T) {
 		t.Fatalf("cap = %d truncated %v", len(capped), truncated)
 	}
 }
+
+// JSON-shaped and env-style secrets are the shapes a failing script writes to syslog.
+func TestScrubStatusTextJSONAndEnv(t *testing.T) {
+	for _, in := range []string{
+		`{"password":"hunter2"}`,
+		`{"api_key": "abc123","user":"bob"}`,
+		`PASS=hunter2`,
+		`export WPA_PSK=hunter2`,
+		`psk_key=hunter2`,
+	} {
+		got := scrubStatusText(in)
+		if strings.Contains(got, "hunter2") || strings.Contains(got, "abc123") {
+			t.Fatalf("secret survived scrubbing: %q -> %q", in, got)
+		}
+	}
+}
+
+// BusyBox prints days as d-hh:mm:ss; the first field must still rank by uptime.
+func TestPsTimeDays(t *testing.T) {
+	if got := psTime("  120 root      1-02:03:04 hostapd"); got != 86400+2*3600+3*60+4 {
+		t.Fatalf("days form = %d", got)
+	}
+	if got := psTime("no time column here"); got != 0 {
+		t.Fatalf("no time = %d", got)
+	}
+}
+
+// Two default routes, a type-prefixed route and a host route must all be kept and stay unique.
+func TestParseStatusRoutesDuplicates(t *testing.T) {
+	out := "default via 192.168.1.1 dev br-lan metric 10 \n" +
+		"default via 10.0.0.1 dev wg0 metric 20 \n" +
+		"unreachable 10.9.0.0/16 \n" +
+		"192.168.1.5 dev br-lan scope link \n"
+	routes := parseStatusRoutes(out)
+	if len(routes) != 4 {
+		t.Fatalf("routes = %d, want 4: %+v", len(routes), routes)
+	}
+	if routes[2].Target != "10.9.0.0/16" || routes[3].Target != "192.168.1.5" {
+		t.Fatalf("type/host routes = %+v", routes[2:])
+	}
+	recs := statusRecords(statusSnapshot{Routes: routes}, statusSections{Routes: true})
+	seen := map[string]bool{}
+	for _, r := range recs {
+		if seen[r.id()] {
+			t.Fatalf("duplicate record key %q", r.id())
+		}
+		seen[r.id()] = true
+	}
+}
