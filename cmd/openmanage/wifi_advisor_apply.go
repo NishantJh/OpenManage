@@ -9,6 +9,7 @@ import (
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/advisor"
 	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
+	"github.com/NishantJh/OpenManage/cmd/openmanage/optimize"
 	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
@@ -30,12 +31,7 @@ import (
 
 const advisorMinTXPowerDBM = 6
 
-type advisorRadioItem struct {
-	Setting  string `json:"setting"`
-	Label    string `json:"label"`
-	OldValue string `json:"old_value"`
-	NewValue string `json:"new_value"`
-}
+type advisorRadioItem = optimize.RadioItem
 
 type advisorRadioBatch struct {
 	DeviceID   string             `json:"device_id"`
@@ -45,11 +41,7 @@ type advisorRadioBatch struct {
 	Items      []advisorRadioItem `json:"items"`
 }
 
-type advisorRadioSkip struct {
-	DeviceName string `json:"device_name"`
-	Item       string `json:"item"`
-	Reason     string `json:"reason"`
-}
+type advisorRadioSkip = optimize.Skip
 
 type advisorRadioPlan struct {
 	GeneratedAt time.Time           `json:"generated_at"`
