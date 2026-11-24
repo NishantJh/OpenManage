@@ -32,6 +32,9 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
+// loginFailureSleep is the delay after a failed login attempt. Injectable for tests.
+var loginFailureSleep = 300 * time.Millisecond
+
 //go:embed all:web/dist
 var webFS embed.FS
 
@@ -826,7 +829,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil || err != nil {
 		loginAttempts.recordFailure(clientIP, time.Now())
 		loginAttempts.recordFailure(nameKey, time.Now())
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(loginFailureSleep)
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
@@ -838,7 +841,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		if !a.checkSecondFactor(r.Context(), user.ID, in.Code) {
 			loginAttempts.recordFailure(clientIP, time.Now())
 			loginAttempts.recordFailure(nameKey, time.Now())
-			time.Sleep(300 * time.Millisecond)
+			time.Sleep(loginFailureSleep)
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "that two-step code is not valid", "totp_required": true})
 			return
 		}
