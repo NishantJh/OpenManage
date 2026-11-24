@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, ShieldCheck, Wifi } from "lucide-react";
-import { Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
+import { Button, Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
 import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -473,9 +473,8 @@ export default function AddApWizard({
               </button>
             )}
             {step === 3 && isAp && (
-              <button
-                type="button"
-                className="secondary"
+              <Button
+                variant="secondary"
                 disabled={busy}
                 onClick={() => {
                   if (!added) return;
@@ -484,7 +483,7 @@ export default function AddApWizard({
                 }}
               >
                 Skip
-              </button>
+              </Button>
             )}
             <button className="primary" disabled={busy || (step === 2 && !trusted)}>
               {busy ? (
