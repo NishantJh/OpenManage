@@ -51,6 +51,7 @@ type dhcpCheckFix struct {
 
 type dhcpCheckCard struct {
 	Kind    string         `json:"kind"`
+	Key     string         `json:"key"` // UCI section id (or target address) this card is about
 	Title   string         `json:"title"`
 	Message string         `json:"message"`
 	IP      string         `json:"ip"`
@@ -366,6 +367,18 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 		cards = cards[:checkMaxCards]
 	}
 	targetAnonymousFixes(cards, res)
+	// One card per real UCI section, so two identical hand-made host entries do not share a
+	// queue item or a Skip choice (P10). Anonymous entries fall back to their target address.
+	for i := range cards {
+		if cards[i].Key != "" || len(cards[i].Fixes) == 0 {
+			continue
+		}
+		f := cards[i].Fixes[0]
+		cards[i].Key = f.Section
+		if cards[i].Key == "" {
+			cards[i].Key = "ip:" + f.TargetIP
+		}
+	}
 	return cards
 }
 

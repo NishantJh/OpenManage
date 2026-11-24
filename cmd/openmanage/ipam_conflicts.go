@@ -174,7 +174,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		switch {
 		case r.FixedIP && r.InPool:
 			out = append(out, ipamConflict{Kind: conflictFixedIPInPool, IP: ip, Subnet: r.Subnet, Severity: severityNote,
-				Message:  ip + " looks like a fixed address set on the device itself, inside the DHCP pool; the router may lease it to another device.",
+				Message:  ip + " probably keeps its own address because it has no lease or reservation. It is inside the DHCP pool, so the router may still lease it to another device.",
 				MACHints: maskedSorted(r.macs), num: r.num})
 		case !r.FixedIP:
 			out = append(out, ipamConflict{Kind: conflictUnrecordedClient, IP: ip, Subnet: r.Subnet, Severity: severityNote,

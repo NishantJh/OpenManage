@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestBuildCheckQueueOrderAndDedupe(t *testing.T) {
 	in := queueInput{
@@ -46,5 +49,41 @@ func TestBuildCheckQueueOrderAndDedupe(t *testing.T) {
 func TestBuildCheckQueueEmpty(t *testing.T) {
 	if got := buildCheckQueue(queueInput{}); got == nil || len(got) != 0 {
 		t.Fatalf("want empty non-nil, got %#v", got)
+	}
+}
+
+// P10: two cards about identical host entries stay separate queue items, so Skip and the guided
+// fixes apply to the section the person saw, not to whichever duplicate sorted first.
+func TestBuildCheckQueueKeysDHCPCardsBySection(t *testing.T) {
+	got := buildCheckQueue(queueInput{Cards: []queueCards{{DeviceID: "d1", Cards: []dhcpCheckCard{
+		{Kind: checkNoName, Key: "cfg_a", IP: "192.168.1.30", Title: "no name"},
+		{Kind: checkNoName, Key: "cfg_b", IP: "192.168.1.30", Title: "no name"},
+	}}}})
+	if len(got) != 2 || got[0].ID == got[1].ID {
+		t.Fatalf("identical cards shared an item id: %+v", got)
+	}
+}
+
+func TestFilterIPAMQueueSkipAndLater(t *testing.T) {
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	items := []queueItem{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	later := now.Add(7 * 24 * time.Hour)
+	visible, hidden := filterIPAMQueue(items, map[string]ipamQueueDismissal{
+		"a": {ItemID: "a", Mode: "skip"},
+		"b": {ItemID: "b", Mode: "later", HiddenUntil: &later},
+	}, now)
+	if len(visible) != 1 || visible[0].ID != "c" {
+		t.Fatalf("visible = %+v", visible)
+	}
+	if len(hidden) != 2 || !hidden[0].Skipped || !hidden[1].Skipped || hidden[1].DismissedUntil == nil {
+		t.Fatalf("hidden = %+v", hidden)
+	}
+	// A Later row comes back after seven days; a Skip row stays hidden.
+	visible, hidden = filterIPAMQueue(items, map[string]ipamQueueDismissal{
+		"a": {ItemID: "a", Mode: "skip"},
+		"b": {ItemID: "b", Mode: "later", HiddenUntil: &later},
+	}, now.Add(8*24*time.Hour))
+	if len(visible) != 2 || len(hidden) != 1 || hidden[0].ID != "a" {
+		t.Fatalf("after seven days: visible=%+v hidden=%+v", visible, hidden)
 	}
 }

@@ -208,3 +208,58 @@ config host
 		}
 	}
 }
+
+// P3: Skip and Later are per user and survive a restart; Later comes back after its time.
+func TestIPAMQueueDismissalsPersist(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	var uid string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role)
+		VALUES('ipam-queue-test','x','admin') RETURNING id::text`).Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+	const skipID = "conflict|demo|192.168.1.9|192.168.1.0/24"
+	const laterID = "conflict|demo|192.168.1.10|192.168.1.0/24"
+	call := func(path, body string) int {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.dismissIPAMQueueItem(rec, attentionTestRequest(http.MethodPost, path, uid, "admin", body))
+		return rec.Code
+	}
+	if code := call("/api/ipam/queue/dismiss", `{"id":"`+skipID+`","mode":"skip"}`); code != http.StatusOK {
+		t.Fatalf("skip: %d", code)
+	}
+	if code := call("/api/ipam/queue/dismiss", `{"id":"`+laterID+`","mode":"later"}`); code != http.StatusOK {
+		t.Fatalf("later: %d", code)
+	}
+	// A fresh app on the same database is the restart case.
+	fresh := &app{db: a.db}
+	ds, err := fresh.loadIPAMQueueDismissals(ctx, uid)
+	if err != nil || len(ds) != 2 {
+		t.Fatalf("after restart: %v %+v", err, ds)
+	}
+	items := []queueItem{{ID: skipID}, {ID: laterID}}
+	visible, hidden := filterIPAMQueue(items, ds, time.Now())
+	if len(visible) != 0 || len(hidden) != 2 {
+		t.Fatalf("visible=%+v hidden=%+v", visible, hidden)
+	}
+	// Move the Later row into the past: it is visible again, the Skip row stays hidden.
+	if _, err := a.db.Exec(ctx, `UPDATE ipam_queue_dismissals SET hidden_until=NOW()-interval '1 second'
+		WHERE user_id=$1 AND item_id=$2`, uid, laterID); err != nil {
+		t.Fatal(err)
+	}
+	ds, _ = a.loadIPAMQueueDismissals(ctx, uid)
+	visible, hidden = filterIPAMQueue(items, ds, time.Now())
+	if len(visible) != 1 || visible[0].ID != laterID || len(hidden) != 1 || hidden[0].ID != skipID {
+		t.Fatalf("after seven days: visible=%+v hidden=%+v", visible, hidden)
+	}
+	rec := httptest.NewRecorder()
+	a.restoreIPAMQueueItem(rec, attentionTestRequest(http.MethodPost, "/api/ipam/queue/restore", uid, "admin", `{"id":"`+skipID+`"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body.String())
+	}
+	ds, _ = a.loadIPAMQueueDismissals(ctx, uid)
+	if _, ok := ds[skipID]; ok {
+		t.Fatal("restored item still hidden")
+	}
+}

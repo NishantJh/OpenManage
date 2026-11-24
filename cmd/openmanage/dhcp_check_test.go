@@ -122,6 +122,9 @@ func TestDHCPCheckCards(t *testing.T) {
 		t.Errorf("healthy reservation flagged: %+v", by["192.168.1.20"])
 	}
 	c := one("192.168.1.21", checkNoName)
+	if c.Key != "h_noname" {
+		t.Errorf("card key = %q, want the UCI section id", c.Key)
+	}
 	if f := c.Fixes[0]; f.Name != "tv" || f.NeedsName || f.Op != "edit" || f.Section != "h_noname" || f.IP != "192.168.1.21" {
 		t.Errorf("no_name fix: %+v", f)
 	}

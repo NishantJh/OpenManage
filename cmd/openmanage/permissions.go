@@ -68,6 +68,8 @@ var permissions = map[string][]string{
 	"device_activity":                           rolesAll,
 	"diagnose_wifi_client":                      rolesAll,
 	"dismiss_attention":                         rolesOperate,
+	"dismiss_ipam_queue":                        rolesOperate,
+	"restore_ipam_queue":                        rolesOperate,
 	"download_apple_wi_fi_profile":              rolesAdmin,
 	"download_device_backup":                    rolesAdmin,
 	"download_r_a_d_i_u_s_c_a":                  rolesAdmin,
