@@ -506,6 +506,7 @@ export default function MapPage({
             name: hit.c.name,
             macHint: hit.c.mac_hint,
             ip: hit.c.ip,
+            attachment: hit.c.attachment,
           });
           setWiredFocusState("found");
         } else {
@@ -984,9 +985,12 @@ export default function MapPage({
     else if (wiredDot)
       focusText = (
         <>
-          Showing <b>{focusWiredName}</b> on the map. It is wired to <b>{wiredFocus!.deviceName}</b>{" "}
-          ({wiredFocus!.port}), so it is placed in that device's room; wired devices have no signal
-          estimate.
+          Showing <b>{focusWiredName}</b> on the map.{" "}
+          {wiredFocus!.attachment ??
+            "Plugged into " +
+              wiredFocus!.deviceName +
+              (wiredFocus!.port ? ", port " + wiredFocus!.port : ", port unknown")}
+          ; it is placed in that device's room, and wired devices have no signal estimate.
         </>
       );
     else if (wiredFocus)

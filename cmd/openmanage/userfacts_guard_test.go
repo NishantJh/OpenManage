@@ -29,6 +29,8 @@ var userWriteNotUser = map[string]string{
 	"storeHARegistry":          "discovery: Home Assistant registry sync",
 	"pinRoom":                  "helper: its caller (updateWifiClient) calls setUserFact",
 	"applyClientPoll":          "discovery: first-seen client rows",
+	"storeWiredClientLinks":    "discovery: forwarding-table read, inferred client links; a user's confirmed row goes through setLink",
+	"claimWiredClient":         "helper: storeWiredClientLinks writes the inferred client link; a user's confirmed row goes through setLink",
 	"applyLeaseNames":          "discovery: DHCP names",
 	"pruneWifiClients":         "housekeeping: unlabelled clients unseen for 30 days",
 	"maybeRunAutoChannel":      "housekeeping: last run time",

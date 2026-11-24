@@ -181,7 +181,8 @@ export function wanHours(list: UsageInterface[], hours: number, now = Date.now()
 }
 
 // Devices last seen behind a wired port: names first, then the count of the rest.
-// A client with an ID opens on the floor plan like a Wi-Fi device does.
+// A client with an ID opens on the floor plan like a Wi-Fi device does. The stored place is the
+// title, and a client behind a switch says so, because its own switch port is unknown (C8).
 export function portClients(i: UsageInterface, openMap: (id: string) => void) {
   const c = i.clients ?? [];
   if (c.length === 0) return "";
@@ -197,12 +198,19 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
               variant="link"
               className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
-              title={"Show " + (x.name || x.mac_hint) + " on the map"}
+              title={
+                x.attachment
+                  ? x.attachment + ". Show " + (x.name || x.mac_hint) + " on the map"
+                  : "Show " + (x.name || x.mac_hint) + " on the map"
+              }
             >
               {x.name || x.mac_hint}
             </Button>
           ) : (
             x.name || x.mac_hint
+          )}
+          {x.attachment?.toLowerCase().startsWith("behind") && (
+            <span className="muted"> ({x.attachment})</span>
           )}
           {x.ip ? " (" + x.ip + ")" : ""}
         </span>

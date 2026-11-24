@@ -48,8 +48,6 @@ type app struct {
 	clientPolls pollTracker
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
-	// portClients holds the MACs each wired port last saw (in memory only).
-	portClients portClientCache
 	// usageOffload holds each device's flow offload flags (in memory only).
 	usageOffload usageOffloadCache
 	// usageNlbw remembers which routers have nlbwmon (memory only).
@@ -1146,7 +1144,6 @@ func (a *app) forgetDevice(id string) {
 	a.usagePolls.forget(id)
 	a.snapshotRetry.forget(id)
 	a.backupRetry.forget(id)
-	a.portClients.forget(id)
 	a.usageOffload.forget(id)
 	a.usageNlbw.forget(id)
 	a.leaseNames.forget(id)

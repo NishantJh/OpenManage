@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0 and C1 built; C2 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0, C1 and C8 built; C2 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -76,6 +76,12 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - Wiring PUT still writes `device_uplinks` (GET unchanged, same values) and now mirrors the link in the same transaction. A switch name that is not in the inventory saves no link and creates no switch (no more phantom switch from a typo; C6 replaces the free text with a picker).
 - Not yet: nothing reads `network_links` (C3 adds `/api/network/links`), no resolver (C2), no polls write evidence (C3). No UI change.
 
+### C8 as built
+
+- The usage poll already reads each bridge's forwarding table; it now stores each client's place as an inferred `network_links` row (`child_kind` `client`, `child_id` the keyed client hash, `parent_kind` `device`, `parent_port` the port, source `fdb`) in the same transaction as its counters (`connections_wired.go`). The in-memory `portClients` cache and its owner map are gone; a restart keeps every row.
+- Owner rules live in the store: an AP's uplink port still claims nothing, a confirmed row always wins, and an AP's own local port keeps a client while it is fresh (15 minutes) instead of the router's uplink claim. A client whose record shows a switch on the same device port reads "Behind <switch>, port unknown"; anything else reads "Plugged into <device>, port <port>". A client connected over Wi-Fi is left out, and rows older than 30 minutes are not shown.
+- Usage (`clients[].attachment`), IPAM (`attachment`) and the Map focus text show the same phrase. Nothing is sent to a device, so no client is disconnected.
+
 ## 3. Confidence and ask cards
 
 Users see four words, not numbers:
@@ -125,7 +131,7 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
 | C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
-| C8 wired clients | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
+| C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
 | C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 

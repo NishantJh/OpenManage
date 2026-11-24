@@ -733,6 +733,7 @@ export type IpamAddress = {
   macs?: string[];
   device_guess?: string;
   name_suggestion?: string;
+  attachment?: string;
 };
 export type IpamFixOption = {
   key: string;
@@ -1586,7 +1587,7 @@ export type UsageInterface = {
   uplink_local_port: string;
   label: string;
   series: UsagePoint[];
-  clients: { id?: string; name: string; mac_hint: string; ip?: string }[];
+  clients: { id?: string; name: string; mac_hint: string; ip?: string; attachment?: string }[];
 };
 export type UsageView = {
   enabled: boolean;
