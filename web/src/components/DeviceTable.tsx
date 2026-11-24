@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { navigate } from "../nav";
+import { useUIPrefsContext } from "../useUIPrefs";
 import type { Device } from "../types";
 import { useNetworkState } from "../networkState";
 import DeviceCards from "./devices/DeviceCards";
@@ -35,6 +36,7 @@ export default function DeviceTable({
   onAdd: () => void;
   onQuery: (query: string) => void;
 }) {
+  const ui = useUIPrefsContext();
   const [status, setStatus] = useState<DeviceChip>("all");
   const [view, setViewState] = useState<DevicesView>(() =>
     parseDevicesView(window.location.search, window.matchMedia("(max-width: 760px)").matches),
@@ -109,6 +111,9 @@ export default function DeviceTable({
           onRefresh={onRefresh}
           onAdd={onAdd}
           onQuery={onQuery}
+          columns={ui.prefs.table_cols["devices"]}
+          onColumns={(cols) => void ui.setTableCols("devices", cols)}
+          expert={!ui.simple}
         />
       )}
       {error && <div className="error">{error}</div>}
