@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0, C1, C8 and C9 built; C2 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0-C3, C8 and C9 built; C4 onward proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -74,7 +74,20 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - Backfill from `device_uplinks`, in the migration: kind `router` links to the oldest router device (the router itself gets none); kind `switch` links to the switch of that name (case-insensitive). A name with no inventory row gets a switch row, so the link has a real parent. Kind `auto` gets no link. All rows are `confirmed`, confidence 100, source `wiring`. Safe to run twice.
 - `connections_store.go`: `setLink` (the only writer of a user-set link; validates, refuses a cycle, writes the `wiring` user fact, bumps `state_version`), `clearLink`, `loadLinks`, `addLinkEvidence`, `pruneLinkEvidence` (7 days, with the other history prune), `syncWiringLink`.
 - Wiring PUT still writes `device_uplinks` (GET unchanged, same values) and now mirrors the link in the same transaction. A switch name that is not in the inventory saves no link and creates no switch (no more phantom switch from a typo; C6 replaces the free text with a picker).
-- Not yet: nothing reads `network_links` (C3 adds `/api/network/links`), no resolver (C2), no polls write evidence (C3). No UI change.
+- Not yet: no page reads `network_links` yet (C3 adds `/api/network/links`), no polls write evidence (C3). No UI change.
+
+### C2 as built
+
+- `cmd/openmanage/connections/` is the pure resolver: `Resolve(Input) []Link`, no DB, no SSH, no hidden clock. Input is one observation per device (port kinds, forwarding table, management MAC, read time) and the user-set confirmed links (a declared switch arrives as a confirmed switch row); `Now` and `StaleAfter` exist for the stale-evidence test.
+- Rules 1-7 are implemented as written in section 2. A device's MAC comes from the caller (router-first neighbour tables). Uplink port: confirmed `child_port`, else the port where the device learned the router's MAC, else a lone cable. The lowest observer wins, so an AP is no longer put behind a sibling AP. A Wi-Fi port makes a `wifi_backhaul`. Two or more devices on one parent port, or a confirmed switch there, make a switch segment: the named switch when confirmed, otherwise an `unknown` row on the observed port so C5 can ask. Confirmed rows are copied through; contradicting evidence sets `conflict` on the user's row and never rewrites the parent or ports. Evidence older than 7 days is ignored (confirmed rows stay). Wired clients follow rule 7 and are ready for C8.
+- Table tests rebuild the C0 fixtures (router -> switch -> three APs, switch chain, direct and daisy-chained APs), plus Wi-Fi backhaul, a shared segment with and without a named switch, conflict vs confirmed, stale evidence and a wired client. They run with `go test ./cmd/openmanage/connections` and need no database.
+
+### C3 as built
+
+- The topology poll (`POST /api/network/topology/refresh`) already reads each device's ports, forwarding table, neighbour table and routes. After the read it records `network_link_evidence` for every enrolled device pair it saw (one row per child, parent, port and source per hour, kept 7 days with the other history) and then runs the C2 resolver on the stored observations. No SSH read was added: the missing own-bridge-MAC, default-route-port and wireless-BSSID reads from section 7 stay for a later slice.
+- `connections_resolver.go` builds the resolver input (devices with their stored observations and router-first MACs, and every user-set link) and upserts the answer. A resolver-owned row (`inferred`/`unknown`) may be replaced by newer evidence; a `confirmed` row is only moved between `confirmed` and `conflict`, so the user's parent, ports and medium are never overwritten by a guess. Rows the resolver no longer produces are deleted only when resolver-owned. A change bumps `state_version` and drops the network-state cache.
+- `GET /api/network/links` returns the store (any signed-in role; also allowed for read-only API tokens) and `/api/network-state` now carries the same list as `links`. Links survive a restart because they are rows, not memory.
+- Database test `connections_feed_db_test.go` needs `OPENMANAGE_TEST_DATABASE_URL`: it stores two observations, checks the inferred row and its evidence, the API and snapshot shape, the evidence repeat window, a simulated restart, and a confirmed link turning into `conflict` without losing the user's port.
 
 ### C8 as built
 
@@ -130,8 +143,8 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 |---|---|---|
 | C0 quick fix | FDB rule ignores MACs on the observer's own uplink port; honour `uplink_kind=router`; graph prefers wiring over FDB. | Fixture tests (router → switch → 3 APs; switch chained behind switch; one AP cabled straight to a router port; daisy-chained AP): no AP behind a sibling AP; direct AP under its router port; user wiring wins. Existing topology tests pass. |
 | C1 store (**built**, see below) | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
-| C2 resolver | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
-| C3 feed + API | Polls write evidence; adds the new reads from section 7 (own bridge MAC, default-route port, wireless backhaul BSSID) to the existing topology read; resolver runs after polls; `/api/network/links`; `links` in network-state. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
+| C2 resolver (**built**, see below) | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
+| C3 feed + API (**built**, see below; section 7 new reads deferred) | Polls write evidence; resolver runs after polls; `/api/network/links`; `links` in network-state. The own-bridge-MAC, default-route-port and wireless-BSSID reads stay for a later slice so this one adds no SSH read. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
 | C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. Parser built (`swconfig_arl.go`), not wired. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
 | C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
 | C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |

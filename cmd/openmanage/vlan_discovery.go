@@ -698,6 +698,9 @@ func (a *app) refreshNetworkTopology(w http.ResponseWriter, r *http.Request) {
 			devices[i].Offline, devices[i].Reason = true, read[i].Reason // keep its last stored place
 		}
 	}
+	// The poll has stored what it saw; record it as link evidence and resolve the links from
+	// the store. Best effort: the page answer does not depend on it (C3).
+	a.refreshNetworkLinks(r.Context())
 	inputs, err := a.fillVLANInputsFromStore(r.Context(), devices)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the stored network state")

@@ -37,6 +37,7 @@ var userWriteNotUser = map[string]string{
 	"maybeRunUsteerAutoTune":   "housekeeping: atomic slot claim and auto-tune pause",
 	"storeGuestNetworkPreview": "helper: the guest label fact is set by setGuestLabels after the device apply; this stores only the run row and the sealed passphrase",
 	"finishGuestNetworkUndo":   "helper: the guest label removal is set by setGuestLabels; this clears the run and the sealed passphrase",
+	"saveResolvedLinks":        "resolver: inferred/unknown rows are poll evidence, never a user edit; a confirmed row is only moved between confirmed and conflict",
 }
 
 func TestUserEditsGoThroughSetUserFact(t *testing.T) {
