@@ -285,7 +285,7 @@ Rules:
 
 ### 6.3 Changes
 
-- `config_changes.batch_changes` items gain `op`: `set`, `unset`, `add_section`, `delete_section`, `reorder`. JSON only; no migration. Undo stores the inverse of each.
+- `config_changes.batch_changes` items support `op` (`""`/`set`, `unset`, `add_section`, `delete_section`, `reorder`), `config`, `section`, `section_type`, `values`, `order`, `old_order`, and `created_section` (**L3 built**; JSON only, no migration). Undo stores/computes the inverse of each.
 - `secret_changes`: `wifi_secret_changes` gains additive columns `config` and `option` (default `wireless`), so one table and one recovery path serve every secret.
 - `device_file_changes` (new, additive): id, device, kind (password, ssh_key, cron, startup, service), digest before and after, status, who, when. No content.
 - `config_changes.applied_at` (safety plan PR A).
@@ -311,7 +311,7 @@ One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and 
 |---|---|---|---|
 | L1 **done** | Catalog package; today's fields moved into it with no behaviour change; schema API serves it | new `settingscatalog/*.go`, `settings_schema.go` (thin adapter), `settings_view.go` | Existing schema and batch tests pass unchanged; guard tests of 6.2 run in CI. |
 | L2 **done** | Settings read from the store; freshness line; typed records of 6.1 | `settings_view.go`, `devicestate_parse.go`, `devicestate.go` | Settings GET opens no SSH (test with a failing dialer); offline device still shows settings; `ingest_guard_test.go` passes. |
-| L3 | Batch ops `add_section`, `delete_section`, `reorder`; sections addressed by real id; limits 64/16; undo for each op | `config_change_batch.go`, `settings_undo.go`, `web/src/types.ts` | Unit: plan and inverse for each op. Lab: add then undo a firewall rule; delete the middle of three anonymous rules and the right one is gone. |
+| L3 **built** (unit + fake-router; Docker/AX23 confirm remains) | Batch ops `add_section`, `delete_section`, `reorder`; sections addressed by real id; limits 64/16; undo for each op | `config_change_batch.go`, `settings_section_ops.go`, `config_changes.go`, `settings_undo.go`, `best_practice_undo.go`, `web/src/types.ts` | Unit: plan and inverse for each op. Lab: add then undo a firewall rule; delete the middle of three anonymous rules and the right one is gone. |
 | L4 | `managementImpact` analyzer, hard refusals, computed reconnect tick; replaces the per-field `riskManagement` gate in `batchEditableField` | new `management_impact.go`, `settings_guards.go`, `settings_schema.go` | Table tests from AX23, R5S, VM fixtures (bridge, VLAN, PPPoE, Wi-Fi uplink). Lab: firewall batch that would reject SSH is refused at preview; one that passes the analyzer but breaks SSH is rolled back. Opus review. |
 | L5 | Sealed path for any secret option | `wifi_secret.go` → `secret_change.go`, migration, `WifiPassphraseCard.tsx` unchanged in look | DB tests: wipe on every end state, startup recovery. Raw-bytes test: no secret in response, audit or log. Lab: PPPoE password change on the VM's WAN. |
 

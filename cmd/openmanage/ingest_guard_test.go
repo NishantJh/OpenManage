@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"guestHostapdCLIPresent": "read-only hostapd_cli presence check before one guest key write",
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
 	"collectHealthDetail":    "helper: the health handler stores it through ingestHealthDetail",
@@ -267,6 +268,7 @@ var readOperationBucket = map[string]string{
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",
+	"opGuestHostapdCli":           "not stored: hostapd_cli present check before one guest write",
 	"opTriageRouteDump":           "not stored: triage text shown once (allowed kind)",
 	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
@@ -277,11 +279,12 @@ var readOperationBucket = map[string]string{
 	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",
 	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
 	"opUCIGetInterfaces":          "not stored: a slice of the network config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
+	"opUCIGetConfig":              "not stored: live section IDs and order for batch section ops; the apply stores the full config",
 }
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.
 var writeOperations = map[string]bool{
-	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
+	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
 	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
 }
 
