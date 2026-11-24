@@ -235,9 +235,9 @@ export default function Dashboard({
                     secret={radiusShown.secret}
                   />
                   <div className="modal-actions">
-                    <button type="button" className="primary" onClick={() => setRadiusShown(null)}>
+                    <Button variant="primary" onClick={() => setRadiusShown(null)}>
                       I have saved it
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

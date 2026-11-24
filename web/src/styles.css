@@ -3406,6 +3406,10 @@ td:nth-child(4) {
 
 /* Usage device cards (ports in one faceplate per device). One even grid: every card in a
    row is the same width, and a lone card never leaves the right half empty. */
+.usage-section {
+  margin-top: 24px;
+}
+
 .usage-devices {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));

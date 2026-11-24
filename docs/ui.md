@@ -227,6 +227,8 @@ h1 26/700 · KPI 30/700 · card title 16/700 · body 14/400 · secondary 13 · l
 
 Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, list rows, empty states. 18px nav/tiles, 16px buttons/tabs.
 
+Round 9 U1 (2026-11-24) moved the remaining page buttons into `Button` and added the `Table` and `TableSortButton` primitives to the kit, so Usage, Users and the Dashboard hold no raw controls. The control gate baseline is now 47 buttons, 6 tables and 37 inline styles (the one remaining Usage style is a live percentage width).
+
 ### 6. Shell
 
 - Device settings freshness (L2): the page header says "Last read from the device <time> (<source>)". It opens on the stored settings at once and refreshes from the device in the background; an offline device still shows its settings with the old time.

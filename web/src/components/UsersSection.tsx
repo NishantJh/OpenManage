@@ -153,7 +153,9 @@ export default function UsersSection({
       {message && (
         <div className={message.tone}>
           {message.text}
-          <button onClick={() => setMessage(null)}>Dismiss</button>
+          <Button variant="link" size="sm" onClick={() => setMessage(null)}>
+            Dismiss
+          </Button>
         </div>
       )}
       <DataTable
@@ -258,24 +260,28 @@ export default function UsersSection({
               return (
                 <div className="row-actions">
                   {!self && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="row-action"
                       title="Reset password"
-                      aria-label={"Reset password for " + u.username}
+                      ariaLabel={"Reset password for " + u.username}
+                      icon={<KeyRound size={15} />}
                       onClick={() => {
                         setMessage(null);
                         setResetTarget(u);
                       }}
-                    >
-                      <KeyRound size={15} />
-                    </button>
+                    />
                   )}
                   {!self && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="row-action"
                       title={u.disabled ? "Re-enable" : "Disable"}
-                      aria-label={(u.disabled ? "Enable " : "Disable ") + u.username}
+                      ariaLabel={(u.disabled ? "Enable " : "Disable ") + u.username}
                       disabled={busyId === u.id}
+                      icon={u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
                       onClick={() =>
                         void update(
                           u,
@@ -283,9 +289,7 @@ export default function UsersSection({
                           u.username + (u.disabled ? " re-enabled." : " disabled and signed out."),
                         )
                       }
-                    >
-                      {u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
-                    </button>
+                    />
                   )}
                 </div>
               );
@@ -307,14 +311,15 @@ export default function UsersSection({
                 <h2>Add a user</h2>
                 <p>Share the password with them through a trusted channel.</p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 className="close"
-                aria-label="Close"
+                ariaLabel="Close"
                 onClick={() => setShowAdd(false)}
               >
                 ×
-              </button>
+              </Button>
             </div>
             <Field label="Username" help="Letters, digits, dots, dashes and underscores.">
               <TextInput
@@ -352,18 +357,12 @@ export default function UsersSection({
               />
             </Field>
             <div className="modal-actions">
-              <button type="button" className="secondary" onClick={() => setShowAdd(false)}>
+              <Button variant="secondary" onClick={() => setShowAdd(false)}>
                 Cancel
-              </button>
-              <button className="primary" disabled={saving}>
-                {saving ? (
-                  "Saving…"
-                ) : (
-                  <>
-                    <Plus size={15} /> Add user
-                  </>
-                )}
-              </button>
+              </Button>
+              <Button variant="primary" type="submit" busy={saving} icon={<Plus size={15} />}>
+                {saving ? "Saving…" : "Add user"}
+              </Button>
             </div>
           </form>
         </div>

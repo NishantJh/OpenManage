@@ -21,6 +21,8 @@ import {
   EmptyState,
   RefreshButton,
   Segmented,
+  Table,
+  TableSortButton,
   useConfirm,
   wifiLabel,
   shortDate,
@@ -65,15 +67,14 @@ function SortTh<K extends string>({
     dir = sort.dir;
   return (
     <th scope="col" aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        className={"th-sort" + (active ? " on" : "")}
+      <TableSortButton
+        active={active}
         onClick={() => onSort(k, numeric)}
         title={"Sort by " + label.toLowerCase()}
       >
         {label}
         <span aria-hidden="true">{active ? (dir === "asc" ? "▲" : "▼") : "↕"}</span>
-      </button>
+      </TableSortButton>
     </th>
   );
 }
@@ -591,7 +592,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           second.
         </div>
       )}
-      <div className="section-head" style={{ marginTop: 24 }}>
+      <div className="section-head usage-section">
         <div>
           <h2>Internet traffic</h2>
           <p>
@@ -641,7 +642,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           }
         />
       )}
-      <div className="section-head" style={{ marginTop: 24 }}>
+      <div className="section-head usage-section">
         <div>
           <h2>By device and port</h2>
           <p>Bytes received (down) and sent (up) by each device and port over the same period.</p>
@@ -673,7 +674,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         </div>
       ) : (
         <div className="table-card table-scroll">
-          <table>
+          <Table>
             <thead>
               <tr>
                 <SortTh
@@ -717,10 +718,10 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
                 </tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
-      <div className="section-head" style={{ marginTop: 24 }}>
+      <div className="section-head usage-section">
         <div>
           <h2>Top devices (Internet)</h2>
           <p>
@@ -735,7 +736,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         </div>
       ) : (
         <div className="table-card table-scroll">
-          <table>
+          <Table>
             <thead>
               <tr>
                 <SortTh label="Device" k="name" sort={devSort} onSort={devSortBy} numeric={false} />
@@ -774,10 +775,10 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
                 </tr>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
-      <div className="section-head" style={{ marginTop: 24 }}>
+      <div className="section-head usage-section">
         <div>
           <h2>Top Wi-Fi devices</h2>
           <p>
@@ -788,7 +789,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         </div>
       </div>
       <div className="table-card table-scroll">
-        <table>
+        <Table>
           <thead>
             <tr>
               <SortTh
@@ -835,7 +836,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
               </tr>
             )}
           </tbody>
-        </table>
+        </Table>
       </div>
       {dialog}
     </div>

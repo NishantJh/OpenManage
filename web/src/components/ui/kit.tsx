@@ -631,6 +631,37 @@ export function Modal({
   );
 }
 
+// Table is the kit's semantic table primitive. Callers keep their own scroll/card wrapper so a
+// sortable or plain table keeps the page's layout; the raw <table> lives in the kit only.
+export function Table({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <table className={className || undefined}>{children}</table>;
+}
+
+// TableSortButton is the sort control inside a table header. It keeps the existing th-sort
+// markup and styles, so a header cell can stay a real column header.
+export function TableSortButton({
+  children,
+  active = false,
+  title,
+  onClick,
+}: {
+  children: ReactNode;
+  active?: boolean;
+  title?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={"th-sort" + (active ? " on" : "")}
+      title={title}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function DataTable<T>({
   columns,
   rows,

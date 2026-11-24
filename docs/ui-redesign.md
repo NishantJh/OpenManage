@@ -4,7 +4,7 @@ Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map) · builds on [
 
 No UI change from store review R5/R16/R20/R30 beyond the live data rule in [ui.md](ui.md#live-data-rule). A "could not store the last read" line on the device page is still open (the warning shows on "What changed" and as an attention card).
 
-Status: design review, 2026-11-16. Decisions answered by Nishant the same day (section 6). UX0-UX3 built (#636, #638-#640); the rest follows the goal review order (phase 4: UX8, UX13, UX4). Placement re-checked 2026-11-17 against every feature planned after this review (section 1.4): all fit the built shell and kit, none needs a new sidebar item or page.
+Status: design review, 2026-11-16. Decisions answered by Nishant the same day (section 6). UX0-UX3 built (#636, #638-#640); the rest follows the goal review order (phase 4: UX8, UX13, UX4). Round 9 U1 raw-control cleanup (Dashboard, Usage, Users; kit `Table`/`TableSortButton`) done 2026-11-24. Placement re-checked 2026-11-17 against every feature planned after this review (section 1.4): all fit the built shell and kit, none needs a new sidebar item or page.
 
 Goal: a fancy, polished, logical interface that welcomes a newbie and does not slow an expert. Icons, pictures and motion where they help. One product look on every page.
 
