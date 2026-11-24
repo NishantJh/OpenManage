@@ -17,7 +17,9 @@ import (
 // Section 3 workflow: preview (reads the router, stores what would change), apply (admin;
 // re-reads, refuses if stale, stages in an rpcd session, `uci apply` with rollback armed,
 // verifies over a fresh SSH session, then confirms). Names and full MACs are stored sealed;
-// responses carry masked MAC hints only and no log or audit line carries a name or MAC.
+// responses carry masked MAC hints only and no log or audit line carries a name or MAC. The
+// stored client-impact reasons may name a device, because an administrator's preview words them
+// with the device name (P7); the address-only wording is used for every other role.
 
 const (
 	reservationBodyLimit = 4 * 1024

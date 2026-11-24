@@ -117,6 +117,9 @@ func (a *app) dismissIPAMQueueItem(w http.ResponseWriter, r *http.Request) {
 			RETURNING hidden_until`, user.ID, in.ID, ipamQueueLaterDays).Scan(&until)
 	}
 	if err == nil {
+		err = setUserFact(ctx, tx, ufDismissal, "ipam_queue:"+user.ID+":"+in.ID, user.ID, false)
+	}
+	if err == nil {
 		err = tx.Commit(ctx)
 	}
 	if err != nil {
@@ -148,7 +151,20 @@ func (a *app) restoreIPAMQueueItem(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	if _, err := a.db.Exec(r.Context(), `DELETE FROM ipam_queue_dismissals WHERE user_id=$1 AND item_id=$2`, user.ID, in.ID); err != nil {
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not restore the item")
+		return
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `DELETE FROM ipam_queue_dismissals WHERE user_id=$1 AND item_id=$2`, user.ID, in.ID); err == nil {
+		err = setUserFact(ctx, tx, ufDismissal, "ipam_queue:"+user.ID+":"+in.ID, user.ID, true)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not restore the item")
 		return
 	}

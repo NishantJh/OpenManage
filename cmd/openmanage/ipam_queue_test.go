@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -49,6 +50,33 @@ func TestBuildCheckQueueOrderAndDedupe(t *testing.T) {
 func TestBuildCheckQueueEmpty(t *testing.T) {
 	if got := buildCheckQueue(queueInput{}); got == nil || len(got) != 0 {
 		t.Fatalf("want empty non-nil, got %#v", got)
+	}
+}
+
+// A dual-MAC pair makes one conflict per MAC with the same kind and first address. The queue id
+// must still tell them apart (keyed MAC digest), so a Skip applies to one card only.
+func TestBuildCheckQueueConflictIDsForDualMACPair(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	macA, macB := "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
+	conflict := func(mac string) ipamConflict {
+		return ipamConflict{Kind: conflictMACMultipleRes, IP: "192.168.1.20", Severity: severityProblem,
+			Message: "same pair", IPs: []string{"192.168.1.20", "192.168.1.21"}, mac: mac}
+	}
+	got := buildCheckQueue(queueInput{Conflicts: []ipamConflict{conflict(macA), conflict(macB)}, Key: key})
+	if len(got) != 2 || got[0].ID == got[1].ID {
+		t.Fatalf("dual-MAC conflicts shared an item id: %+v", got)
+	}
+	for _, it := range got {
+		if strings.Contains(it.ID, macA) || strings.Contains(it.ID, macB) {
+			t.Fatalf("queue id leaks a full MAC: %s", it.ID)
+		}
+	}
+	// A conflict with a different address set keeps a different id too.
+	other := got[0].ID
+	changed := buildCheckQueue(queueInput{Conflicts: []ipamConflict{{Kind: conflictMACMultipleRes, IP: "192.168.1.20",
+		Severity: severityProblem, IPs: []string{"192.168.1.20"}, mac: macA}}, Key: key})
+	if len(changed) != 1 || changed[0].ID == other {
+		t.Fatalf("address set not part of the id: %s vs %+v", other, changed)
 	}
 }
 

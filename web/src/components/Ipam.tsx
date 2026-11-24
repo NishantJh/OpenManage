@@ -378,7 +378,12 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
   return (
     <div className="ipam">
       <div className="ipam-tabs">
-        <Tabs items={baseTabs} value={tab} onChange={changeTab} label="Address sections" />
+        <Tabs
+          items={baseTabs}
+          value={moreCurrent ? ("" as Tab) : tab}
+          onChange={changeTab}
+          label="Address sections"
+        />
         {moreTabs.length > 0 && (
           <Menu
             label={moreCurrent ? moreCurrent.label : "More"}
@@ -593,17 +598,24 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                 key: "status",
                 label: "Status",
                 render: (a) => (
-                  <span
-                    title={
-                      a.fixed_ip
-                        ? "Seen without a lease or reservation, so it probably keeps its own address. This is only a guess: a phone can look fixed while it sleeps. Nothing is changed from this guess."
-                        : undefined
-                    }
-                  >
-                    <StatusPill tone={statusTone[status(a)]} dot={false}>
-                      {status(a)}
-                    </StatusPill>
-                  </span>
+                  <>
+                    <span
+                      title={
+                        a.fixed_ip
+                          ? "Seen without a lease or reservation, so it probably keeps its own address. This is only a guess: a phone can look fixed while it sleeps. Nothing is changed from this guess."
+                          : undefined
+                      }
+                    >
+                      <StatusPill tone={statusTone[status(a)]} dot={false}>
+                        {status(a)}
+                      </StatusPill>
+                    </span>
+                    {a.fixed_ip && (
+                      <div className="muted">
+                        No lease or reservation; probably keeps its own address.
+                      </div>
+                    )}
+                  </>
                 ),
               },
               {
@@ -917,7 +929,18 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
 
       {tab === "auto" && can("put_auto_rule") && (
         <>
-          <IpamTidy routers={routers} onChanged={() => void load()} />
+          {routers.length === 0 && (
+            <p className="muted">
+              Nothing to automate yet. Open the device that hands out addresses, then set it as the
+              DHCP host in its Role card.
+            </p>
+          )}
+          <IpamTidy
+            routers={routers}
+            hostname={hostOf}
+            onDraft={reserve}
+            onChanged={() => void load()}
+          />
           <details>
             <summary className="muted">More options and per-rule settings</summary>
             <PlanAutoRules

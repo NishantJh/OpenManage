@@ -138,6 +138,9 @@ func TestDHCPCheckCards(t *testing.T) {
 	if len(dup.Fixes) != 2 || dup.Fixes[0].Op != "remove" {
 		t.Errorf("duplicate_ip fixes: %+v", dup.Fixes)
 	}
+	if dup.Key != "h_ipa,h_ipb" {
+		t.Errorf("duplicate_ip key = %q, want the whole sorted fix set", dup.Key)
+	}
 	if f := one("10.9.9.9", checkOutsideLAN).Fixes[0]; f.Op != "remove" || f.Section != "h_out" {
 		t.Errorf("outside_lan fix: %+v", f)
 	}
@@ -159,6 +162,31 @@ func TestDHCPCheckCards(t *testing.T) {
 				t.Errorf("card leaks a MAC: %+v", c)
 			}
 		}
+	}
+}
+
+// Cards with overlapping fix sets ({A,B}, {A}, {B}) must get distinct keys, so each is its own
+// queue item and Skip choice.
+func TestBuildDHCPCheckCardKeysUseWholeFixSet(t *testing.T) {
+	cards := []dhcpCheckCard{
+		{Fixes: []dhcpCheckFix{{Section: "s1"}, {Section: "s2"}}},
+		{Fixes: []dhcpCheckFix{{Section: "s1"}}},
+		{Fixes: []dhcpCheckFix{{Section: "s2"}}},
+		{Fixes: nil},
+	}
+	assignDHCPCheckKeys(cards)
+	seen := map[string]bool{}
+	for _, c := range cards[:3] {
+		if c.Key == "" {
+			t.Fatalf("empty key for fixes %+v", c.Fixes)
+		}
+		if seen[c.Key] {
+			t.Fatalf("overlapping fix sets shared key %q", c.Key)
+		}
+		seen[c.Key] = true
+	}
+	if cards[3].Key != "" {
+		t.Errorf("a card with no fix got key %q", cards[3].Key)
 	}
 }
 

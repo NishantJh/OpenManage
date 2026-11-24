@@ -46,6 +46,7 @@ export default function IpamCheckQueue({
     [queue, setQueue] = useState<QueueItem[]>([]),
     [fixed, setFixed] = useState(0),
     [skipped, setSkipped] = useState(0),
+    [closed, setClosed] = useState(0),
     [showSkipped, setShowSkipped] = useState(false),
     [rev, setRev] = useState(0);
   useEffect(() => {
@@ -66,7 +67,10 @@ export default function IpamCheckQueue({
   const count = items?.length ?? 0;
   const cur = queue[0];
   const canDismiss = can("dismiss_ipam_queue");
+  // Read-only users cannot save a choice, but Skip and Later still move to the next card for
+  // this visit, so nobody is stuck on a card they cannot act on.
   async function dismiss(item: QueueItem, mode: "skip" | "later") {
+    if (!canDismiss) return;
     try {
       await apiJSON(
         "/api/ipam/queue/dismiss",
@@ -79,6 +83,7 @@ export default function IpamCheckQueue({
     }
   }
   async function restore(item: QueueItem) {
+    if (!canDismiss) return;
     try {
       await apiJSON(
         "/api/ipam/queue/restore",
@@ -95,19 +100,17 @@ export default function IpamCheckQueue({
     setQueue(items ?? []);
     setFixed(0);
     setSkipped(0);
+    setClosed(0);
     setOpen(true);
   };
-  const next = (wasFixed: boolean, mode?: "skip" | "later") => {
+  // reason "skip" and "later" save a choice (operators and admins only); "next" never does, so
+  // a failed or rolled-back Apply is not hidden as a Skip.
+  const advance = (wasFixed: boolean, reason: "skip" | "later" | "next") => {
     const item = queue[0];
-    if (item && mode) void dismiss(item, mode);
+    if (item && reason !== "next") void dismiss(item, reason);
     if (wasFixed) setFixed((x) => x + 1);
-    else if (!mode) setSkipped((x) => x + 1);
-    setQueue(queue.slice(1));
-  };
-  const later = () => {
-    const item = queue[0];
-    if (!item) return;
-    void dismiss(item, "later");
+    else if (reason === "skip") setSkipped((x) => x + 1);
+    else setClosed((x) => x + 1);
     setQueue(queue.slice(1));
   };
   const close = () => {
@@ -146,11 +149,18 @@ export default function IpamCheckQueue({
         )}
       </div>
       {error && <Callout tone="error">{error}</Callout>}
-      {!open && items && count === 0 && <Callout tone="ok">All good. Nothing to check.</Callout>}
+      {!open &&
+        items &&
+        count === 0 &&
+        (hidden.length > 0 ? (
+          <Callout tone="ok">Nothing left to check. {hidden.length} hidden for you.</Callout>
+        ) : (
+          <Callout tone="ok">All good. Nothing to check.</Callout>
+        ))}
       {open && !cur && (
         <Callout tone="ok">
-          <b>{fixed + skipped === 0 ? "Looks tidy." : "All done."}</b> {fixed} fixed, {skipped}{" "}
-          skipped.
+          <b>{fixed + skipped + closed === 0 ? "Looks tidy." : "All done."}</b> {fixed} fixed,{" "}
+          {skipped} skipped, {closed} closed.
         </Callout>
       )}
       {open && cur && (
@@ -174,20 +184,16 @@ export default function IpamCheckQueue({
                     setOpen(false);
                     onReserve(d);
                   }}
-                  onClose={() => next(false)}
+                  onClose={() => advance(false, "next")}
                 />
               )}
               <div className="tools">
-                {canDismiss && !(isAdmin && cur.conflict.fix) && (
-                  <Button variant="secondary" onClick={() => next(false, "skip")}>
-                    Skip
-                  </Button>
-                )}
-                {canDismiss && (
-                  <Button variant="secondary" onClick={later}>
-                    Later
-                  </Button>
-                )}
+                <Button variant="secondary" onClick={() => advance(false, "skip")}>
+                  Skip
+                </Button>
+                <Button variant="secondary" onClick={() => advance(false, "later")}>
+                  Later
+                </Button>
               </div>
             </>
           )}
@@ -197,8 +203,8 @@ export default function IpamCheckQueue({
               card={cur.card}
               deviceId={cur.device_id}
               canLater={true}
-              onNext={(f, s) => next(f, s ? "skip" : undefined)}
-              onLater={later}
+              onNext={(f, reason) => advance(f, reason)}
+              onLater={() => advance(false, "later")}
               onApplied={() => undefined}
             />
           )}
@@ -208,7 +214,7 @@ export default function IpamCheckQueue({
               s={cur.pool}
               isAdmin={isAdmin}
               onDone={() => undefined}
-              onNext={canDismiss ? (f) => next(f, f ? undefined : "skip") : undefined}
+              onNext={(f, reason) => advance(f, reason)}
             />
           )}{" "}
         </div>

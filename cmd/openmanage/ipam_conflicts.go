@@ -41,7 +41,8 @@ type ipamConflict struct {
 	Severity string   `json:"severity"`
 	Message  string   `json:"message"`
 	MACHints []string `json:"mac_hints,omitempty"`
-	// IPs lists every address of a duplicate-hostname conflict, for the guided fix.
+	// IPs lists every address of a duplicate-hostname or duplicate-MAC conflict, for the
+	// guided fix and the queue item id.
 	IPs []string `json:"ips,omitempty"`
 
 	// Fix is the guided fix (ipam_fix.go). Administrators only.
@@ -127,7 +128,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		sort.Slice(ips, func(i, j int) bool { return ipSortKey(ips[i]) < ipSortKey(ips[j]) })
 		out = append(out, ipamConflict{Kind: conflictMACMultipleRes, IP: ips[0], Severity: severityProblem,
 			Message:  "One device address (MAC) is reserved in more than one DHCP host entry, for: " + joinIPs(ips) + ".",
-			MACHints: []string{maskMAC(m)}, num: ipSortKey(ips[0]), mac: m})
+			MACHints: []string{maskMAC(m)}, IPs: ips, num: ipSortKey(ips[0]), mac: m})
 	}
 
 	names := map[string][]*ipamRow{}

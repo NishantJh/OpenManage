@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
 	"net/http"
 	"sort"
@@ -367,19 +369,46 @@ func buildDHCPCheck(in dhcpCheckInput) []dhcpCheckCard {
 		cards = cards[:checkMaxCards]
 	}
 	targetAnonymousFixes(cards, res)
-	// One card per real UCI section, so two identical hand-made host entries do not share a
-	// queue item or a Skip choice (P10). Anonymous entries fall back to their target address.
+	assignDHCPCheckKeys(cards)
+	return cards
+}
+
+// dhcpFixKey names one fix target: the real UCI section id, or the target address of an
+// anonymous (LuCI) entry the preview cannot address by section.
+func dhcpFixKey(f dhcpCheckFix) string {
+	if f.Section != "" {
+		return f.Section
+	}
+	return "ip:" + f.TargetIP
+}
+
+// assignDHCPCheckKeys keys every card by its whole sorted fix set, so cards whose fix sets
+// overlap ({A,B}, {A}, {B}) do not share a queue item or a Skip choice (P10). The key is
+// bounded because it also travels in the queue item id.
+func assignDHCPCheckKeys(cards []dhcpCheckCard) {
 	for i := range cards {
-		if cards[i].Key != "" || len(cards[i].Fixes) == 0 {
+		if len(cards[i].Fixes) == 0 {
+			cards[i].Key = ""
 			continue
 		}
-		f := cards[i].Fixes[0]
-		cards[i].Key = f.Section
-		if cards[i].Key == "" {
-			cards[i].Key = "ip:" + f.TargetIP
+		keys := make([]string, 0, len(cards[i].Fixes))
+		for _, f := range cards[i].Fixes {
+			keys = append(keys, dhcpFixKey(f))
 		}
+		sort.Strings(keys)
+		cards[i].Key = boundedKey(keys)
 	}
-	return cards
+}
+
+// boundedKey joins short names with commas. A long set becomes a short digest so a queue item
+// id stays well under the 300 character limit of a saved Skip choice.
+func boundedKey(parts []string) string {
+	joined := strings.Join(parts, ",")
+	if len(joined) <= 160 {
+		return joined
+	}
+	sum := sha256.Sum256([]byte(joined))
+	return "sha256:" + hex.EncodeToString(sum[:12])
 }
 
 // targetAnonymousFixes rewrites fixes that name an anonymous host entry by position
