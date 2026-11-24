@@ -45,6 +45,18 @@ func TestSectionOpsFakeRouterEditRouteAndUndo(t *testing.T) {
 				}
 			}
 			return "{}", 0
+		case opUCIDelete.command:
+			var p struct {
+				Section string `json:"section"`
+				Option  string `json:"option"`
+			}
+			_ = json.Unmarshal(stdin, &p)
+			for i := range staged {
+				if staged[i].ID == p.Section && p.Option != "" {
+					delete(staged[i].Values, p.Option)
+				}
+			}
+			return "{}", 0
 		case opUCIApply.command:
 			secs = append([]uciConfigSection(nil), staged...)
 			return "{}", 0
@@ -122,6 +134,109 @@ func TestSectionOpsFakeRouterEditRouteAndUndo(t *testing.T) {
 	restored, _ := findUCISection(final["network"], "cfg020001")
 	if restored.Values["gateway"] != "192.168.1.2" {
 		t.Fatalf("restored gateway = %v", restored.Values["gateway"])
+	}
+
+	// 3. Clearing the gateway removes it from the live section, and Undo puts it back.
+	clearItems, status, msg := buildConfigBatchItemsWithSections(nil, final, []configBatchInput{{
+		Op: "edit_section", Config: "network", Section: "cfg020001", SectionType: "route",
+		Values: map[string]string{"gateway": ""},
+	}})
+	if status != 0 {
+		t.Fatalf("clear build failed: %d %s", status, msg)
+	}
+	if got := stageSectionBatchItem(sess, "s1", &clearItems[0]); got != "" {
+		t.Fatalf("clear stage failed: %s", got)
+	}
+	_ = sess.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": "s1", "rollback": true})
+	cleared, _ := readUCIConfigPackagesOnSession(sess, []string{"network"})
+	if vmsg := verifySectionBatchItems(cleared, clearItems); vmsg != "" {
+		t.Fatalf("clear verify failed: %s", vmsg)
+	}
+	if sec, _ := findUCISection(cleared["network"], "cfg020001"); sec.Values["gateway"] != nil {
+		t.Fatalf("gateway was not cleared: %+v", sec.Values)
+	}
+	clearUndo, _, why := undoInputsWithSections(nil, cleared, clearItems)
+	if why != "" {
+		t.Fatalf("clear undo: %s", why)
+	}
+	clearUndoItems, status, msg := buildConfigBatchItemsWithSections(nil, cleared, clearUndo)
+	if status != 0 {
+		t.Fatalf("clear undo build: %d %s", status, msg)
+	}
+	for i := range clearUndoItems {
+		if got := stageSectionBatchItem(sess, "s1", &clearUndoItems[i]); got != "" {
+			t.Fatalf("clear undo stage: %s", got)
+		}
+	}
+	_ = sess.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": "s1", "rollback": true})
+	back, _ := readUCIConfigPackagesOnSession(sess, []string{"network"})
+	if vmsg := verifySectionBatchItems(back, clearUndoItems); vmsg != "" {
+		t.Fatalf("clear undo verify: %s", vmsg)
+	}
+	if sec, _ := findUCISection(back["network"], "cfg020001"); sec.Values["gateway"] != "192.168.1.2" {
+		t.Fatalf("clear undo did not restore the gateway: %+v", sec.Values)
+	}
+}
+
+func TestEditSectionClearsOptionAndUndoRestoresIt(t *testing.T) {
+	live := map[string][]uciConfigSection{"firewall": {{
+		ID: "cfg030001", Type: "redirect", Anonymous: true,
+		Values: map[string]any{"name": "Camera", "proto": "tcp", "src": "wan", "src_dport": "554", "dest": "lan", "dest_ip": "192.168.1.60", "dest_port": "554"},
+	}}}
+	items, status, msg := buildConfigBatchItemsWithSections(nil, live, []configBatchInput{{
+		Op: "edit_section", Config: "firewall", Section: "cfg030001", SectionType: "redirect",
+		Values: map[string]string{"dest_port": ""},
+	}})
+	if status != 0 {
+		t.Fatalf("build failed: %d %s", status, msg)
+	}
+	if _, kept := items[0].Values["dest_port"]; !kept || items[0].Values["dest_port"] != "" {
+		t.Fatalf("clear was not kept as an empty value: %+v", items[0].Values)
+	}
+	if strings.Contains(items[0].NewValue, "dest_port") {
+		t.Fatalf("merged preview still contains the cleared option: %s", items[0].NewValue)
+	}
+	undo, err := invertSectionBatchItem(items[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if undo.Values["dest_port"] != "554" {
+		t.Fatalf("undo does not restore the cleared option: %+v", undo.Values)
+	}
+}
+
+func TestEditUndoRemovesOptionsItAdded(t *testing.T) {
+	item := configBatchItem{
+		Op: "edit_section", Config: "network", Section: "cfg020001", SectionType: "route",
+		Values:    map[string]string{"metric": "10", "disabled": "1"},
+		OldValues: map[string]string{"target": "10.20.0.0/16"},
+	}
+	undo, err := invertSectionBatchItem(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if undo.Values["disabled"] != "" {
+		t.Fatalf("undo must remove the option the edit added: %+v", undo.Values)
+	}
+	if undo.Values["metric"] != "" {
+		t.Fatalf("undo must remove the option the edit added: %+v", undo.Values)
+	}
+	if undo.Values["target"] != "10.20.0.0/16" {
+		t.Fatalf("undo lost the prior value: %+v", undo.Values)
+	}
+}
+
+func TestValidateEditAndDeleteOfSameSectionIsRefused(t *testing.T) {
+	req := configBatchRequest{BaseVersions: map[string]string{"network": "1"}, Changes: []configBatchInput{
+		{Op: "edit_section", Config: "network", Section: "cfg020001", SectionType: "route", Values: map[string]string{"metric": "5"}},
+		{Op: "delete_section", Config: "network", Section: "cfg020001", SectionType: "route"},
+	}}
+	ok, msg := validateConfigBatchLimits(req, configBatchMaxItems, configBatchMaxGroups)
+	if ok {
+		t.Fatal("edit plus delete of the same section must be refused")
+	}
+	if !strings.Contains(msg, "same section twice") {
+		t.Fatalf("message = %q", msg)
 	}
 }
 

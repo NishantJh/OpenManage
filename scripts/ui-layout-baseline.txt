@@ -87,6 +87,24 @@ device-settings expert stress light 390: small target: a.device-back"All devices
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
 device-settings simple stress light 390: small target: a.device-back"All devices"
+device-settings-firewall expert stress light 1440: page title is not the sidebar name
+device-settings-firewall expert stress light 390: page title is not the sidebar name
+device-settings-firewall expert stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"Allow HTTPSfirewall.cfg#Rule" (-1px)
+device-settings-firewall expert stress light 390: side padding: small"Rule enabled: On · From zone" in div.settings-fields"Allow HTTPSfirewall.cfg#Rule" (-1px)
+device-settings-firewall expert stress light 390: small target: a.device-back"All devices"
+device-settings-firewall simple stress light 1440: page title is not the sidebar name
+device-settings-firewall simple stress light 390: page title is not the sidebar name
+device-settings-firewall simple stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"Allow HTTPSRule enabled: On " (-1px)
+device-settings-firewall simple stress light 390: side padding: small"Rule enabled: On · From zone" in div.settings-fields"Allow HTTPSRule enabled: On " (-1px)
+device-settings-firewall simple stress light 390: small target: a.device-back"All devices"
+device-settings-routes expert stress light 1440: page title is not the sidebar name
+device-settings-routes expert stress light 390: page title is not the sidebar name
+device-settings-routes expert stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"#.#.#.#/#network.cfg#Interfa" (-1px)
+device-settings-routes expert stress light 390: small target: a.device-back"All devices"
+device-settings-routes simple stress light 1440: page title is not the sidebar name
+device-settings-routes simple stress light 390: page title is not the sidebar name
+device-settings-routes simple stress light 390: side padding: button.ui-btn"Delete" in div.settings-fields"#.#.#.#/#Interface: lan · Ga" (-1px)
+device-settings-routes simple stress light 390: small target: a.device-back"All devices"
 guest expert stress light 390: small target: a"Change in Settings"
 guest simple stress light 390: small target: a"Change in Settings"
 home expert empty light 1440: page title is not the sidebar name

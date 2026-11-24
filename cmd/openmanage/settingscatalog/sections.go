@@ -684,6 +684,31 @@ func ValidateSectionValues(sec CatalogSection, values map[string]string) string 
 	return ""
 }
 
+// ValidateSectionOptionValues checks only the options a caller supplies, without requiring
+// the rest of the section: an edit may set one value and leave the others as they are.
+func ValidateSectionOptionValues(sec CatalogSection, values map[string]string) string {
+	byName := make(map[string]CatalogOption, len(sec.Options))
+	for _, opt := range sec.Options {
+		byName[opt.Name] = opt
+	}
+	for name, val := range values {
+		opt, ok := byName[name]
+		if !ok {
+			if val != "" && !sectionValuePlainPattern.MatchString(val) {
+				return "option " + name + " contains unsupported characters"
+			}
+			continue
+		}
+		if val == "" {
+			continue
+		}
+		if msg := validateCatalogOptionValue(opt, val); msg != "" {
+			return msg
+		}
+	}
+	return ""
+}
+
 func validateCatalogOptionValue(opt CatalogOption, v string) string {
 	switch opt.Kind {
 	case KindEnum:

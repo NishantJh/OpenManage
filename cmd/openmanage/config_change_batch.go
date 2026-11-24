@@ -469,7 +469,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if routerMoveNeedsAck(role, dhcpHost, needsName) && !in.AcknowledgeRouterMove {
+	if routerMoveNeedsAck(role, dhcpHost, anyAddressChange(items)) && !in.AcknowledgeRouterMove {
 		writeError(w, http.StatusBadRequest, routerMoveMessage)
 		return
 	}

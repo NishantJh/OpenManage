@@ -840,9 +840,9 @@ export default function DeviceSettings({
                       <OpenPortCard
                         section={redirect}
                         deviceId={deviceId}
+                        settings={settings}
                         role={role}
                         busy={busy}
-                        sectionOps={sectionOps}
                         onQueueOp={queueSectionOp}
                       />
                     ) : null;

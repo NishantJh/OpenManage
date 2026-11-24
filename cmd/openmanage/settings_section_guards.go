@@ -27,7 +27,7 @@ func sectionGuardMessage(address string, items []configBatchItem) string {
 		}
 		switch it.Config + "/" + it.SectionType {
 		case "network/route", "network/route6":
-			if msg := routeSectionGuard(address, vals); msg != "" {
+			if msg := routeSectionGuard(address, it.SectionType, vals); msg != "" {
 				return msg
 			}
 		case "network/rule", "network/rule6":
@@ -43,15 +43,20 @@ func sectionGuardMessage(address string, items []configBatchItem) string {
 	return ""
 }
 
-// routeSectionGuard refuses a route that would carry the management address through a
-// gateway, which cuts the SSH session that applies the change.
-func routeSectionGuard(address string, vals map[string]string) string {
-	gateway := strings.TrimSpace(vals["gateway"])
-	if gateway == "" || gateway == "0.0.0.0" || gateway == "::" {
+// routeSectionGuard refuses a route that would carry the management address away from the
+// interface OpenManage uses. A default route is allowed here: it needs the typed device
+// name instead, because replacing it is a legitimate (if disruptive) change.
+func routeSectionGuard(address, sectionType string, vals map[string]string) string {
+	target := strings.TrimSpace(vals["target"])
+	netmask := strings.TrimSpace(vals["netmask"])
+	if strings.Contains(target, "/") && netmask != "" {
+		return "choose either a /prefix in the target or a separate netmask, not both"
+	}
+	if routeReplacesDefault(sectionType, vals) {
 		return ""
 	}
-	if routeCoversManagement(address, vals["target"], vals["netmask"]) {
-		return "this route would send the management address " + address + " through another gateway and could cut this session"
+	if routeCoversManagement(address, target, netmask) {
+		return "this route would send the management address " + address + " elsewhere and could cut this session"
 	}
 	return ""
 }
@@ -84,49 +89,55 @@ var reservedRouterPorts = map[int]string{
 	443: "the web admin",
 }
 
-// redirectSectionGuard refuses a forward to the router's own address, or one that uses a
-// port the router already answers on.
+// redirectSectionGuard refuses a forward to the router's own address, or one whose
+// external port would land on a port the router already answers on. The internal port is
+// free to be 80/443: that publishes a device without touching the router itself.
 func redirectSectionGuard(address string, vals map[string]string) string {
 	if dest := strings.TrimSpace(vals["dest_ip"]); dest != "" && dest == address {
 		return "a port forward cannot send traffic to the router's own address"
 	}
-	for _, key := range []string{"src_dport", "dest_port"} {
-		for _, port := range portValues(vals[key]) {
-			if service, ok := reservedRouterPorts[port]; ok {
-				return "port " + strconv.Itoa(port) + " is used by the router itself (" + service + "); choose another port"
-			}
-		}
+	hit, problem := externalPortConflict(vals["src_dport"])
+	if problem != "" {
+		return problem
+	}
+	if hit != 0 {
+		return "port " + strconv.Itoa(hit) + " is used by the router itself (" + reservedRouterPorts[hit] + "); choose another port"
 	}
 	return ""
 }
 
-// portValues expands "443" or "8000-8010" into every port it names. The catalog validator
-// has already checked the syntax, so an unreadable value yields nothing here.
-func portValues(v string) []int {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return nil
-	}
-	loHi := strings.SplitN(v, "-", 2)
-	lo, err := strconv.Atoi(strings.TrimSpace(loHi[0]))
-	if err != nil {
-		return nil
-	}
-	hi := lo
-	if len(loHi) == 2 {
-		hi, err = strconv.Atoi(strings.TrimSpace(loHi[1]))
-		if err != nil {
-			return nil
+// externalPortConflict reports the first reserved port an external port value covers.
+// Values may hold several space-separated ports and ranges. An unreadable value is refused
+// rather than allowed: the guard must not fail open.
+func externalPortConflict(v string) (int, string) {
+	for _, token := range strings.Fields(v) {
+		lo, hi, ok := parsePortToken(token)
+		if !ok {
+			return 0, "the external port value could not be checked; use a port number or range"
+		}
+		for port := range reservedRouterPorts {
+			if port >= lo && port <= hi {
+				return port, ""
+			}
 		}
 	}
-	if hi < lo || hi-lo > 1024 {
-		return nil
+	return 0, ""
+}
+
+func parsePortToken(token string) (lo, hi int, ok bool) {
+	parts := strings.SplitN(token, "-", 2)
+	lo, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	if err != nil || lo < 1 || lo > 65535 {
+		return 0, 0, false
 	}
-	out := make([]int, 0, hi-lo+1)
-	for p := lo; p <= hi; p++ {
-		out = append(out, p)
+	hi = lo
+	if len(parts) == 2 {
+		hi, err = strconv.Atoi(strings.TrimSpace(parts[1]))
+		if err != nil || hi < lo || hi > 65535 {
+			return 0, 0, false
+		}
 	}
-	return out
+	return lo, hi, true
 }
 
 // routeCoversManagement reports whether a route target (CIDR, address, or address plus

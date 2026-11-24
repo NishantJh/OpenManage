@@ -53,6 +53,9 @@ export default function SectionForm({
     ...initialValues,
   }));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  // dirty tracks fields the user actually changed, so an edit can clear an option
+  // (send "") without clearing every other empty field.
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const errors = useMemo(() => validateSectionDraft(section, values), [section, values]);
   const visibleOptions = useMemo(
     () => section.options.filter((opt) => isOptionVisible(opt, values)),
@@ -61,6 +64,7 @@ export default function SectionForm({
 
   function setValue(name: string, next: string) {
     setTouched((prev) => ({ ...prev, [name]: true }));
+    setDirty((prev) => ({ ...prev, [name]: true }));
     setValues((prev) => {
       const updated = { ...prev, [name]: next };
       // Clear options whose Depends condition became false so hidden values are never submitted.
@@ -80,7 +84,13 @@ export default function SectionForm({
     const cleaned: Record<string, string> = {};
     for (const opt of visibleOptions) {
       const val = (values[opt.name] ?? "").trim();
-      if (val !== "") cleaned[opt.name] = val;
+      if (val !== "") {
+        cleaned[opt.name] = val;
+        continue;
+      }
+      // An edit clears an option only when the user emptied a value that was set.
+      const before = initialValues?.[opt.name] ?? "";
+      if (dirty[opt.name] && before !== "") cleaned[opt.name] = "";
     }
     onSubmit(cleaned);
   }

@@ -221,6 +221,8 @@ export type ConfigBatchItem = {
   old_order?: string[];
   created_section?: string;
   default_route?: boolean;
+  management?: boolean;
+  address_change?: boolean;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];

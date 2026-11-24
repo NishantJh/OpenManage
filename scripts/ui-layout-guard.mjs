@@ -83,6 +83,8 @@ const extraPages = [
   ["addr-plan", "/addresses?tab=plan"],
   ["addr-auto", "/addresses?tab=auto"],
   ["device-settings", "/settings/d2"],
+  ["device-settings-routes", "/settings/d2?page=routes"],
+  ["device-settings-firewall", "/settings/d2?page=firewall"],
   ["device-backups", "/devices/d2/backups"],
   ["device-firmware", "/devices/d2/updates"],
   ["settings-schedules", "/preferences?tab=schedules"],
