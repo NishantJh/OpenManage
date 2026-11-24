@@ -34,7 +34,10 @@ func (a *app) readVLANPlanDevices(ctx context.Context, devices []vlanPlanInput) 
 		}()
 	}
 	wg.Wait()
-	return out
+	// The same live read is a poll: record its links, then attach the stored router-to-device
+	// paths the planner reads (C7b). No extra device contact.
+	a.refreshNetworkLinks(ctx)
+	return a.attachVLANPaths(ctx, out)
 }
 
 func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlanInput {

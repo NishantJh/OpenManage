@@ -12,9 +12,8 @@ import (
 
 func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 	inputs := vlanPlanTestInputs()
-	router := &inputs[0]
 	ap := &inputs[1]
-	ports := taggedPortsForAP(inputs, ap, router)
+	ports := taggedPortsForAP(inputs, ap)
 	if len(ports) != 1 || !ports["lan1"] {
 		t.Fatalf("AP trunk ports %#v", ports)
 	}
@@ -46,14 +45,13 @@ func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 
 func TestVLANAPApplyRefusesExistingVLAN(t *testing.T) {
 	inputs := vlanPlanTestInputs()
-	router := &inputs[0]
 	ap := &inputs[1]
 	ap.Cfg["network.vlan20"] = "bridge-vlan"
 	ap.Cfg["network.vlan20.device"] = "br-lan"
 	ap.Cfg["network.vlan20.vlan"] = "20"
 	ap.Cfg["network.vlan20.ports"] = "lan1:t"
 	ap.Net = parseNetworkConfig(ap.Cfg)
-	ports := taggedPortsForAP(inputs, ap, router)
+	ports := taggedPortsForAP(inputs, ap)
 	var findings []vlanPlanFinding
 	plan := planAPVLAN(ap, "guest", 20, ports, &findings)
 	if plan.Status != "blocked" || !hasCode(findings, "ap_plan") {

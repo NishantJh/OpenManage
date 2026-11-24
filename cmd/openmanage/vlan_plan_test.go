@@ -106,6 +106,12 @@ func vlanPlanTestInputs() []vlanPlanInput {
 			ID: "ap-id", Name: "Attic AP", Address: "192.168.1.10", Role: "access_point", MAC: "aa:bb:cc:00:00:10", Reachable: true,
 			Obs: parseVLANObservation(vlanPlanAPObservation), Cfg: apCfg,
 			Net: parseNetworkConfig(apCfg), Firewall: parseFirewallConfig(apCfg),
+			// The router-to-AP path comes from the connections store (C7b).
+			Path: []vlanplan.PathLink{{
+				ParentKind: "device", ParentID: "router-id", ParentName: "Router", ParentPort: "lan2",
+				ChildKind: "device", ChildID: "ap-id", ChildName: "Attic AP", ChildPort: "lan1",
+				Medium: vlanplan.MediumCable, State: vlanplan.StateInferred,
+			}},
 		},
 	}
 }
@@ -297,15 +303,7 @@ func TestBuildVLANPlanRouterOnly(t *testing.T) {
 
 func TestBuildVLANPlanWirelessBackhaulBlocks(t *testing.T) {
 	inputs := vlanPlanTestInputs()
-	inputs[1].Obs = parseVLANObservation(`release 24.10.0
-kind br-lan bridge
-link br-lan up 0
-kind phy0-ap0 wifi
-link phy0-ap0 up 0
-neigh 192.168.1.1 aa:bb:cc:00:00:01
-brport br-lan phy0-ap0 3
-fdb br-lan AA:BB:CC:00:00:01 03 00
-`)
+	inputs[1].Path[0].Medium = vlanplan.MediumWifiBackhaul
 	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
 	if msg != "" {
 		t.Fatal(msg)

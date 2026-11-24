@@ -128,6 +128,9 @@ type Input struct {
 	Cfg       Config
 	Net       NetworkInfo
 	Firewall  FirewallInfo
+	// Path is the stored router-to-device path from the connections store (C7b), empty
+	// when no complete path is recorded.
+	Path []PathLink
 }
 
 type FirewallZone struct {
@@ -387,24 +390,9 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 		return plan, ""
 	}
 
-	// MAC addresses and forwarding-table edges. Routers first, so their ARP table wins.
-	macByAddress := map[string]string{}
-	ordered := append([]Input(nil), devices...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return ordered[i].Role == "router" && ordered[j].Role != "router"
-	})
-	for i := range ordered {
-		for ip, mac := range ordered[i].Obs.Neighbours {
-			if _, seen := macByAddress[ip]; !seen {
-				macByAddress[ip] = mac
-			}
-		}
-	}
-	deviceMAC := map[string]string{}
-	for i := range devices {
-		deviceMAC[devices[i].ID] = macByAddress[devices[i].Address]
-	}
-
+	// The router-to-device paths come from the connections store (C7b). One stored path names
+	// the ports at both ends of every hop and its medium, so no MAC or forwarding table is
+	// read here. A path through a switch also names the switch and its ports.
 	type planned struct {
 		in   *Input
 		role string
@@ -416,30 +404,13 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 		if status[ap.ID].Status != "ready" {
 			continue
 		}
-		routerPort := ""
-		if apMAC := deviceMAC[ap.ID]; apMAC != "" {
-			if port, ok := router.Obs.FDB[apMAC]; ok {
-				routerPort = port
-			}
-		}
-		routerMAC := deviceMAC[router.ID]
-		uplink := ""
-		if routerMAC != "" {
-			if port, ok := ap.Obs.FDB[routerMAC]; ok {
-				uplink = port
-			}
-		}
-		if routerPort == "" || uplink == "" {
-			add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage could not match this access point to a port. Ping it once, then plan again.")
+		routerPort, uplink, ok := pathPorts(ap.Path, router.ID)
+		if !ok {
+			add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage has no stored wired path from the router to this access point. Open Network, refresh the device read, then plan again.")
 			continue
 		}
-		linkKind := ap.Obs.Kinds[uplink]
-		if linkKind == "wifi" {
+		if pathWireless(ap.Path) {
 			add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point uses a wireless backhaul; tagged VLANs are not reliable over it (V10 covers guest-only later).")
-			continue
-		}
-		if router.Obs.Kinds[routerPort] == "wifi" {
-			add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point is reached over Wi-Fi; tagged VLANs are not reliable over it.")
 			continue
 		}
 		apUplinks[ap.ID], apRouterPorts[ap.ID] = uplink, routerPort
@@ -450,26 +421,25 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 		return plan, ""
 	}
 
-	// Trunk ports: every port where another planned device's MAC is learned. This
-	// covers the router-to-AP link, the AP uplink and any daisy-chained AP.
+	// Trunk ports: every port on a planned device that faces another planned device, taken
+	// from each stored path. This covers the router-to-AP link, the AP uplink and any
+	// daisy-chained AP.
+	plannedSet := map[string]bool{}
+	for _, d := range plannedDevices {
+		plannedSet[d.in.ID] = true
+	}
 	tagged := map[string]map[string]bool{}
 	for _, d := range plannedDevices {
 		tagged[d.in.ID] = map[string]bool{}
 	}
-	for _, a := range plannedDevices {
-		for _, b := range plannedDevices {
-			if a.in.ID == b.in.ID {
-				continue
+	for _, d := range plannedDevices {
+		for _, h := range d.in.Path {
+			if h.ParentKind == "device" && plannedSet[h.ParentID] && h.ParentPort != "" {
+				tagged[h.ParentID][h.ParentPort] = true
 			}
-			mac := deviceMAC[b.in.ID]
-			if mac == "" {
-				continue
+			if h.ChildKind == "device" && plannedSet[h.ChildID] && h.ChildPort != "" {
+				tagged[h.ChildID][h.ChildPort] = true
 			}
-			port, ok := a.in.Obs.FDB[mac]
-			if !ok || a.in.Obs.Kinds[port] == "wifi" {
-				continue
-			}
-			tagged[a.in.ID][port] = true
 		}
 	}
 	routerOnly := len(apUplinks) == 0
@@ -504,10 +474,13 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 		steps := []string{
 			fmt.Sprintf("On %s, port %s: VLAN 1 untagged, VLAN %d tagged.", router.Name, apRouterPorts[ap.ID], id),
 			fmt.Sprintf("On %s, port %s: VLAN 1 untagged, VLAN %d tagged.", ap.Name, apUplinks[ap.ID], id),
-			"If a managed switch sits between them, set VLAN " + strconv.Itoa(id) + " tagged on its port to the router and its port to the AP, and keep VLAN 1 untagged.",
+		}
+		steps = append(steps, switchPortSteps(ap.Path, id)...)
+		steps = append(steps,
+			"If a managed switch sits between them, set VLAN "+strconv.Itoa(id)+" tagged on its port to the router and its port to the AP, and keep VLAN 1 untagged.",
 			"If the switch offers Access, Trunk and Hybrid port modes, use Hybrid, or a trunk that keeps VLAN 1 untagged as its native VLAN. A Trunk mode that tags VLAN 1 cuts management.",
 			"An unmanaged switch normally passes tagged frames; the tagged-path test (V3) proves it per access point.",
-		}
+		)
 		plan.Switches = append(plan.Switches, SwitchInstruction{
 			DeviceID: ap.ID, DeviceName: ap.Name, RouterDeviceID: router.ID, RouterName: router.Name,
 			RouterPort: apRouterPorts[ap.ID], APPort: apUplinks[ap.ID], VLANID: id, Steps: steps,
@@ -527,6 +500,104 @@ func HasBlocker(findings []Finding) bool {
 		}
 	}
 	return false
+}
+
+// pathPorts returns the router port and the device's own uplink port from one stored path.
+// ok is false when the path is incomplete or has a hop nobody is sure about (unknown or
+// conflict): the plan never guesses past a "Not sure" hop.
+func pathPorts(path []PathLink, routerID string) (routerPort, uplink string, ok bool) {
+	if len(path) == 0 {
+		return "", "", false
+	}
+	for _, h := range path {
+		if !pathTrusted(h) {
+			return "", "", false
+		}
+		if h.ParentKind == "device" && h.ParentID == routerID && h.ParentPort != "" {
+			routerPort = h.ParentPort
+		}
+	}
+	uplink = path[len(path)-1].ChildPort
+	return routerPort, uplink, routerPort != "" && uplink != ""
+}
+
+// pathWireless reports whether any hop of the path is a Wi-Fi backhaul.
+func pathWireless(path []PathLink) bool {
+	for _, h := range path {
+		if h.Medium == MediumWifiBackhaul {
+			return true
+		}
+	}
+	return false
+}
+
+func pathTrusted(h PathLink) bool {
+	return h.State == StateConfirmed || h.State == StateInferred
+}
+
+// SwitchPortSteps names every switch on a stored path and the ports the tagged VLAN crosses,
+// for the manual tagging step. Switches are never configured by OpenManage.
+func SwitchPortSteps(path []PathLink, id int) []string { return switchPortSteps(path, id) }
+
+// switchPortSteps names every switch on the path and the ports the tagged VLAN crosses, so
+// the manual step is exact instead of generic. Switches are never configured by OpenManage.
+func switchPortSteps(path []PathLink, id int) []string {
+	names := map[string]string{}
+	ports := map[string][]string{}
+	add := func(switchID, name, port string) {
+		if switchID == "" {
+			return
+		}
+		if name != "" {
+			names[switchID] = name
+		}
+		if port != "" {
+			ports[switchID] = append(ports[switchID], port)
+		}
+	}
+	for _, h := range path {
+		if h.ParentKind == "switch" {
+			add(h.ParentID, h.ParentName, h.ParentPort)
+		}
+		if h.ChildKind == "switch" {
+			add(h.ChildID, h.ChildName, h.ChildPort)
+		}
+	}
+	var ids []string
+	for switchID := range ports {
+		ids = append(ids, switchID)
+	}
+	sort.Strings(ids)
+	var steps []string
+	for _, switchID := range ids {
+		name := names[switchID]
+		if name == "" {
+			name = "the switch"
+		}
+		ports[switchID] = uniqueStrings(ports[switchID])
+		steps = append(steps, fmt.Sprintf("On %s, port%s %s: VLAN 1 untagged, VLAN %d tagged.",
+			name, plural(len(ports[switchID])), strings.Join(ports[switchID], ", "), id))
+	}
+	return steps
+}
+
+// uniqueStrings sorts and removes repeats so the step names each port once.
+func uniqueStrings(in []string) []string {
+	sort.Strings(in)
+	out := in[:0]
+	for _, s := range in {
+		if len(out) == 0 || out[len(out)-1] != s {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 // existingGuestNetwork names an interface starting with guest on the router, so the plan

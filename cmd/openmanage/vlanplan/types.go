@@ -58,6 +58,32 @@ type Topology struct {
 	Warnings []string
 }
 
+// PathLink is one hop of the stored router-to-device path (connections C7b): the parent's
+// port toward the child and the child's own port. The planner never reads a forwarding table.
+type PathLink struct {
+	ParentKind string
+	ParentID   string
+	ParentName string
+	ParentPort string
+	ChildKind  string
+	ChildID    string
+	ChildName  string
+	ChildPort  string
+	Medium     string
+	State      string
+}
+
+// Link media and states match the network_links vocabulary (docs/connections.md section 2).
+const (
+	MediumCable        = "cable"
+	MediumWifiBackhaul = "wifi_backhaul"
+
+	StateConfirmed = "confirmed"
+	StateInferred  = "inferred"
+	StateUnknown   = "unknown"
+	StateConflict  = "conflict"
+)
+
 // NetworkInfo is the parsed part of `uci export network` that discovery and the plan need.
 type NetworkInfo struct {
 	Swconfig    bool

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 func TestGuestWizardPlanReady(t *testing.T) {
@@ -45,15 +47,7 @@ func TestGuestWizardRefusesWithoutRouter(t *testing.T) {
 
 func TestGuestWizardRefusesWirelessOnlyAP(t *testing.T) {
 	inputs := vlanPlanTestInputs()
-	inputs[1].Obs = parseVLANObservation(`release 24.10.0
-kind br-lan bridge
-link br-lan up 0
-kind phy0-ap0 wifi
-link phy0-ap0 up 0
-neigh 192.168.1.1 aa:bb:cc:00:00:01
-brport br-lan phy0-ap0 3
-fdb br-lan AA:BB:CC:00:00:01 03 00
-`)
+	inputs[1].Path[0].Medium = vlanplan.MediumWifiBackhaul
 	p, msg := buildGuestWizardPlan(inputs, guestWizardRequest{}, time.Now())
 	if msg != "" || p.Ready || p.Alternative != "share" {
 		t.Fatalf("%q %#v", msg, p)

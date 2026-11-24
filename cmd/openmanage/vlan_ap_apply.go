@@ -84,23 +84,26 @@ type vlanAPApplyRequest struct {
 	APDeviceID  string `json:"ap_device_id"`
 }
 
-// taggedPortsForAP returns the AP trunk ports toward the router and any downstream AP.
-func taggedPortsForAP(devices []vlanPlanInput, ap *vlanPlanInput, router *vlanPlanInput) map[string]bool {
-	macs := vlanAddressMACs(devices)
+// taggedPortsForAP returns the AP trunk ports toward the router and any downstream AP, read
+// from the stored connections paths (C7b). Only cable hops both ends are sure of count.
+func taggedPortsForAP(devices []vlanPlanInput, ap *vlanPlanInput) map[string]bool {
 	ports := map[string]bool{}
-	targets := []string{router.Address}
-	for i := range devices {
-		if devices[i].Role == "access_point" && devices[i].ID != ap.ID {
-			targets = append(targets, devices[i].Address)
+	if len(ap.Path) > 0 {
+		last := ap.Path[len(ap.Path)-1]
+		if last.ChildID == ap.ID && last.Medium == mediumCable &&
+			(last.State == linkConfirmed || last.State == linkInferred) && last.ChildPort != "" {
+			ports[last.ChildPort] = true
 		}
 	}
-	for _, address := range targets {
-		mac := macs[address]
-		if mac == "" {
+	for i := range devices {
+		if devices[i].ID == ap.ID {
 			continue
 		}
-		if port, ok := ap.Obs.FDB[mac]; ok && ap.Obs.Kinds[port] != "wifi" {
-			ports[port] = true
+		for _, h := range devices[i].Path {
+			if h.ParentKind == linkDevice && h.ParentID == ap.ID && h.ParentPort != "" &&
+				h.Medium == mediumCable && (h.State == linkConfirmed || h.State == linkInferred) {
+				ports[h.ParentPort] = true
+			}
 		}
 	}
 	return ports
@@ -170,9 +173,9 @@ func (a *app) previewVLANAPApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "the access point already carries this VLAN; undo that AP run first or choose another VLAN")
 		return
 	}
-	ports := taggedPortsForAP(devices, ap, router)
+	ports := taggedPortsForAP(devices, ap)
 	if len(ports) == 0 {
-		writeError(w, http.StatusBadRequest, "no wired trunk port was found on this access point")
+		writeError(w, http.StatusBadRequest, "no wired trunk port was found on this access point; open Network and refresh the device read, then preview again")
 		return
 	}
 	findings := []vlanPlanFinding{{Severity: "note", Code: "router_applied", DeviceID: ap.ID, DeviceName: ap.Name,

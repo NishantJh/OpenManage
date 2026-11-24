@@ -47,21 +47,6 @@ func TestTopologyUsesStoredDeviceMAC(t *testing.T) {
 	}
 }
 
-// The path test and AP apply read the stored MAC, not an ARP table.
-func TestVLANAddressMACsUsesStoredFacts(t *testing.T) {
-	devices := []vlanPlanInput{
-		{Address: "192.168.1.1", MAC: macR, Obs: vlanObservation{Neighbours: map[string]string{}}},
-		{Address: "192.168.1.11", Obs: vlanObservation{Neighbours: map[string]string{"192.168.1.99": "aa:bb:cc:00:00:99"}}},
-	}
-	got := vlanAddressMACs(devices)
-	if got["192.168.1.1"] != macR {
-		t.Fatalf("stored MAC not used: %#v", got)
-	}
-	if _, ok := got["192.168.1.11"]; ok {
-		t.Fatalf("an ARP row was used instead of the fact: %#v", got)
-	}
-}
-
 // The table and its MAC survive a new app instance (a restart) and drive the topology reader.
 func TestDeviceFactsSurviveRestart(t *testing.T) {
 	db := newEnrollmentTestDB(t)

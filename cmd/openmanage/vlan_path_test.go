@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 )
 
 func TestBuildVLANPathPreview(t *testing.T) {
@@ -67,7 +69,7 @@ func TestBuildVLANPathPreviewBlockers(t *testing.T) {
 	}
 
 	wireless := vlanPlanTestInputs()
-	wireless[1].Obs = parseVLANObservation("release 24.10.0\nkind br-lan bridge\nlink br-lan up 0\nkind phy0-ap0 wifi\nlink phy0-ap0 up 0\nneigh 192.168.1.1 aa:bb:cc:00:00:01\nbrport br-lan phy0-ap0 3\nfdb br-lan AA:BB:CC:00:00:01 03 00\n")
+	wireless[1].Path[0].Medium = vlanplan.MediumWifiBackhaul
 	if test, _, msg := buildVLANPathPreview(wireless, 20, "", time.Now()); msg != "" || test.Status != "blocked" || !hasCode(test.Findings, "no_wired_ap") {
 		t.Fatalf("wireless AP: %#v %q", test, msg)
 	}

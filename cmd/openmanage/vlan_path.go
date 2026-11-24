@@ -219,9 +219,8 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		return t, plan, ""
 	}
 
-	macByAddress := vlanAddressMACs(devices)
-	routerMAC := macByAddress[router.Address]
-	// Choose the requested AP, or the first wired AP in name order.
+	// Choose the requested AP, or the first wired AP in name order, using the stored
+	// router-to-AP path from the connections store (C7b). No forwarding table is read here.
 	sort.SliceStable(aps, func(i, j int) bool { return aps[i].Name < aps[j].Name })
 	var ap *vlanPlanInput
 	var routerPort, apPort string
@@ -235,13 +234,11 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 			}
 			continue
 		}
-		apMAC := macByAddress[candidate.Address]
-		if apMAC == "" || routerMAC == "" {
-			continue
-		}
-		rp, okRouter := router.Obs.FDB[apMAC]
-		u, okAP := candidate.Obs.FDB[routerMAC]
-		if !okRouter || !okAP || router.Obs.Kinds[rp] == "wifi" || candidate.Obs.Kinds[u] == "wifi" {
+		rp, u, ok := pathPortsFromRouter(candidate.Path, router.ID)
+		if !ok {
+			if apID != "" && pathHasWifiBackhaul(candidate.Path) {
+				add("blocker", "wireless_backhaul", candidate.ID, candidate.Name, "This access point uses a wireless backhaul; tagged VLANs are not reliable over it.")
+			}
 			continue
 		}
 		ap, routerPort, apPort = candidate, rp, u
@@ -249,7 +246,7 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	}
 	if ap == nil {
 		if apID != "" {
-			add("blocker", "ap_not_found", apID, "", "The selected access point has no wired path to the router.")
+			add("blocker", "ap_not_found", apID, "", "The selected access point has no wired path to the router. Open Network, refresh the device read, then preview again.")
 		} else {
 			add("blocker", "no_wired_ap", router.ID, router.Name, "No wired access point was found for the path test.")
 		}
@@ -446,18 +443,6 @@ func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configCh
 		"name": "omvtest", "input": "ACCEPT", "output": "ACCEPT", "forward": "REJECT", "network": vlanPathIface,
 	})
 	return diffUCI(cfg, after)
-}
-
-// vlanAddressMACs maps each enrolled device's address to its stored MAC (device_facts, C9). No
-// ARP table is read here.
-func vlanAddressMACs(devices []vlanPlanInput) map[string]string {
-	out := map[string]string{}
-	for _, d := range devices {
-		if d.MAC != "" {
-			out[d.Address] = d.MAC
-		}
-	}
-	return out
 }
 
 // previewVLANPathTest serves POST /api/network/vlan-path-tests/preview.
