@@ -296,23 +296,51 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 	return dhcpPoolRangeGuard(cfg, items)
 }
 
-// wifiSecurityGuard refuses WPA3 (SAE / SAE-mixed) or open-encrypted (OWE) when the
-// stored package inventory proves the device runs a -mini or -basic hostapd/wpad build,
-// and prevents switching a passwordless interface (open / OWE) to PSK/SAE without a passphrase.
+// wifiSecurityGuard refuses WPA3 (SAE / SAE-mixed), open-encrypted (OWE), required PMF
+// (ieee80211w=2), or 802.11v bss_transition=1 when the stored package inventory is
+// -mini, -basic, or unknown (#786 fail-closed). It also refuses writing bss_transition=0
+// (which crashes wpad-basic radios) and prevents switching an open/OWE interface to PSK/SAE
+// without a passphrase.
 func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchItem) string {
-	restricted := wpad == variantMini || wpad == variantBasic
 	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" {
+			continue
+		}
+		if f.Option == "bss_transition" && !item.Remove {
+			v := strings.TrimSpace(item.NewValue)
+			if v == "0" || strings.EqualFold(v, "false") || strings.EqualFold(v, "off") {
+				if wpad != variantFull {
+					return "do not write bss_transition=0 on limited or unconfirmed wpad builds (remove the option instead)"
+				}
+			}
+			if (v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "on")) && wpad != variantFull {
+				if wpad == variantUnknown {
+					return "network steering (802.11v) cannot be enabled until this device's Wi-Fi package is read; refresh the device first"
+				}
+				return "network steering (802.11v) needs a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package first."
+			}
+			continue
+		}
 		if item.Remove {
 			continue
 		}
-		f, ok := settingsField(item.Setting)
-		if !ok || f.Config != "wireless" || f.Option != "encryption" {
+		if f.Option == "ieee80211w" && strings.TrimSpace(item.NewValue) == "2" && wpad != variantFull {
+			if wpad == variantUnknown {
+				return "required management frame protection (ieee80211w=2) cannot be enabled until this device's Wi-Fi package is read; refresh the device first"
+			}
+			return "required management frame protection (ieee80211w=2) needs a full wpad package"
+		}
+		if f.Option != "encryption" {
 			continue
 		}
 		next := strings.ToLower(strings.TrimSpace(item.NewValue))
-		if restricted {
-			switch next {
-			case "sae", "sae-mixed", "owe":
+		switch next {
+		case "sae", "sae-mixed", "owe":
+			if wpad == variantUnknown {
+				return "WPA3 and open-encrypted (OWE) cannot be enabled because this device's Wi-Fi package is unknown; refresh the device first."
+			}
+			if wpad == variantMini || wpad == variantBasic {
 				return "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package first."
 			}
 		}

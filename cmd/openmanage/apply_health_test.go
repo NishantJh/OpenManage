@@ -35,6 +35,19 @@ func TestApplyHealthCompare(t *testing.T) {
 	if msg := parseApplyHealth("").compare(radioDown, true, true); msg != "" {
 		t.Fatalf("unknown before state judged: %q", msg)
 	}
+	// #786: radio reports up, but hostapd BSS failed to reach ENABLED.
+	hapUp := parseApplyHealth(healthUp + "@@hostapd\nhostapd.phy0-ap0 ENABLED\nhostapd.phy1-ap0 ENABLED\n")
+	hapFail := parseApplyHealth(healthUp + "@@hostapd\nhostapd.phy0-ap0 ENABLED\nhostapd.phy1-ap0 UNINITIALIZED\n")
+	if msg := hapUp.compare(hapFail, false, true); !strings.Contains(msg, "ENABLED") || !strings.Contains(msg, "hostapd.phy1-ap0") {
+		t.Fatalf("hostapd BSS non-ENABLED not caught: %q", msg)
+	}
+	hapDropped := parseApplyHealth(healthUp + "@@hostapd\n")
+	if msg := hapUp.compare(hapDropped, false, true); !strings.Contains(msg, "ENABLED") {
+		t.Fatalf("missing hostapd BSS not caught: %q", msg)
+	}
+	if msg := hapUp.compare(hapUp, false, true); msg != "" {
+		t.Fatalf("healthy hostapd flagged: %q", msg)
+	}
 }
 
 func TestHealthWatches(t *testing.T) {

@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import type { MeshView } from "../../types";
+import { canSubmitMeshApply, meshNodeSummary, validMeshID } from "./meshHelpers";
+
+const readyView: MeshView = {
+  ready: true,
+  mesh_id: "home-mesh",
+  shared_channel: "36",
+  suggested_band: "5g",
+  blockers: [],
+  warnings: [],
+  wpad: { ready: true, nodes: [], message: "All nodes match." },
+  nodes: [],
+};
+
+describe("meshHelpers", () => {
+  it("validates mesh IDs strictly", () => {
+    expect(validMeshID("home-mesh")).toBe(true);
+    expect(validMeshID("ab")).toBe(false);
+    expect(validMeshID("bad mesh")).toBe(false);
+  });
+
+  it("requires readiness, >=2 nodes, cable check, and reconnect ack", () => {
+    expect(
+      canSubmitMeshApply({
+        view: readyView,
+        selectedIDs: ["a", "b"],
+        meshID: "home-mesh",
+        cableConnected: true,
+        ackDisconnect: true,
+      }).ok,
+    ).toBe(true);
+
+    expect(
+      canSubmitMeshApply({
+        view: { ...readyView, ready: false, blockers: ["Mixed wpad"] },
+        selectedIDs: ["a", "b"],
+        meshID: "home-mesh",
+        cableConnected: true,
+        ackDisconnect: true,
+      }).reason,
+    ).toBe("Mixed wpad");
+
+    expect(
+      canSubmitMeshApply({
+        view: readyView,
+        selectedIDs: ["a", "b"],
+        meshID: "home-mesh",
+        cableConnected: false,
+        ackDisconnect: true,
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("summarizes signal, STP, and peer count", () => {
+    expect(
+      meshNodeSummary({
+        device_id: "1",
+        name: "Hall",
+        role: "ap",
+        mesh_fwding: true,
+        stp: true,
+        signal_dbm: -61,
+        mesh_peers: 1,
+        wpad_variant: "full",
+      }),
+    ).toBe("-61 dBm · STP on · 1 peer");
+  });
+});

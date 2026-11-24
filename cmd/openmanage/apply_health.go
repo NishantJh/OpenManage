@@ -15,12 +15,14 @@ import (
 // confirmed it. The engine reads the running state before the apply and, after the reload
 // settled, requires what was up to be up again, polling until the confirm deadline.
 
-// applyHealthOperation is one fixed read: the dnsmasq service entry and the wireless status.
+// applyHealthOperation is one fixed read: the dnsmasq service entry, wireless status,
+// and per-BSS hostapd state (#786: UCI ok without hostapd BSS ENABLED must fail health).
 var applyHealthOperation = operation{
 	Name: "apply_health", Label: "Service health", Class: operationRead, Roles: rolesAdmin,
 	Timeout: changeStepTimeout, OutputLimit: 96 * 1024, Audit: auditBestEffort,
 	command: `echo "@@dnsmasq"; ubus call service list '{"name":"dnsmasq"}' 2>/dev/null | head -c 16384; ` +
-		`echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; true`,
+		`echo "@@wireless"; ubus call network.wireless status 2>/dev/null | head -c 65536; ` +
+		`echo "@@hostapd"; for o in $(ubus list 'hostapd.*' 2>/dev/null); do echo "$o $(ubus call "$o" get_status 2>/dev/null | jsonfilter -e '@.status' 2>/dev/null || echo unknown)"; done; true`,
 }
 
 // applyHealth is the running state of the services a change can stop.
@@ -29,11 +31,13 @@ type applyHealth struct {
 	DnsmasqRunning bool            // at least one running instance
 	RadiosKnown    bool            // the wireless status answered
 	RadiosUp       map[string]bool // UCI radio name -> up
+	HostapdKnown   bool            // @@hostapd section answered
+	HostapdUp      map[string]bool // hostapd.<ifname> -> status == ENABLED
 }
 
 func parseApplyHealth(output string) applyHealth {
 	sections := splitInventorySections(output)
-	h := applyHealth{RadiosUp: map[string]bool{}}
+	h := applyHealth{RadiosUp: map[string]bool{}, HostapdUp: map[string]bool{}}
 	var svc map[string]struct {
 		Instances map[string]struct {
 			Running bool `json:"running"`
@@ -51,6 +55,15 @@ func parseApplyHealth(output string) applyHealth {
 		h.RadiosKnown = true
 		for _, r := range radios {
 			h.RadiosUp[r.Name] = r.Up
+		}
+	}
+	if lines, seen := sections["hostapd"]; seen {
+		h.HostapdKnown = true
+		for _, line := range lines {
+			f := strings.Fields(line)
+			if len(f) == 2 && strings.HasPrefix(f[0], "hostapd.") {
+				h.HostapdUp[f[0]] = strings.EqualFold(f[1], "ENABLED")
+			}
 		}
 	}
 	return h
@@ -99,6 +112,32 @@ func (before applyHealth) compare(after applyHealth, dnsmasq, wifi bool) string 
 		if len(down) > 0 {
 			sort.Strings(down)
 			return "Wi-Fi did not come back up (" + strings.Join(down, ", ") + ")"
+		}
+	}
+	if wifi && before.HostapdKnown && after.HostapdKnown {
+		var bad []string
+		for bss, up := range before.HostapdUp {
+			if up && !after.HostapdUp[bss] {
+				bad = append(bad, bss)
+			}
+		}
+		for bss, up := range after.HostapdUp {
+			if !up {
+				if wasUp, existed := before.HostapdUp[bss]; !existed || wasUp {
+					bad = append(bad, bss)
+				}
+			}
+		}
+		if len(bad) > 0 {
+			sort.Strings(bad)
+			// Deduplicate when a failing BSS is in both loops.
+			uniq := bad[:0]
+			for _, name := range bad {
+				if len(uniq) == 0 || uniq[len(uniq)-1] != name {
+					uniq = append(uniq, name)
+				}
+			}
+			return "Wi-Fi BSS did not reach ENABLED (" + strings.Join(uniq, ", ") + ")"
 		}
 	}
 	return ""

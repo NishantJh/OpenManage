@@ -32,9 +32,12 @@ import {
   Select,
   StatusPill,
   TextInput,
+  WidgetBoundary,
   timeAgo,
 } from "./ui";
+import { useUIPrefsContext } from "../useUIPrefs";
 import ConfigDiff from "./ConfigDiff";
+import LinkByWifiCard from "./mesh/LinkByWifiCard";
 
 const presets = [
   {
@@ -92,6 +95,7 @@ function serviceTargets(text: string) {
 // UCI changes, blockers and the switch checklist. Nothing is applied or stored.
 export default function NetworkPlan({ role }: { role: Role }) {
   const isAdmin = role === "admin";
+  const { simple } = useUIPrefsContext();
   const [preset, setPreset] = useState<string>("guest");
   const [name, setName] = useState("");
   const [vlanID, setVLANID] = useState("");
@@ -1320,6 +1324,10 @@ export default function NetworkPlan({ role }: { role: Role }) {
           </Callout>
         </>
       )}
+
+      <WidgetBoundary name="Link by Wi-Fi">
+        <LinkByWifiCard role={role} simple={simple} />
+      </WidgetBoundary>
     </div>
   );
 }

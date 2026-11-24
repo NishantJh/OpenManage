@@ -36,7 +36,15 @@ function parseSNR(raw: string, min: number, max: number): number | null {
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
-export default function WifiUsteerCard({ role, onChanged }: { role: Role; onChanged: () => void }) {
+export default function WifiUsteerCard({
+  role,
+  simple = false,
+  onChanged,
+}: {
+  role: Role;
+  simple?: boolean;
+  onChanged: () => void;
+}) {
   const isAdmin = role === "admin";
   const [state, setState] = useState<UsteerState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,6 +59,8 @@ export default function WifiUsteerCard({ role, onChanged }: { role: Role; onChan
   const [autoTune, setAutoTune] = useState(false);
   const [hardKick, setHardKick] = useState(false);
   const [ackKick, setAckKick] = useState(false);
+  const [apply11k, setApply11k] = useState(false);
+  const [ack11k, setAck11k] = useState(false);
   const [roamScanSNR, setRoamScanSNR] = useState("25");
   const [roamTriggerSNR, setRoamTriggerSNR] = useState("20");
 
@@ -208,73 +218,100 @@ export default function WifiUsteerCard({ role, onChanged }: { role: Role; onChan
                   : "Off. Any usteer package already on APs remains installed until removed or reconfigured."
               }
             />
-            <Checkbox
-              label="Soft 802.11v roaming requests (ask to move)"
-              checked={askToMove}
-              onChange={setAskToMove}
-              disabled={!isAdmin || !enabled || busy !== ""}
-              help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
-            />
-            <Checkbox
-              label="Prefer 5 GHz / 6 GHz (band steering)"
-              checked={bandSteering}
-              onChange={setBandSteering}
-              disabled={!isAdmin || !enabled || busy !== ""}
-              help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
-            />
-            <Checkbox
-              label="Auto-tune thresholds daily"
-              checked={autoTune}
-              onChange={setAutoTune}
-              disabled={!isAdmin || !enabled || busy !== ""}
-              help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
-            />
-            <Checkbox
-              label="Hard kick (disconnect weak clients)"
-              checked={hardKick}
-              onChange={(v) => {
-                setHardKick(v);
-                if (!v) setAckKick(false);
-              }}
-              disabled={!isAdmin || !enabled || busy !== ""}
-              help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
-            />
-            {hardKick && (
-              <Checkbox
-                checked={ackKick}
-                onChange={setAckKick}
-                disabled={!isAdmin || busy !== ""}
-                label="I understand weak clients may be briefly disconnected when hard kick is enabled."
-              />
-            )}
+            {!simple && (
+              <>
+                <Checkbox
+                  label="Soft 802.11v roaming requests (ask to move)"
+                  checked={askToMove}
+                  onChange={setAskToMove}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
+                />
+                <Checkbox
+                  label="Prefer 5 GHz / 6 GHz (band steering)"
+                  checked={bandSteering}
+                  onChange={setBandSteering}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
+                />
+                <Checkbox
+                  label="Auto-tune thresholds daily"
+                  checked={autoTune}
+                  onChange={setAutoTune}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
+                />
+                <Checkbox
+                  label="Hard kick (disconnect weak clients)"
+                  checked={hardKick}
+                  onChange={(v) => {
+                    setHardKick(v);
+                    if (!v) setAckKick(false);
+                  }}
+                  disabled={!isAdmin || !enabled || busy !== ""}
+                  help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
+                />
+                {hardKick && (
+                  <Checkbox
+                    checked={ackKick}
+                    onChange={setAckKick}
+                    disabled={!isAdmin || busy !== ""}
+                    label="I understand weak clients may be briefly disconnected when hard kick is enabled."
+                  />
+                )}
 
-            <div className="ui-controls-row">
-              <Field label="Roaming trigger SNR (dB)" help="Higher hints earlier (10–35 dB).">
-                <TextInput
-                  type="number"
-                  min={10}
-                  max={35}
-                  value={roamTriggerSNR}
-                  onChange={setRoamTriggerSNR}
-                  invalid={triggerInvalid}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                />
-              </Field>
-              <Field
-                label="Scan threshold SNR (dB)"
-                help="Scan neighbours below this SNR (15–45 dB)."
-              >
-                <TextInput
-                  type="number"
-                  min={15}
-                  max={45}
-                  value={roamScanSNR}
-                  onChange={setRoamScanSNR}
-                  invalid={scanInvalid}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                />
-              </Field>
-            </div>
+                <div className="ui-controls-row">
+                  <Field label="Roaming trigger SNR (dB)" help="Higher hints earlier (10–35 dB).">
+                    <TextInput
+                      type="number"
+                      min={10}
+                      max={35}
+                      value={roamTriggerSNR}
+                      onChange={setRoamTriggerSNR}
+                      invalid={triggerInvalid}
+                      disabled={!isAdmin || !enabled || busy !== ""}
+                    />
+                  </Field>
+                  <Field
+                    label="Scan threshold SNR (dB)"
+                    help="Scan neighbours below this SNR (15–45 dB)."
+                  >
+                    <TextInput
+                      type="number"
+                      min={15}
+                      max={45}
+                      value={roamScanSNR}
+                      onChange={setRoamScanSNR}
+                      invalid={scanInvalid}
+                      disabled={!isAdmin || !enabled || busy !== ""}
+                    />
+                  </Field>
+                </div>
+
+                {isAdmin && enabled && !dirty && (
+                  <>
+                    <Checkbox
+                      label="Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
+                      checked={apply11k}
+                      onChange={(v) => {
+                        setApply11k(v);
+                        if (!v) setAck11k(false);
+                      }}
+                      disabled={busy !== ""}
+                      help="Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
+                    />
+                    {apply11k && (
+                      <Checkbox
+                        label="I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
+                        checked={ack11k}
+                        onChange={setAck11k}
+                        disabled={busy !== ""}
+                      />
+                    )}
+                  </>
+                )}
+              </>
+            )}
 
             {isAdmin && (
               <>
@@ -288,12 +325,17 @@ export default function WifiUsteerCard({ role, onChanged }: { role: Role; onChan
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={busy !== "" || !state.settings.enabled || dirty}
+                    disabled={
+                      busy !== "" || !state.settings.enabled || dirty || (apply11k && !ack11k)
+                    }
                     onClick={() =>
                       void callPost(
                         "all",
                         "/api/wifi/usteer/setup",
-                        {},
+                        {
+                          apply_wireless_11k: apply11k,
+                          acknowledge_wireless_opt_in: ack11k,
+                        },
                         "Applied usteer and 802.11k neighbour sharing (nrsyncd) to access points.",
                         "Could not set up usteer and nrsyncd",
                       )
