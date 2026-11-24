@@ -36,7 +36,8 @@ type configBatchInput struct {
 	// Remove deletes the option instead of setting it; Value must be empty. Only
 	// fields marked Removable accept it.
 	Remove bool `json:"remove,omitempty"`
-	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section", or "reorder".
+	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section",
+	// "edit_section", or "reorder".
 	// Section and Order always use real UCI section IDs (cfgXXXXXX or named IDs), never @type[n].
 	Op          string            `json:"op,omitempty"`
 	Config      string            `json:"config,omitempty"`
@@ -71,14 +72,20 @@ type configBatchItem struct {
 	AddressChange bool `json:"address_change,omitempty"`
 	Management    bool `json:"management,omitempty"`
 	// L3 section-operation fields (empty for ordinary field edits).
-	Op             string            `json:"op,omitempty"`
-	Config         string            `json:"config,omitempty"`
-	Section        string            `json:"section,omitempty"`
-	SectionType    string            `json:"section_type,omitempty"`
-	Values         map[string]string `json:"values,omitempty"`
+	Op          string            `json:"op,omitempty"`
+	Config      string            `json:"config,omitempty"`
+	Section     string            `json:"section,omitempty"`
+	SectionType string            `json:"section_type,omitempty"`
+	Values      map[string]string `json:"values,omitempty"`
+	// OldValues holds the section's values before an edit_section, so Undo can put
+	// each one back without a second read.
+	OldValues      map[string]string `json:"old_values,omitempty"`
 	Order          []string          `json:"order,omitempty"`
 	OldOrder       []string          `json:"old_order,omitempty"`
 	CreatedSection string            `json:"created_section,omitempty"`
+	// DefaultRoute marks a route or rule that replaces the default route; applying it
+	// needs the typed device name.
+	DefaultRoute bool `json:"default_route,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -117,10 +124,12 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 			typeKey := change.Config + "\x00" + change.SectionType
 			switch change.Op {
 			case "delete_section":
-				dupKey = "delete:" + change.Config + "." + change.Section
+				dupKey = "section:" + change.Config + "." + change.Section
 				if change.SectionType != "" {
 					addDelTypes[typeKey] = true
 				}
+			case "edit_section":
+				dupKey = "section:" + change.Config + "." + change.Section
 			case "reorder":
 				dupKey = "reorder:" + change.Config + "." + change.SectionType
 				groupKey = change.Config + "\x00@order:" + change.SectionType
@@ -376,6 +385,10 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := sectionGuardMessage(target.Address, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, deviceID).Variant, cfg, items); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -422,6 +435,11 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		items[i].Management = true
 		needsName = true
 	}
+	// Replacing the default route can cut every other device's internet, so it carries
+	// the same typed-name confirmation as a management address change.
+	if anyDefaultRoute(items) {
+		needsName = true
+	}
 	if needsName {
 		newAddr, newMask, section := "", "", ""
 		for _, item := range items {
@@ -456,7 +474,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if needsName && in.ConfirmName != target.Name {
-		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		writeError(w, http.StatusBadRequest, "type the device name to confirm this network change")
 		return
 	}
 	management := hasManagementChanges(items)
@@ -642,7 +660,7 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	needsName, deviceName, found := a.batchTypedNameRequirement(r.Context(), deviceID, changeID)
 	if found && needsName && in.ConfirmName != deviceName {
-		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		writeError(w, http.StatusBadRequest, "type the device name to confirm this network change")
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -668,7 +686,7 @@ func (a *app) batchTypedNameRequirement(ctx context.Context, deviceID string, ch
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &items)
 	}
-	return anyAddressChange(items), deviceName, true
+	return anyAddressChange(items) || anyDefaultRoute(items), deviceName, true
 }
 
 // executeConfigChangeBatch claims a previewed batch, applies it with the rollback timer,
@@ -859,6 +877,9 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 		return "failed", "could not read the device role; nothing was applied"
 	}
 	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
+	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
