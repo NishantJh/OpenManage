@@ -71,12 +71,12 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 
 - **Deploy** ([operations](docs/operations.md)): production rollout of recent releases; signed-image verification.
 - **Device management** ([operations](docs/operations.md)): health detail and maintenance operations on real devices; poll cost measured on the AX23. Lab 2026-11-21: passed items in [lab-proof](docs/tests/lab-proof-2026-11-21.md); `reload_firewall` fix (hidden when firewall not loaded) merged; health detail, maintenance ops and poll cost proven on lab AX23 2026-11-23 ([lab item 2](docs/tests/lab-item2-2026-11-23.md)).
-- **Addresses** ([addresses](docs/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first). A1 hand-made reservation preview/apply/undo pending. IPAM Part 0 P3-P8 and P10 built 2026-11-24; P9 remains the lab check.
+- **Addresses** ([addresses](docs/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first). A1 hand-made reservation preview/apply/undo proven on main router 2026-11-24 ([main-router](docs/tests/main-router-2026-11-24.md)). IPAM Part 0 P3-P8 and P10 built 2026-11-24; P9 remains the lab check.
 - **Wi-Fi** ([wifi](docs/wifi.md), [firmware](docs/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints.
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.
-- **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks, 24.10 probe (lab item 6 done 2026-11-24: FDB, hostapd `bytes` and nlbwmon direction proven).
+- **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks, 24.10 probe (lab item 6 done 2026-11-24: FDB, hostapd `bytes` and nlbwmon direction proven); main router 2026-11-24: B2a proven, B2b partly, 1 GB load run not done, [main-router](docs/tests/main-router-2026-11-24.md)).
 - **Central settings** ([settings](docs/settings.md)): full checklist on the AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
-- **VLANs** ([vlans](docs/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill.
+- **VLANs** ([vlans](docs/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill. Router-only VLAN 20 apply/undo proven on main router 2026-11-24; switch, AX23 and phone steps not run.
 - **Interface** ([ui](docs/ui.md)): desktop and phone check after deploy.
 - **RADIUS** ([radius](docs/radius.md)): iPhone, Android and Windows clients.
 
