@@ -10,7 +10,7 @@ The "done" test of [full settings](settings-full.md) section 1: walk every LuCI 
 
 ## 1. Method and status words
 
-Menu titles come from the LuCI menu definitions, not from memory: `luci-mod-status`, `luci-mod-system`, `luci-mod-network`, `luci-app-firewall` and `luci-proto-wireguard` under `root/usr/share/luci/menu.d/`, read on 2026-11-24 from branch `openwrt-24.10` (column **24.10**) and from `master` (column **25.12**). Where the two differ the row says so. An entry appears only when its package is installed, so Services and VPN rows are conditional.
+Menu titles come from the LuCI menu definitions, not from memory: `luci-mod-status`, `luci-mod-system`, `luci-mod-network`, `luci-app-firewall` and `luci-proto-wireguard` under `root/usr/share/luci/menu.d/`, read on 2026-11-24 from branch `openwrt-24.10` (column **24.10**) and branch `openwrt-25.12` (column **25.12**). Where the branches differ the row says so. `master` is not used: it is ahead of the 25.12 branch and adds entries 25.12 does not ship (Password Policy, Plugins, a separate Switch/VLAN config page), so it would overstate coverage. An entry appears only when its package is installed, so Services and VPN rows are conditional.
 
 Status words:
 
@@ -49,12 +49,10 @@ The status is the design and build state, not a device result. No row is device-
 |---|---|---|---|---|---|---|
 | System (hostname, time, logging, description) | Yes | Yes | Settings > Name and time | Simple | L10 | Partial (name, zone, clock; logging and description missing) |
 | Administration > Router Password | Yes | Yes | Settings > Access > Device password | Advanced | L11 | Not built |
-| Administration > Password Policy | No | Yes | none | – | – | No slice |
 | Administration > SSH Access | Yes | Yes | Settings > Access | Advanced | L11 | Partial (read-only, 3 fields) |
 | Administration > SSH-Keys | Yes | Yes | Settings > Access > SSH keys | Advanced | L11 | Not built |
 | Administration > HTTP(S) Access | Yes | Yes | Settings > Access > Device web page, Trusted certificate | Advanced | L11 | Not built |
 | Administration > Repo Public Keys | Yes | Yes | none | – | – | No slice |
-| Administration > Plugins | No | Yes | none | – | – | No slice |
 | Software | Yes | Yes | Device page Software tab | Advanced | – | Built |
 | Startup (services) | Yes | Yes | Settings > Services | Advanced | L19 | Partial (three fixed restarts today) |
 | Scheduled Tasks | Yes | Yes | Settings > Services > Scheduled tasks | Expert | L20 | Not built |
@@ -63,14 +61,15 @@ The status is the design and build state, not a device result. No row is device-
 | Backup / Flash Firmware | Yes | Yes | Backups, Firmware | Simple | – | Built |
 | Reboot | Yes | Yes | Device page | Simple | – | Built |
 
+`master`, which is ahead of the 25.12 branch, adds Password Policy and Plugins under Administration; neither 24.10 nor 25.12 ships them, so they are out of scope here until a release carries them.
+
 ## 4. Network
 
 | LuCI entry | 24.10 | 25.12 | OpenManage screen | Level | Slice | Status |
 |---|---|---|---|---|---|---|
 | Interfaces | Yes | Yes | Settings > Interfaces | Advanced; Internet and Local network cards in Simple | L12 | Partial (8 options, static address move) |
 | Interfaces > Devices (bridges, MTU, MAC) | Yes | Yes | Settings > Interfaces > Ports and bridges | Advanced | L13 | Not built |
-| swconfig Switch | Yes (swconfig only) | No | Network > VLANs prints instructions; it never writes switch config | – | vlans | Not copied (see section 8) |
-| Switch/VLAN config (DSA) | No | Yes | Network > VLANs (owner) | – | vlans | Built |
+| swconfig Switch | Yes (swconfig only) | Yes (swconfig only) | Network > VLANs prints instructions; it never writes switch config | – | vlans | Not copied (see section 8) |
 | Wireless (radio) | Yes | Yes | Settings > Wireless | Advanced; Simple uses Auto channel | L14 | Partial |
 | Wireless (SSIDs) | Yes | Yes | Wi-Fi > Networks (owner), advanced detail in Settings > Wireless | Simple (name, password); Advanced (rest) | L14 | Partial (no add or delete) |
 | Routing (static routes, rules) | Yes | Yes | Settings > Routes | Advanced (IPv4), Expert (IPv6 and rules) | L16 | Not built |
@@ -86,7 +85,7 @@ The status is the design and build state, not a device result. No row is device-
 
 ## 5. Services
 
-LuCI shows a Services menu only for installed apps; there is no fixed list. These are the ones a home build commonly has, plus the ones OpenManage plans a screen for.
+LuCI shows a Services menu only for installed apps; there is no fixed list. These are the ones a home build commonly has, plus the ones OpenManage plans a screen for. Any other installed app (frp client or server, QoS, Dual Channel Wi-Fi, Statistics, and so on) is reached through Expert > All settings (L9); that single escape hatch is the coverage answer for every app with no dedicated screen, so those are not listed row by row.
 
 | LuCI entry | OpenManage screen | Level | Slice | Status |
 |---|---|---|---|---|
@@ -106,13 +105,14 @@ LuCI shows a Services menu only for installed apps; there is no fixed list. Thes
 | OpenVPN | none | – | – | Not copied (decision 13: WireGuard only) |
 | Tailscale | none | – | – | Not copied (decision 13: WireGuard only) |
 
-The VPN menu itself exists only when one of those apps is installed. WireGuard interfaces are created under Network > Interfaces, which the Interfaces row covers.
+The VPN menu itself exists only when one of those apps is installed. WireGuard interfaces are created under Network > Interfaces, which the Interfaces row covers. On 25.12 the Tailscale app puts its page under Services rather than VPN; either way it is not copied.
 
 ## 7. In-page tabs
 
 Tabs that LuCI draws inside a menu page, so they carry no menu entry of their own:
 
 - **Interfaces > Global options** (packet steering, ULA prefix): Settings > Interfaces, L13.
+- **Interfaces > bridge VLAN filtering** (DSA): Network > VLANs (owner), built. Neither branch has a separate Switch/VLAN menu entry for it.
 - **Routing > IPv4/IPv6 routes and rules**: Settings > Routes, L16; IPv6 and rules sit in Expert.
 - **Firewall tabs**: each is its own row in section 4.
 - **Wireless > radio and interface tabs**: L14 rows in section 4.
