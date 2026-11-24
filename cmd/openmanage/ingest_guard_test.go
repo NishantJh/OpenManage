@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"guestHostapdCLIPresent": "read-only hostapd_cli presence check before one guest key write",
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
 	"collectHealthDetail":    "helper: the health handler stores it through ingestHealthDetail",
@@ -267,6 +268,7 @@ var readOperationBucket = map[string]string{
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",
+	"opGuestHostapdCli":           "not stored: hostapd_cli present check before one guest write",
 	"opTriageRouteDump":           "not stored: triage text shown once (allowed kind)",
 	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",

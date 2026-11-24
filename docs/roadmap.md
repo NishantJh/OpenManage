@@ -122,7 +122,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.5 Guest Wi-Fi
 
-- [x] hostapd `reload_wpa_psk` lab-proven 2026-11-21 ([guest-wifi.md](guest-wifi.md)). `/etc/hostapd/guest.psk` works under ujail and survives a flash; E3c create needs `hostapd-utils` installed, else it rolls back (lab 2026-11-24, [lab item 7](tests/lab-item7-2026-11-24.md)). Open: the UI/preview should say so.
+- [x] hostapd `reload_wpa_psk` lab-proven 2026-11-21 ([guest-wifi.md](guest-wifi.md)). `/etc/hostapd/guest.psk` works under ujail and survives a flash; E3c create needs `hostapd-utils` installed (it is in the 25.12.6 feed; create checks and says so), else it rolls back (lab 2026-11-24, [lab item 7](tests/lab-item7-2026-11-24.md)). Open: the UI/preview should say so.
 - [ ] Real Telegram bot test (needs Nishant's bot token and chat ID).
 - [x] Guest passphrase and temp keys survive a flash (review item 10), lab-proven 2026-11-24.
 
