@@ -83,6 +83,10 @@ type Decision struct {
 
 // Weather: the 5 GHz weather-radar channels (120 to 128) have a long availability check
 // and are never used.
+// StaticDFS is the fixed DFS range (5 GHz 52-144), the same list the settings editor refuses.
+// The device's own radar flag can be missing for a regulatory domain, so both are checked.
+func StaticDFS(band string, ch int) bool { return band == "5g" && ch >= 52 && ch <= 144 }
+
 func Weather(ch int) bool { return ch >= 120 && ch <= 128 }
 
 // Width reads the channel width in MHz from an OpenWrt htmode such as VHT80 or HE160.
@@ -158,7 +162,7 @@ func Usable(r Radio, ch int, set Settings) ([]int, bool) {
 		if !ok || Weather(c) || info.Unavailable {
 			return nil, false
 		}
-		if info.DFS && !set.AllowDFS {
+		if (info.DFS || StaticDFS(r.Band, c)) && !set.AllowDFS {
 			return nil, false
 		}
 	}
