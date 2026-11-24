@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyLocal, classifyRemote, parseRunDays } from "./prune-branches-lib.mjs";
+import { classifyLocal, classifyRemote, parseRunDays, pruneRunIds } from "./prune-branches-lib.mjs";
 
 const merged = (number, headRefOid, mergedAt = "2026-11-20T10:00:00Z") => ({
   number, state: "MERGED", headRefOid, mergedAt,
@@ -80,4 +80,24 @@ test("classifyLocal deletes merged branches and local copies of deleted remotes"
   assert.equal(classifyLocal({ isMerged: true, matchesDeletedRemote: false, isOpenPr: false }).action, "delete");
   assert.equal(classifyLocal({ isMerged: false, matchesDeletedRemote: true, isOpenPr: false }).action, "delete");
   assert.equal(classifyLocal({ isMerged: false, matchesDeletedRemote: false, isOpenPr: false }).action, "keep");
+});
+
+test("pruneRunIds selects old completed runs without needing a branch deletion", () => {
+  const cutoff = Date.parse("2026-11-10T00:00:00Z");
+  const runs = [
+    { id: 1, branch: "old", status: "completed", createdAt: "2026-11-03T10:00:00Z" },
+    { id: 2, branch: "recent", status: "completed", createdAt: "2026-11-20T10:00:00Z" },
+    { id: 3, branch: "open-pr", status: "completed", createdAt: "2026-11-03T10:00:00Z" },
+    { id: 4, branch: "running", status: "in_progress", createdAt: "2026-11-03T10:00:00Z" },
+  ];
+  assert.deepEqual(pruneRunIds(runs, cutoff, new Set(["open-pr"])), [1]);
+});
+
+test("pruneRunIds keeps every open pull request branch", () => {
+  const cutoff = Date.parse("2026-11-10T00:00:00Z");
+  const runs = [
+    { id: 1, branch: "a", status: "completed", createdAt: "2026-11-01T00:00:00Z" },
+    { id: 2, branch: "b", status: "completed", createdAt: "2026-11-01T00:00:00Z" },
+  ];
+  assert.deepEqual(pruneRunIds(runs, cutoff, new Set(["a", "b"])), []);
 });
