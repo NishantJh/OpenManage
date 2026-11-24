@@ -679,6 +679,33 @@ export type GuestWifiGroup = {
   qr_section?: string;
 };
 export type GuestWifiGroups = { groups: GuestWifiGroup[]; note?: string };
+// Shared guest network (E5). A run is one preview, apply or removal; entries carry the
+// per-device plan (radio sections, never the passphrase).
+export type GuestNetworkRadioPlan = { band: "2g" | "5g" | "6g"; radio: string; section: string };
+export type GuestNetworkDevicePlan = {
+  device_id: string;
+  device_name: string;
+  role: "access_point" | "router";
+  status: "ready" | "skipped" | "applied" | "failed";
+  reason?: string;
+  detail?: string;
+  radios: GuestNetworkRadioPlan[];
+};
+export type GuestNetworkRun = {
+  id: number;
+  status: "previewed" | "applying" | "applied" | "partial" | "failed" | "undone";
+  ssid: string;
+  entries: GuestNetworkDevicePlan[];
+  detail?: string;
+  summary?: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+  undone: boolean;
+  can_undo: boolean;
+  undo_blocked_reason?: string;
+  disruptive: boolean;
+};
 
 export type IpamSubnet = {
   device_id: string;

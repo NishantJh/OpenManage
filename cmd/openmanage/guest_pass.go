@@ -50,10 +50,11 @@ func guestUtilsNeeded(c deviceCapabilities) bool { return c.WpadKnown && !c.Host
 // 2.4 and 5 GHz networks of one guest zone share it. guestNetworkPattern keeps the name safe.
 func guestPassFile(network string) string { return "/etc/hostapd/om-" + network + ".psk" }
 
-// guestPassNetworks plans the switch for every guest access point in a configuration.
-func guestPassNetworks(cfg uciConfig) []guestPassNetwork {
+// guestPassNetworks plans the switch for every guest access point in a configuration. A
+// shared guest network on lan carries its label fact, so it is listed here too.
+func guestPassNetworks(cfg uciConfig, labelled map[string]bool) []guestPassNetwork {
 	out := []guestPassNetwork{}
-	for _, ap := range guestAccessPoints(cfg) {
+	for _, ap := range guestAccessPoints(cfg, "", labelled) {
 		path := "wireless." + ap.Section
 		n := guestPassNetwork{Section: ap.Section, SSID: ap.SSID, Network: ap.Network, Changes: []guestPassChange{}}
 		enc, pmf, file := cfg[path+".encryption"], cfg[path+".ieee80211w"], cfg[path+".wpa_psk_file"]
@@ -124,7 +125,7 @@ func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
 		out.Note = "No configuration snapshot is stored for this device yet. Capture one first."
 	} else {
 		out.CapturedAt = &captured
-		out.Networks = guestPassNetworks(cfg)
+		out.Networks = guestPassNetworks(cfg, a.guestLabelsFor(r.Context(), deviceID))
 		if len(out.Networks) == 0 {
 			out.Note = "No guest network was found in the latest snapshot."
 		}
