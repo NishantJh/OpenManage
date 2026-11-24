@@ -27,7 +27,10 @@ func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
 			pages[i].Fields[j].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(pages[i].Fields[j])
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"pages": pages})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"pages":    pages,
+		"sections": settingscatalog.Sections(),
+	})
 }
 
 // batchEditableField is deliberately narrower than the read-only schema. Secret

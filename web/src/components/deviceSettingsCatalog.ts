@@ -1,12 +1,11 @@
-import type { SettingField } from "../types";
+import type { CatalogSection, SettingField } from "../types";
 
 // Left catalog and right panel helpers for the device Settings tab. The catalog itself comes
 // from the server; these functions only group, order and search it.
 
-export const catalogGroupOrder = ["System", "Network", "Expert"];
+export const catalogGroupOrder = ["System", "Network", "Services", "Expert"];
 
-// The server keeps the LuCI groups. The page shows System, Network and Expert, because those
-// are the three places a setting can live from a person's point of view.
+// The server keeps the LuCI groups. The page shows System, Network, Services and Expert.
 export function catalogGroupName(group: string) {
   if (group === "Advanced") return "Expert";
   if (group === "Software") return "System";
@@ -25,21 +24,44 @@ export function orderCatalog<T extends { group: string }>(pages: T[]) {
 }
 
 type SearchablePage = {
+  key?: string;
   label: string;
   group: string;
   fields: Pick<SettingField, "key" | "label" | "help">[];
 };
 
-// Search matches the page name, its group and every field the device has on that page, so
-// "lease" finds DHCP and DNS even though the page is called something else.
-export function filterCatalog<T extends SearchablePage>(pages: T[], query: string) {
+// Search matches plain labels, help text and UCI package/type/option names across fields and sections.
+export function filterCatalog<T extends SearchablePage>(
+  pages: T[],
+  query: string,
+  sections: CatalogSection[] = [],
+) {
   const needle = query.trim().toLowerCase();
   if (!needle) return pages;
-  return pages.filter((page) =>
-    [page.label, page.group, ...page.fields.flatMap((f) => [f.label, f.help ?? "", f.key])].some(
-      (text) => text.toLowerCase().includes(needle),
-    ),
-  );
+  return pages.filter((page) => {
+    const pageSections = page.key ? sections.filter((s) => s.page === page.key) : [];
+    const haystack = [
+      page.label,
+      page.group,
+      ...page.fields.flatMap((f) => [f.label, f.help ?? "", f.key]),
+      ...pageSections.flatMap((s) => [
+        s.label,
+        s.singular,
+        s.help,
+        s.package,
+        s.type,
+        `${s.package}.${s.type}`,
+        ...s.options.flatMap((o) => [
+          o.label,
+          o.help,
+          o.name,
+          `${s.package}.${s.type}.${o.name}`,
+          ...Object.values(o.words ?? {}),
+        ]),
+      ]),
+    ];
+    return haystack.some((text) => text.toLowerCase().includes(needle));
+  });
 }
 
 const knownSections: Record<string, string> = {

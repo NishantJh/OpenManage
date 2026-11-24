@@ -1,0 +1,137 @@
+import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import type { CatalogOption, CatalogSection, DeviceSettings } from "../types";
+import { Button, FieldRow, Select, TextInput } from "../components/ui";
+import {
+  initialSectionValues,
+  isOptionVisible,
+  resolveRefOptions,
+  validateSectionDraft,
+  validateSectionOption,
+} from "./sectionUtils";
+
+function optionChoices(
+  opt: CatalogOption,
+  settings: DeviceSettings | null,
+  currentValue: string,
+): { value: string; label: string; disabled?: boolean }[] {
+  if (opt.ref) {
+    const refChoices = resolveRefOptions(settings, opt.ref);
+    const base = opt.required ? [] : [{ value: "", label: "Default (any)" }];
+    const withCurrent =
+      currentValue && !refChoices.some((c) => c.value === currentValue)
+        ? [{ value: currentValue, label: `${currentValue} (current)` }]
+        : [];
+    return [...base, ...withCurrent, ...refChoices];
+  }
+  const vals = opt.options ?? [];
+  return vals.map((v) => ({
+    value: v,
+    label: opt.words?.[v] ?? v,
+  }));
+}
+
+export default function SectionForm({
+  section,
+  settings,
+  simple = false,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  section: CatalogSection;
+  settings: DeviceSettings | null;
+  simple?: boolean;
+  submitLabel: string;
+  onSubmit: (values: Record<string, string>) => void;
+  onCancel: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    initialSectionValues(section),
+  );
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const errors = useMemo(() => validateSectionDraft(section, values), [section, values]);
+  const visibleOptions = useMemo(
+    () => section.options.filter((opt) => isOptionVisible(opt, values)),
+    [section.options, values],
+  );
+
+  function setValue(name: string, next: string) {
+    setTouched((prev) => ({ ...prev, [name]: true }));
+    setValues((prev) => {
+      const updated = { ...prev, [name]: next };
+      // Clear options whose Depends condition became false so hidden values are never submitted.
+      for (const opt of section.options) {
+        if (!isOptionVisible(opt, updated)) updated[opt.name] = "";
+      }
+      return updated;
+    });
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const allTouched: Record<string, boolean> = {};
+    for (const opt of visibleOptions) allTouched[opt.name] = true;
+    setTouched(allTouched);
+    if (Object.keys(errors).length > 0) return;
+    const cleaned: Record<string, string> = {};
+    for (const opt of visibleOptions) {
+      const val = (values[opt.name] ?? "").trim();
+      if (val !== "") cleaned[opt.name] = val;
+    }
+    onSubmit(cleaned);
+  }
+
+  return (
+    <form className="settings-batch-editor" onSubmit={handleSubmit}>
+      {visibleOptions.map((opt) => {
+        const val = values[opt.name] ?? "";
+        const err = touched[opt.name] ? validateSectionOption(opt, val) : "";
+        const help = err ? `${err}. ${opt.help}` : opt.help;
+        const isDropdown = Boolean(opt.ref) || opt.kind === "enum" || opt.kind === "bool";
+        return (
+          <FieldRow
+            key={opt.name}
+            label={opt.label}
+            help={help}
+            technical={`${section.package}.${section.type}.${opt.name}`}
+            showTechnical={!simple}
+            state={err ? "edited" : undefined}
+            render={({ labelId, describedBy }) =>
+              isDropdown ? (
+                <Select
+                  id={labelId}
+                  ariaLabel={opt.label}
+                  ariaDescribedBy={describedBy}
+                  value={val}
+                  invalid={Boolean(err)}
+                  onChange={(next) => setValue(opt.name, next)}
+                  options={optionChoices(opt, settings, val)}
+                />
+              ) : (
+                <TextInput
+                  id={labelId}
+                  ariaLabel={opt.label}
+                  ariaDescribedBy={describedBy}
+                  type={opt.kind === "int" ? "number" : "text"}
+                  placeholder={opt.placeholder}
+                  invalid={Boolean(err)}
+                  value={val}
+                  onChange={(next) => setValue(opt.name, next)}
+                />
+              )
+            }
+          />
+        );
+      })}
+      <div className="tools">
+        <Button variant="primary" type="submit" disabled={Object.keys(errors).length > 0}>
+          {submitLabel}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

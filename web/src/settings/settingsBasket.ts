@@ -1,6 +1,7 @@
 import type {
   ConfigChangeBatchRecord,
   DeviceSettings,
+  PendingSectionOp,
   SettingField,
   SettingsPageSchema,
 } from "../types";
@@ -54,6 +55,7 @@ export function buildBatchPreviewPayload({
   settings,
   changedFields,
   drafts,
+  sectionOps = [],
   normalized,
   unlockedFields,
   ackDisruption,
@@ -64,6 +66,7 @@ export function buildBatchPreviewPayload({
   settings: DeviceSettings;
   changedFields: SettingField[];
   drafts: Record<string, string>;
+  sectionOps?: PendingSectionOp[];
   normalized?: Map<string, string>;
   unlockedFields: Record<string, boolean>;
   ackDisruption: boolean;
@@ -73,14 +76,24 @@ export function buildBatchPreviewPayload({
 }) {
   return {
     base_versions: buildBaseVersions(settings),
-    changes: changedFields.map((f) => ({
-      setting: f.key,
-      value: normalized?.get(f.key) ?? drafts[f.key],
-      unlock_existing:
-        f.unlock_required && rawFieldValue(settings, f) !== ""
-          ? Boolean(unlockedFields[f.key])
-          : false,
-    })),
+    changes: [
+      ...changedFields.map((f) => ({
+        setting: f.key,
+        value: normalized?.get(f.key) ?? drafts[f.key],
+        unlock_existing:
+          f.unlock_required && rawFieldValue(settings, f) !== ""
+            ? Boolean(unlockedFields[f.key])
+            : false,
+      })),
+      ...sectionOps.map((op) => ({
+        op: op.op,
+        config: op.config,
+        section: op.section,
+        section_type: op.section_type,
+        values: op.values,
+        order: op.order,
+      })),
+    ],
     acknowledge_disruption: ackDisruption,
     confirm_name: typedName,
     acknowledge_router_move: needsRouterMoveAck && ackRouterMove,

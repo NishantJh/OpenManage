@@ -34,13 +34,23 @@ export default function SettingsHistory({
             {history.slice(0, 10).map((change) => (
               <tr key={change.id}>
                 <td>
-                  {change.changes.map((c) => (
-                    <div className="settings-history-item" key={c.setting}>
+                  {change.changes.map((c, idx) => (
+                    <div className="settings-history-item" key={`${c.setting}-${c.section ?? idx}`}>
                       <b>{niceLabel(c.label)}</b>
-                      <span className="config-value">
-                        {nice(c.old_value || "(not set)")}
-                      </span> →{" "}
-                      <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                      {c.op ? (
+                        <span className="config-value">
+                          {c.op === "add_section"
+                            ? `Added ${c.created_section ?? c.section_type ?? "section"}`
+                            : c.op === "delete_section"
+                              ? `Removed ${c.section}`
+                              : `Reordered ${c.section_type ?? "sections"}`}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="config-value">{nice(c.old_value || "(not set)")}</span>{" "}
+                          → <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                        </>
+                      )}
                     </div>
                   ))}
                 </td>

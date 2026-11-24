@@ -18,6 +18,7 @@ import type {
   Device,
   DeviceSettings,
   DeviceSettingsSchema,
+  PendingSectionOp,
 } from "../types";
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
@@ -44,8 +45,10 @@ import {
   panelSections,
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
+import SectionList from "../settings/SectionList";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
+import { matchesSectionQuery } from "../settings/sectionUtils";
 import {
   deviceFromPath,
   fieldValue,
@@ -98,6 +101,7 @@ export default function DeviceSettings({
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const phone = useMediaQuery(PHONE_QUERY);
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
+    [sectionOps, setSectionOps] = useState<PendingSectionOp[]>([]),
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
@@ -164,6 +168,7 @@ export default function DeviceSettings({
     setError("");
     onRead?.(null);
     setDrafts({});
+    setSectionOps([]);
     setUnlockedFields({});
     setPreview(null);
     setReviewOpen(false);
@@ -241,6 +246,7 @@ export default function DeviceSettings({
   }, [deviceId, role]);
 
   const rawPages = schema?.pages ?? [];
+  const allCatalogSections = schema?.sections ?? [];
   const allPages = orderCatalog(rawPages);
   // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
   const pages = simple ? allPages.filter((p) => p.key !== "advanced") : allPages;
@@ -249,18 +255,25 @@ export default function DeviceSettings({
   const packageNames =
     current?.key === "advanced" ? Object.keys(settings?.packages ?? {}) : (current?.packages ?? []);
   const pageFields = current ? fieldsForPage(current.key, settings, current.fields) : [];
-  const pendingFor = (key: string, fallback?: typeof pageFields) =>
-    settings
+  const pageSections = allCatalogSections.filter(
+    (s) =>
+      s.page === current?.key &&
+      (!query.trim() || matchesSectionQuery(query, s)) &&
+      (!simple || !s.owner_link),
+  );
+  const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
+    (settings
       ? fieldsForPage(key, settings, fallback).filter((f) => {
           const v = rawFieldValue(settings, f);
           return f.editable && v !== null && drafts[f.key] !== undefined && drafts[f.key] !== v;
         }).length
-      : 0;
-  // The catalog is searched by page name and by every field the device has on that page.
+      : 0) + sectionOps.filter((op) => packages.includes(op.config)).length;
+  // The catalog is searched by page name and by every field and section (label or UCI name).
   const catalogPages = orderCatalog(
     filterCatalog(
       pages.map((page) => ({ ...page, fields: fieldsForPage(page.key, settings, page.fields) })),
       query,
+      allCatalogSections,
     ),
   );
   const sections = current ? panelSections(current.key, pageFields) : [];
@@ -272,6 +285,7 @@ export default function DeviceSettings({
     : pageFields;
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
+  const totalBasketCount = changedFields.length + sectionOps.length;
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const hasManagementMove = changedFields.some((f) => f.management);
@@ -279,13 +293,13 @@ export default function DeviceSettings({
     hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
 
   useEffect(() => {
-    if (changedFields.length === 0 || applyPhase === "applying") return;
+    if (totalBasketCount === 0 || applyPhase === "applying") return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [changedFields.length, applyPhase]);
+  }, [totalBasketCount, applyPhase]);
 
   const securityWarning = (() => {
     if (!settings) return "";
@@ -341,6 +355,7 @@ export default function DeviceSettings({
       setStaleError(false);
       if (!keepDrafts) {
         setDrafts({});
+        setSectionOps([]);
         setUnlockedFields({});
         setReviewOpen(false);
         setAckDisruption(false);
@@ -377,7 +392,7 @@ export default function DeviceSettings({
 
   async function doPreview(e?: FormEvent) {
     e?.preventDefault();
-    if (!settings || !changedFields.length) return;
+    if (!settings || totalBasketCount === 0) return;
     const normalized = new Map<string, string>();
     for (const f of changedFields) {
       let next = drafts[f.key] ?? "";
@@ -402,6 +417,7 @@ export default function DeviceSettings({
         settings,
         changedFields,
         drafts,
+        sectionOps,
         normalized,
         unlockedFields,
         ackDisruption,
@@ -534,6 +550,7 @@ export default function DeviceSettings({
 
   function discardChanges() {
     setDrafts({});
+    setSectionOps([]);
     setUnlockedFields({});
     setPreview(null);
     setReviewOpen(false);
@@ -547,6 +564,28 @@ export default function DeviceSettings({
     setAddressChange(false);
     setManagementChange(false);
     setMessage(null);
+  }
+
+  function queueSectionOp(op: PendingSectionOp) {
+    setPreview(null);
+    setMessage(null);
+    setStaleError(false);
+    setSectionOps((prev) => {
+      if (op.op === "reorder") {
+        const filtered = prev.filter(
+          (o) =>
+            !(o.op === "reorder" && o.config === op.config && o.section_type === op.section_type),
+        );
+        return [...filtered, op];
+      }
+      if (op.op === "delete_section" && prev.some((o) => o.id === op.id)) return prev;
+      return [...prev, op];
+    });
+  }
+
+  function removeQueuedSectionOp(id: string) {
+    setPreview(null);
+    setSectionOps((prev) => prev.filter((o) => o.id !== id));
   }
 
   function startReview() {
@@ -583,7 +622,7 @@ export default function DeviceSettings({
         {catalogPages.map((p, i) => {
           const Icon = pageIcons[p.key] ?? SlidersHorizontal;
           const group = catalogGroupName(p.group);
-          const pending = pendingFor(p.key, p.fields);
+          const pending = pendingFor(p.key, p.packages, p.fields);
           return (
             <Fragment key={p.key}>
               {group !== catalogGroupName(catalogPages[i - 1]?.group ?? "") && (
@@ -617,7 +656,7 @@ export default function DeviceSettings({
   }
 
   return (
-    <div className={"device-settings" + (changedFields.length ? " has-basket" : "")}>
+    <div className={"device-settings" + (totalBasketCount ? " has-basket" : "")}>
       {!deviceId && (
         <div className="settings-toolbar">
           <Select
@@ -657,9 +696,9 @@ export default function DeviceSettings({
               <details className="settings-picker" ref={pickerRef}>
                 <summary>
                   <span className="settings-picker-name">{current?.label ?? "Settings"}</span>
-                  {pendingFor(current?.key ?? "", current?.fields) > 0 && (
+                  {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields) > 0 && (
                     <span className="settings-pending">
-                      {pendingFor(current?.key ?? "", current?.fields)}
+                      {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields)}
                     </span>
                   )}
                   <ChevronDown size={16} />
@@ -845,6 +884,19 @@ export default function DeviceSettings({
                     })}
                   </div>
                 )}
+                {pageSections.map((sec) => (
+                  <SectionList
+                    key={`${sec.package}.${sec.type}`}
+                    section={sec}
+                    settings={settings}
+                    simple={simple}
+                    role={role}
+                    busy={busy}
+                    sectionOps={sectionOps}
+                    onQueueOp={queueSectionOp}
+                    onRemoveQueuedOp={removeQueuedSectionOp}
+                  />
+                ))}
                 {packageNames.length > 0 && (!simple || current?.key === "advanced") && (
                   <details className="settings-more settings-tech">
                     <summary>
@@ -935,9 +987,9 @@ export default function DeviceSettings({
           />
         </details>
       )}
-      {role === "admin" && selectedDevice && changedFields.length > 0 && (
+      {role === "admin" && selectedDevice && totalBasketCount > 0 && (
         <BasketBar
-          count={changedFields.length}
+          count={totalBasketCount}
           deviceName={selectedDevice.name}
           busy={busy}
           onDiscard={discardChanges}
@@ -954,6 +1006,7 @@ export default function DeviceSettings({
         settings={settings}
         changedFields={changedFields}
         drafts={drafts}
+        sectionOps={sectionOps}
         hasDisruptiveChange={hasDisruptiveChange}
         ackDisruption={ackDisruption}
         onAckDisruptionChange={setAckDisruption}
