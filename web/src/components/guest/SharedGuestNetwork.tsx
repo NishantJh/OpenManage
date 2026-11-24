@@ -1,0 +1,276 @@
+import { useEffect, useState } from "react";
+import { Home, Trash2, Wifi } from "lucide-react";
+import { apiJSON } from "../../api";
+import { radioRestartOutcome } from "../../outcomes";
+import type { Device, GuestNetworkRun, Role } from "../../types";
+import { Button, Callout, Card, Checkbox, EmptyState, Field, TextInput } from "../ui";
+
+// Shared guest network (E5, docs/guest-wi-fi.md). A guest SSID on the home LAN with client
+// isolation on. No VLAN, no zone, no new subnet; guests share the home network, and the card
+// says so plainly. The SSID's section carries a user fact that makes the QR and pass keys
+// treat it as a guest network.
+export default function SharedGuestNetwork({ devices, role }: { devices: Device[]; role: Role }) {
+  const isAdmin = role === "admin";
+  const [runs, setRuns] = useState<GuestNetworkRun[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [ssid, setSsid] = useState("Guests");
+  const [passphrase, setPassphrase] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [preview, setPreview] = useState<GuestNetworkRun | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ack, setAck] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let live = true;
+    setLoading(true);
+    void apiJSON<GuestNetworkRun[]>(
+      "/api/guest-wifi/shared/runs",
+      "GET",
+      undefined,
+      "Could not load the shared guest network history",
+    )
+      .then((list) => {
+        if (live) {
+          setRuns(list);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [isAdmin]);
+
+  const inEffect = runs.find(
+    (r) => (r.status === "applied" || r.status === "partial") && !r.undone,
+  );
+
+  async function doPreview() {
+    setBusy(true);
+    setError("");
+    setNotice(null);
+    setPreview(null);
+    try {
+      const run = await apiJSON<GuestNetworkRun>(
+        "/api/guest-wifi/shared",
+        "POST",
+        { ssid, passphrase, device_ids: [...selected] },
+        "Could not plan the shared guest network",
+      );
+      setPreview(run);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not plan the shared guest network");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doApply() {
+    if (!preview) return;
+    setBusy(true);
+    setError("");
+    try {
+      const run = await apiJSON<GuestNetworkRun>(
+        "/api/guest-wifi/shared/" + preview.id + "/apply",
+        "POST",
+        { acknowledge_disruption: true },
+        "Could not create the shared guest network",
+      );
+      setPreview(null);
+      setAck(false);
+      setPassphrase("");
+      setRuns((prev) => [run, ...prev.filter((r) => r.id !== run.id)]);
+      if (run.status === "applied") {
+        setNotice({ tone: "ok", text: "The guest network " + run.ssid + " is on every device." });
+      } else {
+        setNotice({
+          tone: "error",
+          text: "The run stopped: " + (run.detail || "not every device could take the network."),
+        });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not create the shared guest network");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doUndo(run: GuestNetworkRun) {
+    setBusy(true);
+    setError("");
+    setNotice(null);
+    try {
+      const done = await apiJSON<GuestNetworkRun>(
+        "/api/guest-wifi/shared/" + run.id + "/undo",
+        "POST",
+        {},
+        "Could not remove the shared guest network",
+      );
+      setRuns((prev) => prev.map((r) => (r.id === done.id ? done : r)));
+      setNotice({ tone: "ok", text: "The guest network " + run.ssid + " was removed." });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove the shared guest network");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!isAdmin) return null;
+  const canWrite = !inEffect && !loading;
+  const chosen = devices.filter((d) => selected.has(d.id));
+
+  return (
+    <section className="audit-section">
+      <div className="section-head">
+        <div>
+          <h2>Shared guest network</h2>
+          <p>
+            Guests share your home network and can reach your devices and the router's page. For a
+            separate guest network, use VLANs.
+          </p>
+        </div>
+      </div>
+      {error && <Callout tone="error">{error}</Callout>}
+      {notice && (
+        <Callout tone={notice.tone === "error" ? "error" : "ok"}>
+          {notice.text}
+          <Button variant="secondary" size="sm" onClick={() => setNotice(null)}>
+            Dismiss
+          </Button>
+        </Callout>
+      )}
+      {inEffect ? (
+        <Card
+          icon={<Wifi size={17} />}
+          tone="teal"
+          title={"The guest network " + inEffect.ssid + " is on"}
+          subtitle={inEffect.summary || "Live"}
+          action={
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={busy || !inEffect.can_undo}
+              title={inEffect.undo_blocked_reason}
+              onClick={() => void doUndo(inEffect)}
+              icon={<Trash2 size={14} />}
+            >
+              Remove
+            </Button>
+          }
+        >
+          {inEffect.entries
+            .filter((e) => e.status === "applied")
+            .map((e) => (
+              <div key={e.device_id} className="shared-guest-device">
+                <b>{e.device_name}</b>
+                <small>
+                  {e.radios
+                    .map((r) => (r.band === "2g" ? "2.4" : r.band === "5g" ? "5" : "6") + " GHz")
+                    .join(" · ")}
+                </small>
+              </div>
+            ))}
+          {inEffect.status === "partial" && inEffect.detail && (
+            <small className="muted">Stopped: {inEffect.detail}</small>
+          )}
+        </Card>
+      ) : canWrite ? (
+        <Card icon={<Home size={17} />} tone="blue" title="Create a shared guest network">
+          <div className="shared-guest-form">
+            <Field label="Network name">
+              <TextInput
+                value={ssid}
+                maxLength={32}
+                ariaLabel="Guest network name"
+                onChange={setSsid}
+              />
+            </Field>
+            <Field label="Passphrase" help="8 to 63 characters. Guests type this to join.">
+              <TextInput
+                value={passphrase}
+                maxLength={63}
+                ariaLabel="Guest passphrase"
+                onChange={setPassphrase}
+              />
+            </Field>
+          </div>
+          <p className="muted">Pick the devices that will broadcast the guest network:</p>
+          <div className="shared-guest-devices">
+            {devices
+              .filter((d) => d.status !== "unknown")
+              .map((d) => (
+                <div key={d.id} className="shared-guest-device-pick">
+                  <Checkbox
+                    checked={selected.has(d.id)}
+                    onChange={(v) => {
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        if (v) next.add(d.id);
+                        else next.delete(d.id);
+                        return next;
+                      });
+                    }}
+                    label={d.name}
+                    help={d.role === "router" ? "Router" : "Access point"}
+                  />
+                </div>
+              ))}
+          </div>
+          <Button
+            variant="primary"
+            disabled={busy || !ssid || passphrase.length < 8 || selected.size === 0}
+            onClick={() => void doPreview()}
+          >
+            Plan the network
+          </Button>
+          {preview && (
+            <div className="shared-guest-preview">
+              <b>
+                {preview.summary} · {preview.entries.length} device
+                {preview.entries.length === 1 ? "" : "s"} · {preview.ssid}
+              </b>
+              {preview.entries.map((e) => (
+                <div key={e.device_id} className="shared-guest-device">
+                  <b>{e.device_name}</b>
+                  <small>
+                    {e.status === "ready"
+                      ? e.radios
+                          .map(
+                            (r) => (r.band === "2g" ? "2.4" : r.band === "5g" ? "5" : "6") + " GHz",
+                          )
+                          .join(" · ")
+                      : e.reason}
+                  </small>
+                </div>
+              ))}
+              {chosen.length > 0 && (
+                <div className="shared-guest-ack">
+                  <Checkbox
+                    label={radioRestartOutcome(chosen.map((d) => d.name)).notice}
+                    checked={ack}
+                    onChange={setAck}
+                  />
+                </div>
+              )}
+              <Button variant="primary" disabled={busy || !ack} onClick={() => void doApply()}>
+                Create the guest network
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
+                Cancel
+              </Button>
+            </div>
+          )}
+        </Card>
+      ) : loading ? (
+        <div className="fp-note">Loading the shared guest network…</div>
+      ) : (
+        <EmptyState icon={<Home size={22} />} title="The shared guest network was removed." />
+      )}
+    </section>
+  );
+}

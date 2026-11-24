@@ -74,6 +74,16 @@ func TestCapabilitiesFromRecords(t *testing.T) {
 	if !capabilities(recs).FullWpad {
 		t.Error("wpad-openssl is a full build")
 	}
+	if !guestUtilsNeeded(capabilities(recs)) {
+		t.Error("wpad known, no hostapd-utils: install needed")
+	}
+	recs = append(recs, deviceRecord{Category: "device", Entity: entityPackage, Key: "hostapd-utils", Fields: map[string]string{}})
+	if guestUtilsNeeded(capabilities(recs)) {
+		t.Error("hostapd-utils present: nothing to install")
+	}
+	if guestUtilsNeeded(capabilities(nil)) {
+		t.Error("package list unknown: do not block")
+	}
 	if c := capabilities(nil); c.SwitchKnown || c.LocateLED != "" {
 		t.Errorf("no records: %+v", c)
 	}

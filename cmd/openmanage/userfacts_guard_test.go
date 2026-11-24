@@ -26,13 +26,15 @@ var userTableWrite = regexp.MustCompile(`(?is)\b(?:insert\s+into|update|delete\s
 // userWriteNotUser lists functions that write those tables but not on a user's behalf (discovery,
 // housekeeping) or that are helpers called by a function that does call setUserFact.
 var userWriteNotUser = map[string]string{
-	"storeHARegistry":        "discovery: Home Assistant registry sync",
-	"pinRoom":                "helper: its caller (updateWifiClient) calls setUserFact",
-	"applyClientPoll":        "discovery: first-seen client rows",
-	"applyLeaseNames":        "discovery: DHCP names",
-	"pruneWifiClients":       "housekeeping: unlabelled clients unseen for 30 days",
-	"maybeRunAutoChannel":    "housekeeping: last run time",
-	"maybeRunUsteerAutoTune": "housekeeping: atomic slot claim and auto-tune pause",
+	"storeHARegistry":          "discovery: Home Assistant registry sync",
+	"pinRoom":                  "helper: its caller (updateWifiClient) calls setUserFact",
+	"applyClientPoll":          "discovery: first-seen client rows",
+	"applyLeaseNames":          "discovery: DHCP names",
+	"pruneWifiClients":         "housekeeping: unlabelled clients unseen for 30 days",
+	"maybeRunAutoChannel":      "housekeeping: last run time",
+	"maybeRunUsteerAutoTune":   "housekeeping: atomic slot claim and auto-tune pause",
+	"storeGuestNetworkPreview": "helper: the guest label fact is set by setGuestLabels after the device apply; this stores only the run row and the sealed passphrase",
+	"finishGuestNetworkUndo":   "helper: the guest label removal is set by setGuestLabels; this clears the run and the sealed passphrase",
 }
 
 func TestUserEditsGoThroughSetUserFact(t *testing.T) {
