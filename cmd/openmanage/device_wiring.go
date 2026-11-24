@@ -102,6 +102,10 @@ func (a *app) putDeviceWiring(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the wiring")
 		return
 	}
+	if err = syncWiringLink(r.Context(), tx, deviceID, role, in.Uplink, in.Name, in.Port, in.LocalPort, user.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save the wiring")
+		return
+	}
 	if err = setUserFact(r.Context(), tx, ufWiring, deviceID, user.ID, false); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the wiring")
 		return
