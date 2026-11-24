@@ -263,7 +263,6 @@ func smartHomeCreateOperation(radio, network string) operation {
 		"uci set \"wireless.${sec}.key=${key}\" || exit 1\n"+
 		"uci set \"wireless.${sec}.ieee80211w=1\" || exit 1\n"+
 		"uci set \"wireless.${sec}.ieee80211r=0\" || exit 1\n"+
-		"uci set \"wireless.${sec}.bss_transition=0\" || exit 1\n"+
 		"uci set \"wireless.${sec}.dtim_period=3\" || exit 1\n"+
 		"uci commit wireless || exit 1\n"+
 		"wifi reload >/dev/null 2>&1 || true\n"+
@@ -288,7 +287,9 @@ func smartHomeUpdateOperation(secs2G, disableOther []string) operation {
 		fmt.Fprintf(&b, "uci set \"wireless.%s.encryption=psk2\" || exit 1\n", s)
 		fmt.Fprintf(&b, "uci set \"wireless.%s.ieee80211w=1\" || exit 1\n", s)
 		fmt.Fprintf(&b, "uci set \"wireless.%s.ieee80211r=0\" || exit 1\n", s)
-		fmt.Fprintf(&b, "uci set \"wireless.%s.bss_transition=0\" || exit 1\n", s)
+		// 802.11v is off when the option is absent. Never write bss_transition=0: wpad-basic
+		// and -mini do not know the key and hostapd then fails to start the whole radio.
+		fmt.Fprintf(&b, "uci -q delete \"wireless.%s.bss_transition\"\n", s)
 		fmt.Fprintf(&b, "uci set \"wireless.%s.dtim_period=3\" || exit 1\n", s)
 	}
 	for _, s := range disableOther {
@@ -307,7 +308,7 @@ func smartHomeUpdateOperation(secs2G, disableOther []string) operation {
 }
 
 func (a *app) loadSmartHomeDevices(w http.ResponseWriter, r *http.Request) ([]roamingDevice, bool) {
-	rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE enrolled ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+	rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load enrolled devices")
 		return nil, false

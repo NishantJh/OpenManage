@@ -8,6 +8,7 @@ Contents:
 
 - [Architecture and security boundaries](#architecture-and-security-boundaries)
 - [CI runners](#ci-runners)
+- [Repository hygiene](#repository-hygiene)
 - [Static analysis (gosec + Semgrep)](#static-analysis-gosec--semgrep)
 - [Isolated test lab (spare router)](#isolated-test-lab-spare-router)
 - [Design notes: 1. Hardening detail (Section 0)](#design-notes-1-hardening-detail-section-0)
@@ -199,6 +200,24 @@ The helper intentionally does not change `/dev/kvm` permissions. QEMU uses KVM o
   - `full` adds firmware inventory, upgrade plan, prepare and flash scenarios, scheduled snapshots, Wi-Fi client disconnect and history clearing, device backups and restore, built-in RADIUS and EAP-TTLS (needs `eapol_test`), the app-restart monitoring check, and the browser checks (`OPENMANAGE_LAB_BROWSER=1`).
   - Pick `essential` for routine confirmation of a change, and `full` before touching firmware, backup/restore or RADIUS code, or when a release needs the whole picture. The weekly scheduled run (Monday 04:17 UTC) always runs `full`, so the slow areas are still covered even when manual runs stay essential. The script prints which suite is running at the start.
 - The OpenWrt lab and QEMU VM workflows share a concurrency group. Do not remove that lock while both tests manipulate host networking.
+
+## Repository hygiene
+
+`scripts/prune-branches.mjs` removes stale branches. A remote branch is deleted only when its latest merged pull request still points at the branch tip (nothing was pushed after the merge), or when it has no commits outside `main`. A local branch is deleted only when it is merged into `main` or matches such a remote branch. Open pull requests, their base branches, `main`, and branches checked out in any worktree are never touched.
+
+It needs `git` with an `origin/main` ref and an authenticated `gh` (`gh auth status`). Dry-run is the default; it fetches `origin` and prunes remote-tracking refs but changes no branch:
+
+```sh
+node scripts/prune-branches.mjs
+node scripts/prune-branches.mjs --apply
+node scripts/prune-branches.mjs --apply --prune-runs=14
+```
+
+Before deleting, `--apply` writes local backup refs under `refs/backup/prune-<stamp>/` and deletes each remote branch with a lease, so a branch that moved after the check is skipped instead of removed. Restore one with `git push origin refs/backup/prune-<stamp>/<branch>:refs/heads/<branch>`. The refs exist only in the clone that ran the tool; push the namespace if you need it on the remote, and delete it when no longer needed.
+
+`--prune-runs=N` also deletes completed workflow runs older than N days (default 7) whose branch was removed in the same run. Deleting runs also deletes their logs and artifacts, so this cannot be undone. Without `--apply` it only prints how many runs would go.
+
+Repository settings already delete branches on merge, so this covers work pushed outside that flow: agent branches, rebases, and direct pushes. It does not prune workflow files, because every file in `.github/workflows/` is part of the CI contract in [AGENTS.md](../AGENTS.md). The script reads at most 2000 pull requests; past that, older merged branches are kept rather than deleted.
 
 ## Static analysis (gosec + Semgrep)
 

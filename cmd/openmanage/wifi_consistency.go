@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
 // Roaming only works when every access point and radio offers the same network with
@@ -45,18 +47,6 @@ type roamingNetwork struct {
 	Uniform bool            `json:"uniform"`
 	// Excluded is true when the owner chose never to add roaming to this network.
 	Excluded bool `json:"excluded"`
-}
-
-type roamingDevice struct {
-	ID         string
-	Name       string
-	CapturedAt time.Time
-	Cfg        uciConfig
-	// Live is true when Cfg came from a live read, not a saved snapshot.
-	Live bool
-	// NeighborSync is true when nrsyncd is installed and running on this device.
-	// Only meaningful when Live is true (populated during a live refresh).
-	NeighborSync bool
 }
 
 type roamingStaleDevice struct {
@@ -162,19 +152,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// radioBand names the band of a radio: the explicit option, else the legacy hwmode.
-func radioBand(cfg uciConfig, radio string) string {
-	if b := cfg[radio+".band"]; b != "" {
-		return b
-	}
-	switch cfg[radio+".hwmode"] {
-	case "11a":
-		return "5g"
-	case "11g", "11b":
-		return "2g"
-	}
-	return ""
-}
+func radioBand(cfg uciConfig, radio string) string { return ucicfg.RadioBand(cfg, radio) }
 
 func label(m roamingMember) string {
 	name := m.DeviceName
@@ -184,17 +162,7 @@ func label(m roamingMember) string {
 	return name
 }
 
-func bandName(b string) string {
-	switch b {
-	case "2g":
-		return "2.4 GHz"
-	case "5g":
-		return "5 GHz"
-	case "6g":
-		return "6 GHz"
-	}
-	return b
-}
+func bandName(b string) string { return ucicfg.BandLabel(b) }
 
 func join(names []string) string {
 	sort.Strings(names)

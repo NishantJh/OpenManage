@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/advisor"
 )
 
 var advBase = time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
@@ -105,7 +107,7 @@ func TestAdvisorStickyClients(t *testing.T) {
 		t.Fatalf("suggestions: %+v", rep.Suggestions)
 	}
 	s := got[0]
-	if s.Kind != "setting" || s.Setting == "" || s.Evidence.ClientCount != 1 || len(s.clientIDs) != 1 || s.clientIDs[0] != "c1" {
+	if s.Kind != "setting" || s.Setting == "" || s.Evidence.ClientCount != 1 || len(s.ClientIDs) != 1 || s.ClientIDs[0] != "c1" {
 		t.Fatalf("sticky: %+v", s)
 	}
 	if s.Evidence.Figures[0].Value != -80 || s.Evidence.Figures[1].Value != -60 {
@@ -211,7 +213,7 @@ func TestAdvisorPingPong(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	s := got[0]
-	if s.Evidence.ClientCount != 1 || s.clientIDs[0] != "c1" || s.Kind != "setting" {
+	if s.Evidence.ClientCount != 1 || s.ClientIDs[0] != "c1" || s.Kind != "setting" {
 		t.Fatalf("ping-pong: %+v", s)
 	}
 	f := s.Evidence.Figures
@@ -277,7 +279,7 @@ func TestChannelsOverlap(t *testing.T) {
 		{"5g", 36, 36, true}, {"5g", 36, 40, false}, {"6g", 5, 5, true},
 	}
 	for _, c := range cases {
-		if channelsOverlap(c.band, c.a, c.b) != c.want {
+		if advisor.ChannelsOverlap(c.band, c.a, c.b) != c.want {
 			t.Errorf("%s %d/%d want %v", c.band, c.a, c.b, c.want)
 		}
 	}
@@ -415,7 +417,7 @@ func TestAdvisorDFSRadarHits(t *testing.T) {
 		t.Fatalf("dfs_radar suggestions = %d, want 1: %+v", len(hits), hits)
 	}
 	s := hits[0]
-	if s.Kind != "setting" || s.Severity != "warning" || s.radarRadio == nil || s.radarRadio.Radio != "radio1" {
+	if s.Kind != "setting" || s.Severity != "warning" || s.RadarRadio == nil || s.RadarRadio.Radio != "radio1" {
 		t.Fatalf("unexpected dfs_radar suggestion: %+v", s)
 	}
 	if len(s.Devices) != 1 || s.Devices[0] != "Hall" {
@@ -445,7 +447,7 @@ func TestAdvisorDFSRadarHits(t *testing.T) {
 	}}
 	inAuto.Radar = []advisorRadarEvent{{DeviceID: "ap1", Channel: 52, Count: 3, LastSeen: advBase.Format(time.RFC3339)}}
 	autoHits := findCode(analyzeAdvisor(inAuto, advBase), "dfs_radar")
-	if len(autoHits) != 1 || autoHits[0].radarRadio == nil || autoHits[0].radarRadio.Radio != "radio1" {
+	if len(autoHits) != 1 || autoHits[0].RadarRadio == nil || autoHits[0].RadarRadio.Radio != "radio1" {
 		t.Fatalf("auto-channel dfs_radar = %+v", autoHits)
 	}
 }
@@ -467,7 +469,7 @@ func TestSmartHomeTuningAdvice(t *testing.T) {
 			},
 		}},
 	}
-	sugs := smartHomeTuningAdvice(in)
+	sugs := advisor.SmartHomeTuningAdvice(in)
 	if len(sugs) != 1 || sugs[0].Code != "smart_home_tuning" || sugs[0].Severity != "warning" || sugs[0].Kind != "setting" {
 		t.Fatalf("unexpected smartHomeTuningAdvice: %+v", sugs)
 	}
@@ -491,11 +493,11 @@ func TestSmartHomeTuningAdvice(t *testing.T) {
 			},
 		}},
 	}
-	if got := smartHomeTuningAdvice(in5Only); len(got) != 0 {
+	if got := advisor.SmartHomeTuningAdvice(in5Only); len(got) != 0 {
 		t.Fatalf("5 GHz HomeWiFi should not trigger smartHomeTuningAdvice, got %+v", got)
 	}
 	in5Only.Devices[0].Cfg["wireless.default_radio1.ssid"] = "IoT-5G"
-	gotSmart5 := smartHomeTuningAdvice(in5Only)
+	gotSmart5 := advisor.SmartHomeTuningAdvice(in5Only)
 	if len(gotSmart5) != 1 || !strings.HasPrefix(gotSmart5[0].Detail, "Smart-home network") {
 		t.Fatalf("expected non-2.4 GHz smart-home prefix, got %+v", gotSmart5)
 	}

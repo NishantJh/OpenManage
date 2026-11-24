@@ -115,7 +115,7 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.4 Wi-Fi
 
-- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant.
+- [ ] Real-AP validation of R1-R9: hostapd `get_clients`, usteer, a real roam, R4 with real Home Assistant. Partly done 2026-11-24 ([lab item 5](tests/lab-item5-2026-11-24.md)): usteer setup, roaming check, WPA3/OWE gate, R10, R11, auto channel preview proven on the AX23 (2 bugs fixed); roam, R4, nrsyncd, R5 apply all not run (no clients, one AP).
 - [ ] R9: observe one applied change with the 60 s rollback and clients rejoining, then a revert (2026-11-08 AX23 run: planner correct, nothing applied).
 - [ ] R5 "Apply all suggestions" on real APs.
 - [x] R1b apk swap: swap and rollback proven on the lab AX23 2026-11-21 ([lab proof](tests/lab-proof-2026-11-21.md)). Open: preview warning when feed drift upgrades other packages.
@@ -139,17 +139,19 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.8 Central settings
 
+Lab run 2026-11-23: [lab-item4](tests/lab-item4-2026-11-23.md). Still open: W1 (editor refuses the 25.12 `/24` address form), W3/W4 country and width, T template copy.
+
 Start with `OPENMANAGE_LAB_SUITE=essential ./scripts/openwrt-lab-test.sh` (or `full`; 43/43 passed on the W1 branch, but it does not cover re-addressing, fleet Wi-Fi or template copy), then this checklist on the AX23 and the main router. Live run 2026-11-10 ([results](reviews.md)) passed S1, W2 DHCP guards, W3 guest isolate/hidden and S4 refusal on a key-file network; still open: S4 and F2-F4 on an ordinary-passphrase SSID, W1 address move, template copy retry, mesh fix, reservations and DHCP auto-removal.
 
-- [ ] **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and free LAN IPs. Enroll the AX23; keep a phone/AP client ready; admin browser session.
-- [ ] **S1 safe keys.** Apply timezone, zone name and NTP fleet-wide. Expect AP-first/router-last order, one batch per device, live NTP sync, drift in sync afterwards. Revert with a device-scoped entry and re-check drift.
-- [ ] **C1c-C1f.** Apply a best-practice fix on the AX23 and undo it; old values return with a fresh snapshot. Dismiss a check and confirm it stays dismissed.
-- [ ] **S4 passphrase.** Change one AP network's passphrase; reconnect the phone. Force a failed read-back and confirm the 60 s rollback restores it. A second apply must return 409. Grep the DB dump and app log for the test passphrase: no hits.
+- [x] **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and free LAN IPs. Enroll the AX23; keep a phone/AP client ready; admin browser session.
+- [x] **S1 safe keys.** Apply timezone, zone name and NTP fleet-wide. Expect AP-first/router-last order, one batch per device, live NTP sync, drift in sync afterwards. Revert with a device-scoped entry and re-check drift.
+- [x] **C1c-C1f.** Apply a best-practice fix on the AX23 and undo it; old values return with a fresh snapshot. Dismiss a check and confirm it stays dismissed.
+- [x] **S4 passphrase.** Change one AP network's passphrase; reconnect the phone. Force a failed read-back and confirm the 60 s rollback restores it. A second apply must return 409. Grep the DB dump and app log for the test passphrase: no hits.
 - [ ] **W1 management address.** Move the AX23 LAN address to a free IP on the same subnet. Expect the typed-name gate at preview and apply, the device answering at the new IP, `devices.address` updated, `device.address_change` audited, no Undo in history. Public, occupied, network/broadcast or local-server address must be refused. Force an unreachable target: rollback restores the old IP, inventory unchanged. Restart the server after a successful confirm: reconciliation keeps the new address.
-- [ ] **W2 DHCP/DNS guards.** On the AX23 (AP, not DHCP host): `dhcp.lan.start`/`limit` preview refused; `ignore=0` and removing `ignore` refused; `ignore=1`, `leasetime` and DNS fields apply. On the router: a pool crossing the subnet or including the router address refused; a valid pool applies and a client gets a lease. Change dnsmasq domain/upstream DNS and verify clients resolve.
+- [x] **W2 DHCP/DNS guards.** On the AX23 (AP, not DHCP host): `dhcp.lan.start`/`limit` preview refused; `ignore=0` and removing `ignore` refused; `ignore=1`, `leasetime` and DNS fields apply. On the router: a pool crossing the subnet or including the router address refused; a valid pool applies and a client gets a lease. Change dnsmasq domain/upstream DNS and verify clients resolve.
 - [ ] **W3/W4.** Change SSID, hidden/isolate, country and channel width on the AX23; a client reconnects; every Settings sub-page reads live values. Raw UCI and secrets stay read-only.
-- [ ] **F1 fleet keys.** Apply dnsmasq domain, upstream DNS and lease time fleet-wide; router applies them; clients get the new lease time. Undo from history restores the old values.
-- [ ] **F2/F3/F4 fleet Wi-Fi.** Save an SSID+band profile with a test passphrase. Preview lists APs before the router; apply with the disconnect tickbox; clients reconnect; drift in sync. Change one AP's passphrase on the device, expect drift, "Preview correction" restores it. A scoped entry with a blank passphrase reuses the sealed one; a different passphrase is refused. Profiles, runs, drift and audit contain no passphrase; the scope view explains which entry wins.
+- [x] **F1 fleet keys.** Apply dnsmasq domain, upstream DNS and lease time fleet-wide; router applies them; clients get the new lease time. Undo from history restores the old values.
+- [x] **F2/F3/F4 fleet Wi-Fi.** Save an SSID+band profile with a test passphrase. Preview lists APs before the router; apply with the disconnect tickbox; clients reconnect; drift in sync. Change one AP's passphrase on the device, expect drift, "Preview correction" restores it. A scoped entry with a blank passphrase reuses the sealed one; a different passphrase is refused. Profiles, runs, drift and audit contain no passphrase; the scope view explains which entry wins.
 - [ ] **T template.** Reset or add a spare AP, enroll it, copy the working AP's setup. Expect a pinned backup, DHCP forced off on the target, the source passphrase working, values matching. Untick items: only ticked change. A source with two networks on one band is skipped with a reason. Plan/history/audit contain no passphrase; restoring the pinned backup (password required) returns the AP to its pre-copy state.
 - [ ] **Cross-cutting.** During every apply: one change per device (other writes get 409), a device reachable at a known address after every failure, no passphrase, private key or secret in responses, audit details, history, logs or the DB dump.
 - [ ] Software page and raw UCI writes, once built.
