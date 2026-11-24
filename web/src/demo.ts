@@ -1719,8 +1719,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, d];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
+<<<<<<< HEAD
   if (m && method === "GET") return [200, getDemoDeviceSettings(m[1])];
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
+=======
+  if (m && method === "GET") return [200, deviceSettings(m[1])];
+  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping$/);
+>>>>>>> pr/813
   if (m && method === "GET") {
     const id = m[1];
     const dev = devices.find((d) => d.id === id);
@@ -1730,6 +1735,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         device_id: id,
         device_name: dev?.name ?? "Router",
         role: dev?.role ?? "router",
+<<<<<<< HEAD
         installed: true,
         has_wan: (dev?.role ?? "router") === "router",
         default_ping_host: "1.1.1.1",
@@ -1744,10 +1750,35 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat\/preview$/);
+=======
+        bridges: [
+          {
+            section: "br_lan_dev",
+            name: "br-lan",
+            igmp_snooping: false,
+            multicast_querier: false,
+            is_management: true,
+          },
+        ],
+        has_querier: false,
+        mdns_clients: [],
+        recommended: false,
+        prefer_m2u_note:
+          "If only Wi-Fi air congestion is the issue, turn on Wi-Fi multicast-to-unicast first.",
+        known_issues: [
+          "One device per network must act as IGMP querier.",
+          "mDNS/AirPlay/Chromecast devices may stop discovering without joins or override.",
+        ],
+      } satisfies T.IGMPSnoopingStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping\/preview$/);
+>>>>>>> pr/813
   if (m && method === "POST")
     return [
       200,
       {
+<<<<<<< HEAD
         ops: [
           {
             kind: "add_section",
@@ -1764,6 +1795,36 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         guards: {},
         summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
       } satisfies T.WatchcatPlan,
+=======
+        section: "br_lan_dev",
+        bridge_name: "br-lan",
+        enabled: true,
+        multicast_querier: true,
+        ops: [
+          {
+            kind: "set_option",
+            config: "network",
+            section: "br_lan_dev",
+            option: "igmp_snooping",
+            value: "1",
+          },
+        ],
+        undo_ops: [
+          {
+            kind: "delete_option",
+            config: "network",
+            section: "br_lan_dev",
+            option: "igmp_snooping",
+          },
+        ],
+        changes: [
+          { path: "network.br_lan_dev.igmp_snooping", kind: "added", new: "1" },
+          { path: "network.br_lan_dev.multicast_querier", kind: "added", new: "1" },
+        ],
+        guards: {},
+        summary: "Enable IGMP snooping on bridge br-lan (querier=true).",
+      } satisfies T.IGMPSnoopingPlan,
+>>>>>>> pr/813
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];

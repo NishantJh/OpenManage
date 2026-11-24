@@ -95,6 +95,10 @@ Pillar 11 S7c. Three guided checks that combine stored data with a few fixed, re
 - `POST /api/devices/{id}/watchcat/preview`: reads the live configuration, enforces bounded `watchcat` rules (min 10 min wait, package installed, AP-only local router target, 3-restart/24h breaker), and returns the exact staged UCI diff and guards. Admin.
 - `POST /api/devices/{id}/watchcat/apply`: applies a previewed `watchcat` configuration through the staged 60 s rollback workflow (blocked while any flash/restore/rollout lock is held). Admin, audited as `device.watchcat`.
 - `POST /api/devices/{id}/watchcat/undo`: removes the managed `watchcat` section through the same staged 60 s rollback workflow. Admin, audited as `device.watchcat`.
+- `GET /api/devices/{id}/igmp-snooping`: returns stored bridge IGMP snooping/querier states, detected mDNS/IPTV clients, known issues, and recommendation flag without opening SSH. Admin.
+- `POST /api/devices/{id}/igmp-snooping/preview`: reads the live bridge configuration, checks the IGMP querier and mDNS-break acknowledgement rules, and returns exact staged UCI ops and guards. Admin.
+- `POST /api/devices/{id}/igmp-snooping/apply`: applies bridge `igmp_snooping` / `multicast_querier` via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
+- `POST /api/devices/{id}/igmp-snooping/undo`: disables bridge IGMP snooping and restores prior querier settings via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
 
 ## Shared settings and fleet previews
 

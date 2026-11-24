@@ -23,6 +23,7 @@ import type {
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
+import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import {
   BasketBar,
   Button,
@@ -799,6 +800,9 @@ export default function DeviceSettings({
                 )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <WatchcatCard deviceId={deviceId} />
+                )}
+                {!simple && role === "admin" && current?.key === "interfaces" && (
+                  <IGMPSnoopingCard deviceId={deviceId} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {pageFields.length > 0 && (
